@@ -1,0 +1,407 @@
+// =============================================================================
+// Deterministic Repayment Allocation Engine
+// Conforms to: Strict Waterfall, 64-bit Integer Paise, Pro-Rata Lender Distribution,
+//           and Immutable Event Reversal (Zero Historical Mutation)
+// =============================================================================
+
+import { DatabaseClient, PostgresConnectionManager } from '../../db/client';
+import crypto from 'crypto';
+
+export interface AllocationInstruction {
+  loanId: bigint;
+  installmentId?: bigint;
+  paymentAmountPaise: bigint;
+  providerTransactionId: string;
+  chargesDuePaise?: bigint;
+  waterfallRuleVersion?: string;
+  allocatedBy?: string;
+}
+
+export interface AllocationResult {
+  allocationUuid: string;
+  loanId: string;
+  installmentId?: string;
+  paymentAmountPaise: bigint;
+  allocatedChargesPaise: bigint;
+  allocatedInterestPaise: bigint;
+  allocatedPrincipalPaise: bigint;
+  unallocatedRemainderPaise: bigint;
+  balanceBeforePaise: bigint;
+  balanceAfterPaise: bigint;
+  isInstallmentFullyPaid: boolean;
+  lenderPayoutsCount: number;
+}
+
+export class RepaymentAllocationService {
+  public static readonly DEFAULT_WATERFALL_VERSION = 'WATERFALL_V1';
+
+  /**
+   * Deterministically allocates a verified payment according to approved waterfall rules
+   */
+  public static async allocateRepayment(
+    instruction: AllocationInstruction,
+    db?: DatabaseClient
+  ): Promise<AllocationResult> {
+    if (instruction.paymentAmountPaise <= 0n) {
+      throw new Error(`Invalid payment amount: ${instruction.paymentAmountPaise} paise. Must be strictly positive.`);
+    }
+
+    const client = db || (await PostgresConnectionManager.getClient());
+    const allocationUuid = crypto.randomUUID();
+    const waterfallVersion = instruction.waterfallRuleVersion || this.DEFAULT_WATERFALL_VERSION;
+
+    // 1. Fetch Servicing Account
+    const accRes = await client.query(
+      `SELECT * FROM loan_servicing_accounts WHERE loan_id = $1;`,
+      [instruction.loanId.toString()]
+    );
+    if (accRes.rows.length === 0) {
+      throw new Error(`Loan servicing account for loan ID '${instruction.loanId}' not found.`);
+    }
+    const servicingAcc = accRes.rows[0];
+    const balanceBeforePaise = BigInt(servicingAcc.current_principal_outstanding_paise);
+
+    // 2. Identify Target Installment (either passed or oldest unpaid installment)
+    let targetInstallment: any;
+    if (instruction.installmentId) {
+      const instRes = await client.query(
+        `SELECT * FROM repayment_schedules WHERE id = $1 AND loan_id = $2;`,
+        [instruction.installmentId.toString(), instruction.loanId.toString()]
+      );
+      if (instRes.rows.length === 0) {
+        throw new Error(`Installment ID '${instruction.installmentId}' not found for loan '${instruction.loanId}'.`);
+      }
+      targetInstallment = instRes.rows[0];
+    } else {
+      const instRes = await client.query(
+        `SELECT * FROM repayment_schedules 
+         WHERE loan_id = $1 AND status IN ('PENDING', 'SCHEDULED', 'OVERDUE', 'PARTIALLY_PAID')
+         ORDER BY installment_number ASC LIMIT 1;`,
+        [instruction.loanId.toString()]
+      );
+      if (instRes.rows.length === 0) {
+        throw new Error(`No unpaid installments remaining for loan ID '${instruction.loanId}'.`);
+      }
+      targetInstallment = instRes.rows[0];
+    }
+
+    // 3. Calculate Dues for Installment
+    const principalDue = BigInt(targetInstallment.principal_due_paise);
+    const principalPaid = BigInt(targetInstallment.principal_paid_paise || 0);
+    const remainingPrincipalDue = principalDue > principalPaid ? principalDue - principalPaid : 0n;
+
+    const interestDue = BigInt(targetInstallment.interest_due_paise);
+    const interestPaid = BigInt(targetInstallment.interest_paid_paise || 0);
+    const remainingInterestDue = interestDue > interestPaid ? interestDue - interestPaid : 0n;
+
+    const chargesDue = instruction.chargesDuePaise || 0n;
+
+    // 4. Execute Waterfall Allocation
+    let remainingPayment = instruction.paymentAmountPaise;
+
+    // Leg 1: Charges
+    let allocatedCharges = 0n;
+    if (chargesDue > 0n && remainingPayment > 0n) {
+      allocatedCharges = remainingPayment >= chargesDue ? chargesDue : remainingPayment;
+      remainingPayment -= allocatedCharges;
+    }
+
+    // Leg 2: Interest
+    let allocatedInterest = 0n;
+    if (remainingInterestDue > 0n && remainingPayment > 0n) {
+      allocatedInterest = remainingPayment >= remainingInterestDue ? remainingInterestDue : remainingPayment;
+      remainingPayment -= allocatedInterest;
+    }
+
+    // Leg 3: Principal
+    let allocatedPrincipal = 0n;
+    if (remainingPrincipalDue > 0n && remainingPayment > 0n) {
+      allocatedPrincipal = remainingPayment >= remainingPrincipalDue ? remainingPrincipalDue : remainingPayment;
+      remainingPayment -= allocatedPrincipal;
+    }
+
+    // Leg 4: Unallocated Remainder (Excess / Advance Payment)
+    const unallocatedRemainder = remainingPayment;
+
+    // Verify Invariant
+    const sumAllocated = allocatedCharges + allocatedInterest + allocatedPrincipal + unallocatedRemainder;
+    if (sumAllocated !== instruction.paymentAmountPaise) {
+      throw new Error(
+        `Critical Allocation Math Invariant Breach: Sum (${sumAllocated}) !== Payment (${instruction.paymentAmountPaise}).`
+      );
+    }
+
+    const balanceAfterPaise = balanceBeforePaise > allocatedPrincipal ? balanceBeforePaise - allocatedPrincipal : 0n;
+
+    // 5. Update Repayment Schedule
+    const newPrincipalPaid = principalPaid + allocatedPrincipal;
+    const newInterestPaid = interestPaid + allocatedInterest;
+    const isFullyPaid = newPrincipalPaid >= principalDue && newInterestPaid >= interestDue;
+
+    await client.query(
+      `UPDATE repayment_schedules
+       SET principal_paid_paise = $1,
+           interest_paid_paise = $2,
+           status = $3::varchar,
+           paid_date = CASE WHEN $3::varchar = 'PAID' THEN CURRENT_DATE ELSE paid_date END
+       WHERE id = $4;`,
+      [
+        newPrincipalPaid.toString(),
+        newInterestPaid.toString(),
+        isFullyPaid ? 'PAID' : 'PARTIALLY_PAID',
+        targetInstallment.id.toString(),
+      ]
+    );
+
+    // 6. Update Loan Servicing Account
+    const allSchedulesRes = await client.query(
+      `SELECT count(*) as unpaid_count FROM repayment_schedules 
+       WHERE loan_id = $1 AND status != 'PAID';`,
+      [instruction.loanId.toString()]
+    );
+    const hasUnpaid = parseInt(allSchedulesRes.rows[0].unpaid_count, 10) > 0;
+    const newServicingStatus = hasUnpaid ? (servicingAcc.status === 'OVERDUE' ? 'ACTIVE' : servicingAcc.status) : 'SETTLED';
+
+    // Find next upcoming due date
+    const nextSchedRes = await client.query(
+      `SELECT due_date, total_installment_paise FROM repayment_schedules 
+       WHERE loan_id = $1 AND status != 'PAID' 
+       ORDER BY installment_number ASC LIMIT 1;`,
+      [instruction.loanId.toString()]
+    );
+    const nextDueDate = nextSchedRes.rows[0]?.due_date || null;
+    const nextAmount = nextSchedRes.rows[0]?.total_installment_paise || 0;
+
+    await client.query(
+      `UPDATE loan_servicing_accounts
+       SET current_principal_outstanding_paise = $1,
+           total_principal_paid_paise = total_principal_paid_paise + $2,
+           total_interest_paid_paise = total_interest_paid_paise + $3,
+           total_charges_paid_paise = total_charges_paid_paise + $4,
+           status = $5,
+           current_dpd = 0,
+           dpd_bucket = 'CURRENT',
+           next_installment_due_date = $6,
+           next_installment_amount_paise = $7,
+           updated_at = NOW()
+       WHERE loan_id = $8;`,
+      [
+        balanceAfterPaise.toString(),
+        allocatedPrincipal.toString(),
+        allocatedInterest.toString(),
+        allocatedCharges.toString(),
+        newServicingStatus,
+        nextDueDate,
+        nextAmount,
+        instruction.loanId.toString(),
+      ]
+    );
+
+    // 7. Persist Immutable Repayment Allocation Event
+    await client.query(
+      `INSERT INTO repayment_allocation_events (
+        allocation_uuid, loan_id, installment_id, provider_transaction_id,
+        payment_amount_paise, allocated_charges_paise, allocated_interest_paise,
+        allocated_principal_paise, unallocated_remainder_paise,
+        balance_before_paise, balance_after_paise, waterfall_rule_version
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);`,
+      [
+        allocationUuid,
+        instruction.loanId.toString(),
+        targetInstallment.id.toString(),
+        instruction.providerTransactionId,
+        instruction.paymentAmountPaise.toString(),
+        allocatedCharges.toString(),
+        allocatedInterest.toString(),
+        allocatedPrincipal.toString(),
+        unallocatedRemainder.toString(),
+        balanceBeforePaise.toString(),
+        balanceAfterPaise.toString(),
+        waterfallVersion,
+      ]
+    );
+
+    // 8. Distribute Pro-Rata Share to Co-Funding Lenders
+    const allocRes = await client.query(
+      `SELECT la.lender_id, la.slice_amount_paise, l.principal_amount_paise
+       FROM loan_allocations la
+       JOIN loans l ON la.loan_id = l.id
+       WHERE la.loan_id = $1;`,
+      [instruction.loanId.toString()]
+    );
+
+    let lenderPayoutsCount = 0;
+    if (allocRes.rows.length > 0 && (allocatedPrincipal > 0n || allocatedInterest > 0n)) {
+      const sanctionedTotal = BigInt(allocRes.rows[0].principal_amount_paise);
+
+      // Create a repayment row if not existing
+      const repRes = await client.query(
+        `INSERT INTO repayments (
+          loan_id, installment_id, amount_realized_paise, payment_method, bank_utr
+        ) VALUES ($1, $2, $3, 'ENACH_AUTOPAY', $4) RETURNING id;`,
+        [
+          instruction.loanId.toString(),
+          targetInstallment.id.toString(),
+          instruction.paymentAmountPaise.toString(),
+          instruction.providerTransactionId || `UTR_${Date.now()}`,
+        ]
+      );
+      const repaymentId = repRes.rows[0].id;
+
+      let distributedPrincipal = 0n;
+      let distributedInterest = 0n;
+
+      for (let idx = 0; idx < allocRes.rows.length; idx++) {
+        const row = allocRes.rows[idx];
+        const slicePaise = BigInt(row.slice_amount_paise);
+        const isLastLender = idx === allocRes.rows.length - 1;
+
+        let pShare: bigint;
+        let iShare: bigint;
+
+        if (isLastLender) {
+          pShare = allocatedPrincipal - distributedPrincipal;
+          iShare = allocatedInterest - distributedInterest;
+        } else {
+          pShare = BigInt(Math.round(Number(allocatedPrincipal) * (Number(slicePaise) / Number(sanctionedTotal))));
+          iShare = BigInt(Math.round(Number(allocatedInterest) * (Number(slicePaise) / Number(sanctionedTotal))));
+        }
+
+        distributedPrincipal += pShare;
+        distributedInterest += iShare;
+
+        const netPayout = pShare + iShare;
+
+        await client.query(
+          `INSERT INTO repayment_allocations (
+            repayment_id, loan_id, lender_id, principal_share_paise,
+            interest_share_paise, platform_fee_paise, tds_deducted_paise,
+            net_payout_to_lender_paise, payout_status
+          ) VALUES ($1, $2, $3, $4, $5, 0, 0, $6, 'PAID_TO_LENDER')
+          ON CONFLICT (repayment_id, lender_id) DO UPDATE SET
+            principal_share_paise = EXCLUDED.principal_share_paise,
+            interest_share_paise = EXCLUDED.interest_share_paise,
+            net_payout_to_lender_paise = EXCLUDED.net_payout_to_lender_paise;`,
+          [
+            repaymentId,
+            instruction.loanId.toString(),
+            row.lender_id.toString(),
+            pShare.toString(),
+            iShare.toString(),
+            netPayout.toString(),
+          ]
+        );
+        lenderPayoutsCount++;
+      }
+    }
+
+    return {
+      allocationUuid,
+      loanId: instruction.loanId.toString(),
+      installmentId: targetInstallment.id.toString(),
+      paymentAmountPaise: instruction.paymentAmountPaise,
+      allocatedChargesPaise: allocatedCharges,
+      allocatedInterestPaise: allocatedInterest,
+      allocatedPrincipalPaise: allocatedPrincipal,
+      unallocatedRemainderPaise: unallocatedRemainder,
+      balanceBeforePaise,
+      balanceAfterPaise,
+      isInstallmentFullyPaid: isFullyPaid,
+      lenderPayoutsCount,
+    };
+  }
+
+  /**
+   * Reverses an allocation via replacement entry without historical record mutation
+   */
+  public static async reverseAllocation(
+    allocationUuid: string,
+    reason: string,
+    actorId: string = 'OPS_REVERSAL_MANAGER',
+    db?: DatabaseClient
+  ): Promise<{ reversalUuid: string; restoredBalancePaise: bigint }> {
+    const client = db || (await PostgresConnectionManager.getClient());
+
+    // 1. Fetch original allocation
+    const origRes = await client.query(
+      `SELECT * FROM repayment_allocation_events WHERE allocation_uuid = $1;`,
+      [allocationUuid]
+    );
+    if (origRes.rows.length === 0) {
+      throw new Error(`Allocation event UUID '${allocationUuid}' not found.`);
+    }
+
+    const orig = origRes.rows[0];
+    if (orig.is_reversed) {
+      throw new Error(`Allocation event '${allocationUuid}' has already been reversed.`);
+    }
+
+    const reversalUuid = crypto.randomUUID();
+    const origPrincipal = BigInt(orig.allocated_principal_paise);
+    const origInterest = BigInt(orig.allocated_interest_paise);
+    const origCharges = BigInt(orig.allocated_charges_paise);
+
+    // 2. Mark original allocation as reversed
+    await client.query(
+      `UPDATE repayment_allocation_events SET is_reversed = TRUE WHERE id = $1;`,
+      [orig.id]
+    );
+
+    // 3. Restore Servicing Account Balance
+    const accRes = await client.query(
+      `UPDATE loan_servicing_accounts
+       SET current_principal_outstanding_paise = current_principal_outstanding_paise + $1,
+           total_principal_paid_paise = total_principal_paid_paise - $1,
+           total_interest_paid_paise = total_interest_paid_paise - $2,
+           total_charges_paid_paise = total_charges_paid_paise - $3,
+           updated_at = NOW()
+       WHERE loan_id = $4
+       RETURNING current_principal_outstanding_paise;`,
+      [
+        origPrincipal.toString(),
+        origInterest.toString(),
+        origCharges.toString(),
+        orig.loan_id.toString(),
+      ]
+    );
+
+    // 4. Restore Schedule Status
+    if (orig.installment_id) {
+      await client.query(
+        `UPDATE repayment_schedules
+         SET principal_paid_paise = principal_paid_paise - $1,
+             interest_paid_paise = interest_paid_paise - $2,
+             status = 'OVERDUE'
+         WHERE id = $3;`,
+        [
+          origPrincipal.toString(),
+          origInterest.toString(),
+          orig.installment_id.toString(),
+        ]
+      );
+    }
+
+    // 5. Record Reversal Event
+    await client.query(
+      `INSERT INTO loan_servicing_events (
+        loan_id, previous_status, new_status, actor_id, actor_role, reason, event_type, payload_json
+      ) VALUES ($1, 'ACTIVE', 'OVERDUE', $2, 'FINANCIAL_CHECKER', $3, 'ALLOCATION_REVERSED', $4);`,
+      [
+        orig.loan_id.toString(),
+        actorId,
+        reason,
+        JSON.stringify({
+          originalAllocationUuid: allocationUuid,
+          reversalUuid,
+          reversedPrincipalPaise: origPrincipal.toString(),
+          reversedInterestPaise: origInterest.toString(),
+        }),
+      ]
+    );
+
+    return {
+      reversalUuid,
+      restoredBalancePaise: BigInt(accRes.rows[0].current_principal_outstanding_paise),
+    };
+  }
+}

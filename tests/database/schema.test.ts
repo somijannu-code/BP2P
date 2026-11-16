@@ -33,16 +33,17 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 5, `MigrationRunner applied exactly 5 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 6, `MigrationRunner applied exactly 6 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 5, 'schema_migrations contains 5 rows');
+    assert(migRecords.rows.length === 6, 'schema_migrations contains 6 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
     assert(migRecords.rows[3].version === '004', 'Fourth migration is version 004');
     assert(migRecords.rows[4].version === '005', 'Fifth migration is version 005');
+    assert(migRecords.rows[5].version === '006', 'Sixth migration is version 006');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);
@@ -79,6 +80,16 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(tableNames.has('collection_mandates'), "Table 'collection_mandates' exists");
     assert(tableNames.has('repayment_schedules'), "Table 'repayment_schedules' exists");
     assert(tableNames.has('fineract_sync_events'), "Table 'fineract_sync_events' exists");
+    assert(tableNames.has('loan_servicing_accounts'), "Table 'loan_servicing_accounts' exists");
+    assert(tableNames.has('loan_servicing_events'), "Table 'loan_servicing_events' exists");
+    assert(tableNames.has('repayment_allocation_events'), "Table 'repayment_allocation_events' exists");
+    assert(tableNames.has('delinquency_history'), "Table 'delinquency_history' exists");
+    assert(tableNames.has('collection_cases'), "Table 'collection_cases' exists");
+    assert(tableNames.has('collection_case_actions'), "Table 'collection_case_actions' exists");
+    assert(tableNames.has('promise_to_pay_records'), "Table 'promise_to_pay_records' exists");
+    assert(tableNames.has('loan_settlement_quotes'), "Table 'loan_settlement_quotes' exists");
+    assert(tableNames.has('loan_closure_records'), "Table 'loan_closure_records' exists");
+    assert(tableNames.has('servicing_reconciliation_batches'), "Table 'servicing_reconciliation_batches' exists");
   } catch (err: any) {
     failed++;
     errors.push(err.message);

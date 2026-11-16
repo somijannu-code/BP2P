@@ -29,9 +29,10 @@ export interface ApplicationRecord {
 
 export class BorrowerApplicationService {
   /**
-   * Statutory Cap for P2P Single Borrower: Max ₹50,000 (5,000,000 paise)
+   * Statutory Aggregate Cap for P2P Borrower across all platforms: Max ₹10,00,000 (100,000,000 paise)
+   * (RBI NBFC-P2P Directions 2017/2019/2024 §6(1)(ii))
    */
-  public static readonly STATUTORY_MAX_BORROWER_CAP_PAISE = 5000000n;
+  public static readonly STATUTORY_MAX_BORROWER_CAP_PAISE = 100000000n;
 
   /**
    * Maximum Permissible P2P Tenure: 36 Months
@@ -47,13 +48,13 @@ export class BorrowerApplicationService {
   ): Promise<ApplicationRecord> {
     const client = db || (await PostgresConnectionManager.getClient());
 
-    // 1. Validate Statutory Cap (Max ₹50,000)
+    // 1. Validate Statutory Aggregate Borrower Cap (Max ₹10,00,000)
     if (params.requestedAmountPaise <= 0n) {
       throw new Error('Requested loan amount must be greater than zero');
     }
     if (params.requestedAmountPaise > this.STATUTORY_MAX_BORROWER_CAP_PAISE) {
       throw new Error(
-        `Statutory Cap Breach: P2P Directions cap single-borrower exposure at ₹50,000 (${this.STATUTORY_MAX_BORROWER_CAP_PAISE} paise). Requested: ${params.requestedAmountPaise} paise.`
+        `Statutory Cap Breach: RBI NBFC-P2P Directions cap aggregate borrower exposure across all P2P platforms at ₹10,00,000 (${this.STATUTORY_MAX_BORROWER_CAP_PAISE} paise). Requested: ${params.requestedAmountPaise} paise.`
       );
     }
 
@@ -132,7 +133,7 @@ export class BorrowerApplicationService {
     const newPurpose = updates.loanPurpose ? updates.loanPurpose.trim() : app.loan_purpose;
 
     if (newAmount > this.STATUTORY_MAX_BORROWER_CAP_PAISE) {
-      throw new Error(`Requested amount exceeds statutory ₹50,000 cap`);
+      throw new Error(`Requested amount exceeds statutory aggregate borrower ₹10,00,000 cap`);
     }
     if (newTenure <= 0 || newTenure > this.MAX_PERMISSIBLE_TENURE_MONTHS) {
       throw new Error(`Tenure must be between 1 and 36 months`);

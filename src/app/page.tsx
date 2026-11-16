@@ -12,6 +12,9 @@ import BorrowerDashboard from '@/components/borrower/BorrowerDashboard';
 import LoanApplicationWizard from '@/components/borrower/LoanApplicationWizard';
 import OperationsConsole from '@/components/admin/OperationsConsole';
 import IntegrationAdminConsole from '@/components/admin/IntegrationAdminConsole';
+import OperationsServicingConsole from '@/components/admin/OperationsServicingConsole';
+import BorrowerRepaymentPortal from '@/components/borrower/BorrowerRepaymentPortal';
+import LenderServicingDashboard from '@/components/lender/LenderServicingDashboard';
 import KycModal from '@/components/KycModal';
 import StatementModal from '@/components/StatementModal';
 import { ShieldCheck, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
@@ -70,7 +73,9 @@ export default function Home() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {activeRole === 'LENDER' ? (
           <>
-            {activeTab === 'dashboard' || activeTab === 'wallet' ? (
+            {activeTab === 'servicing' ? (
+              <LenderServicingDashboard />
+            ) : activeTab === 'dashboard' || activeTab === 'wallet' ? (
               <LenderDashboard onNavigateTab={setActiveTab} />
             ) : (
               <ManualMarketplaceView />
@@ -78,14 +83,22 @@ export default function Home() {
           </>
         ) : activeRole === 'BORROWER' ? (
           <>
-            {activeTab === 'apply_loan' ? (
+            {activeTab === 'repayments' ? (
+              <BorrowerRepaymentPortal />
+            ) : activeTab === 'apply_loan' ? (
               <LoanApplicationWizard onCancel={() => setActiveTab('borrower_overview')} />
             ) : (
               <BorrowerDashboard onNavigateTab={setActiveTab} />
             )}
           </>
         ) : (
-          activeTab === 'integrations' ? <IntegrationAdminConsole /> : <OperationsConsole />
+          activeTab === 'servicing_ops' ? (
+            <OperationsServicingConsole />
+          ) : activeTab === 'integrations' ? (
+            <IntegrationAdminConsole />
+          ) : (
+            <OperationsConsole />
+          )
         )}
       </main>
 

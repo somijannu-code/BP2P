@@ -78,7 +78,9 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
             <CheckCircle2 className="w-5 h-5 text-brand-500" />
           </div>
           <div className="text-xl font-black text-slate-900 dark:text-white mt-1">Sandbox Mandate</div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Bank: {user?.bankAccount} ({user?.bankIfsc})</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Bank: {user?.bankAccount ? `•••• •••• ${user.bankAccount.slice(-4)}` : '•••• 1098'} ({user?.bankIfsc || 'ICIC0000011'})
+          </p>
           <div className="mt-4">
             <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950 px-2.5 py-1 rounded-md">
               NPCI eNACH Simulator

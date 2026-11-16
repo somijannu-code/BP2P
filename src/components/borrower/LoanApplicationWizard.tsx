@@ -371,7 +371,7 @@ export default function LoanApplicationWizard({ onApplicationCompleted, onCancel
             <div className="flex items-center gap-2 p-3 rounded-2xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800 text-brand-800 dark:text-brand-300 text-xs">
               <Info className="w-4 h-4 shrink-0 text-brand-600 dark:text-brand-400" />
               <span>
-                <strong>RBI Master Directions Limit:</strong> Under statutory NBFC-P2P norms, a borrower can borrow a maximum of ₹50,000 across all P2P platforms at any given point in time.
+                <strong>RBI Master Directions Limit:</strong> Under statutory NBFC-P2P norms, a borrower can borrow a maximum aggregate of ₹10,00,000 (₹10 Lakh) across all P2P platforms at any given point in time (co-funded by individual peer lenders contributing up to ₹50,000 each).
               </span>
             </div>
 
@@ -387,15 +387,15 @@ export default function LoanApplicationWizard({ onApplicationCompleted, onCancel
               <input
                 type="range"
                 min="5000"
-                max="50000"
-                step="2500"
+                max="1000000"
+                step="5000"
                 value={requestedAmount}
                 onChange={(e) => setRequestedAmount(Number(e.target.value))}
                 className="w-full accent-brand-500 cursor-pointer"
               />
               <div className="flex justify-between text-[11px] text-slate-400 font-semibold mt-1">
                 <span>Min: ₹5,000</span>
-                <span>Max: ₹50,000 (Statutory Cap)</span>
+                <span>Max: ₹10,00,000 (Statutory Cap)</span>
               </div>
             </div>
 
@@ -629,7 +629,7 @@ export default function LoanApplicationWizard({ onApplicationCompleted, onCancel
                   className="mt-0.5 rounded text-brand-600 focus:ring-brand-500"
                 />
                 <span className="text-xs text-slate-700 dark:text-slate-300">
-                  <strong>Cap Compliance (KO-REG-001):</strong> I solemnly affirm that my total aggregate outstanding borrowings across all RBI-registered Peer-to-Peer lending platforms in India does not exceed ₹50,000.
+                  <strong>Cap Compliance (KO-REG-001):</strong> I solemnly affirm that my total aggregate outstanding borrowings across all RBI-registered Peer-to-Peer lending platforms in India does not exceed ₹10,00,000.
                 </span>
               </label>
 
@@ -743,8 +743,8 @@ export default function LoanApplicationWizard({ onApplicationCompleted, onCancel
           <button
             type="button"
             onClick={() => {
-              if (step === 1 && requestedAmount > 50000) {
-                setErrorMsg('Loan amount cannot exceed ₹50,000 statutory cap.');
+              if (step === 1 && requestedAmount > 1000000) {
+                setErrorMsg('Loan amount cannot exceed ₹10,00,000 statutory cap.');
                 return;
               }
               setErrorMsg(null);

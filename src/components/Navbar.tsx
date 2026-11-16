@@ -62,6 +62,16 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
                   Manual P2P Marketplace
                 </button>
                 <button
+                  onClick={() => setActiveTab('servicing')}
+                  className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                    activeTab === 'servicing'
+                      ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/70 dark:text-brand-400 border border-brand-200 dark:border-brand-800'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  Servicing & Returns
+                </button>
+                <button
                   onClick={() => setActiveTab('wallet')}
                   className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
                     activeTab === 'wallet'
@@ -94,6 +104,16 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
                 >
                   Apply For Loan (Wizard)
                 </button>
+                <button
+                  onClick={() => setActiveTab('repayments')}
+                  className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                    activeTab === 'repayments'
+                      ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/70 dark:text-brand-400 border border-brand-200 dark:border-brand-800'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  Repayments & Servicing
+                </button>
               </>
             ) : (
               <>
@@ -106,6 +126,16 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
                   }`}
                 >
                   Operations Console
+                </button>
+                <button
+                  onClick={() => setActiveTab('servicing_ops')}
+                  className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                    activeTab === 'servicing_ops'
+                      ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/70 dark:text-brand-400 border border-brand-200 dark:border-brand-800'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  Loan Servicing Suite
                 </button>
                 <button
                   onClick={() => setActiveTab('integrations')}

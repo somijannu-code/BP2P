@@ -43,7 +43,7 @@ export async function runBorrowerApplicationTests(): Promise<{ passed: number; f
     ('PERSONAL_P2P', 'Personal P2P Loan', 1000000, 5000000, 1, 36, 1200, 2400, 200);
   `);
 
-  // Test 1: Statutory Cap Check (> ₹50,000 / 5,000,000 paise rejected)
+  // Test 1: Statutory Aggregate Borrower Cap Check (> ₹10,00,000 / 100,000,000 paise rejected)
   try {
     let capRejected = false;
     try {
@@ -51,18 +51,18 @@ export async function runBorrowerApplicationTests(): Promise<{ passed: number; f
         {
           borrowerId: 501n,
           productId: 'PERSONAL_P2P',
-          requestedAmountPaise: 5000001n, // 1 paisa above ₹50,000
+          requestedAmountPaise: 100000001n, // 1 paisa above ₹10,00,000
           requestedTenureMonths: 12,
           loanPurpose: 'Medical emergency',
         },
         db
       );
     } catch (err: any) {
-      if (err.message.includes('Statutory Cap Breach') && err.message.includes('50,000')) {
+      if (err.message.includes('Statutory Cap Breach') && err.message.includes('10,00,000')) {
         capRejected = true;
       }
     }
-    assert(capRejected, 'Rejects application with principal > statutory cap of ₹50,000 (5,000,000 paise)');
+    assert(capRejected, 'Rejects application with principal > statutory cap of ₹10,00,000 (100,000,000 paise)');
   } catch (err: any) {
     failed++;
     errors.push(err.message);

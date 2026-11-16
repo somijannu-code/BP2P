@@ -93,10 +93,10 @@ export class UnderwritingEngine {
     const knockouts: string[] = [];
     const adverseReasons: string[] = [];
 
-    // KO-REG-001: Statutory Single Borrower Cap (₹50,000)
-    if (requestedAmountPaise > 5000000n) {
+    // KO-REG-001: Statutory Aggregate Borrower Cap (₹10,00,000 / 100,000,000 paise under §6(1)(ii))
+    if (requestedAmountPaise > 100000000n) {
       knockouts.push('KO-REG-001');
-      adverseReasons.push('Requested loan amount exceeds statutory P2P single-borrower cap of ₹50,000');
+      adverseReasons.push('Requested loan amount exceeds statutory P2P aggregate borrower cap of ₹10,00,000 across all platforms');
     }
 
     // KO-REG-002: Statutory Max Tenure (36 Months)

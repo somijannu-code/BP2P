@@ -325,7 +325,7 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
           <div className="w-full max-w-md bg-white dark:bg-navy-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
             <h3 className="text-lg font-black text-slate-900 dark:text-white mb-1">Withdraw Escrow Balance</h3>
             <p className="text-xs text-slate-500 mb-4">
-              Funds will be sent via instant IMPS to verified bank ({user?.bankAccount}).
+              Funds will be sent via instant IMPS to verified bank ({user?.bankAccount ? `•••• ${user.bankAccount.slice(-4)}` : '•••• 4321'}).
             </p>
 
             <form onSubmit={handleWithdrawSubmit} className="space-y-4">

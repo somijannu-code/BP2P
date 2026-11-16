@@ -22,10 +22,16 @@ import { runEscrowTests } from './escrow/escrow.test';
 import { runESignTests } from './esign/esign.test';
 import { runRepaymentTests } from './repayment/repayment.test';
 import { runFineractSyncTests } from './fineract/sync.test';
+import { runServicingLifecycleTests } from './servicing/lifecycle.test';
+import { runServicingAllocationTests } from './servicing/allocation.test';
+import { runServicingDelinquencyTests } from './servicing/delinquency.test';
+import { runServicingCollectionsTests } from './servicing/collections.test';
+import { runServicingSettlementTests } from './servicing/settlement.test';
+import { runServicingE2ETests } from './servicing/e2e-workflow.test';
 
 async function main() {
   console.log('=============================================================================');
-  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4 & 5)');
+  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5 & 6)');
   console.log('=============================================================================');
 
   const startTime = Date.now();
@@ -35,7 +41,7 @@ async function main() {
 
   const suites = [
     { name: 'Financial Precision & Money Model', fn: runMoneyTests },
-    { name: 'Database Schema & Migrations (001-005)', fn: runSchemaTests },
+    { name: 'Database Schema & Migrations (001-006)', fn: runSchemaTests },
     { name: 'Double-Entry Financial Ledger', fn: runLedgerTests },
     { name: 'P2P Participant Subledger', fn: runSubledgerTests },
     { name: 'Idempotency & Transactional Outbox', fn: runIdempotencyTests },
@@ -51,6 +57,12 @@ async function main() {
     { name: 'Digital Loan Agreements & NeSL eSign', fn: runESignTests },
     { name: 'Repayment Collections, Mandates & Payment Webhooks', fn: runRepaymentTests },
     { name: 'Apache Fineract Synchronization & GL Trial Balance', fn: runFineractSyncTests },
+    { name: 'Loan Servicing Lifecycle & State Machine', fn: runServicingLifecycleTests },
+    { name: 'Repayment Allocation & Waterfall Engine', fn: runServicingAllocationTests },
+    { name: 'Delinquency Engine & DPD Tracking', fn: runServicingDelinquencyTests },
+    { name: 'Fair Practices Collections & PTP Management', fn: runServicingCollectionsTests },
+    { name: 'Loan Settlement, Prepayment Payoff & Closure Certification', fn: runServicingSettlementTests },
+    { name: '18-Step End-to-End Synthetic Loan Servicing Workflow', fn: runServicingE2ETests },
   ];
 
   for (const suite of suites) {
@@ -82,7 +94,7 @@ async function main() {
     allErrors.forEach((e, idx) => console.error(`  ${idx + 1}. ${e}`));
     process.exit(1);
   } else {
-    console.log('\nALL PHASE 3, 4 & 5 AUTOMATED TESTS PASSED CLEANLY (100% SUCCESS)!');
+    console.log('\nALL PHASE 3, 4, 5 & 6 AUTOMATED TESTS PASSED CLEANLY (100% SUCCESS)!');
     process.exit(0);
   }
 }
