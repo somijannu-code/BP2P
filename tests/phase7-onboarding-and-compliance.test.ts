@@ -314,7 +314,10 @@ export async function runPhase7Tests(): Promise<{ passed: number; failed: number
     try {
       await ConsentManagementService.withdrawConsent(partId, 'TERMS_OF_SERVICE', db);
     } catch (err: any) {
-      mandatoryWithdrawBlocked = err.message.includes('Statutory Retention Block');
+      mandatoryWithdrawBlocked =
+        err.message.includes('Contractual Necessity') ||
+        err.message.includes('Statutory Retention Block') ||
+        err.message.includes('Mandatory Purpose Block');
     }
     assert(mandatoryWithdrawBlocked, 'Unilateral withdrawal of mandatory terms during active relationship blocked');
   } catch (err: any) {

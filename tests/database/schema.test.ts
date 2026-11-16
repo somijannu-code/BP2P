@@ -33,11 +33,11 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 9, `MigrationRunner applied exactly 9 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 10, `MigrationRunner applied exactly 10 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 9, 'schema_migrations contains 9 rows');
+    assert(migRecords.rows.length === 10, 'schema_migrations contains 10 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
@@ -47,6 +47,7 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(migRecords.rows[6].version === '007', 'Seventh migration is version 007');
     assert(migRecords.rows[7].version === '008', 'Eighth migration is version 008');
     assert(migRecords.rows[8].version === '009', 'Ninth migration is version 009');
+    assert(migRecords.rows[9].version === '010', 'Tenth migration is version 010');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);
@@ -95,6 +96,23 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(tableNames.has('servicing_reconciliation_batches'), "Table 'servicing_reconciliation_batches' exists");
     assert(tableNames.has('rbi_registration_records'), "Table 'rbi_registration_records' exists");
     assert(tableNames.has('rbi_registration_audit_log'), "Table 'rbi_registration_audit_log' exists");
+    assert(tableNames.has('consent_purposes'), "Table 'consent_purposes' exists");
+    assert(tableNames.has('dpdp_commencement_register'), "Table 'dpdp_commencement_register' exists");
+
+    // Verify migration 010 columns and data
+    const cpCols = await db.query<any>(
+      "SELECT column_name FROM information_schema.columns WHERE table_name = 'consent_purposes';"
+    );
+    const cpColNames = new Set(cpCols.rows.map(r => r.column_name));
+    assert(cpColNames.has('processing_legal_basis'), "consent_purposes has 'processing_legal_basis' column (Migration 010)");
+    assert(cpColNames.has('withdrawal_behavior'), "consent_purposes has 'withdrawal_behavior' column (Migration 010)");
+
+    // Verify Sec_6_4_6 exists in dpdp_commencement_register
+    const regRes = await db.query<any>(
+      "SELECT provision_section, commencement_status FROM dpdp_commencement_register WHERE provision_section = 'Sec_6_4_6';"
+    );
+    assert(regRes.rows.length === 1, "dpdp_commencement_register contains 'Sec_6_4_6'");
+    assert(regRes.rows[0].commencement_status === 'FUTURE_COMMENCEMENT', "Sec_6_4_6 is FUTURE_COMMENCEMENT");
   } catch (err: any) {
     failed++;
     errors.push(err.message);

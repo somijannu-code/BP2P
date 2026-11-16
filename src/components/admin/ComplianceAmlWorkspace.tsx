@@ -476,8 +476,8 @@ export default function ComplianceAmlWorkspace() {
               <span className="font-bold text-white block">4. Digital Personal Data Protection Act, 2023 (Gazette Notification G.S.R. 843(E))</span>
               <span className="text-slate-400">
                 • <strong>13 Nov 2025</strong>: Phase 1 Preliminary provisions & DPBI setup (IN_FORCE).
-                <br />• <strong>13 Nov 2026</strong>: Phase 2 Section 6(9) Consent Withdrawal & Section 27(1)(d) DPBI voluntary undertakings (IN_FORCE).
-                <br />• <strong>13 May 2027</strong>: Phase 3 Sections 3–5, 6(1)–(8), 7–17 (FUTURE_COMMENCEMENT - Proactive Adoption underway).
+                <br />• <strong>13 Nov 2026</strong>: Phase 2 Section 6(9) Consent Manager Registration & Section 27(1)(d) DPBI voluntary undertakings (IN_FORCE).
+                <br />• <strong>13 May 2027</strong>: Phase 3 Sections 3–5, 6(1)–(8) [including Section 6(4)–(6) Consent Withdrawal], 7–17 (FUTURE_COMMENCEMENT - Internal privacy controls operating proactively).
               </span>
             </div>
           </div>

@@ -4,7 +4,8 @@
 //   - Granular, unbundled, versioned affirmative consent capture (DPDP Act §6)
 //   - Strict Authenticated Session Linkage (preventing unauthenticated or spoofed consent)
 //   - Prohibition of pre-selected checkboxes; requires explicit affirmative opt-in
-//   - Withdrawal mechanism under Section 6(9) (in force as of 13 Nov 2026)
+//   - Proactive consent withdrawal mechanism (anticipating DPDP Act §6(4)–(6), scheduled 13 May 2027)
+//   - Distinct handling of statutory processing (PMLA §12 / RBI KYC) vs consent-based processing
 //   - Preserves separate affirmative lender selection for every loan slice under Model A
 // =============================================================================
 
@@ -16,6 +17,8 @@ export interface ConsentPurpose {
   title: string;
   description: string;
   isMandatory: boolean;
+  processingLegalBasis?: 'CONSENT_BASED' | 'PROCESSING_REQUIRED_BY_LAW' | 'CONTRACTUAL_NECESSITY';
+  withdrawalBehavior?: 'ALLOW_SELF_SERVICE' | 'PROCESSING_REQUIRED_BY_LAW' | 'CONTRACTUAL_TERMINATION_REQUIRED';
   applicableParty: 'BORROWER' | 'LENDER' | 'ALL';
   version: string;
   isActive: boolean;
@@ -58,6 +61,8 @@ export class ConsentManagementService {
       title: r.title,
       description: r.description,
       isMandatory: Boolean(r.is_mandatory),
+      processingLegalBasis: r.processing_legal_basis,
+      withdrawalBehavior: r.withdrawal_behavior,
       applicableParty: r.applicable_party,
       version: r.version,
       isActive: Boolean(r.is_active),
@@ -144,9 +149,12 @@ export class ConsentManagementService {
   }
 
   /**
-   * Withdraws an optional consent pursuant to DPDP Act 2023 Section 6(9) (In force as of 13 Nov 2026).
+   * Withdraws an optional consent pursuant to platform internal privacy controls
+   * (proactively implementing DPDP Act 2023 Section 6(4)–(6) scheduled for statutory commencement on 13 May 2027).
    * Invariants:
-   *   - Mandatory regulatory consents (e.g. KYC_PROCESSING) cannot be unilaterally withdrawn during active relationship.
+   *   - Mandatory statutory processing (e.g. KYC_PROCESSING, PAN_VERIFICATION) cannot be withdrawn under consent
+   *     as processing is mandated by law (PMLA §12, RBI KYC Directions §16/58; DPDP §4(1)(b) / §7(c)).
+   *   - Contractual necessity processing (e.g. TERMS_OF_SERVICE) requires platform account closure.
    *   - Repeated withdrawal requests are idempotent.
    *   - Publishes transactional_outbox event for reliable downstream propagation.
    */
@@ -158,7 +166,7 @@ export class ConsentManagementService {
     const db = dbClient || (await PostgresConnectionManager.getClient());
 
     const purposeRes = await db.query(
-      'SELECT is_mandatory FROM consent_purposes WHERE purpose_code = $1',
+      'SELECT is_mandatory, processing_legal_basis, withdrawal_behavior FROM consent_purposes WHERE purpose_code = $1',
       [purposeCode]
     );
 
@@ -166,10 +174,23 @@ export class ConsentManagementService {
       throw new Error(`Consent purpose '${purposeCode}' not found.`);
     }
 
-    if (purposeRes.rows[0].is_mandatory) {
+    const purpose = purposeRes.rows[0];
+
+    if (purpose.processing_legal_basis === 'PROCESSING_REQUIRED_BY_LAW' || purpose.withdrawal_behavior === 'PROCESSING_REQUIRED_BY_LAW') {
       throw new Error(
-        `Statutory Retention Block: Mandatory consent '${purposeCode}' cannot be withdrawn ` +
-        `while a loan, application, or servicing account remains active. Ceasing the service relationship is required.`
+        `Processing Required by Law: Purpose '${purposeCode}' is mandated by applicable statutory and regulatory obligations (PMLA 2002 Section 12, PML Rules 2005 Rule 3, and RBI KYC Master Directions Section 16/58). Personal data processing cannot be unilaterally withdrawn under customer consent because consent is not the legal ground for this processing (DPDP Act Section 4(1)(b) / Section 7(c)). Ceasing the customer relationship and closing all accounts is required to initiate statutory retention countdown.`
+      );
+    }
+
+    if (purpose.withdrawal_behavior === 'CONTRACTUAL_TERMINATION_REQUIRED' || purpose.processing_legal_basis === 'CONTRACTUAL_NECESSITY') {
+      throw new Error(
+        `Contractual Necessity: Purpose '${purposeCode}' is required for the performance of the platform service agreement under the Indian Contract Act, 1872. Account closure and relationship termination is required to terminate contractual processing.`
+      );
+    }
+
+    if (purpose.is_mandatory) {
+      throw new Error(
+        `Mandatory Purpose Block: Mandatory purpose '${purposeCode}' cannot be withdrawn while the service relationship remains active.`
       );
     }
 
@@ -182,11 +203,14 @@ export class ConsentManagementService {
     );
 
     if (existing.rows.length > 0 && existing.rows[0].status === 'WITHDRAWN') {
+      const prevWithdrawnAt = existing.rows[0].withdrawn_at
+        ? new Date(existing.rows[0].withdrawn_at).toISOString()
+        : new Date().toISOString();
       return {
         success: true,
-        message: `Consent for '${purposeCode}' was already withdrawn on ${existing.rows[0].withdrawn_at}. Request is idempotent.`,
+        message: `Consent for '${purposeCode}' was already withdrawn on ${prevWithdrawnAt}. Request is idempotent.`,
         idempotent: true,
-        withdrawnAt: existing.rows[0].withdrawn_at,
+        withdrawnAt: prevWithdrawnAt,
       };
     }
 
@@ -214,13 +238,14 @@ export class ConsentManagementService {
           withdrawnAt,
           channel: 'CUSTOMER_PORTAL_DSAR',
           propagationState: 'QUEUED',
+          notes: 'INTERNAL_PRIVACY_CONTROL',
         }),
       ]
     );
 
     return {
       success: true,
-      message: `Consent for '${purposeCode}' successfully withdrawn under DPDP Act 2023 Section 6(9).`,
+      message: `Consent for '${purposeCode}' successfully withdrawn under platform internal privacy controls (anticipating DPDP Act Section 6(4)).`,
       idempotent: false,
       withdrawnAt,
     };

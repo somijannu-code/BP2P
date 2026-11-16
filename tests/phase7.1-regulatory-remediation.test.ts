@@ -194,10 +194,15 @@ export async function runPhase71RemediationTests(): Promise<{ passed: number; fa
   try {
     const asOfNov2026 = new Date('2026-11-16T00:00:00.000Z');
 
-    // 3.1 Clause (b) Section 6(9) is IN_FORCE as of 13 Nov 2026
+    // 3.1 Clause (b) Section 6(9) is IN_FORCE as of 13 Nov 2026 (Consent Manager Registration)
     const sec69 = DpdpCommencementEngine.evaluateProvision('Sec_6_9', asOfNov2026);
-    assert(sec69.currentStatus === 'IN_FORCE', 'Section 6(9) Consent Withdrawal is IN_FORCE as of 16 Nov 2026');
+    assert(sec69.currentStatus === 'IN_FORCE', 'Section 6(9) Consent Manager Registration is IN_FORCE as of 16 Nov 2026');
     assert(sec69.isLegallyEnforceableNow === true, 'Section 6(9) is legally enforceable');
+
+    // 3.1b Clause (c) Section 6(4)-(6) is FUTURE_COMMENCEMENT (Consent Withdrawal)
+    const sec646 = DpdpCommencementEngine.evaluateProvision('Sec_6_4_6', asOfNov2026);
+    assert(sec646.currentStatus === 'FUTURE_COMMENCEMENT', 'Section 6(4)-(6) Consent Withdrawal is FUTURE_COMMENCEMENT (13 May 2027)');
+    assert(sec646.platformImplementationStatus === 'PROACTIVE_ADOPTION', 'Platform implements consent withdrawal as PROACTIVE_ADOPTION');
 
     // 3.2 Clause (c) Sections 3-5 and 6(1)-(8) are FUTURE_COMMENCEMENT (13 May 2027)
     const sec618 = DpdpCommencementEngine.evaluateProvision('Sec_6_1_8', asOfNov2026);
@@ -208,10 +213,13 @@ export async function runPhase71RemediationTests(): Promise<{ passed: number; fa
     const sec11 = DpdpCommencementEngine.evaluateProvision('Sec_11', asOfNov2026);
     assert(sec11.currentStatus === 'FUTURE_COMMENCEMENT', 'Section 11 Data Principal Rights scheduled for 13 May 2027');
 
-    // 3.4 Context resolution for consent withdrawal vs DSAR
+    // 3.4 Context resolution for consent withdrawal vs Consent Manager registration vs DSAR
     const withCtx = DpdpCommencementEngine.getLegalContextForFeature('CONSENT_WITHDRAWAL');
+    const cmCtx = DpdpCommencementEngine.getLegalContextForFeature('CONSENT_MANAGER_REGISTRATION');
     const dsarCtx = DpdpCommencementEngine.getLegalContextForFeature('DSAR_EXPORT');
-    assert(withCtx.dpdpStatus === 'IN_FORCE', 'Consent withdrawal has active DPDP status');
+    assert(withCtx.dpdpStatus === 'FUTURE_COMMENCEMENT', 'Consent withdrawal has future commencement status under DPDP');
+    assert(withCtx.isProactiveAdoption === true, 'Consent withdrawal is internal privacy control / proactive adoption');
+    assert(cmCtx.dpdpStatus === 'IN_FORCE', 'Consent Manager registration is IN_FORCE under Section 6(9)');
     assert(dsarCtx.isProactiveAdoption === true, 'DSAR export labeled as proactive transparency ahead of May 2027');
   } catch (err: any) {
     failed++;

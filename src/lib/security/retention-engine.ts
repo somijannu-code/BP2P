@@ -235,7 +235,9 @@ export class StatutoryRetentionEngine {
 
   /**
    * Asserts whether a customer DSAR erasure request can legally be fulfilled
-   * Fulfills: DPDP Act 2023 Section 17(1)(b) & (c) statutory override of Section 12 erasure rights
+   * Fulfills: Direct statutory commands under PMLA Section 12(1) and RBI KYC Section 58
+   *           (aligned with future DPDP Act 2023 Section 8(7) & 12(3) statutory retention carve-outs).
+   * Note: Section 17(1)(b) applies strictly to courts/tribunals and is NOT used as an NBFC retention ground.
    */
   public static evaluateDsarDeletionRequest(params: {
     clockEvaluation: RetentionClockEvaluation;
@@ -256,14 +258,14 @@ export class StatutoryRetentionEngine {
     if (params.clockEvaluation.status === 'RETENTION_ACTIVE') {
       return {
         isAllowed: false,
-        rejectionReason: `STATUTORY_RETENTION_ACTIVE: Data Principal erasure request subordinated to mandatory statutory record retention until ${params.clockEvaluation.retentionEndDate.slice(0, 10)}.`,
-        statutoryBasis: 'DPDP Act 2023 Section 17(1)(b) override & PMLA Section 12(1)',
+        rejectionReason: `STATUTORY_RETENTION_ACTIVE: Data Principal erasure request subordinated to mandatory statutory record retention until ${params.clockEvaluation.retentionEndDate.slice(0, 10)}. Statutory command under PMLA 2002 Section 12(1) and RBI KYC Master Directions 2025 Section 58 (aligned with DPDP Section 8(7) statutory retention carve-out).`,
+        statutoryBasis: 'PMLA 2002 Section 12(1)(a)/(c)/(e) & RBI KYC Master Directions 2025 §58',
       };
     }
 
     return {
       isAllowed: true,
-      statutoryBasis: 'DPDP Act 2023 Section 12 (Statutory retention period successfully lapsed)',
+      statutoryBasis: 'PMLA retention expired; erasure permitted under platform data minimisation and DPDP Section 12(3)',
     };
   }
 

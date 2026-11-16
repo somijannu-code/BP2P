@@ -5,8 +5,8 @@
 //             dated 13 November 2025 and Digital Personal Data Protection Rules 2025.
 // As of 16 November 2026:
 //   - 13 Nov 2025: Phase 1 provisions in force (Preliminary, Definitions, DPBI Setup)
-//   - 13 Nov 2026: Phase 2 provisions in force (Sec 6(9) Consent Withdrawal, Sec 27(1)(d))
-//   - 13 May 2027: Phase 3 provisions scheduled (Sec 3-5, 6(1)-(8), 7-17 Data Fiduciary Duties)
+//   - 13 Nov 2026: Phase 2 provisions in force (Sec 6(9) Consent Manager Registration, Sec 27(1)(d))
+//   - 13 May 2027: Phase 3 provisions scheduled (Sec 3-5, 6(1)-(8) including Sec 6(4)-(6) Consent Withdrawal, 7-17 Data Fiduciary Duties)
 // =============================================================================
 
 export type DpdpCommencementStatus =
@@ -69,13 +69,13 @@ export class DpdpCommencementEngine {
     // --- Phase 2: Commenced 13 November 2026 (1 Year Post-Notification - G.S.R. 843(E) Clause (b)) ---
     {
       provisionSection: 'Sec_6_9',
-      provisionTitle: 'Right of Data Principal to withdraw consent with equivalent ease',
+      provisionTitle: 'Registration of Consent Managers with Data Protection Board under Section 6(9)',
       gazetteNotificationRef: 'G.S.R. 843(E) Clause (b)',
       notificationDate: '2025-11-13',
       scheduledCommencementDate: '2026-11-13',
-      interimLegalBasis: 'DPDP Statutory Mandate (Commenced 1 year post-publication)',
+      interimLegalBasis: 'DPDP Act 2023 Gazette Notification G.S.R. 843(E) Clause (b)',
       platformImplementationStatus: 'IMPLEMENTED',
-      enforceabilityNotes: 'In force as of 13 November 2026. Live statutory duty on Data Fiduciaries.',
+      enforceabilityNotes: 'In force since 13 November 2026. Mandates registration and technical/operational conditions for Consent Managers with the Board under Section 6(9).',
     },
     {
       provisionSection: 'Sec_27_1_d',
@@ -110,14 +110,24 @@ export class DpdpCommencementEngine {
       enforceabilityNotes: 'Scheduled to commence 18 months post-publication on 13 May 2027.',
     },
     {
+      provisionSection: 'Sec_6_4_6',
+      provisionTitle: 'Data Principal right to withdraw consent (Sec 6(4)), consequences (Sec 6(5)), and cessation of processing with processor propagation (Sec 6(6))',
+      gazetteNotificationRef: 'G.S.R. 843(E) Clause (c)',
+      notificationDate: '2025-11-13',
+      scheduledCommencementDate: '2027-05-13',
+      interimLegalBasis: 'Internal Privacy Control & Proactive Implementation (IT Act SPDI Rules 2011)',
+      platformImplementationStatus: 'PROACTIVE_ADOPTION',
+      enforceabilityNotes: 'Scheduled to commence 18 months post-publication on 13 May 2027 under Clause (c). Operates proactively on the platform as an internal privacy control.',
+    },
+    {
       provisionSection: 'Sec_6_1_8',
-      provisionTitle: 'Requirements for valid unbundled consent & registered Consent Managers',
+      provisionTitle: 'Requirements for valid unbundled consent & registered Consent Manager framework (Sec 6(1)-(3), 6(7)-(8), 6(10))',
       gazetteNotificationRef: 'G.S.R. 843(E) Clause (c)',
       notificationDate: '2025-11-13',
       scheduledCommencementDate: '2027-05-13',
       interimLegalBasis: 'Contractual Consent & RBI Digital Lending Guidelines 2022',
       platformImplementationStatus: 'PROACTIVE_ADOPTION',
-      enforceabilityNotes: 'Scheduled to commence 18 months post-publication on 13 May 2027.',
+      enforceabilityNotes: 'Scheduled to commence 18 months post-publication on 13 May 2027 under Clause (c).',
     },
     {
       provisionSection: 'Sec_7',
@@ -323,13 +333,20 @@ export class DpdpCommencementEngine {
   /**
    * Validates whether a Data Principal right is an active statutory duty or a proactive feature
    */
-  public static getLegalContextForFeature(feature: 'CONSENT_WITHDRAWAL' | 'DSAR_EXPORT' | 'UNBUNDLED_NOTICE'): {
+  public static getLegalContextForFeature(feature: 'CONSENT_WITHDRAWAL' | 'CONSENT_MANAGER_REGISTRATION' | 'DSAR_EXPORT' | 'UNBUNDLED_NOTICE'): {
     dpdpStatus: DpdpCommencementStatus;
     governingLegalBasis: string;
     isProactiveAdoption: boolean;
   } {
     switch (feature) {
       case 'CONSENT_WITHDRAWAL':
+        // Scheduled for 13 May 2027 under G.S.R. 843(E) Clause (c) (Sec 6(4)-(6)). Operates proactively as internal privacy control.
+        return {
+          dpdpStatus: 'FUTURE_COMMENCEMENT',
+          governingLegalBasis: 'Internal Privacy Control & DPDP Act 2023 Section 6(4)–(6) Proactive Implementation (Statutory commencement 13 May 2027)',
+          isProactiveAdoption: true,
+        };
+      case 'CONSENT_MANAGER_REGISTRATION':
         // Commenced on 13 Nov 2026 under G.S.R. 843(E) Clause (b)
         return {
           dpdpStatus: 'IN_FORCE',

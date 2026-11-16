@@ -342,9 +342,9 @@ export async function runPhase721VerificationTests(): Promise<{ passed: number; 
   // ---------------------------------------------------------------------------
   console.log('\n--- 3. Domain C: DPDP Complete Commencement vs Gazette G.S.R. 843(E) ---');
   {
-    // C.1: Verify total count of provisions matches reference fixture exactly (24 provisions)
+    // C.1: Verify total count of provisions matches reference fixture exactly (25 provisions)
     const refCatalog = GAZETTE_GSR_843E_STATUTORY_REFERENCE;
-    assert(refCatalog.length === 24, 'C.1: Independent statutory reference fixture contains exactly 24 provision groups');
+    assert(refCatalog.length === 25, 'C.1: Independent statutory reference fixture contains exactly 25 provision groups');
 
     // C.2: Provision-by-provision comparison against Gazette reference
     const evalDate = new Date('2026-11-16T00:00:00.000Z');
@@ -359,7 +359,7 @@ export async function runPhase721VerificationTests(): Promise<{ passed: number; 
         matchedProvisions++;
       }
     }
-    assert(matchedProvisions === 24, 'C.2: All 24 provisions in engine match Gazette G.S.R. 843(E) dates and clauses');
+    assert(matchedProvisions === 25, 'C.2: All 25 provisions in engine match Gazette G.S.R. 843(E) dates and clauses');
 
     // C.3: Provisions that commenced on publication (Clause a)
     const sec1 = DpdpCommencementEngine.evaluateProvision('Sec_1_2', evalDate);
@@ -368,8 +368,11 @@ export async function runPhase721VerificationTests(): Promise<{ passed: number; 
 
     // C.4: 1-Year commencement group (Clause b: Sec 6(9) & Sec 27(1)(d))
     const sec69 = DpdpCommencementEngine.evaluateProvision('Sec_6_9', evalDate);
-    assert(sec69.currentStatus === 'IN_FORCE', 'C.4: Sec 6(9) (consent withdrawal) in force as of 13 Nov 2026');
+    assert(sec69.currentStatus === 'IN_FORCE', 'C.4: Sec 6(9) (Consent Manager registration) in force as of 13 Nov 2026');
     assert(sec69.isLegallyEnforceableNow === true, 'C.4b: Sec 6(9) legally enforceable against Data Fiduciaries');
+
+    const sec646 = DpdpCommencementEngine.evaluateProvision('Sec_6_4_6', evalDate);
+    assert(sec646.currentStatus === 'FUTURE_COMMENCEMENT', 'C.4d: Sec 6(4)-(6) (Consent Withdrawal) scheduled for 13 May 2027');
 
     const sec271d = DpdpCommencementEngine.evaluateProvision('Sec_27_1_d', evalDate);
     assert(sec271d.currentStatus === 'IN_FORCE', 'C.4c: Sec 27(1)(d) (DPBI voluntary undertakings) in force');
@@ -531,7 +534,7 @@ export async function runPhase721VerificationTests(): Promise<{ passed: number; 
     const beforeActive = await ConsentManagementService.isConsentActive(888, 'MARKETING_OPT_IN', db);
     assert(beforeActive === true, 'F.1: Consent is active prior to withdrawal');
 
-    // F.2: Withdraw consent under DPDP Act Section 6(9)
+    // F.2: Withdraw consent under platform internal privacy controls (anticipating DPDP Act Section 6(4))
     const withdrawRes = await ConsentManagementService.withdrawConsent(888, 'MARKETING_OPT_IN', db);
     assert(withdrawRes.success === true, 'F.2: Consent withdrawal succeeds');
     assert(withdrawRes.idempotent === false, 'F.2b: First withdrawal is not idempotent (actual state change)');
@@ -563,7 +566,7 @@ export async function runPhase721VerificationTests(): Promise<{ passed: number; 
       async () => {
         await ConsentManagementService.withdrawConsent(888, 'KYC_PROCESSING', db);
       },
-      /Statutory Retention Block/,
+      /Processing Required by Law|Statutory Retention Block/,
       'F.6: Mandatory regulatory consent (KYC_PROCESSING) cannot be unilaterally withdrawn'
     );
   }

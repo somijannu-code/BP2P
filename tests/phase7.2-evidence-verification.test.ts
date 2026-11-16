@@ -7,7 +7,7 @@
 //   4. Audit Domain D: UDIN Format Validation vs Verification & Net-Worth Condition
 //   5. Audit Domain E: AML/Sanctions Source Coverage & Fail-Safe Invariants
 //   6. Audit Domain F: Production Cryptographic Readiness & KMS Status
-//   7. Audit Domain G: Consent Evidence Integrity & Section 6(9) Withdrawal
+//   7. Audit Domain G: Consent Evidence Integrity & Consent Withdrawal (Proactive Control)
 //   8. Audit Domain H: PMLA Record Retention Clocks, Leap-Year & Legal Holds
 // =============================================================================
 
@@ -132,10 +132,13 @@ export async function runPhase72EvidenceAuditTests(): Promise<{ passed: number; 
     const sec40 = DpdpCommencementEngine.evaluateProvision('Sec_40_42_43', refDate);
     assert(sec40.currentStatus === 'IN_FORCE', 'Section 40 (Rule-Making Powers) is IN_FORCE');
 
-    // 2.3 Phase 2 (13 Nov 2026): Section 6(9) Consent Withdrawal is IN_FORCE
+    // 2.3 Phase 2 (13 Nov 2026): Section 6(9) Consent Manager Registration is IN_FORCE
     const sec6_9 = DpdpCommencementEngine.evaluateProvision('Sec_6_9', refDate);
-    assert(sec6_9.currentStatus === 'IN_FORCE', 'Section 6(9) Consent Withdrawal is IN_FORCE as of 16 Nov 2026');
+    assert(sec6_9.currentStatus === 'IN_FORCE', 'Section 6(9) Consent Manager Registration is IN_FORCE as of 16 Nov 2026');
     assert(sec6_9.isLegallyEnforceableNow === true, 'Section 6(9) is legally enforceable');
+
+    const sec6_4_6 = DpdpCommencementEngine.evaluateProvision('Sec_6_4_6', refDate);
+    assert(sec6_4_6.currentStatus === 'FUTURE_COMMENCEMENT', 'Section 6(4)-(6) Consent Withdrawal is FUTURE_COMMENCEMENT (13 May 2027)');
 
     const sec27_1_d = DpdpCommencementEngine.evaluateProvision('Sec_27_1_d', refDate);
     assert(sec27_1_d.currentStatus === 'IN_FORCE', 'Section 27(1)(d) (DPBI Withdrawal Undertakings) is IN_FORCE');
@@ -362,9 +365,9 @@ export async function runPhase72EvidenceAuditTests(): Promise<{ passed: number; 
   }
 
   // ---------------------------------------------------------------------------
-  // 7. Audit Domain G: Consent Evidence Integrity & Section 6(9) Withdrawal
+  // 7. Audit Domain G: Consent Evidence Integrity & Consent Withdrawal (Proactive Control)
   // ---------------------------------------------------------------------------
-  console.log('\n--- 7. Audit Domain G: Consent Evidence Integrity & Section 6(9) Withdrawal ---');
+  console.log('\n--- 7. Audit Domain G: Consent Evidence Integrity & Consent Withdrawal (Proactive Control) ---');
   {
     // 7.1 Pre-selected consent without affirmative action strictly rejected
     let preSelectedBlocked = false;
@@ -395,10 +398,13 @@ export async function runPhase72EvidenceAuditTests(): Promise<{ passed: number; 
     }
     assert(spoofBlocked, 'Unauthenticated / spoofed user consent strictly blocked');
 
-    // 7.3 Section 6(9) Consent Withdrawal is IN_FORCE and operational
+    // 7.3 Section 6(4)-(6) Consent Withdrawal is FUTURE_COMMENCEMENT and operational proactively
     const withdrawalContext = DpdpCommencementEngine.getLegalContextForFeature('CONSENT_WITHDRAWAL');
-    assert(withdrawalContext.dpdpStatus === 'IN_FORCE', 'Consent withdrawal has active IN_FORCE status under DPDP');
-    assert(withdrawalContext.isProactiveAdoption === false, 'Consent withdrawal is legally enforceable (not merely proactive)');
+    assert(withdrawalContext.dpdpStatus === 'FUTURE_COMMENCEMENT', 'Consent withdrawal has future commencement status under DPDP');
+    assert(withdrawalContext.isProactiveAdoption === true, 'Consent withdrawal is internal privacy control (proactive adoption)');
+
+    const cmContext = DpdpCommencementEngine.getLegalContextForFeature('CONSENT_MANAGER_REGISTRATION');
+    assert(cmContext.dpdpStatus === 'IN_FORCE', 'Consent Manager Registration is IN_FORCE under Section 6(9)');
   }
 
   // ---------------------------------------------------------------------------
