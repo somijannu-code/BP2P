@@ -1,7 +1,8 @@
 // =============================================================================
-// Phase 3 Master Automated Test Suite Runner
+// Phase 5 Master Automated Test Suite Runner
 // Aggregates: Money math, PostgreSQL schema, double-entry ledger, P2P subledger,
-// idempotency guards, security/crypto, and Fineract client contract tests
+// idempotency guards, security/crypto, Fineract client, origination, underwriting,
+// marketplace, financial execution gate, trustee escrow, eSign, repayments, and Fineract sync
 // =============================================================================
 
 import { runMoneyTests } from './financial/money.test';
@@ -16,10 +17,15 @@ import { runUnderwritingTests } from './underwriting/engine.test';
 import { runPricingTests } from './pricing/pricing.test';
 import { runMarketplaceTests } from './marketplace/marketplace.test';
 import { runSyntheticWorkflowTests } from './e2e/synthetic-workflow.test';
+import { runExecutionGateTests } from './safety/execution-gate.test';
+import { runEscrowTests } from './escrow/escrow.test';
+import { runESignTests } from './esign/esign.test';
+import { runRepaymentTests } from './repayment/repayment.test';
+import { runFineractSyncTests } from './fineract/sync.test';
 
 async function main() {
   console.log('=============================================================================');
-  console.log('P2P LENDING PLATFORM AUTOMATED TEST SUITE (PHASES 3 & 4)');
+  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4 & 5)');
   console.log('=============================================================================');
 
   const startTime = Date.now();
@@ -29,7 +35,7 @@ async function main() {
 
   const suites = [
     { name: 'Financial Precision & Money Model', fn: runMoneyTests },
-    { name: 'Database Schema & Migrations', fn: runSchemaTests },
+    { name: 'Database Schema & Migrations (001-005)', fn: runSchemaTests },
     { name: 'Double-Entry Financial Ledger', fn: runLedgerTests },
     { name: 'P2P Participant Subledger', fn: runSubledgerTests },
     { name: 'Idempotency & Transactional Outbox', fn: runIdempotencyTests },
@@ -40,6 +46,11 @@ async function main() {
     { name: 'Loan Pricing & KFS Disclosures', fn: runPricingTests },
     { name: 'Manual P2P Marketplace & Explicit Consent (Model A)', fn: runMarketplaceTests },
     { name: 'End-to-End Synthetic Workflow (Model A Origination to Funding)', fn: runSyntheticWorkflowTests },
+    { name: 'Central Financial Execution Gate & Fail-Closed Safety', fn: runExecutionGateTests },
+    { name: 'Trustee Escrow Infrastructure & 3-Way Daily Reconciliation', fn: runEscrowTests },
+    { name: 'Digital Loan Agreements & NeSL eSign', fn: runESignTests },
+    { name: 'Repayment Collections, Mandates & Payment Webhooks', fn: runRepaymentTests },
+    { name: 'Apache Fineract Synchronization & GL Trial Balance', fn: runFineractSyncTests },
   ];
 
   for (const suite of suites) {
@@ -71,7 +82,7 @@ async function main() {
     allErrors.forEach((e, idx) => console.error(`  ${idx + 1}. ${e}`));
     process.exit(1);
   } else {
-    console.log('\nALL PHASE 3 AUTOMATED TESTS PASSED CLEANLY (100% SUCCESS)!');
+    console.log('\nALL PHASE 3, 4 & 5 AUTOMATED TESTS PASSED CLEANLY (100% SUCCESS)!');
     process.exit(0);
   }
 }

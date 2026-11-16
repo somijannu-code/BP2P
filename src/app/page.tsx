@@ -11,6 +11,7 @@ import ManualMarketplaceView from '@/components/lender/ManualMarketplaceView';
 import BorrowerDashboard from '@/components/borrower/BorrowerDashboard';
 import LoanApplicationWizard from '@/components/borrower/LoanApplicationWizard';
 import OperationsConsole from '@/components/admin/OperationsConsole';
+import IntegrationAdminConsole from '@/components/admin/IntegrationAdminConsole';
 import KycModal from '@/components/KycModal';
 import StatementModal from '@/components/StatementModal';
 import { ShieldCheck, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
@@ -71,12 +72,8 @@ export default function Home() {
           <>
             {activeTab === 'dashboard' || activeTab === 'wallet' ? (
               <LenderDashboard onNavigateTab={setActiveTab} />
-            ) : activeTab === 'fmpp' ? (
-              <FmppView />
-            ) : activeTab === 'marketplace' ? (
-              <ManualMarketplaceView />
             ) : (
-              <LenderDashboard onNavigateTab={setActiveTab} />
+              <ManualMarketplaceView />
             )}
           </>
         ) : activeRole === 'BORROWER' ? (
@@ -88,7 +85,7 @@ export default function Home() {
             )}
           </>
         ) : (
-          <OperationsConsole />
+          activeTab === 'integrations' ? <IntegrationAdminConsole /> : <OperationsConsole />
         )}
       </main>
 
@@ -101,20 +98,20 @@ export default function Home() {
             </div>
             <div>
               <p className="font-bold text-slate-800 dark:text-slate-200">
-                LenDenClub P2P Lending Platform
+                LenDenClub P2P Lending Platform • Development Architecture Testbed
               </p>
               <p className="text-[11px]">
-                Operated under RBI NBFC-P2P Master Directions • Dual Trustee Escrow by ICICI Trustee Services
+                Conforms to RBI NBFC-P2P Directions & Digital Lending Guidelines 2022 • Dual Trustee Escrow (ICICI Trusteeship)
               </p>
             </div>
           </div>
 
           <div className="text-right text-[11px] space-y-0.5">
             <div>
-              Core Banking Engine: <strong className="text-slate-700 dark:text-slate-300">Apache Fineract 1.x</strong>
+              Core Banking Engine: <strong className="text-slate-700 dark:text-slate-300">Apache Fineract 1.10 GL</strong>
             </div>
             <div>
-              Platform Security: <strong className="text-emerald-500">256-Bit SSL • OWASP Top 10 Compliant</strong>
+              Live Execution Gate: <strong className="text-amber-500 font-bold">FAIL-CLOSED (Sandbox Simulator Mode)</strong>
             </div>
           </div>
         </div>

@@ -3,11 +3,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
   ShieldCheck, AlertCircle, CheckCircle2, Clock, RefreshCw, 
-  PauseCircle, PlayCircle, Eye, ArrowUpRight, Filter, ChevronRight, UserCheck
+  PauseCircle, PlayCircle, Eye, ArrowUpRight, Filter, ChevronRight, UserCheck, Layers
 } from 'lucide-react';
+import IntegrationAdminConsole from './IntegrationAdminConsole';
 
 export default function OperationsConsole() {
-  const [activeTab, setActiveTab] = useState<'TASKS' | 'LISTINGS'>('TASKS');
+  const [activeTab, setActiveTab] = useState<'TASKS' | 'LISTINGS' | 'INTEGRATIONS'>('TASKS');
   const [tasks, setTasks] = useState<any[]>([]);
   const [approvedLoans, setApprovedLoans] = useState<any[]>([]);
   const [listings, setListings] = useState<any[]>([]);
@@ -201,6 +202,18 @@ export default function OperationsConsole() {
               {approvedLoans.length}
             </span>
           )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab('INTEGRATIONS')}
+          className={`pb-3 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === 'INTEGRATIONS'
+              ? 'border-brand-500 text-brand-600 dark:text-brand-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          Institutional Integrations & Safety Gates
         </button>
       </div>
 
@@ -488,6 +501,9 @@ export default function OperationsConsole() {
           </div>
         </div>
       )}
+
+      {/* TAB 3: INSTITUTIONAL INTEGRATIONS & SAFETY GATES */}
+      {activeTab === 'INTEGRATIONS' && <IntegrationAdminConsole />}
     </div>
   );
 }

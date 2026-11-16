@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "test:phase3": "ts-node -O '{\"target\":\"ES2022\",\"module\":\"commonjs\"}' tests/run-all-tests.ts",
+    "test:phase5": "ts-node -O '{\"target\":\"ES2022\",\"module\":\"commonjs\"}' tests/run-all-tests.ts",
     "lint": "next lint"
   },
   "dependencies": {

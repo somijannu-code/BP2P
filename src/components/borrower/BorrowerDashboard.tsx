@@ -49,7 +49,7 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
           </div>
           <h1 className="text-2xl font-black tracking-tight">Welcome, {user?.name}</h1>
           <p className="text-xs text-slate-300 mt-1 max-w-xl">
-            Access instant peer-to-peer personal & business funding with transparent interest rates and flexible tenures, powered by Apache Fineract core loan engines.
+            Submit loan applications subject to automated underwriting rules, credit risk assessment, and maker-checker operational review under RBI digital lending directions.
           </p>
         </div>
       </div>
@@ -59,29 +59,29 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
         {/* CIBIL Score Card */}
         <div className="bg-white dark:bg-navy-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">CIBIL TransUnion Score</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Simulated Bureau Score</span>
             <ShieldCheck className="w-5 h-5 text-emerald-500" />
           </div>
           <div className="text-3xl font-black text-slate-900 dark:text-white">{user?.cibilScore}</div>
           <div className="mt-2 flex items-center gap-2">
             <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400">
-              Grade {user?.cibilGrade} • Prime Borrower
+              Grade {user?.cibilGrade} • Sandbox Profile
             </span>
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-3">Eligible for instant loan sanction up to ₹5,00,000</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-3">Underwriting eligibility based on FOIR & income checks</p>
         </div>
 
         {/* eNACH Auto-Debit Status */}
         <div className="bg-white dark:bg-navy-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">eNACH Mandate</span>
+            <span className="text-xs font-bold uppercase tracking-wider">eNACH Mandate Status</span>
             <CheckCircle2 className="w-5 h-5 text-brand-500" />
           </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white mt-1">Active Mandate</div>
+          <div className="text-xl font-black text-slate-900 dark:text-white mt-1">Sandbox Mandate</div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Bank: {user?.bankAccount} ({user?.bankIfsc})</p>
           <div className="mt-4">
-            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 px-2.5 py-1 rounded-md">
-              Penny-Drop Verified
+            <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950 px-2.5 py-1 rounded-md">
+              NPCI eNACH Simulator
             </span>
           </div>
         </div>

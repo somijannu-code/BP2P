@@ -65,13 +65,13 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
         </div>
 
         <div className="relative z-10 flex flex-wrap sm:flex-col items-start sm:items-end gap-2 text-xs">
-          <div className="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-1.5 text-emerald-400 font-semibold">
-            <ShieldCheck className="w-4 h-4" />
-            Escrow Trustee Verified
+          <div className="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-1.5 text-amber-400 font-semibold">
+            <ShieldCheck className="w-4 h-4 text-amber-400" />
+            Sandbox Escrow Simulator
           </div>
           <div className="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-1.5 text-slate-300 font-medium">
-            <span className="w-2 h-2 rounded-full bg-brand-400 animate-pulse"></span>
-            Fineract GL Synced
+            <span className="w-2 h-2 rounded-full bg-slate-500"></span>
+            Pre-Disbursement Lock
           </div>
         </div>
       </div>
@@ -87,7 +87,7 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
           <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
             ₹{wallet?.balance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Ready to deploy into FMPP or direct loans</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Available for manual peer-to-peer loan commitments</p>
 
           <div className="grid grid-cols-2 gap-2 mt-5">
             <button
@@ -117,11 +117,11 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
             ₹{wallet?.lockedPrincipal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            Spread across {fmppInvestments.reduce((acc, curr) => acc + curr.totalSlices, 0)} fractional micro-loans
+            Committed across active verified borrower listings
           </p>
           <div className="mt-6 flex items-center gap-2">
             <span className="text-[11px] font-semibold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950 px-2 py-0.5 rounded-md">
-              0.00% Default Rate
+              Model A • Affirmative Consent
             </span>
           </div>
         </div>
@@ -137,114 +137,80 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Directly credited to escrow balance</p>
           <div className="mt-6">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">Monthly auto-compounding active</span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">Realized upon verified borrower EMI receipt</span>
           </div>
         </div>
 
-        {/* Net Portfolio IRR */}
-        <div className="bg-gradient-to-br from-brand-600 to-emerald-700 p-6 rounded-3xl text-white shadow-lg shadow-brand-500/20">
-          <div className="flex items-center justify-between text-brand-100 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Net Realized IRR</span>
-            <Zap className="w-5 h-5 text-amber-300" />
+        {/* Weighted Portfolio APR */}
+        <div className="bg-slate-900 border border-slate-800 p-6 rounded-3xl text-white shadow-sm">
+          <div className="flex items-center justify-between text-slate-400 mb-2">
+            <span className="text-xs font-bold uppercase tracking-wider">Weighted Portfolio APR</span>
+            <Zap className="w-5 h-5 text-brand-400" />
           </div>
-          <div className="text-3xl font-black tracking-tight">{wallet?.netIrr}%</div>
-          <p className="text-[11px] text-brand-100 mt-1">Annualized post-tax returns</p>
+          <div className="text-3xl font-black tracking-tight">{wallet?.netIrr || 14.5}%</div>
+          <p className="text-[11px] text-slate-400 mt-1">Weighted annual percentage rate across active loans</p>
           <div className="mt-6">
-            <span className="text-[11px] font-bold bg-white/20 px-2.5 py-1 rounded-full">
-              Target: 11.5% - 15.2%
+            <span className="text-[11px] font-bold bg-slate-800 text-slate-300 px-2.5 py-1 rounded-full border border-slate-700">
+              Model A Non-Pooled Return
             </span>
           </div>
         </div>
       </div>
 
-      {/* LIVE SIMULATION BANNER: Borrower Monthly EMI Pass-Through */}
-      <div className="p-6 rounded-3xl bg-gradient-to-r from-amber-50 via-amber-100/50 to-orange-50 dark:from-amber-950/40 dark:via-orange-950/20 dark:to-amber-950/30 border border-amber-200 dark:border-amber-900/60 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* SANDBOX SETTLEMENT BANNER */}
+      <div className="p-6 rounded-3xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></span>
-            <h3 className="text-base font-extrabold text-amber-950 dark:text-amber-300">
-              Live Cash-Flow Engine: Simulate Monthly Borrower EMI Payout
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-ping"></span>
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+              Sandbox Mode • Daily Collections & Escrow Settler
             </h3>
           </div>
-          <p className="text-xs text-amber-900/80 dark:text-amber-200/80 mt-1 max-w-2xl">
-            Trigger a real monthly repayment cycle across all active borrower loans. Watch interest and recovered principal credit your Escrow Wallet instantly, backed by double-entry ledger entries.
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 max-w-2xl">
+            Simulate an end-of-day repayment clearing across active loans in sandbox mode. Demonstrates reducing-balance EMI pass-through backed by immutable double-entry subledger postings.
           </p>
         </div>
 
         <button
           onClick={handleSimulate}
           disabled={simulating}
-          className="whitespace-nowrap px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs shadow-md shadow-amber-600/30 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50"
+          className="whitespace-nowrap px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${simulating ? 'animate-spin' : ''}`} />
-          {simulating ? 'Calculating Cashflows...' : 'Simulate Monthly EMI Payout'}
+          {simulating ? 'Processing Clearing...' : 'Simulate Repayment Clearing'}
         </button>
       </div>
 
-      {/* FMPP Showcase & Direct Marketplace Quick Links */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* FMPP Card */}
-        <div
-          onClick={() => onNavigateTab('fmpp')}
-          className="cursor-pointer group p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 transition-all shadow-sm hover:shadow-md"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400 font-extrabold text-xs">
-                RECOMMENDED
-              </span>
-              <span className="text-xs font-bold text-slate-500">Auto-Diversified</span>
-            </div>
-            <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-brand-500 group-hover:translate-x-1 transition-all" />
+      {/* Manual Marketplace Direct Access (FMPP Fully Deactivated) */}
+      <div
+        onClick={() => onNavigateTab('marketplace')}
+        className="cursor-pointer group p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 transition-all shadow-sm hover:shadow-md"
+      >
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-400 font-extrabold text-xs">
+              MODEL A • EXPLICIT SELECTION
+            </span>
+            <span className="text-xs font-bold text-slate-500">Zero Algorithmic Pooling</span>
           </div>
-
-          <h3 className="text-lg font-black text-slate-900 dark:text-white">
-            Fractional Marginal Peer Pool (FMPP)
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
-            LenDenClub&apos;s proprietary auto-allocation plan that slices your capital into ₹200 micro-shares across 250+ borrowers to eliminate single-borrower risk.
-          </p>
-
-          <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
-            <div>
-              <span className="text-slate-400">Target IRR:</span>{' '}
-              <strong className="text-brand-600 dark:text-brand-400 font-extrabold text-sm">Up to 15.2%</strong>
-            </div>
-            <div>
-              <span className="text-slate-400">Min. Deposit:</span>{' '}
-              <strong className="text-slate-800 dark:text-slate-200">₹500</strong>
-            </div>
-          </div>
+          <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-brand-500 group-hover:translate-x-1 transition-all" />
         </div>
 
-        {/* Direct Marketplace Card */}
-        <div
-          onClick={() => onNavigateTab('marketplace')}
-          className="cursor-pointer group p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500 transition-all shadow-sm hover:shadow-md"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-400 font-extrabold text-xs">
-              MANUAL SELECTION
-            </span>
-            <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-brand-500 group-hover:translate-x-1 transition-all" />
+        <h3 className="text-lg font-black text-slate-900 dark:text-white">
+          Explore Verified Borrower Marketplace Listings
+        </h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4 max-w-3xl">
+          Under RBI NBFC-P2P Directions, every investment commitment requires your explicit affirmative consent. Review underwritten credit scores, financial disclosures, and interest rates before allocating funds.
+        </p>
+
+        <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
+          <div>
+            <span className="text-slate-400">Credit Score Tiers:</span>{' '}
+            <strong className="text-blue-600 dark:text-blue-400 font-extrabold text-sm">690 – 810 (Grades A to D)</strong>
           </div>
-
-          <h3 className="text-lg font-black text-slate-900 dark:text-white">
-            P2P Borrower Marketplace
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
-            Manually browse and filter institutional borrowers graded by CIBIL credit score (A+ to D), purpose, and risk score. Co-fund specific loans directly.
-          </p>
-
-          <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
-            <div>
-              <span className="text-slate-400">CIBIL Range:</span>{' '}
-              <strong className="text-blue-600 dark:text-blue-400 font-extrabold text-sm">690 – 810</strong>
-            </div>
-            <div>
-              <span className="text-slate-400">Tenure:</span>{' '}
-              <strong className="text-slate-800 dark:text-slate-200">6 to 24 Months</strong>
-            </div>
+          <div>
+            <span className="text-slate-400">Tenures:</span>{' '}
+            <strong className="text-slate-800 dark:text-slate-200">6 to 24 Months</strong>
           </div>
         </div>
       </div>
