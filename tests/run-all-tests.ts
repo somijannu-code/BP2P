@@ -11,10 +11,15 @@ import { runSubledgerTests } from './financial/subledger.test';
 import { runIdempotencyTests } from './infra/idempotency.test';
 import { runSecurityTests } from './database/security.test';
 import { runFineractClientTests } from './fineract/client.test';
+import { runBorrowerApplicationTests } from './borrower/application.test';
+import { runUnderwritingTests } from './underwriting/engine.test';
+import { runPricingTests } from './pricing/pricing.test';
+import { runMarketplaceTests } from './marketplace/marketplace.test';
+import { runSyntheticWorkflowTests } from './e2e/synthetic-workflow.test';
 
 async function main() {
   console.log('=============================================================================');
-  console.log('PHASE 3: DATABASE FOUNDATION & FINANCIAL SYSTEMS AUTOMATED TEST SUITE');
+  console.log('P2P LENDING PLATFORM AUTOMATED TEST SUITE (PHASES 3 & 4)');
   console.log('=============================================================================');
 
   const startTime = Date.now();
@@ -30,6 +35,11 @@ async function main() {
     { name: 'Idempotency & Transactional Outbox', fn: runIdempotencyTests },
     { name: 'Database Security & Aadhaar Masking', fn: runSecurityTests },
     { name: 'Apache Fineract REST Client Contract', fn: runFineractClientTests },
+    { name: 'Borrower Loan Origination & Drafts', fn: runBorrowerApplicationTests },
+    { name: 'Credit Assessment & Underwriting Rule Engine', fn: runUnderwritingTests },
+    { name: 'Loan Pricing & KFS Disclosures', fn: runPricingTests },
+    { name: 'Manual P2P Marketplace & Explicit Consent (Model A)', fn: runMarketplaceTests },
+    { name: 'End-to-End Synthetic Workflow (Model A Origination to Funding)', fn: runSyntheticWorkflowTests },
   ];
 
   for (const suite of suites) {

@@ -202,7 +202,7 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
             Fractional Marginal Peer Pool (FMPP)
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
-            LenDenClub's proprietary auto-allocation plan that slices your capital into ₹200 micro-shares across 250+ borrowers to eliminate single-borrower risk.
+            LenDenClub&apos;s proprietary auto-allocation plan that slices your capital into ₹200 micro-shares across 250+ borrowers to eliminate single-borrower risk.
           </p>
 
           <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">

@@ -52,6 +52,16 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
                   Dashboard
                 </button>
                 <button
+                  onClick={() => setActiveTab('marketplace')}
+                  className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                    activeTab === 'marketplace'
+                      ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/70 dark:text-brand-400 border border-brand-200 dark:border-brand-800'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  P2P Marketplace
+                </button>
+                <button
                   onClick={() => setActiveTab('fmpp')}
                   className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
                     activeTab === 'fmpp'
@@ -60,16 +70,6 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
                   }`}
                 >
                   FMPP Plan <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-400 font-bold">15.2% IRR</span>
-                </button>
-                <button
-                  onClick={() => setActiveTab('marketplace')}
-                  className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
-                    activeTab === 'marketplace'
-                      ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/70 dark:text-brand-400 border border-brand-200 dark:border-brand-800'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
-                  }`}
-                >
-                  Borrower Market
                 </button>
                 <button
                   onClick={() => setActiveTab('wallet')}
@@ -82,7 +82,7 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
                   Escrow Wallet
                 </button>
               </>
-            ) : (
+            ) : activeRole === 'BORROWER' ? (
               <>
                 <button
                   onClick={() => setActiveTab('borrower_overview')}
@@ -102,7 +102,20 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
                   }`}
                 >
-                  Apply For Loan
+                  Apply For Loan (Wizard)
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => setActiveTab('operations')}
+                  className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                    activeTab === 'operations'
+                      ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/70 dark:text-brand-400 border border-brand-200 dark:border-brand-800'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  Operations Console
                 </button>
               </>
             )}
@@ -110,11 +123,11 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
 
           {/* Right Actions: Persona Switcher, Escrow Wallet Badge, KYC, Lock */}
           <div className="flex items-center space-x-3">
-            {/* Dual Persona Switcher */}
+            {/* Tri-Persona Switcher */}
             <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700">
               <button
                 onClick={() => switchUserRole('LENDER')}
-                className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
+                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
                   activeRole === 'LENDER'
                     ? 'bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-400 shadow-sm'
                     : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -124,13 +137,23 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
               </button>
               <button
                 onClick={() => switchUserRole('BORROWER')}
-                className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
+                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
                   activeRole === 'BORROWER'
                     ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm'
                     : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
                 Borrower
+              </button>
+              <button
+                onClick={() => switchUserRole('ADMIN')}
+                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
+                  activeRole === 'ADMIN'
+                    ? 'bg-white dark:bg-slate-700 text-purple-600 dark:text-purple-400 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                Operations
               </button>
             </div>
 

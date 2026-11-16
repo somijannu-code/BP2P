@@ -7,7 +7,10 @@ import LockScreen from '@/components/LockScreen';
 import LenderDashboard from '@/components/lender/LenderDashboard';
 import FmppView from '@/components/lender/FmppView';
 import MarketplaceView from '@/components/lender/MarketplaceView';
+import ManualMarketplaceView from '@/components/lender/ManualMarketplaceView';
 import BorrowerDashboard from '@/components/borrower/BorrowerDashboard';
+import LoanApplicationWizard from '@/components/borrower/LoanApplicationWizard';
+import OperationsConsole from '@/components/admin/OperationsConsole';
 import KycModal from '@/components/KycModal';
 import StatementModal from '@/components/StatementModal';
 import { ShieldCheck, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
@@ -71,13 +74,21 @@ export default function Home() {
             ) : activeTab === 'fmpp' ? (
               <FmppView />
             ) : activeTab === 'marketplace' ? (
-              <MarketplaceView />
+              <ManualMarketplaceView />
             ) : (
               <LenderDashboard onNavigateTab={setActiveTab} />
             )}
           </>
+        ) : activeRole === 'BORROWER' ? (
+          <>
+            {activeTab === 'apply_loan' ? (
+              <LoanApplicationWizard onCancel={() => setActiveTab('borrower_overview')} />
+            ) : (
+              <BorrowerDashboard onNavigateTab={setActiveTab} />
+            )}
+          </>
         ) : (
-          <BorrowerDashboard onNavigateTab={setActiveTab} />
+          <OperationsConsole />
         )}
       </main>
 

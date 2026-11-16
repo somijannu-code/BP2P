@@ -207,7 +207,7 @@ export function getUser(): UserProfile {
   };
 }
 
-export function switchRole(newRole: 'LENDER' | 'BORROWER'): UserProfile {
+export function switchRole(newRole: 'LENDER' | 'BORROWER' | 'ADMIN'): UserProfile {
   db.prepare('UPDATE users SET activeRole = ?').run(newRole);
   return getUser();
 }

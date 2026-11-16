@@ -33,14 +33,15 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 3, `MigrationRunner applied exactly 3 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 4, `MigrationRunner applied exactly 4 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 3, 'schema_migrations contains 3 rows');
+    assert(migRecords.rows.length === 4, 'schema_migrations contains 4 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
+    assert(migRecords.rows[3].version === '004', 'Fourth migration is version 004');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);
@@ -66,6 +67,12 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(tableNames.has('repayment_allocations'), "Table 'repayment_allocations' exists");
     assert(tableNames.has('idempotency_keys'), "Table 'idempotency_keys' exists");
     assert(tableNames.has('transactional_outbox'), "Table 'transactional_outbox' exists");
+    assert(tableNames.has('underwriting_rule_sets'), "Table 'underwriting_rule_sets' exists");
+    assert(tableNames.has('underwriting_evaluations'), "Table 'underwriting_evaluations' exists");
+    assert(tableNames.has('manual_review_tasks'), "Table 'manual_review_tasks' exists");
+    assert(tableNames.has('marketplace_listings'), "Table 'marketplace_listings' exists");
+    assert(tableNames.has('lender_consent_records'), "Table 'lender_consent_records' exists");
+    assert(tableNames.has('in_app_notifications'), "Table 'in_app_notifications' exists");
   } catch (err: any) {
     failed++;
     errors.push(err.message);
