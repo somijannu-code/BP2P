@@ -30,6 +30,7 @@ import { runServicingSettlementTests } from './servicing/settlement.test';
 import { runServicingE2ETests } from './servicing/e2e-workflow.test';
 import { runPhase61RemediationTests } from './phase6-1-remediation.test';
 import { runPhase7Tests } from './phase7-onboarding-and-compliance.test';
+import { runPhase71RemediationTests } from './phase7.1-regulatory-remediation.test';
 
 async function main() {
   console.log('=============================================================================');
@@ -67,6 +68,7 @@ async function main() {
     { name: '18-Step End-to-End Synthetic Loan Servicing Workflow', fn: runServicingE2ETests },
     { name: 'Phase 6.1 Independent Verification & Remediation', fn: runPhase61RemediationTests },
     { name: 'Phase 7 Customer Onboarding, KYC/AML & Compliance', fn: runPhase7Tests },
+    { name: 'Phase 7.1 Regulatory Accuracy & Compliance Remediation', fn: runPhase71RemediationTests },
   ];
 
   for (const suite of suites) {

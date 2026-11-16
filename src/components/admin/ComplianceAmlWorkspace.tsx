@@ -98,14 +98,14 @@ export default function ComplianceAmlWorkspace() {
         body: JSON.stringify({
           checkerUserId,
           decision,
-          notes: `Checker independent review completed with decision: ${decision}.`,
+          decisionNotes: `Checker evaluated recommendation and issued ${decision}. Dual control segregation verified.`,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
-      setActionFeedback(`Checker decision '${decision}' executed successfully.`);
+      setActionFeedback(`Checker decision '${decision}' successfully applied to Case ${caseId.slice(0, 8)}.`);
       fetchData();
     } catch (err: any) {
       setActionFeedback(`Checker Error: ${err.message}`);
@@ -114,110 +114,122 @@ export default function ComplianceAmlWorkspace() {
 
   return (
     <div className="space-y-6">
-      {/* Top Compliance Stats Banner */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-        <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-          <span className="text-[11px] font-semibold text-slate-400 block">Total Applications</span>
-          <span className="text-xl font-bold font-mono text-white mt-1 block">
-            {metrics?.onboarding?.total_applications || 0}
-          </span>
-          <span className="text-[10px] text-emerald-400 mt-1 block">
-            {metrics?.onboarding?.kyc_verified || 0} Verified
-          </span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-          <span className="text-[11px] font-semibold text-slate-400 block">KYC In Review</span>
-          <span className="text-xl font-bold font-mono text-amber-400 mt-1 block">
-            {metrics?.onboarding?.kyc_pending || 0}
-          </span>
-          <span className="text-[10px] text-slate-400 mt-1 block">Maker Queue</span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-          <span className="text-[11px] font-semibold text-slate-400 block">EDD Mandates</span>
-          <span className="text-xl font-bold font-mono text-blue-400 mt-1 block">
-            {metrics?.onboarding?.edd_cases || 0}
-          </span>
-          <span className="text-[10px] text-blue-300 mt-1 block">Enhanced Diligence</span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-          <span className="text-[11px] font-semibold text-slate-400 block">Watchlist Alerts</span>
-          <span className="text-xl font-bold font-mono text-red-400 mt-1 block">
-            {Number(metrics?.amlScreening?.potential_matches || 0) + Number(metrics?.amlScreening?.pep_matches || 0)}
-          </span>
-          <span className="text-[10px] text-slate-400 mt-1 block">PEP / Sanctions Matches</span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-          <span className="text-[11px] font-semibold text-slate-400 block">Open Grievances</span>
-          <span className="text-xl font-bold font-mono text-amber-300 mt-1 block">
-            {metrics?.grievances?.open_grievances || 0}
-          </span>
-          <span className="text-[10px] text-slate-400 mt-1 block">30-Day RBI Clock</span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
-          <span className="text-[11px] font-semibold text-slate-400 block">Regulatory Mode</span>
-          <div className="mt-1 flex items-center gap-1.5">
-            <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-xs font-mono font-bold text-emerald-400">SANDBOX</span>
+      {/* Top Banner & Header */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                Institutional AML & Compliance Hub
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono text-amber-400 bg-amber-500/10 border border-amber-500/20">
+                Sandbox Mode (Simulated CoR Testbed)
+              </span>
+            </div>
+            <h2 className="text-xl font-bold text-white mt-1">Compliance, AML Screening & Regulatory Governance</h2>
+            <p className="text-xs text-slate-400">
+              Dual-Control Maker-Checker • Sanctions Sources Register • RBI Directions 2025 Paragraphs 26, 51–53 • DPDP Phased Commencement
+            </p>
           </div>
-          <span className="text-[10px] text-slate-400 mt-1 block">Zero Live Calls</span>
+          <button
+            onClick={fetchData}
+            disabled={loading}
+            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium flex items-center gap-1.5 transition shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Telemetry
+          </button>
         </div>
+
+        {/* Live Operational Metrics */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
+          <div className="p-3 bg-slate-800/50 rounded-xl border border-slate-700/60">
+            <span className="text-[11px] text-slate-400 font-medium block">Maker-Checker Queue</span>
+            <span className="text-lg font-bold font-mono text-white mt-0.5 block">
+              {metrics ? metrics.cases?.pendingChecker : '--'}
+            </span>
+            <span className="text-[10px] text-amber-400">Awaiting Checker</span>
+          </div>
+          <div className="p-3 bg-slate-800/50 rounded-xl border border-slate-700/60">
+            <span className="text-[11px] text-slate-400 font-medium block">Approved Cases</span>
+            <span className="text-lg font-bold font-mono text-emerald-400 mt-0.5 block">
+              {metrics ? metrics.cases?.checkerApproved : '--'}
+            </span>
+            <span className="text-[10px] text-slate-500">Dual-Control Cleared</span>
+          </div>
+          <div className="p-3 bg-slate-800/50 rounded-xl border border-slate-700/60">
+            <span className="text-[11px] text-slate-400 font-medium block">High-Risk Profiles</span>
+            <span className="text-lg font-bold font-mono text-amber-400 mt-0.5 block">
+              {metrics ? metrics.risk?.high : '--'}
+            </span>
+            <span className="text-[10px] text-amber-400">Mandatory EDD</span>
+          </div>
+          <div className="p-3 bg-slate-800/50 rounded-xl border border-slate-700/60">
+            <span className="text-[11px] text-slate-400 font-medium block">Watchlist Alerts</span>
+            <span className="text-lg font-bold font-mono text-rose-400 mt-0.5 block">
+              {metrics ? (metrics.sanctions?.confirmedMatches + metrics.sanctions?.potentialMatches) : '--'}
+            </span>
+            <span className="text-[10px] text-rose-400">UNSC & UAPA</span>
+          </div>
+          <div className="p-3 bg-slate-800/50 rounded-xl border border-slate-700/60 col-span-2 sm:col-span-1">
+            <span className="text-[11px] text-slate-400 font-medium block">Grievance Tickets</span>
+            <span className="text-lg font-bold font-mono text-white mt-0.5 block">
+              {grievances.length}
+            </span>
+            <span className="text-[10px] text-slate-400">1-Month Statutory Max</span>
+          </div>
+        </div>
+
+        {actionFeedback && (
+          <div className="mt-4 p-3 rounded-lg bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs flex justify-between items-center">
+            <span>{actionFeedback}</span>
+            <button onClick={() => setActionFeedback(null)} className="text-slate-400 hover:text-white">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
-      {actionFeedback && (
-        <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded-xl text-xs text-blue-300 flex items-center justify-between">
-          <span>{actionFeedback}</span>
-          <button onClick={() => setActionFeedback(null)} className="text-slate-400 hover:text-white">✕</button>
-        </div>
-      )}
-
-      {/* Subtab Navigation */}
-      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-        <div className="flex gap-2">
-          <button
-            onClick={() => setActiveSubTab('queue')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-              activeSubTab === 'queue' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
-            }`}
-          >
-            Maker-Checker Queue ({cases.length})
-          </button>
-          <button
-            onClick={() => setActiveSubTab('aml')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-              activeSubTab === 'aml' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
-            }`}
-          >
-            Sanctions & PEP Screening
-          </button>
-          <button
-            onClick={() => setActiveSubTab('grievances')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-              activeSubTab === 'grievances' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
-            }`}
-          >
-            Grievance Redressal ({grievances.length})
-          </button>
-          <button
-            onClick={() => setActiveSubTab('regulatory')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-              activeSubTab === 'regulatory' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
-            }`}
-          >
-            Regulatory Sources & Statutes
-          </button>
-        </div>
-
+      {/* Navigation Subtabs */}
+      <div className="flex border-b border-slate-800 space-x-1">
         <button
-          onClick={fetchData}
-          disabled={loading}
-          className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium flex items-center gap-1"
+          onClick={() => setActiveSubTab('queue')}
+          className={`px-4 py-2 text-xs font-semibold border-b-2 transition ${
+            activeSubTab === 'queue'
+              ? 'border-blue-500 text-blue-400'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          Maker-Checker Dual Control Queue ({cases.length})
+        </button>
+        <button
+          onClick={() => setActiveSubTab('aml')}
+          className={`px-4 py-2 text-xs font-semibold border-b-2 transition ${
+            activeSubTab === 'aml'
+              ? 'border-blue-500 text-blue-400'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          Sanctions & PEP Screening Ledger
+        </button>
+        <button
+          onClick={() => setActiveSubTab('grievances')}
+          className={`px-4 py-2 text-xs font-semibold border-b-2 transition ${
+            activeSubTab === 'grievances'
+              ? 'border-blue-500 text-blue-400'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          Customer Grievance & Ombudsman Queue ({grievances.length})
+        </button>
+        <button
+          onClick={() => setActiveSubTab('regulatory')}
+          className={`px-4 py-2 text-xs font-semibold border-b-2 transition ${
+            activeSubTab === 'regulatory'
+              ? 'border-blue-500 text-blue-400'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          Authoritative Regulatory Register
         </button>
       </div>
 
@@ -226,10 +238,10 @@ export default function ComplianceAmlWorkspace() {
         <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <div className="p-4 border-b border-slate-800 flex justify-between items-center">
             <div>
-              <h4 className="text-sm font-semibold text-white">Compliance Cases Dual-Control Queue</h4>
-              <p className="text-xs text-slate-400">Maker review and independent Checker approval (Maker != Checker enforced)</p>
+              <h4 className="text-sm font-semibold text-white">Dual-Control Case Adjudication</h4>
+              <p className="text-xs text-slate-400">Enforcing Segregation of Duties: Maker ≠ Checker (Self-approval strictly rejected)</p>
             </div>
-            <span className="text-xs font-mono text-slate-400">{cases.length} Total Cases</span>
+            <span className="text-xs font-mono text-slate-400">Total Cases: {cases.length}</span>
           </div>
 
           <div className="overflow-x-auto">
@@ -237,66 +249,69 @@ export default function ComplianceAmlWorkspace() {
               <thead className="bg-slate-800/60 text-slate-400 border-b border-slate-800">
                 <tr>
                   <th className="p-3">Case ID</th>
-                  <th className="p-3">Participant</th>
-                  <th className="p-3">Case Type</th>
-                  <th className="p-3">Priority</th>
+                  <th className="p-3">Applicant Name</th>
+                  <th className="p-3">Type</th>
+                  <th className="p-3">Risk Tier</th>
+                  <th className="p-3">Assigned Maker</th>
                   <th className="p-3">Status</th>
-                  <th className="p-3">Maker Decision</th>
-                  <th className="p-3 text-right">Actions</th>
+                  <th className="p-3 text-right">Adjudication Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800 text-slate-300 font-mono">
+              <tbody className="divide-y divide-slate-800 text-slate-300">
                 {cases.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-6 text-center text-slate-500 font-sans">
-                      No open compliance cases in queue. All customer applications are verified.
+                    <td colSpan={7} className="p-6 text-center text-slate-500">
+                      Zero pending maker-checker tasks. Clean compliance queue.
                     </td>
                   </tr>
                 ) : (
                   cases.map(c => (
                     <tr key={c.id} className="hover:bg-slate-800/40">
-                      <td className="p-3 text-white font-bold">{c.id.slice(0, 8)}...</td>
-                      <td className="p-3 font-sans">
-                        <div className="font-semibold text-white">{c.email}</div>
-                        <div className="text-[11px] text-slate-500">{c.participant_type}</div>
-                      </td>
-                      <td className="p-3 font-sans">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                      <td className="p-3 font-mono text-white">{c.id.slice(0, 8)}...</td>
+                      <td className="p-3 font-medium text-slate-200">{c.applicant_name}</td>
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded text-[10px] bg-slate-800 border border-slate-700 text-slate-300 font-mono">
                           {c.case_type}
                         </span>
                       </td>
                       <td className="p-3">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          c.priority === 'CRITICAL' ? 'bg-red-500/10 text-red-400 border border-red-500/30' :
-                          c.priority === 'HIGH' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30' :
-                          'bg-blue-500/10 text-blue-400'
+                          c.risk_category === 'HIGH' ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' :
+                          c.risk_category === 'MEDIUM' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
+                          'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                         }`}>
-                          {c.priority}
+                          {c.risk_category || 'LOW'}
                         </span>
                       </td>
+                      <td className="p-3 text-slate-400 font-mono">User #{c.maker_id}</td>
                       <td className="p-3">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                           c.status === 'CHECKER_APPROVED' ? 'text-emerald-400' :
-                          c.status === 'MAKER_RECOMMENDED' ? 'text-blue-400' : 'text-slate-400'
+                          c.status === 'CHECKER_REJECTED' ? 'text-rose-400' :
+                          c.status === 'PENDING_CHECKER' ? 'text-amber-400' :
+                          'text-slate-400'
                         }`}>
                           {c.status}
                         </span>
                       </td>
-                      <td className="p-3 font-sans text-slate-400">
-                        {c.maker_recommendation || 'Pending Evaluation'}
-                      </td>
-                      <td className="p-3 text-right space-x-1 font-sans">
-                        {c.status === 'OPEN' || c.status === 'ASSIGNED' ? (
-                          <div className="inline-flex gap-1">
+                      <td className="p-3 text-right">
+                        {c.status === 'PENDING_MAKER' ? (
+                          <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => handleMakerRecommend(c.id, 'APPROVE')}
                               className="px-2 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-[11px] font-medium"
                             >
-                              Maker Recommend
+                              Maker Recommend Approve
+                            </button>
+                            <button
+                              onClick={() => handleMakerRecommend(c.id, 'REJECT')}
+                              className="px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded text-[11px] font-medium"
+                            >
+                              Maker Reject
                             </button>
                           </div>
-                        ) : c.status === 'MAKER_RECOMMENDED' ? (
-                          <div className="inline-flex gap-1">
+                        ) : c.status === 'PENDING_CHECKER' ? (
+                          <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => handleCheckerDecision(c.id, 'APPROVED', 202)}
                               className="px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-medium flex items-center gap-1"
@@ -329,30 +344,34 @@ export default function ComplianceAmlWorkspace() {
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
           <div className="flex justify-between items-center border-b border-slate-800 pb-3">
             <div>
-              <h4 className="text-sm font-semibold text-white">Statutory Sanctions & PEP Screening Ledger</h4>
-              <p className="text-xs text-slate-400">UNSC 1267, 1988, 1718, and MHA UAPA Schedule IV designated lists</p>
+              <h4 className="text-sm font-semibold text-white">Statutory Sanctions & PEP Screening Source Register</h4>
+              <p className="text-xs text-slate-400">UNSC 1267, 1988, 1718, and MHA UAPA Schedule IV designated lists with fail-safe monitoring</p>
             </div>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              Active Lists: UN-1267 • UN-1988 • MHA-UAPA
+              Active Sources: UN-1267 • UN-1988 • UN-1718 • MHA-UAPA • PEP
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/80">
-              <span className="text-xs font-semibold text-slate-300 block mb-1">UN Security Council 1267/1988</span>
-              <p className="text-[11px] text-slate-400">Consolidated sanctions list for designated terrorist individuals and entities.</p>
-              <div className="mt-2 text-xs font-mono text-emerald-400">Simulator Status: MATCHED_0_FALSE_POSITIVE</div>
+              <span className="text-xs font-semibold text-slate-300 block mb-1">UN Security Council 1267/1988/1718</span>
+              <p className="text-[11px] text-slate-400">Official consolidated sanctions list for designated terrorist individuals and entities.</p>
+              <div className="mt-2 text-xs font-mono text-emerald-400">Simulator Status: SCREENING_ACTIVE (Fail-Safe Guarded)</div>
             </div>
             <div className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/80">
               <span className="text-xs font-semibold text-slate-300 block mb-1">MHA UAPA Fourth Schedule</span>
-              <p className="text-[11px] text-slate-400">Ministry of Home Affairs domestic notifications under Unlawful Activities (Prevention) Act.</p>
-              <div className="mt-2 text-xs font-mono text-emerald-400">Simulator Status: SCREENING_ACTIVE</div>
+              <p className="text-[11px] text-slate-400">Ministry of Home Affairs domestic notifications under Unlawful Activities (Prevention) Act §35 & §51A.</p>
+              <div className="mt-2 text-xs font-mono text-emerald-400">Simulator Status: REGISTER_ACTIVE</div>
             </div>
             <div className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/80">
               <span className="text-xs font-semibold text-slate-300 block mb-1">Politically Exposed Persons (PEP)</span>
-              <p className="text-[11px] text-slate-400">Domestic & foreign public officials, family members, and close associates under RBI KYC §41.</p>
-              <div className="mt-2 text-xs font-mono text-blue-400">Mandatory Action: EDD + Senior Approval</div>
+              <p className="text-[11px] text-slate-400">Domestic & foreign public officials under RBI KYC §41. Mandates EDD & Senior Approval (Non-automatic rejection).</p>
+              <div className="mt-2 text-xs font-mono text-blue-400">Mandatory Protocol: EDD Required</div>
             </div>
+          </div>
+
+          <div className="p-3 bg-slate-800/40 rounded-lg border border-slate-700 text-xs text-slate-400">
+            <strong>Fail-Safe Invariant:</strong> Any query failure or stale source (&gt;24h refresh gap) automatically blocks automated approval and routes the participant to manual compliance review.
           </div>
         </div>
       )}
@@ -362,10 +381,16 @@ export default function ComplianceAmlWorkspace() {
         <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <div className="p-4 border-b border-slate-800 flex justify-between items-center">
             <div>
-              <h4 className="text-sm font-semibold text-white">Customer Grievance & Ombudsman Escalation Queue</h4>
-              <p className="text-xs text-slate-400">RBI NBFC-P2P Directions §13 & Integrated Ombudsman Scheme 2021</p>
+              <h4 className="text-sm font-semibold text-white">Customer Grievance Redressal Queue</h4>
+              <p className="text-xs text-slate-400">RBI NBFC-P2P Directions 2025 Paragraphs 51–53 (Statutory Max: 1 Month • Internal Target: 48h Ack)</p>
             </div>
             <span className="text-xs font-mono text-slate-400">{grievances.length} Tickets</span>
+          </div>
+
+          <div className="p-3 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-300 flex justify-between items-center">
+            <span>
+              <strong>Grievance Officer Status:</strong> Pending Formal Board Appointment upon NBFC-P2P CoR Grant. Reserve Bank Integrated Ombudsman Scheme applicability subject to threshold notification under Paragraph 53.
+            </span>
           </div>
 
           <div className="overflow-x-auto">
@@ -377,7 +402,7 @@ export default function ComplianceAmlWorkspace() {
                   <th className="p-3">Subject</th>
                   <th className="p-3">Priority</th>
                   <th className="p-3">Status</th>
-                  <th className="p-3">Resolution Due</th>
+                  <th className="p-3">Statutory Due (1 Mo)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800 text-slate-300 font-mono">
@@ -418,25 +443,42 @@ export default function ComplianceAmlWorkspace() {
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
           <div className="border-b border-slate-800 pb-3">
             <h4 className="text-sm font-semibold text-white">Authoritative Regulatory Source Register</h4>
-            <p className="text-slate-400">Mapped statutory authorities governing customer onboarding and AML compliance</p>
+            <p className="text-slate-400">Exact paragraph mappings of governing statutory authorities (RBI 2025 Master Directions, PMLA 2002 & DPDP Phased Commencement)</p>
           </div>
 
           <div className="space-y-3 text-slate-300">
             <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
-              <span className="font-bold text-white block">1. RBI NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370)</span>
-              <span className="text-slate-400">§6 Borrower ₹10L Aggregate Cap • §7 Lender ₹50L Cap & CA Net-Worth Cert • §12 Model A Affirmative Consent • §13 Grievance Redressal</span>
+              <span className="font-bold text-white block">1. RBI Master Direction – NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370)</span>
+              <span className="text-slate-400">
+                • <strong>Paragraph 26</strong>: Aggregate lender exposure cap of ₹50,00,000; CA certificate certifying minimum net worth of ₹50,00,000 required when exposure &gt; ₹10,00,000.
+                <br />• <strong>Paragraphs 32–36</strong>: Participant due diligence, Model A affirmative consent per loan slice (no auto-invest).
+                <br />• <strong>Paragraphs 51–53</strong>: Board-approved grievance redressal policy, 1-month statutory maximum resolution, and Integrated Ombudsman applicability.
+              </span>
             </div>
             <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
-              <span className="font-bold text-white block">2. RBI KYC Directions, 2025 (RBI/DOR/2025-26/361)</span>
-              <span className="text-slate-400">§15 Mandatory PAN Verification • §16 Masked Aadhaar Only (UIDAI Sec 29) • §38 Customer Risk Categorization • §41 PEP Governance</span>
+              <span className="font-bold text-white block">2. RBI Master Direction – KYC Directions, 2025 (RBI/DOR/2025-26/361)</span>
+              <span className="text-slate-400">
+                • <strong>Section 15–16</strong>: CIP procedures, PAN format/provider verification, and UIDAI Sec 29 masked Aadhaar storage.
+                <br />• <strong>Section 33</strong>: Entity-specific beneficial ownership thresholds (Company: &gt;10%, Partnership/LLP: &gt;10%, Trust: &ge;10%) and Senior Managing Official (SMO) fallback.
+                <br />• <strong>Section 41–42</strong>: Non-automatic rejection of PEPs, mandatory EDD & Senior Management approval.
+                <br />• <strong>Section 58</strong>: 5-year post-cessation record retention.
+              </span>
             </div>
             <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
-              <span className="font-bold text-white block">3. Prevention of Money-laundering Act, 2002 (PMLA) & Rules</span>
-              <span className="text-slate-400">Rule 9(3) Beneficial Ownership Thresholds (&ge;10% for Companies, &ge;10% for Partnerships) • Section 12(1) Mandatory 5-Year Record Retention</span>
+              <span className="font-bold text-white block">3. Prevention of Money Laundering Act, 2002 (PMLA) & Rules 2005</span>
+              <span className="text-slate-400">
+                • <strong>Section 12(1)(a)</strong>: Transaction records retention clock (5 years from transaction execution date).
+                <br />• <strong>Section 12(1)(c) & (e)</strong>: Identity and relationship records retention clock (5 years from LATER of relationship cessation or account closure).
+                <br />• <strong>PML Rules Rule 9(3)</strong>: Entity-specific beneficial ownership determination.
+              </span>
             </div>
             <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
-              <span className="font-bold text-white block">4. Digital Personal Data Protection Act, 2023 (DPDP Act)</span>
-              <span className="text-slate-400">§6 Purpose-Specific Unbundled Consent • §8 Data Minimization & Secure Vault • §11 Right to Access & Correction</span>
+              <span className="font-bold text-white block">4. Digital Personal Data Protection Act, 2023 (Gazette Notification G.S.R. 843(E))</span>
+              <span className="text-slate-400">
+                • <strong>13 Nov 2025</strong>: Phase 1 Preliminary provisions & DPBI setup (IN_FORCE).
+                <br />• <strong>13 Nov 2026</strong>: Phase 2 Section 6(9) Consent Withdrawal & Section 27(1)(d) DPBI voluntary undertakings (IN_FORCE).
+                <br />• <strong>13 May 2027</strong>: Phase 3 Sections 3–5, 6(1)–(8), 7–17 (FUTURE_COMMENCEMENT - Proactive Adoption underway).
+              </span>
             </div>
           </div>
         </div>

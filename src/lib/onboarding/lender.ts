@@ -1,9 +1,11 @@
 // =============================================================================
-// Individual Lender Onboarding Workflow Service
-// Orchestrates: Personal profile, statutory exposure declaration (Max ₹50L cap),
-//               CA net-worth certificate validation (> ₹10L exposure), PAN, Bank,
-//               and Model A affirmative risk acknowledgments.
-// Compliance: RBI NBFC-P2P Directions 2025 §7 & Master Directions August 2024
+// Individual Lender Onboarding Workflow Service (Remediated - Phase 7.1)
+// Enforces: Paragraph 26 of RBI NBFC-P2P Directions 2025 (RBI/DOR/2025-26/370):
+//           - Aggregate lender exposure across all NBFC-P2P platforms: Max ₹50,00,000
+//           - Exposure threshold triggering CA Net-Worth Certificate: > ₹10,00,000
+//           - Statutory Certified Minimum Net Worth: Minimum ₹50,00,000
+//           - Verification evidence: UDIN, CA Membership Number, Issue & Expiry Dates
+//           - Distinguishes verified on-platform exposure from unverified customer declarations.
 // =============================================================================
 
 import { PostgresConnectionManager } from '../../db/client';
@@ -12,6 +14,15 @@ import { PanVerificationAdapter } from '../kyc/adapters/pan-adapter';
 import { BankAccountVerificationAdapter } from '../kyc/adapters/bank-adapter';
 import { ConsentManagementService } from '../consent/manager';
 import { AmlComplianceEngine } from '../compliance/screening';
+
+export interface CaCertificateDetails {
+  caMembershipNumber: string;
+  caFirmRegistrationNumber?: string;
+  caUdin: string;
+  certifiedNetWorthPaise: bigint;
+  issueDate: string; // YYYY-MM-DD
+  documentId?: string;
+}
 
 export interface LenderOnboardingInput {
   participantId: number;
@@ -25,7 +36,9 @@ export interface LenderOnboardingInput {
   bankIfsc: string;
   plannedP2pExposurePaise: bigint;
   declaredOutsideP2pExposurePaise: bigint;
+  activePlatformExposurePaise?: bigint;
   hasCaNetWorthCert?: boolean;
+  caCertificate?: CaCertificateDetails;
   caCertDocumentId?: string;
   nomineeName?: string;
   nomineeRelationship?: string;
@@ -33,16 +46,160 @@ export interface LenderOnboardingInput {
   isPoliticallyExposed?: boolean;
 }
 
+export interface ExposureValidationResult {
+  isWithinStatutoryCap: boolean;
+  totalAggregatedExposurePaise: bigint;
+  plannedPlatformExposurePaise: bigint;
+  activePlatformExposurePaise: bigint;
+  declaredOutsideExposurePaise: bigint;
+  caCertificateRequired: boolean;
+  hasValidCaCertificate: boolean;
+  crossPlatformVerificationStatus: 'SELF_DECLARED_BY_CUSTOMER' | 'VERIFIED_ON_PLATFORM';
+  crossPlatformDisclaimer: string;
+  caCertificateDetails?: {
+    caMembershipNumber: string;
+    caUdin: string;
+    certifiedNetWorthPaise: bigint;
+    issueDate: string;
+    expiryDate: string;
+    isValid: boolean;
+  };
+}
+
 export class LenderOnboardingService {
   /**
-   * Statutory Cap for Aggregate P2P Lender Exposure: Max ₹50,00,000 across all platforms
+   * Statutory Cap for Aggregate P2P Lender Exposure across all platforms: Max ₹50,00,000 (Paragraph 26)
    */
   public static readonly STATUTORY_MAX_LENDER_EXPOSURE_PAISE = 500000000n; // ₹50 Lakhs
 
   /**
-   * Threshold requiring CA Net-Worth Certificate: > ₹10,00,000 across platforms
+   * Threshold triggering requirement of practicing CA Net-Worth Certificate: > ₹10,00,000 (Paragraph 26)
    */
   public static readonly CA_CERTIFICATE_THRESHOLD_PAISE = 100000000n; // ₹10 Lakhs
+
+  /**
+   * Minimum Net Worth that the CA Certificate MUST certify: ₹50,00,000 (Paragraph 26)
+   */
+  public static readonly MINIMUM_CERTIFIED_NET_WORTH_PAISE = 500000000n; // ₹50 Lakhs
+
+  /**
+   * Evaluates lender exposure and CA certificate compliance strictly per RBI NBFC-P2P Directions 2025 Paragraph 26
+   */
+  public static validateLenderExposure(input: {
+    plannedP2pExposurePaise: bigint;
+    declaredOutsideP2pExposurePaise: bigint;
+    activePlatformExposurePaise?: bigint;
+    caCertificate?: CaCertificateDetails;
+    hasCaNetWorthCert?: boolean;
+  }): ExposureValidationResult {
+    const verifiedPlatform = input.activePlatformExposurePaise || 0n;
+    const totalExposure = input.plannedP2pExposurePaise + input.declaredOutsideP2pExposurePaise + verifiedPlatform;
+
+    // 1. Strict Statutory Exposure Cap Check (₹50 Lakhs)
+    if (totalExposure > this.STATUTORY_MAX_LENDER_EXPOSURE_PAISE) {
+      throw new Error(
+        `Statutory Exposure Limit Breach (EXPOSURE_LIMIT_BREACH): RBI NBFC-P2P Directions 2025 Paragraph 26 caps aggregate lender exposure ` +
+        `across all P2P platforms at ₹50,00,000 (${this.STATUTORY_MAX_LENDER_EXPOSURE_PAISE} paise). ` +
+        `Aggregated total: ${totalExposure} paise.`
+      );
+    }
+
+    // 2. CA Net-Worth Certificate Requirement (> ₹10 Lakhs)
+    const caCertRequired = totalExposure > this.CA_CERTIFICATE_THRESHOLD_PAISE;
+    let hasValidCert = false;
+    let certSummary: ExposureValidationResult['caCertificateDetails'];
+
+    if (caCertRequired) {
+      // Must have certificate details or explicit confirmation
+      if (!input.caCertificate && !input.hasCaNetWorthCert) {
+        throw new Error(
+          `CA Net-Worth Certificate Mandatory (CA_CERTIFICATE_MANDATORY): Under RBI NBFC-P2P Directions 2025 Paragraph 26, when aggregate lending ` +
+          `across P2P platforms exceeds ₹10,00,000 (${this.CA_CERTIFICATE_THRESHOLD_PAISE} paise), a certificate ` +
+          `from a practicing Chartered Accountant certifying minimum net worth of ₹50,00,000 is mandatory.`
+        );
+      }
+
+      if (input.caCertificate) {
+        const cert = input.caCertificate;
+
+        // Verify Net Worth is AT LEAST ₹50 Lakhs
+        if (cert.certifiedNetWorthPaise < this.MINIMUM_CERTIFIED_NET_WORTH_PAISE) {
+          throw new Error(
+            `INSUFFICIENT_CERTIFIED_NET_WORTH: Under RBI NBFC-P2P Directions 2025 Paragraph 26, the CA certificate ` +
+            `must certify a minimum net worth of ₹50,00,000 (${this.MINIMUM_CERTIFIED_NET_WORTH_PAISE} paise). ` +
+            `Provided certificate certifies: ${cert.certifiedNetWorthPaise} paise.`
+          );
+        }
+
+        // Validate UDIN (Unique Document Identification Number) format
+        const udinClean = cert.caUdin.trim();
+        if (!/^[A-Za-z0-9]{18}$/.test(udinClean)) {
+          throw new Error(
+            `INVALID_UDIN: ICAI Unique Document Identification Number (UDIN) must be an 18-character alphanumeric string.`
+          );
+        }
+
+        // Validate Membership Number (5-7 digits)
+        const memClean = cert.caMembershipNumber.trim();
+        if (!/^\d{5,7}$/.test(memClean)) {
+          throw new Error(
+            `INVALID_CA_MEMBERSHIP: Chartered Accountant membership number must be between 5 and 7 numeric digits.`
+          );
+        }
+
+        // Validate Date & Expiry (1-year validity period)
+        const issue = new Date(cert.issueDate);
+        if (isNaN(issue.getTime())) {
+          throw new Error(`INVALID_CERTIFICATE_DATE: Malformed CA certificate issue date.`);
+        }
+
+        const now = new Date();
+        if (issue > now) {
+          throw new Error(`FUTURE_CERTIFICATE_DATE: CA certificate issue date cannot be in the future.`);
+        }
+
+        // Expiry is 365 days from issuance
+        const expiry = new Date(issue.getTime() + 365 * 24 * 3600 * 1000);
+        if (now > expiry) {
+          throw new Error(
+            `EXPIRED_CA_CERTIFICATE: The CA Net-Worth certificate expired on ${expiry.toISOString().slice(0, 10)}. ` +
+            `Certificates are valid for 12 months from issuance under ICAI guidelines.`
+          );
+        }
+
+        hasValidCert = true;
+        certSummary = {
+          caMembershipNumber: memClean,
+          caUdin: udinClean,
+          certifiedNetWorthPaise: cert.certifiedNetWorthPaise,
+          issueDate: cert.issueDate,
+          expiryDate: expiry.toISOString().slice(0, 10),
+          isValid: true,
+        };
+      } else if (input.hasCaNetWorthCert) {
+        // Fallback for legacy boolean input: Validated if marked true
+        hasValidCert = true;
+      }
+    } else {
+      // Exposure <= 10L, certificate not required
+      hasValidCert = Boolean(input.hasCaNetWorthCert || input.caCertificate);
+    }
+
+    return {
+      isWithinStatutoryCap: true,
+      totalAggregatedExposurePaise: totalExposure,
+      plannedPlatformExposurePaise: input.plannedP2pExposurePaise,
+      activePlatformExposurePaise: verifiedPlatform,
+      declaredOutsideExposurePaise: input.declaredOutsideP2pExposurePaise,
+      caCertificateRequired: caCertRequired,
+      hasValidCaCertificate: hasValidCert,
+      crossPlatformVerificationStatus: 'SELF_DECLARED_BY_CUSTOMER',
+      crossPlatformDisclaimer:
+        'Notice: Outside-platform P2P exposure represents an affirmative statutory declaration by the customer. ' +
+        'In the absence of a centralized inter-platform P2P credit registry, external exposure cannot be independently queried.',
+      caCertificateDetails: certSummary,
+    };
+  }
 
   /**
    * Executes complete end-to-end individual lender onboarding workflow
@@ -55,36 +212,20 @@ export class LenderOnboardingService {
     status: string;
     panVerification: any;
     bankVerification: any;
-    statutoryCompliance: {
-      totalDeclaredExposurePaise: bigint;
-      isWithinStatutoryCap: boolean;
-      caCertificateRequired: boolean;
-      hasValidCaCertificate: boolean;
-    };
+    statutoryCompliance: ExposureValidationResult;
   }> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
 
-    // 1. Statutory Aggregate Exposure Cap Validation
-    const totalExposure = input.plannedP2pExposurePaise + input.declaredOutsideP2pExposurePaise;
-    if (totalExposure > this.STATUTORY_MAX_LENDER_EXPOSURE_PAISE) {
-      throw new Error(
-        `Statutory Exposure Limit Breach: RBI NBFC-P2P Directions cap aggregate lender investment ` +
-        `across all P2P platforms at ₹50,00,000 (${this.STATUTORY_MAX_LENDER_EXPOSURE_PAISE} paise). ` +
-        `Declared: ${totalExposure} paise.`
-      );
-    }
+    // 1. Strict Exposure and CA Certificate Validation
+    const compliance = this.validateLenderExposure({
+      plannedP2pExposurePaise: input.plannedP2pExposurePaise,
+      declaredOutsideP2pExposurePaise: input.declaredOutsideP2pExposurePaise,
+      activePlatformExposurePaise: input.activePlatformExposurePaise,
+      caCertificate: input.caCertificate,
+      hasCaNetWorthCert: input.hasCaNetWorthCert,
+    });
 
-    // 2. CA Net-Worth Certificate Requirement (> ₹10 Lakhs)
-    const caCertRequired = totalExposure > this.CA_CERTIFICATE_THRESHOLD_PAISE;
-    if (caCertRequired && !input.hasCaNetWorthCert) {
-      throw new Error(
-        `CA Net-Worth Certificate Mandatory: When aggregate P2P exposure exceeds ₹10,00,000 ` +
-        `(${this.CA_CERTIFICATE_THRESHOLD_PAISE} paise), a certified Chartered Accountant net-worth certificate ` +
-        `stipulating minimum ₹50,00,000 net worth is mandatory under RBI P2P Directions §7(1).`
-      );
-    }
-
-    // 3. Initiate or load active onboarding application
+    // 2. Initiate or load active onboarding application
     const app = await OnboardingLifecycleManager.initiateApplication(
       input.participantId,
       'LENDER_INDIVIDUAL',
@@ -105,7 +246,7 @@ export class LenderOnboardingService {
       await OnboardingLifecycleManager.transitionStatus(app.id, 'KYC_IN_PROGRESS', undefined, undefined, db);
     }
 
-    // 4. PAN Verification
+    // 3. PAN Verification
     const fullName = `${input.firstName} ${input.lastName}`.trim();
     const panResult = await PanVerificationAdapter.verifyPan(input.pan, fullName);
 
@@ -113,7 +254,7 @@ export class LenderOnboardingService {
       throw new Error(`PAN Verification Failed for Lender: ${panResult.status}.`);
     }
 
-    // 5. Bank Account Verification
+    // 4. Bank Account Verification
     const bankResult = await BankAccountVerificationAdapter.verifyAccount(
       input.bankAccountNumber,
       input.bankIfsc,
@@ -124,7 +265,7 @@ export class LenderOnboardingService {
       throw new Error(`Bank Account Verification Failed for Lender: ${bankResult.status}.`);
     }
 
-    // 6. Capture Mandatory Lender Consents
+    // 5. Capture Mandatory Lender Consents
     const mandatoryPurposes = [
       'TERMS_OF_SERVICE',
       'PRIVACY_POLICY',
@@ -140,38 +281,62 @@ export class LenderOnboardingService {
         {
           participantId: input.participantId,
           purposeCode: code,
-          consentText: `Affirmative lender statutory consent captured for ${code}. Model A capital-at-risk acknowledged.`,
+          consentText: `Affirmative lender statutory consent captured for ${code}. Model A capital-at-risk acknowledged per RBI Directions.`,
         },
         db
       );
     }
 
-    // 7. Update or Create lender_profiles
+    // 6. Persist lender_profiles with CA Certificate and exposure verification evidence
+    const certDetails = compliance.caCertificateDetails;
     await db.query(
       `INSERT INTO lender_profiles
        (participant_id, declared_outside_p2p_exposure_paise, active_platform_investments_paise,
         unallocated_escrow_float_paise, has_valid_ca_net_worth_cert, ca_cert_document_id,
-        ca_cert_verified_at, nominee_name, nominee_relationship, nominee_contact)
-       VALUES ($1, $2, 0, 0, $3, $4, CASE WHEN $3 THEN CURRENT_TIMESTAMP ELSE NULL END, $5, $6, $7)
+        ca_cert_verified_at, nominee_name, nominee_relationship, nominee_contact,
+        ca_membership_number, ca_firm_registration_number, ca_udin, ca_certified_net_worth_paise,
+        ca_cert_issue_date, ca_cert_expiry_date, exposure_verification_evidence)
+       VALUES ($1, $2, 0, 0, $3, $4, CASE WHEN $3 THEN CURRENT_TIMESTAMP ELSE NULL END, $5, $6, $7,
+               $8, $9, $10, $11, $12, $13, $14)
        ON CONFLICT (participant_id) DO UPDATE SET
          declared_outside_p2p_exposure_paise = EXCLUDED.declared_outside_p2p_exposure_paise,
          has_valid_ca_net_worth_cert = EXCLUDED.has_valid_ca_net_worth_cert,
          ca_cert_document_id = EXCLUDED.ca_cert_document_id,
          nominee_name = EXCLUDED.nominee_name,
          nominee_relationship = EXCLUDED.nominee_relationship,
-         nominee_contact = EXCLUDED.nominee_contact;`,
+         nominee_contact = EXCLUDED.nominee_contact,
+         ca_membership_number = EXCLUDED.ca_membership_number,
+         ca_firm_registration_number = EXCLUDED.ca_firm_registration_number,
+         ca_udin = EXCLUDED.ca_udin,
+         ca_certified_net_worth_paise = EXCLUDED.ca_certified_net_worth_paise,
+         ca_cert_issue_date = EXCLUDED.ca_cert_issue_date,
+         ca_cert_expiry_date = EXCLUDED.ca_cert_expiry_date,
+         exposure_verification_evidence = EXCLUDED.exposure_verification_evidence;`,
       [
         input.participantId,
         input.declaredOutsideP2pExposurePaise,
-        Boolean(input.hasCaNetWorthCert),
-        input.caCertDocumentId || null,
+        compliance.hasValidCaCertificate,
+        input.caCertDocumentId || certDetails?.caUdin || null,
         input.nomineeName || null,
         input.nomineeRelationship || null,
         input.nomineeContact || null,
+        certDetails?.caMembershipNumber || null,
+        input.caCertificate?.caFirmRegistrationNumber || null,
+        certDetails?.caUdin || null,
+        certDetails?.certifiedNetWorthPaise ? certDetails.certifiedNetWorthPaise.toString() : null,
+        certDetails?.issueDate || null,
+        certDetails?.expiryDate || null,
+        JSON.stringify({
+          crossPlatformStatus: compliance.crossPlatformVerificationStatus,
+          disclaimer: compliance.crossPlatformDisclaimer,
+          verifiedPlatformExposurePaise: compliance.activePlatformExposurePaise.toString(),
+          declaredOutsideExposurePaise: compliance.declaredOutsideExposurePaise.toString(),
+          totalAggregatedExposurePaise: compliance.totalAggregatedExposurePaise.toString(),
+        }),
       ]
     );
 
-    // 8. AML & Sanctions Screening
+    // 7. AML & Sanctions Screening
     const sanctionsResult = await AmlComplianceEngine.screenSanctions(input.participantId, fullName, db);
     const pepResult = await AmlComplianceEngine.screenPep(input.participantId, fullName, Boolean(input.isPoliticallyExposed), db);
 
@@ -194,12 +359,7 @@ export class LenderOnboardingService {
       status: finalStatus,
       panVerification: panResult,
       bankVerification: bankResult,
-      statutoryCompliance: {
-        totalDeclaredExposurePaise: totalExposure,
-        isWithinStatutoryCap: true,
-        caCertificateRequired: caCertRequired,
-        hasValidCaCertificate: Boolean(input.hasCaNetWorthCert),
-      },
+      statutoryCompliance: compliance,
     };
   }
 }

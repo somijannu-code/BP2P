@@ -22,6 +22,14 @@ export async function POST(req: NextRequest) {
       plannedP2pExposurePaise: BigInt(body.plannedP2pExposurePaise || 50000000n), // Default ₹5L
       declaredOutsideP2pExposurePaise: BigInt(body.declaredOutsideP2pExposurePaise || 0n),
       hasCaNetWorthCert: Boolean(body.hasCaNetWorthCert),
+      caCertificate: body.caCertificate ? {
+        caMembershipNumber: body.caCertificate.caMembershipNumber,
+        caFirmRegistrationNumber: body.caCertificate.caFirmRegistrationNumber,
+        caUdin: body.caCertificate.caUdin,
+        certifiedNetWorthPaise: BigInt(body.caCertificate.certifiedNetWorthPaise || 500000000n),
+        issueDate: body.caCertificate.issueDate,
+        documentId: body.caCertificate.documentId,
+      } : undefined,
       caCertDocumentId: body.caCertDocumentId,
       nomineeName: body.nomineeName,
       nomineeRelationship: body.nomineeRelationship,

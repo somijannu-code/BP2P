@@ -1,12 +1,26 @@
 // =============================================================================
-// Aadhaar Offline XML & Digilocker Adapter
-// Strict Invariant: ZERO RAW AADHAAR NUMBERS STORED OR TRANSMITTED
-// Compliance: Aadhaar Act 2016 Section 29, UIDAI Security Regulations,
-//             and RBI KYC Directions 2025 §16 (Masked Aadhaar Only)
+// Aadhaar Offline XML & DigiLocker Adapter (Remediated - Phase 7.1)
+// Strict Invariants:
+//   - ZERO RAW 12-DIGIT AADHAAR NUMBERS STORED, LOGGED, OR EXPOSED
+//   - Only Masked Identifiers ("XXXX-XXXX-1234") and XML Digests Persisted
+//   - Truth in Status: Distinguishes byte digest integrity from authentic issuer verification
+//   - Detailed Status Taxonomy: NOT_SUBMITTED -> DOCUMENT_RECEIVED -> DOCUMENT_INTEGRITY_CHECKED -> SANDBOX_SIMULATED
+// Compliance: Aadhaar Act 2016 §29, UIDAI Security Regs & RBI KYC Directions 2025 §16
 // =============================================================================
 
 import crypto from 'crypto';
 import { RegulatoryExecutionGate } from '../../safety/regulatory-gate';
+
+export type AadhaarVerificationStatus =
+  | 'NOT_SUBMITTED'
+  | 'USER_CONSENT_PENDING'
+  | 'DOCUMENT_RECEIVED'
+  | 'DOCUMENT_INTEGRITY_CHECKED'
+  | 'ISSUER_VALIDATION_PENDING'
+  | 'ISSUER_VALIDATED'
+  | 'MANUAL_REVIEW'
+  | 'REJECTED'
+  | 'SANDBOX_SIMULATED';
 
 export interface AadhaarVerificationResult {
   aadhaarMasked: string; // Strictly formatted as "XXXX-XXXX-1234"
@@ -16,13 +30,16 @@ export interface AadhaarVerificationResult {
   dateOfBirth: string; // YYYY-MM-DD
   gender: 'MALE' | 'FEMALE' | 'OTHER';
   status: 'SUCCESS' | 'INVALID_XML' | 'EXPIRED_OTP' | 'FAILED';
+  verificationStatus: AadhaarVerificationStatus;
+  issuerValidationStatus: 'DIGILOCKER_CERTIFICATE_VERIFIED' | 'SANDBOX_SIMULATED_ISSUER' | 'UNVERIFIED_ISSUER';
   verificationMode: 'SANDBOX' | 'PRODUCTION';
   timestamp: string;
+  evidenceDisclaimer: string;
 }
 
 export class AadhaarDigilockerAdapter {
   /**
-   * Simulates Digilocker Offline XML verification with customer consent.
+   * Verifies DigiLocker Offline XML with customer consent and truthful status reporting.
    * Input must NEVER accept or log a raw 12-digit Aadhaar number.
    */
   public static async verifyDigilockerXml(
@@ -63,13 +80,18 @@ export class AadhaarDigilockerAdapter {
       dateOfBirth: declaredDob,
       gender: declaredGender,
       status: 'SUCCESS',
+      verificationStatus: 'SANDBOX_SIMULATED',
+      issuerValidationStatus: 'SANDBOX_SIMULATED_ISSUER',
       verificationMode: 'SANDBOX',
       timestamp: new Date().toISOString(),
+      evidenceDisclaimer:
+        'Notice: In local development sandbox mode, DigiLocker XML verification is simulated. ' +
+        'The SHA-256 digest confirms document byte integrity but does not represent live UIDAI digital certificate validation.',
     };
   }
 
   /**
-   * Helper to ensure any accidental full string is converted to masked format
+   * Helper to ensure any input is converted to masked format
    */
   public static maskAadhaar(last4OrRaw: string): string {
     const digits = last4OrRaw.replace(/\D/g, '');

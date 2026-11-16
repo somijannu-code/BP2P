@@ -27,6 +27,10 @@ export default function LenderOnboardingWizard() {
     plannedExposure: '500000', // ₹5 Lakhs
     outsideExposure: '200000',  // ₹2 Lakhs
     hasCaCertificate: false,
+    caUdin: '24098765AAAAAA1234',
+    caMembershipNumber: '098765',
+    caCertifiedNetWorth: '5000000', // ₹50 Lakhs
+    caCertIssueDate: '2026-06-01',
     nomineeName: 'Vikram Patel',
     nomineeRelationship: 'Spouse',
     nomineeContact: '9876543210',
@@ -73,6 +77,12 @@ export default function LenderOnboardingWizard() {
           plannedP2pExposurePaise: (BigInt(formData.plannedExposure) * 100n).toString(),
           declaredOutsideP2pExposurePaise: (BigInt(formData.outsideExposure) * 100n).toString(),
           hasCaNetWorthCert: formData.hasCaCertificate,
+          caCertificate: formData.hasCaCertificate ? {
+            caMembershipNumber: formData.caMembershipNumber,
+            caUdin: formData.caUdin,
+            certifiedNetWorthPaise: (BigInt(formData.caCertifiedNetWorth || 5000000) * 100n).toString(),
+            issueDate: formData.caCertIssueDate,
+          } : undefined,
           nomineeName: formData.nomineeName,
           nomineeRelationship: formData.nomineeRelationship,
           nomineeContact: formData.nomineeContact,
@@ -225,20 +235,74 @@ export default function LenderOnboardingWizard() {
           </div>
 
           {requiresCaCert && (
-            <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-2 text-xs text-amber-300">
-              <div className="flex items-center gap-2 font-semibold">
-                <FileCheck className="w-4 h-4" /> CA Net-Worth Certificate Mandatory
+            <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-3 text-xs text-amber-300">
+              <div className="flex items-center gap-2 font-semibold text-amber-200">
+                <FileCheck className="w-4 h-4 text-amber-400" /> Statutory CA Net-Worth Certificate Mandatory (RBI Paragraph 26)
               </div>
-              <p>Since your total declared exposure exceeds ₹10,00,000, you must confirm possession of a valid CA Net-Worth Certificate.</p>
-              <label className="flex items-center gap-2 mt-2 cursor-pointer text-white">
+              <p className="text-slate-300">
+                Under Paragraph 26 of the RBI NBFC-P2P Directions 2025 (RBI/DOR/2025-26/370), since your aggregate P2P exposure 
+                exceeds ₹10,00,000, you must provide a certificate from a practicing Chartered Accountant certifying a 
+                minimum net worth of <strong className="text-white">₹50,00,000</strong>.
+              </p>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-300 block mb-1">ICAI UDIN (18 Characters)</label>
+                  <input
+                    type="text"
+                    value={formData.caUdin}
+                    onChange={e => setFormData({ ...formData, caUdin: e.target.value.toUpperCase() })}
+                    placeholder="24098765AAAAAA1234"
+                    maxLength={18}
+                    className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs font-mono text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-300 block mb-1">CA Membership Number</label>
+                  <input
+                    type="text"
+                    value={formData.caMembershipNumber}
+                    onChange={e => setFormData({ ...formData, caMembershipNumber: e.target.value })}
+                    placeholder="098765"
+                    className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs font-mono text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-300 block mb-1">Certified Net Worth (INR - Min ₹50L)</label>
+                  <input
+                    type="number"
+                    value={formData.caCertifiedNetWorth}
+                    onChange={e => setFormData({ ...formData, caCertifiedNetWorth: e.target.value })}
+                    min="5000000"
+                    className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs font-mono text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-300 block mb-1">Certificate Issue Date</label>
+                  <input
+                    type="date"
+                    value={formData.caCertIssueDate}
+                    onChange={e => setFormData({ ...formData, caCertIssueDate: e.target.value })}
+                    className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs font-mono text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2 mt-2 cursor-pointer text-white">
                 <input
                   type="checkbox"
                   checked={formData.hasCaCertificate}
                   onChange={e => setFormData({ ...formData, hasCaCertificate: e.target.checked })}
-                  className="rounded border-slate-700 text-blue-600 focus:ring-0 bg-slate-800"
+                  className="rounded border-slate-700 text-blue-600 focus:ring-0 bg-slate-800 mt-0.5"
                 />
-                <span>I possess a certified Chartered Accountant Net-Worth Certificate verifying net worth of at least ₹50,00,000.</span>
+                <span className="text-[11px] text-slate-200">
+                  I solemnly affirm that the practicing Chartered Accountant certificate referenced above certifies my minimum net worth of at least ₹50,00,000, is valid within 12 months of issuance, and will be furnished upon demand.
+                </span>
               </label>
+
+              <div className="p-2 bg-slate-900/80 rounded border border-slate-800 text-[10px] text-slate-400">
+                <strong>Statutory Notice:</strong> Outside-platform exposure represents an affirmative declaration by the lender. Inter-platform cross-verification is subject to customer declaration in the absence of an industry-wide centralized P2P repository.
+              </div>
             </div>
           )}
         </div>

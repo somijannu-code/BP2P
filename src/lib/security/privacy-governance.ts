@@ -1,11 +1,12 @@
 // =============================================================================
-// Privacy & Data Governance Service (DPDP Act 2023)
+// Privacy & Data Governance Service (DPDP Act 2023 & PMLA 2002)
 // Implements: Data Subject Rights (DSAR Data Export, Data Correction, Right to Erasure)
 //             and enforces mandatory statutory record retention exceptions (PMLA Sec 12).
 // Compliance: DPDP Act 2023 §11, §12 & Prevention of Money-laundering Act §12(1)
 // =============================================================================
 
 import { PostgresConnectionManager } from '../../db/client';
+import { StatutoryRetentionEngine } from './retention-engine';
 
 export interface DataExportPayload {
   participantId: number;
@@ -64,7 +65,7 @@ export class PrivacyGovernanceService {
   /**
    * Evaluates Right to Erasure against PMLA Section 12(1) Mandatory 5-Year Record Retention.
    * Under Section 12(1) of PMLA, records of transactions and identity MUST be retained
-   * for at least 5 years after the business relationship has ceased.
+   * for at least 5 years after the business relationship has ceased or the account has been closed.
    */
   public static async evaluateErasureRequest(
     participantId: number,
@@ -79,7 +80,8 @@ export class PrivacyGovernanceService {
       [participantId]
     );
 
-    if (Number(activeLoans.rows[0].count) > 0) {
+    const hasActiveBorrowerLoans = Number(activeLoans.rows[0].count) > 0;
+    if (hasActiveBorrowerLoans) {
       return {
         isPermitted: false,
         statutoryRetentionObligation: true,
@@ -94,7 +96,8 @@ export class PrivacyGovernanceService {
       [participantId]
     );
 
-    if (Number(activeInvestments.rows[0].count) > 0) {
+    const hasActiveLenderInvestments = Number(activeInvestments.rows[0].count) > 0;
+    if (hasActiveLenderInvestments) {
       return {
         isPermitted: false,
         statutoryRetentionObligation: true,
@@ -102,7 +105,7 @@ export class PrivacyGovernanceService {
       };
     }
 
-    // Check 3: Closed Loan within 5 years (PMLA Section 12(1) Mandate)
+    // Check 3: Check Closed Loans or Transactions for PMLA Section 12(1) Clock
     const recentClosed = await db.query(
       `SELECT MAX(disbursed_at) as last_date FROM loans 
        WHERE borrower_id = $1;`,
@@ -110,14 +113,19 @@ export class PrivacyGovernanceService {
     );
 
     if (recentClosed.rows[0]?.last_date) {
-      const lastDate = new Date(recentClosed.rows[0].last_date);
-      const retentionExpiry = new Date(lastDate.getTime() + 5 * 365 * 24 * 3600 * 1000);
-      if (new Date() < retentionExpiry) {
+      const closedDate = new Date(recentClosed.rows[0].last_date);
+      const evalClock = StatutoryRetentionEngine.evaluateCustomerRelationshipClock({
+        hasActiveLoansOrInvestments: false,
+        accountClosedAt: closedDate,
+        relationshipTerminatedAt: closedDate,
+      });
+
+      if (!evalClock.isEligibleForErasure) {
         return {
           isPermitted: false,
           statutoryRetentionObligation: true,
-          reason: `PMLA Section 12(1) Statutory Retention: Identity and financial records must be retained for 5 years after account closure. Permissible erasure after: ${retentionExpiry.toISOString().slice(0, 10)}.`,
-          mandatoryRetentionUntil: retentionExpiry.toISOString(),
+          reason: `PMLA Section 12(1) Statutory Retention: Identity and financial records must be retained for 5 years after account closure. Permissible erasure after: ${evalClock.retentionEndDate.slice(0, 10)}.`,
+          mandatoryRetentionUntil: evalClock.retentionEndDate,
         };
       }
     }
