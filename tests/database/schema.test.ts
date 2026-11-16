@@ -33,11 +33,11 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 10, `MigrationRunner applied exactly 10 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 11, `MigrationRunner applied exactly 11 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 10, 'schema_migrations contains 10 rows');
+    assert(migRecords.rows.length === 11, 'schema_migrations contains 11 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
@@ -48,6 +48,7 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(migRecords.rows[7].version === '008', 'Eighth migration is version 008');
     assert(migRecords.rows[8].version === '009', 'Ninth migration is version 009');
     assert(migRecords.rows[9].version === '010', 'Tenth migration is version 010');
+    assert(migRecords.rows[10].version === '011', 'Eleventh migration is version 011');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);
@@ -106,6 +107,11 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const cpColNames = new Set(cpCols.rows.map(r => r.column_name));
     assert(cpColNames.has('processing_legal_basis'), "consent_purposes has 'processing_legal_basis' column (Migration 010)");
     assert(cpColNames.has('withdrawal_behavior'), "consent_purposes has 'withdrawal_behavior' column (Migration 010)");
+    assert(cpColNames.has('legal_basis_status'), "consent_purposes has 'legal_basis_status' column (Migration 011)");
+    assert(cpColNames.has('statutory_legal_source'), "consent_purposes has 'statutory_legal_source' column (Migration 011)");
+    assert(cpColNames.has('contract_reference'), "consent_purposes has 'contract_reference' column (Migration 011)");
+
+    assert(tableNames.has('selective_erasure_audit_log'), "Table 'selective_erasure_audit_log' exists (Migration 011)");
 
     // Verify Sec_6_4_6 exists in dpdp_commencement_register
     const regRes = await db.query<any>(

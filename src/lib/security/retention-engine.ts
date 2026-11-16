@@ -31,6 +31,34 @@ export type RetentionStatus =
   | 'DELETION_COMPLETED'
   | 'ANONYMIZATION_COMPLETED';
 
+export type ErasureWorkflowStatus =
+  | 'ERASURE_ELIGIBLE'
+  | 'RETENTION_REQUIRED_BY_LAW'
+  | 'LEGAL_HOLD'
+  | 'PURPOSE_STILL_ACTIVE'
+  | 'PARTIAL_ERASURE_POSSIBLE'
+  | 'MANUAL_LEGAL_REVIEW_REQUIRED'
+  | 'ERASURE_COMPLETED';
+
+export interface CategoryErasureEvaluation {
+  category: 'STATUTORY_FINANCIAL_AND_KYC' | 'TRANSACTION_RECORDS' | 'CONTRACTUAL_SERVICING' | 'OPTIONAL_MARKETING_AND_PREFERENCES';
+  status: 'RETENTION_REQUIRED_BY_LAW' | 'ERASURE_ELIGIBLE' | 'PURPOSE_STILL_ACTIVE' | 'LEGAL_HOLD';
+  governingStatuteOrBasis: string;
+  retentionEndDate?: string;
+  isEligibleForErasureNow: boolean;
+  explanation: string;
+}
+
+export interface ComprehensiveErasureEvaluation {
+  overallStatus: ErasureWorkflowStatus;
+  isFullyErasable: boolean;
+  isPartiallyErasable: boolean;
+  categories: CategoryErasureEvaluation[];
+  statutoryBasis: string;
+  explanation: string;
+  rejectionReason?: string;
+}
+
 export interface RetentionClockEvaluation {
   category: RetentionCategory;
   triggerType: 'TRANSACTION_DATE' | 'LATER_OF_TERMINATION_OR_CLOSURE' | 'GRIEVANCE_RESOLVED_DATE';
@@ -236,8 +264,10 @@ export class StatutoryRetentionEngine {
   /**
    * Asserts whether a customer DSAR erasure request can legally be fulfilled
    * Fulfills: Direct statutory commands under PMLA Section 12(1) and RBI KYC Section 58
-   *           (aligned with future DPDP Act 2023 Section 8(7) & 12(3) statutory retention carve-outs).
+   *           (aligned with future DPDP Act 2023 Section 8(7) purpose-exhaustion erasure mandate
+   *           and Section 12(3) Right of Data Principal to Erasure & its statutory compliance exceptions).
    * Note: Section 17(1)(b) applies strictly to courts/tribunals and is NOT used as an NBFC retention ground.
+   * Note: Section 12(3) is the specific statutory Right to Erasure, not a general data-minimisation provision.
    */
   public static evaluateDsarDeletionRequest(params: {
     clockEvaluation: RetentionClockEvaluation;
@@ -265,7 +295,190 @@ export class StatutoryRetentionEngine {
 
     return {
       isAllowed: true,
-      statutoryBasis: 'PMLA retention expired; erasure permitted under platform data minimisation and DPDP Section 12(3)',
+      statutoryBasis: 'PMLA retention expired; erasure permitted under DPDP Section 12(3) statutory right to erasure',
+    };
+  }
+
+  /**
+   * Evaluates comprehensive multi-category customer erasure eligibility.
+   * Implements the 7-state erasure workflow taxonomy:
+   *   - ERASURE_ELIGIBLE
+   *   - RETENTION_REQUIRED_BY_LAW
+   *   - LEGAL_HOLD
+   *   - PURPOSE_STILL_ACTIVE
+   *   - PARTIAL_ERASURE_POSSIBLE
+   *   - MANUAL_LEGAL_REVIEW_REQUIRED
+   *   - ERASURE_COMPLETED
+   *
+   * Crucial Principle: Unrelated optional data (e.g. marketing opt-ins and preferences)
+   * CAN be erased independently while statutory KYC and financial records remain retained.
+   */
+  public static evaluateComprehensiveCustomerErasure(params: {
+    participantId: number;
+    hasActiveLoansOrInvestments: boolean;
+    relationshipTerminatedAt?: Date | null;
+    accountClosedAt?: Date | null;
+    isLegalHold?: boolean;
+    legalHoldReason?: string;
+    hasMarketingConsentOrPreferences?: boolean;
+    asOfDate?: Date;
+  }): ComprehensiveErasureEvaluation {
+    const asOfDate = params.asOfDate || new Date();
+
+    // 1. Legal Hold unconditionally blocks all erasure across all categories
+    if (params.isLegalHold) {
+      const holdCategory: CategoryErasureEvaluation = {
+        category: 'STATUTORY_FINANCIAL_AND_KYC',
+        status: 'LEGAL_HOLD',
+        governingStatuteOrBasis: 'Judicial / Regulatory Legal Hold',
+        isEligibleForErasureNow: false,
+        explanation: `Legal hold active: ${params.legalHoldReason || 'Regulatory freeze'}. All records locked.`,
+      };
+      return {
+        overallStatus: 'LEGAL_HOLD',
+        isFullyErasable: false,
+        isPartiallyErasable: false,
+        categories: [holdCategory],
+        statutoryBasis: 'PMLA 2002 Section 12 & Judicial Legal Hold',
+        explanation: `Legal hold prevents erasure across all categories: ${params.legalHoldReason}`,
+        rejectionReason: `LEGAL_HOLD_ACTIVE: ${params.legalHoldReason}`,
+      };
+    }
+
+    // 2. Evaluate Statutory Financial & KYC Records (Clock 2)
+    const relClock = this.evaluateCustomerCustomerRetentionClock({
+      hasActiveLoansOrInvestments: params.hasActiveLoansOrInvestments,
+      relationshipTerminatedAt: params.relationshipTerminatedAt,
+      accountClosedAt: params.accountClosedAt,
+      asOfDate,
+    });
+
+    const statutoryCategory: CategoryErasureEvaluation = {
+      category: 'STATUTORY_FINANCIAL_AND_KYC',
+      status: relClock.isEligibleForErasure
+        ? 'ERASURE_ELIGIBLE'
+        : params.hasActiveLoansOrInvestments
+        ? 'PURPOSE_STILL_ACTIVE'
+        : 'RETENTION_REQUIRED_BY_LAW',
+      governingStatuteOrBasis: 'PMLA 2002 §12(1)(c)/(e) & RBI KYC Master Directions 2025 §58',
+      retentionEndDate: relClock.retentionEndDate,
+      isEligibleForErasureNow: relClock.isEligibleForErasure,
+      explanation: relClock.explanation,
+    };
+
+    // 3. Evaluate Optional Marketing & Preferences Data
+    // Principle: Marketing data is NOT subject to PMLA retention! It is erasable independently.
+    const marketingCategory: CategoryErasureEvaluation = {
+      category: 'OPTIONAL_MARKETING_AND_PREFERENCES',
+      status: 'ERASURE_ELIGIBLE',
+      governingStatuteOrBasis: 'DPDP Act 2023 §6(4) & §8(7) (Consent withdrawal & purpose-exhaustion erasure)',
+      isEligibleForErasureNow: true,
+      explanation: 'Marketing opt-ins and promotional preferences are not subject to statutory PMLA retention and can be erased immediately upon request.',
+    };
+
+    const categories: CategoryErasureEvaluation[] = [statutoryCategory, marketingCategory];
+
+    // Determine Overall Status
+    if (statutoryCategory.isEligibleForErasureNow) {
+      // Both statutory and marketing data are eligible for complete erasure
+      return {
+        overallStatus: 'ERASURE_ELIGIBLE',
+        isFullyErasable: true,
+        isPartiallyErasable: false,
+        categories,
+        statutoryBasis: 'PMLA statutory retention period lapsed; complete erasure authorized under DPDP Section 12(3)',
+        explanation: 'All statutory financial and relationship retention periods have expired. Complete customer erasure is legally authorized.',
+      };
+    }
+
+    // Statutory records are retained, but optional marketing data can be selectively erased
+    if (params.hasMarketingConsentOrPreferences) {
+      return {
+        overallStatus: 'PARTIAL_ERASURE_POSSIBLE',
+        isFullyErasable: false,
+        isPartiallyErasable: true,
+        categories,
+        statutoryBasis: 'PMLA §12(1) mandates retention of financial/KYC records; DPDP §8(7)/§12(3) permits selective erasure of optional marketing data',
+        explanation: 'Statutory records (KYC, transactions, contracts) must be retained until statutory retention lapses, but optional marketing and promotional preference data can be erased immediately.',
+        rejectionReason: `STATUTORY_RETENTION_ACTIVE: Financial/KYC records retained until ${statutoryCategory.retentionEndDate?.slice(0, 10)}. Optional marketing records are eligible for selective erasure.`,
+      };
+    }
+
+    // No optional data present, and statutory records must be retained
+    const overallStatus: ErasureWorkflowStatus = params.hasActiveLoansOrInvestments
+      ? 'PURPOSE_STILL_ACTIVE'
+      : 'RETENTION_REQUIRED_BY_LAW';
+
+    return {
+      overallStatus,
+      isFullyErasable: false,
+      isPartiallyErasable: false,
+      categories: [statutoryCategory],
+      statutoryBasis: 'PMLA 2002 Section 12(1) & RBI KYC Master Directions 2025 §58',
+      explanation: statutoryCategory.explanation,
+      rejectionReason: `STATUTORY_RETENTION_ACTIVE: Data Principal erasure request subordinated to mandatory statutory record retention until ${statutoryCategory.retentionEndDate?.slice(0, 10)}.`,
+    };
+  }
+
+  /**
+   * Helper alias for evaluating customer relationship retention clock
+   */
+  public static evaluateCustomerCustomerRetentionClock(params: {
+    hasActiveLoansOrInvestments: boolean;
+    relationshipTerminatedAt?: Date | null;
+    accountClosedAt?: Date | null;
+    isAccountReopened?: boolean;
+    asOfDate?: Date;
+    isLegalHold?: boolean;
+    legalHoldReason?: string;
+  }): RetentionClockEvaluation {
+    return this.evaluateCustomerRelationshipClock(params);
+  }
+
+  /**
+   * Executes selective erasure of optional marketing data while strictly preserving statutory records.
+   */
+  public static async executeSelectiveErasure(params: {
+    participantId: number;
+    executedByUserId?: number;
+    dbClient?: any;
+  }): Promise<{
+    status: ErasureWorkflowStatus;
+    erasedCategories: string[];
+    retainedCategories: string[];
+  }> {
+    const db = params.dbClient || (await PostgresConnectionManager.getClient());
+
+    // Erase optional marketing consent records
+    await db.query(
+      `DELETE FROM customer_consent_records
+       WHERE participant_id = $1 AND purpose_code = 'MARKETING_OPT_IN';`,
+      [params.participantId]
+    );
+
+    const erasedCategories = ['OPTIONAL_MARKETING_AND_PREFERENCES'];
+    const retainedCategories = ['STATUTORY_FINANCIAL_AND_KYC', 'TRANSACTION_RECORDS'];
+
+    // Audit the selective erasure execution
+    await db.query(
+      `INSERT INTO selective_erasure_audit_log
+       (participant_id, erasure_workflow_status, erased_categories, retained_categories, statutory_retention_reasons, executed_by_user_id)
+       VALUES ($1, 'PARTIAL_ERASURE_POSSIBLE', $2, $3, $4, $5);`,
+      [
+        params.participantId,
+        JSON.stringify(erasedCategories),
+        JSON.stringify(retainedCategories),
+        JSON.stringify({
+          retainedReason: 'PMLA 2002 §12(1) & RBI KYC Directions 2025 §58 statutory retention active',
+        }),
+        params.executedByUserId || null,
+      ]
+    );
+
+    return {
+      status: 'PARTIAL_ERASURE_POSSIBLE',
+      erasedCategories,
+      retainedCategories,
     };
   }
 

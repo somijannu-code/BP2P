@@ -480,6 +480,14 @@ export default function ComplianceAmlWorkspace() {
                 <br />• <strong>13 May 2027</strong>: Phase 3 Sections 3–5, 6(1)–(8) [including Section 6(4)–(6) Consent Withdrawal], 7–17 (FUTURE_COMMENCEMENT - Internal privacy controls operating proactively).
               </span>
             </div>
+            <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
+              <span className="font-bold text-white block">5. Purpose Legal-Basis Governance & Selective Erasure (Phase 7.2.3)</span>
+              <span className="text-slate-400">
+                • <strong>Audited Classification</strong>: Partitioned across VERIFIED_LEGAL_OBLIGATION, VERIFIED_CONTRACTUAL_NECESSITY, VERIFIED_CONSENT, and INTERNAL_POLICY.
+                <br />• <strong>CICRA 2005 §20</strong>: Explicit borrower consent required for credit bureau inquiries; credit reporting under Para 39 agreement consent.
+                <br />• <strong>DPDP Act §8(7) & §12(3)</strong>: Purpose-exhaustion erasure and Data Principal right to erasure; selective erasure supported for non-statutory data while PMLA §12 retention remains active.
+              </span>
+            </div>
           </div>
         </div>
       )}

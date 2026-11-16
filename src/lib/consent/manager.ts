@@ -12,13 +12,34 @@
 import crypto from 'crypto';
 import { PostgresConnectionManager } from '../../db/client';
 
+export type ProcessingLegalBasis =
+  | 'LEGAL_OBLIGATION'
+  | 'CONTRACTUAL_NECESSITY'
+  | 'CONSENT'
+  | 'OTHER_LAWFUL_BASIS_REQUIRES_REVIEW'
+  | 'NOT_CURRENTLY_ACTIVE'
+  | 'LEGAL_REVIEW_REQUIRED'
+  | 'PROCESSING_REQUIRED_BY_LAW'
+  | 'CONSENT_BASED';
+
+export type LegalBasisStatus =
+  | 'VERIFIED_LEGAL_OBLIGATION'
+  | 'VERIFIED_CONTRACTUAL_NECESSITY'
+  | 'VERIFIED_CONSENT'
+  | 'INTERNAL_POLICY'
+  | 'NOT_CURRENTLY_ACTIVE'
+  | 'LEGAL_REVIEW_REQUIRED';
+
 export interface ConsentPurpose {
   purposeCode: string;
   title: string;
   description: string;
   isMandatory: boolean;
-  processingLegalBasis?: 'CONSENT_BASED' | 'PROCESSING_REQUIRED_BY_LAW' | 'CONTRACTUAL_NECESSITY';
-  withdrawalBehavior?: 'ALLOW_SELF_SERVICE' | 'PROCESSING_REQUIRED_BY_LAW' | 'CONTRACTUAL_TERMINATION_REQUIRED';
+  processingLegalBasis?: ProcessingLegalBasis;
+  legalBasisStatus?: LegalBasisStatus;
+  statutoryLegalSource?: string;
+  contractReference?: string;
+  withdrawalBehavior?: string;
   applicableParty: 'BORROWER' | 'LENDER' | 'ALL';
   version: string;
   isActive: boolean;
@@ -62,6 +83,9 @@ export class ConsentManagementService {
       description: r.description,
       isMandatory: Boolean(r.is_mandatory),
       processingLegalBasis: r.processing_legal_basis,
+      legalBasisStatus: r.legal_basis_status,
+      statutoryLegalSource: r.statutory_legal_source,
+      contractReference: r.contract_reference,
       withdrawalBehavior: r.withdrawal_behavior,
       applicableParty: r.applicable_party,
       version: r.version,
@@ -166,7 +190,7 @@ export class ConsentManagementService {
     const db = dbClient || (await PostgresConnectionManager.getClient());
 
     const purposeRes = await db.query(
-      'SELECT is_mandatory, processing_legal_basis, withdrawal_behavior FROM consent_purposes WHERE purpose_code = $1',
+      'SELECT is_mandatory, processing_legal_basis, legal_basis_status, statutory_legal_source, contract_reference, withdrawal_behavior FROM consent_purposes WHERE purpose_code = $1',
       [purposeCode]
     );
 
@@ -176,15 +200,40 @@ export class ConsentManagementService {
 
     const purpose = purposeRes.rows[0];
 
-    if (purpose.processing_legal_basis === 'PROCESSING_REQUIRED_BY_LAW' || purpose.withdrawal_behavior === 'PROCESSING_REQUIRED_BY_LAW') {
+    // 1. Statutory Legal Obligations cannot be unilaterally withdrawn
+    if (
+      purpose.legal_basis_status === 'VERIFIED_LEGAL_OBLIGATION' ||
+      purpose.processing_legal_basis === 'LEGAL_OBLIGATION' ||
+      purpose.processing_legal_basis === 'PROCESSING_REQUIRED_BY_LAW' ||
+      purpose.withdrawal_behavior === 'PROCESSING_REQUIRED_BY_LAW'
+    ) {
+      const sourceCitation = purpose.statutory_legal_source || 'PMLA 2002 Section 12, PML Rules 2005 Rule 3, and RBI KYC Master Directions Section 16/58';
       throw new Error(
-        `Processing Required by Law: Purpose '${purposeCode}' is mandated by applicable statutory and regulatory obligations (PMLA 2002 Section 12, PML Rules 2005 Rule 3, and RBI KYC Master Directions Section 16/58). Personal data processing cannot be unilaterally withdrawn under customer consent because consent is not the legal ground for this processing (DPDP Act Section 4(1)(b) / Section 7(c)). Ceasing the customer relationship and closing all accounts is required to initiate statutory retention countdown.`
+        `Processing Required by Law: Purpose '${purposeCode}' is mandated by applicable statutory and regulatory obligations (${sourceCitation}). Personal data processing cannot be unilaterally withdrawn under customer consent because consent is not the legal ground for this processing (DPDP Act Section 4(1)(b) / Section 7(c)). Ceasing the customer relationship and closing all accounts is required to initiate statutory retention countdown.`
       );
     }
 
-    if (purpose.withdrawal_behavior === 'CONTRACTUAL_TERMINATION_REQUIRED' || purpose.processing_legal_basis === 'CONTRACTUAL_NECESSITY') {
+    // 2. Privacy Policy Notice Acknowledgment is an internal compliance record, not consent
+    if (purposeCode === 'PRIVACY_POLICY' || purpose.legal_basis_status === 'INTERNAL_POLICY') {
       throw new Error(
-        `Contractual Necessity: Purpose '${purposeCode}' is required for the performance of the platform service agreement under the Indian Contract Act, 1872. Account closure and relationship termination is required to terminate contractual processing.`
+        `Notice Acknowledgment: Purpose '${purposeCode}' is an internal compliance record evidencing delivery of statutory privacy notice pursuant to DPDP Act 2023 Section 5. Acknowledging a privacy notice does not constitute consent and cannot be withdrawn as an authorization to process.`
+      );
+    }
+
+    // 3. Contractual Necessity requires contract cancellation or account termination
+    if (
+      purpose.legal_basis_status === 'VERIFIED_CONTRACTUAL_NECESSITY' ||
+      purpose.processing_legal_basis === 'CONTRACTUAL_NECESSITY' ||
+      purpose.withdrawal_behavior === 'CONTRACTUAL_TERMINATION_REQUIRED'
+    ) {
+      if (purposeCode === 'MARKETPLACE_ANONYMOUS_LISTING') {
+        throw new Error(
+          `Contractual Necessity: Purpose '${purposeCode}' is required to seek lenders under Model A. Canceling the active loan application terminates marketplace listing.`
+        );
+      }
+      const contractRef = purpose.contract_reference || 'the platform service agreement';
+      throw new Error(
+        `Contractual Necessity: Purpose '${purposeCode}' is required for the performance of ${contractRef} under the Indian Contract Act, 1872. Account closure and relationship termination is required to terminate contractual processing.`
       );
     }
 
