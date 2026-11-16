@@ -1,0 +1,88 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { RBACGuard } from '@/lib/auth/rbac';
+import { PostgresConnectionManager } from '@/db/client';
+import { MakerCheckerEngine } from '@/lib/compliance/maker-checker';
+
+export async function GET(req: NextRequest) {
+  try {
+    const auth = RBACGuard.extractAuth(req);
+    if (!auth.isOperations && !auth.isCompliance) {
+      throw new Error("Access Denied: Compliance queue is restricted to authorized personnel.");
+    }
+
+    const { searchParams } = new URL(req.url);
+    const statusFilter = searchParams.get('status');
+    const priorityFilter = searchParams.get('priority');
+
+    const db = await PostgresConnectionManager.getClient();
+
+    let query = `
+      SELECT 
+        c.*,
+        p.mobile_number,
+        p.email,
+        p.participant_type
+      FROM compliance_cases c
+      JOIN participants p ON c.participant_id = p.id
+      WHERE 1=1
+    `;
+    const params: any[] = [];
+
+    if (statusFilter) {
+      params.push(statusFilter);
+      query += ` AND c.status = $${params.length}`;
+    }
+    if (priorityFilter) {
+      params.push(priorityFilter);
+      query += ` AND c.priority = $${params.length}`;
+    }
+
+    query += ` ORDER BY CASE c.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, c.created_at DESC;`;
+
+    const res = await db.query(query, params);
+
+    return NextResponse.json({
+      success: true,
+      count: res.rows.length,
+      cases: res.rows,
+    });
+  } catch (err: any) {
+    return RBACGuard.handleAuthError(err);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = RBACGuard.extractAuth(req);
+    if (!auth.isOperations && !auth.isCompliance) {
+      throw new Error("Access Denied: Compliance actions restricted to compliance personnel.");
+    }
+
+    const body = await req.json();
+    const action = body.action; // 'ASSIGN' | 'RECOMMEND'
+    const caseId = body.caseId;
+    const makerUserId = Number(body.makerUserId) || Number(auth.userId) || 101;
+
+    if (action === 'ASSIGN') {
+      await MakerCheckerEngine.assignCase(caseId, makerUserId);
+      return NextResponse.json({
+        success: true,
+        message: `Case ${caseId} assigned to Maker user ${makerUserId}.`,
+      });
+    }
+
+    if (action === 'RECOMMEND') {
+      const recommendation = body.recommendation; // 'APPROVE' | 'REJECT' | 'REQUEST_MORE_DOCS'
+      const notes = body.notes || 'Maker evaluation completed.';
+      await MakerCheckerEngine.submitMakerRecommendation(caseId, makerUserId, recommendation, notes);
+      return NextResponse.json({
+        success: true,
+        message: `Maker recommendation '${recommendation}' submitted for case ${caseId}.`,
+      });
+    }
+
+    return NextResponse.json({ success: false, error: `Invalid action: ${action}` }, { status: 400 });
+  } catch (err: any) {
+    return RBACGuard.handleAuthError(err);
+  }
+}

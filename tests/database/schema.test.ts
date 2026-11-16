@@ -33,17 +33,18 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 6, `MigrationRunner applied exactly 6 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 7, `MigrationRunner applied exactly 7 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 6, 'schema_migrations contains 6 rows');
+    assert(migRecords.rows.length === 7, 'schema_migrations contains 7 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
     assert(migRecords.rows[3].version === '004', 'Fourth migration is version 004');
     assert(migRecords.rows[4].version === '005', 'Fifth migration is version 005');
     assert(migRecords.rows[5].version === '006', 'Sixth migration is version 006');
+    assert(migRecords.rows[6].version === '007', 'Seventh migration is version 007');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);

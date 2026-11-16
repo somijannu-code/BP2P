@@ -28,6 +28,7 @@ import {
   HelpCircle,
   ExternalLink
 } from 'lucide-react';
+import ComplianceAmlWorkspace from './ComplianceAmlWorkspace';
 
 type OperationsNavSection =
   | 'overview'
@@ -962,6 +963,7 @@ export default function InstitutionalOperationsLanding() {
       {/* ------------------------------------------------------------------- */}
       {activeSection === 'compliance' && (
         <div className="space-y-6">
+          <ComplianceAmlWorkspace />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Statutory Limits Monitor */}
             <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">

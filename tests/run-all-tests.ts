@@ -29,10 +29,11 @@ import { runServicingCollectionsTests } from './servicing/collections.test';
 import { runServicingSettlementTests } from './servicing/settlement.test';
 import { runServicingE2ETests } from './servicing/e2e-workflow.test';
 import { runPhase61RemediationTests } from './phase6-1-remediation.test';
+import { runPhase7Tests } from './phase7-onboarding-and-compliance.test';
 
 async function main() {
   console.log('=============================================================================');
-  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5 & 6)');
+  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5, 6 & 7)');
   console.log('=============================================================================');
 
   const startTime = Date.now();
@@ -65,6 +66,7 @@ async function main() {
     { name: 'Loan Settlement, Prepayment Payoff & Closure Certification', fn: runServicingSettlementTests },
     { name: '18-Step End-to-End Synthetic Loan Servicing Workflow', fn: runServicingE2ETests },
     { name: 'Phase 6.1 Independent Verification & Remediation', fn: runPhase61RemediationTests },
+    { name: 'Phase 7 Customer Onboarding, KYC/AML & Compliance', fn: runPhase7Tests },
   ];
 
   for (const suite of suites) {

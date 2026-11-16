@@ -15,6 +15,8 @@ import OperationsServicingConsole from '@/components/admin/OperationsServicingCo
 import InstitutionalOperationsLanding from '@/components/admin/InstitutionalOperationsLanding';
 import BorrowerRepaymentPortal from '@/components/borrower/BorrowerRepaymentPortal';
 import LenderServicingDashboard from '@/components/lender/LenderServicingDashboard';
+import BorrowerOnboardingWizard from '@/components/onboarding/BorrowerOnboardingWizard';
+import LenderOnboardingWizard from '@/components/onboarding/LenderOnboardingWizard';
 import KycModal from '@/components/KycModal';
 import StatementModal from '@/components/StatementModal';
 import { ShieldCheck, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
@@ -81,7 +83,9 @@ export default function Home() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {activeRole === 'LENDER' ? (
           <>
-            {activeTab === 'servicing' ? (
+            {activeTab === 'lender_onboarding' ? (
+              <LenderOnboardingWizard />
+            ) : activeTab === 'servicing' ? (
               <LenderServicingDashboard />
             ) : activeTab === 'dashboard' || activeTab === 'wallet' ? (
               <LenderDashboard onNavigateTab={setActiveTab} />
@@ -91,7 +95,9 @@ export default function Home() {
           </>
         ) : activeRole === 'BORROWER' ? (
           <>
-            {activeTab === 'repayments' ? (
+            {activeTab === 'borrower_onboarding' ? (
+              <BorrowerOnboardingWizard />
+            ) : activeTab === 'repayments' ? (
               <BorrowerRepaymentPortal />
             ) : activeTab === 'apply_loan' ? (
               <LoanApplicationWizard onCancel={() => setActiveTab('borrower_overview')} />

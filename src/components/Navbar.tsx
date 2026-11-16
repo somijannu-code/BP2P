@@ -42,6 +42,16 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
             {activeRole === 'LENDER' ? (
               <>
                 <button
+                  onClick={() => setActiveTab('lender_onboarding')}
+                  className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                    activeTab === 'lender_onboarding'
+                      ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/70 dark:text-brand-400 border border-brand-200 dark:border-brand-800'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  Lender KYC / Onboarding
+                </button>
+                <button
                   onClick={() => setActiveTab('dashboard')}
                   className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
                     activeTab === 'dashboard'
@@ -84,6 +94,16 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
               </>
             ) : activeRole === 'BORROWER' ? (
               <>
+                <button
+                  onClick={() => setActiveTab('borrower_onboarding')}
+                  className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                    activeTab === 'borrower_onboarding'
+                      ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/70 dark:text-brand-400 border border-brand-200 dark:border-brand-800'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  KYC & Identity Verification
+                </button>
                 <button
                   onClick={() => setActiveTab('borrower_overview')}
                   className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${

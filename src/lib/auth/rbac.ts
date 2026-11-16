@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-export type UserRole = 'BORROWER' | 'LENDER' | 'OPERATIONS' | 'COLLECTIONS' | 'ADMIN' | 'SYSTEM';
+export type UserRole = 'BORROWER' | 'LENDER' | 'OPERATIONS' | 'COLLECTIONS' | 'ADMIN' | 'SYSTEM' | 'COMPLIANCE' | 'GRO';
 
 export interface AuthContext {
   role: UserRole;
@@ -15,6 +15,7 @@ export interface AuthContext {
   isBorrower: boolean;
   isLender: boolean;
   isCollections: boolean;
+  isCompliance: boolean;
 }
 
 export class RBACGuard {
@@ -26,11 +27,12 @@ export class RBACGuard {
     const userIdHeader = (req.headers.get('x-user-id') || '').trim();
 
     let role: UserRole = 'OPERATIONS'; // Default to operations in local testbed if unspecified
-    if (['BORROWER', 'LENDER', 'OPERATIONS', 'COLLECTIONS', 'ADMIN', 'SYSTEM'].includes(roleHeader)) {
+    const allRoles: UserRole[] = ['BORROWER', 'LENDER', 'OPERATIONS', 'COLLECTIONS', 'ADMIN', 'SYSTEM', 'COMPLIANCE', 'GRO'];
+    if (allRoles.includes(roleHeader as UserRole)) {
       role = roleHeader as UserRole;
     } else {
       const cookieRole = req.cookies.get('user_role')?.value?.toUpperCase();
-      if (cookieRole && ['BORROWER', 'LENDER', 'OPERATIONS', 'COLLECTIONS', 'ADMIN', 'SYSTEM'].includes(cookieRole)) {
+      if (cookieRole && allRoles.includes(cookieRole as UserRole)) {
         role = cookieRole as UserRole;
       }
     }
@@ -44,6 +46,7 @@ export class RBACGuard {
       isBorrower: role === 'BORROWER',
       isLender: role === 'LENDER',
       isCollections: role === 'COLLECTIONS',
+      isCompliance: role === 'COMPLIANCE' || role === 'GRO' || role === 'ADMIN',
     };
   }
 

@@ -1,0 +1,49 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { RBACGuard } from '@/lib/auth/rbac';
+import { LenderOnboardingService, LenderOnboardingInput } from '@/lib/onboarding/lender';
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = RBACGuard.extractAuth(req);
+    const body = await req.json();
+
+    const participantId = Number(body.participantId) || Number(auth.userId) || 1;
+
+    const input: LenderOnboardingInput = {
+      participantId,
+      firstName: body.firstName,
+      lastName: body.lastName,
+      dateOfBirth: body.dateOfBirth,
+      occupationType: body.occupationType || 'BUSINESS',
+      sourceOfFunds: body.sourceOfFunds || 'BUSINESS_PROFITS',
+      pan: body.pan,
+      bankAccountNumber: body.bankAccountNumber,
+      bankIfsc: body.bankIfsc,
+      plannedP2pExposurePaise: BigInt(body.plannedP2pExposurePaise || 50000000n), // Default ₹5L
+      declaredOutsideP2pExposurePaise: BigInt(body.declaredOutsideP2pExposurePaise || 0n),
+      hasCaNetWorthCert: Boolean(body.hasCaNetWorthCert),
+      caCertDocumentId: body.caCertDocumentId,
+      nomineeName: body.nomineeName,
+      nomineeRelationship: body.nomineeRelationship,
+      nomineeContact: body.nomineeContact,
+      isPoliticallyExposed: Boolean(body.isPoliticallyExposed),
+    };
+
+    const result = await LenderOnboardingService.completeLenderOnboarding(input);
+
+    return NextResponse.json({
+      success: true,
+      message: `Lender onboarding completed with status: ${result.status}`,
+      result,
+    });
+  } catch (err: any) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: err.message,
+        code: 'LENDER_ONBOARDING_ERROR',
+      },
+      { status: 400 }
+    );
+  }
+}
