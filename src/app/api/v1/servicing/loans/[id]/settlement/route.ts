@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LoanSettlementService } from '@/lib/servicing/settlement';
+import { RBACGuard } from '@/lib/auth/rbac';
 import crypto from 'crypto';
 
 export async function POST(
@@ -12,6 +13,8 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Invalid loan ID' }, { status: 400 });
     }
 
+    const auth = RBACGuard.extractAuth(request);
+    // Settlement execution and quotes require OPERATIONS, ADMIN, or BORROWER (for quote generation)
     const body = await request.json();
     const { action, waiverPaise = 0, quoteUuid, paymentAmountPaise, transactionId } = body;
 
@@ -27,11 +30,13 @@ export async function POST(
       return NextResponse.json({
         success: true,
         message: 'Settlement quote generated successfully',
-        data: safeQuote
+        data: safeQuote,
       });
     }
 
     if (action === 'EXECUTE_SETTLEMENT') {
+      RBACGuard.assertFinancialMutationAllowed(auth);
+
       if (!quoteUuid || !paymentAmountPaise) {
         return NextResponse.json(
           { success: false, error: 'quoteUuid and paymentAmountPaise are required' },
@@ -51,7 +56,7 @@ export async function POST(
       return NextResponse.json({
         success: true,
         message: 'Loan successfully settled and balance cleared',
-        data: safeSettlement
+        data: safeSettlement,
       });
     }
 
@@ -60,9 +65,6 @@ export async function POST(
       { status: 400 }
     );
   } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Settlement operation failed' },
-      { status: 500 }
-    );
+    return RBACGuard.handleAuthError(error);
   }
 }

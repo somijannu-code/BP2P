@@ -28,6 +28,7 @@ import { runServicingDelinquencyTests } from './servicing/delinquency.test';
 import { runServicingCollectionsTests } from './servicing/collections.test';
 import { runServicingSettlementTests } from './servicing/settlement.test';
 import { runServicingE2ETests } from './servicing/e2e-workflow.test';
+import { runPhase61RemediationTests } from './phase6-1-remediation.test';
 
 async function main() {
   console.log('=============================================================================');
@@ -63,6 +64,7 @@ async function main() {
     { name: 'Fair Practices Collections & PTP Management', fn: runServicingCollectionsTests },
     { name: 'Loan Settlement, Prepayment Payoff & Closure Certification', fn: runServicingSettlementTests },
     { name: '18-Step End-to-End Synthetic Loan Servicing Workflow', fn: runServicingE2ETests },
+    { name: 'Phase 6.1 Independent Verification & Remediation', fn: runPhase61RemediationTests },
   ];
 
   for (const suite of suites) {

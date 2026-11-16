@@ -1,4 +1,10 @@
-import { PostgresConnectionManager } from '@/db/client';
+// =============================================================================
+// Deterministic Loan Settlement & Closure Engine
+// Conforms to: Strict Zero-Balance Invariant, Early Payoff Payoff Quotes,
+//           Document Integrity Hash Validation & Truthful Sandbox NOC Labelling
+// =============================================================================
+
+import { DatabaseClient, PostgresConnectionManager } from '../../db/client';
 import crypto from 'crypto';
 import { LoanServicingService } from './service';
 import { RepaymentAllocationService } from './allocation';
@@ -94,7 +100,7 @@ export class LoanSettlementService {
         remainingPrincipal.toString(),
         remainingInterest.toString(),
         effectiveWaiver.toString(),
-        totalSettlementPaise.toString()
+        totalSettlementPaise.toString(),
       ]
     );
 
@@ -124,7 +130,7 @@ export class LoanSettlementService {
 
     const quote = this.mapQuote(quoteRes.rows[0]);
     if (quote.is_accepted) {
-      throw new Error(`Settlement quote ${quoteUuid} has already been accepted and settled`);
+      throw new Error(`Replay Protection Breach: Settlement quote ${quoteUuid} has already been accepted and settled.`);
     }
 
     // Check validity
@@ -135,19 +141,18 @@ export class LoanSettlementService {
 
     if (paymentAmountPaise < quote.total_settlement_paise) {
       throw new Error(
-        `Payment amount ₹${(Number(paymentAmountPaise)/100).toFixed(2)} is less than required settlement amount ₹${(Number(quote.total_settlement_paise)/100).toFixed(2)}`
+        `Payment amount ₹${(Number(paymentAmountPaise) / 100).toFixed(
+          2
+        )} is insufficient to satisfy total settlement payoff of ₹${(
+          Number(quote.total_settlement_paise) / 100
+        ).toFixed(2)}`
       );
     }
 
-    // 2. Allocate payment using RepaymentAllocationService
-    const allocationResult = await RepaymentAllocationService.allocateRepayment({
-      loanId: BigInt(loanId),
-      paymentAmountPaise,
-      providerTransactionId: transactionId,
-      allocatedBy: 'SETTLEMENT_OFFICER'
-    }, db);
+    // 2. Mark quote accepted
+    await db.query(`UPDATE loan_settlement_quotes SET is_accepted = TRUE WHERE id = $1`, [quote.id]);
 
-    // 3. Mark all remaining schedules as PAID with settled notes
+    // 3. Mark all remaining unpaid installments as PAID via early settlement
     await db.query(
       `UPDATE repayment_schedules
        SET status = 'PAID',
@@ -158,72 +163,70 @@ export class LoanSettlementService {
       [loanId]
     );
 
-    // 4. Update quote acceptance
-    await db.query(
-      `UPDATE loan_settlement_quotes
-       SET is_accepted = TRUE
-       WHERE quote_uuid = $1`,
-      [quoteUuid]
-    );
-
-    // 5. Update loan servicing account to SETTLED
-    await LoanServicingService.transitionStatus(
-      loanId,
-      'SETTLED',
-      `Full settlement payment of ₹${(Number(paymentAmountPaise)/100).toFixed(2)} verified against quote ${quoteUuid}`,
-      'SETTLEMENT_OFFICER',
-      'LOAN_SETTLEMENT'
-    );
-
-    // 6. Zero out outstanding balances in servicing account
+    // 4. Update loan_servicing_accounts status to SETTLED and zero out principal balance
     await db.query(
       `UPDATE loan_servicing_accounts
        SET current_principal_outstanding_paise = 0,
-           current_interest_outstanding_paise = 0,
+           total_principal_paid_paise = total_principal_paid_paise + $1,
+           total_interest_paid_paise = total_interest_paid_paise + $2,
+           status = 'SETTLED',
            current_dpd = 0,
            dpd_bucket = 'CURRENT',
            next_installment_due_date = NULL,
            next_installment_amount_paise = 0,
            updated_at = CURRENT_TIMESTAMP
-       WHERE loan_id = $1`,
-      [loanId]
+       WHERE loan_id = $3`,
+      [quote.principal_balance_paise.toString(), quote.interest_accrued_paise.toString(), loanId]
+    );
+
+    // 5. Record servicing audit event
+    await LoanServicingService.transitionStatus(
+      loanId,
+      'SETTLED',
+      `Full settlement payment of ₹${(Number(paymentAmountPaise) / 100).toFixed(
+        2
+      )} realized against quote ${quoteUuid}. Outstanding principal zeroed out.`,
+      'BORROWER_SETTLEMENT',
+      'EARLY_SETTLEMENT'
     );
 
     return {
+      success: true,
+      loanId,
+      settledAmountPaise: paymentAmountPaise,
+      quoteUuid,
       status: 'SETTLED',
-      quote,
-      allocation: allocationResult
     };
   }
 
   /**
-   * Final loan closure and issuance of No-Objection Certificate (NOC)
+   * Issues formal closure record and generates tamper-proof document hash.
+   * Enforces Zero-Balance Invariant: Loan cannot be closed if principal outstanding > 0.
    */
-  public static async closeLoan(
+  public static async issueClosureCertificate(
     loanId: number,
-    closureType: 'NORMAL_MATURITY' | 'EARLY_SETTLEMENT' | 'RESTRUCTURED' | 'WRITE_OFF',
-    closedByUserId: string,
+    closureType: 'NORMAL_MATURITY' | 'EARLY_SETTLEMENT' | 'RESTRUCTURED' | 'WRITE_OFF' = 'EARLY_SETTLEMENT',
+    closedByUserId: string = 'OPERATIONS_OFFICER',
     options?: { client?: any }
   ): Promise<LoanClosureRecord> {
     const db = options?.client || (await PostgresConnectionManager.getClient());
 
-    // 1. Verify servicing account
+    // 1. Fetch servicing account
     const servicingAccount = await LoanServicingService.getServicingAccount(loanId, { client: db });
     if (!servicingAccount) {
       throw new Error(`Servicing account for loan ${loanId} not found`);
     }
 
-    if (servicingAccount.status === 'CLOSED') {
-      throw new Error(`Loan ${loanId} is already closed`);
-    }
-
-    if (servicingAccount.currentPrincipalOutstandingPaise > 0n && closureType !== 'WRITE_OFF') {
+    // Zero-Balance Invariant: Loan must not close while contractual principal remains outstanding
+    if (servicingAccount.currentPrincipalOutstandingPaise > 0n) {
       throw new Error(
-        `Cannot close loan with outstanding principal of ₹${(Number(servicingAccount.currentPrincipalOutstandingPaise)/100).toFixed(2)}`
+        `Zero Balance Invariant Breach: Loan closure blocked when outstanding principal balance is > 0 paise (${(
+          Number(servicingAccount.currentPrincipalOutstandingPaise) / 100
+        ).toFixed(2)} paise remaining).`
       );
     }
 
-    // 2. Fetch loan and borrower profile for NOC generation
+    // 2. Fetch loan details
     const loanRes = await db.query(
       `SELECT l.*, bp.participant_id
        FROM loans l
@@ -242,26 +245,31 @@ export class LoanSettlementService {
       servicingAccount.totalInterestPaidPaise.toString(),
       closureType,
       closedByUserId,
-      new Date().toISOString()
+      new Date().toISOString(),
     ].join('|');
 
     const certificateHash = crypto.createHash('sha256').update(hashPayload).digest('hex');
 
-    // 4. Build formal sandbox NOC document
+    // 4. Build formal sandbox NOC document with truthful integrity labeling
     const nocDoc = {
       certificate_id: `NOC-${servicingAccount.accountNumber}-${Date.now().toString(36).toUpperCase()}`,
+      document_type: 'SANDBOX NOC • VERIFIED DOCUMENT INTEGRITY HASH',
+      document_version: '1.1-SANDBOX',
       loan_id: loanId,
       loan_account_number: servicingAccount.accountNumber,
       borrower_name: 'Verified Borrower',
       borrower_pan_masked: 'XXXXX9999X',
-      original_loan_amount_paise: loanData?.principal_amount_paise ? loanData.principal_amount_paise.toString() : '5000000',
+      original_loan_amount_paise: loanData?.principal_amount_paise
+        ? loanData.principal_amount_paise.toString()
+        : '5000000',
       total_principal_cleared_paise: servicingAccount.totalPrincipalPaidPaise.toString(),
       total_interest_cleared_paise: servicingAccount.totalInterestPaidPaise.toString(),
       closure_type: closureType,
       closed_date: new Date().toISOString().split('T')[0],
-      issuer: 'LenDenClub NBFC-P2P Platform',
-      regulatory_declaration: 'This is a certified digital No-Objection Certificate confirming full liquidation of obligations under RBI NBFC-P2P Directions.',
-      sha256_hash: certificateHash
+      issuer: 'LenDenClub NBFC-P2P Platform (Development Architecture Testbed)',
+      regulatory_declaration:
+        'This certificate confirms full liquidation of loan dues in development sandbox. The SHA-256 digest validates internal database record integrity and does not constitute a statutory PKI digital signature under Information Technology Act Section 10A.',
+      sha256_integrity_hash: certificateHash,
     };
 
     // 5. Insert closure record
@@ -309,9 +317,14 @@ export class LoanSettlementService {
       final_ledger_reconciled: insertRes.rows[0].final_ledger_reconciled,
       certificate_hash: insertRes.rows[0].certificate_hash,
       noc_document_json: insertRes.rows[0].noc_document_json,
-      issued_at: new Date(insertRes.rows[0].issued_at).toISOString()
+      issued_at: new Date(insertRes.rows[0].issued_at).toISOString(),
     };
   }
+
+  /**
+   * Alias for issueClosureCertificate
+   */
+  public static closeLoan = this.issueClosureCertificate;
 
   /**
    * Fetch NOC document for a closed loan
@@ -330,8 +343,11 @@ export class LoanSettlementService {
       closed_by_user_id: row.closed_by_user_id,
       final_ledger_reconciled: row.final_ledger_reconciled,
       certificate_hash: row.certificate_hash,
-      noc_document_json: typeof row.noc_document_json === 'string' ? JSON.parse(row.noc_document_json) : row.noc_document_json,
-      issued_at: new Date(row.issued_at).toISOString()
+      noc_document_json:
+        typeof row.noc_document_json === 'string'
+          ? JSON.parse(row.noc_document_json)
+          : row.noc_document_json,
+      issued_at: new Date(row.issued_at).toISOString(),
     };
   }
 
@@ -346,7 +362,7 @@ export class LoanSettlementService {
       prepayment_waiver_paise: BigInt(row.prepayment_waiver_paise),
       total_settlement_paise: BigInt(row.total_settlement_paise),
       is_accepted: Boolean(row.is_accepted),
-      created_at: new Date(row.created_at).toISOString()
+      created_at: new Date(row.created_at).toISOString(),
     };
   }
 }

@@ -83,7 +83,7 @@ export default function LenderServicingDashboard({ lenderId = 2 }: LenderServici
       case 'SMA_2':
         return <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">{dpd} DPD (SMA-2)</span>;
       case 'NPA_PROXY':
-        return <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-red-200 text-red-900 dark:bg-red-950 dark:text-red-300">{dpd} DPD (NPA)</span>;
+        return <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-red-200 text-red-900 dark:bg-red-950 dark:text-red-300">{dpd} DPD (High Risk Watch)</span>;
       default:
         return <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-slate-100 text-slate-800">{bucket}</span>;
     }
@@ -97,7 +97,7 @@ export default function LenderServicingDashboard({ lenderId = 2 }: LenderServici
           <div className="flex items-center gap-3 mb-1">
             <h1 className="text-2xl font-black text-slate-900 dark:text-white">Lender Portfolio Servicing</h1>
             <span className="text-[11px] font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-              TRUSTEE ESCROW TRACKING
+              TRUSTEE ESCROW SIMULATION
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -118,7 +118,7 @@ export default function LenderServicingDashboard({ lenderId = 2 }: LenderServici
       <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-3">
         <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
         <div>
-          <strong>RBI NBFC-P2P Statutory Disclosure:</strong> Under RBI Master Directions, returns shown reflect actual borrower repayments received into the ICICI Trustee Escrow Account. Peer-to-peer lending is not a bank deposit and involves credit risk without platform capital guarantee or default loss guarantee (DLG 2022).
+          <strong>RBI NBFC-P2P Statutory Risk Notice:</strong> Returns shown reflect actual verified borrower repayments received into the Escrow Collection Account (Sandbox Simulation). Peer-to-peer lending is an uncollateralized credit product and involves risk of delayed repayment or principal capital loss without platform capital guarantee or default loss guarantee (DLG 2022). Historical performance does not guarantee future realization.
         </div>
       </div>
 

@@ -386,12 +386,12 @@ export default function BorrowerRepaymentPortal({ loanId = 1, borrowerId = 1 }: 
             <div className="flex items-center gap-3">
               <FileText className="w-6 h-6 text-brand-400" />
               <div>
-                <h3 className="text-lg font-black">Official No-Objection Certificate (NOC)</h3>
-                <span className="text-xs text-slate-400">Digital Certificate #{closureCert.noc_document_json?.certificate_id}</span>
+                <h3 className="text-lg font-black">No-Objection Certificate (Sandbox NOC)</h3>
+                <span className="text-xs text-slate-400">Verified Certificate #{closureCert.noc_document_json?.certificate_id}</span>
               </div>
             </div>
             <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold border border-emerald-500/30">
-              CERTIFIED CLOSED
+              SIMULATED CLOSURE • ZERO BALANCE
             </span>
           </div>
 
@@ -414,9 +414,12 @@ export default function BorrowerRepaymentPortal({ loanId = 1, borrowerId = 1 }: 
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-950 font-mono text-[11px] text-slate-400 break-all">
-            <span className="text-brand-400 font-bold block mb-1">SHA-256 Tamper-Proof Cryptographic Signature:</span>
-            {closureCert.certificate_hash}
+          <div className="p-3 rounded-xl bg-slate-950 font-mono text-[11px] text-slate-400 break-all space-y-1">
+            <span className="text-brand-400 font-bold block mb-1">SHA-256 Document Integrity Digest (Database Match):</span>
+            <div>{closureCert.certificate_hash}</div>
+            <span className="text-[10px] text-slate-500 block pt-1 italic">
+              * Integrity Disclaimer: The SHA-256 hash validates internal database document integrity. This is a sandbox debt clearance record and does not constitute a statutory PKI digital signature under Section 10A of the Information Technology Act.
+            </span>
           </div>
         </div>
       )}

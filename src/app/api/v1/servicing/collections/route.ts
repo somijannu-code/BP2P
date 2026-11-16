@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CollectionsService } from '@/lib/servicing/collections';
+import { RBACGuard } from '@/lib/auth/rbac';
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = RBACGuard.extractAuth(request);
+    // Collections cases only accessible to Collections staff, Operations, or Admin
+    RBACGuard.requireRole(auth, ['OPERATIONS', 'ADMIN', 'COLLECTIONS', 'SYSTEM']);
+
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status') || undefined;
     const priority = searchParams.get('priority') || undefined;
@@ -28,27 +33,29 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       count: safeCases.length,
-      data: safeCases
+      data: safeCases,
     });
   } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Failed to fetch collection cases' },
-      { status: 500 }
-    );
+    return RBACGuard.handleAuthError(error);
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = RBACGuard.extractAuth(request);
+    RBACGuard.requireRole(auth, ['OPERATIONS', 'ADMIN', 'COLLECTIONS', 'SYSTEM']);
+
     const body = await request.json();
-    const { actionType, caseId, officerId = 'COLLECTIONS_AGENT', notes, payload } = body;
+    const { actionType, caseId, officerId, notes, payload } = body;
 
     if (!caseId) {
       return NextResponse.json({ success: false, error: 'caseId is required' }, { status: 400 });
     }
 
+    const actor = officerId || auth.userId || 'COLLECTIONS_AGENT';
+
     if (actionType === 'ASSIGN_OFFICER') {
-      const updatedCase = await CollectionsService.assignOfficer(caseId, officerId);
+      const updatedCase = await CollectionsService.assignOfficer(caseId, actor);
       const safeCase = JSON.parse(
         JSON.stringify(updatedCase, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
       );
@@ -61,17 +68,17 @@ export async function POST(request: NextRequest) {
         contactChannel: payload.contactChannel,
         borrowerResponse: payload.borrowerResponse,
         notes: notes || payload.notes || 'Routine follow-up',
-        officerId
+        officerId: actor,
       });
       return NextResponse.json({ success: true, data: action });
     }
 
     if (actionType === 'RECORD_PTP') {
-      const ptp = await CollectionsService.recordPromiseToPay(caseId, {
+      const ptp = await CollectionsService.registerPromiseToPay(caseId, {
         promisedAmountPaise: BigInt(payload.promisedAmountPaise),
         promisedDate: payload.promisedDate,
         notes: notes || payload.notes,
-        officerId
+        officerId: actor,
       });
       const safePtp = JSON.parse(
         JSON.stringify(ptp, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
@@ -80,7 +87,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (actionType === 'RESOLVE') {
-      const resolved = await CollectionsService.resolveCase(caseId, notes || 'Resolved', officerId);
+      const resolved = await CollectionsService.resolveCase(caseId, notes || 'Resolved', actor);
       const safeResolved = JSON.parse(
         JSON.stringify(resolved, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
       );
@@ -88,13 +95,13 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(
-      { success: false, error: 'Invalid actionType. Supported: ASSIGN_OFFICER, RECORD_ACTION, RECORD_PTP, RESOLVE' },
+      {
+        success: false,
+        error: 'Invalid actionType. Supported: ASSIGN_OFFICER, RECORD_ACTION, RECORD_PTP, RESOLVE',
+      },
       { status: 400 }
     );
   } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Collection action failed' },
-      { status: 500 }
-    );
+    return RBACGuard.handleAuthError(error);
   }
 }

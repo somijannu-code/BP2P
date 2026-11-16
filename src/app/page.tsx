@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useP2P } from '@/context/P2PContext';
 import Navbar from '@/components/Navbar';
 import LockScreen from '@/components/LockScreen';
 import LenderDashboard from '@/components/lender/LenderDashboard';
-import FmppView from '@/components/lender/FmppView';
 import MarketplaceView from '@/components/lender/MarketplaceView';
 import ManualMarketplaceView from '@/components/lender/ManualMarketplaceView';
 import BorrowerDashboard from '@/components/borrower/BorrowerDashboard';
@@ -13,6 +12,7 @@ import LoanApplicationWizard from '@/components/borrower/LoanApplicationWizard';
 import OperationsConsole from '@/components/admin/OperationsConsole';
 import IntegrationAdminConsole from '@/components/admin/IntegrationAdminConsole';
 import OperationsServicingConsole from '@/components/admin/OperationsServicingConsole';
+import InstitutionalOperationsLanding from '@/components/admin/InstitutionalOperationsLanding';
 import BorrowerRepaymentPortal from '@/components/borrower/BorrowerRepaymentPortal';
 import LenderServicingDashboard from '@/components/lender/LenderServicingDashboard';
 import KycModal from '@/components/KycModal';
@@ -24,6 +24,14 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [showKyc, setShowKyc] = useState(false);
   const [showStatement, setShowStatement] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const urlTab = params.get('tab');
+      if (urlTab) setActiveTab(urlTab);
+    }
+  }, []);
 
   if (loading) {
     return (
@@ -92,12 +100,12 @@ export default function Home() {
             )}
           </>
         ) : (
-          activeTab === 'servicing_ops' ? (
-            <OperationsServicingConsole />
+          activeTab === 'origination' ? (
+            <OperationsConsole />
           ) : activeTab === 'integrations' ? (
             <IntegrationAdminConsole />
           ) : (
-            <OperationsConsole />
+            <InstitutionalOperationsLanding />
           )
         )}
       </main>
@@ -114,7 +122,7 @@ export default function Home() {
                 LenDenClub P2P Lending Platform • Development Architecture Testbed
               </p>
               <p className="text-[11px]">
-                Conforms to RBI NBFC-P2P Directions & Digital Lending Guidelines 2022 • Dual Trustee Escrow (ICICI Trusteeship)
+                Development Architecture Testbed • Model A Manual P2P Prototype • Sandbox Simulation (Dual Escrow Adapter)
               </p>
             </div>
           </div>

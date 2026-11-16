@@ -30,17 +30,17 @@ export default function StatementModal({ onClose }: StatementModalProps) {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-xl text-slate-900 dark:text-white">LenDen<span className="text-brand-500">Club</span></span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400">
-                OFFICIAL STATEMENT
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-400 border border-amber-300 dark:border-amber-800">
+                SANDBOX SIMULATION STATEMENT
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Escrow Account Statement • ICICI Trustee Services Limited
+              Escrow Account Statement • ICICI Trusteeship (Sandbox Simulation Adapter)
             </p>
           </div>
           <div className="text-right text-xs text-slate-500">
             <div>Date: {new Date().toLocaleDateString('en-IN')}</div>
-            <div>Statement Period: Last 30 Days</div>
+            <div>Statement Period: Last 30 Days (Demo)</div>
           </div>
         </div>
 
@@ -56,7 +56,9 @@ export default function StatementModal({ onClose }: StatementModalProps) {
           </div>
           <div>
             <span className="text-slate-400 block text-[10px]">PAN / KYC</span>
-            <strong className="text-slate-900 dark:text-white font-mono">{user?.pan} (Verified)</strong>
+            <strong className="text-slate-900 dark:text-white font-mono">
+              {user?.pan ? `${user.pan.slice(0, 5)}****${user.pan.slice(-1)}` : 'ABCDE****F'} (Masked)
+            </strong>
           </div>
           <div>
             <span className="text-slate-400 block text-[10px]">Escrow Balance</span>

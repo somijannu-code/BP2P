@@ -120,22 +120,22 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
                 <button
                   onClick={() => setActiveTab('operations')}
                   className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
-                    activeTab === 'operations'
+                    activeTab === 'operations' || activeTab === 'servicing_ops'
                       ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/70 dark:text-brand-400 border border-brand-200 dark:border-brand-800'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
                   }`}
                 >
-                  Operations Console
+                  Operations Landing (Servicing)
                 </button>
                 <button
-                  onClick={() => setActiveTab('servicing_ops')}
+                  onClick={() => setActiveTab('origination')}
                   className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all ${
-                    activeTab === 'servicing_ops'
+                    activeTab === 'origination'
                       ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/70 dark:text-brand-400 border border-brand-200 dark:border-brand-800'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60'
                   }`}
                 >
-                  Loan Servicing Suite
+                  Origination & Review
                 </button>
                 <button
                   onClick={() => setActiveTab('integrations')}

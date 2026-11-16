@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RepaymentAllocationService } from '@/lib/servicing/allocation';
+import { RBACGuard } from '@/lib/auth/rbac';
 import crypto from 'crypto';
 
 export async function POST(
@@ -12,13 +13,18 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Invalid loan ID' }, { status: 400 });
     }
 
+    const auth = RBACGuard.extractAuth(request);
+    // Strict RBAC Separation: Collections officers and Lenders cannot alter allocations or mutate ledger balances
+    RBACGuard.assertFinancialMutationAllowed(auth);
+
     const body = await request.json();
-    const { amountPaise, chargesPaise = 0, transactionId, actorId = 'BORROWER_PORTAL' } = body;
+    const { amountPaise, chargesPaise = 0, transactionId, actorId } = body;
 
     if (!amountPaise || BigInt(amountPaise) <= 0n) {
       return NextResponse.json({ success: false, error: 'Valid amountPaise is required' }, { status: 400 });
     }
 
+    const assignedActor = actorId || auth.userId || 'OPS_SERVICING_PORTAL';
     const txnId = transactionId || `TXN-REPAY-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
 
     const result = await RepaymentAllocationService.allocateRepayment({
@@ -26,7 +32,7 @@ export async function POST(
       paymentAmountPaise: BigInt(amountPaise),
       chargesDuePaise: BigInt(chargesPaise),
       providerTransactionId: txnId,
-      allocatedBy: actorId
+      allocatedBy: assignedActor
     });
 
     const safeResult = JSON.parse(
@@ -39,9 +45,6 @@ export async function POST(
       data: safeResult
     });
   } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Failed to allocate repayment' },
-      { status: 500 }
-    );
+    return RBACGuard.handleAuthError(error);
   }
 }

@@ -1,11 +1,12 @@
 // =============================================================================
 // Deterministic Repayment Allocation Engine
 // Conforms to: Strict Waterfall, 64-bit Integer Paise, Pro-Rata Lender Distribution,
-//           and Immutable Event Reversal (Zero Historical Mutation)
+//           Accurate Delinquency Recalculation (No False Curing), and Immutable Event Reversal
 // =============================================================================
 
 import { DatabaseClient, PostgresConnectionManager } from '../../db/client';
 import crypto from 'crypto';
+import { DelinquencyService } from './delinquency';
 
 export interface AllocationInstruction {
   loanId: bigint;
@@ -36,7 +37,8 @@ export class RepaymentAllocationService {
   public static readonly DEFAULT_WATERFALL_VERSION = 'WATERFALL_V1';
 
   /**
-   * Deterministically allocates a verified payment according to approved waterfall rules
+   * Deterministically allocates a verified payment according to approved waterfall rules:
+   * Leg 1: Charges -> Leg 2: Interest -> Leg 3: Principal -> Leg 4: Remainder (Excess)
    */
   public static async allocateRepayment(
     instruction: AllocationInstruction,
@@ -123,7 +125,7 @@ export class RepaymentAllocationService {
     // Leg 4: Unallocated Remainder (Excess / Advance Payment)
     const unallocatedRemainder = remainingPayment;
 
-    // Verify Invariant
+    // Verify Invariant: Payment === sum of all 4 waterfall legs
     const sumAllocated = allocatedCharges + allocatedInterest + allocatedPrincipal + unallocatedRemainder;
     if (sumAllocated !== instruction.paymentAmountPaise) {
       throw new Error(
@@ -153,14 +155,13 @@ export class RepaymentAllocationService {
       ]
     );
 
-    // 6. Update Loan Servicing Account
+    // 6. Update Loan Servicing Account Financial Totals
     const allSchedulesRes = await client.query(
       `SELECT count(*) as unpaid_count FROM repayment_schedules 
        WHERE loan_id = $1 AND status != 'PAID';`,
       [instruction.loanId.toString()]
     );
     const hasUnpaid = parseInt(allSchedulesRes.rows[0].unpaid_count, 10) > 0;
-    const newServicingStatus = hasUnpaid ? (servicingAcc.status === 'OVERDUE' ? 'ACTIVE' : servicingAcc.status) : 'SETTLED';
 
     // Find next upcoming due date
     const nextSchedRes = await client.query(
@@ -178,24 +179,34 @@ export class RepaymentAllocationService {
            total_principal_paid_paise = total_principal_paid_paise + $2,
            total_interest_paid_paise = total_interest_paid_paise + $3,
            total_charges_paid_paise = total_charges_paid_paise + $4,
-           status = $5,
-           current_dpd = 0,
-           dpd_bucket = 'CURRENT',
-           next_installment_due_date = $6,
-           next_installment_amount_paise = $7,
+           next_installment_due_date = $5,
+           next_installment_amount_paise = $6,
            updated_at = NOW()
-       WHERE loan_id = $8;`,
+       WHERE loan_id = $7;`,
       [
         balanceAfterPaise.toString(),
         allocatedPrincipal.toString(),
         allocatedInterest.toString(),
         allocatedCharges.toString(),
-        newServicingStatus,
         nextDueDate,
         nextAmount,
         instruction.loanId.toString(),
       ]
     );
+
+    // Dynamic Delinquency Recalculation:
+    // If unpaid installments remain, calculate real DPD from oldest unpaid installment.
+    // If all installments are cleared, set DPD to 0, bucket CURRENT, and status SETTLED.
+    if (hasUnpaid) {
+      await DelinquencyService.calculateLoanDelinquency(instruction.loanId, new Date(), client);
+    } else {
+      await client.query(
+        `UPDATE loan_servicing_accounts
+         SET current_dpd = 0, dpd_bucket = 'CURRENT', status = 'SETTLED', updated_at = NOW()
+         WHERE loan_id = $1;`,
+        [instruction.loanId.toString()]
+      );
+    }
 
     // 7. Persist Immutable Repayment Allocation Event
     await client.query(
@@ -380,6 +391,9 @@ export class RepaymentAllocationService {
         ]
       );
     }
+
+    // Recalculate true delinquency post-reversal
+    await DelinquencyService.calculateLoanDelinquency(BigInt(orig.loan_id), new Date(), client);
 
     // 5. Record Reversal Event
     await client.query(

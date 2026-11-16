@@ -1,30 +1,30 @@
 import { NextResponse } from 'next/server';
-import { getUser, getWallet, createFmppInvestment } from '@/lib/db';
 
-export async function POST(req: Request) {
-  try {
-    const { amount, tenureMonths, targetIrr } = await req.json();
-    const numAmount = Number(amount);
-    if (!numAmount || numAmount < 500) {
-      return NextResponse.json({ success: false, error: 'Minimum investment in FMPP is ₹500' }, { status: 400 });
-    }
+/**
+ * Model A Regulatory Barrier: Fractional Match Peer Portfolio (FMPP) / Auto-Invest
+ * RBI Master Directions (NBFC-P2P Directions, updated August 2024) strictly prohibit
+ * automated investment pooling, algorithmic auto-diversification, and blind peer portfolios.
+ * All P2P investments must occur via manual marketplace selection with individual explicit affirmative consent.
+ */
+export async function POST() {
+  return NextResponse.json(
+    {
+      success: false,
+      error:
+        'Model A Compliance Violation: Automated investment pooling (FMPP / Auto-Invest) is deactivated in compliance with RBI NBFC-P2P Directions (August 2024 amendments). All investments require individual manual listing selection and explicit affirmative consent.',
+      code: 'FMPP_AUTO_INVEST_PROHIBITED',
+    },
+    { status: 403 }
+  );
+}
 
-    const user = getUser();
-    const wallet = getWallet(user.id);
-    if (numAmount > wallet.balance) {
-      return NextResponse.json({ success: false, error: 'Insufficient wallet balance. Please add funds first.' }, { status: 400 });
-    }
-
-    const investment = createFmppInvestment(user.id, numAmount, Number(tenureMonths) || 12, Number(targetIrr) || 12.8);
-    const updatedWallet = getWallet(user.id);
-
-    return NextResponse.json({
-      success: true,
-      investment,
-      wallet: updatedWallet,
-      message: `Successfully invested ₹${numAmount.toLocaleString('en-IN')} in FMPP ${tenureMonths}M Plan.`,
-    });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
-  }
+export async function GET() {
+  return NextResponse.json(
+    {
+      success: false,
+      error: 'FMPP is decommissioned under Model A regulatory architecture.',
+      code: 'FMPP_DECOMMISSIONED',
+    },
+    { status: 403 }
+  );
 }

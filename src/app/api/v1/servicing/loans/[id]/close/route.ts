@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LoanSettlementService } from '@/lib/servicing/settlement';
+import { RBACGuard } from '@/lib/auth/rbac';
 
 export async function POST(
   request: NextRequest,
@@ -11,13 +12,18 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Invalid loan ID' }, { status: 400 });
     }
 
-    const body = await request.json();
-    const { closureType = 'NORMAL_MATURITY', closedByUserId = 'OPERATIONS_OFFICER' } = body;
+    const auth = RBACGuard.extractAuth(request);
+    // Loan closure and formal NOC issuance strictly restricted to Operations and Admin
+    RBACGuard.requireRole(auth, ['OPERATIONS', 'ADMIN', 'SYSTEM']);
 
-    const record = await LoanSettlementService.closeLoan(
+    const body = await request.json();
+    const { closureType = 'EARLY_SETTLEMENT', closedByUserId } = body;
+    const actor = closedByUserId || auth.userId || 'OPERATIONS_OFFICER';
+
+    const record = await LoanSettlementService.issueClosureCertificate(
       loanId,
       closureType,
-      closedByUserId
+      actor
     );
 
     const safeRecord = JSON.parse(
@@ -27,12 +33,9 @@ export async function POST(
     return NextResponse.json({
       success: true,
       message: 'Loan successfully closed and No-Objection Certificate issued',
-      data: safeRecord
+      data: safeRecord,
     });
   } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Loan closure failed' },
-      { status: 500 }
-    );
+    return RBACGuard.handleAuthError(error);
   }
 }

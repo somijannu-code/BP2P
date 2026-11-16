@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   ShieldCheck, Search, Filter, AlertTriangle, CheckCircle2, ChevronRight, 
-  X, Info, Landmark, Check, ArrowRight, RefreshCw, FileText, Lock
+  X, Info, Landmark, Check, ArrowRight, RefreshCw, FileText, Lock, HelpCircle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -29,6 +29,7 @@ export default function ManualMarketplaceView() {
   const [consentKfs, setConsentKfs] = useState<boolean>(false);
   const [consentAffirmative, setConsentAffirmative] = useState<boolean>(false);
   const [consentCap, setConsentCap] = useState<boolean>(false);
+  const [showConsentInfo, setShowConsentInfo] = useState<boolean>(false);
 
   // Fetch live marketplace listings
   const fetchListings = useCallback(async () => {
@@ -160,10 +161,14 @@ export default function ManualMarketplaceView() {
               Model A • Manual P2P Marketplace
             </span>
             <span className="text-slate-400">•</span>
-            <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
+            <button
+              onClick={() => setShowConsentInfo(true)}
+              className="px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1 hover:bg-emerald-200 dark:hover:bg-emerald-900 transition-colors"
+            >
               <ShieldCheck className="w-3 h-3" />
               RBI Affirmative Consent Mandate
-            </span>
+              <HelpCircle className="w-2.5 h-2.5 opacity-70" />
+            </button>
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white">Direct Borrower Opportunities</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
@@ -247,13 +252,52 @@ export default function ManualMarketplaceView() {
       </div>
 
       {/* Listing Cards Grid */}
-      {filteredListings.length === 0 ? (
-        <div className="bg-white dark:bg-navy-900 p-12 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
-          <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto" />
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">No Matching Loan Opportunities</h3>
-          <p className="text-xs text-slate-400 max-w-sm mx-auto">
-            Try adjusting your search query, risk grade filter, or tenure filter. New listings are published regularly by operations.
-          </p>
+      {listings.length === 0 ? (
+        <div className="bg-white dark:bg-navy-900 p-12 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">No Marketplace Listings Currently Published</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              There are currently 0 underwritten borrower opportunities published for manual lender allocation. Under Model A, all loan listings require multi-tier credit evaluation and maker-checker operational authorization before publication.
+            </p>
+          </div>
+          <div className="pt-2">
+            <button
+              onClick={fetchListings}
+              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors inline-flex items-center gap-2"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Check for Newly Published Listings
+            </button>
+          </div>
+        </div>
+      ) : filteredListings.length === 0 ? (
+        <div className="bg-white dark:bg-navy-900 p-12 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+            <Filter className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">No Listings Match Filter Criteria</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+              {searchQuery || selectedGrade !== 'ALL' || selectedTenure !== 'ALL'
+                ? `Zero opportunities match '${searchQuery ? `"${searchQuery}"` : ''} ${selectedGrade !== 'ALL' ? `Grade ${selectedGrade}` : ''} ${selectedTenure !== 'ALL' ? `${selectedTenure}M Tenure` : ''}'.`
+                : 'Try expanding your filter selection to view available opportunities.'}
+            </p>
+          </div>
+          <div className="pt-2">
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedGrade('ALL');
+                setSelectedTenure('ALL');
+              }}
+              className="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-500 transition-colors shadow-md"
+            >
+              Reset All Filters
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -678,6 +722,72 @@ export default function ManualMarketplaceView() {
                   Return to Marketplace
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* RBI Affirmative Consent Information Modal */}
+      {showConsentInfo && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-emerald-500" />
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  RBI Affirmative Consent Mandate
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowConsentInfo(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Under RBI Master Directions (NBFC-P2P Directions, updated August 2024), peer-to-peer lending platforms
+              are strictly prohibited from offering automated investment pooling, auto-invest portfolios, or blind sweeps.
+            </p>
+
+            <div className="space-y-2 text-xs">
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                <span className="font-bold text-slate-900 dark:text-white block">1. Individual Manual Selection</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  You choose the specific anonymized borrower listing (BL-XXXX) based on disclosed credit risk metrics.
+                </span>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                <span className="font-bold text-slate-900 dark:text-white block">2. Standardized Key Fact Statement (KFS)</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Full disclosure of annual percentage rate (APR), monthly amortisation, and fees before commitment.
+                </span>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                <span className="font-bold text-slate-900 dark:text-white block">3. Statutory ₹50,000 Single-Borrower Cap</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Enforces §6(2) of RBI Directions preventing concentration risk by capping single-lender slice at ₹50,000.
+                </span>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                <span className="font-bold text-slate-900 dark:text-white block">4. Immutable Audit Trail</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Every slice confirmation records an affirmative consent audit record with timestamp and participant ID.
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <button
+                onClick={() => setShowConsentInfo(false)}
+                className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white text-xs font-bold transition-all"
+              >
+                Understood & Close
+              </button>
             </div>
           </div>
         </div>

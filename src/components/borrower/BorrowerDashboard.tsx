@@ -98,7 +98,7 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
             {myLoan ? `₹${myLoan.loanAmount.toLocaleString('en-IN')}` : 'No Active Loan'}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {myLoan ? `Status: ${myLoan.status} (${myLoan.fundedPercent}% funded)` : 'Apply below for instant listing'}
+            {myLoan ? `Status: ${myLoan.status} (${myLoan.fundedPercent}% funded)` : 'Apply below to begin underwriting'}
           </p>
           <div className="mt-4">
             <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md">
@@ -109,13 +109,64 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
       </div>
 
       {/* Loan Application Wizard & Calculator */}
-      <div className="bg-white dark:bg-navy-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <h3 className="text-xl font-black text-slate-900 dark:text-white mb-1">
-          Apply For a P2P Personal / Business Loan
-        </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-          Submit your loan requirement. It will be immediately reviewed, sanctioned, and listed on the live P2P marketplace for fractional funding by lenders.
-        </p>
+      <div className="bg-white dark:bg-navy-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+        <div>
+          <h3 className="text-xl font-black text-slate-900 dark:text-white mb-1">
+            Apply For a P2P Personal / Business Loan
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Submit your loan application for eligibility assessment and underwriting. Applications are subject to verification, applicable reviews, approval and completion of required documentation. Marketplace publication and funding are not guaranteed.
+          </p>
+        </div>
+
+        {/* Transparent 10-Stage Journey Indicator */}
+        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+            Transparent Borrower Underwriting & Marketplace Journey
+          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+            <span className="flex items-center gap-1 font-semibold text-brand-600 dark:text-brand-400">
+              <span className="w-4 h-4 rounded-full bg-brand-500/20 text-brand-500 flex items-center justify-center text-[9px] font-black">1</span>
+              Application
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">2</span>
+              Eligibility
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">3</span>
+              Underwriting
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">4</span>
+              KYC Checks
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">5</span>
+              Ops Review
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">6</span>
+              Loan Decision
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">7</span>
+              KFS Disclosure
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">8</span>
+              Listing Approval
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">9</span>
+              Lender Consent
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">10</span>
+              Disbursement
+            </span>
+          </div>
+        </div>
 
         <form onSubmit={handleApply} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-6">

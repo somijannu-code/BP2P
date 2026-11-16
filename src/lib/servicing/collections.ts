@@ -1,3 +1,9 @@
+// =============================================================================
+// Fair Practices Collections & Case Management Service
+// Conforms to: RBI Fair Practices Code, RBI Recovery Agent Circular (08:00–19:00 IST),
+//           Zero Balance Mutation Barrier & Multi-Tier Dispute/PTP Management
+// =============================================================================
+
 import { PostgresConnectionManager } from '@/db/client';
 import crypto from 'crypto';
 
@@ -6,7 +12,15 @@ export interface CollectionCase {
   case_uuid: string;
   loan_id: number;
   borrower_id: number;
-  status: 'OPEN' | 'ASSIGNED' | 'CONTACT_ATTEMPTED' | 'PROMISE_TO_PAY' | 'DISPUTED' | 'ESCALATED' | 'RESOLVED' | 'CLOSED';
+  status:
+    | 'OPEN'
+    | 'ASSIGNED'
+    | 'CONTACT_ATTEMPTED'
+    | 'PROMISE_TO_PAY'
+    | 'DISPUTED'
+    | 'ESCALATED'
+    | 'RESOLVED'
+    | 'CLOSED';
   current_dpd: number;
   total_overdue_paise: bigint;
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
@@ -21,7 +35,14 @@ export interface CollectionCase {
 export interface CollectionAction {
   id: number;
   case_id: number;
-  action_type: 'PHONE_CALL' | 'SMS_NOTIFICATION' | 'EMAIL_NOTICE' | 'PROMISE_TO_PAY_RECORDED' | 'DISPUTE_REGISTERED' | 'ESCALATION' | 'RESOLVED';
+  action_type:
+    | 'PHONE_CALL'
+    | 'SMS_NOTIFICATION'
+    | 'EMAIL_NOTICE'
+    | 'PROMISE_TO_PAY_RECORDED'
+    | 'DISPUTE_REGISTERED'
+    | 'ESCALATION'
+    | 'RESOLVED';
   contact_channel: string;
   borrower_response: string | null;
   notes: string;
@@ -53,6 +74,28 @@ export class CollectionsService {
   }
 
   /**
+   * Evaluates whether contact is within permitted Fair Practices hours (08:00–19:00 IST).
+   * Regulatory Source: RBI Circular RBI/2022-23/108 (Outsourcing of Financial Services -
+   * Responsibilities of regulated entities employing Recovery Agents, August 12, 2022 §2.2).
+   */
+  public static isWithinPermittedContactHours(date: Date = new Date()): {
+    isPermitted: boolean;
+    istHour: number;
+    reason: string;
+  } {
+    const istMs = date.getTime() + 330 * 60 * 1000;
+    const istHour = new Date(istMs).getUTCHours();
+    const isPermitted = istHour >= 8 && istHour < 19;
+    return {
+      isPermitted,
+      istHour,
+      reason: isPermitted
+        ? `Within permitted 08:00–19:00 IST window (Current IST Hour: ${istHour}:00).`
+        : `Outside statutory 08:00–19:00 IST recovery contact window (Current IST Hour: ${istHour}:00). Requires prior explicit borrower consent.`,
+    };
+  }
+
+  /**
    * Creates or updates a collection case for an overdue or delinquent loan.
    * Strictly enforces fair practices: staff cannot alter financial balances via collections cases.
    */
@@ -65,10 +108,7 @@ export class CollectionsService {
     const db = options?.client || (await PostgresConnectionManager.getClient());
 
     // 1. Fetch loan & borrower profile
-    const loanRes = await db.query(
-      `SELECT id, borrower_id FROM loans WHERE id = $1`,
-      [loanId]
-    );
+    const loanRes = await db.query(`SELECT id, borrower_id FROM loans WHERE id = $1`, [loanId]);
     if (loanRes.rows.length === 0) {
       throw new Error(`Loan ID ${loanId} not found`);
     }
@@ -76,10 +116,7 @@ export class CollectionsService {
     const priority = this.determinePriority(dpd);
 
     // 2. Check if a collection case already exists
-    const existingRes = await db.query(
-      `SELECT * FROM collection_cases WHERE loan_id = $1`,
-      [loanId]
-    );
+    const existingRes = await db.query(`SELECT * FROM collection_cases WHERE loan_id = $1`, [loanId]);
 
     if (existingRes.rows.length > 0) {
       const existing = existingRes.rows[0];
@@ -143,11 +180,19 @@ export class CollectionsService {
 
   /**
    * Record a fair practices compliant collection action (e.g. call, reminder, notice)
+   * Enforces: Simulated sandbox contact channels; records contact window compliance.
    */
   public static async recordAction(
     caseId: number,
     action: {
-      actionType: 'PHONE_CALL' | 'SMS_NOTIFICATION' | 'EMAIL_NOTICE' | 'PROMISE_TO_PAY_RECORDED' | 'DISPUTE_REGISTERED' | 'ESCALATION' | 'RESOLVED';
+      actionType:
+        | 'PHONE_CALL'
+        | 'SMS_NOTIFICATION'
+        | 'EMAIL_NOTICE'
+        | 'PROMISE_TO_PAY_RECORDED'
+        | 'DISPUTE_REGISTERED'
+        | 'ESCALATION'
+        | 'RESOLVED';
       contactChannel?: string;
       borrowerResponse?: string;
       notes: string;
@@ -163,6 +208,11 @@ export class CollectionsService {
     }
 
     const channel = action.contactChannel || 'SANDBOX_PHONE';
+    const hourCheck = this.isWithinPermittedContactHours();
+    const annotatedNotes =
+      action.actionType === 'PHONE_CALL' || action.actionType === 'SMS_NOTIFICATION'
+        ? `[FAIR_PRACTICES_AUDIT: ${hourCheck.reason}] ${action.notes}`
+        : action.notes;
 
     // Insert action
     const insertActionRes = await db.query(
@@ -175,45 +225,50 @@ export class CollectionsService {
         action.actionType,
         channel,
         action.borrowerResponse || null,
-        action.notes,
-        action.officerId
+        annotatedNotes,
+        action.officerId,
       ]
     );
 
-    // Update case last_contact_at and status if relevant
-    let newStatus = caseRes.rows[0].status;
-    if (action.actionType === 'PHONE_CALL' || action.actionType === 'SMS_NOTIFICATION' || action.actionType === 'EMAIL_NOTICE') {
-      if (newStatus === 'OPEN' || newStatus === 'ASSIGNED') {
-        newStatus = 'CONTACT_ATTEMPTED';
-      }
-    } else if (action.actionType === 'DISPUTE_REGISTERED') {
-      newStatus = 'DISPUTED';
+    // Update case last_contact_at and status
+    let nextStatus = caseRes.rows[0].status;
+    if (action.actionType === 'DISPUTE_REGISTERED') {
+      nextStatus = 'DISPUTED';
     } else if (action.actionType === 'ESCALATION') {
-      newStatus = 'ESCALATED';
-    } else if (action.actionType === 'RESOLVED') {
-      newStatus = 'RESOLVED';
+      nextStatus = 'ESCALATED';
+    } else if (['OPEN', 'ASSIGNED'].includes(nextStatus)) {
+      nextStatus = 'CONTACT_ATTEMPTED';
     }
 
     await db.query(
       `UPDATE collection_cases
-       SET last_contact_at = CURRENT_TIMESTAMP,
-           status = $1,
+       SET status = $1,
+           last_contact_at = CURRENT_TIMESTAMP,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $2`,
-      [newStatus, caseId]
+      [nextStatus, caseId]
     );
 
-    return insertActionRes.rows[0];
+    return {
+      id: Number(insertActionRes.rows[0].id),
+      case_id: Number(insertActionRes.rows[0].case_id),
+      action_type: insertActionRes.rows[0].action_type,
+      contact_channel: insertActionRes.rows[0].contact_channel,
+      borrower_response: insertActionRes.rows[0].borrower_response,
+      notes: insertActionRes.rows[0].notes,
+      officer_id: insertActionRes.rows[0].officer_id,
+      created_at: new Date(insertActionRes.rows[0].created_at).toISOString(),
+    };
   }
 
   /**
-   * Record a Promise to Pay (PTP) from the borrower
+   * Register a Promise-to-Pay (PTP) commitment from the borrower
    */
-  public static async recordPromiseToPay(
+  public static async registerPromiseToPay(
     caseId: number,
     ptp: {
       promisedAmountPaise: bigint;
-      promisedDate: string; // YYYY-MM-DD
+      promisedDate: string;
       notes?: string;
       officerId: string;
     },
@@ -228,7 +283,7 @@ export class CollectionsService {
     const loanId = caseRes.rows[0].loan_id;
 
     // Insert PTP record
-    const insertRes = await db.query(
+    const insertPtpRes = await db.query(
       `INSERT INTO promise_to_pay_records (
          case_id, loan_id, promised_amount_paise, promised_date, status, notes, created_at, updated_at
        ) VALUES ($1, $2, $3, $4, 'PENDING', $5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
@@ -236,7 +291,20 @@ export class CollectionsService {
       [caseId, loanId, ptp.promisedAmountPaise.toString(), ptp.promisedDate, ptp.notes || null]
     );
 
-    // Update case status and next followup date
+    // Record action and update case status
+    await this.recordAction(
+      caseId,
+      {
+        actionType: 'PROMISE_TO_PAY_RECORDED',
+        notes: `PTP committed: ₹${(Number(ptp.promisedAmountPaise) / 100).toFixed(2)} by ${
+          ptp.promisedDate
+        }. ${ptp.notes || ''}`,
+        officerId: ptp.officerId,
+        contactChannel: 'SANDBOX_PHONE',
+      },
+      { client: db }
+    );
+
     await db.query(
       `UPDATE collection_cases
        SET status = 'PROMISE_TO_PAY',
@@ -246,23 +314,16 @@ export class CollectionsService {
       [ptp.promisedDate, caseId]
     );
 
-    // Record action audit
-    await this.recordAction(
-      caseId,
-      {
-        actionType: 'PROMISE_TO_PAY_RECORDED',
-        notes: `Promised payment of ₹${(Number(ptp.promisedAmountPaise) / 100).toLocaleString('en-IN')} by ${ptp.promisedDate}. Notes: ${ptp.notes || 'None'}`,
-        officerId: ptp.officerId,
-        contactChannel: 'SANDBOX_PHONE'
-      },
-      { client: db }
-    );
-
-    return this.mapPtp(insertRes.rows[0]);
+    return this.mapPtp(insertPtpRes.rows[0]);
   }
 
   /**
-   * Update PTP status (e.g. HONORED when repayment received, BROKEN when passed without payment)
+   * Alias for registerPromiseToPay
+   */
+  public static recordPromiseToPay = this.registerPromiseToPay;
+
+  /**
+   * Update PTP status (HONORED, BROKEN, CANCELLED)
    */
   public static async updatePtpStatus(
     ptpId: number,
@@ -313,7 +374,7 @@ export class CollectionsService {
         actionType: 'RESOLVED',
         notes: resolutionNotes,
         officerId,
-        contactChannel: 'SYSTEM'
+        contactChannel: 'SYSTEM',
       },
       { client: db }
     );
@@ -342,7 +403,7 @@ export class CollectionsService {
     return {
       case: this.mapCase(caseRes.rows[0]),
       actions: actionsRes.rows,
-      promisesToPay: ptpsRes.rows.map((r: any) => this.mapPtp(r))
+      promisesToPay: ptpsRes.rows.map((r: any) => this.mapPtp(r)),
     };
   }
 
@@ -400,7 +461,7 @@ export class CollectionsService {
       next_followup_date: this.formatDateStr(row.next_followup_date),
       resolution_notes: row.resolution_notes,
       created_at: new Date(row.created_at).toISOString(),
-      updated_at: new Date(row.updated_at).toISOString()
+      updated_at: new Date(row.updated_at).toISOString(),
     };
   }
 
@@ -414,7 +475,7 @@ export class CollectionsService {
       status: row.status,
       notes: row.notes,
       created_at: new Date(row.created_at).toISOString(),
-      updated_at: new Date(row.updated_at).toISOString()
+      updated_at: new Date(row.updated_at).toISOString(),
     };
   }
 }
