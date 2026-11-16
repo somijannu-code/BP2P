@@ -161,7 +161,7 @@ export async function runServicingCollectionsTests(): Promise<{ passed: number; 
       { client }
     );
     assert(resolvedCase.status === 'RESOLVED', 'Case status successfully resolved');
-    assert(resolvedCase.resolution_notes?.includes('cured'), 'Resolution notes recorded in case');
+    assert(Boolean(resolvedCase.resolution_notes?.includes('cured')), 'Resolution notes recorded in case');
 
   } catch (err: any) {
     failed++;

@@ -27,6 +27,8 @@ export type ScreeningOutcomeStatus =
   | 'REVIEW_REQUIRED'
   | 'SCREENING_FAILED'
   | 'SOURCE_STALE'
+  | 'SOURCE_UNAVAILABLE'
+  | 'BLOCKED_PENDING_REVIEW'
   | 'SANDBOX_SIMULATED';
 
 export interface SanctionsMatch {

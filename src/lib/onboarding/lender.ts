@@ -110,76 +110,72 @@ export class LenderOnboardingService {
     let certSummary: ExposureValidationResult['caCertificateDetails'];
 
     if (caCertRequired) {
-      // Must have certificate details or explicit confirmation
-      if (!input.caCertificate && !input.hasCaNetWorthCert) {
+      // Must provide verified certificate details; bare boolean claims without evidence are blocked
+      if (!input.caCertificate) {
         throw new Error(
           `CA Net-Worth Certificate Mandatory (CA_CERTIFICATE_MANDATORY): Under RBI NBFC-P2P Directions 2025 Paragraph 26, when aggregate lending ` +
           `across P2P platforms exceeds ₹10,00,000 (${this.CA_CERTIFICATE_THRESHOLD_PAISE} paise), a certificate ` +
-          `from a practicing Chartered Accountant certifying minimum net worth of ₹50,00,000 is mandatory.`
+          `from a practicing Chartered Accountant certifying minimum net worth of ₹50,00,000 is mandatory with verifiable UDIN.`
         );
       }
 
-      if (input.caCertificate) {
-        const cert = input.caCertificate;
+      const cert = input.caCertificate;
 
-        // Verify Net Worth is AT LEAST ₹50 Lakhs
-        if (cert.certifiedNetWorthPaise < this.MINIMUM_CERTIFIED_NET_WORTH_PAISE) {
-          throw new Error(
-            `INSUFFICIENT_CERTIFIED_NET_WORTH: Under RBI NBFC-P2P Directions 2025 Paragraph 26, the CA certificate ` +
-            `must certify a minimum net worth of ₹50,00,000 (${this.MINIMUM_CERTIFIED_NET_WORTH_PAISE} paise). ` +
-            `Provided certificate certifies: ${cert.certifiedNetWorthPaise} paise.`
-          );
-        }
-
-        // Validate UDIN (Unique Document Identification Number) format
-        const udinClean = cert.caUdin.trim();
-        if (!/^[A-Za-z0-9]{18}$/.test(udinClean)) {
-          throw new Error(
-            `INVALID_UDIN: ICAI Unique Document Identification Number (UDIN) must be an 18-character alphanumeric string.`
-          );
-        }
-
-        // Validate Membership Number (5-7 digits)
-        const memClean = cert.caMembershipNumber.trim();
-        if (!/^\d{5,7}$/.test(memClean)) {
-          throw new Error(
-            `INVALID_CA_MEMBERSHIP: Chartered Accountant membership number must be between 5 and 7 numeric digits.`
-          );
-        }
-
-        // Validate Date & Expiry (1-year validity period)
-        const issue = new Date(cert.issueDate);
-        if (isNaN(issue.getTime())) {
-          throw new Error(`INVALID_CERTIFICATE_DATE: Malformed CA certificate issue date.`);
-        }
-
-        const now = new Date();
-        if (issue > now) {
-          throw new Error(`FUTURE_CERTIFICATE_DATE: CA certificate issue date cannot be in the future.`);
-        }
-
-        // Expiry is 365 days from issuance
-        const expiry = new Date(issue.getTime() + 365 * 24 * 3600 * 1000);
-        if (now > expiry) {
-          throw new Error(
-            `EXPIRED_CA_CERTIFICATE: The CA Net-Worth certificate expired on ${expiry.toISOString().slice(0, 10)}. ` +
-            `Certificates are valid for 12 months from issuance under ICAI guidelines.`
-          );
-        }
-
-        hasValidCert = true;
-        certSummary = {
-          caMembershipNumber: memClean,
-          caUdin: udinClean,
-          certifiedNetWorthPaise: cert.certifiedNetWorthPaise,
-          issueDate: cert.issueDate,
-          expiryDate: expiry.toISOString().slice(0, 10),
-          isValid: true,
-        };
-      } else if (input.hasCaNetWorthCert) {
-        // Fallback for legacy boolean input: Validated if marked true
-        hasValidCert = true;
+      // Verify Net Worth is AT LEAST ₹50 Lakhs
+      if (cert.certifiedNetWorthPaise < this.MINIMUM_CERTIFIED_NET_WORTH_PAISE) {
+        throw new Error(
+          `INSUFFICIENT_CERTIFIED_NET_WORTH: Under RBI NBFC-P2P Directions 2025 Paragraph 26, the CA certificate ` +
+          `must certify a minimum net worth of ₹50,00,000 (${this.MINIMUM_CERTIFIED_NET_WORTH_PAISE} paise). ` +
+          `Provided certificate certifies: ${cert.certifiedNetWorthPaise} paise.`
+        );
       }
+
+      // Validate UDIN (Unique Document Identification Number) format
+      // ICAI standard: 2 digits (Year) + 6 digits (Membership) + 10 alphanumeric characters
+      const udinClean = cert.caUdin.trim();
+      if (!/^[0-9]{2}[0-9]{6}[A-Za-z0-9]{10}$/.test(udinClean)) {
+        throw new Error(
+          `INVALID_UDIN: ICAI Unique Document Identification Number (UDIN) must be an 18-character alphanumeric string (2-digit year + 6-digit membership + 10 alphanumeric security code).`
+        );
+      }
+
+      // Validate Membership Number (5-7 digits)
+      const memClean = cert.caMembershipNumber.trim();
+      if (!/^\d{5,7}$/.test(memClean)) {
+        throw new Error(
+          `INVALID_CA_MEMBERSHIP: Chartered Accountant membership number must be between 5 and 7 numeric digits.`
+        );
+      }
+
+      // Validate Date & Expiry (Internal Prudential Policy: 12-month validity window)
+      const issue = new Date(cert.issueDate);
+      if (isNaN(issue.getTime())) {
+        throw new Error(`INVALID_CERTIFICATE_DATE: Malformed CA certificate issue date.`);
+      }
+
+      const now = new Date();
+      if (issue > now) {
+        throw new Error(`FUTURE_CERTIFICATE_DATE: CA certificate issue date cannot be in the future.`);
+      }
+
+      // Internal Policy: Expiry is 365 days from issuance (Aligned with annual financial reporting cycles)
+      const expiry = new Date(issue.getTime() + 365 * 24 * 3600 * 1000);
+      if (now > expiry) {
+        throw new Error(
+          `EXPIRED_CA_CERTIFICATE: The CA Net-Worth certificate expired on ${expiry.toISOString().slice(0, 10)}. ` +
+          `Under platform internal governance policy, certificates must be re-certified every 12 months.`
+        );
+      }
+
+      hasValidCert = true;
+      certSummary = {
+        caMembershipNumber: memClean,
+        caUdin: udinClean,
+        certifiedNetWorthPaise: cert.certifiedNetWorthPaise,
+        issueDate: cert.issueDate,
+        expiryDate: expiry.toISOString().slice(0, 10),
+        isValid: true,
+      };
     } else {
       // Exposure <= 10L, certificate not required
       hasValidCert = Boolean(input.hasCaNetWorthCert || input.caCertificate);

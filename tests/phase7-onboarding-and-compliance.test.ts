@@ -142,7 +142,7 @@ export async function runPhase7Tests(): Promise<{ passed: number; failed: number
     // 2.7 CKYCR Registry Search
     const ckycRes = await CkycrAdapter.searchCkyc('ABCDE****F', 'RAHUL SHARMA');
     assert(ckycRes.status === 'FOUND', 'CKYC record search emulated successfully');
-    assert(ckycRes.ckycRecord?.ckycNumber.startsWith('90'), '14-digit CKYC number retrieved');
+    assert(Boolean(ckycRes.ckycRecord?.ckycNumber.startsWith('90')), '14-digit CKYC number retrieved');
   } catch (err: any) {
     failed++;
     errors.push(`Suite 2 failed: ${err.message}`);

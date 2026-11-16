@@ -14,6 +14,7 @@ import { PostgresConnectionManager } from '../../db/client';
 
 export type GrievanceCategory =
   | 'KYC_ONBOARDING'
+  | 'KYC_VERIFICATION'
   | 'ESCROW_DISBURSEMENT'
   | 'REPAYMENT_ALLOCATION'
   | 'COLLECTIONS_CONDUCT'

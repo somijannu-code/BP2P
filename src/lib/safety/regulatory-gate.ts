@@ -21,6 +21,8 @@ export class RegulatorySecurityException extends Error {
 
 export interface RegulatoryGateStatus {
   environment: 'sandbox' | 'production' | 'unknown';
+  rbiRegistrationStatus: 'GRANTED' | 'APPLICATION_PENDING' | 'PRE_REGISTRATION_SANDBOX' | 'UNKNOWN';
+  isRbiApproved: boolean;
   livePanVerificationEnabled: boolean;
   liveAadhaarKycEnabled: boolean;
   liveCkycrEnabled: boolean;
@@ -44,11 +46,25 @@ export class RegulatoryExecutionGate {
   }
 
   /**
+   * Evaluates whether the entity holds a valid, documented RBI Certificate of Registration (CoR)
+   * and Board-approved regulatory permission to commence live commercial P2P lending.
+   * Under Section 45-IA of the RBI Act, 1934, conducting live P2P business without a CoR is illegal.
+   */
+  public static isRbiRegistrationGranted(): boolean {
+    const status = (process.env.RBI_REGISTRATION_STATUS || '').trim().toUpperCase();
+    const corNumber = (process.env.RBI_COR_NUMBER || '').trim();
+    const commencementApproval = (process.env.RBI_COMMENCEMENT_APPROVAL || '').trim().toUpperCase();
+
+    return status === 'GRANTED' && corNumber.length >= 8 && commencementApproval === 'GRANTED';
+  }
+
+  /**
    * Gate: Live PAN Verification (NSDL / Income Tax API)
    */
   public static isLivePanVerificationAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
+    if (!this.isRbiRegistrationGranted()) return false;
     return (process.env.LIVE_PAN_VERIFICATION_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -58,6 +74,7 @@ export class RegulatoryExecutionGate {
   public static isLiveAadhaarKycAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
+    if (!this.isRbiRegistrationGranted()) return false;
     return (process.env.LIVE_AADHAAR_KYC_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -67,6 +84,7 @@ export class RegulatoryExecutionGate {
   public static isLiveCkycrAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
+    if (!this.isRbiRegistrationGranted()) return false;
     return (process.env.LIVE_CKYCR_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -76,6 +94,7 @@ export class RegulatoryExecutionGate {
   public static isLiveBureauPullAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
+    if (!this.isRbiRegistrationGranted()) return false;
     return (process.env.LIVE_BUREAU_PULL_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -85,6 +104,7 @@ export class RegulatoryExecutionGate {
   public static isLiveSanctionsScreeningAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
+    if (!this.isRbiRegistrationGranted()) return false;
     return (process.env.LIVE_SANCTIONS_SCREENING_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -94,6 +114,7 @@ export class RegulatoryExecutionGate {
   public static isLiveRegulatoryReportingAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
+    if (!this.isRbiRegistrationGranted()) return false;
     return (process.env.LIVE_REGULATORY_REPORTING_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -112,6 +133,15 @@ export class RegulatoryExecutionGate {
   public static assertOperationAllowed(
     operation: 'PAN_VERIFICATION' | 'AADHAAR_KYC' | 'CKYCR_ACCESS' | 'BUREAU_PULL' | 'SANCTIONS_SCREENING' | 'REGULATORY_REPORTING'
   ): void {
+    const env = this.getEnvironment();
+
+    if (env === 'production' && !this.isRbiRegistrationGranted()) {
+      throw new RegulatorySecurityException(
+        operation,
+        `Unapproved Production Execution Blocked (UNAPPROVED_PRODUCTION_REGULATORY_EXECUTION): Real-world KYC/AML, credit bureau pull, or regulatory reporting requires an active RBI Certificate of Registration (CoR) under Section 45-IA. Entity registration status: '${process.env.RBI_REGISTRATION_STATUS || 'NOT_CONFIGURED'}'.`
+      );
+    }
+
     let allowed = false;
 
     switch (operation) {
@@ -138,7 +168,7 @@ export class RegulatoryExecutionGate {
     if (!allowed) {
       throw new RegulatorySecurityException(
         operation,
-        `Phase 7 regulatory execution gate is locked (Env: ${this.getEnvironment()}, Allowed: false). Real-world identity or regulatory filing is prohibited in sandbox mode.`
+        `Phase 7 regulatory execution gate is locked (Env: ${env}, RBI Approved: ${this.isRbiRegistrationGranted()}, Allowed: false). Real-world identity or regulatory filing is prohibited in sandbox mode.`
       );
     }
   }
@@ -148,6 +178,7 @@ export class RegulatoryExecutionGate {
    */
   public static getGateStatus(): RegulatoryGateStatus {
     const env = this.getEnvironment();
+    const isApproved = this.isRbiRegistrationGranted();
     const livePan = this.isLivePanVerificationAllowed();
     const liveAadhaar = this.isLiveAadhaarKycAllowed();
     const liveCkycr = this.isLiveCkycrAllowed();
@@ -157,6 +188,8 @@ export class RegulatoryExecutionGate {
 
     return {
       environment: env,
+      rbiRegistrationStatus: isApproved ? 'GRANTED' : (process.env.RBI_REGISTRATION_STATUS as any) || 'PRE_REGISTRATION_SANDBOX',
+      isRbiApproved: isApproved,
       livePanVerificationEnabled: livePan,
       liveAadhaarKycEnabled: liveAadhaar,
       liveCkycrEnabled: liveCkycr,

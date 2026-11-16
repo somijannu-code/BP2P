@@ -419,7 +419,7 @@ export async function runPhase71RemediationTests(): Promise<{ passed: number; fa
     // Cross-user token forgery check (User 202 tries to use User 101's token)
     const crossUserToken = DocumentVaultService.verifySecureAccessToken('doc-uuid-99', 202, tokenData.token);
     assert(crossUserToken.isValid === false, 'Token signed for user 101 strictly rejected when presented by user 202');
-    assert(crossUserToken.reason?.includes('UNAUTHORIZED_TOKEN'), 'Cross-user forgery reason returned');
+    assert(Boolean(crossUserToken.reason?.includes('UNAUTHORIZED_TOKEN')), 'Cross-user forgery reason returned');
 
     // Expired token check
     const expiredTokenCheck = DocumentVaultService.verifySecureAccessToken('doc-uuid-99', 101, tokenData.token, Date.now() + 16 * 60 * 1000);

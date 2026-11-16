@@ -345,6 +345,7 @@ export async function runPhase61RemediationTests(): Promise<{ passed: number; fa
         isBorrower: true,
         isLender: false,
         isCollections: false,
+        isCompliance: false,
       };
       RBACGuard.requireBorrowerOwnership(mockBorrowerAuth, 202);
     } catch (err: any) {
@@ -364,6 +365,7 @@ export async function runPhase61RemediationTests(): Promise<{ passed: number; fa
         isBorrower: false,
         isLender: false,
         isCollections: true,
+        isCompliance: false,
       };
       RBACGuard.assertFinancialMutationAllowed(mockCollectionsAuth);
     } catch (err: any) {

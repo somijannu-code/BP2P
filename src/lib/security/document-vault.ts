@@ -57,6 +57,49 @@ export class DocumentVaultService {
   private static readonly TOKEN_SECRET = process.env.DOCUMENT_VAULT_TOKEN_SECRET || 'P2P_VAULT_INTERNAL_SECRET_DEV_KEY_64B_HEX';
 
   /**
+   * Reports the key management architecture status.
+   * In local development sandbox mode, returns 'NOT_INTEGRATED' to truthfully reflect
+   * that an external Cloud KMS / Hardware Security Module (HSM) is not connected.
+   */
+  public static getKeyManagementStatus(): {
+    status: 'NOT_INTEGRATED' | 'SIMULATED_DEV_LOCAL' | 'AWS_KMS' | 'GCP_KMS';
+    isProductionReady: boolean;
+    provider: string;
+    keyVersion: string;
+    disclosureNotes: string;
+  } {
+    const kmsProvider = (process.env.KMS_PROVIDER || '').trim().toUpperCase();
+    if (kmsProvider === 'AWS_KMS') {
+      return {
+        status: 'AWS_KMS',
+        isProductionReady: true,
+        provider: 'AWS_KMS_ENVELOPE_ENCRYPTION',
+        keyVersion: process.env.KMS_KEY_VERSION || 'v1',
+        disclosureNotes: 'Hardware Security Module (HSM) key custody active via AWS KMS.',
+      };
+    }
+    if (kmsProvider === 'GCP_KMS') {
+      return {
+        status: 'GCP_KMS',
+        isProductionReady: true,
+        provider: 'GCP_CLOUD_KMS',
+        keyVersion: process.env.KMS_KEY_VERSION || 'v1',
+        disclosureNotes: 'Hardware Security Module (HSM) key custody active via GCP Cloud KMS.',
+      };
+    }
+
+    return {
+      status: 'NOT_INTEGRATED',
+      isProductionReady: false,
+      provider: 'DEV_LOCAL_SOFTWARE_DERIVATION',
+      keyVersion: this.DEFAULT_KEY_VERSION,
+      disclosureNotes:
+        'PRODUCTION_KEY_MANAGEMENT_STATUS: NOT_INTEGRATED. Vault encryption keys are derived in software from local environment secrets. ' +
+        'Production deployment requires FIPS 140-2 Level 3 Hardware Security Module (HSM) or Cloud KMS envelope encryption.',
+    };
+  }
+
+  /**
    * Generates or derives a deterministic 256-bit (32-byte) AES key
    */
   public static deriveEncryptionKey(passphraseOrSecret?: string): Buffer {
@@ -139,6 +182,15 @@ export class DocumentVaultService {
     if (params.fileBuffer.length <= 0 || params.fileBuffer.length > this.MAX_FILE_SIZE_BYTES) {
       throw new Error(
         `File Size Error: Document size (${params.fileBuffer.length} bytes) exceeds permissible limit of 10MB.`
+      );
+    }
+
+    // 1b. Production Cryptographic Readiness Gate
+    const env = (process.env.FINANCIAL_ENVIRONMENT || '').trim().toLowerCase();
+    if (env === 'production' && this.getKeyManagementStatus().status === 'NOT_INTEGRATED') {
+      throw new Error(
+        'Production Cryptographic Halt: PRODUCTION_KEY_MANAGEMENT_STATUS is NOT_INTEGRATED. ' +
+        'Cloud KMS / HSM envelope encryption is required before production document vault operations.'
       );
     }
 

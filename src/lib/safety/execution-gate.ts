@@ -20,6 +20,9 @@ export class FinancialSecurityException extends Error {
 
 export interface FinancialGateStatus {
   environment: 'sandbox' | 'production' | 'unknown';
+  rbiRegistrationStatus: 'GRANTED' | 'APPLICATION_PENDING' | 'PRE_REGISTRATION_SANDBOX' | 'UNKNOWN';
+  rbiCorNumber?: string;
+  isRbiApproved: boolean;
   liveEscrowEnabled: boolean;
   liveDisbursementEnabled: boolean;
   liveCollectionsEnabled: boolean;
@@ -42,56 +45,86 @@ export class FinancialExecutionGate {
   }
 
   /**
+   * Evaluates whether the entity holds a valid, documented RBI Certificate of Registration (CoR)
+   * and Board-approved regulatory permission to commence live commercial P2P lending.
+   * Under Section 45-IA of the RBI Act, 1934, conducting live P2P business without a CoR is illegal.
+   */
+  public static isRbiRegistrationGranted(): boolean {
+    const status = (process.env.RBI_REGISTRATION_STATUS || '').trim().toUpperCase();
+    const corNumber = (process.env.RBI_COR_NUMBER || '').trim();
+    const commencementApproval = (process.env.RBI_COMMENCEMENT_APPROVAL || '').trim().toUpperCase();
+
+    // Must have genuine granted status, non-empty CoR number, and documented commencement approval
+    return status === 'GRANTED' && corNumber.length >= 8 && commencementApproval === 'GRANTED';
+  }
+
+  /**
+   * Returns current RBI regulatory status for compliance tracking
+   */
+  public static getRbiRegistrationStatus(): 'GRANTED' | 'APPLICATION_PENDING' | 'PRE_REGISTRATION_SANDBOX' | 'UNKNOWN' {
+    const status = (process.env.RBI_REGISTRATION_STATUS || '').trim().toUpperCase();
+    if (status === 'GRANTED') return 'GRANTED';
+    if (status === 'APPLICATION_PENDING') return 'APPLICATION_PENDING';
+    if (status === 'PRE_REGISTRATION_SANDBOX' || !status) return 'PRE_REGISTRATION_SANDBOX';
+    return 'UNKNOWN';
+  }
+
+  /**
    * Gate: Live Escrow Transfers (ICICI Trustee)
-   * Must fail closed unless environment is strictly 'production' AND LIVE_ESCROW_ENABLED is exactly 'true'
+   * Must fail closed unless environment is strictly 'production', RBI CoR is granted, AND LIVE_ESCROW_ENABLED is 'true'
    */
   public static isLiveEscrowAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
+    if (!this.isRbiRegistrationGranted()) return false;
     const flag = (process.env.LIVE_ESCROW_ENABLED || '').trim().toLowerCase();
     return flag === 'true';
   }
 
   /**
    * Gate: Live Borrower Disbursements
-   * Must fail closed unless environment is strictly 'production' AND LIVE_DISBURSEMENT_ENABLED is exactly 'true'
+   * Must fail closed unless environment is strictly 'production', RBI CoR is granted, AND LIVE_DISBURSEMENT_ENABLED is 'true'
    */
   public static isLiveDisbursementAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
+    if (!this.isRbiRegistrationGranted()) return false;
     const flag = (process.env.LIVE_DISBURSEMENT_ENABLED || '').trim().toLowerCase();
     return flag === 'true';
   }
 
   /**
    * Gate: Live Repayment Collections (NACH / eNACH debit instructions)
-   * Must fail closed unless environment is strictly 'production' AND LIVE_COLLECTIONS_ENABLED is exactly 'true'
+   * Must fail closed unless environment is strictly 'production', RBI CoR is granted, AND LIVE_COLLECTIONS_ENABLED is 'true'
    */
   public static isLiveCollectionsAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
+    if (!this.isRbiRegistrationGranted()) return false;
     const flag = (process.env.LIVE_COLLECTIONS_ENABLED || '').trim().toLowerCase();
     return flag === 'true';
   }
 
   /**
    * Gate: Live Digital Contract Signing (NeSL / Aadhaar OTP production eSign)
-   * Must fail closed unless environment is strictly 'production' AND LIVE_ESIGN_ENABLED is exactly 'true'
+   * Must fail closed unless environment is strictly 'production', RBI CoR is granted, AND LIVE_ESIGN_ENABLED is 'true'
    */
   public static isLiveESignAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
+    if (!this.isRbiRegistrationGranted()) return false;
     const flag = (process.env.LIVE_ESIGN_ENABLED || '').trim().toLowerCase();
     return flag === 'true';
   }
 
   /**
    * Gate: Live Apache Fineract Accounting Posting
-   * Must fail closed unless environment is strictly 'production' AND LIVE_FINERACT_POSTING_ENABLED is exactly 'true'
+   * Must fail closed unless environment is strictly 'production', RBI CoR is granted, AND LIVE_FINERACT_POSTING_ENABLED is 'true'
    */
   public static isLiveFineractPostingAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
+    if (!this.isRbiRegistrationGranted()) return false;
     const flag = (process.env.LIVE_FINERACT_POSTING_ENABLED || '').trim().toLowerCase();
     return flag === 'true';
   }
@@ -107,11 +140,21 @@ export class FinancialExecutionGate {
 
   /**
    * Asserts that a live financial execution is permitted.
-   * Throws FinancialSecurityException if the gate is locked.
+   * Throws FinancialSecurityException if the gate is locked or RBI CoR is unapproved.
    */
   public static assertOperationAllowed(
     operation: 'ESCROW_TRANSFER' | 'DISBURSEMENT' | 'COLLECTION' | 'ESIGN' | 'FINERACT_POSTING'
   ): void {
+    const env = this.getEnvironment();
+
+    // Check 1: Hard Operating Boundary Gate - Check RBI Registration for Production
+    if (env === 'production' && !this.isRbiRegistrationGranted()) {
+      throw new FinancialSecurityException(
+        operation,
+        `Unapproved Production Execution Blocked (UNAPPROVED_PRODUCTION_EXECUTION): Operating live P2P financial operations without a verified RBI Certificate of Registration (CoR) and formal commencement approval is prohibited under Section 45-IA of the RBI Act, 1934. Entity registration status: '${this.getRbiRegistrationStatus()}'.`
+      );
+    }
+
     let allowed = false;
 
     switch (operation) {
@@ -135,7 +178,7 @@ export class FinancialExecutionGate {
     if (!allowed) {
       throw new FinancialSecurityException(
         operation,
-        `Phase 5 live-money execution gate is locked (Env: ${this.getEnvironment()}, Allowed: false). Live financial execution is prohibited.`
+        `Financial execution gate is locked (Env: ${env}, RBI Approved: ${this.isRbiRegistrationGranted()}, Allowed: false). Live financial execution is prohibited.`
       );
     }
   }
@@ -145,6 +188,7 @@ export class FinancialExecutionGate {
    */
   public static getGateStatus(): FinancialGateStatus {
     const env = this.getEnvironment();
+    const isApproved = this.isRbiRegistrationGranted();
     const liveEscrow = this.isLiveEscrowAllowed();
     const liveDisb = this.isLiveDisbursementAllowed();
     const liveColl = this.isLiveCollectionsAllowed();
@@ -153,6 +197,9 @@ export class FinancialExecutionGate {
 
     return {
       environment: env,
+      rbiRegistrationStatus: this.getRbiRegistrationStatus(),
+      rbiCorNumber: process.env.RBI_COR_NUMBER,
+      isRbiApproved: isApproved,
       liveEscrowEnabled: liveEscrow,
       liveDisbursementEnabled: liveDisb,
       liveCollectionsEnabled: liveColl,
