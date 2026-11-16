@@ -35,10 +35,11 @@ import { runPhase72EvidenceAuditTests } from './phase7.2-evidence-verification.t
 import { runPhase721VerificationTests } from './phase7.2.1-independent-verification.test';
 import { runPhase722DpdpConsentTests } from './phase7.2.2-dpdp-consent-correction.test';
 import { runPhase723LegalBasisErasureTests } from './phase7.2.3-legal-basis-erasure.test';
+import { runPhase724RegulatoryReferenceCorrectionsTests } from './phase7.2.4-regulatory-reference-corrections.test';
 
 async function main() {
   console.log('=============================================================================');
-  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5, 6, 7, 7.2, 7.2.1, 7.2.2 & 7.2.3)');
+  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5, 6, 7, 7.2, 7.2.1, 7.2.2, 7.2.3 & 7.2.4)');
   console.log('=============================================================================');
 
   const startTime = Date.now();
@@ -77,6 +78,7 @@ async function main() {
     { name: 'Phase 7.2.1 Final Independent Verification & Security Evidence', fn: runPhase721VerificationTests },
     { name: 'Phase 7.2.2 DPDP Consent Legal Correction & Regulatory Accuracy', fn: runPhase722DpdpConsentTests },
     { name: 'Phase 7.2.3 Consent Purpose Legal-Basis Audit & Erasure Accuracy', fn: runPhase723LegalBasisErasureTests },
+    { name: 'Phase 7.2.4 Regulatory Reference Corrections & Entity Applicability', fn: runPhase724RegulatoryReferenceCorrectionsTests },
   ];
 
   for (const suite of suites) {

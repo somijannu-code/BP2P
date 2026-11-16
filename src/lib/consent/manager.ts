@@ -28,7 +28,8 @@ export type LegalBasisStatus =
   | 'VERIFIED_CONSENT'
   | 'INTERNAL_POLICY'
   | 'NOT_CURRENTLY_ACTIVE'
-  | 'LEGAL_REVIEW_REQUIRED';
+  | 'LEGAL_REVIEW_REQUIRED'
+  | 'ENTITY_APPLICABILITY_UNVERIFIED';
 
 export interface ConsentPurpose {
   purposeCode: string;
@@ -39,6 +40,9 @@ export interface ConsentPurpose {
   legalBasisStatus?: LegalBasisStatus;
   statutoryLegalSource?: string;
   contractReference?: string;
+  responsibleEntityType?: string;
+  regulatoryStatus?: string;
+  applicableActivityLevel?: string;
   withdrawalBehavior?: string;
   applicableParty: 'BORROWER' | 'LENDER' | 'ALL';
   version: string;
@@ -86,6 +90,9 @@ export class ConsentManagementService {
       legalBasisStatus: r.legal_basis_status,
       statutoryLegalSource: r.statutory_legal_source,
       contractReference: r.contract_reference,
+      responsibleEntityType: r.responsible_entity_type,
+      regulatoryStatus: r.regulatory_status,
+      applicableActivityLevel: r.applicable_activity_level,
       withdrawalBehavior: r.withdrawal_behavior,
       applicableParty: r.applicable_party,
       version: r.version,
@@ -199,6 +206,13 @@ export class ConsentManagementService {
     }
 
     const purpose = purposeRes.rows[0];
+
+    // 0. Unverified Entity Applicability blocks live operations
+    if (purpose.legal_basis_status === 'ENTITY_APPLICABILITY_UNVERIFIED') {
+      throw new Error(
+        `Entity Applicability Unverified: Purpose '${purposeCode}' has unverified statutory entity authority. Live processing is permanently disabled until regulatory applicability is established.`
+      );
+    }
 
     // 1. Statutory Legal Obligations cannot be unilaterally withdrawn
     if (
@@ -349,6 +363,39 @@ export class ConsentManagementService {
       if (!grantedSet.has(row.purpose_code)) {
         throw new Error(`Mandatory Consent Incomplete: Missing mandatory affirmative consent for '${row.purpose_code}'.`);
       }
+    }
+
+    return true;
+  }
+
+  /**
+   * Asserts whether a purpose is eligible for live processing or blocked under entity/regulatory gates
+   */
+  public static async assertPurposeExecutionAllowed(
+    purposeCode: string,
+    dbClient?: any
+  ): Promise<boolean> {
+    const db = dbClient || (await PostgresConnectionManager.getClient());
+    const res = await db.query(
+      `SELECT legal_basis_status, regulatory_status, is_active FROM consent_purposes WHERE purpose_code = $1;`,
+      [purposeCode]
+    );
+
+    if (res.rows.length === 0) {
+      throw new Error(`Consent purpose '${purposeCode}' does not exist.`);
+    }
+
+    const row = res.rows[0];
+    if (row.legal_basis_status === 'ENTITY_APPLICABILITY_UNVERIFIED') {
+      throw new Error(
+        `EXECUTION_GATE_BLOCKED: Purpose '${purposeCode}' has status ENTITY_APPLICABILITY_UNVERIFIED. Live processing prohibited.`
+      );
+    }
+
+    if (row.regulatory_status === 'GATED_BY_COR' && process.env.RBI_COR_STATUS !== 'GRANTED') {
+      throw new Error(
+        `EXECUTION_GATE_BLOCKED: Purpose '${purposeCode}' requires verified RBI Certificate of Registration.`
+      );
     }
 
     return true;

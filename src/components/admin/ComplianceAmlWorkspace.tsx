@@ -450,16 +450,21 @@ export default function ComplianceAmlWorkspace() {
             <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
               <span className="font-bold text-white block">1. RBI Master Direction – NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370)</span>
               <span className="text-slate-400">
-                • <strong>Paragraph 26</strong>: Aggregate lender exposure cap of ₹50,00,000; CA certificate certifying minimum net worth of ₹50,00,000 required when exposure &gt; ₹10,00,000.
-                <br />• <strong>Paragraphs 32–36</strong>: Participant due diligence, Model A affirmative consent per loan slice (no auto-invest).
-                <br />• <strong>Paragraphs 51–53</strong>: Board-approved grievance redressal policy, 1-month statutory maximum resolution, and Integrated Ombudsman applicability.
+                • <strong>Paragraph 12</strong>: Mandatory Certificate of Registration (CoR) before commencing P2P business.
+                <br />• <strong>Paragraph 23(1) & 23(2)</strong>: Participant due diligence and borrower credit assessment.
+                <br />• <strong>Paragraph 23(3)</strong>: Direct statutory requirement for prior and explicit participant consent to access credit information.
+                <br />• <strong>Paragraph 37</strong>: Escrow mechanism and participant bank-account verification/identification with suitable safeguards.
+                <br />• <strong>Paragraph 39</strong>: Credit Information Company (CIC) reporting & mandatory agreement consent clauses.
+                <br />• <strong>Paragraph 40 & 40(1)(i)</strong>: Anonymous marketplace risk disclosures and explicit consent for borrower personal identity disclosure to lenders.
+                <br />• <strong>Paragraph 46</strong>: Explicit lender risk declaration (unsecured risk, lack of guarantee, total loss acknowledgment).
               </span>
             </div>
             <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
               <span className="font-bold text-white block">2. RBI Master Direction – KYC Directions, 2025 (RBI/DOR/2025-26/361)</span>
               <span className="text-slate-400">
-                • <strong>Section 15–16</strong>: CIP procedures, PAN format/provider verification, and UIDAI Sec 29 masked Aadhaar storage.
-                <br />• <strong>Section 33</strong>: Entity-specific beneficial ownership thresholds (Company: &gt;10%, Partnership/LLP: &gt;10%, Trust: &ge;10%) and Senior Managing Official (SMO) fallback.
+                • <strong>Section 15–16</strong>: CIP procedures, masked Aadhaar storage, and OVD validation.
+                <br />• <strong>Paragraph 17(10)</strong>: Conditional verification of PAN if obtained through issuing authority facility (Income-tax Act, 2025 §262).
+                <br />• <strong>Section 33</strong>: Entity-specific beneficial ownership thresholds (Company/Partnership/LLP: &gt;10%, Trust: &ge;10%).
                 <br />• <strong>Section 41–42</strong>: Non-automatic rejection of PEPs, mandatory EDD & Senior Management approval.
                 <br />• <strong>Section 58</strong>: 5-year post-cessation record retention.
               </span>
@@ -481,11 +486,11 @@ export default function ComplianceAmlWorkspace() {
               </span>
             </div>
             <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
-              <span className="font-bold text-white block">5. Purpose Legal-Basis Governance & Selective Erasure (Phase 7.2.3)</span>
+              <span className="font-bold text-white block">5. Purpose Legal-Basis Governance & Regulatory Reference Corrections (Phase 7.2.4)</span>
               <span className="text-slate-400">
-                • <strong>Audited Classification</strong>: Partitioned across VERIFIED_LEGAL_OBLIGATION, VERIFIED_CONTRACTUAL_NECESSITY, VERIFIED_CONSENT, and INTERNAL_POLICY.
-                <br />• <strong>CICRA 2005 §20</strong>: Explicit borrower consent required for credit bureau inquiries; credit reporting under Para 39 agreement consent.
-                <br />• <strong>DPDP Act §8(7) & §12(3)</strong>: Purpose-exhaustion erasure and Data Principal right to erasure; selective erasure supported for non-statutory data while PMLA §12 retention remains active.
+                • <strong>Corrected Citations</strong>: RBI Para 23(3) for bureau inquiry consent; CICRA §20 for privacy principles; RBI Para 46 for lender risk declaration; RBI Para 37 for escrow/bank account verification.
+                <br />• <strong>Income-tax Act, 2025 §262</strong>: Replaces 1961 Act; conditional PAN verification under RBI KYC Para 17(10) if obtained.
+                <br />• <strong>Entity Applicability</strong>: Distinguishes Licensed NBFC-P2P, Software Operator, Escrow Trustee Bank, and CICs; applies ENTITY_APPLICABILITY_UNVERIFIED for unverified platform roles.
               </span>
             </div>
           </div>
