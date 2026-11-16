@@ -1,0 +1,144 @@
+// =============================================================================
+// PostgreSQL Schema & Migration Automated Test Suite
+// Verifies: Migration execution, checksum tracking, foreign keys, and check constraints
+// Database Engine: Embedded PGlite (PostgreSQL 16 WebAssembly)
+// =============================================================================
+
+import { PGlite } from '@electric-sql/pglite';
+import { MigrationRunner } from '../../src/db/migrate';
+import path from 'path';
+
+export async function runSchemaTests(): Promise<{ passed: number; failed: number; errors: string[] }> {
+  let passed = 0;
+  let failed = 0;
+  const errors: string[] = [];
+
+  function assert(condition: boolean, testName: string) {
+    if (condition) {
+      passed++;
+      console.log(`  ✓ ${testName}`);
+    } else {
+      failed++;
+      errors.push(`Assertion failed: ${testName}`);
+      console.error(`  ✗ ${testName}`);
+    }
+  }
+
+  console.log('\n--- Running Database Schema & Migration Tests ---');
+
+  const db = new PGlite();
+
+  // Test 1: Run Migrations via MigrationRunner
+  try {
+    const migrationsDir = path.join(__dirname, '../../src/db/migrations');
+    const runner = new MigrationRunner(db, migrationsDir);
+    const applied = await runner.migrate();
+    assert(applied.length === 3, `MigrationRunner applied exactly 3 migrations: ${applied.join(', ')}`);
+
+    // Verify migration records in schema_migrations table
+    const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
+    assert(migRecords.rows.length === 3, 'schema_migrations contains 3 rows');
+    assert(migRecords.rows[0].version === '001', 'First migration is version 001');
+    assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
+    assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
+  } catch (err: any) {
+    failed++;
+    errors.push(`MigrationRunner error: ${err.message}`);
+  }
+
+  // Test 2: Verify Key Tables Created
+  try {
+    const tablesRes = await db.query<any>(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;"
+    );
+    const tableNames = new Set(tablesRes.rows.map(r => r.table_name));
+    
+    assert(tableNames.has('participants'), "Table 'participants' exists");
+    assert(tableNames.has('lender_profiles'), "Table 'lender_profiles' exists");
+    assert(tableNames.has('borrower_profiles'), "Table 'borrower_profiles' exists");
+    assert(tableNames.has('loans'), "Table 'loans' exists");
+    assert(tableNames.has('loan_allocations'), "Table 'loan_allocations' exists");
+    assert(tableNames.has('lender_approvals'), "Table 'lender_approvals' exists");
+    assert(tableNames.has('ledger_accounts'), "Table 'ledger_accounts' exists");
+    assert(tableNames.has('journal_entries'), "Table 'journal_entries' exists");
+    assert(tableNames.has('journal_lines'), "Table 'journal_lines' exists");
+    assert(tableNames.has('repayments'), "Table 'repayments' exists");
+    assert(tableNames.has('repayment_allocations'), "Table 'repayment_allocations' exists");
+    assert(tableNames.has('idempotency_keys'), "Table 'idempotency_keys' exists");
+    assert(tableNames.has('transactional_outbox'), "Table 'transactional_outbox' exists");
+  } catch (err: any) {
+    failed++;
+    errors.push(err.message);
+  }
+
+  // Test 3: Verify Statutory Check Constraint (Single Borrower Cap: Max ₹50,000 / 5,000,000 paise)
+  try {
+    // Seed participant, lender, borrower, product, application, and loan
+    await db.exec(`
+      INSERT INTO participants (id, participant_type, mobile_number, email, status) VALUES
+      (1, 'BORROWER', '9876543210', 'borrower1@test.com', 'ACTIVE'),
+      (2, 'INDIVIDUAL_LENDER', '9876543211', 'lender1@test.com', 'ACTIVE');
+
+      INSERT INTO borrower_profiles (participant_id, employment_type, verified_monthly_income_paise, residential_status) VALUES
+      (1, 'SALARIED', 5000000, 'RENTED');
+
+      INSERT INTO lender_profiles (participant_id, active_platform_investments_paise, unallocated_escrow_float_paise) VALUES
+      (2, 0, 10000000);
+
+      INSERT INTO loan_products (id, name, min_amount_paise, max_amount_paise, min_tenure_months, max_tenure_months, min_interest_rate_bps, max_interest_rate_bps, platform_fee_bps) VALUES
+      ('TEST_PROD', 'Test Product', 1000000, 10000000, 1, 36, 1200, 2400, 200);
+
+      INSERT INTO loan_applications (id, borrower_id, product_id, requested_amount_paise, requested_tenure_months, loan_purpose, status) VALUES
+      (1, 1, 'TEST_PROD', 5000000, 12, 'Emergency', 'APPROVED');
+
+      INSERT INTO loans (id, application_id, borrower_id, principal_amount_paise, funded_amount_paise, tenure_months, interest_rate_bps, apr_bps, monthly_emi_paise, status) VALUES
+      (1, 1, 1, 5000000, 0, 12, 1200, 1400, 444244, 'LISTED');
+    `);
+
+    // Attempt to insert allocation exceeding ₹50,000 (5,000,001 paise) -> MUST FAIL CHECK CONSTRAINT
+    let checkConstraintTriggered = false;
+    try {
+      await db.query(`
+        INSERT INTO loan_allocations (loan_id, lender_id, slice_amount_paise, allocation_status) VALUES
+        (1, 2, 5000001, 'PENDING_APPROVAL');
+      `);
+    } catch (err: any) {
+      if (err.message.includes('check constraint') || err.message.includes('chk_') || err.message.includes('slice_amount_paise')) {
+        checkConstraintTriggered = true;
+      }
+    }
+    assert(checkConstraintTriggered, 'Database CHECK constraint rejects slice > ₹50,000 (5,000,000 paise)');
+
+    // Attempt valid slice of ₹50,000 (5,000,000 paise) -> MUST SUCCEED
+    await db.query(`
+      INSERT INTO loan_allocations (loan_id, lender_id, slice_amount_paise, allocation_status) VALUES
+      (1, 2, 5000000, 'APPROVED_BY_LENDER');
+    `);
+    assert(true, 'Database accepts valid slice of exactly ₹50,000 (5,000,000 paise)');
+  } catch (err: any) {
+    failed++;
+    errors.push(err.message);
+  }
+
+  // Test 4: Foreign Key Rejection on Orphaned Allocations
+  try {
+    let fkRejected = false;
+    try {
+      await db.query(`
+        INSERT INTO loan_allocations (loan_id, lender_id, slice_amount_paise, allocation_status) VALUES
+        (99999, 2, 100000, 'PENDING_APPROVAL');
+      `);
+    } catch (err: any) {
+      if (err.message.includes('foreign key') || err.message.includes('violates foreign key')) {
+        fkRejected = true;
+      }
+    }
+    assert(fkRejected, 'Foreign Key constraint rejects allocation for non-existent loan ID 99999');
+  } catch (err: any) {
+    failed++;
+    errors.push(err.message);
+  }
+
+  await db.close();
+  return { passed, failed, errors };
+}

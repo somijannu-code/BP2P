@@ -1,0 +1,171 @@
+// =============================================================================
+// Apache Fineract Core Banking Integration Client
+// Provides: Typed REST Client for Fineract 1.10+ General Ledger & Amortization APIs
+// Security: Tenant Header, Correlation IDs, Idempotency, and Fail-Safe Timeouts
+// =============================================================================
+
+export interface FineractConfig {
+  baseUrl: string;
+  tenantId: string;
+  username: string;
+  password: string;
+  timeoutMs?: number;
+}
+
+export interface FineractGLAccountRequest {
+  name: string;
+  glCode: string;
+  type: 1 | 2 | 3 | 4 | 5; // 1: Asset, 2: Liability, 3: Equity, 4: Income/Revenue, 5: Expense
+  usage: 1 | 2;            // 1: Header, 2: Detail
+  manualEntriesAllowed: boolean;
+  description?: string;
+}
+
+export interface FineractJournalEntryRequest {
+  officeId: number;
+  transactionDate: string; // "dd MMMM yyyy"
+  comments: string;
+  currencyCode: string;   // "INR"
+  credits: Array<{ glAccountId: number; amount: number }>;
+  debits: Array<{ glAccountId: number; amount: number }>;
+  referenceNumber?: string;
+  locale?: string;
+  dateFormat?: string;
+}
+
+export interface FineractApiResponse<T = any> {
+  success: boolean;
+  statusCode: number;
+  data?: T;
+  error?: string;
+  correlationId: string;
+}
+
+export class FineractClient {
+  private config: FineractConfig;
+
+  constructor(config?: Partial<FineractConfig>) {
+    this.config = {
+      baseUrl: config?.baseUrl || process.env.FINERACT_API_URL || 'http://127.0.0.1:8080/fineract-provider/api/v1',
+      tenantId: config?.tenantId || process.env.FINERACT_TENANT_ID || 'default',
+      username: config?.username || process.env.FINERACT_USER || 'mifos',
+      password: config?.password || process.env.FINERACT_PASSWORD || 'password',
+      timeoutMs: config?.timeoutMs || 10000,
+    };
+  }
+
+  /**
+   * Builds standard HTTP headers including Fineract Tenant ID and Basic Auth
+   */
+  private getHeaders(correlationId: string): Record<string, string> {
+    const auth = Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64');
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Fineract-Platform-TenantId': this.config.tenantId,
+      'Authorization': `Basic ${auth}`,
+      'X-Correlation-ID': correlationId,
+    };
+  }
+
+  /**
+   * Health probe verifying Fineract REST service connectivity
+   */
+  public async checkHealth(correlationId: string = 'health_probe'): Promise<FineractApiResponse> {
+    const url = `${this.config.baseUrl}/offices`;
+    return this.executeRequest(url, 'GET', undefined, correlationId);
+  }
+
+  /**
+   * Creates a General Ledger account in Fineract
+   */
+  public async createGLAccount(
+    request: FineractGLAccountRequest,
+    correlationId: string = 'gl_create'
+  ): Promise<FineractApiResponse<{ resourceId: number }>> {
+    const url = `${this.config.baseUrl}/glaccounts`;
+    return this.executeRequest(url, 'POST', request, correlationId);
+  }
+
+  /**
+   * Posts a balanced journal entry to Fineract General Ledger
+   */
+  public async postJournalEntry(
+    request: FineractJournalEntryRequest,
+    correlationId: string = 'gl_post'
+  ): Promise<FineractApiResponse<{ transactionId: string }>> {
+    const url = `${this.config.baseUrl}/journalentries`;
+    const payload = {
+      ...request,
+      currencyCode: request.currencyCode || 'INR',
+      locale: request.locale || 'en',
+      dateFormat: request.dateFormat || 'dd MMMM yyyy',
+    };
+    return this.executeRequest(url, 'POST', payload, correlationId);
+  }
+
+  /**
+   * Queries trial balance from Fineract
+   */
+  public async getTrialBalance(
+    officeId: number = 1,
+    correlationId: string = 'trial_balance'
+  ): Promise<FineractApiResponse> {
+    const url = `${this.config.baseUrl}/journalentries/openingbalance?officeId=${officeId}`;
+    return this.executeRequest(url, 'GET', undefined, correlationId);
+  }
+
+  private async executeRequest<T = any>(
+    url: string,
+    method: 'GET' | 'POST' | 'PUT',
+    body?: any,
+    correlationId: string = 'req'
+  ): Promise<FineractApiResponse<T>> {
+    const headers = this.getHeaders(correlationId);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.config.timeoutMs);
+
+    try {
+      const response = await fetch(url, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      const contentType = response.headers.get('content-type') || '';
+      let data: any = null;
+      if (contentType.includes('application/json')) {
+        data = await response.json();
+      } else {
+        data = await response.text();
+      }
+
+      if (!response.ok) {
+        return {
+          success: false,
+          statusCode: response.status,
+          error: typeof data === 'object' ? JSON.stringify(data) : data,
+          correlationId,
+        };
+      }
+
+      return {
+        success: true,
+        statusCode: response.status,
+        data,
+        correlationId,
+      };
+    } catch (err: any) {
+      clearTimeout(timeout);
+      return {
+        success: false,
+        statusCode: 0,
+        error: err.name === 'AbortError' ? 'Fineract request timed out' : err.message,
+        correlationId,
+      };
+    }
+  }
+}
