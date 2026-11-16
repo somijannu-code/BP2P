@@ -33,11 +33,11 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 8, `MigrationRunner applied exactly 8 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 9, `MigrationRunner applied exactly 9 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 8, 'schema_migrations contains 8 rows');
+    assert(migRecords.rows.length === 9, 'schema_migrations contains 9 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
@@ -46,6 +46,7 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(migRecords.rows[5].version === '006', 'Sixth migration is version 006');
     assert(migRecords.rows[6].version === '007', 'Seventh migration is version 007');
     assert(migRecords.rows[7].version === '008', 'Eighth migration is version 008');
+    assert(migRecords.rows[8].version === '009', 'Ninth migration is version 009');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);
@@ -92,6 +93,8 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(tableNames.has('loan_settlement_quotes'), "Table 'loan_settlement_quotes' exists");
     assert(tableNames.has('loan_closure_records'), "Table 'loan_closure_records' exists");
     assert(tableNames.has('servicing_reconciliation_batches'), "Table 'servicing_reconciliation_batches' exists");
+    assert(tableNames.has('rbi_registration_records'), "Table 'rbi_registration_records' exists");
+    assert(tableNames.has('rbi_registration_audit_log'), "Table 'rbi_registration_audit_log' exists");
   } catch (err: any) {
     failed++;
     errors.push(err.message);

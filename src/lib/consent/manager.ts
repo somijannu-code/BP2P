@@ -145,13 +145,16 @@ export class ConsentManagementService {
 
   /**
    * Withdraws an optional consent pursuant to DPDP Act 2023 Section 6(9) (In force as of 13 Nov 2026).
-   * Mandatory regulatory consents (e.g. KYC_PROCESSING) cannot be unilaterally withdrawn during active relationship.
+   * Invariants:
+   *   - Mandatory regulatory consents (e.g. KYC_PROCESSING) cannot be unilaterally withdrawn during active relationship.
+   *   - Repeated withdrawal requests are idempotent.
+   *   - Publishes transactional_outbox event for reliable downstream propagation.
    */
   public static async withdrawConsent(
     participantId: number,
     purposeCode: string,
     dbClient?: any
-  ): Promise<{ success: boolean; message: string }> {
+  ): Promise<{ success: boolean; message: string; idempotent: boolean; withdrawnAt: string }> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
 
     const purposeRes = await db.query(
@@ -170,17 +173,78 @@ export class ConsentManagementService {
       );
     }
 
+    // Check existing consent record state
+    const existing = await db.query(
+      `SELECT id, status, withdrawn_at FROM customer_consent_records
+       WHERE participant_id = $1 AND purpose_code = $2
+       ORDER BY created_at DESC LIMIT 1;`,
+      [participantId, purposeCode]
+    );
+
+    if (existing.rows.length > 0 && existing.rows[0].status === 'WITHDRAWN') {
+      return {
+        success: true,
+        message: `Consent for '${purposeCode}' was already withdrawn on ${existing.rows[0].withdrawn_at}. Request is idempotent.`,
+        idempotent: true,
+        withdrawnAt: existing.rows[0].withdrawn_at,
+      };
+    }
+
+    const withdrawnAt = new Date().toISOString();
+
     await db.query(
       `UPDATE customer_consent_records
-       SET status = 'WITHDRAWN', withdrawn_at = CURRENT_TIMESTAMP
-       WHERE participant_id = $1 AND purpose_code = $2 AND status = 'GRANTED';`,
-      [participantId, purposeCode]
+       SET status = 'WITHDRAWN', withdrawn_at = $1
+       WHERE participant_id = $2 AND purpose_code = $3 AND status = 'GRANTED';`,
+      [withdrawnAt, participantId, purposeCode]
+    );
+
+    // Propagate withdrawal event to transactional_outbox for downstream services
+    const eventId = crypto.randomUUID();
+    await db.query(
+      `INSERT INTO transactional_outbox
+       (event_id, aggregate_type, aggregate_id, event_type, payload, status)
+       VALUES ($1, 'CONSENT', $2, 'CONSENT_WITHDRAWN', $3, 'PENDING');`,
+      [
+        eventId,
+        String(participantId),
+        JSON.stringify({
+          participantId,
+          purposeCode,
+          withdrawnAt,
+          channel: 'CUSTOMER_PORTAL_DSAR',
+          propagationState: 'QUEUED',
+        }),
+      ]
     );
 
     return {
       success: true,
       message: `Consent for '${purposeCode}' successfully withdrawn under DPDP Act 2023 Section 6(9).`,
+      idempotent: false,
+      withdrawnAt,
     };
+  }
+
+  /**
+   * Asserts whether an active affirmative consent exists for a specific participant and purpose.
+   * Downstream services must query this before processing communications, third-party lookups, etc.
+   */
+  public static async isConsentActive(
+    participantId: number,
+    purposeCode: string,
+    dbClient?: any
+  ): Promise<boolean> {
+    const db = dbClient || (await PostgresConnectionManager.getClient());
+    const res = await db.query(
+      `SELECT status FROM customer_consent_records
+       WHERE participant_id = $1 AND purpose_code = $2
+       ORDER BY created_at DESC LIMIT 1;`,
+      [participantId, purposeCode]
+    );
+
+    if (res.rows.length === 0) return false;
+    return res.rows[0].status === 'GRANTED';
   }
 
   /**

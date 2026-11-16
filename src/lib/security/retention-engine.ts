@@ -34,6 +34,7 @@ export type RetentionStatus =
 export interface RetentionClockEvaluation {
   category: RetentionCategory;
   triggerType: 'TRANSACTION_DATE' | 'LATER_OF_TERMINATION_OR_CLOSURE' | 'GRIEVANCE_RESOLVED_DATE';
+  triggerEvent?: 'ACCOUNT_CLOSURE' | 'RELATIONSHIP_TERMINATION' | 'SIMULTANEOUS' | 'ONGOING_RELATIONSHIP' | 'ACCOUNT_REOPENED';
   triggerDate: string;
   retentionStartDate: string;
   retentionEndDate: string;
@@ -42,6 +43,7 @@ export interface RetentionClockEvaluation {
   legalHoldReason?: string;
   isEligibleForErasure: boolean;
   explanation: string;
+  statutoryCitation: string;
 }
 
 export class StatutoryRetentionEngine {
@@ -52,14 +54,24 @@ export class StatutoryRetentionEngine {
 
   /**
    * Computes statutory retention end date with calendar and leap-year correctness
+   * Clamps February 29th additions to February 28th when ending in a non-leap year.
    */
   public static calculateRetentionEndDate(startDate: Date, months: number = 60): Date {
     const end = new Date(startDate.getTime());
+    const originalDay = end.getUTCDate();
+    const originalMonth = end.getUTCMonth();
+
     end.setUTCFullYear(end.getUTCFullYear() + Math.floor(months / 12));
     const remMonths = months % 12;
     if (remMonths > 0) {
       end.setUTCMonth(end.getUTCMonth() + remMonths);
     }
+
+    // Leap-year rollover protection (Feb 29 -> Feb 28 on non-leap anniversary)
+    if (originalMonth === 1 && originalDay === 29 && end.getUTCMonth() === 2) {
+      end.setUTCDate(0); // Clamps back to last day of February
+    }
+
     return end;
   }
 
@@ -100,29 +112,54 @@ export class StatutoryRetentionEngine {
         : isEligible
         ? `Statutory 5-year transaction retention expired on ${retentionEnd.toISOString().slice(0, 10)}. Eligible for archival.`
         : `Statutory retention active until ${retentionEnd.toISOString().slice(0, 10)} (PMLA §12(1)(a)).`,
+      statutoryCitation: 'Prevention of Money Laundering Act, 2002 §12(1)(a) & PML Rules 2005 Rule 3',
     };
   }
 
   /**
    * Evaluates Clock 2: Customer Identity & Relationship Record Retention (PMLA Section 12(1)(c) & (e))
    * Trigger: The LATER of Business Relationship Cessation OR Account Closure
-   * Invariant: If customer still has active loans/investments, clock has not started running.
+   * Invariant: If customer still has active loans/investments, an open account, or reopened account,
+   * the 5-year retention clock has NOT started running.
    */
   public static evaluateCustomerRelationshipClock(params: {
     hasActiveLoansOrInvestments: boolean;
     relationshipTerminatedAt?: Date | null;
     accountClosedAt?: Date | null;
+    isAccountReopened?: boolean;
     asOfDate?: Date;
     isLegalHold?: boolean;
     legalHoldReason?: string;
   }): RetentionClockEvaluation {
     const asOfDate = params.asOfDate || new Date();
 
-    // Invariant: If customer has active contracts or open account, retention clock has not started
-    if (params.hasActiveLoansOrInvestments || (!params.relationshipTerminatedAt && !params.accountClosedAt)) {
+    // Invariant: Account Reopened resets any prior closure to active relationship
+    if (params.isAccountReopened) {
       return {
         category: 'CUSTOMER_IDENTIFICATION',
         triggerType: 'LATER_OF_TERMINATION_OR_CLOSURE',
+        triggerEvent: 'ACCOUNT_REOPENED',
+        triggerDate: 'ACTIVE_RELATIONSHIP',
+        retentionStartDate: asOfDate.toISOString(),
+        retentionEndDate: 'INDEFINITE_DURING_ACTIVE_RELATIONSHIP',
+        status: params.isLegalHold ? 'LEGAL_HOLD' : 'RETENTION_ACTIVE',
+        isLegalHold: Boolean(params.isLegalHold),
+        legalHoldReason: params.legalHoldReason,
+        isEligibleForErasure: false,
+        explanation: 'Account Reopened: Customer account has been reactivated. Retention clock reset to active indefinitely.',
+        statutoryCitation: 'PMLA 2002 §12(1)(c) & RBI KYC Directions 2025 §58',
+      };
+    }
+
+    // Invariant: Active contracts or ongoing relationship prevents clock commencement
+    if (
+      params.hasActiveLoansOrInvestments ||
+      (!params.relationshipTerminatedAt && !params.accountClosedAt)
+    ) {
+      return {
+        category: 'CUSTOMER_IDENTIFICATION',
+        triggerType: 'LATER_OF_TERMINATION_OR_CLOSURE',
+        triggerEvent: 'ONGOING_RELATIONSHIP',
         triggerDate: 'ACTIVE_RELATIONSHIP',
         retentionStartDate: asOfDate.toISOString(),
         retentionEndDate: 'INDEFINITE_DURING_ACTIVE_RELATIONSHIP',
@@ -133,14 +170,37 @@ export class StatutoryRetentionEngine {
         explanation:
           'Active Relationship Invariant: Customer holds active contracts or active account. ' +
           'Under PMLA Section 12(1)(c), the 5-year retention clock only commences upon relationship cessation or account closure.',
+        statutoryCitation: 'PMLA 2002 §12(1)(c) & RBI KYC Directions 2025 §58',
       };
     }
 
-    // Determine the LATER of the two cessation dates
-    const terminationTime = params.relationshipTerminatedAt ? params.relationshipTerminatedAt.getTime() : 0;
-    const closureTime = params.accountClosedAt ? params.accountClosedAt.getTime() : 0;
-    const latestCessationTime = Math.max(terminationTime, closureTime);
-    const triggerDate = new Date(latestCessationTime);
+    // Determine the precise determining event and date
+    let triggerEvent: RetentionClockEvaluation['triggerEvent'] = 'SIMULTANEOUS';
+    let triggerDate: Date;
+
+    const termTime = params.relationshipTerminatedAt ? params.relationshipTerminatedAt.getTime() : null;
+    const closeTime = params.accountClosedAt ? params.accountClosedAt.getTime() : null;
+
+    if (termTime !== null && closeTime !== null) {
+      if (termTime > closeTime) {
+        triggerEvent = 'RELATIONSHIP_TERMINATION';
+        triggerDate = params.relationshipTerminatedAt!;
+      } else if (closeTime > termTime) {
+        triggerEvent = 'ACCOUNT_CLOSURE';
+        triggerDate = params.accountClosedAt!;
+      } else {
+        triggerEvent = 'SIMULTANEOUS';
+        triggerDate = params.accountClosedAt!;
+      }
+    } else if (closeTime !== null) {
+      // Account closed, relationship termination date not separately recorded
+      triggerEvent = 'ACCOUNT_CLOSURE';
+      triggerDate = params.accountClosedAt!;
+    } else {
+      // Relationship terminated, account closure date not separately recorded
+      triggerEvent = 'RELATIONSHIP_TERMINATION';
+      triggerDate = params.relationshipTerminatedAt!;
+    }
 
     const retentionEnd = this.calculateRetentionEndDate(triggerDate, this.PMLA_RETENTION_MONTHS);
 
@@ -156,6 +216,7 @@ export class StatutoryRetentionEngine {
     return {
       category: 'CUSTOMER_IDENTIFICATION',
       triggerType: 'LATER_OF_TERMINATION_OR_CLOSURE',
+      triggerEvent,
       triggerDate: triggerDate.toISOString(),
       retentionStartDate: triggerDate.toISOString(),
       retentionEndDate: retentionEnd.toISOString(),
@@ -167,7 +228,42 @@ export class StatutoryRetentionEngine {
         ? `Legal Hold active: ${params.legalHoldReason}. Records cannot be purged.`
         : isEligible
         ? `Statutory 5-year relationship retention expired on ${retentionEnd.toISOString().slice(0, 10)}. Eligible for erasure/anonymization.`
-        : `Statutory retention active until ${retentionEnd.toISOString().slice(0, 10)} (5 years post-cessation under PMLA §12(1)(c) & RBI KYC §58).`,
+        : `Statutory retention active until ${retentionEnd.toISOString().slice(0, 10)} (5 years post-${triggerEvent.toLowerCase()} under PMLA §12(1)(c) & RBI KYC §58).`,
+      statutoryCitation: 'PMLA 2002 §12(1)(c) & (e) and RBI KYC Master Directions 2025 §58',
+    };
+  }
+
+  /**
+   * Asserts whether a customer DSAR erasure request can legally be fulfilled
+   * Fulfills: DPDP Act 2023 Section 17(1)(b) & (c) statutory override of Section 12 erasure rights
+   */
+  public static evaluateDsarDeletionRequest(params: {
+    clockEvaluation: RetentionClockEvaluation;
+    requestedAt?: Date;
+  }): {
+    isAllowed: boolean;
+    rejectionReason?: string;
+    statutoryBasis: string;
+  } {
+    if (params.clockEvaluation.isLegalHold) {
+      return {
+        isAllowed: false,
+        rejectionReason: `LEGAL_HOLD_ACTIVE: Deletion strictly prohibited due to active regulatory or judicial hold: ${params.clockEvaluation.legalHoldReason}`,
+        statutoryBasis: 'PMLA 2002 Section 12 & Judicial Authority',
+      };
+    }
+
+    if (params.clockEvaluation.status === 'RETENTION_ACTIVE') {
+      return {
+        isAllowed: false,
+        rejectionReason: `STATUTORY_RETENTION_ACTIVE: Data Principal erasure request subordinated to mandatory statutory record retention until ${params.clockEvaluation.retentionEndDate.slice(0, 10)}.`,
+        statutoryBasis: 'DPDP Act 2023 Section 17(1)(b) override & PMLA Section 12(1)',
+      };
+    }
+
+    return {
+      isAllowed: true,
+      statutoryBasis: 'DPDP Act 2023 Section 12 (Statutory retention period successfully lapsed)',
     };
   }
 

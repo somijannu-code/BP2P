@@ -4,6 +4,8 @@
 // Compliance: Phase 5 Sandbox-First Mandate & Anti-Bypass Security Architecture
 // =============================================================================
 
+import { RbiRegistrationGovernance } from './rbi-governance';
+
 export class FinancialSecurityException extends Error {
   public readonly code: string;
   public readonly attemptedOperation: string;
@@ -48,25 +50,32 @@ export class FinancialExecutionGate {
    * Evaluates whether the entity holds a valid, documented RBI Certificate of Registration (CoR)
    * and Board-approved regulatory permission to commence live commercial P2P lending.
    * Under Section 45-IA of the RBI Act, 1934, conducting live P2P business without a CoR is illegal.
+   * Anti-Bypass Rule: Environment variables alone CANNOT grant live operation.
+   * Requires verified multi-key database record with dual-control maker-checker approval.
    */
   public static isRbiRegistrationGranted(): boolean {
+    const env = this.getEnvironment();
+    if (env !== 'production') return false;
+
     const status = (process.env.RBI_REGISTRATION_STATUS || '').trim().toUpperCase();
     const corNumber = (process.env.RBI_COR_NUMBER || '').trim();
     const commencementApproval = (process.env.RBI_COMMENCEMENT_APPROVAL || '').trim().toUpperCase();
 
-    // Must have genuine granted status, non-empty CoR number, and documented commencement approval
-    return status === 'GRANTED' && corNumber.length >= 8 && commencementApproval === 'GRANTED';
+    const envMatches = status === 'GRANTED' && corNumber.length >= 8 && commencementApproval === 'GRANTED';
+    if (!envMatches) return false;
+
+    // Check authoritative governance state
+    return RbiRegistrationGovernance.isGrantedSync();
   }
 
   /**
    * Returns current RBI regulatory status for compliance tracking
    */
   public static getRbiRegistrationStatus(): 'GRANTED' | 'APPLICATION_PENDING' | 'PRE_REGISTRATION_SANDBOX' | 'UNKNOWN' {
+    if (this.isRbiRegistrationGranted()) return 'GRANTED';
     const status = (process.env.RBI_REGISTRATION_STATUS || '').trim().toUpperCase();
-    if (status === 'GRANTED') return 'GRANTED';
     if (status === 'APPLICATION_PENDING') return 'APPLICATION_PENDING';
-    if (status === 'PRE_REGISTRATION_SANDBOX' || !status) return 'PRE_REGISTRATION_SANDBOX';
-    return 'UNKNOWN';
+    return 'PRE_REGISTRATION_SANDBOX';
   }
 
   /**

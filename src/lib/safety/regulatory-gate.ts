@@ -5,6 +5,8 @@
 // Compliance: Phase 7 Sandbox-First Mandate & Regulatory Source Register
 // =============================================================================
 
+import { RbiRegistrationGovernance } from './rbi-governance';
+
 export class RegulatorySecurityException extends Error {
   public readonly code: string;
   public readonly attemptedOperation: string;
@@ -49,13 +51,21 @@ export class RegulatoryExecutionGate {
    * Evaluates whether the entity holds a valid, documented RBI Certificate of Registration (CoR)
    * and Board-approved regulatory permission to commence live commercial P2P lending.
    * Under Section 45-IA of the RBI Act, 1934, conducting live P2P business without a CoR is illegal.
+   * Anti-Bypass Rule: Environment variables alone CANNOT grant live operation.
+   * Requires verified multi-key database record with dual-control maker-checker approval.
    */
   public static isRbiRegistrationGranted(): boolean {
+    const env = this.getEnvironment();
+    if (env !== 'production') return false;
+
     const status = (process.env.RBI_REGISTRATION_STATUS || '').trim().toUpperCase();
     const corNumber = (process.env.RBI_COR_NUMBER || '').trim();
     const commencementApproval = (process.env.RBI_COMMENCEMENT_APPROVAL || '').trim().toUpperCase();
 
-    return status === 'GRANTED' && corNumber.length >= 8 && commencementApproval === 'GRANTED';
+    const envMatches = status === 'GRANTED' && corNumber.length >= 8 && commencementApproval === 'GRANTED';
+    if (!envMatches) return false;
+
+    return RbiRegistrationGovernance.isGrantedSync();
   }
 
   /**

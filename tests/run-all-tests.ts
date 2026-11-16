@@ -32,10 +32,11 @@ import { runPhase61RemediationTests } from './phase6-1-remediation.test';
 import { runPhase7Tests } from './phase7-onboarding-and-compliance.test';
 import { runPhase71RemediationTests } from './phase7.1-regulatory-remediation.test';
 import { runPhase72EvidenceAuditTests } from './phase7.2-evidence-verification.test';
+import { runPhase721VerificationTests } from './phase7.2.1-independent-verification.test';
 
 async function main() {
   console.log('=============================================================================');
-  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5, 6, 7 & 7.2)');
+  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5, 6, 7, 7.2 & 7.2.1)');
   console.log('=============================================================================');
 
   const startTime = Date.now();
@@ -71,6 +72,7 @@ async function main() {
     { name: 'Phase 7 Customer Onboarding, KYC/AML & Compliance', fn: runPhase7Tests },
     { name: 'Phase 7.1 Regulatory Accuracy & Compliance Remediation', fn: runPhase71RemediationTests },
     { name: 'Phase 7.2 Independent Evidence Verification & Audit', fn: runPhase72EvidenceAuditTests },
+    { name: 'Phase 7.2.1 Final Independent Verification & Security Evidence', fn: runPhase721VerificationTests },
   ];
 
   for (const suite of suites) {

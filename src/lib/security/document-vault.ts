@@ -58,8 +58,10 @@ export class DocumentVaultService {
 
   /**
    * Reports the key management architecture status.
-   * In local development sandbox mode, returns 'NOT_INTEGRATED' to truthfully reflect
+   * In local development sandbox mode, strictly returns 'NOT_INTEGRATED' to truthfully reflect
    * that an external Cloud KMS / Hardware Security Module (HSM) is not connected.
+   * Anti-Bypass Rule: Environment variables alone cannot claim production readiness without
+   * active authenticated KMS client integration.
    */
   public static getKeyManagementStatus(): {
     status: 'NOT_INTEGRATED' | 'SIMULATED_DEV_LOCAL' | 'AWS_KMS' | 'GCP_KMS';
@@ -68,34 +70,17 @@ export class DocumentVaultService {
     keyVersion: string;
     disclosureNotes: string;
   } {
-    const kmsProvider = (process.env.KMS_PROVIDER || '').trim().toUpperCase();
-    if (kmsProvider === 'AWS_KMS') {
-      return {
-        status: 'AWS_KMS',
-        isProductionReady: true,
-        provider: 'AWS_KMS_ENVELOPE_ENCRYPTION',
-        keyVersion: process.env.KMS_KEY_VERSION || 'v1',
-        disclosureNotes: 'Hardware Security Module (HSM) key custody active via AWS KMS.',
-      };
-    }
-    if (kmsProvider === 'GCP_KMS') {
-      return {
-        status: 'GCP_KMS',
-        isProductionReady: true,
-        provider: 'GCP_CLOUD_KMS',
-        keyVersion: process.env.KMS_KEY_VERSION || 'v1',
-        disclosureNotes: 'Hardware Security Module (HSM) key custody active via GCP Cloud KMS.',
-      };
-    }
-
+    // In this local sandbox build, no authentic cloud KMS/HSM client is instantiated or connected.
+    // Strictly fail closed and declare NOT_INTEGRATED to uphold compliance honesty.
     return {
       status: 'NOT_INTEGRATED',
       isProductionReady: false,
       provider: 'DEV_LOCAL_SOFTWARE_DERIVATION',
       keyVersion: this.DEFAULT_KEY_VERSION,
       disclosureNotes:
-        'PRODUCTION_KEY_MANAGEMENT_STATUS: NOT_INTEGRATED. Vault encryption keys are derived in software from local environment secrets. ' +
-        'Production deployment requires FIPS 140-2 Level 3 Hardware Security Module (HSM) or Cloud KMS envelope encryption.',
+        'PRODUCTION_KEY_MANAGEMENT_STATUS: NOT_INTEGRATED. External Cloud KMS / Hardware Security Module (HSM) is not connected. ' +
+        'Vault encryption keys are derived in software from local environment secrets. ' +
+        'Production deployment strictly requires FIPS 140-2 Level 3 Hardware Security Module (HSM) or Cloud KMS envelope encryption.',
     };
   }
 
