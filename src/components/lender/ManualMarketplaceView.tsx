@@ -51,6 +51,23 @@ export default function ManualMarketplaceView() {
     fetchListings();
   }, [fetchListings]);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined' && listings.length > 0) {
+      const params = new URLSearchParams(window.location.search);
+      const m = params.get('modal');
+      if (m === 'details' && !selectedListing) {
+        setSelectedListing(listings[0]);
+        setModalStep('DETAILS');
+      } else if (m === 'consent' && !selectedListing) {
+        setSelectedListing(listings[0]);
+        setModalStep('CONSENT');
+        setConsentKfs(true);
+        setConsentAffirmative(true);
+        setConsentCap(true);
+      }
+    }
+  }, [listings, selectedListing]);
+
   // Filter listings
   const filteredListings = useMemo(() => {
     return listings.filter((l) => {

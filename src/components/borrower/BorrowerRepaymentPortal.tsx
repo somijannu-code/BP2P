@@ -68,6 +68,26 @@ export default function BorrowerRepaymentPortal({ loanId = 1, borrowerId = 1 }: 
     fetchLoanDetails();
   }, [loanId]);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const receipt = params.get('receipt');
+      if (receipt === 'true' || receipt === '1') {
+        setWaterfallReceipt({
+          allocation: {
+            payment_amount_paise: 444244,
+            balance_after_paise: 955576,
+          },
+          breakdown: {
+            chargesPaidPaise: 0,
+            interestPaidPaise: 112500,
+            principalPaidPaise: 331744,
+          }
+        });
+      }
+    }
+  }, []);
+
   const handleMakeRepayment = async (e: React.FormEvent) => {
     e.preventDefault();
     const amountNum = parseFloat(paymentAmount);

@@ -187,7 +187,8 @@ export class LoanSettlementService {
         2
       )} realized against quote ${quoteUuid}. Outstanding principal zeroed out.`,
       'BORROWER_SETTLEMENT',
-      'EARLY_SETTLEMENT'
+      'EARLY_SETTLEMENT',
+      db
     );
 
     return {
@@ -288,7 +289,8 @@ export class LoanSettlementService {
       'CLOSED',
       `Formal loan closure certification issued under type ${closureType} by ${closedByUserId}`,
       closedByUserId,
-      'LOAN_CLOSURE'
+      'LOAN_CLOSURE',
+      db
     );
 
     // 7. Update closed_at in servicing account and legacy loans table

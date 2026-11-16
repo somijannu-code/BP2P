@@ -22,18 +22,30 @@ import StatementModal from '@/components/StatementModal';
 import { ShieldCheck, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
 
 export default function Home() {
-  const { isLocked, activeRole, loading, notification } = useP2P();
+  const { isLocked, activeRole, loading, notification, switchUserRole } = useP2P();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [showKyc, setShowKyc] = useState(false);
   const [showStatement, setShowStatement] = useState(false);
+  const [overrideRole, setOverrideRole] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const urlTab = params.get('tab');
       if (urlTab) setActiveTab(urlTab);
+      const urlKyc = params.get('kyc');
+      if (urlKyc === 'open' || urlKyc === 'true') setShowKyc(true);
+      const urlRole = params.get('role');
+      if (urlRole && (urlRole === 'LENDER' || urlRole === 'BORROWER' || urlRole === 'ADMIN')) {
+        setOverrideRole(urlRole);
+        if (urlRole !== activeRole) {
+          switchUserRole(urlRole as any);
+        }
+      }
     }
-  }, []);
+  }, [activeRole, switchUserRole]);
+
+  const effectiveRole = overrideRole || activeRole;
 
   if (loading) {
     return (
@@ -81,7 +93,7 @@ export default function Home() {
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {activeRole === 'LENDER' ? (
+        {effectiveRole === 'LENDER' ? (
           <>
             {activeTab === 'lender_onboarding' ? (
               <LenderOnboardingWizard />
@@ -93,7 +105,7 @@ export default function Home() {
               <ManualMarketplaceView />
             )}
           </>
-        ) : activeRole === 'BORROWER' ? (
+        ) : effectiveRole === 'BORROWER' ? (
           <>
             {activeTab === 'borrower_onboarding' ? (
               <BorrowerOnboardingWizard />

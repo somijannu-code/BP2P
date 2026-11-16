@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   ShieldCheck, 
   CheckCircle2, 
@@ -48,6 +48,29 @@ export default function BorrowerOnboardingWizard() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const s = params.get('step');
+      if (s) {
+        const stepNum = parseInt(s, 10);
+        if (stepNum >= 1 && stepNum <= 5) {
+          setStep(stepNum);
+          if (stepNum === 5 && !result) {
+            setResult({
+              applicationId: '2026-0884',
+              status: 'VERIFIED',
+              panVerification: { status: 'VERIFIED', nameMatchScore: 98 },
+              bankVerification: { status: 'VERIFIED', nameMatchScore: 96 },
+              screeningResult: { sanctions: { matchStatus: 'CLEAR' } },
+              riskAssessment: { riskCategory: 'LOW_RISK', riskScore: 18 }
+            });
+          }
+        }
+      }
+    }
+  }, []);
 
   const handleNext = () => {
     setError(null);

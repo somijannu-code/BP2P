@@ -56,6 +56,13 @@ export default function ComplianceAmlWorkspace() {
 
   useEffect(() => {
     fetchData();
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const sub = params.get('subtab');
+      if (sub && ['queue', 'aml', 'grievances', 'regulatory'].includes(sub)) {
+        setActiveSubTab(sub as any);
+      }
+    }
   }, []);
 
   const handleMakerRecommend = async (caseId: string, recommendation: string) => {
