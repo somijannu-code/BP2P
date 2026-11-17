@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { useP2P } from '@/context/P2PContext';
 import { BorrowerLoan } from '@/types';
 import { Filter, Search, ShieldCheck, CheckCircle2, ChevronRight, Check } from 'lucide-react';
-import confetti from 'canvas-confetti';
 
 export default function MarketplaceView() {
   const { marketplaceLoans, fundLoan, wallet } = useP2P();
@@ -30,7 +29,6 @@ export default function MarketplaceView() {
       setFunding(true);
       const ok = await fundLoan(selectedLoan.id, amt);
       if (ok) {
-        confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } });
         setSelectedLoan(null);
       }
       setFunding(false);
@@ -57,7 +55,7 @@ export default function MarketplaceView() {
               placeholder="Search borrower or purpose..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-navy-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
 
@@ -68,7 +66,7 @@ export default function MarketplaceView() {
                 onClick={() => setSelectedGrade(g)}
                 className={`px-2.5 py-1 rounded-lg transition-all ${
                   selectedGrade === g
-                    ? 'bg-white dark:bg-navy-900 text-brand-600 dark:text-brand-400 shadow-sm'
+                    ? 'bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-sm'
                     : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
@@ -84,7 +82,7 @@ export default function MarketplaceView() {
         {filteredLoans.map((loan) => (
           <div
             key={loan.id}
-            className="p-5 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-brand-500/50 hover:shadow-md transition-all flex flex-col justify-between"
+            className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-brand-500/50 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div>
               {/* Header: Name & Grade */}
@@ -167,7 +165,7 @@ export default function MarketplaceView() {
       {/* Funding Modal */}
       {selectedLoan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-white dark:bg-navy-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
             <h3 className="text-lg font-black text-slate-900 dark:text-white mb-1">
               Co-Fund {selectedLoan.borrowerName}
             </h3>
@@ -203,7 +201,7 @@ export default function MarketplaceView() {
                   max={selectedLoan.loanAmount - selectedLoan.fundedAmount}
                   value={fundAmount}
                   onChange={(e) => setFundAmount(e.target.value)}
-                  className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  className="w-full px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
                   required
                 />
               </div>

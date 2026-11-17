@@ -2,27 +2,29 @@
 
 import React, { useState, useEffect } from 'react';
 import { useP2P } from '@/context/P2PContext';
-import Navbar from '@/components/Navbar';
+import { AppShell } from '@/components/layout/AppShell';
 import LockScreen from '@/components/LockScreen';
-import LenderDashboard from '@/components/lender/LenderDashboard';
-import MarketplaceView from '@/components/lender/MarketplaceView';
-import ManualMarketplaceView from '@/components/lender/ManualMarketplaceView';
-import BorrowerDashboard from '@/components/borrower/BorrowerDashboard';
-import LoanApplicationWizard from '@/components/borrower/LoanApplicationWizard';
-import OperationsConsole from '@/components/admin/OperationsConsole';
-import IntegrationAdminConsole from '@/components/admin/IntegrationAdminConsole';
-import OperationsServicingConsole from '@/components/admin/OperationsServicingConsole';
-import InstitutionalOperationsLanding from '@/components/admin/InstitutionalOperationsLanding';
-import BorrowerRepaymentPortal from '@/components/borrower/BorrowerRepaymentPortal';
-import LenderServicingDashboard from '@/components/lender/LenderServicingDashboard';
-import BorrowerOnboardingWizard from '@/components/onboarding/BorrowerOnboardingWizard';
-import LenderOnboardingWizard from '@/components/onboarding/LenderOnboardingWizard';
 import KycModal from '@/components/KycModal';
 import StatementModal from '@/components/StatementModal';
-import { ShieldCheck, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { PublicLandingView } from '@/components/public/PublicLandingView';
+import LenderDashboard from '@/components/lender/LenderDashboard';
+import ManualMarketplaceView from '@/components/lender/ManualMarketplaceView';
+import LenderServicingDashboard from '@/components/lender/LenderServicingDashboard';
+import LenderOnboardingWizard from '@/components/onboarding/LenderOnboardingWizard';
+import BorrowerDashboard from '@/components/borrower/BorrowerDashboard';
+import LoanApplicationWizard from '@/components/borrower/LoanApplicationWizard';
+import BorrowerRepaymentPortal from '@/components/borrower/BorrowerRepaymentPortal';
+import BorrowerOnboardingWizard from '@/components/onboarding/BorrowerOnboardingWizard';
+import InstitutionalOperationsLanding from '@/components/admin/InstitutionalOperationsLanding';
+import OperationsConsole from '@/components/admin/OperationsConsole';
+import OperationsServicingConsole from '@/components/admin/OperationsServicingConsole';
+import ComplianceAmlWorkspace from '@/components/admin/ComplianceAmlWorkspace';
+import IntegrationAdminConsole from '@/components/admin/IntegrationAdminConsole';
+import { CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
 export default function Home() {
   const { isLocked, activeRole, loading, notification, switchUserRole } = useP2P();
+
   const [activeTab, setActiveTab] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const t = new URLSearchParams(window.location.search).get('tab');
@@ -30,12 +32,14 @@ export default function Home() {
     }
     return 'dashboard';
   });
+
   const [showKyc, setShowKyc] = useState(false);
   const [showStatement, setShowStatement] = useState(false);
+
   const [overrideRole, setOverrideRole] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
       const r = new URLSearchParams(window.location.search).get('role');
-      if (r === 'LENDER' || r === 'BORROWER' || r === 'ADMIN') return r;
+      if (r === 'LENDER' || r === 'BORROWER' || r === 'ADMIN' || r === 'PUBLIC') return r;
     }
     return null;
   });
@@ -48,9 +52,9 @@ export default function Home() {
       const urlKyc = params.get('kyc');
       if (urlKyc === 'open' || urlKyc === 'true') setShowKyc(true);
       const urlRole = params.get('role');
-      if (urlRole && (urlRole === 'LENDER' || urlRole === 'BORROWER' || urlRole === 'ADMIN')) {
+      if (urlRole && (urlRole === 'LENDER' || urlRole === 'BORROWER' || urlRole === 'ADMIN' || urlRole === 'PUBLIC')) {
         setOverrideRole(urlRole);
-        if (urlRole !== activeRole) {
+        if (urlRole !== activeRole && urlRole !== 'PUBLIC') {
           switchUserRole(urlRole as any);
         }
       }
@@ -59,30 +63,53 @@ export default function Home() {
 
   const effectiveRole = overrideRole || activeRole;
 
+  const handleSelectRole = (role: 'LENDER' | 'BORROWER' | 'ADMIN' | 'PUBLIC') => {
+    setOverrideRole(role);
+    if (role === 'PUBLIC') {
+      setActiveTab('public_overview');
+    } else if (role === 'BORROWER') {
+      switchUserRole('BORROWER');
+      setActiveTab('borrower_overview');
+    } else if (role === 'LENDER') {
+      switchUserRole('LENDER');
+      setActiveTab('dashboard');
+    } else if (role === 'ADMIN') {
+      switchUserRole('ADMIN');
+      setActiveTab('operations');
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-brand-500 animate-spin flex items-center justify-center font-black text-xl">
-            L
+          <div className="w-10 h-10 rounded-lg bg-slate-800 text-brand-400 flex items-center justify-center font-bold text-base border border-slate-700 animate-pulse">
+            LDC
           </div>
-          <p className="text-sm font-bold text-slate-400">Connecting to Core Ledger...</p>
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
+            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            <span>Connecting to Core Ledger (Apache Fineract)...</span>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col justify-between">
+    <>
       {/* Toast Notification */}
       {notification && (
-        <div className="fixed top-20 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-2xl shadow-2xl border text-xs font-bold transition-all bg-white dark:bg-navy-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-lg shadow-xl border text-xs font-semibold transition-all bg-white dark:bg-[#111827] border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100"
+        >
           {notification.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
           ) : (
-            <AlertTriangle className="w-4 h-4 text-rose-500" />
+            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
           )}
-          {notification.message}
+          <span>{notification.message}</span>
         </div>
       )}
 
@@ -95,26 +122,31 @@ export default function Home() {
       {/* Statement Modal */}
       {showStatement && <StatementModal onClose={() => setShowStatement(false)} />}
 
-      {/* Top Navbar */}
-      <Navbar
+      {/* Master Application Shell */}
+      <AppShell
+        effectiveRole={effectiveRole}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         openKyc={() => setShowKyc(true)}
         openStatement={() => setShowStatement(true)}
-      />
-
-      {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {effectiveRole === 'LENDER' ? (
+        onSelectRole={handleSelectRole}
+      >
+        {effectiveRole === 'PUBLIC' ? (
+          <PublicLandingView
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            onSelectRole={handleSelectRole}
+          />
+        ) : effectiveRole === 'LENDER' ? (
           <>
             {activeTab === 'lender_onboarding' ? (
               <LenderOnboardingWizard />
             ) : activeTab === 'servicing' ? (
               <LenderServicingDashboard />
-            ) : activeTab === 'dashboard' || activeTab === 'wallet' ? (
-              <LenderDashboard onNavigateTab={setActiveTab} />
-            ) : (
+            ) : activeTab === 'marketplace' ? (
               <ManualMarketplaceView />
+            ) : (
+              <LenderDashboard onNavigateTab={setActiveTab} />
             )}
           </>
         ) : effectiveRole === 'BORROWER' ? (
@@ -130,43 +162,25 @@ export default function Home() {
             )}
           </>
         ) : (
-          activeTab === 'origination' ? (
-            <OperationsConsole />
-          ) : activeTab === 'integrations' ? (
-            <IntegrationAdminConsole />
-          ) : (
-            <InstitutionalOperationsLanding />
-          )
+          /* Operations & Compliance (ADMIN) */
+          <>
+            {activeTab === 'origination' ? (
+              <OperationsConsole />
+            ) : activeTab === 'integrations' ? (
+              <IntegrationAdminConsole />
+            ) : activeTab === 'compliance' ? (
+              <ComplianceAmlWorkspace />
+            ) : activeTab === 'servicing_ops' ||
+              activeTab === 'collections' ||
+              activeTab === 'settlement_noc' ||
+              activeTab === 'reconciliation' ? (
+              <OperationsServicingConsole />
+            ) : (
+              <InstitutionalOperationsLanding />
+            )}
+          </>
         )}
-      </main>
-
-      {/* Regulatory & Institutional Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-navy-900 py-8 text-xs text-slate-500 dark:text-slate-400">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-brand-500/20 text-brand-500 flex items-center justify-center font-black">
-              L
-            </div>
-            <div>
-              <p className="font-bold text-slate-800 dark:text-slate-200">
-                LenDenClub P2P Lending Platform • Development Architecture Testbed
-              </p>
-              <p className="text-[11px]">
-                Development Architecture Testbed • Model A Manual P2P Prototype • Sandbox Simulation (Dual Escrow Adapter)
-              </p>
-            </div>
-          </div>
-
-          <div className="text-right text-[11px] space-y-0.5">
-            <div>
-              Core Banking Engine: <strong className="text-slate-700 dark:text-slate-300">Apache Fineract 1.10 GL</strong>
-            </div>
-            <div>
-              Live Execution Gate: <strong className="text-amber-500 font-bold">FAIL-CLOSED (Sandbox Simulator Mode)</strong>
-            </div>
-          </div>
-        </div>
-      </footer>
-    </div>
+      </AppShell>
+    </>
   );
 }

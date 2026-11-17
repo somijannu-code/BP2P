@@ -282,7 +282,7 @@ export default function InstitutionalOperationsLanding() {
   return (
     <div className="space-y-6">
       {/* Top Operations Header */}
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-brand-500/20 text-brand-400 border border-brand-500/30">
@@ -322,7 +322,7 @@ export default function InstitutionalOperationsLanding() {
       <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-slate-800">
         <button
           onClick={() => setActiveSection('overview')}
-          className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
+          className={`px-4 py-2.5 rounded-lg text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
             activeSection === 'overview'
               ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/30'
               : 'bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800/80'
@@ -334,7 +334,7 @@ export default function InstitutionalOperationsLanding() {
 
         <button
           onClick={() => setActiveSection('servicing')}
-          className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
+          className={`px-4 py-2.5 rounded-lg text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
             activeSection === 'servicing'
               ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/30'
               : 'bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800/80'
@@ -346,7 +346,7 @@ export default function InstitutionalOperationsLanding() {
 
         <button
           onClick={() => setActiveSection('collections')}
-          className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
+          className={`px-4 py-2.5 rounded-lg text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
             activeSection === 'collections'
               ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/30'
               : 'bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800/80'
@@ -358,7 +358,7 @@ export default function InstitutionalOperationsLanding() {
 
         <button
           onClick={() => setActiveSection('financial_ops')}
-          className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
+          className={`px-4 py-2.5 rounded-lg text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
             activeSection === 'financial_ops'
               ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/30'
               : 'bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800/80'
@@ -370,7 +370,7 @@ export default function InstitutionalOperationsLanding() {
 
         <button
           onClick={() => setActiveSection('settlement_noc')}
-          className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
+          className={`px-4 py-2.5 rounded-lg text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
             activeSection === 'settlement_noc'
               ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/30'
               : 'bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800/80'
@@ -382,7 +382,7 @@ export default function InstitutionalOperationsLanding() {
 
         <button
           onClick={() => setActiveSection('compliance')}
-          className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
+          className={`px-4 py-2.5 rounded-lg text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap ${
             activeSection === 'compliance'
               ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/30'
               : 'bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800/80'
@@ -395,7 +395,7 @@ export default function InstitutionalOperationsLanding() {
 
       {/* Global Error Banner */}
       {error && (
-        <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center justify-between">
+        <div className="p-4 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4" />
             <span>{error}</span>
@@ -413,19 +413,19 @@ export default function InstitutionalOperationsLanding() {
         <div className="space-y-6">
           {/* Key Database-Backed Operational Metrics */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1">
+            <div className="p-4 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
               <span className="text-[11px] font-bold text-slate-400 block uppercase">Active Servicing</span>
               <div className="text-xl font-black text-white">{stats?.activeServicingLoans || 0}</div>
               <span className="text-[10px] text-emerald-400 font-semibold">Performing Contracts</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1">
+            <div className="p-4 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
               <span className="text-[11px] font-bold text-slate-400 block uppercase">Due Today</span>
               <div className="text-xl font-black text-white">{stats?.installmentsDueToday || 0}</div>
               <span className="text-[10px] text-slate-500 font-semibold">Calendar Dues</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1">
+            <div className="p-4 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
               <span className="text-[11px] font-bold text-slate-400 block uppercase">Overdue Dues</span>
               <div className="text-xl font-black text-rose-400">{stats?.overdueInstallments || 0}</div>
               <span className="text-[10px] text-rose-400/80 font-semibold">
@@ -433,19 +433,19 @@ export default function InstitutionalOperationsLanding() {
               </span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1">
+            <div className="p-4 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
               <span className="text-[11px] font-bold text-slate-400 block uppercase">Collections Cases</span>
               <div className="text-xl font-black text-amber-400">{stats?.openCollectionCases || 0}</div>
               <span className="text-[10px] text-amber-400/80 font-semibold">{stats?.activePromisesToPay || 0} PTPs Active</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1">
+            <div className="p-4 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
               <span className="text-[11px] font-bold text-slate-400 block uppercase">Recon Exceptions</span>
               <div className="text-xl font-black text-violet-400">{stats?.reconciliationExceptions || 0}</div>
               <span className="text-[10px] text-slate-400 font-semibold">5-Way Audit Queue</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1">
+            <div className="p-4 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
               <span className="text-[11px] font-bold text-slate-400 block uppercase">Fineract Lag</span>
               <div className="text-xl font-black text-slate-300">{stats?.fineractOutboxLag || 0}</div>
               <span className="text-[10px] text-slate-500 font-semibold">Outbox Queue</span>
@@ -453,7 +453,7 @@ export default function InstitutionalOperationsLanding() {
           </div>
 
           {/* Operational Delinquency Bucket Distribution */}
-          <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4 shadow-xl">
+          <div className="p-6 rounded-xl bg-slate-900 border border-slate-800 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-black text-white">Portfolio Delinquency & Operational Asset Aging</h3>
@@ -476,7 +476,7 @@ export default function InstitutionalOperationsLanding() {
               ].map((b) => {
                 const found = stats?.delinquencyBuckets.find((item) => item.bucket === b.bucket);
                 return (
-                  <div key={b.bucket} className={`p-4 rounded-2xl border ${b.color} space-y-2`}>
+                  <div key={b.bucket} className={`p-4 rounded-lg border ${b.color} space-y-2`}>
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-black uppercase">{b.bucket}</span>
                       <span className="text-xs font-black">{found?.count || 0}</span>
@@ -501,7 +501,7 @@ export default function InstitutionalOperationsLanding() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div
               onClick={() => setActiveSection('servicing')}
-              className="p-5 rounded-3xl bg-slate-900 border border-slate-800 hover:border-brand-500/50 cursor-pointer transition-all space-y-2 group"
+              className="p-5 rounded-xl bg-slate-900 border border-slate-800 hover:border-brand-500/50 cursor-pointer transition-all space-y-2 group"
             >
               <div className="w-8 h-8 rounded-xl bg-brand-500/20 text-brand-400 flex items-center justify-center font-bold">
                 <Layers className="w-4 h-4" />
@@ -516,7 +516,7 @@ export default function InstitutionalOperationsLanding() {
 
             <div
               onClick={() => setActiveSection('collections')}
-              className="p-5 rounded-3xl bg-slate-900 border border-slate-800 hover:border-amber-500/50 cursor-pointer transition-all space-y-2 group"
+              className="p-5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-500/50 cursor-pointer transition-all space-y-2 group"
             >
               <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">
                 <PhoneCall className="w-4 h-4" />
@@ -531,7 +531,7 @@ export default function InstitutionalOperationsLanding() {
 
             <div
               onClick={() => setActiveSection('financial_ops')}
-              className="p-5 rounded-3xl bg-slate-900 border border-slate-800 hover:border-violet-500/50 cursor-pointer transition-all space-y-2 group"
+              className="p-5 rounded-xl bg-slate-900 border border-slate-800 hover:border-violet-500/50 cursor-pointer transition-all space-y-2 group"
             >
               <div className="w-8 h-8 rounded-xl bg-violet-500/20 text-violet-400 flex items-center justify-center font-bold">
                 <Landmark className="w-4 h-4" />
@@ -553,7 +553,7 @@ export default function InstitutionalOperationsLanding() {
       {activeSection === 'servicing' && (
         <div className="space-y-6">
           {/* Servicing Controls Bar */}
-          <div className="bg-slate-900 p-4 rounded-3xl border border-slate-800 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="flex items-center gap-3 flex-1">
               <div className="relative flex-1 max-w-sm">
                 <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -586,7 +586,7 @@ export default function InstitutionalOperationsLanding() {
           </div>
 
           {/* Servicing Loans Table */}
-          <div className="bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-xl">
+          <div className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
@@ -673,7 +673,7 @@ export default function InstitutionalOperationsLanding() {
 
           {/* Detailed Selected Loan Inspector */}
           {loanDetails && (
-            <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl space-y-6">
+            <div className="p-6 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl space-y-6">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-4">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
@@ -769,7 +769,7 @@ export default function InstitutionalOperationsLanding() {
       {/* ------------------------------------------------------------------- */}
       {activeSection === 'collections' && (
         <div className="space-y-6">
-          <div className="p-4 rounded-3xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs flex items-center justify-between">
+          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs flex items-center justify-between">
             <div className="flex items-center gap-2">
               <PhoneCall className="w-4 h-4" />
               <span>
@@ -779,7 +779,7 @@ export default function InstitutionalOperationsLanding() {
             </div>
           </div>
 
-          <div className="bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-xl">
+          <div className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden shadow-xl">
             <div className="p-5 border-b border-slate-800 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-black text-white">Delinquent Collections Case Queue</h3>
@@ -861,7 +861,7 @@ export default function InstitutionalOperationsLanding() {
       {/* ------------------------------------------------------------------- */}
       {activeSection === 'financial_ops' && (
         <div className="space-y-6">
-          <div className="bg-slate-900 p-6 rounded-3xl border border-slate-800 shadow-xl space-y-4">
+          <div className="bg-slate-900 p-6 rounded-xl border border-slate-800 shadow-xl space-y-4">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div>
                 <h3 className="text-lg font-black text-white">5-Way Financial Reconciliation Engine</h3>
@@ -882,14 +882,14 @@ export default function InstitutionalOperationsLanding() {
             </div>
 
             {reconResultMsg && (
-              <div className="p-4 rounded-2xl bg-violet-500/10 border border-violet-500/30 text-violet-300 text-xs font-mono">
+              <div className="p-4 rounded-lg bg-violet-500/10 border border-violet-500/30 text-violet-300 text-xs font-mono">
                 {reconResultMsg}
               </div>
             )}
           </div>
 
           {/* Reconciliation Audit Batches */}
-          <div className="bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-xl">
+          <div className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden shadow-xl">
             <div className="p-5 border-b border-slate-800">
               <h4 className="text-sm font-black text-white">Audit History & Historical Reconciliation Batches</h4>
             </div>
@@ -966,7 +966,7 @@ export default function InstitutionalOperationsLanding() {
           <ComplianceAmlWorkspace />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Statutory Limits Monitor */}
-            <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+            <div className="p-6 rounded-xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
               <div className="flex items-center gap-3">
                 <ShieldCheck className="w-6 h-6 text-emerald-400" />
                 <div>
@@ -976,7 +976,7 @@ export default function InstitutionalOperationsLanding() {
               </div>
 
               <div className="space-y-3 text-xs">
-                <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+                <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
                   <div className="flex items-center justify-between font-bold">
                     <span className="text-slate-300">Borrower Exposure Cap (§6(1)(ii))</span>
                     <span className="text-emerald-400 font-mono">₹10,00,000</span>
@@ -986,7 +986,7 @@ export default function InstitutionalOperationsLanding() {
                   </p>
                 </div>
 
-                <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+                <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
                   <div className="flex items-center justify-between font-bold">
                     <span className="text-slate-300">Single Lender Slice Limit (§6(2))</span>
                     <span className="text-emerald-400 font-mono">₹50,000</span>
@@ -996,7 +996,7 @@ export default function InstitutionalOperationsLanding() {
                   </p>
                 </div>
 
-                <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+                <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
                   <div className="flex items-center justify-between font-bold">
                     <span className="text-slate-300">Aggregate Lender Cap (§6(1)(i))</span>
                     <span className="text-emerald-400 font-mono">₹50,00,000</span>
@@ -1009,7 +1009,7 @@ export default function InstitutionalOperationsLanding() {
             </div>
 
             {/* Live Financial Execution Gates */}
-            <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+            <div className="p-6 rounded-xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
               <div className="flex items-center gap-3">
                 <Lock className="w-6 h-6 text-amber-400" />
                 <div>
@@ -1048,7 +1048,7 @@ export default function InstitutionalOperationsLanding() {
       {/* Repayment Allocation Modal */}
       {showAllocateModal && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <h3 className="text-base font-black text-white">Simulate Waterfall Repayment Allocation</h3>
             <p className="text-xs text-slate-400">
               Allocates payment across 4 deterministic legs: Charges $\to$ Interest $\to$ Principal $\to$ Remainder.

@@ -201,7 +201,7 @@ export default function OperationsServicingConsole() {
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Toast Notification */}
       {notification && (
-        <div className={`p-4 rounded-2xl flex items-center gap-3 text-sm font-semibold shadow-lg transition-all ${
+        <div className={`p-4 rounded-lg flex items-center gap-3 text-sm font-semibold shadow-lg transition-all ${
           notification.type === 'success' 
             ? 'bg-emerald-500 text-white' 
             : 'bg-rose-500 text-white'
@@ -212,7 +212,7 @@ export default function OperationsServicingConsole() {
       )}
 
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
           <div className="flex items-center gap-3 mb-1">
             <h1 className="text-2xl font-black text-slate-900 dark:text-white">Loan Servicing & Operations Console</h1>
@@ -246,7 +246,7 @@ export default function OperationsServicingConsole() {
 
       {/* Primary KPI Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="p-5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
           <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Active Servicing Book</span>
           <div className="text-2xl font-black text-slate-900 dark:text-white">
             ₹{(Number(totalOutstandingPaise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -254,7 +254,7 @@ export default function OperationsServicingConsole() {
           <span className="text-[11px] text-slate-400 mt-1 block">{loans.length} Total Servicing Accounts</span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="p-5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
           <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Principal Recovered</span>
           <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
             ₹{(Number(totalRecoveredPaise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -262,7 +262,7 @@ export default function OperationsServicingConsole() {
           <span className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-1 block">Credited to Escrow Collection</span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="p-5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
           <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Overdue at Risk</span>
           <div className="text-2xl font-black text-rose-600 dark:text-rose-400">
             ₹{(Number(overdueVolumePaise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -270,7 +270,7 @@ export default function OperationsServicingConsole() {
           <span className="text-[11px] text-rose-600/80 dark:text-rose-400/80 mt-1 block">{delinquentLoans.length} Loans Overdue (DPD &gt; 0)</span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="p-5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
           <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Reconciliation Status</span>
           <div className="flex items-center gap-2 mt-1">
             <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
@@ -307,7 +307,7 @@ export default function OperationsServicingConsole() {
 
       {/* Tab 1: Servicing Accounts Queue */}
       {activeTab === 'overview' && (
-        <div className="bg-white dark:bg-navy-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
           <div className="p-6 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
             <div>
               <h2 className="text-base font-black text-slate-900 dark:text-white">Active Loan Servicing Accounts</h2>
@@ -318,7 +318,7 @@ export default function OperationsServicingConsole() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-navy-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold uppercase text-[10px]">
+                <tr className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold uppercase text-[10px]">
                   <th className="py-3 px-4">Account Number</th>
                   <th className="py-3 px-4">Borrower Name</th>
                   <th className="py-3 px-4">Principal Bal</th>
@@ -393,7 +393,7 @@ export default function OperationsServicingConsole() {
       {/* Tab 2: Waterfall Repayment Allocator */}
       {activeTab === 'waterfall' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="md:col-span-1 p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+          <div className="md:col-span-1 p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
             <h3 className="text-base font-black text-slate-900 dark:text-white">Waterfall Repayment Trigger</h3>
             <p className="text-xs text-slate-500">
               Selected: <span className="font-mono font-bold text-brand-600">{selectedLoan?.account_number || 'None'}</span>
@@ -448,11 +448,11 @@ export default function OperationsServicingConsole() {
             )}
           </div>
 
-          <div className="md:col-span-2 p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="md:col-span-2 p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
             <h3 className="text-base font-black text-slate-900 dark:text-white mb-2">Live Allocation Execution Result</h3>
             {allocationReceipt ? (
               <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between">
+                <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between">
                   <span className="font-bold">Allocation UUID: {allocationReceipt.allocation?.allocation_uuid}</span>
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-200 dark:bg-emerald-900 font-bold">POSTED TO LEDGER</span>
                 </div>
@@ -523,7 +523,7 @@ export default function OperationsServicingConsole() {
 
       {/* Tab 3: Fair Collections & PTP */}
       {activeTab === 'collections' && (
-        <div className="bg-white dark:bg-navy-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
           <div className="p-6 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
             <div>
               <h2 className="text-base font-black text-slate-900 dark:text-white">Fair Collections & Promise-to-Pay (PTP)</h2>
@@ -536,7 +536,7 @@ export default function OperationsServicingConsole() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-navy-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold uppercase text-[10px]">
+                <tr className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold uppercase text-[10px]">
                   <th className="py-3 px-4">Case UUID</th>
                   <th className="py-3 px-4">Loan ID</th>
                   <th className="py-3 px-4">DPD</th>
@@ -595,7 +595,7 @@ export default function OperationsServicingConsole() {
       {/* Tab 4: Settlement & Closure */}
       {activeTab === 'settlement' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+          <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
             <h3 className="text-base font-black text-slate-900 dark:text-white">Early Payoff & Settlement Calculator</h3>
             <p className="text-xs text-slate-500">
               Selected: <span className="font-mono font-bold text-brand-600">{selectedLoan?.account_number || 'None'}</span>
@@ -624,7 +624,7 @@ export default function OperationsServicingConsole() {
             </button>
 
             {settlementQuote && (
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-2 mt-4">
+              <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/60 text-xs space-y-2 mt-4">
                 <div className="flex justify-between">
                   <span>Principal Balance:</span>
                   <span className="font-bold">₹{(Number(settlementQuote.principal_balance_paise) / 100).toFixed(2)}</span>
@@ -651,13 +651,13 @@ export default function OperationsServicingConsole() {
             )}
           </div>
 
-          <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+          <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
             <h3 className="text-base font-black text-slate-900 dark:text-white">Loan Closure & NOC Certification</h3>
             <p className="text-xs text-slate-500">
               Certifies zero balance and issues cryptographic SHA-256 digital No-Objection Certificate.
             </p>
 
-            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200">
+            <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200">
               <strong>Closure Invariant:</strong> Loans can only be closed if outstanding principal is exactly ₹0.00.
             </div>
 
@@ -681,7 +681,7 @@ export default function OperationsServicingConsole() {
 
       {/* Tab 5: 5-Way Reconciliation */}
       {activeTab === 'reconciliation' && (
-        <div className="bg-white dark:bg-navy-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
           <div className="p-6 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
             <div>
               <h2 className="text-base font-black text-slate-900 dark:text-white">Multi-Way Financial Reconciliation History</h2>
@@ -694,7 +694,7 @@ export default function OperationsServicingConsole() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-navy-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold uppercase text-[10px]">
+                <tr className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold uppercase text-[10px]">
                   <th className="py-3 px-4">Batch UUID</th>
                   <th className="py-3 px-4">Reconciliation Date</th>
                   <th className="py-3 px-4">Collections Verified</th>
@@ -759,7 +759,7 @@ export default function OperationsServicingConsole() {
       {/* Tab 6: Regulatory Thresholds */}
       {activeTab === 'regulatory' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
             <span className="text-[11px] font-bold text-brand-600 uppercase tracking-wider block">RBI §6(1)(ii)</span>
             <h4 className="text-base font-black text-slate-900 dark:text-white">Aggregate Borrower Cap</h4>
             <div className="text-2xl font-black text-slate-900 dark:text-white">₹10,00,000</div>
@@ -768,7 +768,7 @@ export default function OperationsServicingConsole() {
             </p>
           </div>
 
-          <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
             <span className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider block">RBI §6(2)</span>
             <h4 className="text-base font-black text-slate-900 dark:text-white">Single-Lender per Borrower</h4>
             <div className="text-2xl font-black text-slate-900 dark:text-white">₹50,000</div>
@@ -777,7 +777,7 @@ export default function OperationsServicingConsole() {
             </p>
           </div>
 
-          <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
             <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wider block">RBI §6(1)(i)</span>
             <h4 className="text-base font-black text-slate-900 dark:text-white">Aggregate Lender Cap</h4>
             <div className="text-2xl font-black text-slate-900 dark:text-white">₹50,00,000</div>

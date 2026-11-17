@@ -112,7 +112,7 @@ export default function OperationsConsole() {
     <div className="space-y-6">
       {/* Toast Notification */}
       {notification && (
-        <div className={`p-4 rounded-2xl border text-xs font-bold flex items-center gap-2 ${
+        <div className={`p-4 rounded-lg border text-xs font-bold flex items-center gap-2 ${
           notification.type === 'success'
             ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
             : 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
@@ -123,7 +123,7 @@ export default function OperationsConsole() {
       )}
 
       {/* Header Banner */}
-      <div className="bg-slate-900 text-white p-6 rounded-3xl border border-slate-800 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="bg-slate-900 text-white p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-black uppercase tracking-wider text-brand-400">Operations & Credit Risk</span>
@@ -139,7 +139,7 @@ export default function OperationsConsole() {
         <button
           onClick={fetchData}
           disabled={loading}
-          className="self-start md:self-auto px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold flex items-center gap-2 transition-all border border-slate-700"
+          className="self-start md:self-auto px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold flex items-center gap-2 transition-all border border-slate-700"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh Console
@@ -148,21 +148,21 @@ export default function OperationsConsole() {
 
       {/* Quick Statistics Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <span className="text-[10px] font-bold text-slate-400 uppercase">Pending Review Tasks</span>
           <p className="text-2xl font-black text-amber-500 mt-1">{pendingTasksCount}</p>
         </div>
-        <div className="bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <span className="text-[10px] font-bold text-slate-400 uppercase">Ready For Marketplace</span>
           <p className="text-2xl font-black text-blue-500 mt-1">{approvedLoans.length}</p>
         </div>
-        <div className="bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <span className="text-[10px] font-bold text-slate-400 uppercase">Active Listings</span>
           <p className="text-2xl font-black text-emerald-500 mt-1">
             {listings.filter((l) => l.status === 'ACTIVE').length}
           </p>
         </div>
-        <div className="bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <span className="text-[10px] font-bold text-slate-400 uppercase">Fully Funded Loans</span>
           <p className="text-2xl font-black text-purple-500 mt-1">
             {listings.filter((l) => l.status === 'FULLY_FUNDED').length}
@@ -221,7 +221,7 @@ export default function OperationsConsole() {
       {activeTab === 'TASKS' && (
         <div className="space-y-4">
           {tasks.length === 0 ? (
-            <div className="bg-white dark:bg-navy-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-2">
+            <div className="bg-white dark:bg-slate-900 p-8 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-2">
               <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
               <h3 className="text-base font-bold text-slate-900 dark:text-white">Review Queue is Clear</h3>
               <p className="text-xs text-slate-400 max-w-sm mx-auto">
@@ -234,7 +234,7 @@ export default function OperationsConsole() {
               return (
                 <div
                   key={task.id}
-                  className={`bg-white dark:bg-navy-900 p-6 rounded-3xl border transition-all shadow-sm ${
+                  className={`bg-white dark:bg-slate-900 p-6 rounded-xl border transition-all shadow-sm ${
                     isPending
                       ? 'border-amber-300 dark:border-amber-800/80'
                       : 'border-slate-200 dark:border-slate-800 opacity-80'
@@ -281,7 +281,7 @@ export default function OperationsConsole() {
                   </div>
 
                   {/* Underwriting Evaluation Grid */}
-                  <div className="bg-slate-50 dark:bg-navy-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs mb-4">
+                  <div className="bg-slate-50 dark:bg-slate-950/60 p-4 rounded-lg border border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs mb-4">
                     <div>
                       <span className="text-[10px] font-bold text-slate-400 uppercase">Underwriting Score</span>
                       <p className="text-sm font-black text-brand-600 dark:text-brand-400">{task.score} / 1000</p>
@@ -310,7 +310,7 @@ export default function OperationsConsole() {
                         placeholder="Add operational review notes / justification..."
                         value={reviewerNotes[task.id] || ''}
                         onChange={(e) => setReviewerNotes({ ...reviewerNotes, [task.id]: e.target.value })}
-                        className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-navy-950 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
                       />
                       <div className="flex items-center gap-2">
                         <button
@@ -362,7 +362,7 @@ export default function OperationsConsole() {
             </div>
 
             {approvedLoans.length === 0 ? (
-              <div className="bg-white dark:bg-navy-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">
+              <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">
                 No approved loans are currently awaiting marketplace publication.
               </div>
             ) : (
@@ -370,7 +370,7 @@ export default function OperationsConsole() {
                 {approvedLoans.map((loan) => (
                   <div
                     key={loan.loanId}
-                    className="bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3"
+                    className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3"
                   >
                     <div className="flex justify-between items-start">
                       <div>
@@ -382,7 +382,7 @@ export default function OperationsConsole() {
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-center bg-slate-50 dark:bg-navy-950/60 p-3 rounded-xl text-xs">
+                    <div className="grid grid-cols-3 gap-2 text-center bg-slate-50 dark:bg-slate-950/60 p-3 rounded-lg text-xs">
                       <div>
                         <span className="text-[10px] text-slate-400 font-bold uppercase">Principal</span>
                         <p className="font-black text-slate-900 dark:text-white">₹{loan.principalAmount?.toLocaleString('en-IN')}</p>
@@ -400,7 +400,7 @@ export default function OperationsConsole() {
                     <button
                       onClick={() => handleListingAction(loan.loanId, 'PUBLISH')}
                       disabled={!!actionLoading}
-                      className="w-full py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5"
+                      className="w-full py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5"
                     >
                       <ArrowUpRight className="w-3.5 h-3.5" />
                       {actionLoading === `listing_${loan.loanId}_PUBLISH` ? 'Publishing...' : 'Publish to Marketplace (BL-XXXX)'}
@@ -429,7 +429,7 @@ export default function OperationsConsole() {
                 return (
                   <div
                     key={lst.id}
-                    className="bg-white dark:bg-navy-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">

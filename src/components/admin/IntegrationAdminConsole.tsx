@@ -110,7 +110,7 @@ export default function IntegrationAdminConsole() {
       {/* Toast Notification */}
       {notification && (
         <div
-          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-3 transition-all ${
+          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-lg shadow-xl border flex items-center gap-3 transition-all ${
             notification.type === 'success'
               ? 'bg-emerald-950 text-emerald-200 border-emerald-800'
               : 'bg-rose-950 text-rose-200 border-rose-800'
@@ -126,7 +126,7 @@ export default function IntegrationAdminConsole() {
       )}
 
       {/* Central Financial Safety Gate Banner */}
-      <div className="p-6 rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-xl relative overflow-hidden">
+      <div className="p-6 rounded-xl bg-slate-900 text-white border border-slate-800 shadow-xl relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-2">
@@ -146,7 +146,7 @@ export default function IntegrationAdminConsole() {
 
           <button
             onClick={fetchIntegrations}
-            className="self-start md:self-center px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold flex items-center gap-2 transition-all active:scale-95"
+            className="self-start md:self-center px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold flex items-center gap-2 transition-all active:scale-95"
           >
             <RefreshCw className="w-4 h-4 text-brand-400" />
             Refresh Telemetry
@@ -155,7 +155,7 @@ export default function IntegrationAdminConsole() {
 
         {/* Gate Matrix Badges */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6 pt-6 border-t border-slate-800">
-          <div className="p-3 rounded-2xl bg-slate-800/60 border border-slate-700/60">
+          <div className="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
             <span className="text-[10px] uppercase font-bold text-slate-400">Escrow Transfer</span>
             <div className="flex items-center gap-1.5 mt-1 font-extrabold text-xs text-rose-400">
               <Lock className="w-3.5 h-3.5" />
@@ -163,7 +163,7 @@ export default function IntegrationAdminConsole() {
             </div>
           </div>
 
-          <div className="p-3 rounded-2xl bg-slate-800/60 border border-slate-700/60">
+          <div className="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
             <span className="text-[10px] uppercase font-bold text-slate-400">Disbursement</span>
             <div className="flex items-center gap-1.5 mt-1 font-extrabold text-xs text-rose-400">
               <Lock className="w-3.5 h-3.5" />
@@ -171,7 +171,7 @@ export default function IntegrationAdminConsole() {
             </div>
           </div>
 
-          <div className="p-3 rounded-2xl bg-slate-800/60 border border-slate-700/60">
+          <div className="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
             <span className="text-[10px] uppercase font-bold text-slate-400">eNACH Collection</span>
             <div className="flex items-center gap-1.5 mt-1 font-extrabold text-xs text-rose-400">
               <Lock className="w-3.5 h-3.5" />
@@ -179,7 +179,7 @@ export default function IntegrationAdminConsole() {
             </div>
           </div>
 
-          <div className="p-3 rounded-2xl bg-slate-800/60 border border-slate-700/60">
+          <div className="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
             <span className="text-[10px] uppercase font-bold text-slate-400">NeSL eSign</span>
             <div className="flex items-center gap-1.5 mt-1 font-extrabold text-xs text-rose-400">
               <Lock className="w-3.5 h-3.5" />
@@ -187,7 +187,7 @@ export default function IntegrationAdminConsole() {
             </div>
           </div>
 
-          <div className="p-3 rounded-2xl bg-slate-800/60 border border-slate-700/60">
+          <div className="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
             <span className="text-[10px] uppercase font-bold text-slate-400">Fineract GL Post</span>
             <div className="flex items-center gap-1.5 mt-1 font-extrabold text-xs text-rose-400">
               <Lock className="w-3.5 h-3.5" />
@@ -200,10 +200,10 @@ export default function IntegrationAdminConsole() {
       {/* 4 Pillars Integration Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Pillar 1: Trustee Escrow Infrastructure */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950 flex items-center justify-center text-blue-600 dark:text-blue-400">
+              <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950 flex items-center justify-center text-blue-600 dark:text-blue-400">
                 <Landmark className="w-5 h-5" />
               </div>
               <div>
@@ -217,7 +217,7 @@ export default function IntegrationAdminConsole() {
             <button
               onClick={handleRunReconciliation}
               disabled={reconciling}
-              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 flex items-center gap-1.5 transition-all disabled:opacity-50"
+              className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 flex items-center gap-1.5 transition-all disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${reconciling ? 'animate-spin' : ''}`} />
               Run 3-Way Recon
@@ -228,7 +228,7 @@ export default function IntegrationAdminConsole() {
             {data?.escrowAccounts?.map((acc: any) => (
               <div
                 key={acc.id}
-                className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between"
+                className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between"
               >
                 <div>
                   <div className="flex items-center gap-2">
@@ -251,7 +251,7 @@ export default function IntegrationAdminConsole() {
           </div>
 
           {reconResult && (
-            <div className="p-4 rounded-2xl bg-slate-900 text-white text-xs space-y-2 mt-4">
+            <div className="p-4 rounded-lg bg-slate-900 text-white text-xs space-y-2 mt-4">
               <div className="flex items-center justify-between font-bold">
                 <span className="text-slate-300">Reconciliation Date: {reconResult.reconciliationDate}</span>
                 <span className={`px-2 py-0.5 rounded font-extrabold ${reconResult.status === 'MATCHED' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>
@@ -267,10 +267,10 @@ export default function IntegrationAdminConsole() {
         </div>
 
         {/* Pillar 2: Digital Loan Agreements & eSign */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-xl bg-purple-50 dark:bg-purple-950 flex items-center justify-center text-purple-600 dark:text-purple-400">
+              <div className="w-9 h-9 rounded-lg bg-purple-50 dark:bg-purple-950 flex items-center justify-center text-purple-600 dark:text-purple-400">
                 <FileText className="w-5 h-5" />
               </div>
               <div>
@@ -287,21 +287,21 @@ export default function IntegrationAdminConsole() {
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
               <span className="text-[10px] font-bold text-slate-400 uppercase">Generated</span>
               <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
                 {data?.esignCounts?.['GENERATED'] || 0}
               </div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
               <span className="text-[10px] font-bold text-amber-500 uppercase">Sent for Sign</span>
               <div className="text-xl font-black text-amber-600 dark:text-amber-400 mt-1">
                 {data?.esignCounts?.['SENT_FOR_SIGNATURE'] || 0}
               </div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
               <span className="text-[10px] font-bold text-emerald-500 uppercase">Fully Signed</span>
               <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
                 {data?.esignCounts?.['FULLY_SIGNED'] || 0}
@@ -309,7 +309,7 @@ export default function IntegrationAdminConsole() {
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-1.5 text-xs">
+          <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-1.5 text-xs">
             <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
               <span>Active Template:</span>
               <strong className="font-mono text-[11px]">AGR_TPL_P2P_2025_V1</strong>
@@ -326,10 +326,10 @@ export default function IntegrationAdminConsole() {
         </div>
 
         {/* Pillar 3: Repayment Collections & Mandates */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+              <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                 <CreditCard className="w-5 h-5" />
               </div>
               <div>
@@ -346,7 +346,7 @@ export default function IntegrationAdminConsole() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
               <span className="text-[10px] font-bold text-slate-400 uppercase">Active Mandates</span>
               <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
                 {data?.mandateCounts?.['ACTIVE'] || 0}
@@ -354,7 +354,7 @@ export default function IntegrationAdminConsole() {
               <span className="text-[10px] text-slate-500">eNACH Netbanking / Debit Card</span>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
               <span className="text-[10px] font-bold text-slate-400 uppercase">Pending Mandates</span>
               <div className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">
                 {data?.mandateCounts?.['PENDING_VERIFICATION'] || 0}
@@ -363,7 +363,7 @@ export default function IntegrationAdminConsole() {
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-1.5 text-xs">
+          <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-1.5 text-xs">
             <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
               <span>Amortization Formula:</span>
               <strong className="text-slate-800 dark:text-slate-200">Integer-Paise Reducing Balance</strong>
@@ -384,10 +384,10 @@ export default function IntegrationAdminConsole() {
         </div>
 
         {/* Pillar 4: Apache Fineract Synchronization */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+              <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-950 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
                 <Layers className="w-5 h-5" />
               </div>
               <div>
@@ -401,7 +401,7 @@ export default function IntegrationAdminConsole() {
             <button
               onClick={handleCompareTrialBalance}
               disabled={trialBalancing}
-              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-500/20 flex items-center gap-1.5 transition-all disabled:opacity-50"
+              className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-500/20 flex items-center gap-1.5 transition-all disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${trialBalancing ? 'animate-spin' : ''}`} />
               Check Trial Balance
@@ -409,21 +409,21 @@ export default function IntegrationAdminConsole() {
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
               <span className="text-[10px] font-bold text-emerald-500 uppercase">Published</span>
               <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
                 {data?.outboxCounts?.['PUBLISHED'] || 0}
               </div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
               <span className="text-[10px] font-bold text-amber-500 uppercase">Pending</span>
               <div className="text-xl font-black text-amber-600 dark:text-amber-400 mt-1">
                 {data?.outboxCounts?.['PENDING'] || 0}
               </div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center">
               <span className="text-[10px] font-bold text-rose-500 uppercase">Dead Letter</span>
               <div className="text-xl font-black text-rose-600 dark:text-rose-400 mt-1">
                 {data?.outboxCounts?.['DEAD_LETTER'] || 0}
@@ -431,7 +431,7 @@ export default function IntegrationAdminConsole() {
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-1.5 text-xs">
+          <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-1.5 text-xs">
             <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
               <span>Mapped GL Accounts:</span>
               <strong className="font-mono text-slate-800 dark:text-slate-200">
@@ -449,7 +449,7 @@ export default function IntegrationAdminConsole() {
           </div>
 
           {trialReport && (
-            <div className="p-4 rounded-2xl bg-slate-900 text-white text-xs space-y-2 mt-4">
+            <div className="p-4 rounded-lg bg-slate-900 text-white text-xs space-y-2 mt-4">
               <div className="flex items-center justify-between font-bold">
                 <span className="text-slate-300">GL Trial Balance Reconciliation</span>
                 <span className="px-2 py-0.5 rounded font-extrabold bg-emerald-500/20 text-emerald-300">

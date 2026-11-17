@@ -5,6 +5,12 @@ import {
   TrendingUp, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw,
   Wallet, Layers, DollarSign, Calendar, ArrowUpRight, Clock
 } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { MoneyDisplay } from '@/components/ui/MoneyDisplay';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { formatINR } from '@/lib/utils';
 
 interface LenderServicingDashboardProps {
   lenderId?: number;
@@ -75,164 +81,162 @@ export default function LenderServicingDashboard({ lenderId = 2 }: LenderServici
   const getDpdBadge = (bucket: string, dpd: number) => {
     switch (bucket) {
       case 'CURRENT':
-        return <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">0 DPD (Current)</span>;
+        return <Badge variant="success" size="sm" dot>Current (0 DPD)</Badge>;
       case 'SMA_0':
-        return <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">{dpd} DPD (SMA-0)</span>;
+        return <Badge variant="warning" size="sm" dot>SMA-0 ({dpd} DPD)</Badge>;
       case 'SMA_1':
-        return <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300">{dpd} DPD (SMA-1)</span>;
+        return <Badge variant="warning" size="sm" dot>SMA-1 ({dpd} DPD)</Badge>;
       case 'SMA_2':
-        return <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">{dpd} DPD (SMA-2)</span>;
+        return <Badge variant="danger" size="sm" dot>SMA-2 ({dpd} DPD)</Badge>;
       case 'NPA_PROXY':
-        return <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-red-200 text-red-900 dark:bg-red-950 dark:text-red-300">{dpd} DPD (High Risk Watch)</span>;
+        return <Badge variant="danger" size="sm" dot>NPA Proxy ({dpd} DPD)</Badge>;
       default:
-        return <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-slate-100 text-slate-800">{bucket}</span>;
+        return <Badge variant="neutral" size="sm">{bucket}</Badge>;
     }
   };
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div>
-          <div className="flex items-center gap-3 mb-1">
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white">Lender Portfolio Servicing</h1>
-            <span className="text-[11px] font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-              TRUSTEE ESCROW SIMULATION
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Realized cash flows, pro-rata allocations and operational delinquency across your co-funded loans.
-          </p>
-        </div>
-
-        <button
-          onClick={fetchServicingData}
-          className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-2 self-start md:self-auto transition-all"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh Servicing Data
-        </button>
-      </div>
-
-      {/* Statutory Model A Disclaimer */}
-      <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-3">
-        <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-        <div>
-          <strong>RBI NBFC-P2P Statutory Risk Notice:</strong> Returns shown reflect actual verified borrower repayments received into the Escrow Collection Account (Sandbox Simulation). Peer-to-peer lending is an uncollateralized credit product and involves risk of delayed repayment or principal capital loss without platform capital guarantee or default loss guarantee (DLG 2022). Historical performance does not guarantee future realization.
-        </div>
-      </div>
+      {/* Page Header */}
+      <PageHeader
+        title="Lender Portfolio Servicing & Returns"
+        description="Realized monthly cash flows, pro-rata principal recoveries, and operational delinquency across your co-funded loans."
+        badge={
+          <Badge variant="warning" size="sm" dot>
+            Trustee Escrow Simulator
+          </Badge>
+        }
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={loading}
+            onClick={fetchServicingData}
+            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+          >
+            Refresh Ledger
+          </Button>
+        }
+      />
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Active Outstanding Principal</span>
-          <div className="text-2xl font-black text-slate-900 dark:text-white">
-            ₹{(Number(metrics.totalOutstandingPaise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-          </div>
-          <span className="text-[11px] text-slate-400 mt-1 block">Held across borrower loan accounts</span>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Principal Recovered</span>
-          <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            ₹{(Number(metrics.totalPrincipalRecoveredPaise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-          </div>
-          <span className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-1 block">Credited to Escrow Account</span>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Interest Realized</span>
-          <div className="text-2xl font-black text-brand-600 dark:text-brand-400">
-            ₹{(Number(metrics.totalInterestEarnedPaise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-          </div>
-          <span className="text-[11px] text-slate-400 mt-1 block">Gross interest paid by borrowers</span>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Portfolio Health</span>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md">
-              {metrics.currentCount} Current
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="p-5 space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+              Active Outstanding Principal
             </span>
-            <span className="text-xs font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-md">
-              {metrics.smaCount} SMA
+            <div className="text-xl font-bold font-mono text-slate-900 dark:text-slate-100">
+              <MoneyDisplay paise={metrics.totalOutstandingPaise} size="lg" />
+            </div>
+            <span className="text-[10px] text-slate-400 block">Deployed across {loans.length} active loans</span>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5 space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+              Total Principal Recovered
             </span>
-            {metrics.npaCount > 0 && (
-              <span className="text-xs font-bold text-rose-600 bg-rose-50 dark:bg-rose-950/50 px-2 py-0.5 rounded-md">
-                {metrics.npaCount} NPA
-              </span>
-            )}
-          </div>
-          <span className="text-[11px] text-slate-400 mt-2 block">Tracked via daily DPD engine</span>
-        </div>
+            <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+              <MoneyDisplay paise={metrics.totalPrincipalRecoveredPaise} size="lg" variant="success" />
+            </div>
+            <span className="text-[10px] text-slate-400 block">Returned directly to Escrow 1</span>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5 space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+              Gross Interest Realized
+            </span>
+            <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+              <MoneyDisplay paise={metrics.totalInterestEarnedPaise} size="lg" variant="success" />
+            </div>
+            <span className="text-[10px] text-slate-400 block">Pro-rata monthly returns</span>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5 space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+              Portfolio Credit Health
+            </span>
+            <div className="flex items-center gap-1.5 pt-1">
+              <Badge variant="success" size="sm">{metrics.currentCount} Current</Badge>
+              <Badge variant="warning" size="sm">{metrics.smaCount} SMA</Badge>
+              {metrics.npaCount > 0 && <Badge variant="danger" size="sm">{metrics.npaCount} NPA</Badge>}
+            </div>
+            <span className="text-[10px] text-slate-400 block pt-1">Monitored via daily DPD aging</span>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Active Loans Servicing Table */}
-      <div className="bg-white dark:bg-navy-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        <div className="p-6 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-black text-slate-900 dark:text-white">Co-Funded Active Loans</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Loan accounts where your funds are deployed with pro-rata monthly amortisation
-            </p>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-navy-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold uppercase text-[10px]">
-                <th className="py-3 px-4">Account #</th>
-                <th className="py-3 px-4">Borrower Code</th>
-                <th className="py-3 px-4">Interest Rate</th>
-                <th className="py-3 px-4">Outstanding</th>
-                <th className="py-3 px-4">Total Paid</th>
-                <th className="py-3 px-4">Next Due Date</th>
-                <th className="py-3 px-4">Delinquency</th>
-                <th className="py-3 px-4">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {loans.length === 0 ? (
+      <Card>
+        <CardHeader>
+          <CardTitle>Co-Funded Active Loan Slices</CardTitle>
+          <CardDescription>
+            Bilateral loan accounts where your funds are deployed with pro-rata monthly amortisation.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-[#0B0F19]/60 text-slate-500 dark:text-slate-400 text-[10px] font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-400">
-                    No active servicing loans found.
-                  </td>
+                  <th className="py-2.5 px-4">Account #</th>
+                  <th className="py-2.5 px-4">Borrower Code</th>
+                  <th className="py-2.5 px-4">Rate</th>
+                  <th className="py-2.5 px-4 text-right">Outstanding</th>
+                  <th className="py-2.5 px-4 text-right">Total Recovered</th>
+                  <th className="py-2.5 px-4">Next Due Date</th>
+                  <th className="py-2.5 px-4 text-center">Aging</th>
+                  <th className="py-2.5 px-4 text-right">Status</th>
                 </tr>
-              ) : (
-                loans.map((loan) => (
-                  <tr key={loan.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-800 dark:text-slate-200">
-                      {loan.account_number}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-slate-500">
-                      BL-{(loan.borrower_id + 1000).toString().padStart(4, '0')}
-                    </td>
-                    <td className="py-3.5 px-4 font-bold text-brand-600 dark:text-brand-400">
-                      {((loan.interest_rate_bps || 1400) / 100).toFixed(2)}% p.a.
-                    </td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-900 dark:text-white">
-                      ₹{(Number(loan.current_principal_outstanding_paise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="py-3.5 px-4 text-emerald-600 dark:text-emerald-400 font-medium">
-                      ₹{((Number(loan.total_principal_paid_paise) + Number(loan.total_interest_paid_paise)) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-600 dark:text-slate-400 font-mono">
-                      {loan.next_installment_due_date ? String(loan.next_installment_due_date).split('T')[0] : 'None'}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {getDpdBadge(loan.dpd_bucket, loan.current_dpd)}
-                    </td>
-                    <td className="py-3.5 px-4 font-bold text-slate-700 dark:text-slate-300">
-                      {loan.status}
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {loans.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-slate-500">
+                      No active servicing loans found.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                ) : (
+                  loans.map((loan) => (
+                    <tr key={loan.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                      <td className="py-2.5 px-4 font-mono font-medium text-slate-800 dark:text-slate-200">
+                        {loan.account_number}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono text-slate-500">
+                        BL-{(loan.borrower_id + 1000).toString().padStart(4, '0')}
+                      </td>
+                      <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">
+                        {((loan.interest_rate_bps || 1400) / 100).toFixed(2)}% p.a.
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono font-medium">
+                        {formatINR(BigInt(loan.current_principal_outstanding_paise || 0))}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-medium">
+                        {formatINR(BigInt(loan.total_principal_paid_paise || 0) + BigInt(loan.total_interest_paid_paise || 0))}
+                      </td>
+                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400 font-mono whitespace-nowrap">
+                        {loan.next_installment_due_date ? String(loan.next_installment_due_date).split('T')[0] : 'None'}
+                      </td>
+                      <td className="py-2.5 px-4 text-center">
+                        {getDpdBadge(loan.dpd_bucket, loan.current_dpd)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-semibold text-slate-700 dark:text-slate-300">
+                        {loan.status}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

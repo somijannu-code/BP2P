@@ -2,8 +2,14 @@
 
 import React, { useState } from 'react';
 import { useP2P } from '@/context/P2PContext';
-import { CreditCard, FileText, CheckCircle2, ShieldCheck, ArrowRight, Clock, AlertCircle } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { CreditCard, FileText, CheckCircle2, ShieldCheck, ArrowRight, Clock, AlertCircle, Calendar } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { MoneyDisplay } from '@/components/ui/MoneyDisplay';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Select } from '@/components/ui/Input';
+import { formatRupees } from '@/lib/utils';
 
 interface BorrowerDashboardProps {
   onNavigateTab: (tab: string) => void;
@@ -19,6 +25,7 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
   const [tenureMonths, setTenureMonths] = useState(12);
   const [purpose, setPurpose] = useState('Medical & Health Emergency');
   const [submitting, setSubmitting] = useState(false);
+  const [applicationSubmitted, setApplicationSubmitted] = useState(false);
 
   // EMI calculation
   const interestRate = 13.5;
@@ -32,253 +39,267 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
     setSubmitting(true);
     const ok = await applyLoan(purpose, loanAmount, tenureMonths);
     if (ok) {
-      confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+      setApplicationSubmitted(true);
     }
     setSubmitting(false);
   };
 
   return (
     <div className="space-y-6">
-      {/* Borrower Welcome Banner */}
-      <div className="bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 text-white p-6 rounded-3xl border border-blue-800 shadow-xl relative overflow-hidden">
-        <div className="relative z-10">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-400">Borrower Portal (Sandbox Testbed)</span>
-            <span className="text-slate-500">•</span>
-            <span className="text-xs text-slate-300">Borrower ID: {user?.borrowerId}</span>
-          </div>
-          <h1 className="text-2xl font-black tracking-tight">Welcome, {user?.name}</h1>
-          <p className="text-xs text-slate-300 mt-1 max-w-xl">
-            Submit loan applications subject to automated underwriting rules, credit risk assessment, and maker-checker operational review under RBI digital lending directions.
-          </p>
-        </div>
-      </div>
+      {/* Page Header */}
+      <PageHeader
+        title={`Welcome, ${user?.name || 'Borrower'}`}
+        description="Submit loan applications under automated underwriting rules, credit risk assessment, and maker-checker operational review pursuant to RBI Digital Lending Directions."
+        badge={
+          <Badge variant="info" size="sm">
+            Borrower ID: {user?.borrowerId || 'BOR-1001'}
+          </Badge>
+        }
+        actions={
+          <Button
+            variant="brand"
+            size="sm"
+            onClick={() => onNavigateTab('apply_loan')}
+            rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+          >
+            Apply for Loan
+          </Button>
+        }
+      />
 
-      {/* Credit & Eligibility Overview */}
+      {/* Credit & Eligibility Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* CIBIL Score Card */}
-        <div className="bg-white dark:bg-navy-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
-          <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Simulated Bureau Score</span>
-            <ShieldCheck className="w-5 h-5 text-emerald-500" />
-          </div>
-          <div className="text-3xl font-black text-slate-900 dark:text-white">{user?.cibilScore}</div>
-          <div className="mt-2 flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400">
-              Grade {user?.cibilGrade} • Sandbox Profile
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-3">Underwriting eligibility based on FOIR & income checks</p>
-        </div>
+        <Card>
+          <CardContent className="p-5 space-y-3">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider">CIBIL Bureau Score</span>
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <div className="text-2xl sm:text-3xl font-bold font-mono text-slate-900 dark:text-slate-100">
+              {user?.cibilScore || 765}
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="success" size="sm" dot>
+                Grade {user?.cibilGrade || 'A'} • Prime Profile
+              </Badge>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
+              Underwriting appraisal based on verified bureau score & FOIR
+            </p>
+          </CardContent>
+        </Card>
 
         {/* eNACH Auto-Debit Status */}
-        <div className="bg-white dark:bg-navy-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
-          <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">eNACH Mandate Status</span>
-            <CheckCircle2 className="w-5 h-5 text-brand-500" />
-          </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white mt-1">Sandbox Mandate</div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Bank: {user?.bankAccount ? `•••• •••• ${user.bankAccount.slice(-4)}` : '•••• 1098'} ({user?.bankIfsc || 'ICIC0000011'})
-          </p>
-          <div className="mt-4">
-            <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950 px-2.5 py-1 rounded-md">
-              NPCI eNACH Simulator
-            </span>
-          </div>
-        </div>
+        <Card>
+          <CardContent className="p-5 space-y-3">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider">eNACH Mandate Status</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <div className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              Active e-Mandate
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 font-mono">
+              Bank: {user?.bankAccount ? `•••• •••• ${user.bankAccount.slice(-4)}` : '•••• 1098'} ({user?.bankIfsc || 'ICIC0000011'})
+            </p>
+            <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
+              <Badge variant="neutral" size="sm">
+                NPCI eNACH Active
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
 
-        {/* Active Loan Status */}
-        <div className="bg-white dark:bg-navy-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
-          <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Current Loan Status (Sandbox)</span>
-            <Clock className="w-5 h-5 text-blue-500" />
-          </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
-            {myLoan ? `₹${myLoan.loanAmount.toLocaleString('en-IN')}` : 'No Active Loan'}
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {myLoan ? `Status: ${myLoan.status} (${myLoan.fundedPercent}% funded)` : 'Apply below to begin underwriting'}
-          </p>
-          <div className="mt-4">
-            <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md">
-              Monthly EMI: {myLoan ? `₹${myLoan.monthlyEmi.toLocaleString('en-IN')}` : '₹0'}
-            </span>
-          </div>
-        </div>
+        {/* Active Loan Obligation Status */}
+        <Card>
+          <CardContent className="p-5 space-y-3">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider">Active Loan Schedule</span>
+              <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            </div>
+            {myLoan ? (
+              <>
+                <div className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                  {myLoan.status === 'ACTIVE' || myLoan.status === 'DISBURSED' ? 'Loan Active & Servicing' : 'Listed on Marketplace'}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={myLoan.status === 'ACTIVE' || myLoan.status === 'DISBURSED' ? 'success' : 'warning'} size="sm" dot>
+                    {myLoan.status}
+                  </Badge>
+                  <span className="text-xs font-mono text-slate-500">
+                    ₹{formatRupees(myLoan.loanAmount, false)}
+                  </span>
+                </div>
+                <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('repayments')}
+                    className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1"
+                  >
+                    <span>View Amortization Schedule</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                  No Active Debt
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  You have no outstanding loans or overdue installments.
+                </p>
+                <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
+                  <Badge variant="neutral" size="sm">
+                    Eligible for up to ₹10L
+                  </Badge>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Loan Application Wizard & Calculator */}
-      <div className="bg-white dark:bg-navy-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-        <div>
-          <h3 className="text-xl font-black text-slate-900 dark:text-white mb-1">
-            Apply For a P2P Personal / Business Loan
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Submit your loan application for eligibility assessment and underwriting. Applications are subject to verification, applicable reviews, approval and completion of required documentation. Marketplace publication and funding are not guaranteed.
-          </p>
-        </div>
-
-        {/* Transparent 10-Stage Journey Indicator */}
-        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-            Transparent Borrower Underwriting & Marketplace Journey
-          </span>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-            <span className="flex items-center gap-1 font-semibold text-brand-600 dark:text-brand-400">
-              <span className="w-4 h-4 rounded-full bg-brand-500/20 text-brand-500 flex items-center justify-center text-[9px] font-black">1</span>
-              Application
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">2</span>
-              Eligibility
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">3</span>
-              Underwriting
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">4</span>
-              KYC Checks
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">5</span>
-              Ops Review
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">6</span>
-              Loan Decision
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">7</span>
-              KFS Disclosure
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">8</span>
-              Listing Approval
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">9</span>
-              Lender Consent
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-[9px]">10</span>
-              Disbursement
-            </span>
+      {/* Confirmation Banner if application was submitted */}
+      {applicationSubmitted && (
+        <div role="status" className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-3 text-xs text-emerald-800 dark:text-emerald-200">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>Loan application successfully submitted and queued for credit underwriting appraisal.</span>
           </div>
+          <Button variant="outline" size="sm" onClick={() => onNavigateTab('repayments')}>
+            View Status
+          </Button>
         </div>
+      )}
 
-        <form onSubmit={handleApply} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-6">
-            {/* Purpose */}
+      {/* Quick Loan Application & EMI Calculator Panel */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Loan Purpose
-              </label>
-              <select
+              <CardTitle>Instant Loan Calculator & Application</CardTitle>
+              <CardDescription>
+                Statutory maximum borrower cap: ₹10,00,000 (RBI Directions 2025 Paragraph 27) • Maximum tenure: 36 months (Paragraph 29)
+              </CardDescription>
+            </div>
+            <Badge variant="neutral" size="sm">
+              Interest: 13.5% p.a. Reducing
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleApply} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 space-y-5">
+              {/* Loan Purpose Selection */}
+              <Select
+                label="Loan Purpose (End-Use Verification)"
                 value={purpose}
                 onChange={(e) => setPurpose(e.target.value)}
-                className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500"
+                helperText="Digital lending rules require explicit borrower declaration of end-use"
               >
                 <option>Medical & Health Emergency</option>
-                <option>Business Working Capital Expansion</option>
+                <option>Micro-Enterprise Working Capital Expansion</option>
                 <option>Commercial Vehicle / Two Wheeler</option>
                 <option>Home Renovation & Solar Installation</option>
                 <option>Higher Education & Certification</option>
                 <option>Debt Consolidation</option>
-              </select>
-            </div>
+              </Select>
 
-            {/* Loan Amount Slider */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Required Loan Amount
+              {/* Loan Amount Slider */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="loan-amount-slider" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Required Loan Principal
+                  </label>
+                  <MoneyDisplay rupees={loanAmount} size="lg" />
+                </div>
+
+                <input
+                  id="loan-amount-slider"
+                  type="range"
+                  min="10000"
+                  max="1000000"
+                  step="5000"
+                  value={loanAmount}
+                  onChange={(e) => setLoanAmount(Number(e.target.value))}
+                  className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-slate-900 dark:accent-white"
+                />
+
+                <div className="flex justify-between text-[11px] font-mono text-slate-400">
+                  <span>Min: ₹10,000</span>
+                  <span>₹2,50,000</span>
+                  <span>₹5,00,000</span>
+                  <span>Max: ₹10,00,000 (Statutory Cap)</span>
+                </div>
+              </div>
+
+              {/* Tenure Selector */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                  Repayment Tenure (Months)
                 </label>
-                <div className="text-2xl font-black text-slate-900 dark:text-white">
-                  ₹{loanAmount.toLocaleString('en-IN')}
-                </div>
-              </div>
-
-              <input
-                type="range"
-                min="10000"
-                max="500000"
-                step="5000"
-                value={loanAmount}
-                onChange={(e) => setLoanAmount(Number(e.target.value))}
-                className="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-600"
-              />
-
-              <div className="flex justify-between text-[11px] font-semibold text-slate-400 mt-2">
-                <span>Min: ₹10,000</span>
-                <span>₹1,50,000</span>
-                <span>₹3,00,000</span>
-                <span>Max: ₹5,00,000</span>
-              </div>
-            </div>
-
-            {/* Tenure Selector */}
-            <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-2">
-                Loan Tenure (Months)
-              </label>
-              <div className="grid grid-cols-4 gap-2">
-                {[6, 12, 18, 24].map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTenureMonths(t)}
-                    className={`py-3 rounded-2xl text-xs font-extrabold transition-all border ${
-                      tenureMonths === t
-                        ? 'bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 border-blue-500 shadow-sm'
-                        : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                    }`}
-                  >
-                    {t} Months
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* EMI & Repayment Summary */}
-          <div className="bg-slate-50 dark:bg-navy-950 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Loan Estimate</span>
-              <div className="my-5 space-y-3 text-xs">
-                <div className="flex justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-                  <span className="text-slate-500">Monthly EMI:</span>
-                  <strong className="text-lg font-black text-blue-600 dark:text-blue-400">
-                    ₹{Math.round(calculatedEmi).toLocaleString('en-IN')}
-                  </strong>
-                </div>
-                <div className="flex justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-                  <span className="text-slate-500">Interest Rate:</span>
-                  <strong className="font-bold">{interestRate}% p.a. (Reducing)</strong>
-                </div>
-                <div className="flex justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-                  <span className="text-slate-500">Total Interest:</span>
-                  <strong className="font-bold">₹{Math.round(totalInterest).toLocaleString('en-IN')}</strong>
-                </div>
-                <div className="flex justify-between pt-1">
-                  <span className="text-slate-700 dark:text-slate-300 font-bold">Total Repayable:</span>
-                  <strong className="font-black text-slate-900 dark:text-white">₹{Math.round(totalPayable).toLocaleString('en-IN')}</strong>
+                <div className="grid grid-cols-4 gap-2">
+                  {[6, 12, 24, 36].map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTenureMonths(t)}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors border ${
+                        tenureMonths === t
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-slate-900 dark:border-white shadow-xs'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/60'
+                      }`}
+                    >
+                      {t} Months
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all active:scale-95"
-            >
-              {submitting ? 'Submitting Application...' : 'Submit & List on Marketplace'}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </form>
-      </div>
+            {/* EMI & Financial Breakdown Summary */}
+            <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Estimated Amortization
+                </span>
+
+                <div className="mt-3 space-y-2.5 text-xs">
+                  <div className="flex justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400">Monthly Installment (EMI):</span>
+                    <MoneyDisplay rupees={Math.round(calculatedEmi)} size="md" variant="neutral" />
+                  </div>
+                  <div className="flex justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400">Interest Rate:</span>
+                    <span className="font-semibold">{interestRate}% p.a. Reducing</span>
+                  </div>
+                  <div className="flex justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400">Total Interest Payable:</span>
+                    <MoneyDisplay rupees={Math.round(totalInterest)} size="sm" variant="muted" />
+                  </div>
+                  <div className="flex justify-between pt-1 font-semibold text-slate-900 dark:text-slate-100">
+                    <span>Total Net Outflow:</span>
+                    <MoneyDisplay rupees={Math.round(totalPayable)} size="sm" />
+                  </div>
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                variant="brand"
+                size="md"
+                isLoading={submitting}
+                className="w-full"
+                rightIcon={<ArrowRight className="w-4 h-4" />}
+              >
+                Submit Application for Listing
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

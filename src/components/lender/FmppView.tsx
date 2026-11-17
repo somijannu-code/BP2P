@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { useP2P } from '@/context/P2PContext';
 import { Zap, ShieldCheck, PieChart, Layers, CheckCircle2, ArrowRight } from 'lucide-react';
-import confetti from 'canvas-confetti';
 
 export default function FmppView() {
   const { wallet, investFmpp, fmppInvestments } = useP2P();
@@ -30,17 +29,14 @@ export default function FmppView() {
 
   const handleInvest = async () => {
     setInvesting(true);
-    const ok = await investFmpp(investmentAmount, currentPlan.tenure, currentPlan.irr);
-    if (ok) {
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-    }
+    await investFmpp(investmentAmount, currentPlan.tenure, currentPlan.irr);
     setInvesting(false);
   };
 
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className="bg-gradient-to-r from-emerald-900 via-brand-900 to-slate-900 text-white p-8 rounded-3xl border border-emerald-800 shadow-xl relative overflow-hidden">
+      <div className="bg-gradient-to-r from-emerald-900 via-brand-900 to-slate-900 text-white p-8 rounded-xl border border-emerald-800 shadow-xl relative overflow-hidden">
         <div className="relative z-10 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-500/30 mb-3">
             <Zap className="w-3.5 h-3.5 text-amber-300" />
@@ -60,10 +56,10 @@ export default function FmppView() {
             key={p.tenure}
             type="button"
             onClick={() => setSelectedPlanIndex(idx)}
-            className={`p-4 rounded-2xl text-left transition-all border relative ${
+            className={`p-4 rounded-lg text-left transition-all border relative ${
               selectedPlanIndex === idx
-                ? 'bg-white dark:bg-navy-900 border-brand-500 shadow-md ring-2 ring-brand-500/20'
-                : 'bg-white/60 dark:bg-navy-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                ? 'bg-white dark:bg-slate-900 border-brand-500 shadow-md ring-2 ring-brand-500/20'
+                : 'bg-white/60 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300'
             }`}
           >
             <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 mb-2 inline-block">
@@ -78,7 +74,7 @@ export default function FmppView() {
       {/* Interactive Calculator & Slicing Visualizer */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Slider & Controls */}
-        <div className="lg:col-span-2 bg-white dark:bg-navy-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+        <div className="lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
@@ -126,7 +122,7 @@ export default function FmppView() {
           </div>
 
           {/* Fractional Micro-Allocation Visualizer */}
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+          <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-brand-500" />
@@ -157,7 +153,7 @@ export default function FmppView() {
         </div>
 
         {/* Investment Summary & Confirmation Card */}
-        <div className="bg-gradient-to-br from-slate-900 to-navy-950 text-white p-6 rounded-3xl border border-slate-800 shadow-xl flex flex-col justify-between">
+        <div className="bg-gradient-to-br from-slate-900 to-navy-950 text-white p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col justify-between">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-brand-400">Investment Summary</span>
             <h3 className="text-xl font-black mt-1">FMPP {currentPlan.tenure}M Plan</h3>
@@ -191,7 +187,7 @@ export default function FmppView() {
             <button
               onClick={handleInvest}
               disabled={Boolean(investing || (wallet && wallet.balance < investmentAmount))}
-              className="w-full py-4 rounded-2xl bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-extrabold text-sm shadow-lg shadow-brand-500/25 flex items-center justify-center gap-2 transition-all active:scale-95"
+              className="w-full py-4 rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-extrabold text-sm shadow-lg shadow-brand-500/25 flex items-center justify-center gap-2 transition-all active:scale-95"
             >
               {investing ? 'Executing Allocation...' : (wallet && wallet.balance < investmentAmount) ? 'Insufficient Escrow Balance' : 'Confirm & Invest in FMPP'}
               <ArrowRight className="w-4 h-4" />
@@ -201,14 +197,14 @@ export default function FmppView() {
       </div>
 
       {/* Active FMPP Portfolios */}
-      <div className="bg-white dark:bg-navy-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <h3 className="text-base font-extrabold text-slate-900 dark:text-white mb-4">
           Your Active FMPP Investments ({fmppInvestments.length})
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {fmppInvestments.map((inv) => (
-            <div key={inv.id} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
+            <div key={inv.id} className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
               <div className="flex items-center justify-between mb-2">
                 <span className="font-mono text-[11px] text-slate-400">{inv.id}</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400">

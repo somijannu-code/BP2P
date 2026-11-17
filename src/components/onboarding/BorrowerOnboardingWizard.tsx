@@ -14,6 +14,11 @@ import {
   Lock,
   Clock
 } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { Input, Select } from '@/components/ui/Input';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 export default function BorrowerOnboardingWizard() {
   const [step, setStep] = useState(1);
@@ -128,395 +133,378 @@ export default function BorrowerOnboardingWizard() {
     }
   };
 
+  const stepLabels = [
+    'Personal Identity',
+    'Financial Coordinates',
+    'Banking & PAN',
+    'Consents & DPDP',
+    'Verification Results',
+  ];
+
   return (
-    <div className="w-full max-w-3xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-800 pb-5 mb-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              Model A Borrower Onboarding
-            </span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-mono text-slate-400 bg-slate-800 border border-slate-700">
-              Sandbox Testbed
-            </span>
-          </div>
-          <h2 className="text-xl font-bold text-white mt-1">Customer Identification & KYC Verification</h2>
-          <p className="text-xs text-slate-400">
-            Compliant with RBI KYC Directions 2025 & DPDP Act 2023 purpose-specific consent rules
-          </p>
-        </div>
-        <div className="text-right">
-          <span className="text-xs font-mono text-slate-400">Step {step} of 5</span>
-          <div className="w-24 h-1.5 bg-slate-800 rounded-full mt-1 overflow-hidden">
-            <div 
-              className="h-full bg-blue-500 transition-all duration-300"
-              style={{ width: `${(step / 5) * 100}%` }}
-            />
-          </div>
-        </div>
-      </div>
+    <div className="space-y-6 max-w-3xl mx-auto">
+      <PageHeader
+        title="Borrower Customer Identification & e-KYC"
+        description="RBI KYC Directions 2025 & DPDP Act 2023 purpose-specific consent verified onboarding."
+        badge={
+          <Badge variant="brand" size="sm">
+            Model A Onboarding
+          </Badge>
+        }
+      />
+
+      {/* Progress Stepper */}
+      <nav aria-label="Progress" className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
+        <ol className="flex items-center justify-between gap-2 overflow-x-auto">
+          {stepLabels.map((lbl, idx) => {
+            const stepNum = idx + 1;
+            const isActive = step === stepNum;
+            const isDone = step > stepNum;
+            return (
+              <li
+                key={stepNum}
+                aria-current={isActive ? 'step' : undefined}
+                className="flex items-center gap-2 shrink-0 text-xs"
+              >
+                <div
+                  className={`w-6 h-6 rounded-full flex items-center justify-center font-mono font-bold text-xs ${
+                    isDone
+                      ? 'bg-emerald-600 text-white'
+                      : isActive
+                      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                  }`}
+                >
+                  {isDone ? '✓' : stepNum}
+                </div>
+                <span className={`hidden sm:inline ${isActive ? 'font-semibold text-slate-900 dark:text-slate-100' : 'text-slate-500'}`}>
+                  {lbl}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
 
       {error && (
-        <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 flex items-start gap-3 text-red-400 text-xs">
-          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-          <div>
-            <strong>Verification Alert:</strong> {error}
-          </div>
+        <div role="alert" className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
-      {/* Step 1: Personal Profile */}
-      {step === 1 && (
-        <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-            <User className="w-4 h-4 text-blue-400" /> Personal Coordinates & Demographics
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">First Legal Name</label>
-              <input
-                type="text"
-                value={formData.firstName}
-                onChange={e => setFormData({ ...formData, firstName: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">Last Legal Name</label>
-              <input
-                type="text"
-                value={formData.lastName}
-                onChange={e => setFormData({ ...formData, lastName: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">Date of Birth</label>
-              <input
-                type="date"
-                value={formData.dateOfBirth}
-                onChange={e => setFormData({ ...formData, dateOfBirth: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">Employment / Occupation</label>
-              <select
-                value={formData.occupationType}
-                onChange={e => setFormData({ ...formData, occupationType: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
-              >
-                <option value="SALARIED">Salaried Employee</option>
-                <option value="SELF_EMPLOYED_PROFESSIONAL">Self-Employed Professional (Doctor, CA, Lawyer)</option>
-                <option value="BUSINESS_OWNER">Business Owner / Trader</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">Annual Income (INR)</label>
-              <input
-                type="number"
-                value={formData.annualIncome}
-                onChange={e => setFormData({ ...formData, annualIncome: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">Source of Funds</label>
-              <select
-                value={formData.sourceOfFunds}
-                onChange={e => setFormData({ ...formData, sourceOfFunds: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
-              >
-                <option value="SALARY">Employment Salary</option>
-                <option value="BUSINESS_PROFITS">Business Revenue</option>
-                <option value="INVESTMENT_RETURNS">Investment Income</option>
-              </select>
-            </div>
-          </div>
-          <div className="pt-2">
-            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={formData.isPep}
-                onChange={e => setFormData({ ...formData, isPep: e.target.checked })}
-                className="rounded border-slate-700 text-blue-600 focus:ring-0 bg-slate-800"
-              />
-              <span>I am a Politically Exposed Person (PEP) or immediate family member of a senior public official.</span>
-            </label>
-          </div>
-        </div>
-      )}
-
-      {/* Step 2: Address */}
-      {step === 2 && (
-        <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-blue-400" /> Current Residential Address (OVD Corroboration)
-          </h3>
-          <div>
-            <label className="text-xs font-medium text-slate-400 block mb-1">Address Line 1</label>
-            <input
-              type="text"
-              value={formData.addressLine1}
-              onChange={e => setFormData({ ...formData, addressLine1: e.target.value })}
-              className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">City</label>
-              <input
-                type="text"
-                value={formData.city}
-                onChange={e => setFormData({ ...formData, city: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">State</label>
-              <input
-                type="text"
-                value={formData.state}
-                onChange={e => setFormData({ ...formData, state: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">Pincode</label>
-              <input
-                type="text"
-                value={formData.pincode}
-                onChange={e => setFormData({ ...formData, pincode: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Step 3: Identity & Bank */}
-      {step === 3 && (
-        <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-blue-400" /> Statutory Identity & Disbursal Bank Account
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">Permanent Account Number (PAN)</label>
-              <input
-                type="text"
-                value={formData.pan}
-                onChange={e => setFormData({ ...formData, pan: e.target.value.toUpperCase() })}
-                pattern="[A-Z]{5}[0-9]{4}[A-Z]{1}"
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm font-mono text-white focus:outline-none focus:border-blue-500"
-              />
-              <span className="text-[11px] text-slate-500 mt-1 block">Verified against NSDL issuing database</span>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">Aadhaar (Digilocker Offline XML)</label>
-              <input
-                type="text"
-                value="XXXX-XXXX-9012"
-                disabled
-                className="w-full px-3 py-2 bg-slate-800/50 border border-slate-700 rounded-lg text-sm font-mono text-slate-500 cursor-not-allowed"
-              />
-              <span className="text-[11px] text-emerald-400 mt-1 block">Zero raw Aadhaar stored (UIDAI Sec 29)</span>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">Bank Account Number</label>
-              <input
-                type="text"
-                value={formData.bankAccount}
-                onChange={e => setFormData({ ...formData, bankAccount: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm font-mono text-white focus:outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-400 block mb-1">Bank IFSC Code</label>
-              <input
-                type="text"
-                value={formData.bankIfsc}
-                onChange={e => setFormData({ ...formData, bankIfsc: e.target.value.toUpperCase() })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm font-mono text-white focus:outline-none focus:border-blue-500"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Step 4: DPDP Purpose-Specific Consents */}
-      {step === 4 && (
-        <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-            <Lock className="w-4 h-4 text-blue-400" /> Digital Personal Data Protection (DPDP Act 2023) Consents
-          </h3>
-          <p className="text-xs text-slate-400">
-            In accordance with Section 6 of the DPDP Act 2023, consents are purpose-specific, unbundled, and auditable.
-          </p>
-
-          <div className="space-y-3 bg-slate-800/50 p-4 rounded-xl border border-slate-700/60 text-xs">
-            <label className="flex items-start gap-3 text-slate-300">
-              <input
-                type="checkbox"
-                checked={formData.consents.TERMS}
-                onChange={e => setFormData({
-                  ...formData,
-                  consents: { ...formData.consents, TERMS: e.target.checked }
-                })}
-                className="mt-0.5 rounded border-slate-700 text-blue-600 focus:ring-0 bg-slate-800"
-              />
-              <div>
-                <strong>Terms of Service & Platform Governance:</strong> I agree to the platform operating rules under Model A manual marketplace.
+      <Card>
+        <CardContent className="p-6">
+          {/* Step 1: Personal Identity */}
+          {step === 1 && (
+            <div className="space-y-4">
+              <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Personal Information (CIDR Match)</h3>
+                <p className="text-xs text-slate-500">Provide official identity details as recorded in DigiLocker / Aadhaar.</p>
               </div>
-            </label>
 
-            <label className="flex items-start gap-3 text-slate-300">
-              <input
-                type="checkbox"
-                checked={formData.consents.KYC}
-                onChange={e => setFormData({
-                  ...formData,
-                  consents: { ...formData.consents, KYC: e.target.checked }
-                })}
-                className="mt-0.5 rounded border-slate-700 text-blue-600 focus:ring-0 bg-slate-800"
-              />
-              <div>
-                <strong>Customer Identification Procedure (CIP):</strong> Authorization to verify PAN and Bank Account coordinates against issuing authority databases.
-              </div>
-            </label>
-
-            <label className="flex items-start gap-3 text-slate-300">
-              <input
-                type="checkbox"
-                checked={formData.consents.BUREAU}
-                onChange={e => setFormData({
-                  ...formData,
-                  consents: { ...formData.consents, BUREAU: e.target.checked }
-                })}
-                className="mt-0.5 rounded border-slate-700 text-blue-600 focus:ring-0 bg-slate-800"
-              />
-              <div>
-                <strong>Credit Information Inquiry (CICRA 2005):</strong> Explicit consent to pull credit score and repayment history from credit bureaus.
-              </div>
-            </label>
-
-            <label className="flex items-start gap-3 text-slate-300">
-              <input
-                type="checkbox"
-                checked={formData.consents.LISTING}
-                onChange={e => setFormData({
-                  ...formData,
-                  consents: { ...formData.consents, LISTING: e.target.checked }
-                })}
-                className="mt-0.5 rounded border-slate-700 text-blue-600 focus:ring-0 bg-slate-800"
-              />
-              <div>
-                <strong>Anonymous Model A Marketplace Listing:</strong> Authorization to list loan request anonymously (preserving PII) for co-lender syndication.
-              </div>
-            </label>
-
-            <label className="flex items-start gap-3 text-slate-400 pt-2 border-t border-slate-700">
-              <input
-                type="checkbox"
-                checked={formData.consents.MARKETING}
-                onChange={e => setFormData({
-                  ...formData,
-                  consents: { ...formData.consents, MARKETING: e.target.checked }
-                })}
-                className="mt-0.5 rounded border-slate-700 text-blue-600 focus:ring-0 bg-slate-800"
-              />
-              <div>
-                <em>(Optional) Marketing & Product Updates:</em> Consent to receive non-transactional newsletters and promotional features.
-              </div>
-            </label>
-          </div>
-        </div>
-      )}
-
-      {/* Step 5: Verification Result / Summary */}
-      {step === 5 && (
-        <div className="space-y-4 text-center py-4">
-          <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto mb-2">
-            <ShieldCheck className="w-8 h-8" />
-          </div>
-          <h3 className="text-lg font-bold text-white">KYC & Onboarding Verification Complete (Sandbox Mode)</h3>
-          <p className="text-xs text-slate-400 max-w-md mx-auto">
-            Your identity has been verified against sandbox testbed registries under Model A operating guidelines.
-          </p>
-
-          {result && (
-            <div className="bg-slate-800/60 border border-slate-700/80 rounded-xl p-4 text-left max-w-lg mx-auto text-xs space-y-2 font-mono">
-              <div className="flex justify-between border-b border-slate-700 pb-1.5">
-                <span className="text-slate-400">Application ID:</span>
-                <span className="text-white">APP-{result.applicationId}</span>
-              </div>
-              <div className="flex justify-between border-b border-slate-700 pb-1.5">
-                <span className="text-slate-400">Onboarding Status:</span>
-                <span className="text-emerald-400 font-bold">{result.status}</span>
-              </div>
-              <div className="flex justify-between border-b border-slate-700 pb-1.5">
-                <span className="text-slate-400">PAN Verification:</span>
-                <span className="text-emerald-400">{result.panVerification?.status} (Score: {result.panVerification?.nameMatchScore}%)</span>
-              </div>
-              <div className="flex justify-between border-b border-slate-700 pb-1.5">
-                <span className="text-slate-400">Penny-Drop Bank Match:</span>
-                <span className="text-emerald-400">{result.bankVerification?.status} (Score: {result.bankVerification?.nameMatchScore}%)</span>
-              </div>
-              <div className="flex justify-between border-b border-slate-700 pb-1.5">
-                <span className="text-slate-400">Sanctions Screening:</span>
-                <span className="text-emerald-400">{result.screeningResult?.sanctions?.matchStatus} (Sandbox)</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Assessed Risk Category:</span>
-                <span className="text-blue-400 font-bold">{result.riskAssessment?.riskCategory} (Score: {result.riskAssessment?.riskScore}/100)</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="First Name"
+                  value={formData.firstName}
+                  onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                  required
+                />
+                <Input
+                  label="Last Name"
+                  value={formData.lastName}
+                  onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                  required
+                />
+                <Input
+                  label="Date of Birth"
+                  type="date"
+                  value={formData.dateOfBirth}
+                  onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
+                  required
+                />
+                <Select
+                  label="Gender"
+                  value={formData.gender}
+                  onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                >
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                </Select>
+                <div className="sm:col-span-2">
+                  <Input
+                    label="Current Residential Address"
+                    value={formData.addressLine1}
+                    onChange={(e) => setFormData({ ...formData, addressLine1: e.target.value })}
+                    required
+                  />
+                </div>
+                <Input
+                  label="City"
+                  value={formData.city}
+                  onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                  required
+                />
+                <Input
+                  label="State"
+                  value={formData.state}
+                  onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                  required
+                />
+                <Input
+                  label="Pincode"
+                  value={formData.pincode}
+                  onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
+                  maxLength={6}
+                  required
+                />
               </div>
             </div>
           )}
-        </div>
-      )}
 
-      {/* Footer Navigation Buttons */}
-      <div className="flex items-center justify-between border-t border-slate-800 pt-5 mt-6">
-        {step > 1 && step < 5 ? (
-          <button
-            onClick={handleBack}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back
-          </button>
-        ) : (
-          <div />
-        )}
+          {/* Step 2: Financial Coordinates */}
+          {step === 2 && (
+            <div className="space-y-4">
+              <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Financial Profile & PEP Status</h3>
+                <p className="text-xs text-slate-500">Declared income and regulatory Politically Exposed Person (PEP) check.</p>
+              </div>
 
-        {step < 4 && (
-          <button
-            onClick={handleNext}
-            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ml-auto"
-          >
-            Next <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Select
+                  label="Occupation Type"
+                  value={formData.occupationType}
+                  onChange={(e) => setFormData({ ...formData, occupationType: e.target.value })}
+                >
+                  <option value="SALARIED">Salaried Employee</option>
+                  <option value="SELF_EMPLOYED_PROFESSIONAL">Self Employed Professional</option>
+                  <option value="BUSINESS">Business / Trader</option>
+                  <option value="RETIRED">Retired</option>
+                </Select>
 
-        {step === 4 && (
-          <button
-            onClick={handleSubmit}
-            disabled={loading}
-            className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ml-auto disabled:opacity-50"
-          >
-            {loading ? 'Verifying Coordinates...' : 'Submit & Complete KYC'}
-          </button>
-        )}
+                <Select
+                  label="Primary Source of Funds"
+                  value={formData.sourceOfFunds}
+                  onChange={(e) => setFormData({ ...formData, sourceOfFunds: e.target.value })}
+                >
+                  <option value="SALARY">Salary / Wages</option>
+                  <option value="BUSINESS_PROFITS">Business Revenue</option>
+                  <option value="INVESTMENT_INCOME">Investment Income</option>
+                </Select>
 
-        {step === 5 && (
-          <button
-            onClick={() => setStep(1)}
-            className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold mx-auto transition"
-          >
-            Start Fresh Application
-          </button>
-        )}
-      </div>
+                <div className="sm:col-span-2">
+                  <Input
+                    label="Declared Annual Income (₹)"
+                    type="number"
+                    value={formData.annualIncome}
+                    onChange={(e) => setFormData({ ...formData, annualIncome: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="p-4 rounded-lg bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.isPep}
+                    onChange={(e) => setFormData({ ...formData, isPep: e.target.checked })}
+                    className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                  />
+                  <div className="text-xs text-slate-700 dark:text-slate-300">
+                    <span className="font-semibold block">Politically Exposed Person (PEP) Declaration</span>
+                    <span className="text-slate-500 block text-[11px] mt-0.5">
+                      Check this box if you or any close relative holds a prominent public function (RBI Master Direction on KYC).
+                    </span>
+                  </div>
+                </label>
+              </div>
+            </div>
+          )}
+
+          {/* Step 3: Banking & PAN */}
+          {step === 3 && (
+            <div className="space-y-4">
+              <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Banking & Direct Tax Coordinates</h3>
+                <p className="text-xs text-slate-500">Linked bank account for penny-drop verification and eNACH mandate.</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <Input
+                    label="Permanent Account Number (PAN)"
+                    value={formData.pan}
+                    onChange={(e) => setFormData({ ...formData, pan: e.target.value.toUpperCase() })}
+                    helperText="Mandatory under Section 139A of Income-tax Act, 1961"
+                    required
+                  />
+                </div>
+
+                <Input
+                  label="Bank Account Number"
+                  value={formData.bankAccount}
+                  onChange={(e) => setFormData({ ...formData, bankAccount: e.target.value })}
+                  required
+                />
+
+                <Input
+                  label="Bank IFSC Code"
+                  value={formData.bankIfsc}
+                  onChange={(e) => setFormData({ ...formData, bankIfsc: e.target.value.toUpperCase() })}
+                  required
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Step 4: Consents & DPDP */}
+          {step === 4 && (
+            <div className="space-y-4">
+              <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Digital Personal Data Protection (DPDP) Consents</h3>
+                <p className="text-xs text-slate-500">Statutory notice and itemized purpose consent pursuant to DPDP Act, 2023.</p>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                {[
+                  { key: 'TERMS', label: 'Platform Terms of Service & Model A Borrowing Guidelines' },
+                  { key: 'PRIVACY', label: 'DPDP Privacy Notice & Data Principal Rights' },
+                  { key: 'KYC', label: 'Customer Due Diligence & C-KYC Registry Search' },
+                  { key: 'PAN', label: 'NSDL / Income Tax PAN Name & Authenticity Verification' },
+                  { key: 'BANK', label: 'IMPS Penny-Drop Verification & Name Match Validation' },
+                  { key: 'BUREAU', label: 'CIBIL / Experian Credit Bureau Score Pull (CICRA Act, 2005)' },
+                  { key: 'LISTING', label: 'Anonymized Listing on Manual P2P Marketplace (Model A)' },
+                ].map((item) => (
+                  <label key={item.key} className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={(formData.consents as any)[item.key]}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          consents: { ...formData.consents, [item.key]: e.target.checked },
+                        })
+                      }
+                      className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                    />
+                    <span className="text-slate-700 dark:text-slate-300 font-medium">{item.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Step 5: Verification Results */}
+          {step === 5 && (
+            <div className="space-y-4 text-center py-4">
+              <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                KYC & Onboarding Verification Complete (Sandbox Testbed)
+              </h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Customer identity verified against sandbox registries under Model A guidelines.
+              </p>
+
+              {result && (
+                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19]/60 max-w-lg mx-auto text-xs text-left">
+                  <table className="w-full">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                      <tr>
+                        <td className="p-3 font-semibold text-slate-500">Application ID</td>
+                        <td className="p-3 font-mono font-bold text-slate-900 dark:text-slate-100 text-right">APP-{result.applicationId}</td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-semibold text-slate-500">Onboarding Status</td>
+                        <td className="p-3 text-right">
+                          <Badge variant="success" size="sm" dot>{result.status}</Badge>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-semibold text-slate-500">PAN Verification Match</td>
+                        <td className="p-3 font-mono text-emerald-600 dark:text-emerald-400 font-semibold text-right">
+                          {result.panVerification?.status} ({result.panVerification?.nameMatchScore}%)
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-semibold text-slate-500">Bank Penny-Drop Match</td>
+                        <td className="p-3 font-mono text-emerald-600 dark:text-emerald-400 font-semibold text-right">
+                          {result.bankVerification?.status} ({result.bankVerification?.nameMatchScore}%)
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-semibold text-slate-500">Sanctions Screening</td>
+                        <td className="p-3 text-emerald-600 dark:text-emerald-400 font-semibold text-right">
+                          {result.screeningResult?.sanctions?.matchStatus || 'CLEAR'} (No Matches)
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="p-3 font-semibold text-slate-500">Assessed AML Risk Tier</td>
+                        <td className="p-3 text-right">
+                          <Badge variant="info" size="sm">
+                            {result.riskAssessment?.riskCategory || 'LOW_RISK'}
+                          </Badge>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+
+        <CardFooter>
+          {step > 1 && step < 5 ? (
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
+              onClick={handleBack}
+            >
+              Previous
+            </Button>
+          ) : (
+            <div />
+          )}
+
+          {step < 4 && (
+            <Button
+              variant="primary"
+              size="sm"
+              rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+              onClick={handleNext}
+            >
+              Next Step
+            </Button>
+          )}
+
+          {step === 4 && (
+            <Button
+              variant="brand"
+              size="sm"
+              isLoading={loading}
+              onClick={handleSubmit}
+              rightIcon={<ShieldCheck className="w-4 h-4" />}
+            >
+              Submit & Verify e-KYC
+            </Button>
+          )}
+
+          {step === 5 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setStep(1)}
+            >
+              Start Fresh Application
+            </Button>
+          )}
+        </CardFooter>
+      </Card>
     </div>
   );
 }

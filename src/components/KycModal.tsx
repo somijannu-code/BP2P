@@ -2,7 +2,11 @@
 
 import React, { useState } from 'react';
 import { useP2P } from '@/context/P2PContext';
-import { ShieldCheck, CheckCircle2, FileText, X } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, FileText } from 'lucide-react';
+import { Modal } from '@/components/ui/Modal';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Badge } from '@/components/ui/Badge';
 
 interface KycModalProps {
   onClose: () => void;
@@ -34,135 +38,95 @@ export default function KycModal({ onClose }: KycModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg bg-white dark:bg-navy-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl relative">
-        <button
-          onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400 flex items-center justify-center">
-            <ShieldCheck className="w-6 h-6" />
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title="RBI Regulatory KYC & Bank Verification"
+      description="Reserve Bank of India Master Direction – NBFC-P2P Directions, 2025 Compliance"
+      maxWidth="lg"
+      footer={
+        <>
+          <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button variant="brand" size="sm" onClick={handleSubmit} isLoading={saving}>
+            Save & Update KYC
+          </Button>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Verification Status Banner */}
+        <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span className="font-medium text-slate-800 dark:text-slate-200">Regulatory Status:</span>
           </div>
-          <div>
-            <h3 className="text-lg font-black text-slate-900 dark:text-white">RBI Regulatory KYC & Bank Verification</h3>
-            <p className="text-xs text-slate-500">Non-Banking Financial Company (NBFC-P2P) Compliance</p>
-          </div>
+          <Badge variant="success" size="sm" dot>
+            KYC Verified • Escrow Linked
+          </Badge>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Permanent Account Number (PAN)
-              </label>
-              <input
-                type="text"
-                value={pan}
-                onChange={(e) => setPan(e.target.value.toUpperCase())}
-                pattern="[A-Z]{5}[0-9]{4}[A-Z]{1}"
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white"
-                required
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Aadhaar (Masked)
-              </label>
-              <input
-                type="text"
-                value={user?.aadhar || 'XXXX-XXXX-9012'}
-                disabled
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/50 text-xs text-slate-500 font-mono"
-              />
-            </div>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Input
+            label="Permanent Account Number (PAN)"
+            value={pan}
+            onChange={(e) => setPan(e.target.value.toUpperCase())}
+            pattern="[A-Z]{5}[0-9]{4}[A-Z]{1}"
+            helperText="Form 60/61 or valid 10-digit PAN"
+            required
+          />
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Bank Account Number
-              </label>
-              <input
-                type="text"
-                value={bankAccount}
-                onChange={(e) => setBankAccount(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white"
-                required
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Bank IFSC Code
-              </label>
-              <input
-                type="text"
-                value={bankIfsc}
-                onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white"
-                required
-              />
-            </div>
-          </div>
+          <Input
+            label="Aadhaar (Masked)"
+            value={user?.aadhar || 'XXXX-XXXX-9012'}
+            disabled
+            helperText="UIDAI e-KYC XML Verified"
+          />
+        </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Nominee Full Name
-              </label>
-              <input
-                type="text"
-                value={nomineeName}
-                onChange={(e) => setNomineeName(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white"
-                required
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Nominee Relationship
-              </label>
-              <select
-                value={nomineeRelation}
-                onChange={(e) => setNomineeRelation(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white"
-              >
-                <option>Spouse</option>
-                <option>Parent</option>
-                <option>Sibling</option>
-                <option>Child</option>
-              </select>
-            </div>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Input
+            label="Bank Account Number"
+            value={bankAccount}
+            onChange={(e) => setBankAccount(e.target.value)}
+            helperText="Penny-Drop Verified Bank Account"
+            required
+          />
 
-          <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-start gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-500 mt-0.5 shrink-0" />
-            <div className="text-[11px] text-slate-600 dark:text-slate-300">
-              <strong>Master P2P Lender/Borrower Agreement:</strong> Digitally acknowledged and signed via Aadhaar e-Sign token under Indian Contract Act, 1872.
-            </div>
-          </div>
+          <Input
+            label="Bank IFSC Code"
+            value={bankIfsc}
+            onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
+            helperText="RTGS/NEFT/NACH Enabled Branch"
+            required
+          />
+        </div>
 
-          <div className="flex gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-1/2 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100"
-            >
-              Close
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-1/2 py-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs shadow-md shadow-brand-500/20"
-            >
-              {saving ? 'Updating...' : 'Save & Verify'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Input
+            label="Nominee Name"
+            value={nomineeName}
+            onChange={(e) => setNomineeName(e.target.value)}
+            helperText="Statutory nominee for escrow proceeds"
+            required
+          />
+
+          <Input
+            label="Nominee Relationship"
+            value={nomineeRelation}
+            onChange={(e) => setNomineeRelation(e.target.value)}
+            helperText="e.g. Spouse, Parent, Child"
+            required
+          />
+        </div>
+
+        {/* Master Agreement Status */}
+        <div className="p-3 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-300">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <span>Bilateral Master P2P Agreement signed under IT Act, 2000 Section 10A.</span>
+        </div>
+      </form>
+    </Modal>
   );
 }

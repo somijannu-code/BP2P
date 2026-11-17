@@ -1,0 +1,226 @@
+[
+  {
+    "targetId": "01_public_landing_desktop",
+    "file": "01_public_landing_desktop.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=PUBLIC",
+    "sizeBytes": 195958
+  },
+  {
+    "targetId": "01_public_landing_tablet",
+    "file": "01_public_landing_tablet.png",
+    "viewport": "768x1024",
+    "isMobile": true,
+    "url": "http://localhost:3000/?role=PUBLIC",
+    "sizeBytes": 145157
+  },
+  {
+    "targetId": "01_public_landing_mobile",
+    "file": "01_public_landing_mobile.png",
+    "viewport": "375x812",
+    "isMobile": true,
+    "url": "http://localhost:3000/?role=PUBLIC",
+    "sizeBytes": 69335
+  },
+  {
+    "targetId": "02_borrower_dashboard_desktop",
+    "file": "02_borrower_dashboard_desktop.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=BORROWER&tab=borrower_overview",
+    "sizeBytes": 171142
+  },
+  {
+    "targetId": "02_borrower_dashboard_mobile",
+    "file": "02_borrower_dashboard_mobile.png",
+    "viewport": "375x812",
+    "isMobile": true,
+    "url": "http://localhost:3000/?role=BORROWER&tab=borrower_overview",
+    "sizeBytes": 59345
+  },
+  {
+    "targetId": "03_borrower_onboarding_desktop",
+    "file": "03_borrower_onboarding_desktop.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=BORROWER&tab=borrower_onboarding&step=1",
+    "sizeBytes": 110516
+  },
+  {
+    "targetId": "04_borrower_verification_tracker",
+    "file": "04_borrower_verification_tracker.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=BORROWER&tab=borrower_onboarding&step=5",
+    "sizeBytes": 120564
+  },
+  {
+    "targetId": "05_borrower_loan_application",
+    "file": "05_borrower_loan_application.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=BORROWER&tab=apply_loan",
+    "sizeBytes": 117703
+  },
+  {
+    "targetId": "06_borrower_repayments_desktop",
+    "file": "06_borrower_repayments_desktop.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=BORROWER&tab=repayments",
+    "sizeBytes": 105775
+  },
+  {
+    "targetId": "06_borrower_repayments_mobile",
+    "file": "06_borrower_repayments_mobile.png",
+    "viewport": "375x812",
+    "isMobile": true,
+    "url": "http://localhost:3000/?role=BORROWER&tab=repayments",
+    "sizeBytes": 54664
+  },
+  {
+    "targetId": "07_borrower_repayment_receipt",
+    "file": "07_borrower_repayment_receipt.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=BORROWER&tab=repayments&receipt=true",
+    "sizeBytes": 124090
+  },
+  {
+    "targetId": "08_lender_dashboard_desktop",
+    "file": "08_lender_dashboard_desktop.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=LENDER&tab=dashboard",
+    "sizeBytes": 174536
+  },
+  {
+    "targetId": "08_lender_dashboard_mobile",
+    "file": "08_lender_dashboard_mobile.png",
+    "viewport": "375x812",
+    "isMobile": true,
+    "url": "http://localhost:3000/?role=LENDER&tab=dashboard",
+    "sizeBytes": 61995
+  },
+  {
+    "targetId": "09_lender_onboarding_desktop",
+    "file": "09_lender_onboarding_desktop.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=LENDER&tab=lender_onboarding&step=1",
+    "sizeBytes": 115641
+  },
+  {
+    "targetId": "10_manual_marketplace_desktop",
+    "file": "10_manual_marketplace_desktop.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=LENDER&tab=marketplace",
+    "sizeBytes": 104800
+  },
+  {
+    "targetId": "10_manual_marketplace_tablet",
+    "file": "10_manual_marketplace_tablet.png",
+    "viewport": "768x1024",
+    "isMobile": true,
+    "url": "http://localhost:3000/?role=LENDER&tab=marketplace",
+    "sizeBytes": 100009
+  },
+  {
+    "targetId": "10_manual_marketplace_mobile",
+    "file": "10_manual_marketplace_mobile.png",
+    "viewport": "375x812",
+    "isMobile": true,
+    "url": "http://localhost:3000/?role=LENDER&tab=marketplace",
+    "sizeBytes": 58976
+  },
+  {
+    "targetId": "11_loan_details_modal",
+    "file": "11_loan_details_modal.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=LENDER&tab=marketplace&modal=details",
+    "sizeBytes": 119414
+  },
+  {
+    "targetId": "12_explicit_lender_approval_modal",
+    "file": "12_explicit_lender_approval_modal.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=LENDER&tab=marketplace&modal=consent",
+    "sizeBytes": 139542
+  },
+  {
+    "targetId": "13_lender_servicing_desktop",
+    "file": "13_lender_servicing_desktop.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=LENDER&tab=servicing",
+    "sizeBytes": 107582
+  },
+  {
+    "targetId": "14_operations_overview_desktop",
+    "file": "14_operations_overview_desktop.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=ADMIN&tab=operations&section=overview",
+    "sizeBytes": 206832
+  },
+  {
+    "targetId": "14_operations_overview_tablet",
+    "file": "14_operations_overview_tablet.png",
+    "viewport": "1024x768",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=ADMIN&tab=operations&section=overview",
+    "sizeBytes": 163740
+  },
+  {
+    "targetId": "15_maker_checker_origination",
+    "file": "15_maker_checker_origination.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=ADMIN&tab=origination",
+    "sizeBytes": 123678
+  },
+  {
+    "targetId": "16_fair_collections_dpd",
+    "file": "16_fair_collections_dpd.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=ADMIN&tab=operations&section=collections",
+    "sizeBytes": 140127
+  },
+  {
+    "targetId": "17_reconciliation_financial_ops",
+    "file": "17_reconciliation_financial_ops.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=ADMIN&tab=operations&section=financial_ops",
+    "sizeBytes": 155069
+  },
+  {
+    "targetId": "18_compliance_aml_hub",
+    "file": "18_compliance_aml_hub.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=ADMIN&tab=compliance",
+    "sizeBytes": 146056
+  },
+  {
+    "targetId": "19_grievance_ombudsman_queue",
+    "file": "19_grievance_ombudsman_queue.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=ADMIN&tab=compliance&subtab=grievances",
+    "sizeBytes": 161218
+  },
+  {
+    "targetId": "20_institutional_integrations_gates",
+    "file": "20_institutional_integrations_gates.png",
+    "viewport": "1440x960",
+    "isMobile": false,
+    "url": "http://localhost:3000/?role=ADMIN&tab=integrations",
+    "sizeBytes": 210010
+  }
+]
