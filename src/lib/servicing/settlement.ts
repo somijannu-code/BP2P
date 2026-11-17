@@ -353,12 +353,22 @@ export class LoanSettlementService {
     };
   }
 
+  private static formatDate(val: any): string {
+    if (!val) return '';
+    if (val instanceof Date) return val.toISOString().split('T')[0];
+    const s = String(val);
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+    const d = new Date(val);
+    if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
+    return s;
+  }
+
   private static mapQuote(row: any): SettlementQuote {
     return {
       id: Number(row.id),
       quote_uuid: row.quote_uuid,
       loan_id: Number(row.loan_id),
-      valid_until: String(row.valid_until).split('T')[0],
+      valid_until: this.formatDate(row.valid_until),
       principal_balance_paise: BigInt(row.principal_balance_paise),
       interest_accrued_paise: BigInt(row.interest_accrued_paise),
       prepayment_waiver_paise: BigInt(row.prepayment_waiver_paise),

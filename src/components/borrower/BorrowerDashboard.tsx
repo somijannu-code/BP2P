@@ -43,7 +43,7 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
       <div className="bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 text-white p-6 rounded-3xl border border-blue-800 shadow-xl relative overflow-hidden">
         <div className="relative z-10">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-400">Borrower Portal</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-blue-400">Borrower Portal (Sandbox Testbed)</span>
             <span className="text-slate-500">•</span>
             <span className="text-xs text-slate-300">Borrower ID: {user?.borrowerId}</span>
           </div>
@@ -91,7 +91,7 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
         {/* Active Loan Status */}
         <div className="bg-white dark:bg-navy-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Current Loan Status</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Current Loan Status (Sandbox)</span>
             <Clock className="w-5 h-5 text-blue-500" />
           </div>
           <div className="text-xl font-black text-slate-900 dark:text-white mt-1">

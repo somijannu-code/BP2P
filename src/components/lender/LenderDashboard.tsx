@@ -81,7 +81,7 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
         {/* Available Escrow Balance */}
         <div className="bg-white dark:bg-navy-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Available in Escrow</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Available in Escrow (Sandbox)</span>
             <Wallet className="w-5 h-5 text-brand-500" />
           </div>
           <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -110,7 +110,7 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
         {/* Locked Principal (Deployed Capital) */}
         <div className="bg-white dark:bg-navy-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Active Deployed Capital</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Active Deployed Capital (Sandbox)</span>
             <Layers className="w-5 h-5 text-blue-500" />
           </div>
           <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -129,7 +129,7 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
         {/* Total Returns Earned */}
         <div className="bg-white dark:bg-navy-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Total Interest Earned</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Total Interest Earned (Sandbox)</span>
             <TrendingUp className="w-5 h-5 text-emerald-500" />
           </div>
           <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
@@ -144,7 +144,7 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
         {/* Weighted Portfolio APR */}
         <div className="bg-slate-900 border border-slate-800 p-6 rounded-3xl text-white shadow-sm">
           <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Weighted Portfolio APR</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Simulated Portfolio APR</span>
             <Zap className="w-5 h-5 text-brand-400" />
           </div>
           <div className="text-3xl font-black tracking-tight">{wallet?.netIrr || 14.5}%</div>

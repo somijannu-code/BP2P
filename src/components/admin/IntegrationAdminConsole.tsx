@@ -140,7 +140,7 @@ export default function IntegrationAdminConsole() {
               Institutional Integration Administration
             </h2>
             <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-              Enforcing RBI Master Directions 2017/2019, Digital Lending Guidelines 2022 & fail-closed live execution gates. All financial operations in Phase 5 run under strict sandbox simulation.
+              Enforcing RBI Master Direction – NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370), Digital Lending Guidelines & fail-closed live execution gates. All financial operations in Phase 5 run under strict sandbox simulation.
             </p>
           </div>
 

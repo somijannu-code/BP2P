@@ -1,0 +1,268 @@
+{
+  "timestamp": "2026-11-17T05:00:43.184Z",
+  "environment": "Google Antigravity Sandbox (Model A Local Development)",
+  "trialBalanceBalanced": true,
+  "totalDebitsPaise": "6945628",
+  "totalCreditsPaise": "6945628",
+  "transactions": [
+    {
+      "scenario": "1. Loan Funding (Disbursement)",
+      "transactionId": "1",
+      "transactionUuid": "TX-DISB-2026-001",
+      "idempotencyKey": "IDEMP-DISB-LN101-20260228",
+      "sourceEventType": "LOAN_DISBURSEMENT",
+      "description": "Sandbox Loan Disbursal of ₹50,000 from Escrow 1 to Borrower Bank Account",
+      "totalAmountPaise": "5000000",
+      "totalAmountRupees": "50000.00",
+      "isReversed": false,
+      "reversedOriginalId": null,
+      "lines": [
+        {
+          "accountCode": "1010",
+          "direction": "DEBIT",
+          "amountPaise": "5000000",
+          "amountRupees": "50000.00",
+          "participantId": "101"
+        },
+        {
+          "accountCode": "1001",
+          "direction": "CREDIT",
+          "amountPaise": "5000000",
+          "amountRupees": "50000.00",
+          "participantId": null
+        }
+      ]
+    },
+    {
+      "scenario": "2. Investment Posting (Slice Commitment)",
+      "transactionId": "2",
+      "transactionUuid": "TX-INV-2026-002",
+      "idempotencyKey": "IDEMP-INV-L201-LN101-20260228",
+      "sourceEventType": "INVESTMENT_ALLOCATION",
+      "description": "Sandbox Investment Slice Allocation of ₹10,000 committed by Lender #201 to Loan #101",
+      "totalAmountPaise": "1000000",
+      "totalAmountRupees": "10000.00",
+      "isReversed": false,
+      "reversedOriginalId": null,
+      "lines": [
+        {
+          "accountCode": "2001",
+          "direction": "DEBIT",
+          "amountPaise": "1000000",
+          "amountRupees": "10000.00",
+          "participantId": "201"
+        },
+        {
+          "accountCode": "2002",
+          "direction": "CREDIT",
+          "amountPaise": "1000000",
+          "amountRupees": "10000.00",
+          "participantId": "101"
+        }
+      ]
+    },
+    {
+      "scenario": "3. Repayment Posting (Collection Escrow Inward)",
+      "transactionId": "3",
+      "transactionUuid": "TX-REPAY-2026-003",
+      "idempotencyKey": "IDEMP-REPAY-LN101-INST01-20260305",
+      "sourceEventType": "BORROWER_REPAYMENT_COLLECTION",
+      "description": "Sandbox Borrower Installment #1 Inward of ₹4,478.14 collected into Escrow 2 via eNACH",
+      "totalAmountPaise": "447814",
+      "totalAmountRupees": "4478.14",
+      "isReversed": false,
+      "reversedOriginalId": null,
+      "lines": [
+        {
+          "accountCode": "1002",
+          "direction": "DEBIT",
+          "amountPaise": "447814",
+          "amountRupees": "4478.14",
+          "participantId": null
+        },
+        {
+          "accountCode": "2010",
+          "direction": "CREDIT",
+          "amountPaise": "447814",
+          "amountRupees": "4478.14",
+          "participantId": null
+        }
+      ]
+    },
+    {
+      "scenario": "4. Repayment Allocation (Waterfall Execution)",
+      "transactionId": "4",
+      "transactionUuid": "TX-WATERFALL-2026-004",
+      "idempotencyKey": "IDEMP-WATERFALL-LN101-INST01-20260305",
+      "sourceEventType": "WATERFALL_ALLOCATION",
+      "description": "Sandbox Repayment Waterfall: Principal receivable reduction and Platform facilitation fee",
+      "totalAmountPaise": "447814",
+      "totalAmountRupees": "4478.14",
+      "isReversed": false,
+      "reversedOriginalId": null,
+      "lines": [
+        {
+          "accountCode": "2010",
+          "direction": "DEBIT",
+          "amountPaise": "447814",
+          "amountRupees": "4478.14",
+          "participantId": null
+        },
+        {
+          "accountCode": "1010",
+          "direction": "CREDIT",
+          "amountPaise": "391564",
+          "amountRupees": "3915.64",
+          "participantId": "101"
+        },
+        {
+          "accountCode": "4001",
+          "direction": "CREDIT",
+          "amountPaise": "56250",
+          "amountRupees": "562.50",
+          "participantId": null
+        }
+      ]
+    },
+    {
+      "scenario": "5. Reversal of Erroneous / Failed Transaction",
+      "transactionId": "6",
+      "transactionUuid": "TX-REV-2026-005B",
+      "idempotencyKey": "IDEMP-REV-FEE-20260306",
+      "sourceEventType": "TRANSACTION_REVERSAL",
+      "description": "Compensating Reversal of Erroneous Penal Fee Levy #TX-ERR-2026-005A per Maker-Checker Audit",
+      "totalAmountPaise": "25000",
+      "totalAmountRupees": "250.00",
+      "isReversed": false,
+      "reversedOriginalId": "5",
+      "lines": [
+        {
+          "accountCode": "4002",
+          "direction": "DEBIT",
+          "amountPaise": "25000",
+          "amountRupees": "250.00",
+          "participantId": null
+        },
+        {
+          "accountCode": "1010",
+          "direction": "CREDIT",
+          "amountPaise": "25000",
+          "amountRupees": "250.00",
+          "participantId": "101"
+        }
+      ]
+    }
+  ],
+  "trialBalanceRows": [
+    {
+      "accountCode": "1001",
+      "accountName": "Bank Asset: Escrow 1 (Lender Pool)",
+      "accountType": "ASSET",
+      "totalDebitsPaise": "0",
+      "totalDebitsRupees": "0.00",
+      "totalCreditsPaise": "5000000",
+      "totalCreditsRupees": "50000.00",
+      "netBalancePaise": "-5000000",
+      "netBalanceRupees": "-50000.00"
+    },
+    {
+      "accountCode": "1002",
+      "accountName": "Bank Asset: Escrow 2 (Borrower Pool)",
+      "accountType": "ASSET",
+      "totalDebitsPaise": "447814",
+      "totalDebitsRupees": "4478.14",
+      "totalCreditsPaise": "0",
+      "totalCreditsRupees": "0.00",
+      "netBalancePaise": "447814",
+      "netBalanceRupees": "4478.14"
+    },
+    {
+      "accountCode": "1003",
+      "accountName": "Bank Asset: Platform Operational Account",
+      "accountType": "ASSET",
+      "totalDebitsPaise": "0",
+      "totalDebitsRupees": "0.00",
+      "totalCreditsPaise": "0",
+      "totalCreditsRupees": "0.00",
+      "netBalancePaise": "0",
+      "netBalanceRupees": "0.00"
+    },
+    {
+      "accountCode": "1010",
+      "accountName": "Loan Principal Outstanding (Receivable)",
+      "accountType": "ASSET",
+      "totalDebitsPaise": "5025000",
+      "totalDebitsRupees": "50250.00",
+      "totalCreditsPaise": "416564",
+      "totalCreditsRupees": "4165.64",
+      "netBalancePaise": "4608436",
+      "netBalanceRupees": "46084.36"
+    },
+    {
+      "accountCode": "2001",
+      "accountName": "Lender Payable: Unallocated Escrow 1",
+      "accountType": "LIABILITY",
+      "totalDebitsPaise": "1000000",
+      "totalDebitsRupees": "10000.00",
+      "totalCreditsPaise": "0",
+      "totalCreditsRupees": "0.00",
+      "netBalancePaise": "-1000000",
+      "netBalanceRupees": "-10000.00"
+    },
+    {
+      "accountCode": "2002",
+      "accountName": "Borrower Disbursement Payable",
+      "accountType": "LIABILITY",
+      "totalDebitsPaise": "0",
+      "totalDebitsRupees": "0.00",
+      "totalCreditsPaise": "1000000",
+      "totalCreditsRupees": "10000.00",
+      "netBalancePaise": "1000000",
+      "netBalanceRupees": "10000.00"
+    },
+    {
+      "accountCode": "2010",
+      "accountName": "Lender Payable: Realized EMI Collections",
+      "accountType": "LIABILITY",
+      "totalDebitsPaise": "447814",
+      "totalDebitsRupees": "4478.14",
+      "totalCreditsPaise": "447814",
+      "totalCreditsRupees": "4478.14",
+      "netBalancePaise": "0",
+      "netBalanceRupees": "0.00"
+    },
+    {
+      "accountCode": "4001",
+      "accountName": "Platform Facilitation Fee Income",
+      "accountType": "REVENUE",
+      "totalDebitsPaise": "0",
+      "totalDebitsRupees": "0.00",
+      "totalCreditsPaise": "56250",
+      "totalCreditsRupees": "562.50",
+      "netBalancePaise": "56250",
+      "netBalanceRupees": "562.50"
+    },
+    {
+      "accountCode": "4002",
+      "accountName": "Late Payment Penal Charges Income",
+      "accountType": "REVENUE",
+      "totalDebitsPaise": "25000",
+      "totalDebitsRupees": "250.00",
+      "totalCreditsPaise": "25000",
+      "totalCreditsRupees": "250.00",
+      "netBalancePaise": "0",
+      "netBalanceRupees": "0.00"
+    },
+    {
+      "accountCode": "5001",
+      "accountName": "Bank Trustee Service Expense",
+      "accountType": "EXPENSE",
+      "totalDebitsPaise": "0",
+      "totalDebitsRupees": "0.00",
+      "totalCreditsPaise": "0",
+      "totalCreditsRupees": "0.00",
+      "netBalancePaise": "0",
+      "netBalanceRupees": "0.00"
+    }
+  ]
+}

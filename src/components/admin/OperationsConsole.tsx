@@ -128,7 +128,7 @@ export default function OperationsConsole() {
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-black uppercase tracking-wider text-brand-400">Operations & Credit Risk</span>
             <span className="text-slate-500">•</span>
-            <span className="text-xs text-slate-400">Maker-Checker Authority</span>
+            <span className="text-xs text-slate-400">Maker-Checker Authority (Sandbox)</span>
           </div>
           <h1 className="text-2xl font-black tracking-tight">Institutional Operations Console</h1>
           <p className="text-xs text-slate-400 mt-1 max-w-xl">

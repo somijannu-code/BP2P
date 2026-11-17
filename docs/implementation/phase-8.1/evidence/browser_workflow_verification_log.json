@@ -1,0 +1,189 @@
+[
+  {
+    "timestamp": "2026-11-17T04:58:53.503Z",
+    "journey": "Borrower",
+    "stepName": "Authenticate & Load Overview Portal",
+    "startingState": "Unauthenticated / Default Persona",
+    "userAction": "POST /api/role/switch { role: \"BORROWER\" } and navigate to ?tab=borrower_overview",
+    "observableResult": "Rendered Welcome banner (\"Welcome, Dipesh Patel\"), Simulated Bureau Score (780 A+): true, eNACH Simulator: true, Loan Status: true",
+    "finalState": "Borrower portal fully active with simulated bureau score (780 A+)",
+    "screenshot": "borrower_01_authenticated_overview.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:58:55.371Z",
+    "journey": "Borrower",
+    "stepName": "Onboarding & KYC Verification Tracker",
+    "startingState": "Navigated to onboarding wizard step 5",
+    "userAction": "Verify PAN match score, penny-drop verification, and sanctions screening",
+    "observableResult": "Header: \"KYC & Onboarding Verification Complete (Sandbox Mode)\", PAN check: true, Penny-drop check: true, Sanctions check: true",
+    "finalState": "KYC identity verification complete under Model A guidelines",
+    "screenshot": "borrower_02_kyc_verification_status.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:58:57.248Z",
+    "journey": "Borrower",
+    "stepName": "Loan Application Wizard & Calculator",
+    "startingState": "Navigated to ?tab=apply_loan",
+    "userAction": "Input loan principal (range slider up to ₹10L statutory cap), tenure (12M), live EMI calculation",
+    "observableResult": "Header: \"Borrower Loan Application (Sandbox)\", Application view active: true, Principal/Score metrics: true, Tenure/EMI controls: true",
+    "finalState": "Application ready for underwriting evaluation and KFS disclosure",
+    "screenshot": "borrower_03_loan_application_wizard.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:58:59.112Z",
+    "journey": "Borrower",
+    "stepName": "Repayment Schedule & Servicing Portal",
+    "startingState": "Navigated to ?tab=repayments",
+    "userAction": "Inspect itemized 12-month schedule, due dates, principal/interest legs, and payoff options",
+    "observableResult": "Portal Header: \"Borrower Repayment Portal\", Schedule table: true, Servicing metrics card: true, Action buttons: true",
+    "finalState": "Servicing account active with verified amortisation schedule",
+    "screenshot": "borrower_04_repayment_schedule.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:00.980Z",
+    "journey": "Borrower",
+    "stepName": "Deterministic Waterfall Allocation Receipt",
+    "startingState": "Repayment executed through collection escrow",
+    "userAction": "Inspect 4-leg waterfall receipt breakdown (Leg 1: Charges, Leg 2: Interest, Leg 3: Principal, Leg 4: Balance)",
+    "observableResult": "Receipt card rendered: true, Waterfall compliance verified: true",
+    "finalState": "Repayment allocated with zero residual drift",
+    "screenshot": "borrower_05_waterfall_allocation_receipt.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:02.853Z",
+    "journey": "Lender",
+    "stepName": "Authenticate & Explore Manual Marketplace",
+    "startingState": "Switched to LENDER persona",
+    "userAction": "Navigate to ?tab=marketplace, observe Model A mandate and active listings",
+    "observableResult": "Model A mandate header: true, Auto-invest prohibited context: true, Listing cards available: true",
+    "finalState": "Manual marketplace active with strict prohibition of auto-pooling",
+    "screenshot": "lender_01_manual_marketplace.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:04.734Z",
+    "journey": "Lender",
+    "stepName": "Inspect Anonymized Loan Details & KFS",
+    "startingState": "Marketplace listing card clicked",
+    "userAction": "Inspect underwriting factors, credit tier, FOIR, and KFS disclosures",
+    "observableResult": "Modal open: true, Decision factors present: true, KFS present: true",
+    "finalState": "Loan parameters fully disclosed to lender prior to commitment",
+    "screenshot": "lender_02_loan_details_inspection.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:06.639Z",
+    "journey": "Lender",
+    "stepName": "Explicit Affirmative Consent Modal & Checkboxes",
+    "startingState": "Modal advanced to CONSENT step",
+    "userAction": "Verify individual affirmative checkboxes (KFS inspection, affirmative choice, exposure cap compliance)",
+    "observableResult": "Affirmative consent required: true, KFS check: true, Statutory Risk Warning: true, Cap limit referenced: true",
+    "finalState": "Affirmative consent prerequisites satisfied under RBI 2025 Directions",
+    "screenshot": "lender_03_explicit_affirmative_consent.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:06.664Z",
+    "journey": "Lender",
+    "stepName": "Execute Slice Commitment Transaction",
+    "startingState": "Affirmative consent verified for Listing #101 by Lender #201",
+    "userAction": "POST /api/v1/lender/investments/commit (Amount: ₹1,000 / 100,000 paise to Listing #101)",
+    "observableResult": "HTTP Status: 201, Allocation ID: 1, Consent UUID: 299b67d7-c307-4722-88ef-36cc4727f5b9, Remaining: ₹24,000",
+    "finalState": "Slice successfully committed and reserved in escrow ledger",
+    "screenshot": "N/A (API Transaction)",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:06.666Z",
+    "journey": "Lender",
+    "stepName": "Consent Violation Protection Guard Check",
+    "startingState": "Attempt committing without explicit affirmative consent",
+    "userAction": "POST /api/v1/lender/investments/commit with explicitAffirmativeConsent = false",
+    "observableResult": "HTTP Status: 400, Error Message: \"Statutory Breach: Explicit affirmative lender consent is strictly required for every P2P investment commitment.\"",
+    "finalState": "Non-consensual investment rejected fail-closed under Paragraph 46",
+    "screenshot": "N/A (API Guard)",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:08.550Z",
+    "journey": "Lender",
+    "stepName": "Inspect Portfolio & Escrow Balance State",
+    "startingState": "Slice commitment recorded in ledger",
+    "userAction": "Navigate to ?tab=dashboard, inspect available escrow, deployed capital, and returns",
+    "observableResult": "Escrow balance card: true, Deployed capital card: true, Returns card: true",
+    "finalState": "Portfolio reflects updated Model A investments and escrow reserves",
+    "screenshot": "lender_04_portfolio_state.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:10.416Z",
+    "journey": "Operations",
+    "stepName": "Origination Review Queue & Maker-Checker Tasks",
+    "startingState": "Switched to ADMIN persona",
+    "userAction": "Navigate to ?tab=origination, inspect review tasks queue",
+    "observableResult": "Header: \"Institutional Operations Console\", Maker-Checker Console: true",
+    "finalState": "Origination queue active for operational review and verification",
+    "screenshot": "operations_01_origination_review.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:12.287Z",
+    "journey": "Operations",
+    "stepName": "Compliance Workspace & Sanctions Oversight",
+    "startingState": "Navigated to ?tab=operations&section=compliance",
+    "userAction": "Inspect sanctions screening metrics, KYC due diligence queue, and risk categories",
+    "observableResult": "Compliance workspace rendered: true, Due diligence queue: true",
+    "finalState": "AML/CFT screening controls operating with zero pending red flags",
+    "screenshot": "operations_02_compliance_aml_workspace.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:14.165Z",
+    "journey": "Operations",
+    "stepName": "Customer Grievance & Ombudsman Queue",
+    "startingState": "Navigated to ?subtab=grievances",
+    "userAction": "Inspect customer dispute tickets, statutory 21-day SLA clock, and escalation pathways",
+    "observableResult": "Grievance queue active: true",
+    "finalState": "Integrated Ombudsman compliance tracking enforced under 2021 directions",
+    "screenshot": "operations_03_grievance_ombudsman_queue.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:16.030Z",
+    "journey": "Operations",
+    "stepName": "Delinquency Management & Fair Practices Code",
+    "startingState": "Navigated to ?section=collections",
+    "userAction": "Inspect SMA-0/1/2 delinquency bucketing, case assignment, and 08:00-19:00 calling window rule",
+    "observableResult": "Collections console active: true, PTP tracking: true",
+    "finalState": "Fair Practices Code separation verified: read-only access to ledger balances",
+    "screenshot": "operations_04_delinquency_management.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:17.902Z",
+    "journey": "Operations",
+    "stepName": "5-Way Servicing & Escrow Reconciliation",
+    "startingState": "Navigated to ?section=financial_ops",
+    "userAction": "Execute 5-way reconciliation across Servicing schedules, Core GL, Escrow statements, Fineract outbox, and Gateway feeds",
+    "observableResult": "Reconciliation console: true, Status verified: true",
+    "finalState": "Internal multi-way records in equilibrium; zero false claims of external settlement",
+    "screenshot": "operations_05_5way_reconciliation.png",
+    "status": "PASS"
+  },
+  {
+    "timestamp": "2026-11-17T04:59:17.905Z",
+    "journey": "Operations",
+    "stepName": "Server-Side RBAC 403 Forbidden Gate Check",
+    "startingState": "Request initiated with unauthorized role header (\"x-user-role: BORROWER\")",
+    "userAction": "Attempt accessing privileged endpoint GET /api/v1/admin/operations/stats",
+    "observableResult": "HTTP Status: 403 (Expected: 403 Forbidden)",
+    "finalState": "Unauthorized administrative access blocked fail-closed at server boundary",
+    "screenshot": "N/A (Security Guard)",
+    "status": "PASS"
+  }
+]

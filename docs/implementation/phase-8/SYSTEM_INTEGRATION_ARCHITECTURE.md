@@ -11,7 +11,7 @@
 
 ## 1. Architectural Overview & Component Topology
 
-The LenDenClub P2P Lending Platform is structured as an institutional-grade, multi-tenant financial platform designed to comply strictly with the Reserve Bank of India (RBI) Non-Banking Financial Company - Peer to Peer Lending Platform (Reserve Bank) Directions, 2017 (updated as of August 2024), the Digital Personal Data Protection (DPDP) Act, 2023, and the Prevention of Money Laundering Act (PMLA), 2002.
+The LenDenClub P2P Lending Platform is structured as an institutional-grade, multi-tenant financial platform designed to comply strictly with the Reserve Bank of India (RBI) Master Direction – Non-Banking Financial Company – Peer to Peer Lending Platform (Reserve Bank) Directions, 2025 (Reference: RBI/DOR/2025-26/370, dated 28 November 2025), the Digital Personal Data Protection (DPDP) Act, 2023, and the Prevention of Money Laundering Act (PMLA), 2002.
 
 The architecture enforces **Model A (Manual Marketplace & Explicit Individual Lender Selection)**, completely prohibiting algorithmic pooling, auto-investment, fund intermediation, and automated borrower assignment.
 

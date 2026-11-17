@@ -23,10 +23,22 @@ import { ShieldCheck, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-rea
 
 export default function Home() {
   const { isLocked, activeRole, loading, notification, switchUserRole } = useP2P();
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const t = new URLSearchParams(window.location.search).get('tab');
+      if (t) return t;
+    }
+    return 'dashboard';
+  });
   const [showKyc, setShowKyc] = useState(false);
   const [showStatement, setShowStatement] = useState(false);
-  const [overrideRole, setOverrideRole] = useState<string | null>(null);
+  const [overrideRole, setOverrideRole] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const r = new URLSearchParams(window.location.search).get('role');
+      if (r === 'LENDER' || r === 'BORROWER' || r === 'ADMIN') return r;
+    }
+    return null;
+  });
 
   useEffect(() => {
     if (typeof window !== 'undefined') {

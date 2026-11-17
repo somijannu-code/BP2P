@@ -289,9 +289,9 @@ export default function LoanApplicationWizard({ onApplicationCompleted, onCancel
         <div className="flex items-center justify-between mb-4">
           <div>
             <span className="text-[10px] font-black uppercase tracking-wider text-brand-600 dark:text-brand-400">
-              Institutional Origination • Model A
+              Institutional Origination • Model A (Sandbox Testbed)
             </span>
-            <h2 className="text-xl font-black text-slate-900 dark:text-white">Borrower Loan Application</h2>
+            <h2 className="text-xl font-black text-slate-900 dark:text-white">Borrower Loan Application (Sandbox)</h2>
           </div>
           <div className="flex items-center gap-2">
             <button

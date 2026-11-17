@@ -19,7 +19,7 @@ Phase 8 successfully unified the disparate domain modules developed across Phase
 
 The platform was subjected to rigorous end-to-end user journey validation, adversarial security testing, mathematical ledger audits, and browser-level visual verification. 
 
-All operations strictly uphold **Operating Model A (Manual Marketplace & Explicit Individual Lender Selection)** in full alignment with the Reserve Bank of India (RBI) Non-Banking Financial Company - Peer to Peer Lending Platform (Reserve Bank) Directions, 2017 (updated as of August 2024), the Digital Personal Data Protection (DPDP) Act, 2023, and the Prevention of Money Laundering Act (PMLA), 2002.
+All operations strictly uphold **Operating Model A (Manual Marketplace & Explicit Individual Lender Selection)** in full alignment with the Reserve Bank of India (RBI) Master Direction – Non-Banking Financial Company – Peer to Peer Lending Platform (Reserve Bank) Directions, 2025 (Reference: RBI/DOR/2025-26/370, dated 28 November 2025), the Digital Personal Data Protection (DPDP) Act, 2023, and the Prevention of Money Laundering Act (PMLA), 2002.
 
 ---
 

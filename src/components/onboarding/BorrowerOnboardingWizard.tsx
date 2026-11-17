@@ -440,7 +440,7 @@ export default function BorrowerOnboardingWizard() {
           <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto mb-2">
             <ShieldCheck className="w-8 h-8" />
           </div>
-          <h3 className="text-lg font-bold text-white">KYC & Onboarding Verification Complete</h3>
+          <h3 className="text-lg font-bold text-white">KYC & Onboarding Verification Complete (Sandbox Mode)</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
             Your identity has been verified against sandbox testbed registries under Model A operating guidelines.
           </p>

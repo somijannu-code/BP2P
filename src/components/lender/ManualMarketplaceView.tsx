@@ -61,6 +61,12 @@ export default function ManualMarketplaceView() {
       } else if (m === 'consent' && !selectedListing) {
         setSelectedListing(listings[0]);
         setModalStep('CONSENT');
+        setPreviewData({
+          slicePrincipalPaise: '2500000',
+          expectedMonthlyPayoutPaise: '223907',
+          totalExpectedInterestPaise: '186884',
+          targetAnnualYieldPercent: 13.5,
+        });
         setConsentKfs(true);
         setConsentAffirmative(true);
         setConsentCap(true);
@@ -448,7 +454,7 @@ export default function ManualMarketplaceView() {
                 <span className="font-mono text-sm font-black text-slate-900 dark:text-white">
                   {selectedListing.anonymizedBorrowerId}
                 </span>
-                <span className="text-xs text-slate-400">• Loan #{selectedListing.id}</span>
+                <span className="text-xs text-slate-400">• Loan #{selectedListing.id} (Sandbox Listing)</span>
                 <span className="px-2 py-0.5 text-[10px] font-black rounded bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-400">
                   Grade {selectedListing.riskGrade}
                 </span>
@@ -764,7 +770,7 @@ export default function ManualMarketplaceView() {
             </div>
 
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Under RBI Master Directions (NBFC-P2P Directions, updated August 2024), peer-to-peer lending platforms
+              Under RBI Master Direction – Non-Banking Financial Company – Peer to Peer Lending Platform (Reserve Bank) Directions, 2025 (RBI/DOR/2025-26/370, dated 28 November 2025), peer-to-peer lending platforms
               are strictly prohibited from offering automated investment pooling, auto-invest portfolios, or blind sweeps.
             </p>
 

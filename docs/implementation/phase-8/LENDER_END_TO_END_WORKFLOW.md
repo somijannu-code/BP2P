@@ -5,7 +5,7 @@
 **Phase:** Phase 8 — End-to-End Platform Integration & Workflow Validation  
 **Operating Model:** Model A — Manual Marketplace & Explicit Individual Lender Selection  
 **Execution Environment:** Google Antigravity Local Development Sandbox  
-**Regulatory Mandate:** RBI NBFC-P2P Master Directions (August 2024 Amendments), Para 46 Risk Disclosure, Model A Invariants
+**Regulatory Mandate:** RBI Master Direction – NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370), Para 46 Risk Disclosure, Model A Invariants
 
 ---
 

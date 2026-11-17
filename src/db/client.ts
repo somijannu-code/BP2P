@@ -103,7 +103,9 @@ export class PostgresConnectionManager {
         (101, 'BORROWER', '9811000101', 'borrower101@example.in', 'ACTIVE'),
         (102, 'BORROWER', '9811000102', 'borrower102@example.in', 'ACTIVE'),
         (103, 'BORROWER', '9811000103', 'borrower103@example.in', 'ACTIVE'),
-        (201, 'INDIVIDUAL_LENDER', '9811000201', 'lender201@example.in', 'ACTIVE')
+        (201, 'INDIVIDUAL_LENDER', '9811000201', 'lender201@example.in', 'ACTIVE'),
+        (202, 'INDIVIDUAL_LENDER', '9811000202', 'lender202@example.in', 'ACTIVE'),
+        (203, 'INDIVIDUAL_LENDER', '9811000203', 'lender203@example.in', 'ACTIVE')
         ON CONFLICT (id) DO NOTHING;
 
         INSERT INTO borrower_profiles (
@@ -118,7 +120,9 @@ export class PostgresConnectionManager {
         INSERT INTO lender_profiles (
           participant_id, active_platform_investments_paise, unallocated_escrow_float_paise, has_valid_ca_net_worth_cert
         ) VALUES
-        (201, 0, 10000000, false)
+        (201, 0, 10000000, false),
+        (202, 0, 10000000, false),
+        (203, 0, 10000000, false)
         ON CONFLICT (participant_id) DO NOTHING;
 
         -- Applications

@@ -15,11 +15,11 @@ export async function GET(request: NextRequest) {
         l.borrower_id,
         l.interest_rate_bps,
         l.tenure_months,
-        l.emi_amount_paise,
-        bp.full_name as borrower_name
+        l.monthly_emi_paise as emi_amount_paise,
+        COALESCE(bp.employer_name, 'Salaried Individual') as borrower_name
       FROM loan_servicing_accounts lsa
       JOIN loans l ON lsa.loan_id = l.id
-      JOIN borrower_profiles bp ON l.borrower_id = bp.participant_id
+      LEFT JOIN borrower_profiles bp ON l.borrower_id = bp.participant_id
       WHERE 1=1
     `;
     const params: any[] = [];

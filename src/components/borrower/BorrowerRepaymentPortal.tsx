@@ -316,7 +316,7 @@ export default function BorrowerRepaymentPortal({ loanId = 1, borrowerId = 1 }: 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Outstanding Principal</span>
+          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Outstanding Principal (Sandbox)</span>
           <div className="text-2xl font-black text-slate-900 dark:text-white">
             ₹{(Number(acc?.current_principal_outstanding_paise || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </div>
@@ -324,7 +324,7 @@ export default function BorrowerRepaymentPortal({ loanId = 1, borrowerId = 1 }: 
         </div>
 
         <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Delinquency Status</span>
+          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Delinquency Status (Sandbox)</span>
           <div className="mt-1 flex items-center gap-2">
             {getDpdBadge(acc?.dpd_bucket || 'CURRENT', acc?.current_dpd || 0)}
           </div>
@@ -332,7 +332,7 @@ export default function BorrowerRepaymentPortal({ loanId = 1, borrowerId = 1 }: 
         </div>
 
         <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Next Installment</span>
+          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Next Installment (Sandbox)</span>
           <div className="text-2xl font-black text-brand-600 dark:text-brand-400">
             ₹{(Number(acc?.next_installment_amount_paise || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </div>
@@ -340,7 +340,7 @@ export default function BorrowerRepaymentPortal({ loanId = 1, borrowerId = 1 }: 
         </div>
 
         <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Total Repaid So Far</span>
+          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Total Repaid (Sandbox)</span>
           <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
             ₹{((Number(acc?.total_principal_paid_paise || 0) + Number(acc?.total_interest_paid_paise || 0)) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </div>
