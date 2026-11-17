@@ -45,6 +45,7 @@ import { runProviderSimulatorTests } from './phase10-provider-simulators.test';
 import { runReleaseGateVerificationTests } from './phase10-release-gates.test';
 import { runOperationalAcceptanceTests } from './phase10-operational-acceptance.test';
 import { runNofAndCorGateVerificationTests } from './phase10.1-nof-cor-gates.test';
+import { runPhase11RetailMarketplaceTests } from './phase11-retail-marketplace.test';
 
 async function main() {
   console.log('=============================================================================');
@@ -97,6 +98,7 @@ async function main() {
     { name: 'Phase 10 Regulatory & Financial Release Gates', fn: runReleaseGateVerificationTests },
     { name: 'Phase 10 Operational Acceptance & Chaos Resilience', fn: runOperationalAcceptanceTests },
     { name: 'Phase 10.1 NOF (Para 13) & CoR (Para 12) Release Gates', fn: runNofAndCorGateVerificationTests },
+    { name: 'Phase 11 Retail P2P Marketplace Product Tests', fn: runPhase11RetailMarketplaceTests },
   ];
 
   for (const suite of suites) {

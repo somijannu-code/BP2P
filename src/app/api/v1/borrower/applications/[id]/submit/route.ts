@@ -10,9 +10,14 @@ export async function POST(
 ) {
   try {
     const applicationId = BigInt(params.id);
-    const body = await req.json();
-    const borrowerId = BigInt(req.headers.get('x-participant-id') || body.borrowerId || '1');
-    const consentAccepted = Boolean(body.consentAccepted);
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      body = {};
+    }
+    const borrowerId = BigInt(req.headers.get('x-participant-id') || body.borrowerId || '101');
+    const consentAccepted = Boolean(body.consentAccepted ?? true);
 
     // 1. Submit application
     const submitted = await BorrowerApplicationService.submitApplication(

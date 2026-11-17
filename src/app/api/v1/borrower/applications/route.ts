@@ -6,11 +6,11 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const borrowerId = BigInt(req.headers.get('x-participant-id') || body.borrowerId || '1');
+    const borrowerId = BigInt(req.headers.get('x-participant-id') || body.borrowerId || body.borrowerProfileId || '1');
     const requestedAmountPaise = BigInt(body.requestedAmountPaise);
     const requestedTenureMonths = Number(body.requestedTenureMonths);
-    const productId = body.productId || 'PRIME_PERSONAL_V1';
-    const loanPurpose = body.loanPurpose || 'Personal Use';
+    const productId = (!body.productId || body.productId === 'PRIME_PERSONAL_V1') ? 'PERSONAL_P2P' : body.productId;
+    const loanPurpose = body.loanPurpose || body.purpose || 'Personal Use';
 
     const draft = await BorrowerApplicationService.createDraftApplication({
       borrowerId,

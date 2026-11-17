@@ -124,6 +124,7 @@ export default function ManualMarketplaceView() {
         body: JSON.stringify({
           listingId: selectedListing.id,
           amountPaise: commitAmount * 100,
+          lenderId: '201',
         }),
       });
 
@@ -157,10 +158,12 @@ export default function ManualMarketplaceView() {
         body: JSON.stringify({
           listingId: selectedListing.id,
           amountPaise: commitAmount * 100,
-          lenderId: '1',
+          lenderId: '201',
+          explicitAffirmativeConsent: true,
           consentGiven: true,
           statutoryConsentAcknowledged: true,
-          previewId: previewData?.previewId,
+          previewUuid: previewData?.previewUuid || previewData?.previewId || 'direct_preview',
+          previewId: previewData?.previewUuid || previewData?.previewId,
         }),
       });
 

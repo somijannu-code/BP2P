@@ -9,8 +9,10 @@ export async function POST(req: NextRequest) {
     const lenderId = BigInt(req.headers.get('x-participant-id') || body.lenderId || '2');
     const listingId = BigInt(body.listingId);
     const amountPaise = BigInt(body.amountPaise);
-    const previewUuid = body.previewUuid || 'direct_preview';
-    const explicitAffirmativeConsent = Boolean(body.explicitAffirmativeConsent);
+    const previewUuid = body.previewUuid || body.previewId || 'direct_preview';
+    const explicitAffirmativeConsent = Boolean(
+      body.explicitAffirmativeConsent ?? body.consentGiven ?? body.statutoryConsentAcknowledged
+    );
     const ipAddress = req.headers.get('x-forwarded-for') || '127.0.0.1';
     const userAgent = req.headers.get('user-agent') || 'NextJS-Client';
     const idempotencyKey = req.headers.get('x-idempotency-key') || body.idempotencyKey;

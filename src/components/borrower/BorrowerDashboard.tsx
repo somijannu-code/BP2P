@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useP2P } from '@/context/P2PContext';
 import { CreditCard, FileText, CheckCircle2, ShieldCheck, ArrowRight, Clock, AlertCircle, Calendar } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
@@ -21,11 +21,25 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
   // Find user's active or funding loans
   const myLoan = marketplaceLoans.find((l) => l.borrowerId === user?.borrowerId || l.borrowerName === user?.name);
 
+  const [activeApps, setActiveApps] = useState<any[]>([]);
   const [loanAmount, setLoanAmount] = useState(150000);
   const [tenureMonths, setTenureMonths] = useState(12);
   const [purpose, setPurpose] = useState('Medical & Health Emergency');
   const [submitting, setSubmitting] = useState(false);
   const [applicationSubmitted, setApplicationSubmitted] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/v1/borrower/applications', {
+      headers: { 'x-participant-id': user?.borrowerId ? String(user.borrowerId).replace(/\D/g, '') || '101' : '101' },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.applications) {
+          setActiveApps(data.applications);
+        }
+      })
+      .catch(() => {});
+  }, [user, applicationSubmitted]);
 
   // EMI calculation
   const interestRate = 13.5;
@@ -172,6 +186,93 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
             View Status
           </Button>
         </div>
+      )}
+
+      {/* Active Applications Section */}
+      {activeApps.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>My Loan Origination Trackers</CardTitle>
+                <CardDescription>
+                  Real-time lifecycle tracking: Application → Underwriting Scorecard → Marketplace Listing → Escrow Disbursement
+                </CardDescription>
+              </div>
+              <Badge variant="brand" size="sm">
+                {activeApps.length} Application{activeApps.length > 1 ? 's' : ''}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-[#0B0F19]/60 text-slate-500 dark:text-slate-400 text-[10px] font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="py-2.5 px-4">App ID</th>
+                    <th className="py-2.5 px-4">Purpose</th>
+                    <th className="py-2.5 px-4">Amount</th>
+                    <th className="py-2.5 px-4">Tenure</th>
+                    <th className="py-2.5 px-4">Status</th>
+                    <th className="py-2.5 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {activeApps.map((app) => (
+                    <tr key={app.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                      <td className="py-2.5 px-4 font-mono font-semibold text-slate-900 dark:text-slate-100">
+                        APP-{app.id}
+                      </td>
+                      <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                        {app.loanPurpose || app.purpose}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono font-semibold">
+                        ₹{formatRupees(Number(app.requestedAmountPaise) / 100, false)}
+                      </td>
+                      <td className="py-2.5 px-4 text-slate-500">
+                        {app.requestedTenureMonths} Months
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <Badge
+                          variant={
+                            app.status === 'APPROVED' || app.status === 'LISTED' || app.status === 'FUNDED'
+                              ? 'success'
+                              : app.status === 'DRAFT'
+                              ? 'neutral'
+                              : 'warning'
+                          }
+                          size="sm"
+                          dot
+                        >
+                          {app.status}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        {app.status === 'DRAFT' ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onNavigateTab('apply_loan')}
+                          >
+                            Continue
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onNavigateTab('repayments')}
+                          >
+                            Track
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Quick Loan Application & EMI Calculator Panel */}

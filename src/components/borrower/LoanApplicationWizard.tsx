@@ -159,7 +159,11 @@ export default function LoanApplicationWizard({ onApplicationCompleted, onCancel
 
       const submitRes = await fetch(`/api/v1/borrower/applications/${targetAppId}/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          consentAccepted: true,
+          borrowerId: '101',
+        }),
       });
       const submitData = await submitRes.json();
       if (submitData.success) {

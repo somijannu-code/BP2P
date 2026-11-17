@@ -94,6 +94,22 @@ export class P2PSubledgerService {
         );
       }
 
+      // 2b. Cumulative Single Borrower Cap Check across multiple slices (RBI Paragraph 28)
+      const existingAllocRes = await client.query<any>(
+        `SELECT COALESCE(SUM(slice_amount_paise), 0) AS cumulative_paise
+         FROM loan_allocations
+         WHERE loan_id = $1 AND lender_id = $2 AND allocation_status != 'CANCELLED';`,
+        [loanId.toString(), lenderId.toString()]
+      );
+      const existingCumulativePaise = BigInt(existingAllocRes.rows[0]?.cumulative_paise || '0');
+      if (existingCumulativePaise + sliceAmountPaise > MAX_SINGLE_BORROWER_PAISE) {
+        throw new Error(
+          `Statutory Cap Breach (RBI Paragraph 28): Cumulative allocations from lender #${lenderId} to loan #${loanId} ` +
+          `(${existingCumulativePaise + sliceAmountPaise} paise) would exceed the ₹50,000 (5,000,000 paise) single-borrower limit. ` +
+          `Existing: ${existingCumulativePaise} paise, Requested: ${sliceAmountPaise} paise.`
+        );
+      }
+
       // 3. Lock & Inspect Lender Profile for Statutory Aggregate Exposure
       const lenderRes = await client.query<any>(
         `SELECT participant_id, active_platform_investments_paise, unallocated_escrow_float_paise, 

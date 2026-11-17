@@ -17,7 +17,7 @@ interface LenderDashboardProps {
 }
 
 export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps) {
-  const { wallet, user, fmppInvestments, transactions, simulateMonthlyCycle, addMoney, withdrawMoney } = useP2P();
+  const { wallet, user, transactions, simulateMonthlyCycle, addMoney, withdrawMoney } = useP2P();
   const [showAddMoney, setShowAddMoney] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [amountInput, setAmountInput] = useState('');
