@@ -11,28 +11,55 @@
 -- 1. Create Borrower Identity Access Audit Log (Paragraph 40(1)(i))
 CREATE TABLE IF NOT EXISTS borrower_identity_access_logs (
     id BIGSERIAL PRIMARY KEY,
-    lender_id BIGINT NOT NULL REFERENCES lender_profiles(participant_id) ON DELETE RESTRICT,
-    borrower_id BIGINT NOT NULL REFERENCES borrower_profiles(participant_id) ON DELETE RESTRICT,
-    loan_id BIGINT NOT NULL REFERENCES loans(id) ON DELETE RESTRICT,
+    lender_id BIGINT REFERENCES lender_profiles(participant_id) ON DELETE SET NULL,
+    borrower_id BIGINT REFERENCES borrower_profiles(participant_id) ON DELETE SET NULL,
+    loan_id BIGINT REFERENCES loans(id) ON DELETE SET NULL,
+    authenticated_actor VARCHAR(100) NOT NULL,
     access_type VARCHAR(50) NOT NULL DEFAULT 'COMMITTED_LENDER_DISCLOSURE',
-    consent_reference VARCHAR(50) NOT NULL,
+    access_status VARCHAR(30) NOT NULL DEFAULT 'GRANTED',
+    rejection_reason TEXT,
+    purpose VARCHAR(100) NOT NULL DEFAULT 'BORROWER_IDENTITY_DISCLOSURE',
+    consent_reference VARCHAR(50),
     ip_address VARCHAR(45) NOT NULL,
     user_agent TEXT NOT NULL,
     accessed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE borrower_identity_access_logs
+    ADD COLUMN IF NOT EXISTS authenticated_actor VARCHAR(100),
+    ADD COLUMN IF NOT EXISTS access_status VARCHAR(30) DEFAULT 'GRANTED',
+    ADD COLUMN IF NOT EXISTS rejection_reason TEXT,
+    ADD COLUMN IF NOT EXISTS purpose VARCHAR(100) DEFAULT 'BORROWER_IDENTITY_DISCLOSURE';
 
 CREATE INDEX IF NOT EXISTS idx_borrower_identity_access ON borrower_identity_access_logs(lender_id, borrower_id, loan_id);
 
 -- 2. Enhance lender_consent_records with transaction-specific binding & statutory separation
 ALTER TABLE lender_consent_records
     ADD COLUMN IF NOT EXISTS borrower_id BIGINT REFERENCES borrower_profiles(participant_id),
-    ADD COLUMN IF NOT EXISTS para34_borrower_approval BOOLEAN DEFAULT TRUE,
-    ADD COLUMN IF NOT EXISTS para46_risk_declaration BOOLEAN DEFAULT TRUE,
-    ADD COLUMN IF NOT EXISTS risk_declaration_version VARCHAR(30) DEFAULT 'RBI_P2P_2025_PARA46_V1',
-    ADD COLUMN IF NOT EXISTS loan_agreement_version VARCHAR(30) DEFAULT 'LOAN_AGMT_2025_V1',
-    ADD COLUMN IF NOT EXISTS interest_rate_bps INTEGER DEFAULT 1350,
-    ADD COLUMN IF NOT EXISTS tenure_months INTEGER DEFAULT 12,
+    ADD COLUMN IF NOT EXISTS para34_borrower_approval BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS para46_risk_declaration BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS risk_declaration_version VARCHAR(30) DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS loan_agreement_version VARCHAR(30) DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS interest_rate_bps INTEGER DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS tenure_months INTEGER DEFAULT NULL,
     ADD COLUMN IF NOT EXISTS borrower_identity_disclosed BOOLEAN DEFAULT FALSE;
+
+ALTER TABLE lender_consent_records
+    ALTER COLUMN para34_borrower_approval SET DEFAULT FALSE,
+    ALTER COLUMN para46_risk_declaration SET DEFAULT FALSE,
+    ALTER COLUMN risk_declaration_version DROP DEFAULT,
+    ALTER COLUMN loan_agreement_version DROP DEFAULT,
+    ALTER COLUMN interest_rate_bps DROP DEFAULT,
+    ALTER COLUMN tenure_months DROP DEFAULT;
+
+-- Never backfill historical rows as affirmative consent:
+UPDATE lender_consent_records
+    SET para34_borrower_approval = FALSE
+    WHERE para34_borrower_approval IS NULL;
+
+UPDATE lender_consent_records
+    SET para46_risk_declaration = FALSE
+    WHERE para46_risk_declaration IS NULL;
 
 -- 3. Enhance lender_investment_previews with KFS hash tracking
 ALTER TABLE lender_investment_previews

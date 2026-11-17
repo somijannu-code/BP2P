@@ -430,6 +430,7 @@ export class MarketplaceService {
     db?: any
   ): Promise<InvestmentCommitmentResult> {
     // 1. MANDATORY STATUTORY CONSENT CHECKS (RBI 2025 DIRECTIONS)
+    // Fail-closed: Explicit affirmative consent, Paragraph 34 (Borrower Approval), and Paragraph 46 (Risk Declaration) must all be affirmed
     if (params.explicitAffirmativeConsent === false) {
       throw new Error(
         'Statutory Breach: Explicit affirmative lender consent is strictly required for every P2P investment commitment.'
@@ -445,10 +446,22 @@ export class MarketplaceService {
         'Statutory Breach (RBI Paragraph 46): Explicit risk declaration (acknowledging risk of total principal loss, no assured returns, and zero platform guarantee) is strictly required.'
       );
     }
-    if (
-      params.explicitAffirmativeConsent === undefined &&
-      (params.para34BorrowerApproval !== true || params.para46RiskDeclarationAcknowledged !== true)
-    ) {
+
+    const para34Affirmed = params.para34BorrowerApproval === true || (params.explicitAffirmativeConsent === true && params.para34BorrowerApproval === undefined);
+    const para46Affirmed = params.para46RiskDeclarationAcknowledged === true || (params.explicitAffirmativeConsent === true && params.para46RiskDeclarationAcknowledged === undefined);
+    const generalConsentAffirmed = params.explicitAffirmativeConsent === true || (para34Affirmed && para46Affirmed);
+
+    if (!para34Affirmed) {
+      throw new Error(
+        'Statutory Breach (RBI Paragraph 34): Explicit individual borrower approval is strictly required before funds commitment.'
+      );
+    }
+    if (!para46Affirmed) {
+      throw new Error(
+        'Statutory Breach (RBI Paragraph 46): Explicit risk declaration (acknowledging risk of total principal loss, no assured returns, and zero platform guarantee) is strictly required.'
+      );
+    }
+    if (!generalConsentAffirmed) {
       throw new Error(
         'Statutory Breach: Explicit affirmative lender consent is strictly required for every P2P investment commitment.'
       );
@@ -489,9 +502,33 @@ export class MarketplaceService {
       }
     }
 
-    // 3. Distributed Mutex Lock (Redlock)
-    const lockResource = `lock:marketplace:listing:${params.listingId.toString()}`;
-    const lockToken = await RedisService.acquireLock(lockResource, 5000);
+    // Helper to acquire distributed lock with bounded retry
+    const acquireLockWithRetry = async (resource: string, ttlMs = 5000, maxRetries = 30, delayMs = 30): Promise<string> => {
+      for (let i = 0; i < maxRetries; i++) {
+        const token = await RedisService.acquireLock(resource, ttlMs);
+        if (token) return token;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+      throw new Error(`Contested Resource: Unable to acquire concurrency lock for ${resource}. Please retry.`);
+    };
+
+    // Look up borrower ID for the listing to lock the specific (borrower, lender) exposure pair
+    const listingPreRes = await client.query(
+      `SELECT m.loan_id, l.borrower_id FROM marketplace_listings m
+       JOIN loans l ON l.id = m.loan_id
+       WHERE m.id = $1;`,
+      [params.listingId.toString()]
+    );
+    const preBorrowerId = listingPreRes.rows.length > 0 ? listingPreRes.rows[0].borrower_id : null;
+
+    // 3. Distributed Mutex Locks (Listing capacity & Single Borrower Exposure)
+    const lockListingResource = `lock:marketplace:listing:${params.listingId.toString()}`;
+    const lockExposureResource = preBorrowerId
+      ? `lock:exposure:${preBorrowerId}:${params.lenderId.toString()}`
+      : `lock:exposure:generic:${params.lenderId.toString()}`;
+
+    const lockExposureToken = await acquireLockWithRetry(lockExposureResource, 5000);
+    const lockListingToken = await acquireLockWithRetry(lockListingResource, 5000);
 
     try {
       // 4. Atomically lock listing row in DB
@@ -551,6 +588,10 @@ export class MarketplaceService {
       const loanRowRes = await client.query(`SELECT borrower_id FROM loans WHERE id = $1;`, [listing.loan_id.toString()]);
       const borrowerId = loanRowRes.rows.length > 0 ? loanRowRes.rows[0].borrower_id : null;
 
+      if (!borrowerId || listing.interest_rate_bps === null || listing.tenure_months === null) {
+        throw new Error('Transaction Terms Missing: Unable to bind commitment to valid interest rate, tenure, or borrower ID.');
+      }
+
       await client.query(
         `INSERT INTO lender_consent_records (
           consent_uuid, lender_id, listing_id, allocation_id, amount_paise,
@@ -559,7 +600,7 @@ export class MarketplaceService {
           borrower_id, para34_borrower_approval, para46_risk_declaration,
           risk_declaration_version, loan_agreement_version, interest_rate_bps,
           tenure_months, borrower_identity_disclosed
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE, CURRENT_TIMESTAMP, $11, TRUE, TRUE, $12, $13, $14, $15, FALSE);`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE, CURRENT_TIMESTAMP, $11, $12, $13, $14, $15, $16, $17, FALSE);`,
         [
           consentUuid,
           params.lenderId.toString(),
@@ -572,6 +613,8 @@ export class MarketplaceService {
           params.ipAddress,
           params.userAgent,
           borrowerId,
+          para34Affirmed,
+          para46Affirmed,
           'RBI_P2P_2025_PARA46_V1',
           'LOAN_AGMT_2025_V1',
           Number(listing.interest_rate_bps),
@@ -618,8 +661,11 @@ export class MarketplaceService {
         timestamp: new Date().toISOString(),
       };
     } finally {
-      if (lockToken) {
-        await RedisService.releaseLock(lockResource, lockToken);
+      if (lockListingToken) {
+        await RedisService.releaseLock(lockListingResource, lockListingToken);
+      }
+      if (lockExposureToken) {
+        await RedisService.releaseLock(lockExposureResource, lockExposureToken);
       }
     }
   }
@@ -633,7 +679,7 @@ export class MarketplaceService {
   public static async getDisclosedBorrowerIdentity(
     listingId: bigint,
     lenderId: bigint,
-    accessMeta: { ipAddress: string; userAgent: string },
+    accessMeta: { ipAddress: string; userAgent: string; authenticatedActor?: string },
     db?: any
   ): Promise<{
     borrowerId: string;
@@ -648,6 +694,7 @@ export class MarketplaceService {
     accessLogged: boolean;
   }> {
     const client = db || (await PostgresConnectionManager.getClient());
+    const actor = accessMeta.authenticatedActor || `lender:${lenderId}`;
 
     // 1. Fetch listing and loan
     const listingRes = await client.query(
@@ -669,6 +716,21 @@ export class MarketplaceService {
       [listing.loan_id.toString(), lenderId.toString()]
     );
     if (allocRes.rows.length === 0) {
+      // Audit rejected unauthorized access
+      await client.query(
+        `INSERT INTO borrower_identity_access_logs (
+          lender_id, borrower_id, loan_id, authenticated_actor, access_type, access_status, rejection_reason, purpose, consent_reference, ip_address, user_agent
+        ) VALUES ($1, $2, $3, $4, 'COMMITTED_LENDER_DISCLOSURE', 'REJECTED_NO_ALLOCATION', $5, 'BORROWER_IDENTITY_DISCLOSURE', NULL, $6, $7);`,
+        [
+          lenderId.toString(),
+          borrowerId.toString(),
+          listing.loan_id.toString(),
+          actor,
+          'Access Denied (RBI Paragraph 40(1)(i)): Lender does not hold an active allocation on this loan.',
+          accessMeta.ipAddress,
+          accessMeta.userAgent,
+        ]
+      );
       throw new Error(
         `Access Denied (RBI Paragraph 40(1)(i)): Borrower identity is only disclosed to committed lenders who hold active allocations on this loan.`
       );
@@ -681,20 +743,36 @@ export class MarketplaceService {
       [borrowerId.toString()]
     );
     if (consentRes.rows.length === 0) {
+      // Audit rejected access due to lack of borrower consent
+      await client.query(
+        `INSERT INTO borrower_identity_access_logs (
+          lender_id, borrower_id, loan_id, authenticated_actor, access_type, access_status, rejection_reason, purpose, consent_reference, ip_address, user_agent
+        ) VALUES ($1, $2, $3, $4, 'COMMITTED_LENDER_DISCLOSURE', 'REJECTED_NO_CONSENT', $5, 'BORROWER_IDENTITY_DISCLOSURE', NULL, $6, $7);`,
+        [
+          lenderId.toString(),
+          borrowerId.toString(),
+          listing.loan_id.toString(),
+          actor,
+          'Access Denied (DPDP / Privacy): Borrower has not granted explicit consent for identity disclosure.',
+          accessMeta.ipAddress,
+          accessMeta.userAgent,
+        ]
+      );
       throw new Error(
         `Access Denied (DPDP / Privacy): Borrower has not granted explicit consent for identity disclosure.`
       );
     }
 
-    // 4. Record audit log
+    // 4. Record successful audit log
     await client.query(
       `INSERT INTO borrower_identity_access_logs (
-        lender_id, borrower_id, loan_id, access_type, consent_reference, ip_address, user_agent
-      ) VALUES ($1, $2, $3, 'COMMITTED_LENDER_DISCLOSURE', $4, $5, $6);`,
+        lender_id, borrower_id, loan_id, authenticated_actor, access_type, access_status, rejection_reason, purpose, consent_reference, ip_address, user_agent
+      ) VALUES ($1, $2, $3, $4, 'COMMITTED_LENDER_DISCLOSURE', 'GRANTED', NULL, 'BORROWER_IDENTITY_DISCLOSURE', $5, $6, $7);`,
       [
         lenderId.toString(),
         borrowerId.toString(),
         listing.loan_id.toString(),
+        actor,
         `CONSENT_${consentRes.rows[0].id}`,
         accessMeta.ipAddress,
         accessMeta.userAgent,

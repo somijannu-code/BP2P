@@ -96,7 +96,13 @@ export class P2PSubledgerService {
         );
       }
 
-      // 2b. Concurrency-Safe Lock on Borrower Profile
+      // 2b. Concurrency-Safe Transaction-Scoped Advisory Lock on (borrower_id, lender_id) pair
+      // Guarantees deterministic serialization across concurrent commitments spanning different loans
+      const lockHash = crypto.createHash('sha256').update(`exposure:${borrowerId}:${lenderId}`).digest();
+      const lockKey = (lockHash.readBigInt64BE(0) & 0x7fffffffffffffffn).toString();
+      await client.query(`SELECT pg_advisory_xact_lock($1::bigint);`, [lockKey]);
+
+      // Lock canonical Borrower Profile row FOR UPDATE
       await client.query(
         `SELECT participant_id FROM borrower_profiles WHERE participant_id = $1 FOR UPDATE;`,
         [borrowerId.toString()]

@@ -128,7 +128,6 @@ export default function ManualMarketplaceView() {
         body: JSON.stringify({
           listingId: selectedListing.id,
           amountPaise: commitAmount * 100,
-          lenderId: '201',
         }),
       });
 
@@ -166,7 +165,6 @@ export default function ManualMarketplaceView() {
         body: JSON.stringify({
           listingId: selectedListing.id,
           amountPaise: commitAmount * 100,
-          lenderId: '201',
           para34BorrowerApproval: consentAffirmative,
           para46RiskDeclarationAcknowledged: consentKfs,
           explicitAffirmativeConsent: consentAffirmative && consentKfs && consentCap,
