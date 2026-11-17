@@ -46,7 +46,36 @@ export default function ManualMarketplaceView() {
       const res = await fetch('/api/v1/marketplace/listings?status=' + statusFilter);
       const data = await res.json();
       if (data.success) {
-        setListings(data.listings || []);
+        const rawListings = data.listings || [];
+        const normalized = rawListings.map((l: any) => {
+          const code = l.anonymizedBorrowerCode || l.anonymizedBorrowerId || `Loan #${l.id}`;
+          const industry = l.borrowerIndustry || l.purpose || 'Retail Personal Loan';
+          const targetAmt = l.targetPrincipalAmount !== undefined 
+            ? Number(l.targetPrincipalAmount)
+            : Number(l.targetPrincipalPaise || 0) / 100;
+          const fundedAmt = l.fundedPrincipalAmount !== undefined 
+            ? Number(l.fundedPrincipalAmount)
+            : Number(l.fundedPrincipalPaise || 0) / 100;
+          const remainingAmt = l.remainingPrincipalAmount !== undefined 
+            ? Number(l.remainingPrincipalAmount)
+            : Number(l.remainingPrincipalPaise || 0) / 100;
+          const ratePercent = l.interestRatePercent !== undefined 
+            ? Number(l.interestRatePercent)
+            : Number(l.interestRateBps || 0) / 100;
+
+          return {
+            ...l,
+            anonymizedBorrowerId: code,
+            anonymizedBorrowerCode: code,
+            purpose: industry,
+            borrowerIndustry: industry,
+            targetPrincipalAmount: targetAmt,
+            fundedPrincipalAmount: fundedAmt,
+            remainingPrincipalAmount: remainingAmt,
+            interestRatePercent: ratePercent,
+          };
+        });
+        setListings(normalized);
       }
     } catch (err: any) {
       console.error('Failed to fetch marketplace listings:', err);
@@ -83,9 +112,11 @@ export default function ManualMarketplaceView() {
   // Filter listings based on criteria
   const filteredListings = useMemo(() => {
     return listings.filter((l) => {
-      const matchesSearch = 
-        l.anonymizedBorrowerId?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        l.purpose?.toLowerCase().includes(searchQuery.toLowerCase());
+      const query = (searchQuery || '').trim().toLowerCase();
+      const borrowerCode = (l.anonymizedBorrowerCode || l.anonymizedBorrowerId || '').toLowerCase();
+      const industry = (l.borrowerIndustry || l.purpose || '').toLowerCase();
+      
+      const matchesSearch = !query || borrowerCode.includes(query) || industry.includes(query);
       
       const matchesGrade = selectedGrade === 'ALL' || l.riskGrade === selectedGrade;
 
@@ -94,7 +125,7 @@ export default function ManualMarketplaceView() {
       else if (selectedTenure === 'MEDIUM') matchesTenure = l.tenureMonths > 6 && l.tenureMonths <= 12;
       else if (selectedTenure === 'LONG') matchesTenure = l.tenureMonths > 12;
 
-      return matchesSearch && matchesGrade && matchesTenure;
+      return Boolean(matchesSearch && matchesGrade && matchesTenure);
     });
   }, [listings, searchQuery, selectedGrade, selectedTenure]);
 
@@ -136,7 +167,25 @@ export default function ManualMarketplaceView() {
         throw new Error(data.error || 'Failed to preview investment');
       }
 
-      setPreviewData(data.preview);
+      const p = data.preview;
+      const proposedPaise = p.proposedAmountPaise || p.slicePrincipalPaise || (commitAmount * 100);
+      const monthlyPaise = p.estimatedMonthlyPayoutPaise || p.expectedMonthlyPayoutPaise || 0;
+      const tenure = selectedListing.tenureMonths || 12;
+      const totalExpectedInterest = p.totalExpectedInterestPaise !== undefined
+        ? p.totalExpectedInterestPaise
+        : Math.max(0, (Number(monthlyPaise) * tenure) - Number(proposedPaise));
+      const annualYield = p.indicativeInterestRateBps 
+        ? (p.indicativeInterestRateBps / 100).toFixed(1)
+        : (p.targetAnnualYieldPercent || selectedListing.interestRatePercent || 13.5);
+
+      setPreviewData({
+        ...p,
+        previewUuid: p.previewUuid || p.previewId,
+        slicePrincipalPaise: proposedPaise,
+        expectedMonthlyPayoutPaise: monthlyPaise,
+        totalExpectedInterestPaise: totalExpectedInterest,
+        targetAnnualYieldPercent: annualYield,
+      });
       setModalStep('CONSENT');
     } catch (err: any) {
       setErrorMsg(err.message);
@@ -572,20 +621,20 @@ export default function ManualMarketplaceView() {
                 <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs">
                   <div>
                     <span className="text-[10px] text-slate-400 block uppercase">Committed Principal</span>
-                    <MoneyDisplay paise={BigInt(previewData.slicePrincipalPaise)} size="md" />
+                    <MoneyDisplay paise={BigInt(previewData.slicePrincipalPaise ?? previewData.proposedAmountPaise ?? 0)} size="md" />
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 block uppercase">Expected Monthly</span>
-                    <MoneyDisplay paise={BigInt(previewData.expectedMonthlyPayoutPaise)} size="md" variant="neutral" />
+                    <MoneyDisplay paise={BigInt(previewData.expectedMonthlyPayoutPaise ?? previewData.estimatedMonthlyPayoutPaise ?? 0)} size="md" variant="neutral" />
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 block uppercase">Total Interest</span>
-                    <MoneyDisplay paise={BigInt(previewData.totalExpectedInterestPaise)} size="md" variant="success" />
+                    <MoneyDisplay paise={BigInt(previewData.totalExpectedInterestPaise ?? 0)} size="md" variant="success" />
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 block uppercase">Annual Yield</span>
                     <span className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 block">
-                      {previewData.targetAnnualYieldPercent}% p.a.
+                      {previewData.targetAnnualYieldPercent ?? (previewData.indicativeInterestRateBps ? (previewData.indicativeInterestRateBps / 100).toFixed(1) : '13.5')}% p.a.
                     </span>
                   </div>
                 </div>
