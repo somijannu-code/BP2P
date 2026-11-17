@@ -122,26 +122,26 @@ export default function ComplianceAmlWorkspace() {
   return (
     <div className="space-y-6">
       {/* Top Banner & Header */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                 Institutional AML & Compliance Hub
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono text-amber-400 bg-amber-500/10 border border-amber-500/20">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20">
                 Sandbox Mode (Simulated CoR Testbed)
               </span>
             </div>
-            <h2 className="text-xl font-bold text-white mt-1">Compliance, AML Screening & Regulatory Governance</h2>
-            <p className="text-xs text-slate-400">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-1">Compliance, AML Screening & Regulatory Governance</h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               Dual-Control Maker-Checker • Sanctions Sources Register • RBI Directions 2025 Paragraphs 26, 51–53 • DPDP Phased Commencement
             </p>
           </div>
           <button
             onClick={fetchData}
             disabled={loading}
-            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium flex items-center gap-1.5 transition shrink-0"
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-medium flex items-center gap-1.5 transition shrink-0 border border-slate-300 dark:border-slate-700"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Telemetry
           </button>
@@ -149,40 +149,40 @@ export default function ComplianceAmlWorkspace() {
 
         {/* Live Operational Metrics */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
-          <div className="p-3 bg-slate-800/50 rounded-xl border border-slate-700/60">
-            <span className="text-[11px] text-slate-400 font-medium block">Maker-Checker Queue</span>
-            <span className="text-lg font-bold font-mono text-white mt-0.5 block">
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium block">Maker-Checker Queue</span>
+            <span className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-0.5 block">
               {metrics ? metrics.cases?.pendingChecker : '--'}
             </span>
-            <span className="text-[10px] text-amber-400">Awaiting Checker</span>
+            <span className="text-[10px] text-amber-600 dark:text-amber-400">Awaiting Checker</span>
           </div>
-          <div className="p-3 bg-slate-800/50 rounded-xl border border-slate-700/60">
-            <span className="text-[11px] text-slate-400 font-medium block">Approved Cases</span>
-            <span className="text-lg font-bold font-mono text-emerald-400 mt-0.5 block">
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium block">Approved Cases</span>
+            <span className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block">
               {metrics ? metrics.cases?.checkerApproved : '--'}
             </span>
             <span className="text-[10px] text-slate-500">Dual-Control Cleared</span>
           </div>
-          <div className="p-3 bg-slate-800/50 rounded-xl border border-slate-700/60">
-            <span className="text-[11px] text-slate-400 font-medium block">High-Risk Profiles</span>
-            <span className="text-lg font-bold font-mono text-amber-400 mt-0.5 block">
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium block">High-Risk Profiles</span>
+            <span className="text-lg font-bold font-mono text-amber-600 dark:text-amber-400 mt-0.5 block">
               {metrics ? metrics.risk?.high : '--'}
             </span>
-            <span className="text-[10px] text-amber-400">Mandatory EDD</span>
+            <span className="text-[10px] text-amber-600 dark:text-amber-400">Mandatory EDD</span>
           </div>
-          <div className="p-3 bg-slate-800/50 rounded-xl border border-slate-700/60">
-            <span className="text-[11px] text-slate-400 font-medium block">Watchlist Alerts</span>
-            <span className="text-lg font-bold font-mono text-rose-400 mt-0.5 block">
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium block">Watchlist Alerts</span>
+            <span className="text-lg font-bold font-mono text-rose-600 dark:text-rose-400 mt-0.5 block">
               {metrics ? (metrics.sanctions?.confirmedMatches + metrics.sanctions?.potentialMatches) : '--'}
             </span>
-            <span className="text-[10px] text-rose-400">UNSC & UAPA</span>
+            <span className="text-[10px] text-rose-600 dark:text-rose-400">UNSC & UAPA</span>
           </div>
-          <div className="p-3 bg-slate-800/50 rounded-xl border border-slate-700/60 col-span-2 sm:col-span-1">
-            <span className="text-[11px] text-slate-400 font-medium block">Grievance Tickets</span>
-            <span className="text-lg font-bold font-mono text-white mt-0.5 block">
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60 col-span-2 sm:col-span-1">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium block">Grievance Tickets</span>
+            <span className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-0.5 block">
               {grievances.length}
             </span>
-            <span className="text-[10px] text-slate-400">1-Month Statutory Max</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400">1-Month Statutory Max</span>
           </div>
         </div>
 
@@ -197,13 +197,13 @@ export default function ComplianceAmlWorkspace() {
       </div>
 
       {/* Navigation Subtabs */}
-      <div className="flex border-b border-slate-800 space-x-1">
+      <div className="flex border-b border-slate-200 dark:border-slate-800 space-x-1">
         <button
           onClick={() => setActiveSubTab('queue')}
           className={`px-4 py-2 text-xs font-semibold border-b-2 transition ${
             activeSubTab === 'queue'
-              ? 'border-blue-500 text-blue-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
           }`}
         >
           Maker-Checker Dual Control Queue ({cases.length})
@@ -212,8 +212,8 @@ export default function ComplianceAmlWorkspace() {
           onClick={() => setActiveSubTab('aml')}
           className={`px-4 py-2 text-xs font-semibold border-b-2 transition ${
             activeSubTab === 'aml'
-              ? 'border-blue-500 text-blue-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
           }`}
         >
           Sanctions & PEP Screening Ledger
@@ -222,8 +222,8 @@ export default function ComplianceAmlWorkspace() {
           onClick={() => setActiveSubTab('grievances')}
           className={`px-4 py-2 text-xs font-semibold border-b-2 transition ${
             activeSubTab === 'grievances'
-              ? 'border-blue-500 text-blue-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
           }`}
         >
           Customer Grievance & Ombudsman Queue ({grievances.length})
@@ -232,8 +232,8 @@ export default function ComplianceAmlWorkspace() {
           onClick={() => setActiveSubTab('regulatory')}
           className={`px-4 py-2 text-xs font-semibold border-b-2 transition ${
             activeSubTab === 'regulatory'
-              ? 'border-blue-500 text-blue-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
           }`}
         >
           Authoritative Regulatory Register
@@ -242,18 +242,18 @@ export default function ComplianceAmlWorkspace() {
 
       {/* Tab Content 1: Maker-Checker Queue */}
       {activeSubTab === 'queue' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-          <div className="p-4 border-b border-slate-800 flex justify-between items-center">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
             <div>
-              <h4 className="text-sm font-semibold text-white">Dual-Control Case Adjudication</h4>
-              <p className="text-xs text-slate-400">Enforcing Segregation of Duties: Maker ≠ Checker (Self-approval strictly rejected)</p>
+              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Dual-Control Case Adjudication</h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Enforcing Segregation of Duties: Maker ≠ Checker (Self-approval strictly rejected)</p>
             </div>
-            <span className="text-xs font-mono text-slate-400">Total Cases: {cases.length}</span>
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">Total Cases: {cases.length}</span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-800/60 text-slate-400 border-b border-slate-800">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                 <tr>
                   <th className="p-3">Case ID</th>
                   <th className="p-3">Applicant Name</th>
@@ -348,36 +348,36 @@ export default function ComplianceAmlWorkspace() {
 
       {/* Tab Content 2: AML Sanctions & Watchlist */}
       {activeSubTab === 'aml' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-          <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 transition-colors">
+          <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
-              <h4 className="text-sm font-semibold text-white">Statutory Sanctions & PEP Screening Source Register</h4>
-              <p className="text-xs text-slate-400">UNSC 1267, 1988, 1718, and MHA UAPA Schedule IV designated lists with fail-safe monitoring</p>
+              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Statutory Sanctions & PEP Screening Source Register</h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400">UNSC 1267, 1988, 1718, and MHA UAPA Schedule IV designated lists with fail-safe monitoring</p>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
               Active Sources: UN-1267 • UN-1988 • UN-1718 • MHA-UAPA • PEP
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/80">
-              <span className="text-xs font-semibold text-slate-300 block mb-1">UN Security Council 1267/1988/1718</span>
-              <p className="text-[11px] text-slate-400">Official consolidated sanctions list for designated terrorist individuals and entities.</p>
-              <div className="mt-2 text-xs font-mono text-emerald-400">Simulator Status: SCREENING_ACTIVE (Fail-Safe Guarded)</div>
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-300 block mb-1">UN Security Council 1267/1988/1718</span>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Official consolidated sanctions list for designated terrorist individuals and entities.</p>
+              <div className="mt-2 text-xs font-mono text-emerald-600 dark:text-emerald-400">Simulator Status: SCREENING_ACTIVE (Fail-Safe Guarded)</div>
             </div>
-            <div className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/80">
-              <span className="text-xs font-semibold text-slate-300 block mb-1">MHA UAPA Fourth Schedule</span>
-              <p className="text-[11px] text-slate-400">Ministry of Home Affairs domestic notifications under Unlawful Activities (Prevention) Act §35 & §51A.</p>
-              <div className="mt-2 text-xs font-mono text-emerald-400">Simulator Status: REGISTER_ACTIVE</div>
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-300 block mb-1">MHA UAPA Fourth Schedule</span>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Ministry of Home Affairs domestic notifications under Unlawful Activities (Prevention) Act §35 & §51A.</p>
+              <div className="mt-2 text-xs font-mono text-emerald-600 dark:text-emerald-400">Simulator Status: REGISTER_ACTIVE</div>
             </div>
-            <div className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/80">
-              <span className="text-xs font-semibold text-slate-300 block mb-1">Politically Exposed Persons (PEP)</span>
-              <p className="text-[11px] text-slate-400">Domestic & foreign public officials under RBI KYC §41. Mandates EDD & Senior Approval (Non-automatic rejection).</p>
-              <div className="mt-2 text-xs font-mono text-blue-400">Mandatory Protocol: EDD Required</div>
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-300 block mb-1">Politically Exposed Persons (PEP)</span>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Domestic & foreign public officials under RBI KYC §41. Mandates EDD & Senior Approval (Non-automatic rejection).</p>
+              <div className="mt-2 text-xs font-mono text-blue-600 dark:text-blue-400">Mandatory Protocol: EDD Required</div>
             </div>
           </div>
 
-          <div className="p-3 bg-slate-800/40 rounded-lg border border-slate-700 text-xs text-slate-400">
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-400">
             <strong>Fail-Safe Invariant:</strong> Any query failure or stale source (&gt;24h refresh gap) automatically blocks automated approval and routes the participant to manual compliance review.
           </div>
         </div>
@@ -385,16 +385,16 @@ export default function ComplianceAmlWorkspace() {
 
       {/* Tab Content 3: Grievance Redressal */}
       {activeSubTab === 'grievances' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-          <div className="p-4 border-b border-slate-800 flex justify-between items-center">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden transition-colors">
+          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
             <div>
-              <h4 className="text-sm font-semibold text-white">Customer Grievance Redressal Queue</h4>
-              <p className="text-xs text-slate-400">RBI NBFC-P2P Directions 2025 Paragraphs 51–53 (Statutory Max: 1 Month • Internal Target: 48h Ack)</p>
+              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Customer Grievance Redressal Queue</h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400">RBI NBFC-P2P Directions 2025 Paragraphs 51–53 (Statutory Max: 1 Month • Internal Target: 48h Ack)</p>
             </div>
-            <span className="text-xs font-mono text-slate-400">{grievances.length} Tickets</span>
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">{grievances.length} Tickets</span>
           </div>
 
-          <div className="p-3 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-300 flex justify-between items-center">
+          <div className="p-3 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200 dark:border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 flex justify-between items-center">
             <span>
               <strong>Grievance Officer Status:</strong> Pending Formal Board Appointment upon NBFC-P2P CoR Grant. Reserve Bank Integrated Ombudsman Scheme applicability subject to threshold notification under Paragraph 53.
             </span>
@@ -402,7 +402,7 @@ export default function ComplianceAmlWorkspace() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-800/60 text-slate-400 border-b border-slate-800">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                 <tr>
                   <th className="p-3">Ticket #</th>
                   <th className="p-3">Category</th>
@@ -412,7 +412,7 @@ export default function ComplianceAmlWorkspace() {
                   <th className="p-3">Statutory Due (1 Mo)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800 text-slate-300 font-mono">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300 font-mono">
                 {grievances.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="p-6 text-center text-slate-500 font-sans">
@@ -421,19 +421,19 @@ export default function ComplianceAmlWorkspace() {
                   </tr>
                 ) : (
                   grievances.map(g => (
-                    <tr key={g.id} className="hover:bg-slate-800/40">
-                      <td className="p-3 text-white font-bold">{g.ticket_number}</td>
+                    <tr key={g.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="p-3 text-slate-900 dark:text-white font-bold">{g.ticket_number}</td>
                       <td className="p-3 font-sans">{g.category}</td>
-                      <td className="p-3 font-sans text-slate-300">{g.subject}</td>
+                      <td className="p-3 font-sans text-slate-700 dark:text-slate-300">{g.subject}</td>
                       <td className="p-3">{g.priority}</td>
                       <td className="p-3">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          g.status === 'RESOLVED' ? 'text-emerald-400' : 'text-amber-400'
+                          g.status === 'RESOLVED' ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-transparent' : 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-transparent'
                         }`}>
                           {g.status}
                         </span>
                       </td>
-                      <td className="p-3 text-slate-400">
+                      <td className="p-3 text-slate-500 dark:text-slate-400">
                         {new Date(g.resolution_due_at).toLocaleDateString()}
                       </td>
                     </tr>
@@ -447,16 +447,16 @@ export default function ComplianceAmlWorkspace() {
 
       {/* Tab Content 4: Regulatory Sources */}
       {activeSubTab === 'regulatory' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
-          <div className="border-b border-slate-800 pb-3">
-            <h4 className="text-sm font-semibold text-white">Authoritative Regulatory Source Register</h4>
-            <p className="text-slate-400">Exact paragraph mappings of governing statutory authorities (RBI 2025 Master Directions, PMLA 2002 & DPDP Phased Commencement)</p>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs transition-colors">
+          <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
+            <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Authoritative Regulatory Source Register</h4>
+            <p className="text-slate-500 dark:text-slate-400">Exact paragraph mappings of governing statutory authorities (RBI 2025 Master Directions, PMLA 2002 & DPDP Phased Commencement)</p>
           </div>
 
-          <div className="space-y-3 text-slate-300">
-            <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
-              <span className="font-bold text-white block">1. RBI Master Direction – NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370)</span>
-              <span className="text-slate-400">
+          <div className="space-y-3 text-slate-700 dark:text-slate-300">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+              <span className="font-bold text-slate-900 dark:text-white block">1. RBI Master Direction – NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370)</span>
+              <span className="text-slate-600 dark:text-slate-400">
                 • <strong>Paragraph 12</strong>: Mandatory Certificate of Registration (CoR) before commencing P2P business.
                 <br />• <strong>Paragraph 23(1) & 23(2)</strong>: Participant due diligence and borrower credit assessment.
                 <br />• <strong>Paragraph 23(3)</strong>: Direct statutory requirement for prior and explicit participant consent to access credit information.
@@ -466,9 +466,9 @@ export default function ComplianceAmlWorkspace() {
                 <br />• <strong>Paragraph 46</strong>: Explicit lender risk declaration (unsecured risk, lack of guarantee, total loss acknowledgment).
               </span>
             </div>
-            <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
-              <span className="font-bold text-white block">2. RBI Master Direction – KYC Directions, 2025 (RBI/DOR/2025-26/361)</span>
-              <span className="text-slate-400">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+              <span className="font-bold text-slate-900 dark:text-white block">2. RBI Master Direction – KYC Directions, 2025 (RBI/DOR/2025-26/361)</span>
+              <span className="text-slate-600 dark:text-slate-400">
                 • <strong>Section 15–16</strong>: CIP procedures, masked Aadhaar storage, and OVD validation.
                 <br />• <strong>Paragraph 17(10)</strong>: Conditional verification of PAN if obtained through issuing authority facility (Income-tax Act, 2025 §262).
                 <br />• <strong>Section 33</strong>: Entity-specific beneficial ownership thresholds (Company/Partnership/LLP: &gt;10%, Trust: &ge;10%).
@@ -476,25 +476,25 @@ export default function ComplianceAmlWorkspace() {
                 <br />• <strong>Section 58</strong>: 5-year post-cessation record retention.
               </span>
             </div>
-            <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
-              <span className="font-bold text-white block">3. Prevention of Money Laundering Act, 2002 (PMLA) & Rules 2005</span>
-              <span className="text-slate-400">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+              <span className="font-bold text-slate-900 dark:text-white block">3. Prevention of Money Laundering Act, 2002 (PMLA) & Rules 2005</span>
+              <span className="text-slate-600 dark:text-slate-400">
                 • <strong>Section 12(1)(a)</strong>: Transaction records retention clock (5 years from transaction execution date).
                 <br />• <strong>Section 12(1)(c) & (e)</strong>: Identity and relationship records retention clock (5 years from LATER of relationship cessation or account closure).
                 <br />• <strong>PML Rules Rule 9(3)</strong>: Entity-specific beneficial ownership determination.
               </span>
             </div>
-            <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
-              <span className="font-bold text-white block">4. Digital Personal Data Protection Act, 2023 (Gazette Notification G.S.R. 843(E))</span>
-              <span className="text-slate-400">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+              <span className="font-bold text-slate-900 dark:text-white block">4. Digital Personal Data Protection Act, 2023 (Gazette Notification G.S.R. 843(E))</span>
+              <span className="text-slate-600 dark:text-slate-400">
                 • <strong>13 Nov 2025</strong>: Phase 1 Preliminary provisions & DPBI setup (IN_FORCE).
                 <br />• <strong>13 Nov 2026</strong>: Phase 2 Section 6(9) Consent Manager Registration & Section 27(1)(d) DPBI voluntary undertakings (IN_FORCE).
                 <br />• <strong>13 May 2027</strong>: Phase 3 Sections 3–5, 6(1)–(8) [including Section 6(4)–(6) Consent Withdrawal], 7–17 (FUTURE_COMMENCEMENT - Internal privacy controls operating proactively).
               </span>
             </div>
-            <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
-              <span className="font-bold text-white block">5. Purpose Legal-Basis Governance & Regulatory Reference Corrections (Phase 7.2.4)</span>
-              <span className="text-slate-400">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+              <span className="font-bold text-slate-900 dark:text-white block">5. Purpose Legal-Basis Governance & Regulatory Reference Corrections (Phase 7.2.4)</span>
+              <span className="text-slate-600 dark:text-slate-400">
                 • <strong>Corrected Citations</strong>: RBI Para 23(3) for bureau inquiry consent; CICRA §20 for privacy principles; RBI Para 46 for lender risk declaration; RBI Para 37 for escrow/bank account verification.
                 <br />• <strong>Income-tax Act, 2025 §262</strong>: Replaces 1961 Act; conditional PAN verification under RBI KYC Para 17(10) if obtained.
                 <br />• <strong>Entity Applicability</strong>: Distinguishes Licensed NBFC-P2P, Software Operator, Escrow Trustee Bank, and CICs; applies ENTITY_APPLICABILITY_UNVERIFIED for unverified platform roles.

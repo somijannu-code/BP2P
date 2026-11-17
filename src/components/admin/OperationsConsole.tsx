@@ -123,15 +123,15 @@ export default function OperationsConsole() {
       )}
 
       {/* Header Banner */}
-      <div className="bg-slate-900 text-white p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-black uppercase tracking-wider text-brand-400">Operations & Credit Risk</span>
-            <span className="text-slate-500">•</span>
-            <span className="text-xs text-slate-400">Maker-Checker Authority (Sandbox)</span>
+            <span className="text-xs font-black uppercase tracking-wider text-brand-600 dark:text-brand-400">Operations & Credit Risk</span>
+            <span className="text-slate-400 dark:text-slate-500">•</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">Maker-Checker Authority (Sandbox)</span>
           </div>
           <h1 className="text-2xl font-black tracking-tight">Institutional Operations Console</h1>
-          <p className="text-xs text-slate-400 mt-1 max-w-xl">
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-xl">
             Supervise credit decision queues, resolve maker-checker tasks, publish verified loan listings (BL-XXXX), and enforce RBI statutory compliance.
           </p>
         </div>
@@ -139,7 +139,7 @@ export default function OperationsConsole() {
         <button
           onClick={fetchData}
           disabled={loading}
-          className="self-start md:self-auto px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold flex items-center gap-2 transition-all border border-slate-700"
+          className="self-start md:self-auto px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-2 transition-all border border-slate-300 dark:border-slate-700"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh Console

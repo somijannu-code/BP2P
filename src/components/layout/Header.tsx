@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useP2P } from '@/context/P2PContext';
-import { ShieldCheck, Lock, Wallet, Menu, X, FileText, ChevronDown } from 'lucide-react';
+import { ShieldCheck, Lock, Wallet, Menu, X, FileText, ChevronDown, Sun, Moon } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { formatRupees } from '@/lib/utils';
@@ -29,6 +29,23 @@ export function Header({
   onSelectRole,
 }: HeaderProps) {
   const { user, wallet, lockSession } = useP2P();
+  const [isDarkTheme, setIsDarkTheme] = useState(false);
+
+  useEffect(() => {
+    setIsDarkTheme(document.documentElement.classList.contains('dark'));
+  }, []);
+
+  const toggleTheme = () => {
+    const nextIsDark = !isDarkTheme;
+    setIsDarkTheme(nextIsDark);
+    if (nextIsDark) {
+      document.documentElement.classList.add('dark');
+      try { localStorage.setItem('ldc-theme', 'dark'); } catch (_) {}
+    } else {
+      document.documentElement.classList.remove('dark');
+      try { localStorage.setItem('ldc-theme', 'light'); } catch (_) {}
+    }
+  };
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors">
@@ -162,6 +179,17 @@ export function Header({
             >
               <FileText className="w-3.5 h-3.5" />
               <span>Statement</span>
+            </button>
+
+            {/* Theme Toggle Button (Light by Default) */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDarkTheme ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+              className="p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              title={isDarkTheme ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+            >
+              {isDarkTheme ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
             </button>
 
             {/* Session Lock Button */}
