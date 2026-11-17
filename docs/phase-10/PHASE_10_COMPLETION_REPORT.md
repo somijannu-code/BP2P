@@ -111,22 +111,34 @@ Success Rate:            100.0%
 
 ---
 
-## 5. Production Release Blockers Status (RB-01 through RB-10)
+## 5. Production Release Blockers Status (Full 20-Item Master Register)
 
-As mandated by project governance, Phase 10 acceptance does **not** authorize production deployment. The 10 production release blockers remain active and pending:
+As mandated by project governance, Phase 10 acceptance does **not** authorize production deployment. All 20 production release blockers (`RB-01` through `RB-20`, fully articulated in `docs/phase-10.1/PRODUCTION_BLOCKER_TRACEABILITY.md`) remain strictly active and unfulfilled:
 
-| Blocker ID | Domain | Requirement | Current Staging Status | Action Required Prior to Live Release |
+| Blocker ID | Domain | Requirement & Statutory Authority | Current Staging Status | Action Required Prior to Live Release |
 |---|---|---|---|---|
-| **RB-01** | Regulatory | RBI Certificate of Registration (CoR) | Simulated / Non-Registered | Await formal RBI CoR grant as NBFC-P2P |
-| **RB-02** | Banking | Live Dual-Escrow Trustee Tri-Party Agreement | Bank Simulators Active | Execute legal tri-party escrow trustee pact |
-| **RB-03** | Core Ledger | Production Apache Fineract CBS Cluster | Simulated Outbox Sync | Deploy HA multi-node Fineract production cluster |
-| **RB-04** | Identity | Live UIDAI Aadhaar e-KYC / AUA License | Masked XML Simulator | Procure licensed AUA/KUA production credentials |
-| **RB-05** | Credit Bureau | Live CICRA Credit Bureau API Contracts | Bureau Simulator Active | Sign commercial data sharing contracts with CIBIL |
-| **RB-06** | Vault & Crypto | FIPS 140-2 Level 3 HSM / KMS Document Vault | Staging Storage Sandbox | Integrate cloud HSM / KMS for encryption keys |
-| **RB-07** | Payments | Live eNACH / UPI Autopay Production Gateway | Mandate Simulator Active | Onboard sponsor bank for live NPCI eNACH rails |
-| **RB-08** | Regulatory | Live FIU-IND FINnet 2.0 Institutional Gateway | Blocked Fail-Closed | Register reporting entity credentials with FIU |
-| **RB-09** | Security | External CERT-In Empanelled Security Audit | Internal Scans Complete | Commission independent CERT-In penetration test |
-| **RB-10** | Governance | Board-Approved Policies & Signed Legal Opinions | Internal Reviews Complete | Formal Board resolutions & signed legal opinions |
+| **RB-01** | Regulatory | RBI Certificate of Registration (CoR) (RBI Act §45-IA / Para 12) | **BLOCKED** | Await formal RBI CoR grant as NBFC-P2P |
+| **RB-02** | Capital | Minimum Net Owned Fund (NOF) ₹2 Crore (RBI Para 13) | **PENDING** | Statutory Auditor Certificate confirming NOF >= ₹2 Cr with ICAI UDIN |
+| **RB-03** | Governance | Model A Board Resolution Mandate (RBI Directions Ch. II) | **PENDING** | Board Resolution formalizing Model A non-pooling architecture |
+| **RB-04** | Banking | Live Dual-Escrow Trustee Tri-Party Agreement (RBI Para 37) | **BLOCKED** | Execute legal tripartite escrow trustee pact with Trustee Bank |
+| **RB-05** | Technical | Partner Bank Production Credentials & mTLS (RBI IT Framework) | **BLOCKED** | Procure production API credentials, mTLS certs, and static IP whitelist |
+| **RB-06** | Payments | Live eNACH / UPI Autopay Sponsor Bank Agreement (NPCI Rules) | **PENDING** | Execute Sponsor Bank agreement with live corporate utility code |
+| **RB-07** | Identity | Live UIDAI Aadhaar e-KYC / PAN / CKYCR Onboarding (Aadhaar Act) | **BLOCKED** | Procure licensed AUA/KUA production credentials & CKYCR API access |
+| **RB-08** | Bureau | Live CICRA Credit Bureau Commercial API Contracts (CICRA §15) | **BLOCKED** | Execute commercial data-sharing contracts with TransUnion CIBIL |
+| **RB-09** | Regulatory | Live FIU-IND FINnet 2.0 Institutional Gateway (PMLA §12) | **BLOCKED** | Register reporting entity credentials and Principal Officer with FIU |
+| **RB-10** | Legal | Legal Review of Participant Master Agreements (Contract Act) | **PENDING** | Obtain signed written legal opinion from external legal counsel |
+| **RB-11** | Legal | Electronic Execution & Differential Stamp Duty Review (IT Act) | **PENDING** | Verify NeSL digital execution & state stamp duty compliance |
+| **RB-12** | Privacy | DPDP Privacy & Consent Architecture Review (DPDP Act 2023) | **PENDING** | Formal Data Protection Officer (DPO) sign-off on consent & erasure |
+| **RB-13** | Compliance | Real-Time AML Sanctions Automated Feed Subscription (UAPA) | **BLOCKED** | Subscribe to live commercial sanctions aggregator API pipeline |
+| **RB-14** | Security | Independent Penetration Testing & VAPT (CERT-In Empanelled) | **BLOCKED** | Commission independent VAPT audit by CERT-In empanelled auditor |
+| **RB-15** | Security | CERT-In 6-Hour Incident Response Protocol & PoC (CERT-In 2022) | **PENDING** | Register 24x7 PoC and execute simulated 6-hour escalation drill |
+| **RB-16** | Infrastructure | Business Continuity & Disaster Recovery Plan (RBI IT 2023) | **PENDING** | Formal Board Risk Committee adoption of BCP/DR targets (RPO<=15m) |
+| **RB-17** | Governance | Grievance Redressal Officer (GRO) Formal Appointment (Para 52) | **BLOCKED** | Board resolution appointing GRO and portal notification |
+| **RB-18** | Operations | Maker-Checker Staffing Allocation (RBI Dual-Control Policy) | **PENDING** | Corporate HR staffing of segregated maker and checker operational roles |
+| **RB-19** | Vault & Crypto | Cloud KMS / HSM Envelope Encryption (RBI IT / NIST FIPS 140-2 L3) | **BLOCKED** | Provision managed Cloud KMS CMK with envelope encryption custody |
+| **RB-20** | Operations | External 5-Way Bank Statement Reconciliation SLA (Para 37) | **BLOCKED** | Execute SLA with Trustee Bank for automated daily MT940 statement feed |
+
+*(See `docs/phase-10.1/PRODUCTION_BLOCKER_TRACEABILITY.md` for full cross-mapping and analysis.)*
 
 ---
 
@@ -137,4 +149,4 @@ Phase 10 engineering objectives, deployment scripts, test fixtures, user accepta
 **OFFICIAL FINAL STATUS:**  
 `PHASE_10_COMPLETE — STAGING UAT ACCEPTED`
 
-*(This platform is accepted for non-production staging environments. Production deployment remains strictly prohibited until all release blockers RB-01 through RB-10 are formally discharged.)*
+*(This platform is accepted for non-production staging environments. Production deployment remains strictly prohibited until all 20 release blockers RB-01 through RB-20 are formally discharged.)*

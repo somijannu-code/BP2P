@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { RbiRegistrationGovernance } from './rbi-governance';
+import { NetOwnedFundGovernance } from './nof-governance';
 
 export class RegulatorySecurityException extends Error {
   public readonly code: string;
@@ -25,6 +26,8 @@ export interface RegulatoryGateStatus {
   environment: 'sandbox' | 'production' | 'unknown';
   rbiRegistrationStatus: 'GRANTED' | 'APPLICATION_PENDING' | 'PRE_REGISTRATION_SANDBOX' | 'UNKNOWN';
   isRbiApproved: boolean;
+  nofStatus: 'COMPLIANT' | 'BELOW_MINIMUM' | 'PENDING_AUDIT' | 'PRE_REGISTRATION_SANDBOX' | 'UNKNOWN';
+  isNofCompliant: boolean;
   livePanVerificationEnabled: boolean;
   liveAadhaarKycEnabled: boolean;
   liveCkycrEnabled: boolean;
@@ -70,12 +73,31 @@ export class RegulatoryExecutionGate {
   }
 
   /**
+   * Evaluates whether the entity holds a verified Statutory Auditor Certificate
+   * confirming Minimum Net Owned Fund (NOF) >= ₹2 Crore under Paragraph 13 of
+   * RBI Master Direction – NBFC-P2P Directions, 2025.
+   * Paragraph 13 is a strictly separate statutory release gate from Paragraph 12 (CoR).
+   * Anti-Bypass Rule: Environment variables or simulators CANNOT satisfy NOF in production.
+   * Requires verified multi-key database record with dual-control maker-checker approval.
+   */
+  public static isNetOwnedFundCompliant(): boolean {
+    const env = this.getEnvironment();
+    if (env !== 'production') return false;
+
+    const nofStatus = (process.env.RBI_NOF_STATUS || '').trim().toUpperCase();
+    const nofUdin = (process.env.STATUTORY_AUDITOR_UDIN || '').trim();
+    if (nofStatus !== 'COMPLIANT' || nofUdin.length < 15) return false;
+
+    return NetOwnedFundGovernance.isNofCompliantSync();
+  }
+
+  /**
    * Gate: Live PAN Verification (NSDL / Income Tax API)
    */
   public static isLivePanVerificationAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
-    if (!this.isRbiRegistrationGranted()) return false;
+    if (!this.isRbiRegistrationGranted() || !this.isNetOwnedFundCompliant()) return false;
     return (process.env.LIVE_PAN_VERIFICATION_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -85,7 +107,7 @@ export class RegulatoryExecutionGate {
   public static isLiveAadhaarKycAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
-    if (!this.isRbiRegistrationGranted()) return false;
+    if (!this.isRbiRegistrationGranted() || !this.isNetOwnedFundCompliant()) return false;
     return (process.env.LIVE_AADHAAR_KYC_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -95,7 +117,7 @@ export class RegulatoryExecutionGate {
   public static isLiveCkycrAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
-    if (!this.isRbiRegistrationGranted()) return false;
+    if (!this.isRbiRegistrationGranted() || !this.isNetOwnedFundCompliant()) return false;
     return (process.env.LIVE_CKYCR_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -105,7 +127,7 @@ export class RegulatoryExecutionGate {
   public static isLiveBureauPullAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
-    if (!this.isRbiRegistrationGranted()) return false;
+    if (!this.isRbiRegistrationGranted() || !this.isNetOwnedFundCompliant()) return false;
     return (process.env.LIVE_BUREAU_PULL_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -115,7 +137,7 @@ export class RegulatoryExecutionGate {
   public static isLiveSanctionsScreeningAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
-    if (!this.isRbiRegistrationGranted()) return false;
+    if (!this.isRbiRegistrationGranted() || !this.isNetOwnedFundCompliant()) return false;
     return (process.env.LIVE_SANCTIONS_SCREENING_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -125,7 +147,7 @@ export class RegulatoryExecutionGate {
   public static isLiveRegulatoryReportingAllowed(): boolean {
     const env = this.getEnvironment();
     if (env !== 'production') return false;
-    if (!this.isRbiRegistrationGranted()) return false;
+    if (!this.isRbiRegistrationGranted() || !this.isNetOwnedFundCompliant()) return false;
     return (process.env.LIVE_REGULATORY_REPORTING_ENABLED || '').trim().toLowerCase() === 'true';
   }
 
@@ -146,11 +168,19 @@ export class RegulatoryExecutionGate {
   ): void {
     const env = this.getEnvironment();
 
-    if (env === 'production' && !this.isRbiRegistrationGranted()) {
-      throw new RegulatorySecurityException(
-        operation,
-        `Unapproved Production Execution Blocked (UNAPPROVED_PRODUCTION_REGULATORY_EXECUTION): Real-world KYC/AML, credit bureau pull, or regulatory reporting requires an active RBI Certificate of Registration (CoR) under Section 45-IA. Entity registration status: '${process.env.RBI_REGISTRATION_STATUS || 'NOT_CONFIGURED'}'.`
-      );
+    if (env === 'production') {
+      if (!this.isRbiRegistrationGranted()) {
+        throw new RegulatorySecurityException(
+          operation,
+          `Unapproved Production Execution Blocked (UNAPPROVED_PRODUCTION_REGULATORY_EXECUTION): Real-world KYC/AML, credit bureau pull, or regulatory reporting requires an active RBI Certificate of Registration (CoR) under Section 45-IA / Paragraph 12. Entity registration status: '${process.env.RBI_REGISTRATION_STATUS || 'NOT_CONFIGURED'}'.`
+        );
+      }
+      if (!this.isNetOwnedFundCompliant()) {
+        throw new RegulatorySecurityException(
+          operation,
+          `Statutory Capital Deficiency Blocked (UNAPPROVED_PRODUCTION_NOF_DEFICIENCY): Real-world KYC/AML, credit bureau pull, or regulatory reporting requires verified Net Owned Fund >= ₹2 Crore under Paragraph 13 of RBI Directions 2025. NOF status: '${process.env.RBI_NOF_STATUS || 'NOT_CONFIGURED'}'.`
+        );
+      }
     }
 
     let allowed = false;
@@ -190,6 +220,7 @@ export class RegulatoryExecutionGate {
   public static getGateStatus(): RegulatoryGateStatus {
     const env = this.getEnvironment();
     const isApproved = this.isRbiRegistrationGranted();
+    const isNofCompliant = this.isNetOwnedFundCompliant();
     const livePan = this.isLivePanVerificationAllowed();
     const liveAadhaar = this.isLiveAadhaarKycAllowed();
     const liveCkycr = this.isLiveCkycrAllowed();
@@ -201,6 +232,8 @@ export class RegulatoryExecutionGate {
       environment: env,
       rbiRegistrationStatus: isApproved ? 'GRANTED' : (process.env.RBI_REGISTRATION_STATUS as any) || 'PRE_REGISTRATION_SANDBOX',
       isRbiApproved: isApproved,
+      nofStatus: isNofCompliant ? 'COMPLIANT' : (process.env.RBI_NOF_STATUS as any) || 'PRE_REGISTRATION_SANDBOX',
+      isNofCompliant,
       livePanVerificationEnabled: livePan,
       liveAadhaarKycEnabled: liveAadhaar,
       liveCkycrEnabled: liveCkycr,

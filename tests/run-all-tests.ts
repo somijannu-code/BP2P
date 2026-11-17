@@ -44,6 +44,7 @@ import { runResilienceTests } from './phase9-resilience-and-failure.test';
 import { runProviderSimulatorTests } from './phase10-provider-simulators.test';
 import { runReleaseGateVerificationTests } from './phase10-release-gates.test';
 import { runOperationalAcceptanceTests } from './phase10-operational-acceptance.test';
+import { runNofAndCorGateVerificationTests } from './phase10.1-nof-cor-gates.test';
 
 async function main() {
   console.log('=============================================================================');
@@ -95,6 +96,7 @@ async function main() {
     { name: 'Phase 10 Provider Simulator Contracts', fn: runProviderSimulatorTests },
     { name: 'Phase 10 Regulatory & Financial Release Gates', fn: runReleaseGateVerificationTests },
     { name: 'Phase 10 Operational Acceptance & Chaos Resilience', fn: runOperationalAcceptanceTests },
+    { name: 'Phase 10.1 NOF (Para 13) & CoR (Para 12) Release Gates', fn: runNofAndCorGateVerificationTests },
   ];
 
   for (const suite of suites) {

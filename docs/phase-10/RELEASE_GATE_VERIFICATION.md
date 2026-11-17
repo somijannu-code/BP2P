@@ -32,20 +32,32 @@ All 7 gates were tested via `tests/phase10-release-gates.test.ts` and confirmed 
 
 ---
 
-## 3. Production Release Blockers Audit Status
+## 3. Production Release Blockers Audit Status (Full 20-Item Master Register)
 
-The 10 production release blockers (`RB-01` through `RB-10`) documented in `docs/phase-9/PRODUCTION_RELEASE_BLOCKERS.md` remain valid and fully respected:
+All 20 production release blockers (`RB-01` through `RB-20`) documented in `docs/phase-10.1/PRODUCTION_BLOCKER_TRACEABILITY.md` remain strictly active and unfulfilled:
 
-1. **RB-01 (Certificate of Registration):** Pending formal issuance from RBI.
-2. **RB-02 (Dual Escrow Bank Agreement):** Simulated via sandbox adapter; pending live trustee tri-party agreement.
-3. **RB-03 (Fineract Core Banking Ingestion):** Simulated via outbox subscriber; pending high-availability production cluster.
-4. **RB-04 (UIDAI Aadhaar Licensing):** Simulated via offline XML simulator; pending KUA/AUA production credentials.
-5. **RB-05 (Credit Bureau Production API):** Simulated via bureau simulator; pending live CICRA agreements.
-6. **RB-06 (DigiLocker / Document Vault):** Staging adapter active; pending HSM/FIPS 140-2 production vault integration.
-7. **RB-07 (Payment Gateway & eNACH):** Simulated via NPCI mandate simulator; pending live sponsor bank authorization.
-8. **RB-08 (FIU-IND PMLA Reporting):** Blocked fail-closed; pending live FINnet 2.0 institutional gateway keys.
-9. **RB-09 (Independent CERT-In Security Audit):** Staging penetration testing completed; formal CERT-In empanelled audit pending.
-10. **RB-10 (Board-Approved Policies):** Internal specialist reviews complete; final board resolution and signed legal opinions pending.
+1. **RB-01 (Certificate of Registration):** Pending formal issuance from RBI under Section 45-IA / Para 12.
+2. **RB-02 (Minimum Net Owned Fund ₹2 Crore):** Pending Statutory Auditor Certificate with ICAI UDIN under Para 13.
+3. **RB-03 (Model A Board Resolution):** Pending formal Board Resolution adopting Model A non-pooling mandate.
+4. **RB-04 (Dual Escrow Tripartite Agreement):** Simulated via sandbox adapter; pending live trustee tri-party agreement.
+5. **RB-05 (Bank Production Credentials & mTLS):** Pending live partner bank security onboarding and mTLS delivery.
+6. **RB-06 (eNACH Sponsor-Bank Agreement):** Pending live corporate utility code (UC) active on NPCI network.
+7. **RB-07 (Live KYC / UIDAI / CKYCR Onboarding):** Simulated via offline XML simulator; pending KUA/AUA production credentials.
+8. **RB-08 (Credit Bureau Production API):** Simulated via bureau simulator; pending live CICRA agreements.
+9. **RB-09 (FIU-IND PMLA Reporting):** Blocked fail-closed; pending live FINnet 2.0 institutional gateway keys.
+10. **RB-10 (Legal Review of Participant Master Agreements):** Pending signed written legal opinion from external legal counsel.
+11. **RB-11 (Electronic Execution & Digital Stamp Duty):** Pending state-by-state digital stamp duty legal review.
+12. **RB-12 (DPDP Privacy & Consent Architecture Review):** Pending formal Data Protection Officer (DPO) sign-off.
+13. **RB-13 (Real-Time AML Sanctions Automated Feed):** Pending live commercial sanctions aggregator API contract.
+14. **RB-14 (Independent CERT-In Empanelled VAPT):** Internal penetration tests complete; external CERT-In audit pending.
+15. **RB-15 (CERT-In 6-Hour Incident Response Protocol):** Pending registered 24x7 PoC and simulated tabletop drill.
+16. **RB-16 (Board-Approved BCP/DR Plan):** Recovery verified in staging; formal Board Risk Committee adoption pending.
+17. **RB-17 (Grievance Redressal Officer Appointment):** Persona configured; formal Board resolution and gazette notice pending.
+18. **RB-18 (Maker-Checker Staffing Allocation):** Enforced in code; corporate HR staffing of segregated roles pending.
+19. **RB-19 (Production Cloud KMS / HSM Envelope Encryption):** Staging adapter active; pending Cloud KMS CMK provisioning (NIST FIPS 140-2 L3 internal standard).
+20. **RB-20 (External 5-Way Bank Statement Reconciliation SLA):** Pending formal SLA with Trustee Bank for daily automated MT940 statement feed.
+
+*(See `docs/phase-10.1/PRODUCTION_BLOCKER_TRACEABILITY.md` and `docs/phase-10.1/NOF_AND_COR_GATE_VERIFICATION.md` for full implementation and proof.)*
 
 ---
 
