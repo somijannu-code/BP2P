@@ -2,47 +2,93 @@
 // Central Role-Based Access Control (RBAC) & Tenant Data Isolation Guard
 // Enforces: Strict Multi-Tenant Isolation, Role Separation & Non-Mutability Gates
 // Compliance: Phase 6.1 Security Verification & RBI Fair Practices Access Policy
+// Phase 9 Security Hardening: Maker-Checker separation, Anonymous fallback & BOLA
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
 
-export type UserRole = 'BORROWER' | 'LENDER' | 'OPERATIONS' | 'COLLECTIONS' | 'ADMIN' | 'SYSTEM' | 'COMPLIANCE' | 'GRO';
+export type UserRole =
+  | 'ANONYMOUS'
+  | 'BORROWER'
+  | 'LENDER'
+  | 'OPERATIONS'
+  | 'OPERATIONS_MAKER'
+  | 'OPERATIONS_CHECKER'
+  | 'COLLECTIONS'
+  | 'ADMIN'
+  | 'SYSTEM'
+  | 'COMPLIANCE'
+  | 'GRO';
 
 export interface AuthContext {
   role: UserRole;
   userId: string;
   isOperations: boolean;
+  isMaker?: boolean;
+  isChecker?: boolean;
   isBorrower: boolean;
   isLender: boolean;
   isCollections: boolean;
   isCompliance: boolean;
+  isAuthenticated?: boolean;
 }
 
 export class RBACGuard {
   /**
    * Extracts verified authentication context from request headers/cookies.
+   * Hardened: Defaults to ANONYMOUS when credentials are not supplied.
    */
   public static extractAuth(req: NextRequest): AuthContext {
     const roleHeader = (req.headers.get('x-user-role') || '').trim().toUpperCase();
     const userIdHeader = (req.headers.get('x-user-id') || '').trim();
 
-    let role: UserRole = 'OPERATIONS'; // Default to operations in local testbed if unspecified
-    const allRoles: UserRole[] = ['BORROWER', 'LENDER', 'OPERATIONS', 'COLLECTIONS', 'ADMIN', 'SYSTEM', 'COMPLIANCE', 'GRO'];
-    if (allRoles.includes(roleHeader as UserRole)) {
+    const allRoles: UserRole[] = [
+      'ANONYMOUS',
+      'BORROWER',
+      'LENDER',
+      'OPERATIONS',
+      'OPERATIONS_MAKER',
+      'OPERATIONS_CHECKER',
+      'COLLECTIONS',
+      'ADMIN',
+      'SYSTEM',
+      'COMPLIANCE',
+      'GRO',
+    ];
+
+    let role: UserRole = 'ANONYMOUS';
+    let userId: string = '';
+
+    if (allRoles.includes(roleHeader as UserRole) && roleHeader !== 'ANONYMOUS') {
       role = roleHeader as UserRole;
+      userId = userIdHeader;
     } else {
       const cookieRole = req.cookies.get('user_role')?.value?.toUpperCase();
-      if (cookieRole && allRoles.includes(cookieRole as UserRole)) {
+      const cookieUserId = req.cookies.get('user_id')?.value;
+      if (cookieRole && allRoles.includes(cookieRole as UserRole) && cookieRole !== 'ANONYMOUS') {
         role = cookieRole as UserRole;
+        userId = cookieUserId || '';
+      } else if (process.env.ALLOW_INSECURE_DEV_AUTH === 'true') {
+        // Only if explicitly permitted in local dev sandbox
+        role = 'OPERATIONS';
+        userId = 'OPS_DEV_FALLBACK';
       }
     }
 
-    const userId = userIdHeader || (role === 'BORROWER' ? '1' : role === 'LENDER' ? '1' : 'OPS_DEFAULT');
+    const isAuthenticated = role !== 'ANONYMOUS' && !!userId;
 
     return {
       role,
       userId,
-      isOperations: role === 'OPERATIONS' || role === 'ADMIN' || role === 'SYSTEM',
+      isAuthenticated,
+      isOperations:
+        role === 'OPERATIONS' ||
+        role === 'OPERATIONS_MAKER' ||
+        role === 'OPERATIONS_CHECKER' ||
+        role === 'ADMIN' ||
+        role === 'SYSTEM',
+      isMaker: role === 'OPERATIONS_MAKER' || role === 'OPERATIONS' || role === 'ADMIN',
+      isChecker: role === 'OPERATIONS_CHECKER' || role === 'ADMIN',
       isBorrower: role === 'BORROWER',
       isLender: role === 'LENDER',
       isCollections: role === 'COLLECTIONS',
@@ -51,9 +97,20 @@ export class RBACGuard {
   }
 
   /**
+   * Asserts that the principal is authenticated.
+   */
+  public static requireAuthenticated(auth: AuthContext): void {
+    const isUnauth = auth.role === 'ANONYMOUS' || auth.isAuthenticated === false || !auth.userId;
+    if (isUnauth) {
+      throw new Error('Authentication Required: Anonymous access to protected resource is rejected.');
+    }
+  }
+
+  /**
    * Asserts that the authenticated principal possesses one of the allowed roles.
    */
   public static requireRole(auth: AuthContext, allowedRoles: UserRole[]): void {
+    this.requireAuthenticated(auth);
     if (!allowedRoles.includes(auth.role) && !auth.isOperations) {
       throw new Error(`Unauthorized: Role '${auth.role}' is not permitted to perform this action.`);
     }
@@ -63,7 +120,8 @@ export class RBACGuard {
    * Asserts tenant data isolation: A borrower can only access records where they are the owner.
    */
   public static requireBorrowerOwnership(auth: AuthContext, loanBorrowerId: number | string): void {
-    if (auth.isOperations) return; // Operations staff can inspect any loan
+    this.requireAuthenticated(auth);
+    if (auth.isOperations) return; // Operations staff can inspect any loan for underwriting
     if (auth.role !== 'BORROWER' || String(auth.userId) !== String(loanBorrowerId)) {
       throw new Error(
         `Tenant Isolation Violation: Borrower '${auth.userId}' is not authorized to access loan data for borrower '${loanBorrowerId}'.`
@@ -72,9 +130,38 @@ export class RBACGuard {
   }
 
   /**
+   * Asserts tenant data isolation: A lender can only access records where they are the owner.
+   */
+  public static requireLenderOwnership(auth: AuthContext, investmentLenderId: number | string): void {
+    this.requireAuthenticated(auth);
+    if (auth.isOperations) return; // Operations staff can inspect for servicing
+    if (auth.role !== 'LENDER' || String(auth.userId) !== String(investmentLenderId)) {
+      throw new Error(
+        `Tenant Isolation Violation: Lender '${auth.userId}' is not authorized to access investment data for lender '${investmentLenderId}'.`
+      );
+    }
+  }
+
+  /**
+   * Asserts Maker-Checker Dual-Control separation:
+   * A maker cannot approve or check their own action (MAKER_CHECKER_SELF_APPROVAL_PROHIBITED).
+   */
+  public static assertMakerCheckerSeparation(makerId: string, checkerId: string): void {
+    if (!makerId || !checkerId) {
+      throw new Error('Maker-Checker Invariant Violation: Both makerId and checkerId must be provided.');
+    }
+    if (String(makerId).trim() === String(checkerId).trim()) {
+      throw new Error(
+        `Maker-Checker Invariant Violation: Maker '${makerId}' cannot approve or check their own action (MAKER_CHECKER_SELF_APPROVAL_PROHIBITED).`
+      );
+    }
+  }
+
+  /**
    * Asserts that collections personnel cannot alter financial balances or ledger entries.
    */
   public static assertFinancialMutationAllowed(auth: AuthContext): void {
+    this.requireAuthenticated(auth);
     if (auth.role === 'COLLECTIONS') {
       throw new Error(
         `Fair Practices Separation Violation: Collections recovery personnel are strictly prohibited from mutating financial allocations, altering loan balances, or executing ledger entries.`
@@ -93,13 +180,28 @@ export class RBACGuard {
   public static handleAuthError(err: any): NextResponse {
     const msg = err.message || 'Access Denied';
     const isTenantError = msg.includes('Tenant Isolation Violation');
-    const status = isTenantError || msg.includes('Unauthorized') || msg.includes('Violation') ? 403 : 500;
+    const isMakerCheckerError = msg.includes('Maker-Checker Invariant Violation');
+    const isUnauth = msg.includes('Authentication Required');
+    
+    let status = 403;
+    let code = 'UNAUTHORIZED_ROLE_ACTION';
+
+    if (isUnauth) {
+      status = 401;
+      code = 'AUTHENTICATION_REQUIRED';
+    } else if (isTenantError) {
+      status = 403;
+      code = 'TENANT_ACCESS_DENIED';
+    } else if (isMakerCheckerError) {
+      status = 403;
+      code = 'MAKER_CHECKER_SELF_APPROVAL_PROHIBITED';
+    }
 
     return NextResponse.json(
       {
         success: false,
         error: msg,
-        code: isTenantError ? 'TENANT_ACCESS_DENIED' : 'UNAUTHORIZED_ROLE_ACTION',
+        code,
       },
       { status }
     );

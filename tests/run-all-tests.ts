@@ -38,10 +38,13 @@ import { runPhase723LegalBasisErasureTests } from './phase7.2.3-legal-basis-eras
 import { runPhase724RegulatoryReferenceCorrectionsTests } from './phase7.2.4-regulatory-reference-corrections.test';
 import { runPhase8EndToEndIntegrationTests } from './phase8-end-to-end-integration.test';
 import { runPhase811RbiParagraphMappingTests } from './phase8.1.1-rbi-paragraph-mapping.test';
+import { runSecurityAuthorizationTests } from './phase9-security-and-authorization.test';
+import { runFinancialConcurrencyTests } from './phase9-financial-integrity-concurrency.test';
+import { runResilienceTests } from './phase9-resilience-and-failure.test';
 
 async function main() {
   console.log('=============================================================================');
-  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5, 6, 7, 7.2, 7.2.1, 7.2.2, 7.2.3, 7.2.4, 8 & 8.1.1)');
+  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5, 6, 7, 7.2, 7.2.1, 7.2.2, 7.2.3, 7.2.4, 8, 8.1.1 & 9)');
   console.log('=============================================================================');
 
   const startTime = Date.now();
@@ -83,6 +86,9 @@ async function main() {
     { name: 'Phase 7.2.4 Regulatory Reference Corrections & Entity Applicability', fn: runPhase724RegulatoryReferenceCorrectionsTests },
     { name: 'Phase 8 End-to-End Platform Integration & Workflow Validation', fn: runPhase8EndToEndIntegrationTests },
     { name: 'Phase 8.1.1 Final RBI Paragraph Mapping Correction', fn: runPhase811RbiParagraphMappingTests },
+    { name: 'Phase 9 Security, RBAC & Authorization Hardening', fn: runSecurityAuthorizationTests },
+    { name: 'Phase 9 Financial Integrity, Double-Entry & Concurrency', fn: runFinancialConcurrencyTests },
+    { name: 'Phase 9 Resilience, Fault Tolerance & Failure Recovery', fn: runResilienceTests },
   ];
 
   for (const suite of suites) {

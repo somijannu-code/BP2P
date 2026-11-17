@@ -1,0 +1,238 @@
+{
+  "schema_migrations": [
+    {
+      "version": "001",
+      "name": "core_schema",
+      "checksum": "233302d8958be2a945db51fbea1906e37679bcad13adc4f9805a178d320f1295",
+      "applied_at": "2026-11-17T07:28:33.291Z"
+    },
+    {
+      "version": "002",
+      "name": "financial_ledger",
+      "checksum": "f5f41537ad97871cafec29da0735a27c79959e316870327ac6e6913a6cb88192",
+      "applied_at": "2026-11-17T07:28:33.316Z"
+    },
+    {
+      "version": "003",
+      "name": "p2p_subledger_and_outbox",
+      "checksum": "e72b7aa0f0da82f98c8cfb52a49b3f36c0c8c1019a15796ee47149696d1b4241",
+      "applied_at": "2026-11-17T07:28:33.326Z"
+    },
+    {
+      "version": "004",
+      "name": "marketplace_and_underwriting",
+      "checksum": "0a479575c8809cfb714c81a84df993d5f20f784a7ff771f7de312548345a746f",
+      "applied_at": "2026-11-17T07:28:33.338Z"
+    },
+    {
+      "version": "005",
+      "name": "institutional_integrations_and_escrow",
+      "checksum": "dcd54d98ec4e0c5614a6103fc9f90f21714c3f6e6ca5421aebaddab5bf434164",
+      "applied_at": "2026-11-17T07:28:33.352Z"
+    },
+    {
+      "version": "006",
+      "name": "loan_servicing_delinquency_and_collections",
+      "checksum": "6bd6ace456ac80769b986072025edf669228cfaaf20d2719cba2d7ba9db969c1",
+      "applied_at": "2026-11-17T07:28:33.366Z"
+    },
+    {
+      "version": "007",
+      "name": "customer_onboarding_kyc_aml_and_compliance",
+      "checksum": "0996caa119e9b44e17b89beb97048a298948c0db0c1d739d0a477e84c661ed34",
+      "applied_at": "2026-11-17T07:28:33.380Z"
+    },
+    {
+      "version": "008",
+      "name": "regulatory_accuracy_and_compliance_remediation",
+      "checksum": "b7ed260deeffe0a40f1598ba3cd055158139f6e0b43d17fb7a536a5ebed539b0",
+      "applied_at": "2026-11-17T07:28:33.396Z"
+    },
+    {
+      "version": "009",
+      "name": "rbi_registration_and_regulatory_governance",
+      "checksum": "07b6a823ad2c00cf486dcab4d94f037ab73446ade646ccaba5f94215e402dac1",
+      "applied_at": "2026-11-17T07:28:33.401Z"
+    },
+    {
+      "version": "010",
+      "name": "dpdp_consent_legal_correction",
+      "checksum": "339af508c9db219a9eb8f91fc66fab6ba3ab54e138a0d83d493439a3816f162e",
+      "applied_at": "2026-11-17T07:28:33.404Z"
+    },
+    {
+      "version": "011",
+      "name": "consent_legal_basis_and_erasure_accuracy",
+      "checksum": "f97cd967bd9525724d255a361e96825a6502b0d4329d963f29744bf4b48ef4b1",
+      "applied_at": "2026-11-17T07:28:33.405Z"
+    },
+    {
+      "version": "012",
+      "name": "rbi_cicra_incometax_legal_reference_corrections",
+      "checksum": "68a6fe335f91e0a109f129d8dde4446e19b6d5b01ea8c9fb70b5f84954cb9de0",
+      "applied_at": "2026-11-17T07:28:33.407Z"
+    }
+  ],
+  "ledger_accounts": [
+    {
+      "account_code": "1001",
+      "account_name": "Bank Asset: Escrow 1 (Lender Pool)",
+      "account_type": "ASSET",
+      "parent_account_code": null,
+      "is_active": true,
+      "description": "Trustee Escrow 1 holding unallocated lender deposits",
+      "created_at": "2026-11-17T07:28:33.316Z"
+    },
+    {
+      "account_code": "1002",
+      "account_name": "Bank Asset: Escrow 2 (Borrower Pool)",
+      "account_type": "ASSET",
+      "parent_account_code": null,
+      "is_active": true,
+      "description": "Trustee Escrow 2 holding realized EMI collections",
+      "created_at": "2026-11-17T07:28:33.316Z"
+    },
+    {
+      "account_code": "1003",
+      "account_name": "Bank Asset: Platform Operational Account",
+      "account_type": "ASSET",
+      "parent_account_code": null,
+      "is_active": true,
+      "description": "Platform corporate operating account for fees",
+      "created_at": "2026-11-17T07:28:33.316Z"
+    },
+    {
+      "account_code": "1010",
+      "account_name": "Loan Principal Outstanding (Receivable)",
+      "account_type": "ASSET",
+      "parent_account_code": null,
+      "is_active": true,
+      "description": "Total active reducing principal outstanding",
+      "created_at": "2026-11-17T07:28:33.316Z"
+    },
+    {
+      "account_code": "2001",
+      "account_name": "Lender Payable: Unallocated Escrow 1",
+      "account_type": "LIABILITY",
+      "parent_account_code": null,
+      "is_active": true,
+      "description": "Claims of lenders on unallocated Escrow 1 float",
+      "created_at": "2026-11-17T07:28:33.316Z"
+    },
+    {
+      "account_code": "2002",
+      "account_name": "Borrower Disbursement Payable",
+      "account_type": "LIABILITY",
+      "parent_account_code": null,
+      "is_active": true,
+      "description": "Approved loan funds cleared for bank transfer to borrower",
+      "created_at": "2026-11-17T07:28:33.316Z"
+    },
+    {
+      "account_code": "2010",
+      "account_name": "Lender Payable: Realized EMI Collections",
+      "account_type": "LIABILITY",
+      "parent_account_code": null,
+      "is_active": true,
+      "description": "Realized EMI funds held in Escrow 2 pending lender distribution",
+      "created_at": "2026-11-17T07:28:33.316Z"
+    },
+    {
+      "account_code": "4001",
+      "account_name": "Platform Facilitation Fee Income",
+      "account_type": "REVENUE",
+      "parent_account_code": null,
+      "is_active": true,
+      "description": "Earned fee income on loan facilitation",
+      "created_at": "2026-11-17T07:28:33.316Z"
+    },
+    {
+      "account_code": "4002",
+      "account_name": "Late Payment Penal Charges Income",
+      "account_type": "REVENUE",
+      "parent_account_code": null,
+      "is_active": true,
+      "description": "Administrative late fees collected from delinquent borrowers",
+      "created_at": "2026-11-17T07:28:33.316Z"
+    },
+    {
+      "account_code": "5001",
+      "account_name": "Bank Trustee Service Expense",
+      "account_type": "EXPENSE",
+      "parent_account_code": null,
+      "is_active": true,
+      "description": "Direct fees paid to Bank Trustee company for escrow management",
+      "created_at": "2026-11-17T07:28:33.316Z"
+    }
+  ],
+  "journal_entries": [
+    {
+      "id": 1,
+      "transaction_uuid": "329ee8a4-e02c-4fcf-b0b1-2d3cc2991cfe",
+      "idempotency_key": "SEED_ESCROW_DEPOSIT_001",
+      "source_event_type": "ESCROW_DEPOSIT",
+      "source_event_ref": "DEP-1001",
+      "entry_date": "2026-11-17T00:00:00.000Z",
+      "description": "Lender initial escrow deposit",
+      "total_amount_paise": 10000000,
+      "posted_by_user_id": null,
+      "fineract_transaction_id": null,
+      "is_reversed": false,
+      "reversal_entry_id": null,
+      "created_at": "2026-11-17T07:28:33.412Z"
+    },
+    {
+      "id": 2,
+      "transaction_uuid": "1e9358f0-91b7-4d32-980f-649225d37c03",
+      "idempotency_key": "SEED_LOAN_DISBURSEMENT_001",
+      "source_event_type": "DISBURSEMENT",
+      "source_event_ref": "LN-2001",
+      "entry_date": "2026-11-17T00:00:00.000Z",
+      "description": "Disbursement from Escrow 1 to Borrower",
+      "total_amount_paise": 5000000,
+      "posted_by_user_id": null,
+      "fineract_transaction_id": null,
+      "is_reversed": false,
+      "reversal_entry_id": null,
+      "created_at": "2026-11-17T07:28:33.413Z"
+    }
+  ],
+  "journal_lines": [
+    {
+      "id": 1,
+      "entry_id": 1,
+      "account_code": "1001",
+      "direction": "DEBIT",
+      "amount_paise": 10000000,
+      "participant_id": null,
+      "created_at": "2026-11-17T07:28:33.412Z"
+    },
+    {
+      "id": 2,
+      "entry_id": 1,
+      "account_code": "2001",
+      "direction": "CREDIT",
+      "amount_paise": 10000000,
+      "participant_id": null,
+      "created_at": "2026-11-17T07:28:33.412Z"
+    },
+    {
+      "id": 3,
+      "entry_id": 2,
+      "account_code": "1003",
+      "direction": "DEBIT",
+      "amount_paise": 5000000,
+      "participant_id": null,
+      "created_at": "2026-11-17T07:28:33.413Z"
+    },
+    {
+      "id": 4,
+      "entry_id": 2,
+      "account_code": "1001",
+      "direction": "CREDIT",
+      "amount_paise": 5000000,
+      "participant_id": null,
+      "created_at": "2026-11-17T07:28:33.413Z"
+    }
+  ]
+}

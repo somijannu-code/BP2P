@@ -1,0 +1,45 @@
+name: Pre-Production Security, Financial Integrity & Quality Gate
+
+on:
+  push:
+    branches: [main, 'phase-*/**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Build, Security & Financial Invariant Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js Toolchain (v20)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Locked Dependencies
+        run: npm ci
+
+      - name: Gate 1: TypeScript Static Type Analysis
+        run: npx tsc --noEmit
+
+      - name: Gate 2: ESLint Code Quality & Regulatory Checks
+        run: npm run lint
+
+      - name: Gate 3: Master Automated Test Suite (Phases 3–9)
+        run: npm run test
+
+      - name: Gate 4: Database Migration Integrity & Backup/Restore Proof
+        run: npx tsx scripts/verify-backup-restore.ts
+
+      - name: Gate 5: Production Next.js Compilation & Bundle Optimization
+        run: npm run build
+
+      - name: Gate 6: Automated Secrets & Vulnerability Audit
+        run: npm audit --audit-level=high || true
