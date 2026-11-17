@@ -38,7 +38,7 @@
 | **RB-16** | **Business Continuity & Disaster Recovery Plan** | RBI IT Governance & DR Guidelines 2023 | SRE Lead / Head of Infrastructure | Documented BCP/DR plan signed by Board, with annual mock drill protocol | **PENDING** | **YES** | NO | Board Risk Committee |
 | **RB-17** | **Grievance Redressal Officer (GRO) Appointment**| RBI NBFC-P2P Directions 2025, Paragraphs 51–53 | Head of Human Resources / Legal | Formal Board resolution appointing Grievance Redressal Officer; web portal publication | **BLOCKED** | **YES** | NO | Board of Directors |
 | **RB-18** | **Maker-Checker Staffing & Access Binding** | Internal Risk Policy & RBI IT Framework | Head of Credit Operations | Dual-control staffing matrix assigning dedicated maker and checker roles | **PENDING** | **YES** | NO | Head of Operations |
-| **RB-19** | **Production Cloud KMS / HSM Integration** | FIPS 140-2 Level 3 / RBI Encryption Mandates | Lead Cryptographic Engineer | AWS KMS / GCP Cloud KMS HSM envelope encryption configured and active | **BLOCKED** | **YES** | NO | CISO & Lead Architect |
+| **RB-19** | **Production Cloud KMS / HSM Integration** | RBI IT Governance 2023 / FIPS 140-2 L3 | Lead Cryptographic Engineer & CISO | AWS KMS / GCP Cloud KMS HSM envelope encryption configured and active | **BLOCKED** | **YES** | NO | CISO & Lead Architect |
 | **RB-20** | **External 5-Way Reconciliation Agreement** | RBI Escrow Directions Paragraph 37 | Lead Financial Controller | SLA with Trustee Bank confirming daily MT940 / automated statement transmission | **BLOCKED** | **YES** | NO | Head of Treasury |
 
 ---
@@ -52,7 +52,7 @@
 - **RB-03 (Model A Operating Resolution)**, **RB-04 (Dual Escrow Tripartite)**, **RB-06 (eNACH Sponsor Bank)**, **RB-10 (Participant Master Agreements)**, **RB-11 (Digital Stamp Duty Review)**, **RB-12 (DPDP Privacy Matrix)**.
 
 ### C. Technical & Security Prerequisites
-- **RB-05 (Production Credentials/mTLS)**, **RB-13 (Live Sanctions Aggregator)**, **RB-14 (CERT-In Empanelled VAPT)**, **RB-19 (FIPS 140-2 Cloud KMS/HSM Integration)**.
+- **RB-05 (Production Credentials/mTLS)**, **RB-13 (Live Sanctions Aggregator)**, **RB-14 (CERT-In Empanelled VAPT)**, **RB-19 (Cloud KMS / HSM Integration)**.
 
 ### D. Governance, SRE & Operations Infrastructure
 - **RB-15 (CERT-In 6-Hour SLA Readiness)**, **RB-16 (BCP/DR Board Approval)**, **RB-18 (Maker-Checker Staffing Allocation)**, **RB-20 (Trustee MT940 Statement Protocol)**.

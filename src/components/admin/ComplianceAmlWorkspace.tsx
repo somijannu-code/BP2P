@@ -462,7 +462,7 @@ export default function ComplianceAmlWorkspace() {
                 <br />• <strong>Paragraph 23(3)</strong>: Direct statutory requirement for prior and explicit participant consent to access credit information.
                 <br />• <strong>Paragraph 37</strong>: Escrow mechanism and participant bank-account verification/identification with suitable safeguards.
                 <br />• <strong>Paragraph 39</strong>: Credit Information Company (CIC) reporting & mandatory agreement consent clauses.
-                <br />• <strong>Paragraph 40 & 40(1)(i)</strong>: Anonymous marketplace risk disclosures and explicit consent for borrower personal identity disclosure to lenders.
+                <br />• <strong>Paragraph 40 & 40(1)(i)</strong>: Transparency & participant disclosures (marketplace risk profile and explicit consent for borrower personal identity disclosure to lenders).
                 <br />• <strong>Paragraph 46</strong>: Explicit lender risk declaration (unsecured risk, lack of guarantee, total loss acknowledgment).
               </span>
             </div>

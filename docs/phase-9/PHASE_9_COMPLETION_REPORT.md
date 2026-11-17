@@ -46,7 +46,7 @@ Phase 9 transformed the integrated sandbox prototype into an auditable, hardened
 - **Total Test Suites Executed:** 36 suites
 - **Total Assertions Passed:** **1,058 passed**
 - **Total Assertions Failed:** **0 failed**
-- **Skipped / Not Tested:** Zero test evasion. Live banking, real escrow movements, live bureau pulls, and live UIDAI queries are permanently disabled by `FinancialExecutionGate` and `RegulatoryExecutionGate` (verified fail-closed).
+- **Test Classification Breakdown:** 1,058 assertions **PASS** (100%), 0 **FAIL**, 0 **SKIPPED**. In alignment with the Phase 9.1 institutional 6-tier classification (`docs/phase-9.1/TEST_EVIDENCE_CLASSIFICATION.md`), safety execution gates (`FinancialExecutionGate`, `RegulatoryExecutionGate`) are **`SANDBOX_VERIFIED`** as fail-closed, while external third-party production connections (live banking, real escrow movements, live bureau pulls, live UIDAI/CKYCR, live FIU-IND) are **`NOT_TESTED`** in sandbox.
 - **TypeScript Static Verification (`npx tsc --noEmit`):** **0 errors** (Clean exit code 0).
 - **Next.js Production Build (`npm run build`):** Compiled successfully across all **27 application and API routes** (including `/api/health` and `/api/ready`).
 - **Dependency Security Audit (`npm audit`):** 0 critical runtime vulnerabilities.
@@ -61,7 +61,7 @@ Phase 9 transformed the integrated sandbox prototype into an auditable, hardened
 - **Medium Findings:** 0 unresolved.
 - **Low Findings:** 0 unresolved.
 - **Accepted Pre-Production Risks:**
-  - Software derivation of document vault encryption keys in sandbox mode (`DocumentVaultService.getKeyManagementStatus().status === 'NOT_INTEGRATED'`). Production deployment is permanently gated by Release Blocker `RB-19` requiring a FIPS 140-2 Level 3 Cloud KMS/HSM.
+  - Software derivation of document vault encryption keys in sandbox mode (`DocumentVaultService.getKeyManagementStatus().status === 'NOT_INTEGRATED'`). Production deployment is permanently gated by Release Blocker `RB-19` requiring production Cloud KMS / HSM envelope encryption (under RBI IT Governance 2023 mandates and internal NIST FIPS 140-2 Level 3 standards).
 - **Key Hardening Implemented:**
   - Unauthenticated requests resolve strictly to `ANONYMOUS`, rejecting protected routes with HTTP 401.
   - Cross-tenant BOLA attacks rejected with HTTP 403 `TENANT_ACCESS_DENIED`.
@@ -126,7 +126,7 @@ Commercial production release remains blocked pending resolution of 20 documenta
 | `RB-16` | BCP & Disaster Recovery Board Approval | RBI IT Framework 2023 | SRE Lead | **PENDING** |
 | `RB-17` | Grievance Redressal Officer Board Appointment| RBI Directions 2025 Paras 51–53 | HR / Legal Head | **BLOCKED** |
 | `RB-18` | Maker-Checker Staffing & Access Binding | Credit Operations Policy | Operations Head | **PENDING** |
-| `RB-19` | Production Cloud KMS / FIPS 140-2 HSM Setup | RBI Encryption Mandate | Cryptographic Lead | **BLOCKED** |
+| `RB-19` | Production Cloud KMS / HSM Envelope Encryption | RBI IT Governance / FIPS 140-2 L3 | Cryptographic Lead & CISO | **BLOCKED** |
 | `RB-20` | External MT940 Reconciliation Agreement | Trustee Bank | Financial Controller | **BLOCKED** |
 
 ---
@@ -143,7 +143,7 @@ To guarantee adversarial rigor, five independent review disciplines challenged t
    - *Finding:* 100% mathematical precision with zero floating-point math. Debit/credit balance confirmed.
 3. **RBI Regulatory Implementation Reviewer:**
    - *Review:* Audited statutory citations against the official RBI NBFC-P2P Directions, 2025 (`RBI/DOR/2025-26/370`).
-   - *Finding:* Paragraph 12 (CoR), Paragraph 26 (Lender Cap & CA Cert), Paragraph 27 (Borrower Cap), Paragraph 28 (Single Borrower Cap), Paragraph 29 (Tenure Cap), Paragraph 34 (Explicit Lender Approval), Paragraph 37 (Escrow), Paragraph 39 (CIC Agreement), Paragraph 40 (Anonymous Risk Disclosures), Paragraph 46 (Lender Risk Declaration), and Paragraphs 51–53 (Grievances) are mapped with 100% statutory precision.
+   - *Finding:* Paragraph 12 (CoR), Paragraph 26 (Lender Cap & CA Cert), Paragraph 27 (Borrower Cap), Paragraph 28 (Single Borrower Cap), Paragraph 29 (Tenure Cap), Paragraph 34 (Explicit Lender Approval), Paragraph 37 (Escrow), Paragraph 39 (CIC Agreement), Paragraph 40 (Transparency and Disclosures), Paragraph 46 (Lender Risk Declaration), and Paragraphs 51–53 (Grievances) are mapped with 100% statutory precision.
 4. **Site Reliability Engineer (SRE):**
    - *Review:* Evaluated database backup/restore pipeline and container probe routes.
    - *Finding:* `/api/health` and `/api/ready` respond with appropriate JSON semantics. Restoration into clean isolated database instance confirmed with 0 paise drift.
