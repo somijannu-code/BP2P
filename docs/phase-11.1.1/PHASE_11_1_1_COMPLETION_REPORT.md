@@ -71,6 +71,7 @@ Key hardening achievements:
     - Enforced `const lenderId = RBACGuard.assertLenderInvestmentAuthority(auth, body.lenderId);`.
     - If a client supplies a `lenderId` that does not match the authenticated session `auth.userId`, the request is immediately rejected with HTTP 403 `BOLA_IDOR_VIOLATION`.
     - Non-lender roles (e.g. `BORROWER`, `ADMIN`, or unauthenticated requests) fail closed.
+  - In `src/components/lender/ManualMarketplaceView.tsx`: Normalized API listing properties (`anonymizedBorrowerCode`, `borrowerIndustry`, `remainingPrincipalPaise`), fixed empty search filter logic, and ensured safe fallback for preview metrics prior to `BigInt` conversion.
 
 ### 2.4 Borrower Identity Disclosure Authorization & Audit Trail (Paragraph 40(1)(i))
 - **Problem:** Access rejections (such as unallocated lenders or lack of borrower DPDP consent) were returned without logging an audit trail, and `borrower_identity_access_logs` lacked structured status fields.
