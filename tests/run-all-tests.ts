@@ -41,10 +41,13 @@ import { runPhase811RbiParagraphMappingTests } from './phase8.1.1-rbi-paragraph-
 import { runSecurityAuthorizationTests } from './phase9-security-and-authorization.test';
 import { runFinancialConcurrencyTests } from './phase9-financial-integrity-concurrency.test';
 import { runResilienceTests } from './phase9-resilience-and-failure.test';
+import { runProviderSimulatorTests } from './phase10-provider-simulators.test';
+import { runReleaseGateVerificationTests } from './phase10-release-gates.test';
+import { runOperationalAcceptanceTests } from './phase10-operational-acceptance.test';
 
 async function main() {
   console.log('=============================================================================');
-  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5, 6, 7, 7.2, 7.2.1, 7.2.2, 7.2.3, 7.2.4, 8, 8.1.1 & 9)');
+  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3 TO 10 — STAGING UAT)');
   console.log('=============================================================================');
 
   const startTime = Date.now();
@@ -89,6 +92,9 @@ async function main() {
     { name: 'Phase 9 Security, RBAC & Authorization Hardening', fn: runSecurityAuthorizationTests },
     { name: 'Phase 9 Financial Integrity, Double-Entry & Concurrency', fn: runFinancialConcurrencyTests },
     { name: 'Phase 9 Resilience, Fault Tolerance & Failure Recovery', fn: runResilienceTests },
+    { name: 'Phase 10 Provider Simulator Contracts', fn: runProviderSimulatorTests },
+    { name: 'Phase 10 Regulatory & Financial Release Gates', fn: runReleaseGateVerificationTests },
+    { name: 'Phase 10 Operational Acceptance & Chaos Resilience', fn: runOperationalAcceptanceTests },
   ];
 
   for (const suite of suites) {

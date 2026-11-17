@@ -105,7 +105,7 @@ export class TransactionalOutbox {
       `UPDATE transactional_outbox
        SET retry_count = retry_count + 1,
            last_error = $1,
-           status = CASE WHEN retry_count >= 5 THEN 'DEAD_LETTER' ELSE 'PENDING' END
+           status = CASE WHEN retry_count + 1 >= 5 THEN 'DEAD_LETTER' ELSE 'PENDING' END
        WHERE event_id = $2;`,
       [error, eventId]
     );

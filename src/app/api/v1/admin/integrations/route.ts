@@ -12,6 +12,20 @@ import { FineractSyncService } from '@/lib/fineract/sync';
 
 export const dynamic = 'force-dynamic';
 
+function serializeBigInts(obj: any): any {
+  if (obj === null || obj === undefined) return obj;
+  if (typeof obj === 'bigint') return obj.toString();
+  if (Array.isArray(obj)) return obj.map(serializeBigInts);
+  if (typeof obj === 'object') {
+    const res: any = {};
+    for (const [k, v] of Object.entries(obj)) {
+      res[k] = serializeBigInts(v);
+    }
+    return res;
+  }
+  return obj;
+}
+
 export async function GET() {
   try {
     const client = await PostgresConnectionManager.getClient();
@@ -71,7 +85,7 @@ export async function GET() {
       `SELECT * FROM fineract_gl_mappings ORDER BY app_account_code ASC;`
     );
 
-    return NextResponse.json({
+    return NextResponse.json(serializeBigInts({
       success: true,
       gateStatus,
       escrowAccounts: escrowAccountsRes.rows,
@@ -82,7 +96,7 @@ export async function GET() {
       recentReconciliationBatches: batchesRes.rows,
       glMappings: glMappingsRes.rows,
       timestamp: new Date().toISOString(),
-    });
+    }));
   } catch (err: any) {
     console.error('Error in /api/v1/admin/integrations:', err);
     return NextResponse.json(
@@ -102,26 +116,16 @@ export async function POST(req: Request) {
       const reconEngine = new EscrowReconciliationEngine(client);
       const today = new Date().toISOString().split('T')[0];
       const summary = await reconEngine.runDailyReconciliation(today);
-      return NextResponse.json({ success: true, summary });
+      return NextResponse.json(serializeBigInts({ success: true, summary }));
     }
 
     if (action === 'COMPARE_TRIAL_BALANCE') {
       const syncService = new FineractSyncService();
       const report = await syncService.compareTrialBalance(client);
-      return NextResponse.json({
+      return NextResponse.json(serializeBigInts({
         success: true,
-        report: {
-          ...report,
-          totalInternalDebitPaise: report.totalInternalDebitPaise.toString(),
-          totalInternalCreditPaise: report.totalInternalCreditPaise.toString(),
-          accounts: report.accounts.map((a) => ({
-            ...a,
-            internalBalancePaise: a.internalBalancePaise.toString(),
-            fineractBalancePaise: a.fineractBalancePaise.toString(),
-            differencePaise: a.differencePaise.toString(),
-          })),
-        },
-      });
+        report,
+      }));
     }
 
     return NextResponse.json(
