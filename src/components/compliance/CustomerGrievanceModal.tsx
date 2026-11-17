@@ -132,10 +132,10 @@ export function CustomerGrievanceModal({
         <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
           <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100 mb-1">
             <Scale className="w-4 h-4 text-brand-600 dark:text-brand-400" />
-            <span>RBI Grievance Redressal Framework (NBFC-P2P Directions §13)</span>
+            <span>RBI Customer Grievance Redressal Framework (NBFC-P2P Directions 2025 Paragraphs 51–53)</span>
           </div>
           <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-            Complaints are acknowledged within 24 hours and addressed within 30 days pursuant to the Board-Approved Customer Grievance Policy. Unresolved complaints beyond 30 days are eligible for escalation under the Reserve Bank – Integrated Ombudsman Scheme (RB-IOS).
+            Complaints are acknowledged within our 48-hour internal service target and formally disposed by the Grievance Redressal Officer within the statutory maximum period of one month (30 calendar days) under Paragraph 51. Unresolved complaints beyond 30 days qualify for escalation to the Reserve Bank – Integrated Ombudsman Scheme (RB-IOS) under Paragraph 53.
           </p>
         </div>
 
@@ -206,11 +206,12 @@ export function CustomerGrievanceModal({
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                   >
-                    <option value="DISPUTED_CHARGES">Disputed Charges / Convenience Fees</option>
+                    <option value="REPAYMENT_ALLOCATION">Disputed Charges / Escrow 2 Repayment Allocation</option>
                     <option value="KYC_VERIFICATION">KYC & Onboarding Verification</option>
-                    <option value="UNAUTHORIZED_DISCLOSURE">Unauthorized Disclosure / Privacy</option>
-                    <option value="RECOVERY_HARASSMENT">Collection / Recovery Harassment</option>
-                    <option value="DATA_PRIVACY_REQUEST">DPDP Personal Data Erasure / Correction</option>
+                    <option value="ESCROW_DISBURSEMENT">Trustee Escrow 1 Funding & Disbursement</option>
+                    <option value="COLLECTIONS_CONDUCT">Collection / Recovery Conduct (RBI Directions §47)</option>
+                    <option value="DATA_PRIVACY_DPDP">Data Privacy, Correction & Retention Inquiry</option>
+                    <option value="FRAUD_UNAUTHORIZED">Unauthorized Access / Security Concern</option>
                     <option value="OTHER">General Platform / Escrow Service Inquiry</option>
                   </Select>
 
@@ -219,11 +220,23 @@ export function CustomerGrievanceModal({
                     value={priority}
                     onChange={(e) => setPriority(e.target.value)}
                   >
-                    <option value="NORMAL">Normal (Standard 30-Day SLA)</option>
+                    <option value="NORMAL">Normal (Standard 30-Day Resolution SLA)</option>
                     <option value="HIGH">High (Urgent Escalation)</option>
                     <option value="URGENT">Critical / Immediate Redressal</option>
                   </Select>
                 </div>
+
+                {category === 'DATA_PRIVACY_DPDP' && (
+                  <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-900 dark:text-indigo-300 leading-relaxed">
+                    <strong>Data Privacy & Statutory Retention Notice:</strong> You may submit requests for personal data verification, correction, or deletion. Please note that data processing and erasure requests are executed strictly subject to mandatory statutory retention obligations, including the 5-year retention of customer identification and transaction logs under Section 12 of the Prevention of Money Laundering Act, 2002 (PMLA) and RBI NBFC-P2P Master Directions. Provisions of the DPDP Act, 2023 that have not yet commenced are not represented as currently enforceable statutory rights.
+                  </div>
+                )}
+
+                {category === 'COLLECTIONS_CONDUCT' && (
+                  <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-900 dark:text-amber-300 leading-relaxed">
+                    <strong>Fair Practices & Recovery Notice (RBI Directions §47):</strong> LenDenClub enforces strict compliance with the RBI Code of Conduct for Recovery. Coercive tactics, harassment, uncivil conduct, and contacting borrowers outside permitted hours (08:00 to 19:00 IST) are strictly prohibited.
+                  </div>
+                )}
 
                 <Input
                   label="Subject Summary"
@@ -255,7 +268,7 @@ export function CustomerGrievanceModal({
                     className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                   />
                   <span className="text-[11px] text-slate-600 dark:text-slate-400 leading-normal">
-                    I affirm that the facts stated above are accurate and request formal review by the designated Grievance Redressal Officer pursuant to RBI NBFC-P2P Directions.
+                    I affirm that the facts stated above are accurate and request formal review by the designated Grievance Redressal Officer pursuant to Paragraphs 51–53 of RBI NBFC-P2P Master Directions, 2025.
                   </span>
                 </label>
 

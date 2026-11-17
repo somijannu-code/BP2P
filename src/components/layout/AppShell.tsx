@@ -51,6 +51,7 @@ export function AppShell({
           setActiveTab={setActiveTab}
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
+          onSelectRole={onSelectRole}
         />
 
         {/* Content Viewport */}
@@ -60,7 +61,7 @@ export function AppShell({
       </div>
 
       {/* Footer */}
-      <Footer />
+      <Footer openGrievance={openGrievance} />
     </div>
   );
 }

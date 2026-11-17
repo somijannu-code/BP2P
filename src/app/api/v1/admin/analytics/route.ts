@@ -7,7 +7,17 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   try {
     const auth = RBACGuard.extractAuth(req);
-    // Allow operations, compliance, or authenticated admin
+    if (!auth || !auth.userId) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+    const isAdminOrOps = auth.isOperations || auth.isCompliance || auth.role === 'ADMIN';
+    if (!isAdminOrOps) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: Platform Analytics requires Admin, Operations, or Compliance authorization.' },
+        { status: 403 }
+      );
+    }
+
     const db = await PostgresConnectionManager.getClient();
 
     // 1 & 2: Borrowers and Lenders count

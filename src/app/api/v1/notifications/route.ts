@@ -2,35 +2,34 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { RBACGuard } from '@/lib/auth/rbac';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     const auth = RBACGuard.extractAuth(request);
-    const db = await PostgresConnectionManager.getClient();
+    if (!auth || !auth.userId) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
 
+    const db = await PostgresConnectionManager.getClient();
     const url = new URL(request.url);
     const filterRecipient = url.searchParams.get('recipientId');
 
-    let recipientId = auth.userId ? Number(auth.userId) : null;
-    if (filterRecipient && (auth.isOperations || auth.isCompliance || auth.role === 'ADMIN')) {
+    const isAdminOrOps = auth.role === 'ADMIN' || auth.isOperations || auth.isCompliance;
+
+    // Strict ownership: non-admin callers can ONLY fetch their own notifications
+    let recipientId = Number(auth.userId);
+    if (filterRecipient && isAdminOrOps) {
       recipientId = Number(filterRecipient);
-    } else if (!recipientId) {
-      // Default to persona context if unauthenticated in sandbox
-      if (auth.role === 'BORROWER') recipientId = 101;
-      else if (auth.role === 'LENDER') recipientId = 2;
-      else recipientId = 1;
     }
 
-    // Query notifications
     let query = `
       SELECT id, recipient_id, title, message, category, action_url, is_read, created_at
       FROM in_app_notifications
     `;
     const params: any[] = [];
 
-    if (auth.role !== 'ADMIN' && !auth.isOperations) {
-      query += ` WHERE recipient_id = $1`;
-      params.push(recipientId);
-    } else if (filterRecipient) {
+    if (!isAdminOrOps || filterRecipient) {
       query += ` WHERE recipient_id = $1`;
       params.push(recipientId);
     }
@@ -64,20 +63,54 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const auth = RBACGuard.extractAuth(request);
+    if (!auth || !auth.userId) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await request.json();
     const db = await PostgresConnectionManager.getClient();
+    const isAdminOrOps = auth.role === 'ADMIN' || auth.isOperations || auth.isCompliance;
 
+    // Mark all as read
     if (body.all) {
-      const recipientId = Number(body.recipientId || 101);
-      await db.query(`UPDATE in_app_notifications SET is_read = TRUE WHERE recipient_id = $1;`, [recipientId]);
+      const targetRecipientId = isAdminOrOps && body.recipientId
+        ? Number(body.recipientId)
+        : Number(auth.userId);
+
+      await db.query(
+        `UPDATE in_app_notifications SET is_read = TRUE WHERE recipient_id = $1;`,
+        [targetRecipientId]
+      );
       return NextResponse.json({ success: true, message: 'All notifications marked as read' });
     }
 
+    // Mark single notification as read
     if (!body.id) {
       return NextResponse.json({ success: false, error: 'Notification ID is required' }, { status: 400 });
     }
 
-    await db.query(`UPDATE in_app_notifications SET is_read = TRUE WHERE id = $1;`, [body.id.toString()]);
+    const notifId = body.id.toString();
+
+    // Verify existence & ownership
+    const notifRes = await db.query(
+      `SELECT id, recipient_id FROM in_app_notifications WHERE id = $1;`,
+      [notifId]
+    );
+
+    if (notifRes.rows.length === 0) {
+      return NextResponse.json({ success: false, error: 'Notification not found' }, { status: 404 });
+    }
+
+    const notif = notifRes.rows[0];
+    if (!isAdminOrOps && Number(notif.recipient_id) !== Number(auth.userId)) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: You cannot mark another user’s notification as read' },
+        { status: 403 }
+      );
+    }
+
+    await db.query(`UPDATE in_app_notifications SET is_read = TRUE WHERE id = $1;`, [notifId]);
     return NextResponse.json({ success: true, message: 'Notification marked as read' });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
@@ -86,13 +119,29 @@ export async function PATCH(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = RBACGuard.extractAuth(request);
+    if (!auth || !auth.userId) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await request.json();
     const db = await PostgresConnectionManager.getClient();
+    const isAdminOrOps = auth.role === 'ADMIN' || auth.isOperations || auth.isCompliance;
 
-    const recipientId = Number(body.recipientId || 101);
+    // Prevent non-admin callers from injecting notifications for other participants
+    let recipientId = Number(auth.userId);
+    if (body.recipientId && isAdminOrOps) {
+      recipientId = Number(body.recipientId);
+    } else if (body.recipientId && Number(body.recipientId) !== Number(auth.userId)) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: Cannot create notifications for other users' },
+        { status: 403 }
+      );
+    }
+
     const title = body.title || 'Platform Notification';
     const message = body.message || 'You have a new update';
-    const category = body.category || 'SYSTEM';
+    const category = body.category || 'APPLICATION';
     const actionUrl = body.actionUrl || null;
 
     const res = await db.query(

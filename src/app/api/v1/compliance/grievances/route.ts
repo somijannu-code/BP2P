@@ -3,18 +3,31 @@ import { RBACGuard } from '@/lib/auth/rbac';
 import { GrievanceRedressalService, GrievanceCategory } from '@/lib/compliance/grievance';
 import { PostgresConnectionManager } from '@/db/client';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const auth = RBACGuard.extractAuth(req);
+    if (!auth || !auth.userId) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const db = await PostgresConnectionManager.getClient();
+    const isAdminOrOps = auth.isOperations || auth.isCompliance || auth.role === 'ADMIN';
 
     let query = 'SELECT * FROM grievance_tickets';
     const params: any[] = [];
 
-    if (!auth.isOperations && !auth.isCompliance) {
-      // Customer can only view their own tickets
+    const url = new URL(req.url);
+    const filterParticipant = url.searchParams.get('participantId');
+
+    if (!isAdminOrOps) {
+      // Customer can ONLY view their own tickets; client-supplied participantId query is ignored
       query += ' WHERE participant_id = $1';
-      params.push(Number(auth.userId) || 1);
+      params.push(Number(auth.userId));
+    } else if (filterParticipant) {
+      query += ' WHERE participant_id = $1';
+      params.push(Number(filterParticipant));
     }
 
     query += ' ORDER BY created_at DESC;';
@@ -33,31 +46,77 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const auth = RBACGuard.extractAuth(req);
+    if (!auth || !auth.userId) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await req.json();
-
     const action = body.action || 'SUBMIT';
+    const isAdminOrOps = auth.isOperations || auth.isCompliance || auth.role === 'ADMIN';
 
+    // Action: RESOLVE
     if (action === 'RESOLVE') {
-      if (!auth.isOperations && !auth.isCompliance) {
-        throw new Error("Access Denied: Only Grievance Redressal Officers can resolve complaints.");
+      if (!isAdminOrOps) {
+        return NextResponse.json(
+          { success: false, error: 'Access Denied: Only Grievance Redressal Officers can resolve complaints.' },
+          { status: 403 }
+        );
       }
+
       const ticketId = body.ticketId;
       const resolution = body.resolutionSummary;
+      if (!ticketId || !resolution || !resolution.trim()) {
+        return NextResponse.json(
+          { success: false, error: 'ticketId and resolutionSummary are mandatory for resolution.' },
+          { status: 400 }
+        );
+      }
+
       const groUserId = Number(body.groUserId) || Number(auth.userId) || 501;
 
-      await GrievanceRedressalService.resolveTicket(ticketId, resolution, groUserId);
+      await GrievanceRedressalService.resolveTicket(ticketId, resolution.trim(), groUserId);
       return NextResponse.json({
         success: true,
         message: `Ticket ${ticketId} resolved successfully.`,
       });
     }
 
-    // Default: SUBMIT
-    const participantId = Number(body.participantId) || Number(auth.userId) || 1;
+    // Action: SUBMIT
+    // BOLA/IDOR check: customers can only submit complaints under their own participant ID
+    let participantId = Number(auth.userId);
+    if (body.participantId && !isAdminOrOps && Number(body.participantId) !== Number(auth.userId)) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: BOLA/IDOR violation. Cannot submit grievance under another customer ID.' },
+        { status: 403 }
+      );
+    }
+    if (body.participantId && isAdminOrOps) {
+      participantId = Number(body.participantId);
+    }
+
     const category = (body.category || 'OTHER') as GrievanceCategory;
-    const subject = body.subject || 'Service Inquiry';
-    const description = body.description || 'Details regarding inquiry';
+    const subject = body.subject?.trim() || 'Service Inquiry';
+    const description = body.description?.trim() || 'Details regarding inquiry';
     const priority = body.priority || 'NORMAL';
+
+    // Idempotency check: check if an identical open ticket was created in the last 60 seconds
+    const db = await PostgresConnectionManager.getClient();
+    const existingRes = await db.query(
+      `SELECT * FROM grievance_tickets
+       WHERE participant_id = $1 AND category = $2 AND subject = $3
+         AND created_at > (CURRENT_TIMESTAMP - INTERVAL '60 seconds')
+       LIMIT 1;`,
+      [participantId, category, subject]
+    );
+
+    if (existingRes.rows.length > 0) {
+      const existing = existingRes.rows[0];
+      return NextResponse.json({
+        success: true,
+        message: `Existing grievance ticket returned (idempotency): ${existing.ticket_number}`,
+        ticket: existing,
+      });
+    }
 
     const ticket = await GrievanceRedressalService.submitTicket({
       participantId,

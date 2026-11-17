@@ -49,10 +49,11 @@ import { runPhase11RetailMarketplaceTests } from './phase11-retail-marketplace.t
 import { runPhase11_1Tests } from './phase11.1-exposure-consent-regulatory.test';
 import { runPhase11_1_1Tests } from './phase11.1.1-consent-identity-concurrency.test';
 import { runPhase11_1_2Tests } from './phase11.1.2-independent-verification.test';
+import { runPhase12_1Tests } from './phase-12.1/authorization-isolation.test';
 
 async function main() {
   console.log('=============================================================================');
-  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3 TO 10 — STAGING UAT)');
+  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3 TO 12.1 — STAGING UAT)');
   console.log('=============================================================================');
 
   const startTime = Date.now();
@@ -105,6 +106,7 @@ async function main() {
     { name: 'Phase 11.1 Financial Exposure, Consent & Regulatory Corrections', fn: runPhase11_1Tests },
     { name: 'Phase 11.1.1 Final Consent, Identity & Concurrency Hardening', fn: runPhase11_1_1Tests },
     { name: 'Phase 11.1.2 Final Independent Verification & Migration Safety', fn: runPhase11_1_2Tests },
+    { name: 'Phase 12.1 Authorization, Ownership Isolation & Security Evidence', fn: runPhase12_1Tests },
   ];
 
   for (const suite of suites) {

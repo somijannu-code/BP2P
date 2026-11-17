@@ -145,6 +145,21 @@ export function Header({
             </button>
           </div>
 
+          {/* Center-Right (Mobile & Tablet): Compact Persona Switcher */}
+          <div className="flex lg:hidden items-center">
+            <select
+              aria-label="Select Sandbox Persona"
+              value={effectiveRole}
+              onChange={(e) => onSelectRole(e.target.value as any)}
+              className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer shadow-xs"
+            >
+              <option value="PUBLIC">👤 Public Portal</option>
+              <option value="LENDER">💼 Retail Lender</option>
+              <option value="BORROWER">📋 Retail Borrower</option>
+              <option value="ADMIN">🛡️ Operations & Compliance</option>
+            </select>
+          </div>
+
           {/* Right Actions: Escrow Float, Notifications, KYC, Statement, Help, Lock */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Unallocated Escrow Float (for Lenders) */}
@@ -183,7 +198,7 @@ export function Header({
                 onClick={openGrievance}
                 aria-label="Open Customer Grievance & Support Portal"
                 className="p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                title="RBI Grievance Redressal (§13)"
+                title="RBI Customer Grievance Redressal (Paragraphs 51–53)"
               >
                 <HelpCircle className="w-4 h-4" />
               </button>

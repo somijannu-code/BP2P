@@ -426,14 +426,14 @@ export default function ComplianceAmlWorkspace() {
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
             <div>
               <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Customer Grievance Redressal Queue</h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400">RBI NBFC-P2P Directions 2025 Paragraph 13 (Statutory Max: 30 Days • Grievance Redressal Officer Disposal)</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">RBI NBFC-P2P Directions 2025 Paragraphs 51–53 (Statutory Max: 30 Days • Grievance Redressal Officer Disposal)</p>
             </div>
             <span className="text-xs font-mono text-slate-500 dark:text-slate-400">{grievances.length} Tickets</span>
           </div>
 
           <div className="p-3 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200 dark:border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 flex justify-between items-center">
             <span>
-              <strong>Grievance Officer SLA:</strong> Complaints must be investigated and resolved within 30 days pursuant to Paragraph 13. Unresolved disputes beyond 30 days qualify for Reserve Bank Integrated Ombudsman Scheme escalation.
+              <strong>Grievance Officer SLA:</strong> Complaints must be acknowledged within the 48-hour internal service target and disposed within the statutory maximum of 30 days pursuant to Paragraph 51. Unresolved complaints beyond 30 days qualify for escalation under the Reserve Bank – Integrated Ombudsman Scheme pursuant to Paragraph 53.
             </span>
           </div>
 

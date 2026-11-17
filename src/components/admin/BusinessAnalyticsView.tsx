@@ -68,7 +68,12 @@ export function BusinessAnalyticsView() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/v1/admin/analytics');
+      const res = await fetch('/api/v1/admin/analytics', {
+        headers: {
+          'x-user-role': 'ADMIN',
+          'x-user-id': '501',
+        },
+      });
       const json = await res.json();
       if (json.success && json.analytics) {
         setData(json.analytics);
@@ -352,16 +357,16 @@ export function BusinessAnalyticsView() {
             </div>
           </div>
 
-          {/* Section 3: RBI Asset Classification & Delinquency Distribution */}
+          {/* Section 3: Internal Delinquency Monitoring */}
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 dark:border-slate-800 pb-3 gap-2">
               <div>
                 <h3 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2 text-sm">
                   <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                  Loan Asset Classification & Delinquency Buckets (RBI Master Directions)
+                  Internal Delinquency Monitoring
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Portfolio monitoring under Prudential Norms: Standard, SMA-0, SMA-1, SMA-2, and NPA
+                  Operational portfolio health monitoring based on Days Past Due (DPD). Note: SMA-0/1/2 and NPA Proxy are internal operational indicators and not statutory prudential asset classifications.
                 </p>
               </div>
               <span className="inline-flex items-center text-xs font-medium text-slate-500">
@@ -509,7 +514,8 @@ export function BusinessAnalyticsView() {
 
               <div className="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-900/40 text-xs text-indigo-900 dark:text-indigo-300">
                 <strong>Statutory Compliance:</strong> Grievance Redressal Officer (GRO) SLA enforces final disposal
-                within 30 days pursuant to Paragraph 13 of RBI NBFC-P2P Master Directions.
+                within the statutory maximum of 30 calendar days pursuant to Paragraph 51 of RBI NBFC-P2P Master Directions, 2025 (RBI/DOR/2025-26/370).
+                Unresolved disputes beyond 30 days qualify for escalation under the Reserve Bank – Integrated Ombudsman Scheme pursuant to Paragraph 53.
               </div>
             </div>
           </div>

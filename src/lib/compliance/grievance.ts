@@ -198,10 +198,11 @@ export class GrievanceRedressalService {
       `UPDATE grievance_tickets
        SET status = 'RESOLVED',
            resolution_summary = $1,
+           gro_assigned_user_id = COALESCE(gro_assigned_user_id, $3),
            resolved_at = CURRENT_TIMESTAMP,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $2;`,
-      [resolutionSummary, ticketId]
+      [resolutionSummary, ticketId, resolvedByUserId]
     );
   }
 
