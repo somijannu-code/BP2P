@@ -2,16 +2,18 @@
 
 import React, { useState, useEffect } from 'react';
 import { useP2P } from '@/context/P2PContext';
-import { ShieldCheck, Lock, Wallet, Menu, X, FileText, ChevronDown, Sun, Moon } from 'lucide-react';
+import { ShieldCheck, Lock, Wallet, Menu, X, FileText, ChevronDown, Sun, Moon, HelpCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { formatRupees } from '@/lib/utils';
+import { NotificationCenter } from './NotificationCenter';
 
 interface HeaderProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   openKyc: () => void;
   openStatement: () => void;
+  openGrievance?: () => void;
   isSidebarOpen: boolean;
   toggleSidebar: () => void;
   effectiveRole: string;
@@ -23,6 +25,7 @@ export function Header({
   setActiveTab,
   openKyc,
   openStatement,
+  openGrievance,
   isSidebarOpen,
   toggleSidebar,
   effectiveRole,
@@ -142,19 +145,22 @@ export function Header({
             </button>
           </div>
 
-          {/* Right Actions: Escrow Wallet, KYC, Statement, Lock */}
-          <div className="flex items-center gap-2">
-            {/* Wallet Balance (for Lenders) */}
+          {/* Right Actions: Escrow Float, Notifications, KYC, Statement, Help, Lock */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Unallocated Escrow Float (for Lenders) */}
             {wallet && effectiveRole === 'LENDER' && (
               <div
-                onClick={() => setActiveTab('wallet')}
+                onClick={() => setActiveTab('dashboard')}
                 className="cursor-pointer hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700/80 transition-colors border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200"
-                title="Escrow Wallet Balance"
+                title="Unallocated Escrow 1 Float Balance (Held at ICICI Trustee)"
               >
                 <Wallet className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
                 <span className="font-mono tabular-nums">₹{formatRupees(wallet.balance, false)}</span>
               </div>
             )}
+
+            {/* In-App Notification Center */}
+            <NotificationCenter onNavigateTab={setActiveTab} effectiveRole={effectiveRole} />
 
             {/* KYC Details Button */}
             <button
@@ -170,11 +176,24 @@ export function Header({
               )}
             </button>
 
+            {/* Support / Grievance Redressal Button */}
+            {openGrievance && (
+              <button
+                type="button"
+                onClick={openGrievance}
+                aria-label="Open Customer Grievance & Support Portal"
+                className="p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                title="RBI Grievance Redressal (§13)"
+              >
+                <HelpCircle className="w-4 h-4" />
+              </button>
+            )}
+
             {/* Statement Button */}
             <button
               type="button"
               onClick={openStatement}
-              aria-label="View Escrow Wallet Statement"
+              aria-label="View Escrow Account Statement"
               className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-slate-700 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
               <FileText className="w-3.5 h-3.5" />

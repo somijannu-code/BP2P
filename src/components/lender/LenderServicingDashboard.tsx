@@ -9,6 +9,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { MoneyDisplay } from '@/components/ui/MoneyDisplay';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { formatINR } from '@/lib/utils';
 
@@ -181,29 +182,36 @@ export default function LenderServicingDashboard({ lenderId = 2 }: LenderServici
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-[#0B0F19]/60 text-slate-500 dark:text-slate-400 text-[10px] font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
-                <tr>
-                  <th className="py-2.5 px-4">Account #</th>
-                  <th className="py-2.5 px-4">Borrower Code</th>
-                  <th className="py-2.5 px-4">Rate</th>
-                  <th className="py-2.5 px-4 text-right">Outstanding</th>
-                  <th className="py-2.5 px-4 text-right">Total Recovered</th>
-                  <th className="py-2.5 px-4">Next Due Date</th>
-                  <th className="py-2.5 px-4 text-center">Aging</th>
-                  <th className="py-2.5 px-4 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {loans.length === 0 ? (
+          {loans.length === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                icon={<Clock className="w-8 h-8 text-slate-400 stroke-[1.5]" />}
+                title="No Active Servicing Loans"
+                description="You currently hold no active co-funded loan slices servicing monthly repayments. Browse the Manual Marketplace under Model A to review underwritten borrower listings."
+                action={
+                  <Button variant="brand" size="sm" onClick={fetchServicingData} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
+                    Refresh Servicing Ledger
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-[#0B0F19]/60 text-slate-500 dark:text-slate-400 text-[10px] font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-slate-500">
-                      No active servicing loans found.
-                    </td>
+                    <th className="py-2.5 px-4">Account #</th>
+                    <th className="py-2.5 px-4">Borrower Code</th>
+                    <th className="py-2.5 px-4">Rate</th>
+                    <th className="py-2.5 px-4 text-right">Outstanding</th>
+                    <th className="py-2.5 px-4 text-right">Total Recovered</th>
+                    <th className="py-2.5 px-4">Next Due Date</th>
+                    <th className="py-2.5 px-4 text-center">Aging</th>
+                    <th className="py-2.5 px-4 text-right">Status</th>
                   </tr>
-                ) : (
-                  loans.map((loan) => (
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {loans.map((loan) => (
                     <tr key={loan.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                       <td className="py-2.5 px-4 font-mono font-medium text-slate-800 dark:text-slate-200">
                         {loan.account_number}
@@ -230,11 +238,11 @@ export default function LenderServicingDashboard({ lenderId = 2 }: LenderServici
                         {loan.status}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

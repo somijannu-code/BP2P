@@ -6,6 +6,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import LockScreen from '@/components/LockScreen';
 import KycModal from '@/components/KycModal';
 import StatementModal from '@/components/StatementModal';
+import { CustomerGrievanceModal } from '@/components/compliance/CustomerGrievanceModal';
 import { PublicLandingView } from '@/components/public/PublicLandingView';
 import LenderDashboard from '@/components/lender/LenderDashboard';
 import ManualMarketplaceView from '@/components/lender/ManualMarketplaceView';
@@ -20,6 +21,7 @@ import OperationsConsole from '@/components/admin/OperationsConsole';
 import OperationsServicingConsole from '@/components/admin/OperationsServicingConsole';
 import ComplianceAmlWorkspace from '@/components/admin/ComplianceAmlWorkspace';
 import IntegrationAdminConsole from '@/components/admin/IntegrationAdminConsole';
+import { BusinessAnalyticsView } from '@/components/admin/BusinessAnalyticsView';
 import { CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
 export default function Home() {
@@ -35,6 +37,8 @@ export default function Home() {
 
   const [showKyc, setShowKyc] = useState(false);
   const [showStatement, setShowStatement] = useState(false);
+  const [showGrievance, setShowGrievance] = useState(false);
+  const [resumeAppId, setResumeAppId] = useState<string | null>(null);
 
   const [overrideRole, setOverrideRole] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
@@ -51,6 +55,8 @@ export default function Home() {
       if (urlTab) setActiveTab(urlTab);
       const urlKyc = params.get('kyc');
       if (urlKyc === 'open' || urlKyc === 'true') setShowKyc(true);
+      const urlSupport = params.get('support') || params.get('grievance');
+      if (urlSupport === 'open' || urlSupport === 'true') setShowGrievance(true);
       const urlRole = params.get('role');
       if (urlRole && (urlRole === 'LENDER' || urlRole === 'BORROWER' || urlRole === 'ADMIN' || urlRole === 'PUBLIC')) {
         setOverrideRole(urlRole);
@@ -122,6 +128,14 @@ export default function Home() {
       {/* Statement Modal */}
       {showStatement && <StatementModal onClose={() => setShowStatement(false)} />}
 
+      {/* Customer Support & Grievance Modal */}
+      <CustomerGrievanceModal
+        isOpen={showGrievance}
+        onClose={() => setShowGrievance(false)}
+        participantId={effectiveRole === 'LENDER' ? 2 : 101}
+        participantRole={effectiveRole}
+      />
+
       {/* Master Application Shell */}
       <AppShell
         effectiveRole={effectiveRole}
@@ -129,6 +143,7 @@ export default function Home() {
         setActiveTab={setActiveTab}
         openKyc={() => setShowKyc(true)}
         openStatement={() => setShowStatement(true)}
+        openGrievance={() => setShowGrievance(true)}
         onSelectRole={handleSelectRole}
       >
         {effectiveRole === 'PUBLIC' ? (
@@ -146,7 +161,10 @@ export default function Home() {
             ) : activeTab === 'marketplace' ? (
               <ManualMarketplaceView />
             ) : (
-              <LenderDashboard onNavigateTab={setActiveTab} />
+              <LenderDashboard
+                onNavigateTab={setActiveTab}
+                openGrievance={() => setShowGrievance(true)}
+              />
             )}
           </>
         ) : effectiveRole === 'BORROWER' ? (
@@ -156,9 +174,26 @@ export default function Home() {
             ) : activeTab === 'repayments' ? (
               <BorrowerRepaymentPortal />
             ) : activeTab === 'apply_loan' ? (
-              <LoanApplicationWizard onCancel={() => setActiveTab('borrower_overview')} />
+              <LoanApplicationWizard
+                initialApplicationId={resumeAppId}
+                onCancel={() => {
+                  setResumeAppId(null);
+                  setActiveTab('borrower_overview');
+                }}
+                onApplicationCompleted={() => {
+                  setResumeAppId(null);
+                  setActiveTab('borrower_overview');
+                }}
+              />
             ) : (
-              <BorrowerDashboard onNavigateTab={setActiveTab} />
+              <BorrowerDashboard
+                onNavigateTab={setActiveTab}
+                onResumeDraft={(appId) => {
+                  setResumeAppId(appId);
+                  setActiveTab('apply_loan');
+                }}
+                openGrievance={() => setShowGrievance(true)}
+              />
             )}
           </>
         ) : (
@@ -170,6 +205,8 @@ export default function Home() {
               <IntegrationAdminConsole />
             ) : activeTab === 'compliance' ? (
               <ComplianceAmlWorkspace />
+            ) : activeTab === 'analytics' ? (
+              <BusinessAnalyticsView />
             ) : activeTab === 'servicing_ops' ||
               activeTab === 'collections' ||
               activeTab === 'settlement_noc' ||

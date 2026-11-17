@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   FileText, ShieldCheck, CheckCircle2, AlertTriangle, ArrowRight, ArrowLeft, 
   Save, Landmark, Info, Calculator, UserCheck, AlertCircle, RefreshCw
@@ -16,9 +16,10 @@ import { formatRupees } from '@/lib/utils';
 interface WizardProps {
   onApplicationCompleted?: (applicationId: string) => void;
   onCancel?: () => void;
+  initialApplicationId?: string | null;
 }
 
-export default function LoanApplicationWizard({ onApplicationCompleted, onCancel }: WizardProps) {
+export default function LoanApplicationWizard({ onApplicationCompleted, onCancel, initialApplicationId }: WizardProps) {
   // Step 1: Loan Requirement
   const [requestedAmount, setRequestedAmount] = useState<number>(30000);
   const [tenureMonths, setTenureMonths] = useState<number>(12);
@@ -48,6 +49,35 @@ export default function LoanApplicationWizard({ onApplicationCompleted, onCancel
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [submissionResult, setSubmissionResult] = useState<any | null>(null);
+
+  // Resume Draft Application if initialApplicationId provided
+  useEffect(() => {
+    if (initialApplicationId) {
+      setApplicationId(initialApplicationId);
+      fetch(`/api/v1/borrower/applications/${initialApplicationId}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success && data.application) {
+            const app = data.application;
+            if (app.requestedAmountPaise) setRequestedAmount(Number(app.requestedAmountPaise) / 100);
+            if (app.requestedTenureMonths) setTenureMonths(Number(app.requestedTenureMonths));
+            if (app.loanPurpose || app.purpose) setPurpose(app.loanPurpose || app.purpose);
+            if (app.monthlyIncomePaise) setMonthlyIncome(Number(app.monthlyIncomePaise) / 100);
+            if (app.declaredObligationsPaise) setExistingEmis(Number(app.declaredObligationsPaise) / 100);
+            if (app.employmentType) setEmploymentType(app.employmentType);
+            if (app.employerName) setEmployerName(app.employerName);
+            if (app.cityTier) setCityTier(app.cityTier);
+            if (app.pan) setPan(app.pan);
+            if (app.aadhaarLast4) setAadhaarLast4(app.aadhaarLast4);
+            if (app.bankAccount) setBankAccount(app.bankAccount);
+            if (app.bankIfsc) setBankIfsc(app.bankIfsc);
+            setSuccessMsg(`Resumed saved draft application (Ref: ${initialApplicationId})`);
+            setStep(2);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [initialApplicationId]);
 
   // Real-time Pricing & KFS Calculations (Standard reducing balance)
   const pricing = useMemo(() => {

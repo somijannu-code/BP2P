@@ -97,6 +97,7 @@ export function RoleSidebar({
         section: 'Core Operations',
         items: [
           { id: 'operations', label: 'Operations Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+          { id: 'analytics', label: 'Platform Analytics', icon: <TrendingUp className="w-4 h-4" /> },
           { id: 'origination', label: 'Origination & Underwriting', icon: <CheckSquare className="w-4 h-4" />, badge: 'Maker' },
           { id: 'servicing_ops', label: 'Loan Servicing', icon: <CreditCard className="w-4 h-4" /> },
           { id: 'collections', label: 'Delinquency & Collections', icon: <ShieldAlert className="w-4 h-4" /> },

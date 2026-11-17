@@ -11,6 +11,7 @@ interface AppShellProps {
   setActiveTab: (tab: string) => void;
   openKyc: () => void;
   openStatement: () => void;
+  openGrievance?: () => void;
   onSelectRole: (role: 'LENDER' | 'BORROWER' | 'ADMIN' | 'PUBLIC') => void;
   children: React.ReactNode;
 }
@@ -21,6 +22,7 @@ export function AppShell({
   setActiveTab,
   openKyc,
   openStatement,
+  openGrievance,
   onSelectRole,
   children,
 }: AppShellProps) {
@@ -34,6 +36,7 @@ export function AppShell({
         setActiveTab={setActiveTab}
         openKyc={openKyc}
         openStatement={openStatement}
+        openGrievance={openGrievance}
         isSidebarOpen={isSidebarOpen}
         toggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
         effectiveRole={effectiveRole}

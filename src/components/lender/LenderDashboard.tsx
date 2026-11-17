@@ -14,9 +14,10 @@ import { formatRupees } from '@/lib/utils';
 
 interface LenderDashboardProps {
   onNavigateTab: (tab: string) => void;
+  openGrievance?: () => void;
 }
 
-export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps) {
+export default function LenderDashboard({ onNavigateTab, openGrievance }: LenderDashboardProps) {
   const { wallet, user, transactions, simulateMonthlyCycle, addMoney, withdrawMoney } = useP2P();
   const [showAddMoney, setShowAddMoney] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
@@ -74,6 +75,16 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
         }
         actions={
           <div className="flex items-center gap-2">
+            {openGrievance && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={openGrievance}
+                leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}
+              >
+                Support & Grievances
+              </Button>
+            )}
             <Button
               variant="brand"
               size="sm"
@@ -215,9 +226,9 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Recent Escrow 1 Wallet Activity</CardTitle>
+              <CardTitle>Recent Trustee Escrow 1 Account Activity</CardTitle>
               <CardDescription>
-                Audited transaction ledger records with unique reference IDs.
+                Audited ledger records of lender funds held in Escrow 1 pending disbursement under RBI NBFC-P2P Directions.
               </CardDescription>
             </div>
             <Button

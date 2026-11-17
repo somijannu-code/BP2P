@@ -13,9 +13,11 @@ import { formatRupees } from '@/lib/utils';
 
 interface BorrowerDashboardProps {
   onNavigateTab: (tab: string) => void;
+  onResumeDraft?: (applicationId: string) => void;
+  openGrievance?: () => void;
 }
 
-export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardProps) {
+export default function BorrowerDashboard({ onNavigateTab, onResumeDraft, openGrievance }: BorrowerDashboardProps) {
   const { user, applyLoan, marketplaceLoans } = useP2P();
 
   // Find user's active or funding loans
@@ -75,14 +77,26 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
           </div>
         }
         actions={
-          <Button
-            variant="brand"
-            size="sm"
-            onClick={() => onNavigateTab('apply_loan')}
-            rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-          >
-            Apply for Loan
-          </Button>
+          <div className="flex items-center gap-2">
+            {openGrievance && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={openGrievance}
+                leftIcon={<AlertCircle className="w-3.5 h-3.5" />}
+              >
+                Support & Grievances
+              </Button>
+            )}
+            <Button
+              variant="brand"
+              size="sm"
+              onClick={() => onNavigateTab('apply_loan')}
+              rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+            >
+              Apply for Loan
+            </Button>
+          </div>
         }
       />
 
@@ -180,6 +194,75 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
         </Card>
       </div>
 
+      {/* Live Marketplace Funding Progress Card (Model A Visibility) */}
+      {myLoan && ((myLoan.status as string) === 'LISTED' || myLoan.status === 'FUNDING' || myLoan.status === 'ACTIVE') && (
+        <Card className="border-brand-200 dark:border-brand-900/50 bg-gradient-to-r from-brand-50/30 via-white to-slate-50/30 dark:from-brand-950/20 dark:via-slate-900 dark:to-slate-900">
+          <CardContent className="p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                    Live Model A Funding Progress: Loan #{myLoan.id || '101'}
+                  </span>
+                  <Badge variant={myLoan.status === 'ACTIVE' ? 'success' : 'brand'} size="sm" dot>
+                    {myLoan.status === 'ACTIVE' ? '100% Fully Funded' : 'Accepting Lender Slices'}
+                  </Badge>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Target: <strong className="font-mono text-slate-800 dark:text-slate-200">₹{formatRupees(myLoan.loanAmount, false)}</strong> • Interest: <strong>{myLoan.interestRate || 13.5}% p.a.</strong> • Tenure: <strong>{myLoan.tenureMonths || 12}M</strong>
+                </p>
+              </div>
+
+              <div className="text-right">
+                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  Funded Principal
+                </div>
+                <div className="text-lg font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  ₹{formatRupees(myLoan.fundedAmount || (myLoan.status === 'ACTIVE' ? myLoan.loanAmount : Math.round(myLoan.loanAmount * 0.6)), false)}
+                  <span className="text-xs text-slate-400 font-normal"> / ₹{formatRupees(myLoan.loanAmount, false)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Visual Progress Bar */}
+            <div className="space-y-1.5">
+              <div className="w-full h-3 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden relative">
+                <div
+                  className="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all duration-500"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      myLoan.status === 'ACTIVE'
+                        ? 100
+                        : Math.round(((myLoan.fundedAmount || (myLoan.loanAmount * 0.6)) / myLoan.loanAmount) * 100)
+                    )}%`,
+                  }}
+                />
+              </div>
+              <div className="flex justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <span>
+                  {myLoan.status === 'ACTIVE'
+                    ? '100% Funded'
+                    : `${Math.round(((myLoan.fundedAmount || (myLoan.loanAmount * 0.6)) / myLoan.loanAmount) * 100)}% Funded`}
+                </span>
+                <span>
+                  Remaining: ₹{formatRupees(
+                    myLoan.status === 'ACTIVE'
+                      ? 0
+                      : myLoan.loanAmount - (myLoan.fundedAmount || Math.round(myLoan.loanAmount * 0.6)),
+                    false
+                  )}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
+              Pursuant to RBI NBFC-P2P Directions, lenders select loan opportunities individually with zero automated pooling. Committed funds remain locked in Escrow 1 until 100% subscribed and bilateral loan agreements are executed.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Confirmation Banner if application was submitted */}
       {applicationSubmitted && (
         <div role="status" className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-3 text-xs text-emerald-800 dark:text-emerald-200">
@@ -257,9 +340,15 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => onNavigateTab('apply_loan')}
+                            onClick={() => {
+                              if (onResumeDraft) {
+                                onResumeDraft(String(app.id));
+                              } else {
+                                onNavigateTab('apply_loan');
+                              }
+                            }}
                           >
-                            Continue
+                            Continue Draft
                           </Button>
                         ) : (
                           <Button
