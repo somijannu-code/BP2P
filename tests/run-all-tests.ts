@@ -48,6 +48,7 @@ import { runNofAndCorGateVerificationTests } from './phase10.1-nof-cor-gates.tes
 import { runPhase11RetailMarketplaceTests } from './phase11-retail-marketplace.test';
 import { runPhase11_1Tests } from './phase11.1-exposure-consent-regulatory.test';
 import { runPhase11_1_1Tests } from './phase11.1.1-consent-identity-concurrency.test';
+import { runPhase11_1_2Tests } from './phase11.1.2-independent-verification.test';
 
 async function main() {
   console.log('=============================================================================');
@@ -103,6 +104,7 @@ async function main() {
     { name: 'Phase 11 Retail P2P Marketplace Product Tests', fn: runPhase11RetailMarketplaceTests },
     { name: 'Phase 11.1 Financial Exposure, Consent & Regulatory Corrections', fn: runPhase11_1Tests },
     { name: 'Phase 11.1.1 Final Consent, Identity & Concurrency Hardening', fn: runPhase11_1_1Tests },
+    { name: 'Phase 11.1.2 Final Independent Verification & Migration Safety', fn: runPhase11_1_2Tests },
   ];
 
   for (const suite of suites) {

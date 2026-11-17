@@ -736,14 +736,22 @@ export class MarketplaceService {
       );
     }
 
-    // 3. Verify borrower has granted BORROWER_IDENTITY_DISCLOSURE consent
+    // 3. Verify borrower has active GRANTED consent for BORROWER_IDENTITY_DISCLOSURE
+    // Evaluates latest consent state to strictly enforce WITHDRAWN, REVOKED, or SUPERSEDED states
     const consentRes = await client.query(
-      `SELECT id FROM customer_consent_records
-       WHERE participant_id = $1 AND purpose_code = 'BORROWER_IDENTITY_DISCLOSURE' AND status = 'GRANTED';`,
+      `SELECT id, status FROM customer_consent_records
+       WHERE participant_id = $1 AND purpose_code = 'BORROWER_IDENTITY_DISCLOSURE'
+       ORDER BY created_at DESC, id DESC LIMIT 1;`,
       [borrowerId.toString()]
     );
-    if (consentRes.rows.length === 0) {
-      // Audit rejected access due to lack of borrower consent
+    const activeConsent = consentRes.rows.length > 0 && consentRes.rows[0].status === 'GRANTED' ? consentRes.rows[0] : null;
+
+    if (!activeConsent) {
+      const reasonDetail = consentRes.rows.length === 0
+        ? 'No consent record exists for BORROWER_IDENTITY_DISCLOSURE'
+        : `Consent for BORROWER_IDENTITY_DISCLOSURE is ${consentRes.rows[0].status}`;
+
+      // Audit rejected access due to lack of valid affirmative consent
       await client.query(
         `INSERT INTO borrower_identity_access_logs (
           lender_id, borrower_id, loan_id, authenticated_actor, access_type, access_status, rejection_reason, purpose, consent_reference, ip_address, user_agent
@@ -753,7 +761,7 @@ export class MarketplaceService {
           borrowerId.toString(),
           listing.loan_id.toString(),
           actor,
-          'Access Denied (DPDP / Privacy): Borrower has not granted explicit consent for identity disclosure.',
+          `Access Denied (DPDP / Privacy): ${reasonDetail}`,
           accessMeta.ipAddress,
           accessMeta.userAgent,
         ]
@@ -773,7 +781,7 @@ export class MarketplaceService {
         borrowerId.toString(),
         listing.loan_id.toString(),
         actor,
-        `CONSENT_${consentRes.rows[0].id}`,
+        `CONSENT_${activeConsent.id}`,
         accessMeta.ipAddress,
         accessMeta.userAgent,
       ]
