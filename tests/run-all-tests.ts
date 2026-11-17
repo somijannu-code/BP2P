@@ -37,10 +37,11 @@ import { runPhase722DpdpConsentTests } from './phase7.2.2-dpdp-consent-correctio
 import { runPhase723LegalBasisErasureTests } from './phase7.2.3-legal-basis-erasure.test';
 import { runPhase724RegulatoryReferenceCorrectionsTests } from './phase7.2.4-regulatory-reference-corrections.test';
 import { runPhase8EndToEndIntegrationTests } from './phase8-end-to-end-integration.test';
+import { runPhase811RbiParagraphMappingTests } from './phase8.1.1-rbi-paragraph-mapping.test';
 
 async function main() {
   console.log('=============================================================================');
-  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5, 6, 7, 7.2, 7.2.1, 7.2.2, 7.2.3, 7.2.4 & 8)');
+  console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3, 4, 5, 6, 7, 7.2, 7.2.1, 7.2.2, 7.2.3, 7.2.4, 8 & 8.1.1)');
   console.log('=============================================================================');
 
   const startTime = Date.now();
@@ -81,6 +82,7 @@ async function main() {
     { name: 'Phase 7.2.3 Consent Purpose Legal-Basis Audit & Erasure Accuracy', fn: runPhase723LegalBasisErasureTests },
     { name: 'Phase 7.2.4 Regulatory Reference Corrections & Entity Applicability', fn: runPhase724RegulatoryReferenceCorrectionsTests },
     { name: 'Phase 8 End-to-End Platform Integration & Workflow Validation', fn: runPhase8EndToEndIntegrationTests },
+    { name: 'Phase 8.1.1 Final RBI Paragraph Mapping Correction', fn: runPhase811RbiParagraphMappingTests },
   ];
 
   for (const suite of suites) {

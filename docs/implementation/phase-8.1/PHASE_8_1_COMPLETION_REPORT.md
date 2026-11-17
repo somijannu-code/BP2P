@@ -33,7 +33,7 @@ In accordance with institutional compliance guidelines, the Phase 8.1 documentat
 
 | Deliverable Artifact | Scope & Core Contents | File Location |
 |:---|:---|:---|
-| **Regulatory Correction Document** | Complete legal analysis and statutory mapping of the operative RBI 2025 Master Direction (`RBI/DOR/2025-26/370`), detailing Paragraphs 4, 24, 37, and 46. | [`RBI_2025_REFERENCE_CORRECTION.md`](RBI_2025_REFERENCE_CORRECTION.md) |
+| **Regulatory Correction Document** | Complete legal analysis and statutory mapping of the operative RBI 2025 Master Direction (`RBI/DOR/2025-26/370`), detailing Paragraphs 12, 26–30, 34, 37, and 46. | [`RBI_2025_REFERENCE_CORRECTION.md`](RBI_2025_REFERENCE_CORRECTION.md) |
 | **Browser Journey Evidence Document** | Detailed audit records for all 17 interactive browser steps across Borrower, Lender (Model A), and Operations personas, with starting state, user action, observable result, and screenshot links. | [`BROWSER_JOURNEY_EVIDENCE.md`](BROWSER_JOURNEY_EVIDENCE.md) |
 | **Financial Ledger Evidence Document** | Comprehensive double-entry ledger audit detailing the 6 representative transaction scenarios, journal lines, idempotency keys, and the balanced trial balance table. | [`FINANCIAL_LEDGER_EVIDENCE.md`](FINANCIAL_LEDGER_EVIDENCE.md) |
 | **Sandbox Data Label Audit** | Screen-by-screen inventory of all 17 user interface views confirming prominent `(Sandbox)` / `(Simulated)` watermarks and zero misleading production claims. | [`SANDBOX_DATA_LABEL_AUDIT.md`](SANDBOX_DATA_LABEL_AUDIT.md) |

@@ -439,7 +439,7 @@ async function run() {
     'Attempt committing without explicit affirmative consent',
     'POST /api/v1/lender/investments/commit with explicitAffirmativeConsent = false',
     `HTTP Status: ${noConsentRes.status}, Error Message: "${noConsentData.error || 'Blocked'}"`,
-    'Non-consensual investment rejected fail-closed under Paragraph 46',
+    'Non-consensual investment rejected fail-closed under Paragraph 34 (Individual Lender Approval)',
     'N/A (API Guard)',
     consentGuardPassed ? 'PASS' : 'FAIL'
   );

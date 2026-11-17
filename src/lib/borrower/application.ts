@@ -30,12 +30,13 @@ export interface ApplicationRecord {
 export class BorrowerApplicationService {
   /**
    * Statutory Aggregate Cap for P2P Borrower across all platforms: Max ₹10,00,000 (100,000,000 paise)
-   * (RBI Master Direction – NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370) Paragraph 24(1))
+   * (RBI Master Direction – NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370) Paragraph 27)
    */
   public static readonly STATUTORY_MAX_BORROWER_CAP_PAISE = 100000000n;
 
   /**
    * Maximum Permissible P2P Tenure: 36 Months
+   * (RBI Master Direction – NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370) Paragraph 29)
    */
   public static readonly MAX_PERMISSIBLE_TENURE_MONTHS = 36;
 

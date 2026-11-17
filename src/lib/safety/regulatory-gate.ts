@@ -50,7 +50,8 @@ export class RegulatoryExecutionGate {
   /**
    * Evaluates whether the entity holds a valid, documented RBI Certificate of Registration (CoR)
    * and Board-approved regulatory permission to commence live commercial P2P lending.
-   * Under Section 45-IA of the RBI Act, 1934, conducting live P2P business without a CoR is illegal.
+   * Under Section 45-IA of the RBI Act, 1934 and Paragraph 12 of RBI Master Direction – NBFC-P2P Directions, 2025,
+   * conducting live P2P business without a CoR is illegal.
    * Anti-Bypass Rule: Environment variables alone CANNOT grant live operation.
    * Requires verified multi-key database record with dual-control maker-checker approval.
    */

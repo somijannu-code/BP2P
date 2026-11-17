@@ -792,7 +792,7 @@ export default function ManualMarketplaceView() {
               <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                 <span className="font-bold text-slate-900 dark:text-white block">3. Statutory ₹50,000 Single-Borrower Cap</span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Enforces §6(2) of RBI Directions preventing concentration risk by capping single-lender slice at ₹50,000.
+                  Enforces Paragraph 28 of RBI Master Direction 2025 preventing concentration risk by capping single-lender exposure to the same borrower at ₹50,000.
                 </span>
               </div>
 

@@ -1,6 +1,7 @@
 // =============================================================================
 // RBI Certificate of Registration (CoR) & Regulatory Governance Engine
 // Fulfills: Hardened multi-key dual-control regulatory authority under RBI Act §45-IA
+//           and Paragraph 12 of RBI Master Direction – NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370)
 // Anti-Bypass Rules:
 //   1. Environment variables alone CANNOT grant live regulated production operation.
 //   2. Authoritative CoR status requires an independently verified database record.

@@ -37,10 +37,11 @@ export class P2PSubledgerService {
   /**
    * Allocates a fractional investment slice from a lender to a specific loan
    * Strictly enforces:
-   * 1. Max ₹50,000 (5,000,000 paise) single-borrower cap (Statutory)
-   * 2. Max ₹50,00,000 (500,000,000 paise) aggregate lender exposure (Statutory)
-   * 3. Max ₹10,00,000 ceiling if lender lacks approved CA Net Worth certificate (Statutory)
-   * 4. Loan principal headroom
+   * 1. Max ₹50,000 (5,000,000 paise) single-borrower cap (RBI Directions 2025, Paragraph 28)
+   * 2. Max ₹50,00,000 (500,000,000 paise) aggregate lender exposure (RBI Directions 2025, Paragraph 26)
+   * 3. Max ₹10,00,000 ceiling if lender lacks approved CA Net Worth certificate (RBI Directions 2025, Paragraph 26)
+   * 4. Mandatory individual lender approval of recipient before disbursement (RBI Directions 2025, Paragraph 34)
+   * 5. Loan principal headroom
    */
   public static async allocateLenderSlice(
     loanId: bigint,
@@ -49,14 +50,14 @@ export class P2PSubledgerService {
     signerIpAddress: string,
     client: DatabaseClient
   ): Promise<AllocationResult> {
-    // 1. Statutory Single Borrower Cap Check
+    // 1. Statutory Single Borrower Cap Check (RBI Directions 2025, Paragraph 28)
     const MAX_SINGLE_BORROWER_PAISE = 5000000n; // ₹50,000
     if (sliceAmountPaise <= 0n) {
       throw new Error('Slice amount must be strictly positive');
     }
     if (sliceAmountPaise > MAX_SINGLE_BORROWER_PAISE) {
       throw new Error(
-        `Statutory Cap Breach: Proposed slice (${sliceAmountPaise} paise) exceeds the ₹50,000 (5,000,000 paise) single-borrower limit.`
+        `Statutory Cap Breach (RBI Paragraph 28): Proposed slice (${sliceAmountPaise} paise) exceeds the ₹50,000 (5,000,000 paise) single-borrower limit.`
       );
     }
 
@@ -113,20 +114,20 @@ export class P2PSubledgerService {
 
       const totalProposedExposure = activeInvestments + outsideExposure + sliceAmountPaise;
 
-      // Statutory Cap 1: Max ₹10L without CA Net Worth certificate
+      // Statutory Cap 1: Max ₹10L without CA Net Worth certificate (RBI Directions 2025, Paragraph 26)
       const THRESHOLD_10L_PAISE = 100000000n; // ₹10,00,000
       if (!hasCaCert && totalProposedExposure > THRESHOLD_10L_PAISE) {
         throw new Error(
-          `Statutory Cap Breach: Total exposure (${totalProposedExposure} paise) exceeds ₹10 Lakhs. ` +
+          `Statutory Cap Breach (RBI Paragraph 26): Total exposure (${totalProposedExposure} paise) exceeds ₹10 Lakhs. ` +
           `A verified Chartered Accountant Net Worth Certificate (>= ₹50 Lakhs) is mandatory under RBI Directions.`
         );
       }
 
-      // Statutory Cap 2: Absolute platform maximum ₹50L
+      // Statutory Cap 2: Absolute platform maximum ₹50L (RBI Directions 2025, Paragraph 26)
       const MAX_LENDER_EXPOSURE_PAISE = 500000000n; // ₹50,00,000
       if (totalProposedExposure > MAX_LENDER_EXPOSURE_PAISE) {
         throw new Error(
-          `Statutory Cap Breach: Total exposure (${totalProposedExposure} paise) exceeds the ₹50 Lakhs platform maximum.`
+          `Statutory Cap Breach (RBI Paragraph 26): Total exposure (${totalProposedExposure} paise) exceeds the ₹50 Lakhs platform maximum.`
         );
       }
 
