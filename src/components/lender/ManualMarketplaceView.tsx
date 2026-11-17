@@ -120,7 +120,11 @@ export default function ManualMarketplaceView() {
     try {
       const res = await fetch('/api/v1/lender/investments/preview', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-role': 'LENDER',
+          'x-user-id': '201',
+        },
         body: JSON.stringify({
           listingId: selectedListing.id,
           amountPaise: commitAmount * 100,
@@ -154,16 +158,20 @@ export default function ManualMarketplaceView() {
     try {
       const res = await fetch('/api/v1/lender/investments/commit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-role': 'LENDER',
+          'x-user-id': '201',
+        },
         body: JSON.stringify({
           listingId: selectedListing.id,
           amountPaise: commitAmount * 100,
           lenderId: '201',
-          explicitAffirmativeConsent: true,
-          consentGiven: true,
-          statutoryConsentAcknowledged: true,
+          para34BorrowerApproval: consentAffirmative,
+          para46RiskDeclarationAcknowledged: consentKfs,
+          explicitAffirmativeConsent: consentAffirmative && consentKfs && consentCap,
           previewUuid: previewData?.previewUuid || previewData?.previewId || 'direct_preview',
-          previewId: previewData?.previewUuid || previewData?.previewId,
+          kfsHash: previewData?.kfsHash,
         }),
       });
 
@@ -202,9 +210,14 @@ export default function ManualMarketplaceView() {
         title="Manual P2P Marketplace (Model A)"
         description="Inspect credit-appraised borrower opportunities and manually select loan slices. Strictly compliant with RBI Master Direction 2025 Paragraph 34 (Individual Lender Approval) and Paragraph 28 (₹50k Single-Borrower Cap)."
         badge={
-          <Badge variant="brand" size="sm">
-            Model A Enforced
-          </Badge>
+          <div className="flex items-center gap-1.5">
+            <Badge variant="brand" size="sm">
+              Model A Enforced
+            </Badge>
+            <Badge variant="warning" size="sm">
+              SANDBOX SIMULATION
+            </Badge>
+          </div>
         }
         actions={
           <div className="flex items-center gap-2">

@@ -283,7 +283,7 @@ export default function BorrowerRepaymentPortal({ loanId = 1, borrowerId = 1 }: 
         description={`Account: ${acc?.account_number || 'N/A'} • Loan Reference: #${acc?.loan_id || loanId} • Core Banking: Apache Fineract 1.10 GL`}
         badge={
           <Badge variant="warning" size="sm" dot>
-            Sandbox Servicing
+            SANDBOX SIMULATION
           </Badge>
         }
         actions={

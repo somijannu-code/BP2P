@@ -70,7 +70,7 @@ export class P2PSubledgerService {
     try {
       // 2. Lock & Inspect Loan Record
       const loanRes = await client.query<any>(
-        `SELECT id, principal_amount_paise, funded_amount_paise, status 
+        `SELECT id, principal_amount_paise, funded_amount_paise, status, borrower_id 
          FROM loans WHERE id = $1 FOR UPDATE;`,
         [loanId.toString()]
       );
@@ -80,6 +80,8 @@ export class P2PSubledgerService {
       }
 
       const loan = loanRes.rows[0];
+      const borrowerId = BigInt(loan.borrower_id);
+
       if (loan.status !== 'LISTED') {
         throw new Error(`Loan #${loanId} is in status '${loan.status}' and cannot accept new allocations.`);
       }
@@ -94,19 +96,28 @@ export class P2PSubledgerService {
         );
       }
 
-      // 2b. Cumulative Single Borrower Cap Check across multiple slices (RBI Paragraph 28)
+      // 2b. Concurrency-Safe Lock on Borrower Profile
+      await client.query(
+        `SELECT participant_id FROM borrower_profiles WHERE participant_id = $1 FOR UPDATE;`,
+        [borrowerId.toString()]
+      );
+
+      // 2c. Cumulative Single Borrower Cap Check across ALL loans/slices of this borrower (RBI Paragraph 28)
       const existingAllocRes = await client.query<any>(
-        `SELECT COALESCE(SUM(slice_amount_paise), 0) AS cumulative_paise
-         FROM loan_allocations
-         WHERE loan_id = $1 AND lender_id = $2 AND allocation_status != 'CANCELLED';`,
-        [loanId.toString(), lenderId.toString()]
+        `SELECT COALESCE(SUM(la.slice_amount_paise), 0) AS cumulative_paise
+         FROM loan_allocations la
+         JOIN loans l ON l.id = la.loan_id
+         WHERE l.borrower_id = $1 
+           AND la.lender_id = $2 
+           AND la.allocation_status NOT IN ('CANCELLED', 'REJECTED');`,
+        [borrowerId.toString(), lenderId.toString()]
       );
       const existingCumulativePaise = BigInt(existingAllocRes.rows[0]?.cumulative_paise || '0');
       if (existingCumulativePaise + sliceAmountPaise > MAX_SINGLE_BORROWER_PAISE) {
         throw new Error(
-          `Statutory Cap Breach (RBI Paragraph 28): Cumulative allocations from lender #${lenderId} to loan #${loanId} ` +
-          `(${existingCumulativePaise + sliceAmountPaise} paise) would exceed the ₹50,000 (5,000,000 paise) single-borrower limit. ` +
-          `Existing: ${existingCumulativePaise} paise, Requested: ${sliceAmountPaise} paise.`
+          `Statutory Cap Breach (RBI Paragraph 28): Cumulative exposure from lender #${lenderId} to borrower #${borrowerId} ` +
+          `across all loans/slices (${existingCumulativePaise + sliceAmountPaise} paise) would exceed the statutory ₹50,000 (5,000,000 paise) single-borrower limit. ` +
+          `Existing exposure across borrower loans: ${existingCumulativePaise} paise, Proposed slice: ${sliceAmountPaise} paise.`
         );
       }
 
@@ -130,20 +141,20 @@ export class P2PSubledgerService {
 
       const totalProposedExposure = activeInvestments + outsideExposure + sliceAmountPaise;
 
-      // Statutory Cap 1: Max ₹10L without CA Net Worth certificate (RBI Directions 2025, Paragraph 26)
+      // Statutory Cap 1: ₹10 Lakhs CA Certificate Trigger (RBI Directions 2025, Paragraph 26)
       const THRESHOLD_10L_PAISE = 100000000n; // ₹10,00,000
       if (!hasCaCert && totalProposedExposure > THRESHOLD_10L_PAISE) {
         throw new Error(
-          `Statutory Cap Breach (RBI Paragraph 26): Total exposure (${totalProposedExposure} paise) exceeds ₹10 Lakhs. ` +
-          `A verified Chartered Accountant Net Worth Certificate (>= ₹50 Lakhs) is mandatory under RBI Directions.`
+          `Statutory Cap Breach (RBI Paragraph 26): Total exposure (${totalProposedExposure} paise) exceeds the ₹10 Lakhs threshold. ` +
+          `A verified Chartered Accountant Net Worth Certificate (confirming minimum net worth >= ₹50 Lakhs) is mandatory before lending beyond ₹10 Lakhs up to the ₹50 Lakhs aggregate ceiling.`
         );
       }
 
-      // Statutory Cap 2: Absolute platform maximum ₹50L (RBI Directions 2025, Paragraph 26)
+      // Statutory Cap 2: Absolute Aggregate Lender Exposure Ceiling ₹50L (RBI Directions 2025, Paragraph 26)
       const MAX_LENDER_EXPOSURE_PAISE = 500000000n; // ₹50,00,000
       if (totalProposedExposure > MAX_LENDER_EXPOSURE_PAISE) {
         throw new Error(
-          `Statutory Cap Breach (RBI Paragraph 26): Total exposure (${totalProposedExposure} paise) exceeds the ₹50 Lakhs platform maximum.`
+          `Statutory Cap Breach (RBI Paragraph 26): Total proposed exposure (${totalProposedExposure} paise) exceeds the ₹50 Lakhs absolute aggregate exposure ceiling across all P2P platforms.`
         );
       }
 

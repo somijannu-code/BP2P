@@ -63,9 +63,14 @@ export default function LenderDashboard({ onNavigateTab }: LenderDashboardProps)
         title={`Welcome, ${user?.name || 'Investor'}`}
         description="Your P2P lending portfolio is held in an institutional escrow account operated by ICICI Trustee Services Limited under RBI NBFC-P2P Guidelines."
         badge={
-          <Badge variant="info" size="sm">
-            Lender ID: {user?.lenderId || 'LND-1001'}
-          </Badge>
+          <div className="flex items-center gap-1.5">
+            <Badge variant="info" size="sm">
+              Lender ID: {user?.lenderId || 'LND-1001'}
+            </Badge>
+            <Badge variant="warning" size="sm">
+              SANDBOX SIMULATION
+            </Badge>
+          </div>
         }
         actions={
           <div className="flex items-center gap-2">

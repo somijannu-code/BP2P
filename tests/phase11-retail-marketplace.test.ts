@@ -227,14 +227,26 @@ export async function runPhase11RetailMarketplaceTests(): Promise<{ passed: numb
     `);
 
     await client.query(`
+      INSERT INTO participants (id, participant_type, mobile_number, email, status)
+      VALUES (9102, 'BORROWER', '9811009102', 'borrower9102@example.in', 'ACTIVE')
+      ON CONFLICT (id) DO NOTHING;
+    `);
+
+    await client.query(`
+      INSERT INTO borrower_profiles (participant_id, employment_type, verified_monthly_income_paise, residential_status, bureau_score, calculated_foir_bps)
+      VALUES (9102, 'SALARIED', 7500000, 'OWNED', 780, 2500)
+      ON CONFLICT (participant_id) DO NOTHING;
+    `);
+
+    await client.query(`
       INSERT INTO loan_applications (id, borrower_id, product_id, requested_amount_paise, requested_tenure_months, loan_purpose, status)
-      VALUES (9102, 9101, 'PERSONAL_P2P', 5000000, 12, 'Retail Solar Expansion', 'LISTED')
+      VALUES (9102, 9102, 'PERSONAL_P2P', 5000000, 12, 'Retail Solar Expansion', 'LISTED')
       ON CONFLICT (id) DO NOTHING;
     `);
 
     await client.query(`
       INSERT INTO loans (id, application_id, borrower_id, principal_amount_paise, funded_amount_paise, tenure_months, interest_rate_bps, apr_bps, monthly_emi_paise, status)
-      VALUES (9102, 9102, 9101, 5000000, 0, 12, 1350, 1540, 447814, 'LISTED')
+      VALUES (9102, 9102, 9102, 5000000, 0, 12, 1350, 1540, 447814, 'LISTED')
       ON CONFLICT (id) DO UPDATE SET funded_amount_paise = 0, status = 'LISTED';
     `);
 

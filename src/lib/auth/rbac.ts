@@ -143,6 +143,25 @@ export class RBACGuard {
   }
 
   /**
+   * Asserts that the authenticated principal is a LENDER and prevents BOLA/IDOR client-side tampering.
+   * Model A requirement: Only authenticated lenders can preview or commit investment allocations.
+   */
+  public static assertLenderInvestmentAuthority(auth: AuthContext, suppliedLenderId?: string | number | bigint | null): bigint {
+    this.requireAuthenticated(auth);
+    if (auth.role !== 'LENDER') {
+      throw new Error(`Unauthorized: Role '${auth.role}' is not permitted to make investment commitments. Only verified lenders can commit funds.`);
+    }
+    if (suppliedLenderId !== undefined && suppliedLenderId !== null && String(suppliedLenderId).trim() !== '') {
+      if (String(suppliedLenderId).trim() !== String(auth.userId).trim()) {
+        throw new Error(
+          `BOLA_IDOR_VIOLATION: Authenticated lender '${auth.userId}' cannot submit commitments for lender '${suppliedLenderId}'.`
+        );
+      }
+    }
+    return BigInt(auth.userId);
+  }
+
+  /**
    * Asserts Maker-Checker Dual-Control separation:
    * A maker cannot approve or check their own action (MAKER_CHECKER_SELF_APPROVAL_PROHIBITED).
    */
@@ -181,6 +200,7 @@ export class RBACGuard {
     const msg = err.message || 'Access Denied';
     const isTenantError = msg.includes('Tenant Isolation Violation');
     const isMakerCheckerError = msg.includes('Maker-Checker Invariant Violation');
+    const isBolaError = msg.includes('BOLA_IDOR_VIOLATION');
     const isUnauth = msg.includes('Authentication Required');
     
     let status = 403;
@@ -189,6 +209,9 @@ export class RBACGuard {
     if (isUnauth) {
       status = 401;
       code = 'AUTHENTICATION_REQUIRED';
+    } else if (isBolaError) {
+      status = 403;
+      code = 'BOLA_IDOR_VIOLATION';
     } else if (isTenantError) {
       status = 403;
       code = 'TENANT_ACCESS_DENIED';

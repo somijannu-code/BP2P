@@ -65,9 +65,14 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
         title={`Welcome, ${user?.name || 'Borrower'}`}
         description="Submit loan applications under automated underwriting rules, credit risk assessment, and maker-checker operational review pursuant to RBI Digital Lending Directions."
         badge={
-          <Badge variant="info" size="sm">
-            Borrower ID: {user?.borrowerId || 'BOR-1001'}
-          </Badge>
+          <div className="flex items-center gap-1.5">
+            <Badge variant="info" size="sm">
+              Borrower ID: {user?.borrowerId || 'BOR-1001'}
+            </Badge>
+            <Badge variant="warning" size="sm">
+              SANDBOX SIMULATION
+            </Badge>
+          </div>
         }
         actions={
           <Button
@@ -87,7 +92,7 @@ export default function BorrowerDashboard({ onNavigateTab }: BorrowerDashboardPr
         <Card>
           <CardContent className="p-5 space-y-3">
             <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-              <span className="text-[11px] font-semibold uppercase tracking-wider">CIBIL Bureau Score</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider">CIBIL Bureau Score [DEMO DATA]</span>
               <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             </div>
             <div className="text-2xl sm:text-3xl font-bold font-mono text-slate-900 dark:text-slate-100">
