@@ -1,8 +1,75 @@
 # =============================================================================
-# LenDenClub P2P Lending Platform — Reproducible Staging Deployment Compose
-# Phase 13: Standalone PostgreSQL 16 + Least-Privilege Roles + Fail-Closed Gates
+# LenDenClub P2P Lending Platform — Production-Grade Multi-Instance Staging Compose
+# Phase 13.1:
+#   - Internal-only PostgreSQL 16 & Redis 7 networks (ZERO external port exposure)
+#   - Two non-root Next.js application instances behind Nginx TLS 1.3 ingress
+#   - Resource limits, healthchecks, restart policies, and fail-closed gates
+#   - Optional Apache Fineract profile (`--profile fineract`)
 # Usage: docker compose -f docker-compose.staging.yml --env-file .env.staging up -d
 # =============================================================================
+
+x-app-common: &app-common
+  build:
+    context: .
+    dockerfile: infrastructure/docker/Dockerfile.staging
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  environment: &app-env
+    NODE_ENV: production
+    APP_ENV: staging
+    PORT: 3000
+    DATABASE_URL: postgresql://${PG_APP_USER:-lendenclub_app}:${PG_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-lendenclub_staging}
+    DATABASE_REQUIRE_STANDALONE: "true"
+    DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
+    REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    AUTH_PROVIDER: ${AUTH_PROVIDER:-staging_credentials}
+    SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be >= 32 random bytes}
+    SESSION_SECRET_PREVIOUS: ${SESSION_SECRET_PREVIOUS:-}
+    CSRF_SECRET: ${CSRF_SECRET:?CSRF_SECRET must be >= 32 random bytes}
+    SESSION_COOKIE_SECURE: "true"
+    ENABLE_DEV_PERSONA_SWITCH: "false"
+    OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+    OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+    OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+    OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+    FINERACT_API_URL: ${FINERACT_API_URL:-}
+    FINERACT_TENANT_ID: ${FINERACT_TENANT_ID:-default}
+    EMAIL_PROVIDER_API_URL: ${EMAIL_PROVIDER_API_URL:-}
+    EMAIL_PROVIDER_API_KEY: ${EMAIL_PROVIDER_API_KEY:-}
+    SMS_PROVIDER_API_URL: ${SMS_PROVIDER_API_URL:-}
+    SMS_PROVIDER_API_KEY: ${SMS_PROVIDER_API_KEY:-}
+    ENCRYPTION_MASTER_KEY: ${ENCRYPTION_MASTER_KEY:?64-hex-char AES-256 key required}
+    BLIND_INDEX_SALT: ${BLIND_INDEX_SALT:?Blind index salt required}
+    DOCUMENT_VAULT_MASTER_KEY: ${DOCUMENT_VAULT_MASTER_KEY:?Vault master key required}
+    DOCUMENT_VAULT_TOKEN_SECRET: ${DOCUMENT_VAULT_TOKEN_SECRET:?Vault token secret required}
+    FINANCIAL_ENVIRONMENT: sandbox
+    REGULATORY_ENVIRONMENT: sandbox
+    RBI_REGISTRATION_STATUS: PRE_REGISTRATION_SANDBOX
+    RBI_NOF_STATUS: PRE_REGISTRATION_SANDBOX
+    LIVE_ESCROW_ENABLED: "false"
+    LIVE_DISBURSEMENT_ENABLED: "false"
+    LIVE_COLLECTIONS_ENABLED: "false"
+    LIVE_ESIGN_ENABLED: "false"
+    LIVE_FINERACT_POSTING_ENABLED: "false"
+    ALLOW_SYNTHETIC_FINANCIAL_DATA: "true"
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/ready || exit 1"]
+    interval: 15s
+    timeout: 5s
+    retries: 5
+    start_period: 20s
+  deploy:
+    resources:
+      limits:
+        cpus: "1.0"
+        memory: 768M
+  networks:
+    - lendenclub-internal-net
+    - lendenclub-edge-net
 
 services:
   postgres:
@@ -11,103 +78,104 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres_bootstrap}
-      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD must be set outside git}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD required}
       POSTGRES_DB: ${POSTGRES_DB:-lendenclub_staging}
       PG_MIGRATOR_USER: ${PG_MIGRATOR_USER:-lendenclub_migrator}
-      PG_MIGRATOR_PASSWORD: ${PG_MIGRATOR_PASSWORD:?PG_MIGRATOR_PASSWORD must be set outside git}
+      PG_MIGRATOR_PASSWORD: ${PG_MIGRATOR_PASSWORD:?PG_MIGRATOR_PASSWORD required}
       PG_APP_USER: ${PG_APP_USER:-lendenclub_app}
-      PG_APP_PASSWORD: ${PG_APP_PASSWORD:?PG_APP_PASSWORD must be set outside git}
+      PG_APP_PASSWORD: ${PG_APP_PASSWORD:?PG_APP_PASSWORD required}
     volumes:
       - lendenclub_pg16_staging_data:/var/lib/postgresql/data
       - ./infrastructure/docker/postgres/init-staging.sh:/docker-entrypoint-initdb.d/01-init-staging.sh:ro
       - ./infrastructure/docker/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
     command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    # Internal network ONLY — no host port published by default to prevent accidental DB exposure
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${PG_APP_USER:-lendenclub_app} -d ${POSTGRES_DB:-lendenclub_staging}"]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1G
     networks:
-      - lendenclub-staging-net
+      - lendenclub-internal-net
 
   redis:
     image: redis:7.2-alpine
     container_name: lendenclub-redis-staging
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set outside git}"]
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD required}"]
     volumes:
       - lendenclub_redis_staging_data:/data
-    ports:
-      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+    # Internal network ONLY — no host port published externally
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
     networks:
-      - lendenclub-staging-net
+      - lendenclub-internal-net
 
-  p2p-app:
-    build:
-      context: .
-      dockerfile: infrastructure/docker/Dockerfile.staging
-    container_name: lendenclub-app-staging
+  p2p-app-1:
+    <<: *app-common
+    container_name: lendenclub-app-staging-1
+    environment:
+      <<: *app-env
+      INSTANCE_ID: staging-app-1
+
+  p2p-app-2:
+    <<: *app-common
+    container_name: lendenclub-app-staging-2
+    environment:
+      <<: *app-env
+      INSTANCE_ID: staging-app-2
+
+  https-ingress:
+    image: nginx:1.27-alpine
+    container_name: lendenclub-https-ingress
+    restart: unless-stopped
+    depends_on:
+      p2p-app-1:
+        condition: service_healthy
+      p2p-app-2:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infrastructure/docker/nginx/staging.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infrastructure/certs:/etc/nginx/certs:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+    networks:
+      - lendenclub-edge-net
+
+  fineract:
+    image: apache/fineract:1.10.1
+    profiles: ["fineract"]
+    container_name: lendenclub-fineract-staging
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     environment:
-      NODE_ENV: production
-      APP_ENV: staging
-      PORT: 3000
-      # Least-privilege application role (never superuser)
-      DATABASE_URL: postgresql://${PG_APP_USER:-lendenclub_app}:${PG_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-lendenclub_staging}
-      DATABASE_REQUIRE_STANDALONE: "true"
-      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
-      # Authentication & CSRF (injected from secrets manager / untracked .env.staging)
-      AUTH_PROVIDER: ${AUTH_PROVIDER:-staging_credentials}
-      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be at least 32 random bytes}
-      SESSION_SECRET_PREVIOUS: ${SESSION_SECRET_PREVIOUS:-}
-      CSRF_SECRET: ${CSRF_SECRET:?CSRF_SECRET must be set}
-      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
-      ENABLE_DEV_PERSONA_SWITCH: "false"
-      # Optional External OIDC Provider Adapter (not configured in isolated staging)
-      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
-      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
-      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
-      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
-      # Cryptographic keys
-      ENCRYPTION_MASTER_KEY: ${ENCRYPTION_MASTER_KEY:?64-hex-char AES-256 key required}
-      BLIND_INDEX_SALT: ${BLIND_INDEX_SALT:?Blind index salt required}
-      DOCUMENT_VAULT_MASTER_KEY: ${DOCUMENT_VAULT_MASTER_KEY:?Vault master key required}
-      DOCUMENT_VAULT_TOKEN_SECRET: ${DOCUMENT_VAULT_TOKEN_SECRET:?Vault token secret required}
-      # Fail-Closed Financial & Regulatory Release Gates (Permanently Locked in Staging)
-      FINANCIAL_ENVIRONMENT: sandbox
-      REGULATORY_ENVIRONMENT: sandbox
-      RBI_REGISTRATION_STATUS: PRE_REGISTRATION_SANDBOX
-      RBI_NOF_STATUS: PRE_REGISTRATION_SANDBOX
-      LIVE_ESCROW_ENABLED: "false"
-      LIVE_DISBURSEMENT_ENABLED: "false"
-      LIVE_COLLECTIONS_ENABLED: "false"
-      LIVE_ESIGN_ENABLED: "false"
-      LIVE_FINERACT_POSTING_ENABLED: "false"
-      ALLOW_SYNTHETIC_FINANCIAL_DATA: "true"
-    ports:
-      - "127.0.0.1:${APP_PORT:-3000}:3000"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/ready || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
+      FINERACT_DEFAULT_TENANTDB_HOSTNAME: postgres
+      FINERACT_DEFAULT_TENANTDB_PORT: 5432
+      FINERACT_DEFAULT_TENANTDB_TIMEZONE: Asia/Kolkata
     networks:
-      - lendenclub-staging-net
+      - lendenclub-internal-net
 
 volumes:
   lendenclub_pg16_staging_data:
@@ -116,6 +184,10 @@ volumes:
     name: lendenclub_redis_staging_data
 
 networks:
-  lendenclub-staging-net:
-    name: lendenclub_staging_isolated_net
+  lendenclub-internal-net:
+    name: lendenclub_staging_internal_net
+    driver: bridge
+    internal: true
+  lendenclub-edge-net:
+    name: lendenclub_staging_edge_net
     driver: bridge

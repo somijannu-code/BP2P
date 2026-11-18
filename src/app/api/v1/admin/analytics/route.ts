@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     if (!auth || !auth.userId) {
       return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
     }

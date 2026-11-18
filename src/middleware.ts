@@ -14,6 +14,8 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/v1/auth/recovery',
 ]);
 
+const MAX_API_BODY_BYTES = 1_048_576; // 1 MiB request-size limit
+
 export function middleware(req: NextRequest) {
   const correlationId =
     req.headers.get('x-request-id') ||
@@ -22,6 +24,22 @@ export function middleware(req: NextRequest) {
 
   const method = req.method.toUpperCase();
   const pathname = req.nextUrl.pathname;
+
+  // Enforce request-size limit on API endpoints
+  if (pathname.startsWith('/api/') && MUTATING_METHODS.has(method)) {
+    const contentLength = Number(req.headers.get('content-length') || '0');
+    if (contentLength > MAX_API_BODY_BYTES) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'PAYLOAD_TOO_LARGE',
+          error: `Request body exceeds maximum allowed size (${MAX_API_BODY_BYTES} bytes).`,
+          correlationId,
+        },
+        { status: 413, headers: { 'X-Request-Id': correlationId } }
+      );
+    }
+  }
 
   // Enforce Origin + Double-Submit CSRF protection for cookie-authenticated API mutations
   if (
@@ -100,6 +118,10 @@ export function middleware(req: NextRequest) {
   res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   res.headers.set('X-XSS-Protection', '0');
+  res.headers.set(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+  );
 
   if (process.env.APP_ENV === 'staging' || process.env.APP_ENV === 'production') {
     res.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');

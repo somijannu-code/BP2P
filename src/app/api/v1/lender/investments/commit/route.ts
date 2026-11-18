@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const body = await req.json();
 
     // 1. Strict Server-Side Identity Derivation & BOLA/IDOR Protection

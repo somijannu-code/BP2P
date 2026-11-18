@@ -1,9 +1,10 @@
 // =============================================================================
 // Application Readiness & Dependency Endpoint (/api/ready)
-// Phase 13 Workstream F:
+// Phase 13 & 13.1:
 //   - Distinguishes Liveness vs Application Readiness vs Financial Readiness
-//   - Verifies live database connectivity, migration completeness, auth provider
-//     availability, and fail-closed financial execution gates
+//   - Verifies live PostgreSQL 16, Redis multi-instance connectivity, migration
+//     completeness, auth provider, Fineract status, notification providers, and
+//     fail-closed financial execution gates
 //   - Never leaks credentials, tokens, PII, or internal stack traces
 // =============================================================================
 
@@ -11,10 +12,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { PostgresConnectionManager } from '@/db/client';
+import { RedisService } from '@/lib/infra/redis';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { RegulatoryExecutionGate } from '@/lib/safety/regulatory-gate';
 import { SessionManager } from '@/lib/auth/session';
 import { OidcProviderAdapter } from '@/lib/auth/oidc-adapter';
+import { FineractSyncService } from '@/lib/fineract/sync';
+import { NotificationProviderService } from '@/lib/notifications/provider';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export const dynamic = 'force-dynamic';
@@ -23,11 +27,11 @@ export async function GET(req: NextRequest) {
   const correlationId = req.headers.get('x-request-id') || StructuredLogger.generateCorrelationId();
   const checks: Record<
     string,
-    { status: 'UP' | 'DOWN' | 'SIMULATED' | 'LOCKED'; latencyMs?: number; notes?: string }
+    { status: 'UP' | 'DOWN' | 'DEGRADED' | 'SIMULATED' | 'NOT_CONFIGURED' | 'LOCKED'; latencyMs?: number; notes?: string }
   > = {};
   let isReady = true;
 
-  // 1. Database Connectivity & Migration Status Check (uses real configured DB, NOT forced PGlite)
+  // 1. Database Connectivity & Migration Status Check
   const dbStart = Date.now();
   let expectedMigrationCount = 0;
   let appliedMigrationCount = 0;
@@ -84,7 +88,20 @@ export async function GET(req: NextRequest) {
     };
   }
 
-  // 2. Authentication Provider Availability Check
+  // 2. Live Redis Multi-Instance Coordination Check (honest degraded reporting)
+  const redisHealth = await RedisService.checkHealth();
+  checks.redis = {
+    status:
+      redisHealth.mode === 'REAL_REDIS'
+        ? 'UP'
+        : redisHealth.mode === 'DEGRADED_DISCONNECTED'
+        ? 'DEGRADED'
+        : 'NOT_CONFIGURED',
+    latencyMs: redisHealth.latencyMs,
+    notes: redisHealth.notes,
+  };
+
+  // 3. Authentication Provider Availability Check
   const oidcStatus = OidcProviderAdapter.getStatus();
   const personaSwitchAllowed = SessionManager.isDevPersonaSwitchAllowed();
   try {
@@ -103,17 +120,36 @@ export async function GET(req: NextRequest) {
     };
   }
 
-  // 3. Simulated External Financial Integrations (Honest Disclosure)
+  // 4. External Financial, Core Banking & Notification Provider States (Truthful)
+  const fineractSync = new FineractSyncService();
+  const fineractProbe = await fineractSync.verifyLiveConnectivity();
   checks.fineract_gl = {
-    status: 'SIMULATED',
-    notes: 'Apache Fineract double-entry accounting adapter in sandbox simulation mode',
-  };
-  checks.escrow_trustee = {
-    status: 'SIMULATED',
-    notes: 'Dual Escrow (ICICI Trustee Services Limited) simulation adapter active',
+    status:
+      fineractProbe.status === 'CONNECTED'
+        ? 'UP'
+        : fineractProbe.status === 'NOT_CONFIGURED'
+        ? 'NOT_CONFIGURED'
+        : 'DOWN',
+    notes:
+      fineractProbe.status === 'CONNECTED'
+        ? 'Live Apache Fineract REST API reachable'
+        : fineractProbe.status === 'NOT_CONFIGURED'
+        ? 'Apache Fineract server not configured (FINERACT_API_URL unset); sandbox simulator active'
+        : 'Configured Apache Fineract endpoint unreachable',
   };
 
-  // 4. Financial Execution Gate Status (Independently Blocked from Live Money Movement)
+  checks.escrow_trustee = {
+    status: 'SIMULATED',
+    notes: 'Dual Escrow (ICICI Trustee Services Limited) simulated; live bank credentials & trustee agreements pending',
+  };
+
+  const notifStatus = NotificationProviderService.getProviderStatus();
+  checks.external_notifications = {
+    status: notifStatus.email.configured || notifStatus.sms.configured ? 'UP' : 'NOT_CONFIGURED',
+    notes: `Email=${notifStatus.email.status}, SMS=${notifStatus.sms.status}, OTP=${notifStatus.otp.status}`,
+  };
+
+  // 5. Financial Execution Gate Status (Independently Blocked from Live Money Movement)
   const gateStatus = FinancialExecutionGate.getGateStatus();
   const isRegCoR = RegulatoryExecutionGate.isRbiRegistrationGranted();
   const gatesLockedSafely =
@@ -135,6 +171,7 @@ export async function GET(req: NextRequest) {
     {
       probe: 'readiness',
       status: isReady ? 'READY' : 'NOT_READY',
+      instanceId: process.env.INSTANCE_ID || `pid-${process.pid}`,
       correlationId,
       timestamp: new Date().toISOString(),
       appEnvironment: SessionManager.getAppEnv(),
@@ -151,9 +188,9 @@ export async function GET(req: NextRequest) {
       securityPosture: {
         devPersonaSwitchEnabled: personaSwitchAllowed,
         oidcExternalIdpStatus: oidcStatus.status,
+        redisCoordinationMode: redisHealth.mode,
       },
       checks,
-      // Backward-compatible summary key for existing health assertions
       executionGateStatus: {
         isRbiRegistrationGranted: false,
         financialEnvironment: gateStatus.environment,

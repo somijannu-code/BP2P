@@ -10,6 +10,9 @@ import { PostgresConnectionManager } from '@/db/client';
 import { EscrowReconciliationEngine } from '@/lib/escrow/reconciliation';
 import { FineractSyncService } from '@/lib/fineract/sync';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { RedisService } from '@/lib/infra/redis';
+import { OidcProviderAdapter } from '@/lib/auth/oidc-adapter';
+import { NotificationProviderService } from '@/lib/notifications/provider';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,9 +92,23 @@ export async function GET(req: NextRequest) {
       `SELECT * FROM fineract_gl_mappings ORDER BY app_account_code ASC;`
     );
 
+    // 8. Truthful Deployment & Provider Connectivity Matrix
+    const redisHealth = await RedisService.checkHealth();
+    const oidcStatus = OidcProviderAdapter.getStatus();
+    const fineractStatus = await new FineractSyncService().verifyLiveConnectivity();
+    const notificationStatus = NotificationProviderService.getProviderStatus();
+
     return NextResponse.json(serializeBigInts({
       success: true,
       gateStatus,
+      providerMatrix: {
+        database: client.engineType === 'standalone_postgresql' ? 'REAL_AND_VERIFIED' : 'SIMULATED_PGLITE',
+        redis: redisHealth.mode,
+        oidcIdp: oidcStatus.status,
+        fineract: fineractStatus.status,
+        escrowTrustee: 'SIMULATED',
+        notifications: notificationStatus,
+      },
       escrowAccounts: escrowAccountsRes.rows,
       esignCounts,
       mandateCounts,

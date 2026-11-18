@@ -43,15 +43,100 @@ export interface FineractApiResponse<T = any> {
 
 export class FineractClient {
   private config: FineractConfig;
+  private explicitlyConfigured: boolean;
 
   constructor(config?: Partial<FineractConfig>) {
+    this.explicitlyConfigured = Boolean(config?.baseUrl || (process.env.FINERACT_API_URL || '').trim());
     this.config = {
       baseUrl: config?.baseUrl || process.env.FINERACT_API_URL || 'http://127.0.0.1:8080/fineract-provider/api/v1',
       tenantId: config?.tenantId || process.env.FINERACT_TENANT_ID || 'default',
       username: config?.username || process.env.FINERACT_USER || 'mifos',
       password: config?.password || process.env.FINERACT_PASSWORD || 'password',
-      timeoutMs: config?.timeoutMs || 10000,
+      timeoutMs: config?.timeoutMs || 5000,
     };
+  }
+
+  public isConfigured(): boolean {
+    return this.explicitlyConfigured;
+  }
+
+  /**
+   * Creates a borrower/lender client record in Apache Fineract
+   */
+  public async createClient(
+    payload: {
+      officeId: number;
+      firstname: string;
+      lastname: string;
+      externalId: string;
+      active?: boolean;
+      activationDate?: string;
+    },
+    correlationId: string = 'client_create'
+  ): Promise<FineractApiResponse<{ clientId: number; resourceId: number }>> {
+    const url = `${this.config.baseUrl}/clients`;
+    return this.executeRequest(
+      url,
+      'POST',
+      { ...payload, locale: 'en', dateFormat: 'dd MMMM yyyy' },
+      correlationId
+    );
+  }
+
+  /**
+   * Submits a loan account mapped to a Fineract loan product
+   */
+  public async createLoanAccount(
+    payload: {
+      clientId: number;
+      productId: number;
+      principal: number;
+      loanTermFrequency: number;
+      loanTermFrequencyType: number;
+      numberOfRepayments: number;
+      repaymentEvery: number;
+      repaymentFrequencyType: number;
+      interestRatePerPeriod: number;
+      amortizationType: number;
+      interestType: number;
+      interestCalculationPeriodType: number;
+      transactionProcessingStrategyCode: string;
+      expectedDisbursementDate: string;
+      submittedOnDate: string;
+      externalId: string;
+    },
+    correlationId: string = 'loan_create'
+  ): Promise<FineractApiResponse<{ loanId: number; resourceId: number }>> {
+    const url = `${this.config.baseUrl}/loans`;
+    return this.executeRequest(
+      url,
+      'POST',
+      { ...payload, loanType: 'individual', locale: 'en', dateFormat: 'dd MMMM yyyy' },
+      correlationId
+    );
+  }
+
+  /**
+   * Posts a loan repayment transaction to Apache Fineract
+   */
+  public async postLoanRepayment(
+    fineractLoanId: number,
+    payload: {
+      transactionDate: string;
+      transactionAmount: number;
+      paymentTypeId?: number;
+      receiptNumber?: string;
+      note?: string;
+    },
+    correlationId: string = 'loan_repayment'
+  ): Promise<FineractApiResponse<{ resourceId: number }>> {
+    const url = `${this.config.baseUrl}/loans/${fineractLoanId}/transactions?command=repayment`;
+    return this.executeRequest(
+      url,
+      'POST',
+      { ...payload, locale: 'en', dateFormat: 'dd MMMM yyyy' },
+      correlationId
+    );
   }
 
   /**

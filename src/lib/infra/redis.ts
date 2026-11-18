@@ -1,97 +1,371 @@
 // =============================================================================
-// Redis Connection Manager & Distributed Mutex (Redlock)
-// Supports: Live Redis (ioredis) with automatic fallback to in-process ioredis-mock
-// Responsibilities: Ephemeral locks, Token Bucket rate limiting, Outbox coordination
-// INVARIANT: Redis is NEVER the authoritative financial ledger
+// Redis Distributed Coordination Service (Multi-Instance Safe)
+// Phase 13.1 Workstream 5: Real Redis 7 TCP coordination for:
+//   - Shared session revocation across instances
+//   - Distributed login/API rate limiting
+//   - Distributed Redlock mutex (SET NX PX + Lua atomic release)
+//   - Multi-instance idempotency coordination & cache invalidation
+//   - Honest degraded-mode reporting on Redis disconnection (never silent)
+// INVARIANT: Redis is NEVER the authoritative financial ledger.
 // =============================================================================
 
+import crypto from 'crypto';
 import Redis from 'ioredis';
 import RedisMock from 'ioredis-mock';
 
+export type RedisMode = 'REAL_REDIS' | 'DEGRADED_DISCONNECTED' | 'MOCK_DEV_ONLY';
+
+export interface RedisHealthReport {
+  mode: RedisMode;
+  connected: boolean;
+  latencyMs?: number;
+  notes: string;
+}
+
 export class RedisService {
   private static client: Redis | null = null;
+  private static isRealRedis = false;
+  private static lastKnownConnected = false;
+
+  public static isLiveRedisConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+    const url = (env.REDIS_URL || '').trim();
+    return Boolean(url && !url.includes('placeholder'));
+  }
 
   public static getClient(): Redis {
     if (!this.client) {
-      const redisUrl = process.env.REDIS_URL;
+      const redisUrl = (process.env.REDIS_URL || '').trim();
       if (redisUrl && !redisUrl.includes('placeholder')) {
-        try {
-          this.client = new Redis(redisUrl, {
-            maxRetriesPerRequest: 3,
-            connectTimeout: 2000,
-            lazyConnect: true,
-          });
-          console.log('Redis client configured for live Redis server.');
-        } catch (err) {
-          console.warn('Failed to connect to live Redis; using in-memory mock:', (err as Error).message);
-          this.client = new (RedisMock as any)();
-        }
+        this.isRealRedis = true;
+        const client = new Redis(redisUrl, {
+          maxRetriesPerRequest: 1,
+          connectTimeout: 2000,
+          enableOfflineQueue: false,
+          retryStrategy: (times) => Math.min(times * 250, 2000),
+        });
+        client.on('ready', () => {
+          this.lastKnownConnected = true;
+        });
+        client.on('close', () => {
+          this.lastKnownConnected = false;
+        });
+        client.on('error', () => {
+          this.lastKnownConnected = false;
+        });
+        this.client = client;
       } else {
+        this.isRealRedis = false;
+        this.lastKnownConnected = false;
         this.client = new (RedisMock as any)();
-        console.log('Redis initialized in mock in-process mode for development/testing.');
       }
     }
     return this.client!;
   }
 
-  /**
-   * Acquires a distributed lock using the Redis Redlock algorithm (SET NX PX)
-   *
-   * @param resource e.g. "lock:loan:101"
-   * @param ttlMs Time-to-live in milliseconds (e.g. 5000ms)
-   * @returns Lock token if acquired, or null if contested
-   */
-  public static async acquireLock(resource: string, ttlMs: number = 5000): Promise<string | null> {
-    const client = this.getClient();
-    const token = Math.random().toString(36).substring(2) + Date.now().toString(36);
-    const result = await client.set(resource, token, 'PX', ttlMs, 'NX');
-    return result === 'OK' ? token : null;
+  public static async checkHealth(): Promise<RedisHealthReport> {
+    if (!this.isLiveRedisConfigured()) {
+      return {
+        mode: 'MOCK_DEV_ONLY',
+        connected: false,
+        notes: 'REDIS_URL not configured; using process-local mock (NOT suitable for multi-instance staging).',
+      };
+    }
+
+    const start = Date.now();
+    try {
+      let client = this.getClient();
+      if (client.status === 'end' || client.status === 'close') {
+        this.client = null;
+        client = this.getClient();
+      }
+      if (client.status === 'wait' || client.status === 'connecting' || client.status === 'reconnecting') {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 1200);
+          client.once('ready', () => {
+            clearTimeout(timer);
+            resolve();
+          });
+          client.once('error', () => {
+            clearTimeout(timer);
+            resolve();
+          });
+        });
+      }
+      const pong = await client.ping();
+      const ok = pong === 'PONG';
+      this.lastKnownConnected = ok;
+      return {
+        mode: ok ? 'REAL_REDIS' : 'DEGRADED_DISCONNECTED',
+        connected: ok,
+        latencyMs: Date.now() - start,
+        notes: ok
+          ? 'Live Redis TCP server connected (shared session revocation, distributed rate limits & locks active).'
+          : 'Redis ping returned unexpected response; falling back safely to PostgreSQL for authoritative checks.',
+      };
+    } catch {
+      this.lastKnownConnected = false;
+      return {
+        mode: 'DEGRADED_DISCONNECTED',
+        connected: false,
+        latencyMs: Date.now() - start,
+        notes: 'Redis disconnected/unreachable; authoritative session revocation and financial locks remain enforced via PostgreSQL.',
+      };
+    }
+  }
+
+  public static getMode(): RedisMode {
+    if (!this.isLiveRedisConfigured()) return 'MOCK_DEV_ONLY';
+    return this.lastKnownConnected ? 'REAL_REDIS' : 'DEGRADED_DISCONNECTED';
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. Shared Session Revocation Across Instances
+  // ---------------------------------------------------------------------------
+  public static async markSessionRevoked(
+    sessionId: string,
+    ttlSeconds = 86400
+  ): Promise<{ storedInRedis: boolean }> {
+    if (!sessionId) return { storedInRedis: false };
+    try {
+      const client = this.getClient();
+      await client.set(`revoked:session:${sessionId}`, '1', 'EX', Math.max(60, ttlSeconds));
+      this.lastKnownConnected = this.isRealRedis;
+      return { storedInRedis: this.isRealRedis };
+    } catch {
+      this.lastKnownConnected = false;
+      return { storedInRedis: false };
+    }
+  }
+
+  public static async checkSessionRevoked(
+    sessionId: string
+  ): Promise<{ revoked: boolean; source: 'redis' | 'mock' | 'degraded_unavailable' }> {
+    if (!sessionId) return { revoked: false, source: 'degraded_unavailable' };
+    try {
+      const client = this.getClient();
+      const val = await client.get(`revoked:session:${sessionId}`);
+      this.lastKnownConnected = this.isRealRedis;
+      return {
+        revoked: val === '1',
+        source: this.isRealRedis ? 'redis' : 'mock',
+      };
+    } catch {
+      this.lastKnownConnected = false;
+      return { revoked: false, source: 'degraded_unavailable' };
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. Distributed Rate Limiting & Brute-Force Lockout
+  // ---------------------------------------------------------------------------
+  public static async checkDistributedRateLimit(
+    identifier: string,
+    maxAttempts: number,
+    windowSeconds: number
+  ): Promise<{
+    allowed: boolean;
+    remaining: number;
+    isLocked: boolean;
+    mode: RedisMode;
+  }> {
+    try {
+      const client = this.getClient();
+      const lockVal = await client.get(`ratelimit:lock:${identifier}`);
+      if (lockVal) {
+        this.lastKnownConnected = this.isRealRedis;
+        return {
+          allowed: false,
+          remaining: 0,
+          isLocked: true,
+          mode: this.isRealRedis ? 'REAL_REDIS' : 'MOCK_DEV_ONLY',
+        };
+      }
+      const countStr = await client.get(`ratelimit:count:${identifier}`);
+      const count = countStr ? Number(countStr) : 0;
+      this.lastKnownConnected = this.isRealRedis;
+      return {
+        allowed: count < maxAttempts,
+        remaining: Math.max(0, maxAttempts - count),
+        isLocked: count >= maxAttempts,
+        mode: this.isRealRedis ? 'REAL_REDIS' : 'MOCK_DEV_ONLY',
+      };
+    } catch {
+      this.lastKnownConnected = false;
+      return {
+        allowed: true,
+        remaining: maxAttempts,
+        isLocked: false,
+        mode: 'DEGRADED_DISCONNECTED',
+      };
+    }
+  }
+
+  public static async recordDistributedFailure(
+    identifier: string,
+    maxAttempts: number,
+    windowSeconds: number,
+    lockoutSeconds: number
+  ): Promise<{ attempts: number; isLocked: boolean; mode: RedisMode }> {
+    try {
+      const client = this.getClient();
+      const key = `ratelimit:count:${identifier}`;
+      const attempts = await client.incr(key);
+      if (attempts === 1) {
+        await client.expire(key, windowSeconds);
+      }
+      const isLocked = attempts >= maxAttempts;
+      if (isLocked) {
+        await client.set(`ratelimit:lock:${identifier}`, '1', 'EX', lockoutSeconds);
+      }
+      this.lastKnownConnected = this.isRealRedis;
+      return {
+        attempts,
+        isLocked,
+        mode: this.isRealRedis ? 'REAL_REDIS' : 'MOCK_DEV_ONLY',
+      };
+    } catch {
+      this.lastKnownConnected = false;
+      return { attempts: 0, isLocked: false, mode: 'DEGRADED_DISCONNECTED' };
+    }
+  }
+
+  public static async resetDistributedRateLimit(identifier: string): Promise<void> {
+    try {
+      const client = this.getClient();
+      await client.del(`ratelimit:count:${identifier}`, `ratelimit:lock:${identifier}`);
+    } catch {
+      this.lastKnownConnected = false;
+    }
   }
 
   /**
-   * Releases a distributed lock safely using a Lua script to ensure token ownership
-   */
-  public static async releaseLock(resource: string, token: string): Promise<boolean> {
-    const client = this.getClient();
-    // Lua script: release ONLY if token matches
-    const luaScript = `
-      if redis.call("get", KEYS[1]) == ARGV[1] then
-        return redis.call("del", KEYS[1])
-      else
-        return 0
-      end
-    `;
-    const res = await client.eval(luaScript, 1, resource, token);
-    return res === 1;
-  }
-
-  /**
-   * Sliding-window token bucket rate limiter
+   * Sliding-window token bucket rate limiter (backward-compatible)
    */
   public static async checkRateLimit(
     identifier: string,
     limit: number,
     windowSeconds: number
-  ): Promise<{ allowed: boolean; remaining: number }> {
-    const client = this.getClient();
-    const key = `ratelimit:${identifier}`;
-    const current = await client.incr(key);
-
-    if (current === 1) {
-      await client.expire(key, windowSeconds);
+  ): Promise<{ allowed: boolean; remaining: number; mode: RedisMode }> {
+    try {
+      const client = this.getClient();
+      const key = `ratelimit:${identifier}`;
+      const current = await client.incr(key);
+      if (current === 1) {
+        await client.expire(key, windowSeconds);
+      }
+      this.lastKnownConnected = this.isRealRedis;
+      return {
+        allowed: current <= limit,
+        remaining: Math.max(0, limit - current),
+        mode: this.isRealRedis ? 'REAL_REDIS' : 'MOCK_DEV_ONLY',
+      };
+    } catch {
+      this.lastKnownConnected = false;
+      return { allowed: true, remaining: limit, mode: 'DEGRADED_DISCONNECTED' };
     }
+  }
 
-    const remaining = Math.max(0, limit - current);
-    return {
-      allowed: current <= limit,
-      remaining,
-    };
+  // ---------------------------------------------------------------------------
+  // 3. Distributed Locks (SET NX PX + Atomic Lua Token Release)
+  // ---------------------------------------------------------------------------
+  public static async acquireLock(resource: string, ttlMs = 5000): Promise<string | null> {
+    try {
+      const client = this.getClient();
+      const token = crypto.randomBytes(16).toString('hex');
+      const result = await client.set(`lock:${resource}`, token, 'PX', ttlMs, 'NX');
+      this.lastKnownConnected = this.isRealRedis;
+      return result === 'OK' ? token : null;
+    } catch {
+      this.lastKnownConnected = false;
+      return null;
+    }
+  }
+
+  public static async releaseLock(resource: string, token: string): Promise<boolean> {
+    try {
+      const client = this.getClient();
+      const luaScript = `
+        if redis.call("get", KEYS[1]) == ARGV[1] then
+          return redis.call("del", KEYS[1])
+        else
+          return 0
+        end
+      `;
+      const res = await client.eval(luaScript, 1, `lock:${resource}`, token);
+      return Number(res) === 1;
+    } catch {
+      this.lastKnownConnected = false;
+      return false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Multi-Instance Idempotency Coordination & Cache Invalidation
+  // ---------------------------------------------------------------------------
+  public static async claimIdempotencySlot(
+    idempotencyKey: string,
+    ttlSeconds = 300
+  ): Promise<{ claimed: boolean; mode: RedisMode }> {
+    try {
+      const client = this.getClient();
+      const res = await client.set(`idem:${idempotencyKey}`, '1', 'EX', ttlSeconds, 'NX');
+      this.lastKnownConnected = this.isRealRedis;
+      return {
+        claimed: res === 'OK',
+        mode: this.isRealRedis ? 'REAL_REDIS' : 'MOCK_DEV_ONLY',
+      };
+    } catch {
+      // Safe fail-through: PostgreSQL unique index on idempotency_keys remains authoritative
+      this.lastKnownConnected = false;
+      return { claimed: true, mode: 'DEGRADED_DISCONNECTED' };
+    }
+  }
+
+  public static async setCache(key: string, value: any, ttlSeconds = 60): Promise<boolean> {
+    try {
+      const client = this.getClient();
+      await client.set(`cache:${key}`, JSON.stringify(value), 'EX', ttlSeconds);
+      return true;
+    } catch {
+      this.lastKnownConnected = false;
+      return false;
+    }
+  }
+
+  public static async getCache<T = any>(key: string): Promise<T | null> {
+    try {
+      const client = this.getClient();
+      const raw = await client.get(`cache:${key}`);
+      return raw ? (JSON.parse(raw) as T) : null;
+    } catch {
+      this.lastKnownConnected = false;
+      return null;
+    }
+  }
+
+  public static async invalidateCache(key: string): Promise<boolean> {
+    try {
+      const client = this.getClient();
+      await client.del(`cache:${key}`);
+      return true;
+    } catch {
+      this.lastKnownConnected = false;
+      return false;
+    }
   }
 
   public static async disconnect(): Promise<void> {
     if (this.client) {
-      await this.client.quit();
+      try {
+        await this.client.quit();
+      } catch {
+        try {
+          this.client.disconnect();
+        } catch {}
+      }
       this.client = null;
+      this.isRealRedis = false;
+      this.lastKnownConnected = false;
     }
   }
 }

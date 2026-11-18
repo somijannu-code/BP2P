@@ -8,6 +8,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SessionManager, SessionPayload } from './session';
 import { CsrfProtection } from './csrf';
+import { RedisService } from '../infra/redis';
+import { PostgresConnectionManager } from '@/db/client';
 
 export type UserRole =
   | 'ANONYMOUS'
@@ -90,6 +92,68 @@ export class RBACGuard {
       isCollections: false,
       isCompliance: false,
     };
+  }
+
+  /**
+   * Multi-instance safe authentication extraction:
+   * Verifies cryptographic JWT signature, shared Redis revocation registry,
+   * AND falls back to PostgreSQL `auth_sessions.revoked_at` if Redis is unavailable
+   * or the session was created via StagingAuthService (`authUserId` present).
+   */
+  public static async extractAuthVerified(req: NextRequest): Promise<AuthContext> {
+    const base = this.extractAuth(req);
+    if (!base.isAuthenticated || !base.sessionId) {
+      return base;
+    }
+
+    const anonymousFallback: AuthContext = {
+      role: 'ANONYMOUS',
+      userId: '',
+      isAuthenticated: false,
+      isOperations: false,
+      isMaker: false,
+      isChecker: false,
+      isBorrower: false,
+      isLender: false,
+      isCollections: false,
+      isCompliance: false,
+    };
+
+    // 1. Check shared Redis revocation across instances
+    const redisCheck = await RedisService.checkSessionRevoked(base.sessionId);
+    if (redisCheck.revoked) {
+      SessionManager.revokeSessionSync(base.sessionId);
+      return anonymousFallback;
+    }
+
+    // 2. Always verify against authoritative PostgreSQL auth_sessions when Redis is degraded
+    //    OR when session belongs to a persisted auth_user (multi-instance consistency).
+    if (base.authUserId || redisCheck.source === 'degraded_unavailable') {
+      try {
+        const db = await PostgresConnectionManager.getClient();
+        const res = await db.query<{ revoked_at: any; expires_at: any }>(
+          'SELECT revoked_at, expires_at FROM auth_sessions WHERE session_id = $1 LIMIT 1;',
+          [base.sessionId]
+        );
+        if (res.rows.length > 0) {
+          const row = res.rows[0];
+          if (row.revoked_at || new Date(row.expires_at).getTime() <= Date.now()) {
+            SessionManager.revokeSessionSync(base.sessionId);
+            return anonymousFallback;
+          }
+        } else if (base.authUserId) {
+          // Persisted user token whose session row does not exist in DB -> fail closed
+          return anonymousFallback;
+        }
+      } catch {
+        // If DB itself is unavailable, fail closed for persisted staging sessions
+        if (base.authUserId) {
+          return anonymousFallback;
+        }
+      }
+    }
+
+    return base;
   }
 
   /**

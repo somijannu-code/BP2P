@@ -80,7 +80,7 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
           migrationsDir
         );
         const appliedFirst = await runner.migrate();
-        assert.strictEqual(appliedFirst.length, 15, `Expected 15 migrations, got ${appliedFirst.length}`);
+        assert.strictEqual(appliedFirst.length, 16, `Expected 16 migrations, got ${appliedFirst.length}`);
 
         const appliedSecond = await runner.migrate();
         assert.strictEqual(appliedSecond.length, 0, 'Idempotent re-run must apply 0 migrations');
@@ -88,10 +88,11 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
         const recs = await migClient.query<{ version: string; checksum: string }>(
           'SELECT version, checksum FROM schema_migrations ORDER BY version ASC;'
         );
-        assert.strictEqual(recs.rows.length, 15);
+        assert.strictEqual(recs.rows.length, 16);
         assert.strictEqual(recs.rows[0].version, '001');
         assert.strictEqual(recs.rows[13].version, '014');
         assert.strictEqual(recs.rows[14].version, '015');
+        assert.strictEqual(recs.rows[15].version, '016');
       } finally {
         await migClient.end();
       }
@@ -156,6 +157,7 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
         assert.deepStrictEqual(newlyApplied, [
           '014_consent_defaults_and_audit_remediation.sql',
           '015_staging_auth_and_sessions.sql',
+          '016_notification_delivery_and_reconciliation.sql',
         ]);
 
         const preserved = await migClient.query<{ email: string }>(
@@ -185,7 +187,7 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
             fs.copyFileSync(path.join(migrationsDir, f), path.join(badMigDir, f));
           }
           fs.writeFileSync(
-            path.join(badMigDir, '016_invalid_migration.sql'),
+            path.join(badMigDir, '017_invalid_migration.sql'),
             'CREATE TABLE should_rollback_tbl (id INT); SELECT * FROM nonexistent_table_xyz;'
           );
           let badMigFailed = false;

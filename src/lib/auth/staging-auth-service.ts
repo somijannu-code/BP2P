@@ -11,6 +11,7 @@ import { SessionManager, SessionPayload } from './session';
 import { TotpMfa } from './totp';
 import { AuthContext, UserRole } from './rbac';
 import { SecurityRateLimiter } from '../security/rate-limiter';
+import { RedisService } from '../infra/redis';
 import { StructuredLogger } from '../infra/structured-logger';
 
 const SELF_REGISTER_ROLES: ReadonlySet<UserRole> = new Set(['BORROWER', 'LENDER']);
@@ -311,15 +312,24 @@ export class StagingAuthService {
     const normalizedEmail = (params.email || '').trim().toLowerCase();
     const rateKey = `login:${params.ipAddress || 'unknown'}:${normalizedEmail}`;
 
-    const rateCheck = SecurityRateLimiter.checkLimit(rateKey, {
+    // Check BOTH distributed Redis rate limit (shared across instances) AND local fallback
+    const redisRateCheck = await RedisService.checkDistributedRateLimit(
+      rateKey,
+      MAX_FAILED_ATTEMPTS,
+      LOCKOUT_MINUTES * 60
+    );
+    const localRateCheck = SecurityRateLimiter.checkLimit(rateKey, {
       maxAttempts: MAX_FAILED_ATTEMPTS,
       windowMs: LOCKOUT_MINUTES * 60 * 1000,
       lockoutMs: LOCKOUT_MINUTES * 60 * 1000,
     });
-    if (!rateCheck.allowed) {
+    if (!redisRateCheck.allowed || !localRateCheck.allowed) {
       await this.logAudit('LOGIN_RATE_LIMITED', 'DENIED', {
         ipAddress: params.ipAddress,
-        details: { retryAfterMs: rateCheck.resetMs },
+        details: {
+          rateLimitMode: redisRateCheck.mode,
+          retryAfterMs: localRateCheck.resetMs,
+        },
       });
       return {
         success: false,
@@ -337,6 +347,12 @@ export class StagingAuthService {
     );
 
     if (userRes.rows.length === 0) {
+      await RedisService.recordDistributedFailure(
+        rateKey,
+        MAX_FAILED_ATTEMPTS,
+        LOCKOUT_MINUTES * 60,
+        LOCKOUT_MINUTES * 60
+      );
       SecurityRateLimiter.recordFailure(rateKey);
       await this.logAudit('LOGIN_FAILED', 'FAILED', {
         ipAddress: params.ipAddress,
@@ -391,6 +407,12 @@ export class StagingAuthService {
          WHERE id = $3;`,
         [nextAttempts, shouldLock, authUserId]
       );
+      await RedisService.recordDistributedFailure(
+        rateKey,
+        MAX_FAILED_ATTEMPTS,
+        LOCKOUT_MINUTES * 60,
+        LOCKOUT_MINUTES * 60
+      );
       SecurityRateLimiter.recordFailure(rateKey);
       await this.logAudit('LOGIN_FAILED', 'FAILED', {
         authUserId,
@@ -417,6 +439,12 @@ export class StagingAuthService {
         };
       }
       if (!row.mfa_totp_secret || !TotpMfa.verifyCode(row.mfa_totp_secret, params.totpCode)) {
+        await RedisService.recordDistributedFailure(
+          rateKey,
+          MAX_FAILED_ATTEMPTS,
+          LOCKOUT_MINUTES * 60,
+          LOCKOUT_MINUTES * 60
+        );
         SecurityRateLimiter.recordFailure(rateKey);
         await this.logAudit('LOGIN_MFA_FAILED', 'FAILED', {
           authUserId,
@@ -434,6 +462,7 @@ export class StagingAuthService {
     }
 
     // Reset failed counters on successful verification
+    await RedisService.resetDistributedRateLimit(rateKey);
     SecurityRateLimiter.reset(rateKey);
     await this.db.query(
       `UPDATE auth_users
@@ -508,6 +537,13 @@ export class StagingAuthService {
     const sigCheck = SessionManager.verifySessionToken(token);
     if (!sigCheck.valid || !sigCheck.payload) {
       return sigCheck;
+    }
+
+    // Fast shared Redis revocation check across all application instances
+    const redisRevoked = await RedisService.checkSessionRevoked(sigCheck.payload.sessionId);
+    if (redisRevoked.revoked) {
+      SessionManager.revokeSessionSync(sigCheck.payload.sessionId);
+      return { valid: false, error: 'Session has been revoked (Redis shared revocation)' };
     }
 
     const res = await this.db.query<any>(
@@ -604,6 +640,7 @@ export class StagingAuthService {
     ipAddress?: string
   ): Promise<void> {
     SessionManager.revokeSessionSync(sessionId);
+    await RedisService.markSessionRevoked(sessionId, DEFAULT_SESSION_TTL_SECONDS);
 
     const res = await this.db.query<any>(
       `UPDATE auth_sessions
@@ -642,6 +679,7 @@ export class StagingAuthService {
 
     for (const row of res.rows) {
       SessionManager.revokeSessionSync(row.session_id);
+      await RedisService.markSessionRevoked(row.session_id, DEFAULT_SESSION_TTL_SECONDS);
     }
 
     await this.logAudit('ALL_SESSIONS_REVOKED', 'SUCCESS', {

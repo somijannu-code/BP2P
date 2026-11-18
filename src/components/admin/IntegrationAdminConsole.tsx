@@ -20,10 +20,16 @@ export default function IntegrationAdminConsole() {
     setTimeout(() => setNotification(null), 4000);
   };
 
+  const getCsrfHeader = (): Record<string, string> => {
+    if (typeof document === 'undefined') return {};
+    const match = document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
+    return match ? { 'x-csrf-token': match[1] } : {};
+  };
+
   const fetchIntegrations = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/v1/admin/integrations');
+      const res = await fetch('/api/v1/admin/integrations', { credentials: 'same-origin' });
       const json = await res.json();
       if (json.success) {
         setData(json);
@@ -46,13 +52,14 @@ export default function IntegrationAdminConsole() {
     try {
       const res = await fetch('/api/v1/admin/integrations', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
         body: JSON.stringify({ action: 'RUN_RECONCILIATION' }),
       });
       const json = await res.json();
       if (json.success) {
         setReconResult(json.summary);
-        showNotification('Daily 3-Way Escrow Reconciliation completed!');
+        showNotification('Sandbox Escrow Reconciliation simulation completed (not live bank settlement).');
         await fetchIntegrations();
       } else {
         showNotification(json.error || 'Reconciliation failed', 'error');
@@ -69,13 +76,20 @@ export default function IntegrationAdminConsole() {
     try {
       const res = await fetch('/api/v1/admin/integrations', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
         body: JSON.stringify({ action: 'COMPARE_TRIAL_BALANCE' }),
       });
       const json = await res.json();
       if (json.success) {
         setTrialReport(json.report);
-        showNotification('Apache Fineract GL Trial Balance verified 100% balanced!');
+        const modeLabel = json.report?.mode === 'LIVE_FINERACT' ? 'Live Fineract' : 'Sandbox Simulator';
+        showNotification(
+          json.report?.allAccountsMatch
+            ? `${modeLabel} GL trial balance check completed (internal ledger balanced).`
+            : `${modeLabel} GL variance detected: ${json.report?.exceptionsRaised || 1} exception(s) recorded.`,
+          json.report?.allAccountsMatch ? 'success' : 'error'
+        );
       } else {
         showNotification(json.error || 'Trial balance check failed', 'error');
       }

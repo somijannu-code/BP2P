@@ -16,9 +16,11 @@
 .env.staging
 .env.production
 
-# Staging standalone PostgreSQL data & backup artifacts
+# Staging standalone PostgreSQL data, TLS certs & backup artifacts
 /.staging-pg16-data*/
 /.staging-backups/
+/.staging-certs/
+/infrastructure/certs/
 
 # Logs
 npm-debug.log*

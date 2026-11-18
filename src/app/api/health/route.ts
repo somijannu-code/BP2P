@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
       probe: 'liveness',
       status: 'UP',
       service: 'lendenclub-p2p-platform',
+      instanceId: process.env.INSTANCE_ID || `pid-${process.pid}`,
       version: '1.0.0',
       correlationId,
       timestamp: new Date().toISOString(),
