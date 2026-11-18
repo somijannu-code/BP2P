@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { MarketplaceService } from '@/lib/marketplace/service';
+import { RBACGuard } from '@/lib/auth/rbac';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,10 +9,14 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
+    const auth = RBACGuard.extractAuth(req);
+    RBACGuard.requireRole(auth, ['ADMIN', 'OPERATIONS', 'OPERATIONS_CHECKER']);
+    RBACGuard.requireCsrfForCookieMutation(req, auth);
+
     const id = BigInt(params.id);
     const body = await req.json();
     const action = body.action || 'PUBLISH'; // 'PUBLISH' | 'PAUSE' | 'RESUME'
-    const adminId = req.headers.get('x-admin-id') || body.adminId || 'ops_manager_01';
+    const adminId = String(auth.userId);
 
     if (action === 'PUBLISH') {
       const listing = await MarketplaceService.publishListing(
@@ -46,6 +51,9 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Invalid action. Must be PUBLISH, PAUSE, or RESUME' }, { status: 400 });
     }
   } catch (err: any) {
+    if (err.message?.includes('Authentication Required') || err.message?.includes('Unauthorized') || err.message?.includes('CSRF_')) {
+      return RBACGuard.handleAuthError(err);
+    }
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }

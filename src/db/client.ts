@@ -1,58 +1,117 @@
 // =============================================================================
 // PostgreSQL Database Client & Connection Manager
-// Supports: Live PostgreSQL (pg.Pool) with automatic fallback to PGlite (WASM)
-// Guarantees BigInt parsing for Paise precision & timezone safety (Asia/Kolkata)
+// Supports: Standalone PostgreSQL 16 (pg.Pool) with fail-closed staging mode,
+//           plus explicit PGlite (WASM) fallback ONLY for local dev/unit tests.
+// Guarantees BigInt parsing for Paise precision & dedicated transaction clients.
 // =============================================================================
 
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { PGlite } from '@electric-sql/pglite';
 import fs from 'fs';
 import path from 'path';
 
+export type DatabaseEngineType = 'standalone_postgresql' | 'pglite_wasm';
+
 export interface DatabaseClient {
   query<T = any>(sql: string, params?: any[]): Promise<{ rows: T[] }>;
   exec?(sql: string): Promise<any>;
+  withTransaction?<T>(fn: (tx: DatabaseClient) => Promise<T>): Promise<T>;
+  engineType?: DatabaseEngineType;
   close(): Promise<void>;
 }
 
 export class PostgresConnectionManager {
   private static instance: DatabaseClient | null = null;
+  private static poolInstance: Pool | null = null;
   private static pgliteInstance: PGlite | null = null;
+  private static activeEngine: DatabaseEngineType | null = null;
+
+  public static isStandaloneRequired(env: NodeJS.ProcessEnv = process.env): boolean {
+    const explicit = (env.DATABASE_REQUIRE_STANDALONE || '').trim().toLowerCase();
+    if (explicit === 'true') return true;
+    const appEnv = (env.APP_ENV || '').trim().toLowerCase();
+    return appEnv === 'staging' || appEnv === 'production';
+  }
+
+  public static getActiveEngineType(): DatabaseEngineType | null {
+    return this.activeEngine;
+  }
 
   public static async getClient(forceEmbedded: boolean = false): Promise<DatabaseClient> {
     if (this.instance) {
       return this.instance;
     }
 
-    const databaseUrl = process.env.DATABASE_URL;
+    const databaseUrl = (process.env.DATABASE_URL || '').trim();
+    const requireStandalone = this.isStandaloneRequired();
 
     if (!forceEmbedded && databaseUrl && !databaseUrl.includes('placeholder')) {
       try {
+        const maxPool = Math.max(2, Math.min(100, Number(process.env.DATABASE_POOL_MAX || 20)));
         const pool = new Pool({
           connectionString: databaseUrl,
-          max: 20,
+          max: maxPool,
           idleTimeoutMillis: 30000,
-          connectionTimeoutMillis: 2000,
+          connectionTimeoutMillis: 5000,
         });
 
-        // Test connection
         await pool.query('SELECT 1;');
-        console.log('Connected to live PostgreSQL 16 cluster via pg.Pool.');
+        this.poolInstance = pool;
+        this.activeEngine = 'standalone_postgresql';
+        console.log(`Connected to standalone PostgreSQL 16 server via pg.Pool (max=${maxPool}).`);
 
         this.instance = {
+          engineType: 'standalone_postgresql',
           query: (sql, params) => pool.query(sql, params) as any,
-          close: () => pool.end(),
+          withTransaction: async <T>(fn: (tx: DatabaseClient) => Promise<T>): Promise<T> => {
+            const client: PoolClient = await pool.connect();
+            try {
+              await client.query('BEGIN');
+              const txClient: DatabaseClient = {
+                engineType: 'standalone_postgresql',
+                query: (sql, params) => client.query(sql, params) as any,
+                close: async () => {},
+              };
+              const result = await fn(txClient);
+              await client.query('COMMIT');
+              return result;
+            } catch (err) {
+              try {
+                await client.query('ROLLBACK');
+              } catch {
+                // Ignore rollback error if connection dropped
+              }
+              throw err;
+            } finally {
+              client.release();
+            }
+          },
+          close: async () => {
+            await pool.end();
+            this.poolInstance = null;
+            this.instance = null;
+            this.activeEngine = null;
+          },
         };
         return this.instance!;
       } catch (err) {
+        if (requireStandalone) {
+          throw new Error(
+            `STANDALONE_POSTGRES_REQUIRED: Failed to connect to standalone PostgreSQL 16 (${(err as Error).message}). PGlite fallback is disabled in staging/production.`
+          );
+        }
         console.warn('Live PostgreSQL unavailable. Falling back to embedded PGlite engine:', (err as Error).message);
       }
+    } else if (requireStandalone && !forceEmbedded) {
+      throw new Error(
+        'STANDALONE_POSTGRES_REQUIRED: DATABASE_URL must be configured for staging/production. PGlite fallback is disabled.'
+      );
     }
 
-    // Fallback: In-process WebAssembly PostgreSQL 16 (PGlite)
+    // Fallback: In-process WebAssembly PostgreSQL 16 (PGlite) for dev/unit tests
     if (!this.pgliteInstance) {
       this.pgliteInstance = new PGlite();
-      
+
       try {
         const migrationsDir = path.join(process.cwd(), 'src/db/migrations');
         if (fs.existsSync(migrationsDir)) {
@@ -60,7 +119,6 @@ export class PostgresConnectionManager {
           const runner = new MigrationRunner(this.pgliteInstance, migrationsDir);
           await runner.migrate();
 
-          // Check if seed data is needed
           const countRes = await this.pgliteInstance.query('SELECT count(*) as count FROM marketplace_listings;');
           if (Number((countRes.rows[0] as any).count) === 0) {
             await this.seedInitialMarketplaceData(this.pgliteInstance);
@@ -71,14 +129,28 @@ export class PostgresConnectionManager {
       }
     }
 
+    this.activeEngine = 'pglite_wasm';
     this.instance = {
+      engineType: 'pglite_wasm',
       query: (sql, params) => this.pgliteInstance!.query(sql, params),
       exec: (sql) => this.pgliteInstance!.exec(sql),
+      withTransaction: async <T>(fn: (tx: DatabaseClient) => Promise<T>): Promise<T> => {
+        await this.pgliteInstance!.exec('BEGIN;');
+        try {
+          const result = await fn(this.instance!);
+          await this.pgliteInstance!.exec('COMMIT;');
+          return result;
+        } catch (err) {
+          await this.pgliteInstance!.exec('ROLLBACK;');
+          throw err;
+        }
+      },
       close: async () => {
         if (this.pgliteInstance) {
           await this.pgliteInstance.close();
           this.pgliteInstance = null;
           this.instance = null;
+          this.activeEngine = null;
         }
       },
     };
@@ -125,21 +197,18 @@ export class PostgresConnectionManager {
         (203, 0, 10000000, false)
         ON CONFLICT (participant_id) DO NOTHING;
 
-        -- Applications
         INSERT INTO loan_applications (id, borrower_id, product_id, requested_amount_paise, requested_tenure_months, loan_purpose, status) VALUES
         (101, 101, 'PERSONAL_P2P', 5000000, 12, 'Healthcare & Medical Emergency', 'LISTED'),
         (102, 102, 'PERSONAL_P2P', 3500000, 9, 'Education & Skill Development', 'LISTED'),
         (103, 103, 'PERSONAL_P2P', 4500000, 18, 'Micro-enterprise Working Capital', 'LISTED')
         ON CONFLICT (id) DO NOTHING;
 
-        -- Loans
         INSERT INTO loans (id, application_id, borrower_id, principal_amount_paise, funded_amount_paise, tenure_months, interest_rate_bps, apr_bps, monthly_emi_paise, status) VALUES
         (101, 101, 101, 5000000, 2500000, 12, 1350, 1540, 447814, 'LISTED'),
         (102, 102, 102, 3500000, 1500000, 9, 1400, 1610, 411802, 'LISTED'),
         (103, 103, 103, 4500000, 0, 18, 1450, 1680, 279768, 'LISTED')
         ON CONFLICT (id) DO NOTHING;
 
-        -- Marketplace Listings
         INSERT INTO marketplace_listings (
           id, listing_uuid, loan_id, application_id, anonymized_borrower_code, risk_grade, credit_score,
           target_principal_paise, funded_principal_paise, remaining_principal_paise,
@@ -179,7 +248,9 @@ export class PostgresConnectionManager {
     if (this.instance) {
       await this.instance.close();
       this.instance = null;
+      this.poolInstance = null;
       this.pgliteInstance = null;
+      this.activeEngine = null;
     }
   }
 }

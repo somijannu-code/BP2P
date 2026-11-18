@@ -6,7 +6,8 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import { SessionManager } from './session';
+import { SessionManager, SessionPayload } from './session';
+import { CsrfProtection } from './csrf';
 
 export type UserRole =
   | 'ANONYMOUS'
@@ -24,6 +25,10 @@ export type UserRole =
 export interface AuthContext {
   role: UserRole;
   userId: string;
+  authUserId?: number;
+  sessionId?: string;
+  authTransport?: 'bearer' | 'cookie';
+  sessionPayload?: SessionPayload;
   isOperations: boolean;
   isMaker?: boolean;
   isChecker?: boolean;
@@ -41,15 +46,19 @@ export class RBACGuard {
    * Client-supplied headers (x-user-role, x-user-id) are never accepted as proof of identity.
    */
   public static extractAuth(req: NextRequest): AuthContext {
-    // 1. Verify cryptographic session token
+    // 1. Verify cryptographic session token (signature, expiry, revocation cache)
     const sessionResult = SessionManager.parseSessionFromRequest(req);
 
     if (sessionResult.valid && sessionResult.payload) {
-      const { role, userId } = sessionResult.payload;
+      const { role, userId, sessionId, authUserId } = sessionResult.payload;
 
       return {
         role,
         userId,
+        authUserId,
+        sessionId,
+        authTransport: sessionResult.authTransport,
+        sessionPayload: sessionResult.payload,
         isAuthenticated: true,
         isOperations:
           role === 'OPERATIONS' ||
@@ -81,6 +90,20 @@ export class RBACGuard {
       isCollections: false,
       isCompliance: false,
     };
+  }
+
+  /**
+   * Enforces CSRF double-submit & origin verification on cookie-authenticated state-changing requests.
+   */
+  public static requireCsrfForCookieMutation(req: NextRequest, auth: AuthContext): void {
+    if (auth.authTransport !== 'cookie') return;
+    const check = CsrfProtection.verifyRequest(req, {
+      authTransport: auth.authTransport,
+      sessionPayload: auth.sessionPayload,
+    });
+    if (!check.valid) {
+      throw new Error(check.error || 'CSRF_VALIDATION_FAILED: Invalid CSRF token.');
+    }
   }
 
   /**
@@ -188,6 +211,7 @@ export class RBACGuard {
     const isTenantError = msg.includes('Tenant Isolation Violation');
     const isMakerCheckerError = msg.includes('Maker-Checker Invariant Violation');
     const isBolaError = msg.includes('BOLA_IDOR_VIOLATION');
+    const isCsrfError = msg.includes('CSRF_');
     const isUnauth = msg.includes('Authentication Required');
     
     let status = 403;
@@ -196,6 +220,9 @@ export class RBACGuard {
     if (isUnauth) {
       status = 401;
       code = 'AUTHENTICATION_REQUIRED';
+    } else if (isCsrfError) {
+      status = 403;
+      code = 'CSRF_VALIDATION_FAILED';
     } else if (isBolaError) {
       status = 403;
       code = 'BOLA_IDOR_VIOLATION';

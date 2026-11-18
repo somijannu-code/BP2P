@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
+import { RBACGuard } from '@/lib/auth/rbac';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = RBACGuard.extractAuth(request);
+    RBACGuard.requireAuthenticated(auth);
+
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
     const dpdBucket = searchParams.get('dpd_bucket');
-    const borrowerId = searchParams.get('borrower_id');
+    const requestedBorrowerId = searchParams.get('borrower_id');
 
     const db = await PostgresConnectionManager.getClient();
     let query = `
@@ -24,6 +30,23 @@ export async function GET(request: NextRequest) {
     `;
     const params: any[] = [];
 
+    // Tenant isolation derived strictly from authenticated server session
+    if (auth.role === 'BORROWER') {
+      params.push(auth.userId);
+      query += ` AND l.borrower_id = $${params.length}`;
+    } else if (auth.role === 'LENDER') {
+      params.push(auth.userId);
+      query += ` AND EXISTS (
+        SELECT 1 FROM loan_allocations la
+        WHERE la.loan_id = l.id AND la.lender_id = $${params.length}
+      )`;
+    } else if (!auth.isOperations && !auth.isCompliance && !auth.isCollections) {
+      return NextResponse.json({ success: false, error: 'Forbidden role for servicing loans' }, { status: 403 });
+    } else if (requestedBorrowerId) {
+      params.push(requestedBorrowerId);
+      query += ` AND l.borrower_id = $${params.length}`;
+    }
+
     if (status) {
       params.push(status);
       query += ` AND lsa.status = $${params.length}`;
@@ -32,15 +55,10 @@ export async function GET(request: NextRequest) {
       params.push(dpdBucket);
       query += ` AND lsa.dpd_bucket = $${params.length}`;
     }
-    if (borrowerId) {
-      params.push(borrowerId);
-      query += ` AND l.borrower_id = $${params.length}`;
-    }
 
     query += ` ORDER BY lsa.current_dpd DESC, lsa.id DESC`;
 
     const res = await db.query(query, params);
-
     const safeRows = JSON.parse(
       JSON.stringify(res.rows, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
     );
@@ -48,11 +66,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       count: safeRows.length,
-      data: safeRows
+      data: safeRows,
     });
   } catch (error: any) {
+    if (error.message?.includes('Authentication Required') || error.message?.includes('Unauthorized')) {
+      return RBACGuard.handleAuthError(error);
+    }
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to fetch servicing loans' },
+      { success: false, error: 'Failed to fetch servicing loans' },
       { status: 500 }
     );
   }

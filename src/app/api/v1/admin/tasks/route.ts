@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
+import { RBACGuard } from '@/lib/auth/rbac';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = RBACGuard.extractAuth(req);
+    RBACGuard.requireRole(auth, ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER']);
+
     const db = await PostgresConnectionManager.getClient();
     const query = `
       SELECT 
@@ -65,6 +69,9 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, tasks });
   } catch (err: any) {
+    if (err.message?.includes('Authentication Required') || err.message?.includes('Unauthorized')) {
+      return RBACGuard.handleAuthError(err);
+    }
     return NextResponse.json({ success: false, error: err.message, tasks: [] }, { status: 500 });
   }
 }

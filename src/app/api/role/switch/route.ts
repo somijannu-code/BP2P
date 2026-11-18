@@ -1,9 +1,32 @@
+// =============================================================================
+// Sandbox Persona Switch Route — STRICTLY DISABLED IN STAGING & PRODUCTION
+// Phase 13 Workstream A: Requires explicit dev-only flag in local development.
+// Never exposes unrestricted role escalation in staging or production builds.
+// =============================================================================
+
 import { NextResponse } from 'next/server';
 import { switchRole } from '@/lib/db';
 import { SessionManager } from '@/lib/auth/session';
 import { UserRole } from '@/lib/auth/rbac';
+import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export async function POST(req: Request) {
+  if (!SessionManager.isDevPersonaSwitchAllowed()) {
+    StructuredLogger.audit('DEV_PERSONA_SWITCH_BLOCKED', 'anonymous', '/api/role/switch', 'DENIED', {
+      nodeEnv: process.env.NODE_ENV,
+      appEnv: SessionManager.getAppEnv(),
+    });
+    return NextResponse.json(
+      {
+        success: false,
+        code: 'PERSONA_SWITCH_DISABLED',
+        error:
+          'Sandbox persona switching is disabled in this environment. Authenticate via /api/v1/auth/login with verified credentials.',
+      },
+      { status: 403 }
+    );
+  }
+
   try {
     const { role } = await req.json();
     const validRoles: UserRole[] = [
@@ -27,20 +50,18 @@ export async function POST(req: Request) {
       userId = '201';
     }
 
-    const token = SessionManager.createSessionToken(userId, role as UserRole);
-    const user = role === 'LENDER' || role === 'BORROWER' || role === 'ADMIN'
-      ? switchRole(role as any)
-      : switchRole('ADMIN');
-
-    const res = NextResponse.json({ success: true, user, token });
-
-    res.cookies.set('ldc_session', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 86400,
+    const { csrfToken, csrfTokenHash } = SessionManager.generateCsrfToken();
+    const token = SessionManager.createSessionToken(userId, role as UserRole, 3600, {
+      csrfTokenHash,
+      authMethod: 'dev_persona',
     });
+    const user =
+      role === 'LENDER' || role === 'BORROWER' || role === 'ADMIN'
+        ? switchRole(role as any)
+        : switchRole('ADMIN');
 
+    const res = NextResponse.json({ success: true, user, csrfToken });
+    SessionManager.setSessionCookies(res, token, csrfToken, 3600);
     return res;
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

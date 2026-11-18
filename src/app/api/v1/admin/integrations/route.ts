@@ -4,11 +4,12 @@
 //         repayment collection status, and transactional outbox synchronization state.
 // =============================================================================
 
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { PostgresConnectionManager } from '@/db/client';
 import { EscrowReconciliationEngine } from '@/lib/escrow/reconciliation';
 import { FineractSyncService } from '@/lib/fineract/sync';
+import { RBACGuard } from '@/lib/auth/rbac';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,8 +27,11 @@ function serializeBigInts(obj: any): any {
   return obj;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const auth = RBACGuard.extractAuth(req);
+    RBACGuard.requireRole(auth, ['ADMIN', 'OPERATIONS', 'COMPLIANCE']);
+
     const client = await PostgresConnectionManager.getClient();
 
     // 1. Central Financial Execution Gate Status
@@ -98,16 +102,23 @@ export async function GET() {
       timestamp: new Date().toISOString(),
     }));
   } catch (err: any) {
+    if (err.message?.includes('Authentication Required') || err.message?.includes('Unauthorized')) {
+      return RBACGuard.handleAuthError(err);
+    }
     console.error('Error in /api/v1/admin/integrations:', err);
     return NextResponse.json(
-      { success: false, error: err.message },
+      { success: false, error: 'Failed to load integration metrics.' },
       { status: 500 }
     );
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const auth = RBACGuard.extractAuth(req);
+    RBACGuard.requireRole(auth, ['ADMIN', 'OPERATIONS']);
+    RBACGuard.requireCsrfForCookieMutation(req, auth);
+
     const body = await req.json();
     const { action } = body;
     const client = await PostgresConnectionManager.getClient();
@@ -133,9 +144,12 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   } catch (err: any) {
+    if (err.message?.includes('Authentication Required') || err.message?.includes('Unauthorized') || err.message?.includes('CSRF_')) {
+      return RBACGuard.handleAuthError(err);
+    }
     console.error('Error handling integration action:', err);
     return NextResponse.json(
-      { success: false, error: err.message },
+      { success: false, error: 'Failed to execute integration action.' },
       { status: 500 }
     );
   }

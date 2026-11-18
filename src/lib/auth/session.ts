@@ -1,24 +1,31 @@
 // =============================================================================
 // Cryptographically Signed Server-Side Session Manager
-// Enforces: Tamper-Proof HMAC-SHA256 Sessions & Server-Derived Principal Isolation
-// Baseline: Phase 12.1.1 Authentication Integrity & RBI Cyber Security Guidelines
+// Phase 13: Secret Rotation, Revocation Registry, CSRF Binding, Fail-Closed
+// Staging Secrets, Secure Cookie Flags, & Dev-Only Persona Switch Guard
 // =============================================================================
 
 import crypto from 'crypto';
+import type { NextResponse } from 'next/server';
 import { UserRole } from './rbac';
 
 export interface SessionPayload {
   userId: string;
+  authUserId?: number;
   role: UserRole;
   sessionId: string;
+  csrfTokenHash?: string;
+  mfaVerified?: boolean;
+  authMethod?: 'staging_credentials' | 'oidc' | 'dev_persona';
   iat: number;
   exp: number;
 }
 
-// Server-side secret key; defaults to a hardened fallback for staging/sandbox
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  'lendenclub_institutional_p2p_hmac_secret_2026_rbi_p2p_secure_signing_key';
+// Ephemeral CSPRNG fallback strictly for local dev/test when SESSION_SECRET is unset.
+// Never hardcoded; fails closed in staging/production if SESSION_SECRET is missing or weak.
+const EPHEMERAL_DEV_SECRET = crypto.randomBytes(32).toString('hex');
+
+// In-process revoked session registry synchronized with PostgreSQL auth_sessions.revoked_at
+const revokedSessions = new Map<string, number>();
 
 function base64UrlEncode(str: string): string {
   return Buffer.from(str)
@@ -36,21 +43,149 @@ function base64UrlDecode(str: string): string {
   return Buffer.from(s, 'base64').toString('utf8');
 }
 
+function signHmac(data: string, secret: string): string {
+  return crypto
+    .createHmac('sha256', secret)
+    .update(data)
+    .digest('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+}
+
 export class SessionManager {
+  /**
+   * Returns active environment profile: 'production' | 'staging' | 'test' | 'development'
+   */
+  public static getAppEnv(env: NodeJS.ProcessEnv = process.env): string {
+    const appEnv = (env.APP_ENV || '').trim().toLowerCase();
+    if (appEnv) return appEnv;
+    return (env.NODE_ENV || 'development').trim().toLowerCase();
+  }
+
+  /**
+   * Strict guard for sandbox persona switching.
+   * Disabled in staging, production, and by default in test/development.
+   * Requires BOTH NODE_ENV === 'development' AND ENABLE_DEV_PERSONA_SWITCH === 'true'
+   * AND APP_ENV not in ('staging', 'production').
+   */
+  public static isDevPersonaSwitchAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+    const nodeEnv = (env.NODE_ENV || '').trim().toLowerCase();
+    const appEnv = (env.APP_ENV || '').trim().toLowerCase();
+    const devFlag = (env.ENABLE_DEV_PERSONA_SWITCH || '').trim().toLowerCase();
+
+    if (appEnv === 'staging' || appEnv === 'production') return false;
+    if (nodeEnv !== 'development') return false;
+    return devFlag === 'true';
+  }
+
+  /**
+   * Resolves the active session signing secret.
+   * In staging or production, fails closed if SESSION_SECRET is missing, < 32 chars, or insecure.
+   */
+  public static getActiveSecret(env: NodeJS.ProcessEnv = process.env): string {
+    const configured = (env.SESSION_SECRET || '').trim();
+    const appEnv = this.getAppEnv(env);
+    const isStrictEnv = appEnv === 'staging' || appEnv === 'production';
+
+    if (configured) {
+      if (
+        isStrictEnv &&
+        (configured.length < 32 ||
+          configured.includes('REPLACE_WITH') ||
+          configured.includes('dev_insecure'))
+      ) {
+        throw new Error(
+          'FATAL_SESSION_SECRET_CONFIG: SESSION_SECRET must be >= 32 cryptographically random characters in staging/production.'
+        );
+      }
+      return configured;
+    }
+
+    if (isStrictEnv) {
+      throw new Error(
+        'FATAL_SESSION_SECRET_MISSING: SESSION_SECRET environment variable must be configured in staging/production.'
+      );
+    }
+
+    return EPHEMERAL_DEV_SECRET;
+  }
+
+  /**
+   * Returns valid secrets for verification (active + optional previous secret during zero-downtime rotation).
+   */
+  public static getVerificationSecrets(env: NodeJS.ProcessEnv = process.env): string[] {
+    const secrets = [this.getActiveSecret(env)];
+    const previous = (env.SESSION_SECRET_PREVIOUS || '').trim();
+    if (previous && previous.length >= 32) {
+      secrets.push(previous);
+    }
+    return secrets;
+  }
+
+  /**
+   * Determines whether cookies must carry the `Secure` attribute.
+   */
+  public static shouldUseSecureCookies(env: NodeJS.ProcessEnv = process.env): boolean {
+    const explicit = (env.SESSION_COOKIE_SECURE || '').trim().toLowerCase();
+    if (explicit === 'true') return true;
+    if (explicit === 'false') return false;
+    const appEnv = this.getAppEnv(env);
+    return appEnv === 'staging' || appEnv === 'production';
+  }
+
+  /**
+   * Generates a random CSRF token and its SHA-256 binding digest.
+   */
+  public static generateCsrfToken(): { csrfToken: string; csrfTokenHash: string } {
+    const csrfToken = crypto.randomBytes(32).toString('hex');
+    const csrfTokenHash = crypto.createHash('sha256').update(csrfToken).digest('hex');
+    return { csrfToken, csrfTokenHash };
+  }
+
+  /**
+   * Marks a sessionId as revoked immediately in memory (synchronized with DB auth_sessions.revoked_at).
+   */
+  public static revokeSessionSync(sessionId: string, expiresAtEpochSec?: number): void {
+    if (!sessionId) return;
+    revokedSessions.set(sessionId, expiresAtEpochSec || Math.floor(Date.now() / 1000) + 86400);
+  }
+
+  public static isSessionRevokedSync(sessionId: string): boolean {
+    if (!sessionId) return false;
+    return revokedSessions.has(sessionId);
+  }
+
+  public static clearRevocationCacheForTests(): void {
+    revokedSessions.clear();
+  }
+
   /**
    * Generates a cryptographically signed HMAC-SHA256 session token.
    */
   public static createSessionToken(
     userId: string | number,
     role: UserRole,
-    expiresInSeconds = 86400
+    expiresInSeconds = 86400,
+    options?: {
+      sessionId?: string;
+      authUserId?: number;
+      csrfTokenHash?: string;
+      mfaVerified?: boolean;
+      authMethod?: 'staging_credentials' | 'oidc' | 'dev_persona';
+    }
   ): string {
+    const secret = this.getActiveSecret();
     const header = { alg: 'HS256', typ: 'JWT' };
     const now = Math.floor(Date.now() / 1000);
     const payload: SessionPayload = {
       userId: String(userId),
+      authUserId: options?.authUserId,
       role,
-      sessionId: crypto.randomBytes(16).toString('hex'),
+      sessionId: options?.sessionId || crypto.randomBytes(16).toString('hex'),
+      csrfTokenHash: options?.csrfTokenHash,
+      mfaVerified: options?.mfaVerified ?? false,
+      authMethod: options?.authMethod ?? 'staging_credentials',
       iat: now,
       exp: now + expiresInSeconds,
     };
@@ -58,23 +193,20 @@ export class SessionManager {
     const encodedHeader = base64UrlEncode(JSON.stringify(header));
     const encodedPayload = base64UrlEncode(JSON.stringify(payload));
     const dataToSign = `${encodedHeader}.${encodedPayload}`;
-
-    const signature = crypto
-      .createHmac('sha256', SESSION_SECRET)
-      .update(dataToSign)
-      .digest('base64')
-      .replace(/=/g, '')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_');
+    const signature = signHmac(dataToSign, secret);
 
     return `${dataToSign}.${signature}`;
   }
 
   /**
    * Cryptographically verifies an HMAC-SHA256 session token.
-   * Performs constant-time signature comparison and validates expiration.
+   * Performs constant-time signature comparison across active & previous secrets,
+   * validates expiration, and checks the session revocation registry.
    */
-  public static verifySessionToken(token: string): {
+  public static verifySessionToken(
+    token: string,
+    env: NodeJS.ProcessEnv = process.env
+  ): {
     valid: boolean;
     payload?: SessionPayload;
     error?: string;
@@ -91,18 +223,26 @@ export class SessionManager {
     const [encodedHeader, encodedPayload, signature] = parts;
     const dataToSign = `${encodedHeader}.${encodedPayload}`;
 
-    const expectedSignature = crypto
-      .createHmac('sha256', SESSION_SECRET)
-      .update(dataToSign)
-      .digest('base64')
-      .replace(/=/g, '')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_');
+    let secrets: string[];
+    try {
+      secrets = this.getVerificationSecrets(env);
+    } catch (err: any) {
+      return { valid: false, error: err.message };
+    }
 
     const sigBuf = Buffer.from(signature);
-    const expectedBuf = Buffer.from(expectedSignature);
+    let signatureValid = false;
 
-    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    for (const secret of secrets) {
+      const expectedSignature = signHmac(dataToSign, secret);
+      const expectedBuf = Buffer.from(expectedSignature);
+      if (sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+        signatureValid = true;
+        break;
+      }
+    }
+
+    if (!signatureValid) {
       return { valid: false, error: 'Invalid cryptographic signature' };
     }
 
@@ -111,6 +251,9 @@ export class SessionManager {
       const now = Math.floor(Date.now() / 1000);
       if (payload.exp && payload.exp < now) {
         return { valid: false, error: 'Session token expired' };
+      }
+      if (payload.sessionId && this.isSessionRevokedSync(payload.sessionId)) {
+        return { valid: false, error: 'Session has been revoked' };
       }
       return { valid: true, payload };
     } catch {
@@ -127,6 +270,8 @@ export class SessionManager {
   public static parseSessionFromRequest(req: any): {
     valid: boolean;
     payload?: SessionPayload;
+    authTransport?: 'bearer' | 'cookie';
+    rawToken?: string;
     error?: string;
   } {
     if (!req) {
@@ -134,6 +279,7 @@ export class SessionManager {
     }
 
     let token: string | undefined;
+    let authTransport: 'bearer' | 'cookie' | undefined;
 
     // 1. Check Authorization: Bearer <token>
     let authHeader: string | null = null;
@@ -145,6 +291,7 @@ export class SessionManager {
 
     if (authHeader && authHeader.startsWith('Bearer ')) {
       token = authHeader.substring(7).trim();
+      authTransport = 'bearer';
     }
 
     // 2. Check Cookie: ldc_session=<token>
@@ -152,6 +299,7 @@ export class SessionManager {
       if (req.cookies && typeof req.cookies.get === 'function') {
         const cookie = req.cookies.get('ldc_session');
         token = cookie?.value;
+        if (token) authTransport = 'cookie';
       } else {
         let cookieHeader: string | null = null;
         if (typeof req.headers?.get === 'function') {
@@ -161,9 +309,10 @@ export class SessionManager {
         }
 
         if (cookieHeader) {
-          const match = cookieHeader.match(/ldc_session=([^;]+)/);
+          const match = cookieHeader.match(/(?:^|;\s*)ldc_session=([^;]+)/);
           if (match) {
             token = match[1].trim();
+            authTransport = 'cookie';
           }
         }
       }
@@ -173,6 +322,62 @@ export class SessionManager {
       return { valid: false, error: 'No session token found in cookie or authorization header' };
     }
 
-    return this.verifySessionToken(token);
+    const verified = this.verifySessionToken(token);
+    return {
+      ...verified,
+      authTransport,
+      rawToken: token,
+    };
+  }
+
+  /**
+   * Attaches hardened HttpOnly session cookie and bound double-submit CSRF cookie.
+   */
+  public static setSessionCookies(
+    res: NextResponse,
+    token: string,
+    csrfToken?: string,
+    maxAgeSeconds = 3600
+  ): void {
+    const secure = this.shouldUseSecureCookies();
+
+    res.cookies.set('ldc_session', token, {
+      httpOnly: true,
+      secure,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: maxAgeSeconds,
+    });
+
+    if (csrfToken) {
+      res.cookies.set('ldc_csrf', csrfToken, {
+        httpOnly: false, // Readable by same-origin client to echo in x-csrf-token header
+        secure,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: maxAgeSeconds,
+      });
+    }
+  }
+
+  /**
+   * Clears session and CSRF cookies on logout/revocation.
+   */
+  public static clearSessionCookies(res: NextResponse): void {
+    const secure = this.shouldUseSecureCookies();
+    res.cookies.set('ldc_session', '', {
+      httpOnly: true,
+      secure,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+    });
+    res.cookies.set('ldc_csrf', '', {
+      httpOnly: false,
+      secure,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+    });
   }
 }

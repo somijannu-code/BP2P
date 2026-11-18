@@ -240,9 +240,10 @@ export async function runPhase11_1_2Tests(): Promise<{ passed: number; failed: n
     const migrationsDir = path.join(__dirname, '../src/db/migrations');
     const runner = new MigrationRunner(isolatedDb, migrationsDir);
 
-    // Apply all migrations up to 014
+    // Apply all forward migrations including 014
     const applied = await runner.migrate();
-    assert.strictEqual(applied.length, 14);
+    assert.ok(applied.length >= 14, `Expected at least 14 migrations applied, got ${applied.length}`);
+    assert.ok(applied.includes('014_consent_defaults_and_audit_remediation.sql'));
 
     // Verify 014 effects: para34 and para46 defaults are FALSE
     const defaultsRes = await isolatedDb.query(`
