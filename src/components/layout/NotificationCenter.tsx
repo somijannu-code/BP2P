@@ -28,18 +28,10 @@ export function NotificationCenter({ onNavigateTab, effectiveRole }: Notificatio
   const [loading, setLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const getAuthHeaders = () => {
-    const userId = effectiveRole === 'BORROWER' ? '101' : effectiveRole === 'LENDER' ? '2' : effectiveRole === 'ADMIN' ? '501' : '1';
-    return {
-      'x-user-role': effectiveRole,
-      'x-user-id': userId,
-    };
-  };
-
   const fetchNotifications = async () => {
     try {
       const res = await fetch('/api/v1/notifications', {
-        headers: getAuthHeaders(),
+        credentials: 'same-origin',
       });
       const data = await res.json();
       if (data.success) {
@@ -74,9 +66,9 @@ export function NotificationCenter({ onNavigateTab, effectiveRole }: Notificatio
     try {
       await fetch('/api/v1/notifications', {
         method: 'PATCH',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          ...getAuthHeaders(),
         },
         body: JSON.stringify({ id }),
       });
@@ -99,9 +91,9 @@ export function NotificationCenter({ onNavigateTab, effectiveRole }: Notificatio
     try {
       await fetch('/api/v1/notifications', {
         method: 'PATCH',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          ...getAuthHeaders(),
         },
         body: JSON.stringify({ all: true }),
       });

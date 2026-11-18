@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { BorrowerApplicationService } from '@/lib/borrower/application';
 import { UnderwritingEngine } from '@/lib/underwriting/engine';
+import { RBACGuard } from '@/lib/auth/rbac';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,14 +10,24 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
+    const auth = RBACGuard.extractAuth(req);
+    RBACGuard.requireAuthenticated(auth);
+
     const applicationId = BigInt(params.id);
+    const existing = await BorrowerApplicationService.getApplicationById(applicationId);
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'Application not found' }, { status: 404 });
+    }
+
+    RBACGuard.requireBorrowerOwnership(auth, existing.borrowerId.toString());
+
     let body: any = {};
     try {
       body = await req.json();
     } catch {
       body = {};
     }
-    const borrowerId = BigInt(req.headers.get('x-participant-id') || body.borrowerId || '101');
+    const borrowerId = auth.isOperations ? existing.borrowerId : BigInt(auth.userId);
     const consentAccepted = Boolean(body.consentAccepted ?? true);
 
     // 1. Submit application
@@ -47,6 +58,13 @@ export async function POST(
       },
     });
   } catch (err: any) {
+    if (
+      err.message?.includes('Authentication Required') ||
+      err.message?.includes('Tenant Isolation Violation') ||
+      err.message?.includes('Unauthorized')
+    ) {
+      return RBACGuard.handleAuthError(err);
+    }
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }

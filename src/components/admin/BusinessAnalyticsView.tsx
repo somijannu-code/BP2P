@@ -69,10 +69,7 @@ export function BusinessAnalyticsView() {
     setError(null);
     try {
       const res = await fetch('/api/v1/admin/analytics', {
-        headers: {
-          'x-user-role': 'ADMIN',
-          'x-user-id': '501',
-        },
+        credentials: 'same-origin',
       });
       const json = await res.json();
       if (json.success && json.analytics) {
@@ -231,7 +228,7 @@ export function BusinessAnalyticsView() {
             <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Grievance Redressal (§13)
+                  Grievance Redressal (§51–53)
                 </span>
                 <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950/50 flex items-center justify-center text-purple-600 dark:text-purple-400">
                   <Scale className="w-4 h-4" />
@@ -482,7 +479,7 @@ export function BusinessAnalyticsView() {
             <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
               <h3 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2 text-sm border-b border-slate-100 dark:border-slate-800 pb-3">
                 <Scale className="w-4 h-4 text-purple-600" />
-                Customer Grievance Resolution Status (§13)
+                Customer Grievance Resolution Status (§51–53)
               </h3>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -514,8 +511,8 @@ export function BusinessAnalyticsView() {
 
               <div className="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-900/40 text-xs text-indigo-900 dark:text-indigo-300">
                 <strong>Statutory Compliance:</strong> Grievance Redressal Officer (GRO) SLA enforces final disposal
-                within the statutory maximum of 30 calendar days pursuant to Paragraph 51 of RBI NBFC-P2P Master Directions, 2025 (RBI/DOR/2025-26/370).
-                Unresolved disputes beyond 30 days qualify for escalation under the Reserve Bank – Integrated Ombudsman Scheme pursuant to Paragraph 53.
+                within the statutory maximum of one month (30 calendar days) pursuant to Paragraph 51 of RBI NBFC-P2P Master Directions, 2025 (RBI/DOR/2025-26/370).
+                Unresolved disputes beyond one month may be escalated to the RBI Regional Office (Paragraph 52) or, where eligible under scheme jurisdiction criteria, to the Reserve Bank – Integrated Ombudsman Scheme (Paragraph 53).
               </div>
             </div>
           </div>

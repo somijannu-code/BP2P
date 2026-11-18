@@ -1,12 +1,38 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { BorrowerApplicationService } from '@/lib/borrower/application';
+import { MarketplaceService } from '@/lib/marketplace/service';
+import { RBACGuard } from '@/lib/auth/rbac';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = RBACGuard.extractAuth(req);
+    RBACGuard.requireAuthenticated(auth);
+    RBACGuard.requireRole(auth, ['BORROWER']);
+
     const body = await req.json();
-    const borrowerId = BigInt(req.headers.get('x-participant-id') || body.borrowerId || body.borrowerProfileId || '1');
+
+    // Prevent BOLA/IDOR: Borrowers cannot create drafts on behalf of another participant
+    const suppliedBorrowerId = body.borrowerId ?? body.borrowerProfileId;
+    if (
+      !auth.isOperations &&
+      suppliedBorrowerId !== undefined &&
+      suppliedBorrowerId !== null &&
+      String(suppliedBorrowerId) !== String(auth.userId)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `BOLA_IDOR_VIOLATION: Borrower '${auth.userId}' cannot create drafts for borrower '${suppliedBorrowerId}'.`,
+          code: 'BOLA_IDOR_VIOLATION',
+        },
+        { status: 403 }
+      );
+    }
+
+    const borrowerId =
+      auth.isOperations && suppliedBorrowerId ? BigInt(suppliedBorrowerId) : BigInt(auth.userId);
     const requestedAmountPaise = BigInt(body.requestedAmountPaise);
     const requestedTenureMonths = Number(body.requestedTenureMonths);
     const productId = (!body.productId || body.productId === 'PRIME_PERSONAL_V1') ? 'PERSONAL_P2P' : body.productId;
@@ -30,14 +56,31 @@ export async function POST(req: NextRequest) {
       },
     }, { status: 201 });
   } catch (err: any) {
+    if (
+      err.message?.includes('Authentication Required') ||
+      err.message?.includes('Tenant Isolation Violation') ||
+      err.message?.includes('Unauthorized')
+    ) {
+      return RBACGuard.handleAuthError(err);
+    }
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }
 
 export async function GET(req: NextRequest) {
   try {
-    const borrowerId = BigInt(req.headers.get('x-participant-id') || '1');
+    const auth = RBACGuard.extractAuth(req);
+    RBACGuard.requireAuthenticated(auth);
+
+    const url = new URL(req.url);
+    const filterBorrowerId = url.searchParams.get('borrowerId');
+
+    // Derive borrowerId strictly from verified session for non-ops callers
+    const borrowerId =
+      auth.isOperations && filterBorrowerId ? BigInt(filterBorrowerId) : BigInt(auth.userId);
+
     const apps = await BorrowerApplicationService.getBorrowerApplications(borrowerId);
+    const fundingProgress = await MarketplaceService.getBorrowerFundingProgress(borrowerId);
 
     return NextResponse.json({
       success: true,
@@ -47,8 +90,16 @@ export async function GET(req: NextRequest) {
         borrowerId: a.borrowerId.toString(),
         requestedAmountPaise: a.requestedAmountPaise.toString(),
       })),
+      fundingProgress,
     });
   } catch (err: any) {
+    if (
+      err.message?.includes('Authentication Required') ||
+      err.message?.includes('Tenant Isolation Violation') ||
+      err.message?.includes('Unauthorized')
+    ) {
+      return RBACGuard.handleAuthError(err);
+    }
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
 }

@@ -94,10 +94,9 @@ export default function BorrowerOnboardingWizard() {
     try {
       const res = await fetch('/api/v1/onboarding/borrower', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-role': 'BORROWER',
-          'x-user-id': '101',
         },
         body: JSON.stringify({
           participantId: 101,

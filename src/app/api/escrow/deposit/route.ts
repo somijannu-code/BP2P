@@ -24,7 +24,7 @@ export async function POST(req: Request) {
       user.id,
       numAmount,
       `UPI-${Math.floor(10000000 + Math.random() * 90000000)}`,
-      `Escrow Wallet Deposit via ${paymentMethod || 'UPI / QR'} (ICICI Trustee)`,
+      `Escrow Account Deposit via ${paymentMethod || 'UPI / QR'} (ICICI Trustee)`,
       new Date().toISOString().replace('T', ' ').substring(0, 19)
     );
 

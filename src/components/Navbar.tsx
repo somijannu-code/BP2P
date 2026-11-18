@@ -207,10 +207,11 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
               </button>
             </div>
 
-            {/* Wallet Balance Badge */}
+            {/* Trustee Escrow Balance Badge */}
             {wallet && activeRole === 'LENDER' && (
               <div
-                onClick={() => setActiveTab('wallet')}
+                onClick={() => setActiveTab('dashboard')}
+                title="Trustee Escrow 1 Available Balance (ICICI Bank)"
                 className="cursor-pointer hidden sm:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700/80 transition-all border border-slate-200 dark:border-slate-700"
               >
                 <Wallet className="w-4 h-4 text-brand-500" />

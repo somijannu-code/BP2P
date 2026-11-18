@@ -9,6 +9,7 @@
 import assert from 'assert';
 import { NextRequest } from 'next/server';
 import { PostgresConnectionManager } from '../../src/db/client';
+import { SessionManager } from '../../src/lib/auth/session';
 import { GET as getNotifications, PATCH as patchNotifications, POST as postNotifications } from '../../src/app/api/v1/notifications/route';
 import { GET as getGrievances, POST as postGrievances } from '../../src/app/api/v1/compliance/grievances/route';
 import { GET as getAnalytics } from '../../src/app/api/v1/admin/analytics/route';
@@ -19,12 +20,27 @@ function createMockRequest(
   headers: Record<string, string> = {},
   body?: any
 ): NextRequest {
+  const reqHeaders: Record<string, string> = {
+    'host': '127.0.0.1:3000',
+    ...headers,
+  };
+
+  // If role and userId are specified without explicit bearer/cookie, generate valid session token
+  if (
+    !reqHeaders['authorization'] &&
+    !reqHeaders['cookie'] &&
+    headers['x-user-role'] &&
+    headers['x-user-id'] &&
+    headers['x-user-role'] !== 'ANONYMOUS' &&
+    headers['x-user-role'] !== 'PUBLIC'
+  ) {
+    const token = SessionManager.createSessionToken(headers['x-user-id'], headers['x-user-role'] as any);
+    reqHeaders['authorization'] = `Bearer ${token}`;
+  }
+
   const reqInit: RequestInit = {
     method,
-    headers: {
-      'host': '127.0.0.1:3000',
-      ...headers,
-    },
+    headers: reqHeaders,
   };
   if (body) {
     reqInit.body = JSON.stringify(body);

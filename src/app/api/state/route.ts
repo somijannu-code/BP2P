@@ -1,9 +1,11 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getUser, getWallet, getFmppInvestments, getMarketplaceLoans, getTransactions } from '@/lib/db';
+import { SessionManager } from '@/lib/auth/session';
+import { UserRole } from '@/lib/auth/rbac';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const user = getUser();
     const wallet = getWallet(user.id);
@@ -19,7 +21,7 @@ export async function GET() {
       interestEarned: loan.status === 'ACTIVE' ? 202.5 : 0,
     })).filter((item) => item.investedAmount > 0);
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       success: true,
       user,
       wallet,
@@ -33,6 +35,22 @@ export async function GET() {
         fineractUrl: 'http://localhost:4200/fineract-provider/api/v1',
       },
     });
+
+    // Ensure client receives a cryptographically signed session cookie if not present or invalid
+    const existingSession = SessionManager.parseSessionFromRequest(req);
+    if (!existingSession.valid) {
+      const activeRole = (user.activeRole || 'LENDER') as UserRole;
+      const activeUserId = activeRole === 'BORROWER' ? '101' : activeRole === 'LENDER' ? '201' : '1';
+      const token = SessionManager.createSessionToken(activeUserId, activeRole);
+      res.cookies.set('ldc_session', token, {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 86400,
+      });
+    }
+
+    return res;
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

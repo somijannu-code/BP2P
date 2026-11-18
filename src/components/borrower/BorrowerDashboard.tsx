@@ -24,6 +24,7 @@ export default function BorrowerDashboard({ onNavigateTab, onResumeDraft, openGr
   const myLoan = marketplaceLoans.find((l) => l.borrowerId === user?.borrowerId || l.borrowerName === user?.name);
 
   const [activeApps, setActiveApps] = useState<any[]>([]);
+  const [fundingProgress, setFundingProgress] = useState<any[]>([]);
   const [loanAmount, setLoanAmount] = useState(150000);
   const [tenureMonths, setTenureMonths] = useState(12);
   const [purpose, setPurpose] = useState('Medical & Health Emergency');
@@ -32,16 +33,22 @@ export default function BorrowerDashboard({ onNavigateTab, onResumeDraft, openGr
 
   useEffect(() => {
     fetch('/api/v1/borrower/applications', {
-      headers: { 'x-participant-id': user?.borrowerId ? String(user.borrowerId).replace(/\D/g, '') || '101' : '101' },
+      credentials: 'same-origin',
     })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.applications) {
           setActiveApps(data.applications);
         }
+        if (data.success && Array.isArray(data.fundingProgress)) {
+          setFundingProgress(data.fundingProgress);
+        }
       })
       .catch(() => {});
   }, [user, applicationSubmitted]);
+
+  // Authentic PostgreSQL funding listing if present
+  const activeFundingListing = fundingProgress[0] || null;
 
   // EMI calculation
   const interestRate = 13.5;
@@ -194,74 +201,76 @@ export default function BorrowerDashboard({ onNavigateTab, onResumeDraft, openGr
         </Card>
       </div>
 
-      {/* Live Marketplace Funding Progress Card (Model A Visibility) */}
-      {myLoan && ((myLoan.status as string) === 'LISTED' || myLoan.status === 'FUNDING' || myLoan.status === 'ACTIVE') && (
-        <Card className="border-brand-200 dark:border-brand-900/50 bg-gradient-to-r from-brand-50/30 via-white to-slate-50/30 dark:from-brand-950/20 dark:via-slate-900 dark:to-slate-900">
-          <CardContent className="p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">
-                    Live Model A Funding Progress: Loan #{myLoan.id || '101'}
-                  </span>
-                  <Badge variant={myLoan.status === 'ACTIVE' ? 'success' : 'brand'} size="sm" dot>
-                    {myLoan.status === 'ACTIVE' ? '100% Fully Funded' : 'Accepting Lender Slices'}
-                  </Badge>
+      {/* Live Marketplace Funding Progress Card (Model A Visibility — Integer Paise Ledger Source) */}
+      {(activeFundingListing || (myLoan && ((myLoan.status as string) === 'LISTED' || myLoan.status === 'FUNDING' || myLoan.status === 'ACTIVE'))) && (() => {
+        const targetPaise = activeFundingListing
+          ? BigInt(activeFundingListing.targetPrincipalPaise)
+          : BigInt(Math.round((myLoan?.loanAmount || 0) * 100));
+        const committedPaise = activeFundingListing
+          ? BigInt(activeFundingListing.committedPrincipalPaise)
+          : BigInt(Math.round((myLoan?.status === 'ACTIVE' ? (myLoan?.loanAmount || 0) : (myLoan?.fundedAmount || 0)) * 100));
+        const remainingPaise = targetPaise > committedPaise ? targetPaise - committedPaise : 0n;
+        const pct = activeFundingListing
+          ? activeFundingListing.fundingPercent
+          : (targetPaise > 0n ? Number((committedPaise * 10000n) / targetPaise) / 100 : 0);
+        const committedLenders = activeFundingListing ? activeFundingListing.committedLenderCount : 0;
+        const loanDisplayId = activeFundingListing ? activeFundingListing.loanId : (myLoan?.id || '101');
+        const rateDisplay = activeFundingListing
+          ? (activeFundingListing.interestRateBps / 100).toFixed(2)
+          : (myLoan?.interestRate || 13.5);
+        const tenureDisplay = activeFundingListing ? activeFundingListing.tenureMonths : (myLoan?.tenureMonths || 12);
+        const isFullyFunded = pct >= 100 || activeFundingListing?.status === 'FULLY_FUNDED' || myLoan?.status === 'ACTIVE';
+
+        return (
+          <Card className="border-brand-200 dark:border-brand-900/50 bg-gradient-to-r from-brand-50/30 via-white to-slate-50/30 dark:from-brand-950/20 dark:via-slate-900 dark:to-slate-900">
+            <CardContent className="p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                      Live Model A Funding Progress: Loan #{loanDisplayId}
+                    </span>
+                    <Badge variant={isFullyFunded ? 'success' : 'brand'} size="sm" dot>
+                      {isFullyFunded ? '100% Fully Funded' : 'Accepting Lender Slices'}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Target: <strong className="font-mono text-slate-800 dark:text-slate-200">₹{formatRupees(Number(targetPaise) / 100, false)}</strong> • Interest: <strong>{rateDisplay}% p.a.</strong> • Tenure: <strong>{tenureDisplay}M</strong> • Confirmed Lenders: <strong>{committedLenders}</strong>
+                  </p>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Target: <strong className="font-mono text-slate-800 dark:text-slate-200">₹{formatRupees(myLoan.loanAmount, false)}</strong> • Interest: <strong>{myLoan.interestRate || 13.5}% p.a.</strong> • Tenure: <strong>{myLoan.tenureMonths || 12}M</strong>
-                </p>
+
+                <div className="text-right">
+                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                    Confirmed Principal
+                  </div>
+                  <div className="text-lg font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    ₹{formatRupees(Number(committedPaise) / 100, false)}
+                    <span className="text-xs text-slate-400 font-normal"> / ₹{formatRupees(Number(targetPaise) / 100, false)}</span>
+                  </div>
+                </div>
               </div>
 
-              <div className="text-right">
-                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  Funded Principal
+              {/* Visual Progress Bar */}
+              <div className="space-y-1.5">
+                <div className="w-full h-3 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden relative">
+                  <div
+                    className="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all duration-500"
+                    style={{ width: `${Math.min(100, pct)}%` }}
+                  />
                 </div>
-                <div className="text-lg font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                  ₹{formatRupees(myLoan.fundedAmount || (myLoan.status === 'ACTIVE' ? myLoan.loanAmount : Math.round(myLoan.loanAmount * 0.6)), false)}
-                  <span className="text-xs text-slate-400 font-normal"> / ₹{formatRupees(myLoan.loanAmount, false)}</span>
+                <div className="flex justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  <span>{pct.toFixed(1)}% Confirmed Funded</span>
+                  <span>Remaining: ₹{formatRupees(Number(remainingPaise) / 100, false)}</span>
                 </div>
               </div>
-            </div>
 
-            {/* Visual Progress Bar */}
-            <div className="space-y-1.5">
-              <div className="w-full h-3 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden relative">
-                <div
-                  className="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all duration-500"
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      myLoan.status === 'ACTIVE'
-                        ? 100
-                        : Math.round(((myLoan.fundedAmount || (myLoan.loanAmount * 0.6)) / myLoan.loanAmount) * 100)
-                    )}%`,
-                  }}
-                />
-              </div>
-              <div className="flex justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                <span>
-                  {myLoan.status === 'ACTIVE'
-                    ? '100% Funded'
-                    : `${Math.round(((myLoan.fundedAmount || (myLoan.loanAmount * 0.6)) / myLoan.loanAmount) * 100)}% Funded`}
-                </span>
-                <span>
-                  Remaining: ₹{formatRupees(
-                    myLoan.status === 'ACTIVE'
-                      ? 0
-                      : myLoan.loanAmount - (myLoan.fundedAmount || Math.round(myLoan.loanAmount * 0.6)),
-                    false
-                  )}
-                </span>
-              </div>
-            </div>
-
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
-              Pursuant to RBI NBFC-P2P Directions, lenders select loan opportunities individually with zero automated pooling. Committed funds remain locked in Escrow 1 until 100% subscribed and bilateral loan agreements are executed.
-            </p>
-          </CardContent>
-        </Card>
-      )}
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
+                Pursuant to RBI NBFC-P2P Directions, lenders select loan opportunities individually with zero automated pooling. Only lender-approved allocations are counted; unapproved pledges are excluded. Committed funds remain locked in Trustee Escrow 1 until 100% subscribed and bilateral loan agreements are executed.
+              </p>
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* Confirmation Banner if application was submitted */}
       {applicationSubmitted && (

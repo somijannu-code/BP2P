@@ -54,7 +54,9 @@ export default function LoanApplicationWizard({ onApplicationCompleted, onCancel
   useEffect(() => {
     if (initialApplicationId) {
       setApplicationId(initialApplicationId);
-      fetch(`/api/v1/borrower/applications/${initialApplicationId}`)
+      fetch(`/api/v1/borrower/applications/${initialApplicationId}`, {
+        credentials: 'same-origin',
+      })
         .then((res) => res.json())
         .then((data) => {
           if (data.success && data.application) {
@@ -114,9 +116,9 @@ export default function LoanApplicationWizard({ onApplicationCompleted, onCancel
     try {
       const res = await fetch('/api/v1/borrower/applications', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          borrowerProfileId: '1',
           requestedAmountPaise: requestedAmount * 100,
           requestedTenureMonths: tenureMonths,
           purpose,
@@ -159,9 +161,9 @@ export default function LoanApplicationWizard({ onApplicationCompleted, onCancel
       if (!targetAppId) {
         const createRes = await fetch('/api/v1/borrower/applications', {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            borrowerProfileId: '1',
             requestedAmountPaise: requestedAmount * 100,
             requestedTenureMonths: tenureMonths,
             purpose,
@@ -189,10 +191,10 @@ export default function LoanApplicationWizard({ onApplicationCompleted, onCancel
 
       const submitRes = await fetch(`/api/v1/borrower/applications/${targetAppId}/submit`, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           consentAccepted: true,
-          borrowerId: '101',
         }),
       });
       const submitData = await submitRes.json();

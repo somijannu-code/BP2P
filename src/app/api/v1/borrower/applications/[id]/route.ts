@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { BorrowerApplicationService } from '@/lib/borrower/application';
+import { RBACGuard } from '@/lib/auth/rbac';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,11 +9,17 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
+    const auth = RBACGuard.extractAuth(req);
+    RBACGuard.requireAuthenticated(auth);
+
     const applicationId = BigInt(params.id);
     const app = await BorrowerApplicationService.getApplicationById(applicationId);
     if (!app) {
       return NextResponse.json({ success: false, error: 'Application not found' }, { status: 404 });
     }
+
+    // Strict tenant ownership: Borrowers can only load their own drafts/applications
+    RBACGuard.requireBorrowerOwnership(auth, app.borrowerId.toString());
 
     return NextResponse.json({
       success: true,
@@ -24,6 +31,13 @@ export async function GET(
       },
     });
   } catch (err: any) {
+    if (
+      err.message?.includes('Authentication Required') ||
+      err.message?.includes('Tenant Isolation Violation') ||
+      err.message?.includes('Unauthorized')
+    ) {
+      return RBACGuard.handleAuthError(err);
+    }
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }
@@ -33,9 +47,21 @@ export async function PATCH(
   { params }: { params: { id: string } }
 ) {
   try {
+    const auth = RBACGuard.extractAuth(req);
+    RBACGuard.requireAuthenticated(auth);
+
     const applicationId = BigInt(params.id);
+    const existing = await BorrowerApplicationService.getApplicationById(applicationId);
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'Application not found' }, { status: 404 });
+    }
+
+    // Strict tenant ownership before allowing mutation
+    RBACGuard.requireBorrowerOwnership(auth, existing.borrowerId.toString());
+
     const body = await req.json();
-    const borrowerId = BigInt(req.headers.get('x-participant-id') || body.borrowerId || '1');
+    // Derive borrowerId strictly from verified session (never trust x-participant-id or body.borrowerId)
+    const borrowerId = auth.isOperations ? existing.borrowerId : BigInt(auth.userId);
 
     const updates: any = {};
     if (body.requestedAmountPaise) updates.requestedAmountPaise = BigInt(body.requestedAmountPaise);
@@ -58,6 +84,13 @@ export async function PATCH(
       },
     });
   } catch (err: any) {
+    if (
+      err.message?.includes('Authentication Required') ||
+      err.message?.includes('Tenant Isolation Violation') ||
+      err.message?.includes('Unauthorized')
+    ) {
+      return RBACGuard.handleAuthError(err);
+    }
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }

@@ -33,9 +33,9 @@ export default function ComplianceAmlWorkspace() {
     setLoading(true);
     try {
       const [mRes, cRes, gRes] = await Promise.all([
-        fetch('/api/v1/admin/compliance/metrics', { headers: { 'x-user-role': 'ADMIN' } }),
-        fetch('/api/v1/admin/compliance/cases', { headers: { 'x-user-role': 'ADMIN' } }),
-        fetch('/api/v1/compliance/grievances', { headers: { 'x-user-role': 'ADMIN' } }),
+        fetch('/api/v1/admin/compliance/metrics', { credentials: 'same-origin' }),
+        fetch('/api/v1/admin/compliance/cases', { credentials: 'same-origin' }),
+        fetch('/api/v1/compliance/grievances', { credentials: 'same-origin' }),
       ]);
 
       if (mRes.ok) {
@@ -72,10 +72,9 @@ export default function ComplianceAmlWorkspace() {
     try {
       const res = await fetch('/api/v1/admin/compliance/cases', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-role': 'COMPLIANCE',
-          'x-user-id': '101', // Maker User 101
         },
         body: JSON.stringify({
           action: 'RECOMMEND',
@@ -100,10 +99,9 @@ export default function ComplianceAmlWorkspace() {
     try {
       const res = await fetch(`/api/v1/admin/compliance/cases/${caseId}/decision`, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-role': 'ADMIN',
-          'x-user-id': String(checkerUserId),
         },
         body: JSON.stringify({
           checkerUserId,
@@ -129,15 +127,14 @@ export default function ComplianceAmlWorkspace() {
     try {
       const res = await fetch('/api/v1/compliance/grievances', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-role': 'ADMIN',
         },
         body: JSON.stringify({
           action: 'RESOLVE',
           ticketId: resolvingTicket.id,
           resolutionSummary: resolutionNotes.trim(),
-          groUserId: 501,
         }),
       });
       const data = await res.json();
@@ -189,28 +186,28 @@ export default function ComplianceAmlWorkspace() {
           <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium block">Maker-Checker Queue</span>
             <span className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-0.5 block">
-              {metrics ? metrics.cases?.pendingChecker : '--'}
+              {metrics ? (metrics.cases?.pendingChecker ?? 0) : '--'}
             </span>
             <span className="text-[10px] text-amber-600 dark:text-amber-400">Awaiting Checker</span>
           </div>
           <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium block">Approved Cases</span>
             <span className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block">
-              {metrics ? metrics.cases?.checkerApproved : '--'}
+              {metrics ? (metrics.cases?.checkerApproved ?? 0) : '--'}
             </span>
             <span className="text-[10px] text-slate-500">Dual-Control Cleared</span>
           </div>
           <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium block">High-Risk Profiles</span>
             <span className="text-lg font-bold font-mono text-amber-600 dark:text-amber-400 mt-0.5 block">
-              {metrics ? metrics.risk?.high : '--'}
+              {metrics ? (metrics.risk?.high ?? 0) : '--'}
             </span>
             <span className="text-[10px] text-amber-600 dark:text-amber-400">Mandatory EDD</span>
           </div>
           <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium block">Watchlist Alerts</span>
             <span className="text-lg font-bold font-mono text-rose-600 dark:text-rose-400 mt-0.5 block">
-              {metrics ? (metrics.sanctions?.confirmedMatches + metrics.sanctions?.potentialMatches) : '--'}
+              {metrics ? ((metrics.sanctions?.confirmedMatches ?? 0) + (metrics.sanctions?.potentialMatches ?? 0)) : '--'}
             </span>
             <span className="text-[10px] text-rose-600 dark:text-rose-400">UNSC & UAPA</span>
           </div>
@@ -433,7 +430,7 @@ export default function ComplianceAmlWorkspace() {
 
           <div className="p-3 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200 dark:border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 flex justify-between items-center">
             <span>
-              <strong>Grievance Officer SLA:</strong> Complaints must be acknowledged within the 48-hour internal service target and disposed within the statutory maximum of 30 days pursuant to Paragraph 51. Unresolved complaints beyond 30 days qualify for escalation under the Reserve Bank – Integrated Ombudsman Scheme pursuant to Paragraph 53.
+              <strong>Grievance Officer SLA:</strong> Complaints are acknowledged within the 48-hour internal service target (non-statutory) and must be disposed within the statutory maximum of one month (30 calendar days) pursuant to Paragraph 51. Unresolved complaints beyond one month may be escalated to the RBI Regional Office (Paragraph 52) or, where eligible under scheme jurisdiction criteria, to the Reserve Bank – Integrated Ombudsman Scheme (Paragraph 53).
             </span>
           </div>
 
@@ -581,13 +578,15 @@ export default function ComplianceAmlWorkspace() {
             <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
               <span className="font-bold text-slate-900 dark:text-white block">1. RBI Master Direction – NBFC-P2P Directions, 2025 (RBI/DOR/2025-26/370)</span>
               <span className="text-slate-600 dark:text-slate-400">
-                • <strong>Paragraph 12</strong>: Mandatory Certificate of Registration (CoR) before commencing P2P business.
-                <br />• <strong>Paragraph 23(1) & 23(2)</strong>: Participant due diligence and borrower credit assessment.
+                • <strong>Paragraph 12 &amp; 13</strong>: Mandatory Certificate of Registration (CoR, Para 12) and Minimum Net Owned Fund of ₹2 Crore (NOF, Para 13).
+                <br />• <strong>Paragraph 23(1) &amp; 23(2)</strong>: Participant due diligence and borrower credit assessment.
                 <br />• <strong>Paragraph 23(3)</strong>: Direct statutory requirement for prior and explicit participant consent to access credit information.
-                <br />• <strong>Paragraph 37</strong>: Escrow mechanism and participant bank-account verification/identification with suitable safeguards.
-                <br />• <strong>Paragraph 39</strong>: Credit Information Company (CIC) reporting & mandatory agreement consent clauses.
-                <br />• <strong>Paragraph 40 & 40(1)(i)</strong>: Transparency & participant disclosures (marketplace risk profile and explicit consent for borrower personal identity disclosure to lenders).
-                <br />• <strong>Paragraph 46</strong>: Explicit lender risk declaration (unsecured risk, lack of guarantee, total loss acknowledgment).
+                <br />• <strong>Paragraph 37</strong>: Dual escrow account mechanism and participant bank-account verification/identification with suitable safeguards.
+                <br />• <strong>Paragraph 39</strong>: Credit Information Company (CIC) reporting &amp; mandatory agreement consent clauses under CICRA §15(1) <em>(Sandbox/Staging: Simulated providers only; live bureau reporting NOT_TESTED)</em>.
+                <br />• <strong>Paragraph 40 &amp; 40(1)(i)</strong>: Transparency &amp; participant disclosures (marketplace risk profile and explicit consent for borrower personal identity disclosure to lenders).
+                <br />• <strong>Paragraph 44–46</strong>: Broader Fair Practices Code obligations &amp; explicit lender risk declaration (Para 46).
+                <br />• <strong>Paragraph 47</strong>: Code of Conduct for Recovery (08:00–19:00 IST contact window, prohibition of harassment; distinct from complete Fair Practices Code).
+                <br />• <strong>Paragraph 51–53</strong>: Board-approved grievance policy &amp; 1-month disposal max (Para 51), public GRO &amp; RBI escalation notice (Para 52), and RB-IOS Ombudsman applicability (Para 53).
               </span>
             </div>
             <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">

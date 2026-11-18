@@ -89,6 +89,16 @@ export default function ManualMarketplaceView() {
   }, [fetchListings]);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get('search');
+      if (q) {
+        setSearchQuery((prev) => prev || q);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     if (typeof window !== 'undefined' && listings.length > 0) {
       const params = new URLSearchParams(window.location.search);
       const m = params.get('modal');
@@ -151,10 +161,9 @@ export default function ManualMarketplaceView() {
     try {
       const res = await fetch('/api/v1/lender/investments/preview', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-role': 'LENDER',
-          'x-user-id': '201',
         },
         body: JSON.stringify({
           listingId: selectedListing.id,
@@ -206,10 +215,9 @@ export default function ManualMarketplaceView() {
     try {
       const res = await fetch('/api/v1/lender/investments/commit', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-role': 'LENDER',
-          'x-user-id': '201',
         },
         body: JSON.stringify({
           listingId: selectedListing.id,

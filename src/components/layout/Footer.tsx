@@ -52,7 +52,7 @@ export function Footer({ openGrievance }: FooterProps) {
               <p><strong>Designation:</strong> Principal Grievance Redressal Officer</p>
               <p><strong>Staging Address:</strong> LenDenClub Operations Hub, Unit 401, Corporate Park, Bandra-Kurla Complex, Mumbai, MH 400051</p>
               <p><strong>Email:</strong> <a href="mailto:grievance@lendenclub.staging.local" className="text-brand-600 dark:text-brand-400 hover:underline">grievance@lendenclub.staging.local</a></p>
-              <p><strong>Service Target:</strong> 48-Hour Internal Acknowledgment • 30-Day Statutory Disposal SLA (Paragraph 51)</p>
+              <p><strong>Service Target:</strong> 48-Hour Internal Acknowledgment Target (Non-Statutory) • 1-Month (30-Day) Statutory Disposal Max (Paragraph 51)</p>
             </div>
             {openGrievance && (
               <div className="pt-1">
@@ -72,11 +72,11 @@ export function Footer({ openGrievance }: FooterProps) {
             <div className="flex items-center gap-2">
               <Landmark className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               <span className="font-bold text-slate-800 dark:text-slate-200">
-                Escalation to RBI Ombudsman (Paragraph 53 & RB-IOS)
+                RBI Escalation (Paragraph 52) & Integrated Ombudsman Scheme (Paragraph 53)
               </span>
             </div>
             <p className="leading-relaxed">
-              If a complaint is not resolved within the statutory period of <strong>one month (30 calendar days)</strong>, or if you are not satisfied with the resolution offered, you may approach the <strong>Reserve Bank – Integrated Ombudsman Scheme, 2021 (RB-IOS)</strong>:
+              Pursuant to Paragraph 52, if a complaint is not disposed within <strong>one month (30 calendar days)</strong> under Paragraph 51 or if the resolution is unsatisfactory, you may escalate to the Officer-in-Charge of the RBI Regional Office. Where eligible under scheme applicability and jurisdiction criteria (Paragraph 53), complaints may be lodged under the <strong>Reserve Bank – Integrated Ombudsman Scheme, 2021 (RB-IOS)</strong>:
             </p>
             <div className="space-y-0.5 text-[11px] text-slate-700 dark:text-slate-300">
               <p><strong>Online Portal:</strong> <a href="https://cms.rbi.org.in" target="_blank" rel="noopener noreferrer" className="text-brand-600 dark:text-brand-400 hover:underline">https://cms.rbi.org.in</a></p>

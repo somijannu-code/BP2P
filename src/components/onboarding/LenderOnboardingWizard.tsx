@@ -66,10 +66,9 @@ export default function LenderOnboardingWizard() {
 
       const res = await fetch('/api/v1/onboarding/lender', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-role': 'LENDER',
-          'x-user-id': '201',
         },
         body: JSON.stringify({
           participantId: 201,

@@ -29,6 +29,8 @@ import {
   ExternalLink
 } from 'lucide-react';
 import ComplianceAmlWorkspace from './ComplianceAmlWorkspace';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Button } from '@/components/ui/Button';
 
 type OperationsNavSection =
   | 'overview'
@@ -105,7 +107,7 @@ export default function InstitutionalOperationsLanding() {
       setLoading(true);
       setError(null);
       const res = await fetch('/api/v1/admin/operations/stats', {
-        headers: { 'x-user-role': 'OPERATIONS' },
+        credentials: 'same-origin',
       });
       const data = await res.json();
       if (!data.success) {
@@ -123,7 +125,7 @@ export default function InstitutionalOperationsLanding() {
   const fetchServicingLoans = async () => {
     try {
       const res = await fetch('/api/v1/servicing/loans', {
-        headers: { 'x-user-role': 'OPERATIONS' },
+        credentials: 'same-origin',
       });
       const data = await res.json();
       if (data.success) {
@@ -139,7 +141,7 @@ export default function InstitutionalOperationsLanding() {
     try {
       setSelectedLoanId(id);
       const res = await fetch(`/api/v1/servicing/loans/${id}`, {
-        headers: { 'x-user-role': 'OPERATIONS' },
+        credentials: 'same-origin',
       });
       const data = await res.json();
       if (data.success) {
@@ -154,7 +156,7 @@ export default function InstitutionalOperationsLanding() {
   const fetchCollectionCases = async () => {
     try {
       const res = await fetch('/api/v1/servicing/collections', {
-        headers: { 'x-user-role': 'OPERATIONS' },
+        credentials: 'same-origin',
       });
       const data = await res.json();
       if (data.success) {
@@ -169,7 +171,7 @@ export default function InstitutionalOperationsLanding() {
   const fetchReconBatches = async () => {
     try {
       const res = await fetch('/api/v1/servicing/reconciliation', {
-        headers: { 'x-user-role': 'OPERATIONS' },
+        credentials: 'same-origin',
       });
       const data = await res.json();
       if (data.success) {
@@ -202,7 +204,8 @@ export default function InstitutionalOperationsLanding() {
     try {
       const res = await fetch(`/api/v1/servicing/loans/${selectedLoanId}/repayments`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-role': 'OPERATIONS' },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amountPaise: allocAmount,
           chargesPaise: allocCharges,
@@ -230,7 +233,8 @@ export default function InstitutionalOperationsLanding() {
     try {
       const res = await fetch('/api/v1/servicing/reconciliation', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-role': 'OPERATIONS' },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
       const data = await res.json();
@@ -254,7 +258,8 @@ export default function InstitutionalOperationsLanding() {
     try {
       const res = await fetch(`/api/v1/servicing/loans/${loanId}/settlement`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-role': 'OPERATIONS' },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'GENERATE_QUOTE',
           waiverPaise: settleWaiver,
@@ -604,8 +609,34 @@ export default function InstitutionalOperationsLanding() {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                   {filteredLoans.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-slate-400 dark:text-slate-500">
-                        No servicing loans match the specified query or filters.
+                      <td colSpan={8} className="p-6">
+                        <EmptyState
+                          icon={<Filter className="w-6 h-6 text-slate-400" />}
+                          title={loans.length === 0 ? 'No Active Servicing Accounts Recorded' : 'No Servicing Accounts Match Filters'}
+                          description={
+                            loans.length === 0
+                              ? 'There are currently 0 active loan servicing accounts in this staging database. Absence of accounts does not imply closed or settled loans.'
+                              : 'No servicing accounts match your active search query or status filter. Reset filters to view all servicing accounts.'
+                          }
+                          action={
+                            loans.length > 0 ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setSearchQuery('');
+                                  setStatusFilter('ALL');
+                                }}
+                              >
+                                Reset All Filters
+                              </Button>
+                            ) : (
+                              <Button variant="outline" size="sm" onClick={fetchServicingLoans} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
+                                Refresh Servicing Book
+                              </Button>
+                            )
+                          }
+                        />
                       </td>
                     </tr>
                   ) : (

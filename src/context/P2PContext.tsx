@@ -108,7 +108,7 @@ export function P2PProvider({ children }: { children: React.ReactNode }) {
       });
       const data = await res.json();
       if (data.success) {
-        showNotification(`Added ₹${amount.toLocaleString('en-IN')} to Escrow Wallet via ${method}`);
+        showNotification(`Added ₹${amount.toLocaleString('en-IN')} to Trustee Escrow Account via ${method}`);
         await refreshState();
         return true;
       } else {

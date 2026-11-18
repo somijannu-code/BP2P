@@ -36,10 +36,7 @@ export function CustomerGrievanceModal({
     setLoadingTickets(true);
     try {
       const res = await fetch('/api/v1/compliance/grievances', {
-        headers: {
-          'x-user-role': participantRole,
-          'x-user-id': String(participantId),
-        },
+        credentials: 'same-origin',
       });
       const data = await res.json();
       if (data.success) {
@@ -74,14 +71,12 @@ export function CustomerGrievanceModal({
     try {
       const res = await fetch('/api/v1/compliance/grievances', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-role': participantRole,
-          'x-user-id': String(participantId),
         },
         body: JSON.stringify({
           action: 'SUBMIT',
-          participantId,
           category,
           subject,
           description,
@@ -135,7 +130,7 @@ export function CustomerGrievanceModal({
             <span>RBI Customer Grievance Redressal Framework (NBFC-P2P Directions 2025 Paragraphs 51–53)</span>
           </div>
           <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-            Complaints are acknowledged within our 48-hour internal service target and formally disposed by the Grievance Redressal Officer within the statutory maximum period of one month (30 calendar days) under Paragraph 51. Unresolved complaints beyond 30 days qualify for escalation to the Reserve Bank – Integrated Ombudsman Scheme (RB-IOS) under Paragraph 53.
+            Complaints are acknowledged within our 48-hour internal service target (not a statutory deadline) and disposed by the Grievance Redressal Officer within the statutory maximum of one month (30 calendar days) under Paragraph 51. Escalation details are published under Paragraph 52, and eligible unresolved disputes beyond one month may be referred to the Reserve Bank – Integrated Ombudsman Scheme (RB-IOS) subject to applicability criteria under Paragraph 53.
           </p>
         </div>
 
@@ -228,13 +223,13 @@ export function CustomerGrievanceModal({
 
                 {category === 'DATA_PRIVACY_DPDP' && (
                   <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-900 dark:text-indigo-300 leading-relaxed">
-                    <strong>Data Privacy & Statutory Retention Notice:</strong> You may submit requests for personal data verification, correction, or deletion. Please note that data processing and erasure requests are executed strictly subject to mandatory statutory retention obligations, including the 5-year retention of customer identification and transaction logs under Section 12 of the Prevention of Money Laundering Act, 2002 (PMLA) and RBI NBFC-P2P Master Directions. Provisions of the DPDP Act, 2023 that have not yet commenced are not represented as currently enforceable statutory rights.
+                    <strong>Data Privacy & Statutory Retention Notice:</strong> You may submit requests regarding your personal data. Under the Central Government commencement schedule for the DPDP Act, 2023 (as of 17 November 2026), Sections 6(9) and 27(1)(d) commenced on 13 November 2026, while most substantive Data Principal provisions (Sections 3–17, including statutory erasure rights) are scheduled to commence on 13 May 2027. Data deletion requests are evaluated subject to differentiated statutory retention requirements: PMLA §12(1)(a) transaction records (5 years from transaction date), PMLA §12(1)(c) & RBI KYC identity records (5 years after end of business relationship), and Companies Act §128 financial books (8 years). Non-statutory data (e.g., marketing preferences or expired tokens) may be deleted once its purpose expires.
                   </div>
                 )}
 
                 {category === 'COLLECTIONS_CONDUCT' && (
                   <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-900 dark:text-amber-300 leading-relaxed">
-                    <strong>Fair Practices & Recovery Notice (RBI Directions §47):</strong> LenDenClub enforces strict compliance with the RBI Code of Conduct for Recovery. Coercive tactics, harassment, uncivil conduct, and contacting borrowers outside permitted hours (08:00 to 19:00 IST) are strictly prohibited.
+                    <strong>Code of Conduct for Recovery Notice (RBI Directions 2025 Paragraph 47):</strong> LenDenClub enforces strict compliance with Paragraph 47 recovery conduct rules (distinct from broader Fair Practices Code obligations under Paragraphs 44–46). Coercive tactics, harassment, uncivil conduct, and contacting borrowers outside permitted hours (08:00 to 19:00 IST) are strictly prohibited.
                   </div>
                 )}
 

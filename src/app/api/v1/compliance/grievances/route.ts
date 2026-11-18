@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const groUserId = Number(body.groUserId) || Number(auth.userId) || 501;
+      const groUserId = Number(auth.userId);
 
       await GrievanceRedressalService.resolveTicket(ticketId, resolution.trim(), groUserId);
       return NextResponse.json({

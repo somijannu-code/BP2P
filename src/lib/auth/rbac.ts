@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { SessionManager } from './session';
 
 export type UserRole =
   | 'ANONYMOUS'
@@ -35,64 +36,50 @@ export interface AuthContext {
 
 export class RBACGuard {
   /**
-   * Extracts verified authentication context from request headers/cookies.
-   * Hardened: Defaults to ANONYMOUS when credentials are not supplied.
+   * Extracts verified authentication context from request session token.
+   * Hardened: Strictly derives principal from cryptographically signed HMAC-SHA256 session token.
+   * Client-supplied headers (x-user-role, x-user-id) are never accepted as proof of identity.
    */
   public static extractAuth(req: NextRequest): AuthContext {
-    const roleHeader = (req.headers.get('x-user-role') || '').trim().toUpperCase();
-    const userIdHeader = (req.headers.get('x-user-id') || '').trim();
+    // 1. Verify cryptographic session token
+    const sessionResult = SessionManager.parseSessionFromRequest(req);
 
-    const allRoles: UserRole[] = [
-      'ANONYMOUS',
-      'BORROWER',
-      'LENDER',
-      'OPERATIONS',
-      'OPERATIONS_MAKER',
-      'OPERATIONS_CHECKER',
-      'COLLECTIONS',
-      'ADMIN',
-      'SYSTEM',
-      'COMPLIANCE',
-      'GRO',
-    ];
+    if (sessionResult.valid && sessionResult.payload) {
+      const { role, userId } = sessionResult.payload;
 
-    let role: UserRole = 'ANONYMOUS';
-    let userId: string = '';
-
-    if (allRoles.includes(roleHeader as UserRole) && roleHeader !== 'ANONYMOUS') {
-      role = roleHeader as UserRole;
-      userId = userIdHeader;
-    } else {
-      const cookieRole = req.cookies.get('user_role')?.value?.toUpperCase();
-      const cookieUserId = req.cookies.get('user_id')?.value;
-      if (cookieRole && allRoles.includes(cookieRole as UserRole) && cookieRole !== 'ANONYMOUS') {
-        role = cookieRole as UserRole;
-        userId = cookieUserId || '';
-      } else if (process.env.ALLOW_INSECURE_DEV_AUTH === 'true') {
-        // Only if explicitly permitted in local dev sandbox
-        role = 'OPERATIONS';
-        userId = 'OPS_DEV_FALLBACK';
-      }
+      return {
+        role,
+        userId,
+        isAuthenticated: true,
+        isOperations:
+          role === 'OPERATIONS' ||
+          role === 'OPERATIONS_MAKER' ||
+          role === 'OPERATIONS_CHECKER' ||
+          role === 'ADMIN' ||
+          role === 'SYSTEM',
+        isMaker: role === 'OPERATIONS_MAKER' || role === 'OPERATIONS' || role === 'ADMIN',
+        isChecker: role === 'OPERATIONS_CHECKER' || role === 'ADMIN',
+        isBorrower: role === 'BORROWER',
+        isLender: role === 'LENDER',
+        isCollections: role === 'COLLECTIONS',
+        isCompliance: role === 'COMPLIANCE' || role === 'GRO' || role === 'ADMIN',
+      };
     }
 
-    const isAuthenticated = role !== 'ANONYMOUS' && !!userId;
-
+    // 2. No valid session present.
+    // Client-supplied headers (x-user-role, x-user-id) must NEVER be trusted as proof of identity.
+    // Fail closed: evaluate strictly to ANONYMOUS.
     return {
-      role,
-      userId,
-      isAuthenticated,
-      isOperations:
-        role === 'OPERATIONS' ||
-        role === 'OPERATIONS_MAKER' ||
-        role === 'OPERATIONS_CHECKER' ||
-        role === 'ADMIN' ||
-        role === 'SYSTEM',
-      isMaker: role === 'OPERATIONS_MAKER' || role === 'OPERATIONS' || role === 'ADMIN',
-      isChecker: role === 'OPERATIONS_CHECKER' || role === 'ADMIN',
-      isBorrower: role === 'BORROWER',
-      isLender: role === 'LENDER',
-      isCollections: role === 'COLLECTIONS',
-      isCompliance: role === 'COMPLIANCE' || role === 'GRO' || role === 'ADMIN',
+      role: 'ANONYMOUS',
+      userId: '',
+      isAuthenticated: false,
+      isOperations: false,
+      isMaker: false,
+      isChecker: false,
+      isBorrower: false,
+      isLender: false,
+      isCollections: false,
+      isCompliance: false,
     };
   }
 

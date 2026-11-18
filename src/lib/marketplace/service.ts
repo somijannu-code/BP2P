@@ -816,6 +816,81 @@ export class MarketplaceService {
     };
   }
 
+  /**
+   * Computes authentic Model A funding progress for a borrower's marketplace listings.
+   * Uses integer paise arithmetic from confirmed loan_allocations only;
+   * strictly excludes PENDING_APPROVAL and CANCELLED pledges.
+   */
+  public static async getBorrowerFundingProgress(
+    borrowerId: bigint,
+    db?: any
+  ): Promise<
+    Array<{
+      listingId: string;
+      loanId: string;
+      applicationId: string;
+      status: string;
+      interestRateBps: number;
+      tenureMonths: number;
+      targetPrincipalPaise: string;
+      committedPrincipalPaise: string;
+      remainingPrincipalPaise: string;
+      fundingPercent: number;
+      committedLenderCount: number;
+      unapprovedPledgeCount: number;
+    }>
+  > {
+    const client = db || (await PostgresConnectionManager.getClient());
+    const res = await client.query(
+      `SELECT
+         ml.id AS listing_id,
+         ml.loan_id,
+         ml.application_id,
+         ml.status,
+         ml.interest_rate_bps,
+         ml.tenure_months,
+         ml.target_principal_paise,
+         COALESCE(SUM(CASE
+           WHEN la.allocation_status IN ('APPROVED_BY_LENDER', 'ESIGNED', 'DISBURSED')
+           THEN la.slice_amount_paise ELSE 0 END), 0)::bigint AS committed_principal_paise,
+         COUNT(DISTINCT CASE
+           WHEN la.allocation_status IN ('APPROVED_BY_LENDER', 'ESIGNED', 'DISBURSED')
+           THEN la.lender_id ELSE NULL END)::int AS committed_lender_count,
+         COUNT(CASE
+           WHEN la.allocation_status = 'PENDING_APPROVAL'
+           THEN 1 ELSE NULL END)::int AS unapproved_pledge_count
+       FROM marketplace_listings ml
+       JOIN loans l ON l.id = ml.loan_id
+       LEFT JOIN loan_allocations la ON la.loan_id = ml.loan_id
+       WHERE l.borrower_id = $1
+       GROUP BY ml.id, ml.loan_id, ml.application_id, ml.status, ml.interest_rate_bps, ml.tenure_months, ml.target_principal_paise, ml.published_at
+       ORDER BY ml.published_at DESC NULLS LAST, ml.id DESC;`,
+      [borrowerId.toString()]
+    );
+
+    return res.rows.map((row: any) => {
+      const target = BigInt(row.target_principal_paise || 0);
+      const committed = BigInt(row.committed_principal_paise || 0);
+      const remaining = target > committed ? target - committed : 0n;
+      const fundingPercent = target > 0n ? Number((committed * 10000n) / target) / 100 : 0;
+
+      return {
+        listingId: row.listing_id.toString(),
+        loanId: row.loan_id.toString(),
+        applicationId: row.application_id.toString(),
+        status: row.status,
+        interestRateBps: Number(row.interest_rate_bps || 0),
+        tenureMonths: Number(row.tenure_months || 0),
+        targetPrincipalPaise: target.toString(),
+        committedPrincipalPaise: committed.toString(),
+        remainingPrincipalPaise: remaining.toString(),
+        fundingPercent: Math.min(100, fundingPercent),
+        committedLenderCount: Number(row.committed_lender_count || 0),
+        unapprovedPledgeCount: Number(row.unapproved_pledge_count || 0),
+      };
+    });
+  }
+
   private static mapRowToListing(row: any): MarketplaceListingSummary {
     const target = BigInt(row.target_principal_paise);
     const funded = BigInt(row.funded_principal_paise);

@@ -6,6 +6,8 @@ import {
   Search, Filter, DollarSign, Layers, FileText, UserCheck, CheckSquare,
   ArrowRight, Activity, AlertCircle, BarChart3, ChevronRight, Sliders
 } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Button } from '@/components/ui/Button';
 
 export default function OperationsServicingConsole() {
   const [activeTab, setActiveTab] = useState<string>('overview');
@@ -330,7 +332,22 @@ export default function OperationsServicingConsole() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {loans.map((loan) => {
+                {loans.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-6">
+                      <EmptyState
+                        icon={<Clock className="w-6 h-6 text-slate-400" />}
+                        title="No Active Servicing Accounts"
+                        description="No disbursed servicing loan accounts are currently present in this sandbox ledger. Absence of accounts does not indicate completed repayments."
+                        action={
+                          <Button variant="outline" size="sm" onClick={fetchData} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
+                            Refresh Servicing Accounts
+                          </Button>
+                        }
+                      />
+                    </td>
+                  </tr>
+                ) : loans.map((loan) => {
                   const isSelected = selectedLoan?.id === loan.id;
                   return (
                     <tr
