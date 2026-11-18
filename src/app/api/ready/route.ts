@@ -19,6 +19,7 @@ import { SessionManager } from '@/lib/auth/session';
 import { OidcProviderAdapter } from '@/lib/auth/oidc-adapter';
 import { FineractSyncService } from '@/lib/fineract/sync';
 import { NotificationProviderService } from '@/lib/notifications/provider';
+import { CloudBackupService } from '@/lib/infra/cloud-backup';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export const dynamic = 'force-dynamic';
@@ -147,6 +148,12 @@ export async function GET(req: NextRequest) {
   checks.external_notifications = {
     status: notifStatus.email.configured || notifStatus.sms.configured ? 'UP' : 'NOT_CONFIGURED',
     notes: `Email=${notifStatus.email.status}, SMS=${notifStatus.sms.status}, OTP=${notifStatus.otp.status}`,
+  };
+
+  const backupStatus = CloudBackupService.getStatus();
+  checks.cloud_backup_storage = {
+    status: backupStatus.configured ? 'UP' : 'NOT_CONFIGURED',
+    notes: backupStatus.notes,
   };
 
   // 5. Financial Execution Gate Status (Independently Blocked from Live Money Movement)

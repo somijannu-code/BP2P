@@ -114,7 +114,7 @@ export async function runPhase13_1ServiceAndDrSuite() {
     const srcDb = await harness.recreateDatabase('lendenclub_p131_src');
     const drDb = await harness.recreateDatabase('lendenclub_p131_restore');
 
-    // Apply all 16 forward-only migrations as dedicated migrator
+    // Apply all 17 forward-only migrations as dedicated migrator
     const migClient = new Client({ connectionString: srcDb.migratorUrl });
     await migClient.connect();
     const runner = new MigrationRunner(
@@ -122,7 +122,7 @@ export async function runPhase13_1ServiceAndDrSuite() {
       path.join(process.cwd(), 'src/db/migrations')
     );
     const applied = await runner.migrate();
-    assert.strictEqual(applied.length, 16, `Expected 16 migrations, got ${applied.length}`);
+    assert.strictEqual(applied.length, 17, `Expected 17 migrations, got ${applied.length}`);
     await migClient.end();
 
     // Point application service layer to standalone PG16 least-privilege `lendenclub_app`

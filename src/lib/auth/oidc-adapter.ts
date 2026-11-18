@@ -320,6 +320,33 @@ export class OidcProviderAdapter {
   }
 
   /**
+   * Encrypts a PKCE code_verifier with AES-256-GCM using a key derived from the active session secret.
+   */
+  public static encryptPkceVerifier(codeVerifier: string, secretKeyMaterial: string): string {
+    const key = crypto.createHash('sha256').update(`oidc_pkce:${secretKeyMaterial}`).digest();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const encrypted = Buffer.concat([cipher.update(codeVerifier, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+  }
+
+  /**
+   * Decrypts a previously encrypted PKCE code_verifier.
+   */
+  public static decryptPkceVerifier(ciphertext: string, secretKeyMaterial: string): string {
+    const parts = (ciphertext || '').split(':');
+    if (parts.length !== 3) {
+      throw new Error('OIDC_PKCE_CORRUPT: Malformed encrypted code_verifier.');
+    }
+    const [ivHex, tagHex, dataHex] = parts;
+    const key = crypto.createHash('sha256').update(`oidc_pkce:${secretKeyMaterial}`).digest();
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    return Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]).toString('utf8');
+  }
+
+  /**
    * Builds RP-initiated logout redirect URL.
    */
   public static buildLogoutUrl(

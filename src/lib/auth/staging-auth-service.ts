@@ -816,4 +816,179 @@ export class StagingAuthService {
       mfa_enabled: Boolean(r.mfa_enabled),
     };
   }
+
+  /**
+   * Securely links a verified OIDC subject to an existing staging/production user account
+   * and issues a server-backed session + CSRF token.
+   * Security guarantees:
+   *   - Matches first by immutable (oidc_issuer, oidc_subject)
+   *   - Links by email ONLY when email_verified === true and account is ACTIVE
+   *   - Never auto-provisions or elevates privileged roles from IdP claims
+   *   - Requires IdP MFA claim (`amr` containing mfa/otp/hwk/totp/sms) for privileged accounts
+   */
+  public async completeOidcLogin(params: {
+    issuer: string;
+    subject: string;
+    email?: string;
+    emailVerified?: boolean;
+    amr?: string[];
+    ipAddress?: string;
+    userAgent?: string;
+    sessionTtlSeconds?: number;
+  }): Promise<LoginResult> {
+    const normalizedEmail = params.email?.trim().toLowerCase();
+
+    // 1. Lookup by immutable (oidc_issuer, oidc_subject)
+    let userRes = await this.db.query<any>(
+      `SELECT id, email, role, participant_id, email_verified, status, mfa_enabled, oidc_issuer, oidc_subject
+       FROM auth_users
+       WHERE oidc_issuer = $1 AND oidc_subject = $2;`,
+      [params.issuer, params.subject]
+    );
+
+    // 2. Secure initial account linking ONLY when email is verified at IdP and account has no conflicting OIDC subject
+    if (userRes.rows.length === 0 && normalizedEmail && params.emailVerified === true) {
+      const byEmail = await this.db.query<any>(
+        `SELECT id, email, role, participant_id, email_verified, status, mfa_enabled, oidc_issuer, oidc_subject
+         FROM auth_users
+         WHERE email = $1;`,
+        [normalizedEmail]
+      );
+      if (byEmail.rows.length > 0) {
+        const candidate = byEmail.rows[0];
+        if (candidate.oidc_subject && candidate.oidc_subject !== params.subject) {
+          await this.logAudit('OIDC_LINK_CONFLICT', 'DENIED', {
+            authUserId: Number(candidate.id),
+            actorRole: candidate.role,
+            ipAddress: params.ipAddress,
+            details: { issuer: params.issuer },
+          });
+          return {
+            success: false,
+            code: 'OIDC_ACCOUNT_CONFLICT',
+            error: 'Account is already linked to a different external identity subject.',
+          };
+        }
+        await this.db.query(
+          `UPDATE auth_users
+           SET oidc_issuer = $1, oidc_subject = $2, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $3;`,
+          [params.issuer, params.subject, Number(candidate.id)]
+        );
+        userRes = byEmail;
+      }
+    }
+
+    if (userRes.rows.length === 0) {
+      await this.logAudit('OIDC_LOGIN_UNLINKED', 'DENIED', {
+        ipAddress: params.ipAddress,
+        details: { issuer: params.issuer },
+      });
+      return {
+        success: false,
+        code: 'OIDC_ACCOUNT_NOT_PROVISIONED',
+        error: 'No provisioned platform account matches this external identity. Register or contact an administrator.',
+      };
+    }
+
+    const row = userRes.rows[0];
+    const authUserId = Number(row.id);
+
+    if (row.status !== 'ACTIVE') {
+      await this.logAudit('OIDC_LOGIN_INACTIVE', 'DENIED', {
+        authUserId,
+        actorRole: row.role,
+        ipAddress: params.ipAddress,
+      });
+      return {
+        success: false,
+        code: 'ACCOUNT_INACTIVE',
+        error: 'Account is not active.',
+      };
+    }
+
+    const amrSet = new Set((params.amr || []).map((a) => String(a).toLowerCase()));
+    const mfaVerified =
+      amrSet.has('mfa') ||
+      amrSet.has('otp') ||
+      amrSet.has('totp') ||
+      amrSet.has('hwk') ||
+      amrSet.has('swk') ||
+      amrSet.has('sms');
+
+    if (PRIVILEGED_ROLES.has(row.role as UserRole) && row.mfa_enabled && !mfaVerified) {
+      await this.logAudit('OIDC_MFA_REQUIRED', 'DENIED', {
+        authUserId,
+        actorRole: row.role,
+        ipAddress: params.ipAddress,
+      });
+      return {
+        success: false,
+        requiresMfa: true,
+        code: 'OIDC_MFA_REQUIRED',
+        error: 'Privileged accounts require MFA verification from the identity provider.',
+      };
+    }
+
+    const ttl = params.sessionTtlSeconds || DEFAULT_SESSION_TTL_SECONDS;
+    const principalUserId = row.participant_id ? String(row.participant_id) : String(authUserId);
+    const sessionId = crypto.randomBytes(24).toString('hex');
+    const { csrfToken, csrfTokenHash } = SessionManager.generateCsrfToken();
+
+    await this.db.query(
+      `UPDATE auth_users
+       SET last_login_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1;`,
+      [authUserId]
+    );
+
+    await this.db.query(
+      `INSERT INTO auth_sessions (
+        session_id, auth_user_id, principal_user_id, role, csrf_token_hash,
+        mfa_verified, expires_at, ip_address, user_agent
+      ) VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP + ($7 || ' seconds')::interval, $8, $9);`,
+      [
+        sessionId,
+        authUserId,
+        principalUserId,
+        row.role,
+        csrfTokenHash,
+        mfaVerified,
+        String(ttl),
+        params.ipAddress || null,
+        params.userAgent || null,
+      ]
+    );
+
+    const token = SessionManager.createSessionToken(principalUserId, row.role as UserRole, ttl, {
+      sessionId,
+      authUserId,
+      csrfTokenHash,
+      mfaVerified,
+      authMethod: 'oidc',
+    });
+
+    await this.logAudit('OIDC_LOGIN_SUCCESS', 'SUCCESS', {
+      authUserId,
+      sessionId,
+      actorRole: row.role,
+      ipAddress: params.ipAddress,
+      details: { issuer: params.issuer, mfaVerified },
+    });
+
+    return {
+      success: true,
+      token,
+      csrfToken,
+      sessionId,
+      expiresInSeconds: ttl,
+      user: {
+        authUserId,
+        email: row.email,
+        role: row.role,
+        participantId: row.participant_id ? Number(row.participant_id) : null,
+        mfaEnabled: Boolean(row.mfa_enabled),
+      },
+    };
+  }
 }

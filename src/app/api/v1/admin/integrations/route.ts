@@ -1,7 +1,11 @@
 // =============================================================================
 // Integration Admin API Route
-// Serves: Financial execution gate status, escrow account balances, eSign stats,
-//         repayment collection status, and transactional outbox synchronization state.
+// Phase 13.2 Section 11:
+//   - Enforces verified session revocation via RBACGuard.extractAuthVerified(req)
+//   - Returns authoritative 6-state Provider Connectivity Matrix:
+//       CONNECTED_AND_VERIFIED | CONNECTED_NOT_VERIFIED | NOT_CONFIGURED |
+//       DEGRADED | SIMULATED | NOT_TESTED
+//   - Never exposes credentials, passwords, or API secrets
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -10,9 +14,7 @@ import { PostgresConnectionManager } from '@/db/client';
 import { EscrowReconciliationEngine } from '@/lib/escrow/reconciliation';
 import { FineractSyncService } from '@/lib/fineract/sync';
 import { RBACGuard } from '@/lib/auth/rbac';
-import { RedisService } from '@/lib/infra/redis';
-import { OidcProviderAdapter } from '@/lib/auth/oidc-adapter';
-import { NotificationProviderService } from '@/lib/notifications/provider';
+import { ProviderStatusService } from '@/lib/infra/provider-status';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +34,7 @@ function serializeBigInts(obj: any): any {
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     RBACGuard.requireRole(auth, ['ADMIN', 'OPERATIONS', 'COMPLIANCE']);
 
     const client = await PostgresConnectionManager.getClient();
@@ -64,7 +66,7 @@ export async function GET(req: NextRequest) {
     }
 
     const scheduleStatsRes = await client.query(
-      `SELECT status, count(*) as count, COALESCE(SUM(total_installment_paise), 0) as total_paise 
+      `SELECT status, count(*) as count, COALESCE(SUM(total_installment_paise), 0) as total_paise
        FROM repayment_schedules GROUP BY status;`
     );
     const scheduleStats = scheduleStatsRes.rows.map((r: any) => ({
@@ -92,32 +94,29 @@ export async function GET(req: NextRequest) {
       `SELECT * FROM fineract_gl_mappings ORDER BY app_account_code ASC;`
     );
 
-    // 8. Truthful Deployment & Provider Connectivity Matrix
-    const redisHealth = await RedisService.checkHealth();
-    const oidcStatus = OidcProviderAdapter.getStatus();
-    const fineractStatus = await new FineractSyncService().verifyLiveConnectivity();
-    const notificationStatus = NotificationProviderService.getProviderStatus();
+    // 8. Authoritative 6-State Provider Connectivity & Telemetry Matrix (Section 11)
+    const providers = await ProviderStatusService.buildProviderMatrix(client);
+    const providerMatrix: Record<string, string> = {};
+    for (const p of providers) {
+      providerMatrix[p.providerKey] = p.status;
+    }
 
-    return NextResponse.json(serializeBigInts({
-      success: true,
-      gateStatus,
-      providerMatrix: {
-        database: client.engineType === 'standalone_postgresql' ? 'REAL_AND_VERIFIED' : 'SIMULATED_PGLITE',
-        redis: redisHealth.mode,
-        oidcIdp: oidcStatus.status,
-        fineract: fineractStatus.status,
-        escrowTrustee: 'SIMULATED',
-        notifications: notificationStatus,
-      },
-      escrowAccounts: escrowAccountsRes.rows,
-      esignCounts,
-      mandateCounts,
-      scheduleStats,
-      outboxCounts,
-      recentReconciliationBatches: batchesRes.rows,
-      glMappings: glMappingsRes.rows,
-      timestamp: new Date().toISOString(),
-    }));
+    return NextResponse.json(
+      serializeBigInts({
+        success: true,
+        gateStatus,
+        providers,
+        providerMatrix,
+        escrowAccounts: escrowAccountsRes.rows,
+        esignCounts,
+        mandateCounts,
+        scheduleStats,
+        outboxCounts,
+        recentReconciliationBatches: batchesRes.rows,
+        glMappings: glMappingsRes.rows,
+        timestamp: new Date().toISOString(),
+      })
+    );
   } catch (err: any) {
     if (err.message?.includes('Authentication Required') || err.message?.includes('Unauthorized')) {
       return RBACGuard.handleAuthError(err);
@@ -132,7 +131,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     RBACGuard.requireRole(auth, ['ADMIN', 'OPERATIONS']);
     RBACGuard.requireCsrfForCookieMutation(req, auth);
 
@@ -150,10 +149,12 @@ export async function POST(req: NextRequest) {
     if (action === 'COMPARE_TRIAL_BALANCE') {
       const syncService = new FineractSyncService();
       const report = await syncService.compareTrialBalance(client);
-      return NextResponse.json(serializeBigInts({
-        success: true,
-        report,
-      }));
+      return NextResponse.json(
+        serializeBigInts({
+          success: true,
+          report,
+        })
+      );
     }
 
     return NextResponse.json(
@@ -161,7 +162,11 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   } catch (err: any) {
-    if (err.message?.includes('Authentication Required') || err.message?.includes('Unauthorized') || err.message?.includes('CSRF_')) {
+    if (
+      err.message?.includes('Authentication Required') ||
+      err.message?.includes('Unauthorized') ||
+      err.message?.includes('CSRF_')
+    ) {
       return RBACGuard.handleAuthError(err);
     }
     console.error('Error handling integration action:', err);

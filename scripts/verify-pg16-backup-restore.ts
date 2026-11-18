@@ -75,7 +75,7 @@ export async function runStandaloneBackupRestoreVerification(existingHarness?: S
       path.join(process.cwd(), 'src/db/migrations')
     );
     const applied = await runner.migrate();
-    assert.strictEqual(applied.length, 16, 'Source DB must apply all 16 migrations');
+    assert.strictEqual(applied.length, 17, 'Source DB must apply all 17 migrations');
     await migratorClient.end();
 
     // 2. Populate synthetic staging financial + compliance data using least-privilege app role

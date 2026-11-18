@@ -80,7 +80,7 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
           migrationsDir
         );
         const appliedFirst = await runner.migrate();
-        assert.strictEqual(appliedFirst.length, 16, `Expected 16 migrations, got ${appliedFirst.length}`);
+        assert.strictEqual(appliedFirst.length, 17, `Expected 17 migrations, got ${appliedFirst.length}`);
 
         const appliedSecond = await runner.migrate();
         assert.strictEqual(appliedSecond.length, 0, 'Idempotent re-run must apply 0 migrations');
@@ -88,11 +88,12 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
         const recs = await migClient.query<{ version: string; checksum: string }>(
           'SELECT version, checksum FROM schema_migrations ORDER BY version ASC;'
         );
-        assert.strictEqual(recs.rows.length, 16);
+        assert.strictEqual(recs.rows.length, 17);
         assert.strictEqual(recs.rows[0].version, '001');
         assert.strictEqual(recs.rows[13].version, '014');
         assert.strictEqual(recs.rows[14].version, '015');
         assert.strictEqual(recs.rows[15].version, '016');
+        assert.strictEqual(recs.rows[16].version, '017');
       } finally {
         await migClient.end();
       }
@@ -158,6 +159,7 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
           '014_consent_defaults_and_audit_remediation.sql',
           '015_staging_auth_and_sessions.sql',
           '016_notification_delivery_and_reconciliation.sql',
+          '017_external_providers_and_telemetry.sql',
         ]);
 
         const preserved = await migClient.query<{ email: string }>(

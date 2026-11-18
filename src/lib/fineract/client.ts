@@ -60,6 +60,103 @@ export class FineractClient {
     return this.explicitlyConfigured;
   }
 
+  public getTenantId(): string {
+    return this.config.tenantId;
+  }
+
+  public getBaseUrlRedacted(): string {
+    try {
+      const u = new URL(this.config.baseUrl);
+      return `${u.protocol}//${u.host}${u.pathname}`;
+    } catch {
+      return 'INVALID_URL';
+    }
+  }
+
+  /**
+   * Authenticates credentials & verifies tenant access against Fineract (/authentication or /offices)
+   */
+  public async verifyAuthentication(correlationId: string = 'auth_verify'): Promise<FineractApiResponse> {
+    const url = `${this.config.baseUrl}/offices`;
+    return this.executeRequest(url, 'GET', undefined, correlationId);
+  }
+
+  /**
+   * Lists existing loan products in Apache Fineract
+   */
+  public async getLoanProducts(correlationId: string = 'loan_products_list'): Promise<FineractApiResponse<any[]>> {
+    const url = `${this.config.baseUrl}/loanproducts`;
+    return this.executeRequest(url, 'GET', undefined, correlationId);
+  }
+
+  /**
+   * Creates a staging P2P loan product in Apache Fineract
+   */
+  public async createLoanProduct(
+    payload: {
+      name: string;
+      shortName: string;
+      currencyCode?: string;
+      digitsAfterDecimal?: number;
+      principal: number;
+      minPrincipal?: number;
+      maxPrincipal?: number;
+      numberOfRepayments: number;
+      repaymentEvery: number;
+      repaymentFrequencyType: number;
+      interestRatePerPeriod: number;
+      interestRateFrequencyType: number;
+      amortizationType: number;
+      interestType: number;
+      interestCalculationPeriodType: number;
+      transactionProcessingStrategyCode: string;
+      accountingRule: number;
+    },
+    correlationId: string = 'loan_product_create'
+  ): Promise<FineractApiResponse<{ resourceId: number }>> {
+    const url = `${this.config.baseUrl}/loanproducts`;
+    return this.executeRequest(
+      url,
+      'POST',
+      {
+        currencyCode: 'INR',
+        digitsAfterDecimal: 2,
+        inMultiplesOf: 1,
+        locale: 'en',
+        dateFormat: 'dd MMMM yyyy',
+        ...payload,
+      },
+      correlationId
+    );
+  }
+
+  /**
+   * Retrieves transactions for a specific loan account in Apache Fineract
+   */
+  public async getLoanTransactions(
+    fineractLoanId: number,
+    correlationId: string = 'loan_tx_list'
+  ): Promise<FineractApiResponse<{ id: number; transactions?: any[] }>> {
+    const url = `${this.config.baseUrl}/loans/${fineractLoanId}?associations=transactions`;
+    return this.executeRequest(url, 'GET', undefined, correlationId);
+  }
+
+  /**
+   * Retrieves posted General Ledger journal entries from Apache Fineract
+   */
+  public async getJournalEntries(
+    params: { glAccountId?: number; transactionId?: string; limit?: number } = {},
+    correlationId: string = 'gl_entries_list'
+  ): Promise<FineractApiResponse<{ totalFilteredRecords?: number; pageItems?: any[] }>> {
+    const qs = new URLSearchParams();
+    if (params.glAccountId !== undefined) qs.set('glAccountId', String(params.glAccountId));
+    if (params.transactionId) qs.set('transactionId', params.transactionId);
+    if (params.limit !== undefined) qs.set('limit', String(params.limit));
+    const query = qs.toString();
+    const url = `${this.config.baseUrl}/journalentries${query ? `?${query}` : ''}`;
+    return this.executeRequest(url, 'GET', undefined, correlationId);
+  }
+
   /**
    * Creates a borrower/lender client record in Apache Fineract
    */

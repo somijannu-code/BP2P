@@ -1,20 +1,60 @@
 // =============================================================================
-// Next.js Edge Middleware: Security Headers, Request Correlation IDs, & Cookie CSRF
-// Phase 13 Workstream D & F: Hardened HTTP response posture & traceability
+// Next.js Edge Middleware: Security Headers, CORS Restrictions, Trusted Client IP,
+// Request Correlation IDs, Payload Limits & Cookie CSRF Protection
+// Phase 13.2: Hardened external HTTPS & reverse-proxy posture
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-// Public unauthenticated auth entry points exempt from pre-existing CSRF cookie check
+// Public unauthenticated auth entry points & HMAC-signed external webhooks
+// exempt from ambient session-cookie CSRF check (webhooks enforce HMAC-SHA256).
 const CSRF_EXEMPT_PATHS = new Set([
   '/api/v1/auth/login',
   '/api/v1/auth/register',
   '/api/v1/auth/recovery',
+  '/api/v1/auth/oidc/login',
+  '/api/v1/auth/oidc/callback',
+  '/api/v1/notifications/webhook',
 ]);
 
 const MAX_API_BODY_BYTES = 1_048_576; // 1 MiB request-size limit
+
+function getAllowedCorsOrigins(req: NextRequest): Set<string> {
+  const allowed = new Set<string>();
+  const raw = (process.env.CORS_ALLOWED_ORIGINS || '').trim();
+  if (raw) {
+    for (const entry of raw.split(',')) {
+      const normalized = entry.trim().replace(/\/$/, '');
+      if (normalized && normalized !== '*') {
+        allowed.add(normalized);
+      }
+    }
+  }
+  const baseUrl = (process.env.STAGING_BASE_URL || '').trim().replace(/\/$/, '');
+  if (baseUrl) allowed.add(baseUrl);
+
+  const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
+  const proto = req.headers.get('x-forwarded-proto') || req.nextUrl.protocol.replace(':', '') || 'https';
+  if (host) {
+    allowed.add(`${proto}://${host}`);
+  }
+  return allowed;
+}
+
+function extractTrustedClientIp(req: NextRequest): string {
+  const realIp = (req.headers.get('x-real-ip') || '').trim();
+  if (realIp) return realIp;
+
+  const xff = (req.headers.get('x-forwarded-for') || '').trim();
+  if (xff) {
+    const hops = xff.split(',').map((s) => s.trim()).filter(Boolean);
+    if (hops.length > 0) return hops[0];
+  }
+
+  return '127.0.0.1';
+}
 
 export function middleware(req: NextRequest) {
   const correlationId =
@@ -24,8 +64,66 @@ export function middleware(req: NextRequest) {
 
   const method = req.method.toUpperCase();
   const pathname = req.nextUrl.pathname;
+  const origin = req.headers.get('origin')?.trim().replace(/\/$/, '') || null;
+  const clientIp = extractTrustedClientIp(req);
 
-  // Enforce request-size limit on API endpoints
+  // 1. Strict CORS Policy on /api/* endpoints (never allow '*' with credentials)
+  if (pathname.startsWith('/api/') && origin) {
+    const allowedOrigins = getAllowedCorsOrigins(req);
+    const isOriginAllowed = allowedOrigins.has(origin);
+
+    if (method === 'OPTIONS') {
+      if (!isOriginAllowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'CORS_ORIGIN_REJECTED',
+            error: 'Cross-origin API preflight rejected by strict CORS policy.',
+            correlationId,
+          },
+          {
+            status: 403,
+            headers: {
+              'X-Request-Id': correlationId,
+              Vary: 'Origin',
+            },
+          }
+        );
+      }
+      return new NextResponse(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': origin,
+          'Access-Control-Allow-Credentials': 'true',
+          'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-CSRF-Token, X-Request-Id, Idempotency-Key',
+          'Access-Control-Max-Age': '600',
+          Vary: 'Origin',
+          'X-Request-Id': correlationId,
+        },
+      });
+    }
+
+    if (!isOriginAllowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'CORS_ORIGIN_REJECTED',
+          error: 'Cross-origin API request rejected by strict CORS policy.',
+          correlationId,
+        },
+        {
+          status: 403,
+          headers: {
+            'X-Request-Id': correlationId,
+            Vary: 'Origin',
+          },
+        }
+      );
+    }
+  }
+
+  // 2. Enforce request-size limit on API endpoints
   if (pathname.startsWith('/api/') && MUTATING_METHODS.has(method)) {
     const contentLength = Number(req.headers.get('content-length') || '0');
     if (contentLength > MAX_API_BODY_BYTES) {
@@ -41,7 +139,7 @@ export function middleware(req: NextRequest) {
     }
   }
 
-  // Enforce Origin + Double-Submit CSRF protection for cookie-authenticated API mutations
+  // 3. Enforce Origin + Double-Submit CSRF protection for cookie-authenticated API mutations
   if (
     pathname.startsWith('/api/') &&
     MUTATING_METHODS.has(method) &&
@@ -65,8 +163,7 @@ export function middleware(req: NextRequest) {
         );
       }
 
-      const origin = req.headers.get('origin');
-      const host = req.headers.get('host');
+      const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
       if (origin && host) {
         try {
           if (new URL(origin).host !== host) {
@@ -106,12 +203,13 @@ export function middleware(req: NextRequest) {
 
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set('x-request-id', correlationId);
+  requestHeaders.set('x-client-ip', clientIp);
 
   const res = NextResponse.next({
     request: { headers: requestHeaders },
   });
 
-  // Security & Observability Headers
+  // 4. Security & Observability Headers
   res.headers.set('X-Request-Id', correlationId);
   res.headers.set('X-Content-Type-Options', 'nosniff');
   res.headers.set('X-Frame-Options', 'DENY');
@@ -122,6 +220,12 @@ export function middleware(req: NextRequest) {
     'Content-Security-Policy',
     "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
   );
+
+  if (pathname.startsWith('/api/') && origin) {
+    res.headers.set('Access-Control-Allow-Origin', origin);
+    res.headers.set('Access-Control-Allow-Credentials', 'true');
+    res.headers.set('Vary', 'Origin');
+  }
 
   if (process.env.APP_ENV === 'staging' || process.env.APP_ENV === 'production') {
     res.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
