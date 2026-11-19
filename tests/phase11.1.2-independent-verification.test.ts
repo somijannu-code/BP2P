@@ -139,13 +139,13 @@ export async function runPhase11_1_2Tests(): Promise<{ passed: number; failed: n
   // SUITE 1: Session-Derived Lender Identity & BOLA/IDOR Enforcement
   // =========================================================================
   await test('Session Identity 1: Valid lender session resolves identity without requiring body.lenderId', () => {
-    const auth: AuthContext = { isAuthenticated: true, userId: '9911', role: 'LENDER' };
+    const auth: AuthContext = { isAuthenticated: true, userId: '9911', role: 'LENDER', isOperations: false, isBorrower: false, isLender: true, isCollections: false, isCompliance: false };
     const resolvedId = RBACGuard.assertLenderInvestmentAuthority(auth);
     assert.strictEqual(resolvedId, 9911n);
   });
 
   await test('Session Identity 2: Missing session throws Authentication Required', () => {
-    const unauth: AuthContext = { isAuthenticated: false, userId: null, role: null };
+    const unauth: AuthContext = { isAuthenticated: false, userId: null as any, role: null as any, isOperations: false, isBorrower: false, isLender: false, isCollections: false, isCompliance: false };
     assert.throws(
       () => RBACGuard.assertLenderInvestmentAuthority(unauth),
       /Authentication Required/
@@ -153,13 +153,13 @@ export async function runPhase11_1_2Tests(): Promise<{ passed: number; failed: n
   });
 
   await test('Session Identity 3: Borrower and Admin roles are strictly blocked from committing investments', () => {
-    const borrowerAuth: AuthContext = { isAuthenticated: true, userId: '9811', role: 'BORROWER' };
+    const borrowerAuth: AuthContext = { isAuthenticated: true, userId: '9811', role: 'BORROWER', isOperations: false, isBorrower: true, isLender: false, isCollections: false, isCompliance: false };
     assert.throws(
       () => RBACGuard.assertLenderInvestmentAuthority(borrowerAuth),
       /Unauthorized: Role 'BORROWER' is not permitted/
     );
 
-    const adminAuth: AuthContext = { isAuthenticated: true, userId: '1', role: 'ADMIN' };
+    const adminAuth: AuthContext = { isAuthenticated: true, userId: '1', role: 'ADMIN', isOperations: true, isBorrower: false, isLender: false, isCollections: false, isCompliance: false };
     assert.throws(
       () => RBACGuard.assertLenderInvestmentAuthority(adminAuth),
       /Unauthorized: Role 'ADMIN' is not permitted/
@@ -167,7 +167,7 @@ export async function runPhase11_1_2Tests(): Promise<{ passed: number; failed: n
   });
 
   await test('Session Identity 4: Client-supplied mismatched lenderId throws BOLA_IDOR_VIOLATION and cannot override session', () => {
-    const validSession: AuthContext = { isAuthenticated: true, userId: '9911', role: 'LENDER' };
+    const validSession: AuthContext = { isAuthenticated: true, userId: '9911', role: 'LENDER', isOperations: false, isBorrower: false, isLender: true, isCollections: false, isCompliance: false };
     assert.throws(
       () => RBACGuard.assertLenderInvestmentAuthority(validSession, '9912'),
       /BOLA_IDOR_VIOLATION: Authenticated lender '9911' cannot submit commitments for lender '9912'/
@@ -390,13 +390,25 @@ export async function runPhase11_1_2Tests(): Promise<{ passed: number; failed: n
     // Verify that failing inside a transaction rolls back and allows subsequent valid allocation
     let rollbackCaught = false;
     try {
-      await client.exec('BEGIN;');
+      if (client.exec) {
+        await client.exec('BEGIN;');
+      } else {
+        await client.query('BEGIN;');
+      }
       await client.query('SELECT pg_advisory_xact_lock(88888888::bigint);');
       // Deliberately trigger SQL error to force rollback
       await client.query('INSERT INTO non_existent_table VALUES (1);');
-      await client.exec('COMMIT;');
+      if (client.exec) {
+        await client.exec('COMMIT;');
+      } else {
+        await client.query('COMMIT;');
+      }
     } catch {
-      await client.exec('ROLLBACK;');
+      if (client.exec) {
+        await client.exec('ROLLBACK;');
+      } else {
+        await client.query('ROLLBACK;');
+      }
       rollbackCaught = true;
     }
     assert.strictEqual(rollbackCaught, true);

@@ -321,8 +321,9 @@ export class RBACGuard {
   public static handleAuthError(err: any): NextResponse {
     const msg = err.message || 'Access Denied';
     const isTenantError = msg.includes('Tenant Isolation Violation');
-    const isMakerCheckerError = msg.includes('Maker-Checker Invariant Violation');
+    const isMakerCheckerError = msg.includes('Maker-Checker Invariant Violation') || msg.includes('MAKER_CHECKER_SELF_APPROVAL_PROHIBITED');
     const isBolaError = msg.includes('BOLA_IDOR_VIOLATION');
+    const isWaiverExecutionError = msg.includes('UNAUTHORIZED_WAIVER_EXECUTION');
     const isWaiverError = msg.includes('UNAUTHORIZED_WAIVER');
     const isCsrfError = msg.includes('CSRF_');
     const isUnauth = msg.includes('Authentication Required');
@@ -339,6 +340,9 @@ export class RBACGuard {
     } else if (isBolaError) {
       status = 403;
       code = 'BOLA_IDOR_VIOLATION';
+    } else if (isWaiverExecutionError) {
+      status = 403;
+      code = 'UNAUTHORIZED_WAIVER_EXECUTION';
     } else if (isWaiverError) {
       status = 403;
       code = 'UNAUTHORIZED_WAIVER';

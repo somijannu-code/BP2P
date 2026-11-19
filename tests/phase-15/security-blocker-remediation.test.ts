@@ -505,7 +505,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
     const originalAppEnv = process.env.APP_ENV;
     const originalFlag = process.env.ENABLE_DEV_PERSONA_SWITCH;
 
-    process.env.NODE_ENV = 'development';
+    (process.env as any).NODE_ENV = 'development';
     delete process.env.APP_ENV;
     process.env.ENABLE_DEV_PERSONA_SWITCH = 'true';
 
@@ -518,7 +518,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
       const json = await res.json();
       assert(json.code === 'PRIVILEGED_ROLE_SWITCH_BLOCKED' || json.code === 'PERSONA_SWITCH_DISABLED');
     } finally {
-      process.env.NODE_ENV = originalNodeEnv;
+      (process.env as any).NODE_ENV = originalNodeEnv;
       process.env.APP_ENV = originalAppEnv;
       process.env.ENABLE_DEV_PERSONA_SWITCH = originalFlag;
     }
@@ -536,7 +536,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
       const origApp = process.env.APP_ENV;
       const origFlag = process.env.ENABLE_DEV_PERSONA_SWITCH;
 
-      process.env.NODE_ENV = envConf.NODE_ENV;
+      (process.env as any).NODE_ENV = envConf.NODE_ENV;
       process.env.APP_ENV = envConf.APP_ENV;
       if (envConf.ENABLE_DEV_PERSONA_SWITCH) {
         process.env.ENABLE_DEV_PERSONA_SWITCH = envConf.ENABLE_DEV_PERSONA_SWITCH;
@@ -555,7 +555,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
           `Persona switch must fail closed with 403 in ${JSON.stringify(envConf)}`
         );
       } finally {
-        process.env.NODE_ENV = origNode;
+        (process.env as any).NODE_ENV = origNode;
         process.env.APP_ENV = origApp;
         process.env.ENABLE_DEV_PERSONA_SWITCH = origFlag;
       }
@@ -689,7 +689,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
   // ===========================================================================
   // 9. SEC-11: Session Token Redaction
   // ===========================================================================
-  await test('SEC-11: Redaction covers current and future Bankscart session tokens and cookies', () => {
+  await test('SEC-11: Redaction covers current and future Bankscart session tokens and cookies', async () => {
     const rawString =
       'Request with ldc_session=e9a7e6c4b2d1f0a8 and bankscart_session=xyz987654321 and ldc_csrf=abc12345 and bankscart_csrf=csrf998877';
     const sanitized = EnvironmentSecurityValidator.sanitizeForLog(rawString);
@@ -702,7 +702,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
     assert(sanitized.includes('bankscart_csrf=[REDACTED]'));
   });
 
-  await test('SEC-11: Object sanitization redacts session and token keys', () => {
+  await test('SEC-11: Object sanitization redacts session and token keys', async () => {
     const rawObj = {
       user: 'test_user',
       bankscart_session: 'secret_token_value',
@@ -721,7 +721,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
   // ===========================================================================
   // 10. SEC-12: TOTP Issuer Configuration
   // ===========================================================================
-  await test('SEC-12: TOTP auth URI respects TOTP_ISSUER environment override without breaking RFC 6238 math', () => {
+  await test('SEC-12: TOTP auth URI respects TOTP_ISSUER environment override without breaking RFC 6238 math', async () => {
     const secret = TotpMfa.generateSecret();
     const defaultUri = TotpMfa.buildOtpAuthUri('test@bankscart.com', secret);
     assert(defaultUri.includes('issuer=LenDenClub-Staging'));

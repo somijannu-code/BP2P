@@ -56,7 +56,8 @@ export class LedgerService {
    */
   public static async postJournalEntry(
     draft: JournalEntryDraft,
-    client: DatabaseClient
+    client: DatabaseClient,
+    options?: { inTransaction?: boolean }
   ): Promise<PostedJournalEntry> {
     // 1. Invariant Validation: Balanced Debits & Credits
     let totalDebits = 0n;
@@ -101,10 +102,13 @@ export class LedgerService {
     }
 
     // 3. Insert Journal Entry & Lines in a Transaction
-    if (client.exec) {
-      await client.exec('BEGIN;');
-    } else {
-      await client.query('BEGIN;');
+    const manageTx = !options?.inTransaction;
+    if (manageTx) {
+      if (client.exec) {
+        await client.exec('BEGIN;');
+      } else {
+        await client.query('BEGIN;');
+      }
     }
 
     try {
@@ -143,10 +147,12 @@ export class LedgerService {
         );
       }
 
-      if (client.exec) {
-        await client.exec('COMMIT;');
-      } else {
-        await client.query('COMMIT;');
+      if (manageTx) {
+        if (client.exec) {
+          await client.exec('COMMIT;');
+        } else {
+          await client.query('COMMIT;');
+        }
       }
 
       return {
@@ -161,10 +167,12 @@ export class LedgerService {
         createdAt: new Date(),
       };
     } catch (err) {
-      if (client.exec) {
-        await client.exec('ROLLBACK;');
-      } else {
-        await client.query('ROLLBACK;');
+      if (manageTx) {
+        if (client.exec) {
+          await client.exec('ROLLBACK;');
+        } else {
+          await client.query('ROLLBACK;');
+        }
       }
       throw err;
     }

@@ -122,7 +122,23 @@ export async function runServicingSettlementTests(): Promise<{ passed: number; f
       'Settlement total invariant: principal + interest - waiver (5,280,928 paise)'
     );
 
-    // Test 3: Execute Settlement Payoff against Quote
+    // Test 3: Dual-Control Maker-Checker Approval for Waiver
+    const prop = await LoanSettlementService.getWaiverProposalByQuote(quote.quote_uuid, { client });
+    assert(prop !== null, 'Settlement waiver proposal automatically created for waiver');
+    assert(prop!.status === 'PENDING_CHECKER_APPROVAL', 'Proposal initially in PENDING_CHECKER_APPROVAL');
+
+    // Independent Checker approves
+    await LoanSettlementService.decideSettlementWaiver(
+      {
+        proposalUuid: prop!.proposal_uuid,
+        decision: 'APPROVE',
+        checkerUserId: 'CHECKER_OFFICER_99',
+        decisionNotes: 'Approved discretionary ₹500 concession',
+      },
+      { client }
+    );
+
+    // Test 4: Execute Settlement Payoff against Quote
     const settleResult = await LoanSettlementService.executeFinalSettlement(
       testLoanId,
       quote.quote_uuid,

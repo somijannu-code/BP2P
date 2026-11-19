@@ -251,6 +251,21 @@ export async function runServicingE2ETests(): Promise<{ passed: number; failed: 
     assert(quote.total_settlement_paise > 0n, 'Step 15: Total payoff quote strictly positive');
 
     // -------------------------------------------------------------------------
+    // Step 15b: Dual-Control Maker-Checker Approval for Early Prepayment Waiver
+    // -------------------------------------------------------------------------
+    const prop = await LoanSettlementService.getWaiverProposalByQuote(quote.quote_uuid, { client });
+    assert(prop !== null, 'Step 15b: Waiver proposal automatically created');
+    await LoanSettlementService.decideSettlementWaiver(
+      {
+        proposalUuid: prop!.proposal_uuid,
+        decision: 'APPROVE',
+        checkerUserId: 'CHECKER_OPS_SUPERVISOR',
+        decisionNotes: 'Approved early settlement concession in E2E workflow',
+      },
+      { client }
+    );
+
+    // -------------------------------------------------------------------------
     // Step 16: Settlement Execution & Balance Clearance
     // -------------------------------------------------------------------------
     const settleRes = await LoanSettlementService.executeFinalSettlement(

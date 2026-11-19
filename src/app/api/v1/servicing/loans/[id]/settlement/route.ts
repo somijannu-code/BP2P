@@ -32,7 +32,7 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { action, waiverPaise = 0, quoteUuid, paymentAmountPaise, transactionId } = body;
+    const { action, waiverPaise = 0, quoteUuid, paymentAmountPaise, transactionId, proposalUuid, decision, decisionNotes, waiverReason } = body;
 
     if (action === 'GENERATE_QUOTE') {
       if (!auth.isOperations && BigInt(waiverPaise || 0) > 0n) {
@@ -42,7 +42,11 @@ export async function POST(
       const quote = await LoanSettlementService.generateSettlementQuote(
         loanId,
         BigInt(waiverPaise),
-        7
+        7,
+        {
+          makerUserId: auth.userId,
+          waiverReason: waiverReason || 'Discretionary early settlement concession',
+        }
       );
       const safeQuote = JSON.parse(
         JSON.stringify(quote, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
@@ -51,6 +55,63 @@ export async function POST(
         success: true,
         message: 'Settlement quote generated successfully',
         data: safeQuote,
+      });
+    }
+
+    if (action === 'PROPOSE_WAIVER') {
+      if (!auth.isOperations) {
+        throw new Error('UNAUTHORIZED_WAIVER: Only operations personnel can propose settlement concessions or waivers.');
+      }
+      if (!waiverPaise || BigInt(waiverPaise) <= 0n) {
+        return NextResponse.json(
+          { success: false, error: 'waiverPaise must be strictly positive' },
+          { status: 400 }
+        );
+      }
+
+      const result = await LoanSettlementService.proposeSettlementWaiver({
+        loanId,
+        waiverPaise: BigInt(waiverPaise),
+        waiverReason: waiverReason || 'Discretionary early settlement waiver proposal',
+        makerUserId: auth.userId,
+        validityDays: body.validityDays || 7,
+      });
+
+      const safeResult = JSON.parse(
+        JSON.stringify(result, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
+      );
+      return NextResponse.json({
+        success: true,
+        message: 'Settlement waiver proposal submitted for Checker approval',
+        data: safeResult,
+      });
+    }
+
+    if (action === 'DECIDE_WAIVER') {
+      if (!auth.isOperations) {
+        throw new Error('UNAUTHORIZED_ROLE_ACTION: Only operations personnel can review or decide settlement waiver proposals.');
+      }
+      if (!proposalUuid || !decision || !['APPROVE', 'REJECT'].includes(decision)) {
+        return NextResponse.json(
+          { success: false, error: 'proposalUuid and valid decision (APPROVE / REJECT) are required' },
+          { status: 400 }
+        );
+      }
+
+      const proposal = await LoanSettlementService.decideSettlementWaiver({
+        proposalUuid,
+        decision,
+        checkerUserId: auth.userId,
+        decisionNotes,
+      });
+
+      const safeProposal = JSON.parse(
+        JSON.stringify(proposal, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
+      );
+      return NextResponse.json({
+        success: true,
+        message: `Settlement waiver proposal ${decision}D successfully`,
+        data: safeProposal,
       });
     }
 
@@ -84,7 +145,10 @@ export async function POST(
     }
 
     return NextResponse.json(
-      { success: false, error: 'Invalid action. Supported: GENERATE_QUOTE, EXECUTE_SETTLEMENT' },
+      {
+        success: false,
+        error: 'Invalid action. Supported: GENERATE_QUOTE, PROPOSE_WAIVER, DECIDE_WAIVER, EXECUTE_SETTLEMENT',
+      },
       { status: 400 }
     );
   } catch (error: any) {

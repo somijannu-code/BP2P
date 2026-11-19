@@ -226,28 +226,28 @@ export async function runPhase11_1_1Tests(): Promise<{ passed: number; failed: n
   // =========================================================================
   await test('Session-Derived Identity: Unauthenticated, non-lender, and BOLA/IDOR tampering rejected', () => {
     // 1. Unauthenticated context rejected
-    const unauth: AuthContext = { isAuthenticated: false, userId: null, role: null };
+    const unauth: AuthContext = { isAuthenticated: false, userId: null as any, role: null as any, isOperations: false, isBorrower: false, isLender: false, isCollections: false, isCompliance: false };
     assert.throws(
       () => RBACGuard.assertLenderInvestmentAuthority(unauth),
       /Authentication Required/
     );
 
     // 2. Non-lender role (e.g. BORROWER) rejected
-    const borrowerAuth: AuthContext = { isAuthenticated: true, userId: '9801', role: 'BORROWER' };
+    const borrowerAuth: AuthContext = { isAuthenticated: true, userId: '9801', role: 'BORROWER', isOperations: false, isBorrower: true, isLender: false, isCollections: false, isCompliance: false };
     assert.throws(
       () => RBACGuard.assertLenderInvestmentAuthority(borrowerAuth),
       /Unauthorized: Role 'BORROWER' is not permitted/
     );
 
     // 3. Non-lender role (e.g. ADMIN) rejected
-    const adminAuth: AuthContext = { isAuthenticated: true, userId: '1', role: 'ADMIN' };
+    const adminAuth: AuthContext = { isAuthenticated: true, userId: '1', role: 'ADMIN', isOperations: true, isBorrower: false, isLender: false, isCollections: false, isCompliance: false };
     assert.throws(
       () => RBACGuard.assertLenderInvestmentAuthority(adminAuth),
       /Unauthorized: Role 'ADMIN' is not permitted/
     );
 
     // 4. BOLA/IDOR Tampering: Session is lender 9901, but body attempts lender 9902
-    const validLenderAuth: AuthContext = { isAuthenticated: true, userId: '9901', role: 'LENDER' };
+    const validLenderAuth: AuthContext = { isAuthenticated: true, userId: '9901', role: 'LENDER', isOperations: false, isBorrower: false, isLender: true, isCollections: false, isCompliance: false };
     assert.throws(
       () => RBACGuard.assertLenderInvestmentAuthority(validLenderAuth, '9902'),
       /BOLA_IDOR_VIOLATION: Authenticated lender '9901' cannot submit commitments for lender '9902'/

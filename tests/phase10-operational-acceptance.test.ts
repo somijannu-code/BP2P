@@ -39,13 +39,14 @@ export async function runOperationalAcceptanceTests(): Promise<{ passed: number;
     try {
       await LedgerService.postJournalEntry(
         {
-          entryType: 'DISBURSEMENT',
-          referenceId: 'OP-ROLLBACK-TEST-01',
-          narration: 'Failed test journal',
+          transactionUuid: '00000000-0000-0000-0000-000000000001',
+          sourceEventType: 'DISBURSEMENT',
+          sourceEventRef: 'OP-ROLLBACK-TEST-01',
+          description: 'Failed test journal',
           idempotencyKey: 'IDEMP-OP-ROLLBACK-01',
           lines: [
-            { accountId: 1001n, direction: 'DEBIT', amountPaise: 100000n },
-            { accountId: 2001n, direction: 'CREDIT', amountPaise: 99999n }, // 1 paise intentional mismatch
+            { accountCode: '1001', direction: 'DEBIT', amountPaise: 100000n },
+            { accountCode: '2001', direction: 'CREDIT', amountPaise: 99999n }, // 1 paise intentional mismatch
           ]
         },
         db
