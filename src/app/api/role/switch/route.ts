@@ -43,7 +43,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Invalid role' }, { status: 400 });
     }
 
-    let userId = '1';
+    // Prohibit unauthenticated escalation to privileged internal roles (SEC-06)
+    if (role !== 'BORROWER' && role !== 'LENDER') {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'PRIVILEGED_ROLE_SWITCH_BLOCKED',
+          error: `Switching to privileged role '${role}' is prohibited via persona switch. Authenticate via /api/v1/auth/login with verified credentials.`,
+        },
+        { status: 403 }
+      );
+    }
+
+    let userId = '101';
     if (role === 'BORROWER') {
       userId = '101';
     } else if (role === 'LENDER') {

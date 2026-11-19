@@ -284,6 +284,8 @@ export class LenderOnboardingService {
     }
 
     // 6. Persist lender_profiles with CA Certificate and exposure verification evidence
+    // Format validation alone does NOT constitute authoritative ICAI verification (SEC-10)
+    // ca_cert_verified_at must remain NULL until verified via maker-checker portal
     const certDetails = compliance.caCertificateDetails;
     await db.query(
       `INSERT INTO lender_profiles
@@ -292,7 +294,7 @@ export class LenderOnboardingService {
         ca_cert_verified_at, nominee_name, nominee_relationship, nominee_contact,
         ca_membership_number, ca_firm_registration_number, ca_udin, ca_certified_net_worth_paise,
         ca_cert_issue_date, ca_cert_expiry_date, exposure_verification_evidence)
-       VALUES ($1, $2, 0, 0, $3, $4, CASE WHEN $3 THEN CURRENT_TIMESTAMP ELSE NULL END, $5, $6, $7,
+       VALUES ($1, $2, 0, 0, $3, $4, NULL, $5, $6, $7,
                $8, $9, $10, $11, $12, $13, $14)
        ON CONFLICT (participant_id) DO UPDATE SET
          declared_outside_p2p_exposure_paise = EXCLUDED.declared_outside_p2p_exposure_paise,
@@ -328,6 +330,8 @@ export class LenderOnboardingService {
           verifiedPlatformExposurePaise: compliance.activePlatformExposurePaise.toString(),
           declaredOutsideExposurePaise: compliance.declaredOutsideExposurePaise.toString(),
           totalAggregatedExposurePaise: compliance.totalAggregatedExposurePaise.toString(),
+          udinFormatValidated: Boolean(certDetails?.isValid),
+          icaiAuthoritativeVerification: 'PENDING_MAKER_CHECKER_VERIFICATION',
         }),
       ]
     );
@@ -346,7 +350,7 @@ export class LenderOnboardingService {
         undefined,
         db
       );
-    } else {
+    } else if (app.status !== 'KYC_VERIFIED') {
       await OnboardingLifecycleManager.transitionStatus(app.id, 'KYC_VERIFIED' as any, undefined, undefined, db);
     }
 

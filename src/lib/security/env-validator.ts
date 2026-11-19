@@ -170,6 +170,9 @@ export class EnvironmentSecurityValidator {
         .replace(/\b\d{4}\s?\d{4}\s?(\d{4})\b/g, 'XXXX-XXXX-$1')
         .replace(/Bearer\s+[A-Za-z0-9-_=.]+/gi, 'Bearer [REDACTED]')
         .replace(/ldc_session=[^;\s]+/gi, 'ldc_session=[REDACTED]')
+        .replace(/bankscart_session=[^;\s]+/gi, 'bankscart_session=[REDACTED]')
+        .replace(/ldc_csrf=[^;\s]+/gi, 'ldc_csrf=[REDACTED]')
+        .replace(/bankscart_csrf=[^;\s]+/gi, 'bankscart_csrf=[REDACTED]')
         .replace(/password(=|:\s*)[^\s&,]+/gi, 'password=[REDACTED]')
         .replace(/postgresql:\/\/[^:]+:[^@]+@/gi, 'postgresql://[USER]:[REDACTED]@');
     }
@@ -182,6 +185,8 @@ export class EnvironmentSecurityValidator {
           lowerKey.includes('password') ||
           lowerKey.includes('secret') ||
           lowerKey.includes('token') ||
+          lowerKey.includes('session') ||
+          lowerKey.includes('csrf') ||
           lowerKey.includes('privatekey') ||
           lowerKey.includes('authorization') ||
           lowerKey.includes('cookie') ||

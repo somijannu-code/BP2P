@@ -236,6 +236,54 @@ export class RBACGuard {
   }
 
   /**
+   * Asserts participant identity authority for onboarding and profile mutations.
+   * Derives participantId authoritatively from the verified session.
+   * If a client supplies a participantId:
+   *   - Operations/Admin can act on behalf of the participant.
+   *   - Regular participants (BORROWER/LENDER) must match their session userId exactly, or fail with BOLA_IDOR_VIOLATION (403).
+   *   - Anonymous requests fail with AUTHENTICATION_REQUIRED (401).
+   */
+  public static assertParticipantAuthority(
+    auth: AuthContext,
+    expectedRole?: UserRole,
+    suppliedParticipantId?: string | number | bigint | null
+  ): number {
+    this.requireAuthenticated(auth);
+
+    if (expectedRole && auth.role !== expectedRole && !auth.isOperations) {
+      throw new Error(`Unauthorized: Role '${auth.role}' is not permitted to perform actions reserved for '${expectedRole}'.`);
+    }
+
+    if (auth.isOperations) {
+      if (suppliedParticipantId !== undefined && suppliedParticipantId !== null && String(suppliedParticipantId).trim() !== '') {
+        const parsed = Number(suppliedParticipantId);
+        if (isNaN(parsed) || parsed <= 0) {
+          throw new Error('Invalid participantId provided.');
+        }
+        return parsed;
+      }
+      const parsed = Number(auth.userId);
+      return isNaN(parsed) ? 0 : parsed;
+    }
+
+    // For non-operations (BORROWER, LENDER, etc.), verify against session identity
+    const sessionParticipantId = Number(auth.userId);
+    if (isNaN(sessionParticipantId) || sessionParticipantId <= 0) {
+      throw new Error('Authentication Required: Valid session participant identity could not be resolved.');
+    }
+
+    if (suppliedParticipantId !== undefined && suppliedParticipantId !== null && String(suppliedParticipantId).trim() !== '') {
+      if (String(suppliedParticipantId).trim() !== String(auth.userId).trim()) {
+        throw new Error(
+          `BOLA_IDOR_VIOLATION: Authenticated ${auth.role} '${auth.userId}' cannot act on behalf of participant '${suppliedParticipantId}'.`
+        );
+      }
+    }
+
+    return sessionParticipantId;
+  }
+
+  /**
    * Asserts Maker-Checker Dual-Control separation:
    * A maker cannot approve or check their own action (MAKER_CHECKER_SELF_APPROVAL_PROHIBITED).
    */
@@ -275,6 +323,7 @@ export class RBACGuard {
     const isTenantError = msg.includes('Tenant Isolation Violation');
     const isMakerCheckerError = msg.includes('Maker-Checker Invariant Violation');
     const isBolaError = msg.includes('BOLA_IDOR_VIOLATION');
+    const isWaiverError = msg.includes('UNAUTHORIZED_WAIVER');
     const isCsrfError = msg.includes('CSRF_');
     const isUnauth = msg.includes('Authentication Required');
     
@@ -290,6 +339,9 @@ export class RBACGuard {
     } else if (isBolaError) {
       status = 403;
       code = 'BOLA_IDOR_VIOLATION';
+    } else if (isWaiverError) {
+      status = 403;
+      code = 'UNAUTHORIZED_WAIVER';
     } else if (isTenantError) {
       status = 403;
       code = 'TENANT_ACCESS_DENIED';

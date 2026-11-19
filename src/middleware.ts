@@ -166,7 +166,10 @@ export function middleware(req: NextRequest) {
       const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
       if (origin && host) {
         try {
-          if (new URL(origin).host !== host) {
+          const originHost = new URL(origin).host;
+          const allowedOrigins = getAllowedCorsOrigins(req);
+          const isOriginAllowed = originHost === host || allowedOrigins.has(origin);
+          if (!isOriginAllowed) {
             return NextResponse.json(
               {
                 success: false,

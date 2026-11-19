@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LoanSettlementService } from '@/lib/servicing/settlement';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { PostgresConnectionManager } from '@/db/client';
 import crypto from 'crypto';
 
 export async function POST(
@@ -14,11 +15,30 @@ export async function POST(
     }
 
     const auth = RBACGuard.extractAuth(request);
-    // Settlement execution and quotes require OPERATIONS, ADMIN, or BORROWER (for quote generation)
+    RBACGuard.requireAuthenticated(auth);
+
+    // Verify loan existence and tenant ownership
+    const db = await PostgresConnectionManager.getClient();
+    const loanRes = await db.query('SELECT borrower_id FROM loans WHERE id = $1', [loanId]);
+    if (loanRes.rows.length === 0) {
+      return NextResponse.json({ success: false, error: 'Loan not found' }, { status: 404 });
+    }
+    const loanBorrowerId = loanRes.rows[0].borrower_id;
+
+    if (auth.role === 'BORROWER') {
+      RBACGuard.requireBorrowerOwnership(auth, loanBorrowerId);
+    } else if (!auth.isOperations) {
+      throw new Error(`Unauthorized: Role '${auth.role}' is not permitted to perform settlement actions.`);
+    }
+
     const body = await request.json();
     const { action, waiverPaise = 0, quoteUuid, paymentAmountPaise, transactionId } = body;
 
     if (action === 'GENERATE_QUOTE') {
+      if (!auth.isOperations && BigInt(waiverPaise || 0) > 0n) {
+        throw new Error('UNAUTHORIZED_WAIVER: Borrowers cannot grant concessions or waivers on their own loans.');
+      }
+
       const quote = await LoanSettlementService.generateSettlementQuote(
         loanId,
         BigInt(waiverPaise),
@@ -36,6 +56,9 @@ export async function POST(
 
     if (action === 'EXECUTE_SETTLEMENT') {
       RBACGuard.assertFinancialMutationAllowed(auth);
+      if (auth.role === 'BORROWER') {
+        RBACGuard.requireBorrowerOwnership(auth, loanBorrowerId);
+      }
 
       if (!quoteUuid || !paymentAmountPaise) {
         return NextResponse.json(

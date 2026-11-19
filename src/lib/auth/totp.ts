@@ -50,9 +50,10 @@ export class TotpMfa {
     return base32Encode(crypto.randomBytes(numBytes));
   }
 
-  public static buildOtpAuthUri(email: string, secret: string, issuer = 'LenDenClub-Staging'): string {
-    const label = encodeURIComponent(`${issuer}:${email}`);
-    return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
+  public static buildOtpAuthUri(email: string, secret: string, issuer?: string): string {
+    const effectiveIssuer = issuer || process.env.TOTP_ISSUER || 'LenDenClub-Staging';
+    const label = encodeURIComponent(`${effectiveIssuer}:${email}`);
+    return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(effectiveIssuer)}&algorithm=SHA1&digits=6&period=30`;
   }
 
   public static generateCode(secret: string, timestampMs = Date.now(), stepSeconds = 30): string {

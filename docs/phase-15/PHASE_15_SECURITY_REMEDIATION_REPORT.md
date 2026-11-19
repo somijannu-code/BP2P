@@ -1,0 +1,5 @@
+# BANKSCART — PHASE 15
+## SECURITY BLOCKER VERIFICATION & REMEDIATION REPORT
+
+Please refer to the canonical report located at:
+[`docs/security/PHASE_15_SECURITY_REMEDIATION_REPORT.md`](../security/PHASE_15_SECURITY_REMEDIATION_REPORT.md).

@@ -7,7 +7,7 @@ export async function POST(req: NextRequest) {
     const auth = RBACGuard.extractAuth(req);
     const body = await req.json();
 
-    const participantId = Number(body.participantId) || Number(auth.userId) || 1;
+    const participantId = RBACGuard.assertParticipantAuthority(auth, 'LENDER', body.participantId);
 
     const input: LenderOnboardingInput = {
       participantId,
@@ -38,13 +38,23 @@ export async function POST(req: NextRequest) {
     };
 
     const result = await LenderOnboardingService.completeLenderOnboarding(input);
+    const safeResult = JSON.parse(
+      JSON.stringify({ ...result, participantId }, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
+    );
 
     return NextResponse.json({
       success: true,
       message: `Lender onboarding completed with status: ${result.status}`,
-      result,
+      result: safeResult,
     });
   } catch (err: any) {
+    if (
+      err.message?.includes('Authentication Required') ||
+      err.message?.includes('BOLA_IDOR_VIOLATION') ||
+      err.message?.includes('Unauthorized')
+    ) {
+      return RBACGuard.handleAuthError(err);
+    }
     return NextResponse.json(
       {
         success: false,

@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     const auth = RBACGuard.extractAuth(req);
     const body = await req.json();
 
-    const participantId = Number(body.participantId) || Number(auth.userId) || 1;
+    const participantId = RBACGuard.assertParticipantAuthority(auth, undefined, body.participantId);
     const action = body.action || 'GRANT';
 
     if (action === 'WITHDRAW') {
@@ -45,6 +45,13 @@ export async function POST(req: NextRequest) {
       consentRecord: record,
     });
   } catch (err: any) {
+    if (
+      err.message?.includes('Authentication Required') ||
+      err.message?.includes('BOLA_IDOR_VIOLATION') ||
+      err.message?.includes('Unauthorized')
+    ) {
+      return RBACGuard.handleAuthError(err);
+    }
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }

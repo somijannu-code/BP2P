@@ -211,7 +211,7 @@ export class BorrowerOnboardingService {
         undefined,
         db
       );
-    } else {
+    } else if (app.status !== 'KYC_VERIFIED') {
       await OnboardingLifecycleManager.transitionStatus(app.id, 'KYC_VERIFIED' as any, undefined, undefined, db);
     }
 
