@@ -48,19 +48,39 @@ export class RepaymentAllocationService {
       throw new Error(`Invalid payment amount: ${instruction.paymentAmountPaise} paise. Must be strictly positive.`);
     }
 
-    const client = db || (await PostgresConnectionManager.getClient());
+    if (db) {
+      return this.allocateRepaymentInternal(instruction, db);
+    }
+
+    const rootDb = await PostgresConnectionManager.getClient();
+    if (rootDb.withTransaction) {
+      return rootDb.withTransaction(async (txClient) => {
+        return this.allocateRepaymentInternal(instruction, txClient);
+      });
+    }
+
+    return this.allocateRepaymentInternal(instruction, rootDb);
+  }
+
+  private static async allocateRepaymentInternal(
+    instruction: AllocationInstruction,
+    client: DatabaseClient
+  ): Promise<AllocationResult> {
     const allocationUuid = crypto.randomUUID();
     const waterfallVersion = instruction.waterfallRuleVersion || this.DEFAULT_WATERFALL_VERSION;
 
-    // 1. Fetch Servicing Account
+    // 1. Fetch Servicing Account with Row Lock
     const accRes = await client.query(
-      `SELECT * FROM loan_servicing_accounts WHERE loan_id = $1;`,
+      `SELECT * FROM loan_servicing_accounts WHERE loan_id = $1 FOR UPDATE;`,
       [instruction.loanId.toString()]
     );
     if (accRes.rows.length === 0) {
       throw new Error(`Loan servicing account for loan ID '${instruction.loanId}' not found.`);
     }
     const servicingAcc = accRes.rows[0];
+    if (['SETTLED', 'CLOSED', 'CANCELLED'].includes(servicingAcc.status)) {
+      throw new Error(`Cannot allocate repayment for loan in '${servicingAcc.status}' status.`);
+    }
     const balanceBeforePaise = BigInt(servicingAcc.current_principal_outstanding_paise);
 
     // 2. Identify Target Installment (either passed or oldest unpaid installment)

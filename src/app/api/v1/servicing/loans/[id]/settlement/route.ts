@@ -34,6 +34,8 @@ export async function POST(
     const body = await request.json();
     const { action, waiverPaise = 0, quoteUuid, paymentAmountPaise, transactionId, proposalUuid, decision, decisionNotes, waiverReason } = body;
 
+    const clientIp = request.headers.get('x-client-ip') || '127.0.0.1';
+
     if (action === 'GENERATE_QUOTE') {
       if (!auth.isOperations && BigInt(waiverPaise || 0) > 0n) {
         throw new Error('UNAUTHORIZED_WAIVER: Borrowers cannot grant concessions or waivers on their own loans.');
@@ -77,6 +79,25 @@ export async function POST(
         validityDays: body.validityDays || 7,
       });
 
+      // Record immutable audit event with authoritative actor identity
+      await db.query(
+        `INSERT INTO audit_events (actor_id, actor_role, action_type, target_entity_type, target_entity_id, ip_address, details)
+         VALUES ($1, $2, 'SETTLEMENT_WAIVER_PROPOSED', 'LOAN', $3, $4, $5);`,
+        [
+          Number(auth.userId) || null,
+          auth.role,
+          loanId.toString(),
+          clientIp,
+          JSON.stringify({
+            proposalUuid: result.proposal.proposal_uuid,
+            quoteUuid: result.quote.quote_uuid,
+            waiverPaise: waiverPaise.toString(),
+            termsHash: result.proposal.terms_hash,
+            makerUserId: auth.userId,
+          }),
+        ]
+      );
+
       const safeResult = JSON.parse(
         JSON.stringify(result, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
       );
@@ -104,6 +125,26 @@ export async function POST(
         checkerUserId: auth.userId,
         decisionNotes,
       });
+
+      // Record immutable audit event with authoritative actor identity
+      await db.query(
+        `INSERT INTO audit_events (actor_id, actor_role, action_type, target_entity_type, target_entity_id, ip_address, details)
+         VALUES ($1, $2, $3, 'SETTLEMENT_WAIVER_PROPOSAL', $4, $5, $6);`,
+        [
+          Number(auth.userId) || null,
+          auth.role,
+          decision === 'APPROVE' ? 'SETTLEMENT_WAIVER_APPROVED' : 'SETTLEMENT_WAIVER_REJECTED',
+          proposalUuid,
+          clientIp,
+          JSON.stringify({
+            proposalUuid,
+            decision,
+            checkerUserId: auth.userId,
+            decisionNotes: decisionNotes || null,
+            loanId: proposal.loan_id,
+          }),
+        ]
+      );
 
       const safeProposal = JSON.parse(
         JSON.stringify(proposal, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
@@ -134,6 +175,26 @@ export async function POST(
         BigInt(paymentAmountPaise),
         txnId
       );
+
+      // Record immutable audit event with authoritative actor identity
+      await db.query(
+        `INSERT INTO audit_events (actor_id, actor_role, action_type, target_entity_type, target_entity_id, ip_address, details)
+         VALUES ($1, $2, 'SETTLEMENT_EXECUTED', 'LOAN', $3, $4, $5);`,
+        [
+          Number(auth.userId) || null,
+          auth.role,
+          loanId.toString(),
+          clientIp,
+          JSON.stringify({
+            quoteUuid,
+            paymentAmountPaise: paymentAmountPaise.toString(),
+            transactionId: txnId,
+            repaymentId: settlement.repaymentId,
+            status: settlement.status,
+          }),
+        ]
+      );
+
       const safeSettlement = JSON.parse(
         JSON.stringify(settlement, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
       );

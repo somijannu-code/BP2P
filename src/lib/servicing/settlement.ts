@@ -144,7 +144,7 @@ export class LoanSettlementService {
       throw new Error(`Servicing account for loan ${loanId} not found`);
     }
 
-    if (['CLOSED', 'CANCELLED'].includes(servicingAccount.status)) {
+    if (['CLOSED', 'CANCELLED', 'SETTLED'].includes(servicingAccount.status)) {
       throw new Error(`Cannot generate settlement quote for loan in ${servicingAccount.status} status`);
     }
 
@@ -207,11 +207,11 @@ export class LoanSettlementService {
       const loanRes = await db.query('SELECT borrower_id FROM loans WHERE id = $1', [loanId]);
       const borrowerId = loanRes.rows.length > 0 ? Number(loanRes.rows[0].borrower_id) : 0;
 
-      // Supersede any earlier pending proposals for this loan
+      // Supersede any earlier pending or approved unexecuted proposals for this loan
       await db.query(
         `UPDATE loan_settlement_waiver_proposals
          SET status = 'SUPERSEDED'
-         WHERE loan_id = $1 AND status = 'PENDING_CHECKER_APPROVAL'`,
+         WHERE loan_id = $1 AND status IN ('PENDING_CHECKER_APPROVAL', 'CHECKER_APPROVED')`,
         [loanId]
       );
 
@@ -288,11 +288,11 @@ export class LoanSettlementService {
       { client: db, makerUserId: params.makerUserId, skipProposalCreation: true }
     );
 
-    // Supersede any existing PENDING proposals for this loan
+    // Supersede any existing PENDING or APPROVED unexecuted proposals for this loan
     await db.query(
       `UPDATE loan_settlement_waiver_proposals
        SET status = 'SUPERSEDED'
-       WHERE loan_id = $1 AND status = 'PENDING_CHECKER_APPROVAL'`,
+       WHERE loan_id = $1 AND status IN ('PENDING_CHECKER_APPROVAL', 'CHECKER_APPROVED')`,
       [params.loanId]
     );
 
@@ -398,7 +398,7 @@ export class LoanSettlementService {
     const db = options?.client || (await PostgresConnectionManager.getClient());
     await this.ensureWaiverTableExists(db);
     const res = await db.query(
-      'SELECT * FROM loan_settlement_waiver_proposals WHERE quote_uuid = $1',
+      'SELECT * FROM loan_settlement_waiver_proposals WHERE quote_uuid = $1 ORDER BY id DESC LIMIT 1',
       [quoteUuid]
     );
     if (res.rows.length === 0) return null;
@@ -408,25 +408,82 @@ export class LoanSettlementService {
   /**
    * Executes settlement payoff against an approved quote.
    * Atomically performs:
-   * 1. Row-level locks (FOR UPDATE) on quote and servicing account.
-   * 2. Idempotency verification and replay protection.
-   * 3. Maker-Checker waiver approval and cryptographic terms binding verification.
-   * 4. Schedule updates to PAID.
-   * 5. Servicing account zeroing and state transition to SETTLED.
-   * 6. Pro-rata lender settlement distribution in repayment_allocations with 0 residual drift.
-   * 7. Double-entry general ledger journal entry posting (Debit 1002, Credit 1010, Credit 2010).
-   * 8. Atomic commit or full rollback on any failure.
+   * 1. Single database connection / transaction checkout (withTransaction on Pool).
+   * 2. Deterministic row-level locks on loan_servicing_accounts (primary mutex), quote, and proposal.
+   * 3. Servicing balance freshness validation (guarantees anti-race with repayments).
+   * 4. Idempotency verification and replay protection.
+   * 5. Maker-Checker waiver approval and cryptographic terms binding verification.
+   * 6. Schedule updates to PAID.
+   * 7. Servicing account zeroing and state transition to SETTLED.
+   * 8. Pro-rata lender settlement distribution in repayment_allocations with status 'PENDING' and 0 residual drift.
+   * 9. Double-entry general ledger journal entry posting (Debit 1002, Credit 1010, Credit 2010).
+   * 10. Atomic commit or full rollback on any failure.
    */
   public static async executeFinalSettlement(
     loanId: number,
     quoteUuid: string,
     paymentAmountPaise: bigint,
     transactionId: string,
-    options?: { client?: DatabaseClient; inTransaction?: boolean }
+    options?: {
+      client?: DatabaseClient;
+      inTransaction?: boolean;
+      injectFailureAtStage?:
+        | 'AFTER_SCHEDULES_PAID'
+        | 'AFTER_SERVICING_MUTATION'
+        | 'AFTER_REPAYMENT'
+        | 'AFTER_ALLOCATION'
+        | 'AFTER_LEDGER_JOURNAL'
+        | 'BEFORE_COMMIT';
+    }
   ) {
-    const db = options?.client || (await PostgresConnectionManager.getClient());
-    await this.ensureWaiverTableExists(db);
+    const rootDb = options?.client || (await PostgresConnectionManager.getClient());
+    await this.ensureWaiverTableExists(rootDb);
 
+    if (options?.client) {
+      return await this.executeFinalSettlementOnClient(
+        loanId,
+        quoteUuid,
+        paymentAmountPaise,
+        transactionId,
+        options.client,
+        options
+      );
+    }
+
+    if (rootDb.withTransaction) {
+      return await rootDb.withTransaction(async (txClient) => {
+        return await this.executeFinalSettlementOnClient(
+          loanId,
+          quoteUuid,
+          paymentAmountPaise,
+          transactionId,
+          txClient,
+          { ...options, inTransaction: true }
+        );
+      });
+    }
+
+    return await this.executeFinalSettlementOnClient(
+      loanId,
+      quoteUuid,
+      paymentAmountPaise,
+      transactionId,
+      rootDb,
+      options
+    );
+  }
+
+  private static async executeFinalSettlementOnClient(
+    loanId: number,
+    quoteUuid: string,
+    paymentAmountPaise: bigint,
+    transactionId: string,
+    db: DatabaseClient,
+    options?: {
+      inTransaction?: boolean;
+      injectFailureAtStage?: string;
+    }
+  ) {
     const manageTx = !options?.inTransaction;
     if (manageTx) {
       if (db.exec) {
@@ -459,7 +516,17 @@ export class LoanSettlementService {
         };
       }
 
-      // 2. Fetch quote with row lock
+      // 2. Deterministic Row-Level Lock on Servicing Account (Primary Mutex)
+      const srvRes = await db.query(
+        `SELECT * FROM loan_servicing_accounts WHERE loan_id = $1 FOR UPDATE`,
+        [loanId]
+      );
+      if (srvRes.rows.length === 0) {
+        throw new Error(`Servicing account for loan ${loanId} not found`);
+      }
+      const srvAccount = srvRes.rows[0];
+
+      // 3. Row-Level Lock on Quote
       const quoteRes = await db.query(
         `SELECT * FROM loan_settlement_quotes WHERE quote_uuid = $1 AND loan_id = $2 FOR UPDATE`,
         [quoteUuid, loanId]
@@ -475,7 +542,23 @@ export class LoanSettlementService {
         );
       }
 
-      // Check validity
+      if (
+        ['SETTLED', 'CLOSED', 'CANCELLED'].includes(srvAccount.status) ||
+        BigInt(srvAccount.current_principal_outstanding_paise) === 0n
+      ) {
+        throw new Error(
+          `Cannot execute settlement: Loan servicing account is already in '${srvAccount.status}' status with zero outstanding balance.`
+        );
+      }
+
+      // 4. Principal Balance Freshness Validation (Anti-Race with Repayments)
+      if (BigInt(srvAccount.current_principal_outstanding_paise) !== quote.principal_balance_paise) {
+        throw new Error(
+          `Settlement Invalidation: Loan principal balance has changed (${srvAccount.current_principal_outstanding_paise} paise vs quote ${quote.principal_balance_paise} paise) due to interim repayments. Quote is invalid and must be re-quoted.`
+        );
+      }
+
+      // 5. Validity Date and Payment Amount Checks
       const today = new Date().toISOString().split('T')[0];
       if (today > quote.valid_until) {
         throw new Error(`Settlement quote expired on ${quote.valid_until}`);
@@ -491,20 +574,13 @@ export class LoanSettlementService {
         );
       }
 
-      // 3. Row lock on loan servicing account
-      const srvRes = await db.query(
-        `SELECT * FROM loan_servicing_accounts WHERE loan_id = $1 FOR UPDATE`,
-        [loanId]
-      );
-      if (srvRes.rows.length === 0) {
-        throw new Error(`Servicing account for loan ${loanId} not found`);
-      }
-
-      // 4. Maker-Checker Waiver Verification (DEF-15.2-01)
+      // 6. Maker-Checker Waiver Verification (DEF-15.2-01)
       if (quote.prepayment_waiver_paise > 0n) {
         const propRes = await db.query(
-          `SELECT * FROM loan_settlement_waiver_proposals WHERE quote_uuid = $1 FOR UPDATE`,
-          [quoteUuid]
+          `SELECT * FROM loan_settlement_waiver_proposals
+           WHERE quote_uuid = $1 AND loan_id = $2
+           ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+          [quoteUuid, loanId]
         );
         if (propRes.rows.length === 0) {
           throw new Error(
@@ -542,10 +618,10 @@ export class LoanSettlementService {
         RBACGuard.assertMakerCheckerSeparation(proposal.maker_user_id, proposal.checker_user_id || '');
       }
 
-      // 5. Mark quote accepted
+      // 7. Mark quote accepted
       await db.query(`UPDATE loan_settlement_quotes SET is_accepted = TRUE WHERE id = $1`, [quote.id]);
 
-      // 6. Mark all remaining unpaid installments as PAID via early settlement
+      // 8. Mark all remaining unpaid installments as PAID via early settlement
       await db.query(
         `UPDATE repayment_schedules
          SET status = 'PAID',
@@ -556,7 +632,11 @@ export class LoanSettlementService {
         [loanId]
       );
 
-      // 7. Update loan_servicing_accounts status to SETTLED and zero out principal balance
+      if (options?.injectFailureAtStage === 'AFTER_SCHEDULES_PAID') {
+        throw new Error('INJECTED_FAILURE_AFTER_SCHEDULES_PAID');
+      }
+
+      // 9. Update loan_servicing_accounts status to SETTLED and zero out principal balance
       await db.query(
         `UPDATE loan_servicing_accounts
          SET current_principal_outstanding_paise = 0,
@@ -572,12 +652,11 @@ export class LoanSettlementService {
         [quote.principal_balance_paise.toString(), quote.interest_accrued_paise.toString(), loanId]
       );
 
-      // 8. Distribute Pro-Rata Share to Co-Funding Lenders & Insert Repayment Records (DEF-15.2-03)
-      const allocatedPrincipal = quote.principal_balance_paise;
-      let allocatedInterest = quote.interest_accrued_paise - quote.prepayment_waiver_paise;
-      if (allocatedInterest < 0n) allocatedInterest = 0n;
+      if (options?.injectFailureAtStage === 'AFTER_SERVICING_MUTATION') {
+        throw new Error('INJECTED_FAILURE_AFTER_SERVICING_MUTATION');
+      }
 
-      // Always insert settlement repayment row for realization tracking
+      // 10. Record settlement repayment row for realization tracking
       const repRes = await db.query(
         `INSERT INTO repayments (
            loan_id, installment_id, amount_realized_paise, payment_method, bank_utr, settled_in_escrow_2_at
@@ -586,6 +665,16 @@ export class LoanSettlementService {
         [loanId, paymentAmountPaise.toString(), transactionId]
       );
       const repaymentId = Number(repRes.rows[0].id);
+
+      if (options?.injectFailureAtStage === 'AFTER_REPAYMENT') {
+        throw new Error('INJECTED_FAILURE_AFTER_REPAYMENT');
+      }
+
+      // 12. Distribute Pro-Rata Share to Co-Funding Lenders (DEF-15.2-03)
+      // Canonical status: 'PENDING' (funds reside in Escrow 2, payable under Account 2010, pending payout dispatch)
+      const allocatedPrincipal = quote.principal_balance_paise;
+      let allocatedInterest = quote.interest_accrued_paise - quote.prepayment_waiver_paise;
+      if (allocatedInterest < 0n) allocatedInterest = 0n;
 
       const allocRes = await db.query(
         `SELECT la.lender_id, la.slice_amount_paise, l.principal_amount_paise
@@ -633,11 +722,12 @@ export class LoanSettlementService {
                repayment_id, loan_id, lender_id, principal_share_paise,
                interest_share_paise, platform_fee_paise, tds_deducted_paise,
                net_payout_to_lender_paise, payout_status, paid_at
-             ) VALUES ($1, $2, $3, $4, $5, 0, 0, $6, 'PAID_TO_LENDER', CURRENT_TIMESTAMP)
+             ) VALUES ($1, $2, $3, $4, $5, 0, 0, $6, 'PENDING', NULL)
              ON CONFLICT (repayment_id, lender_id) DO UPDATE SET
                principal_share_paise = EXCLUDED.principal_share_paise,
                interest_share_paise = EXCLUDED.interest_share_paise,
-               net_payout_to_lender_paise = EXCLUDED.net_payout_to_lender_paise`,
+               net_payout_to_lender_paise = EXCLUDED.net_payout_to_lender_paise,
+               payout_status = 'PENDING'`,
             [
               repaymentId,
               loanId,
@@ -657,7 +747,11 @@ export class LoanSettlementService {
         }
       }
 
-      // 9. Post Double-Entry General Ledger Journal Entry (DEF-15.2-03)
+      if (options?.injectFailureAtStage === 'AFTER_ALLOCATION') {
+        throw new Error('INJECTED_FAILURE_AFTER_ALLOCATION');
+      }
+
+      // 13. Post Double-Entry General Ledger Journal Entry (DEF-15.2-03)
       const txUuid = crypto.randomUUID();
       const journalLines: Array<{
         accountCode: string;
@@ -692,7 +786,11 @@ export class LoanSettlementService {
         { inTransaction: true }
       );
 
-      // 10. Record servicing audit event
+      if (options?.injectFailureAtStage === 'AFTER_LEDGER_JOURNAL') {
+        throw new Error('INJECTED_FAILURE_AFTER_LEDGER_JOURNAL');
+      }
+
+      // 14. Record servicing audit event
       await LoanServicingService.transitionStatus(
         loanId,
         'SETTLED',
@@ -704,7 +802,11 @@ export class LoanSettlementService {
         db
       );
 
-      // 11. Commit transaction
+      if (options?.injectFailureAtStage === 'BEFORE_COMMIT') {
+        throw new Error('INJECTED_FAILURE_BEFORE_COMMIT');
+      }
+
+      // 15. Commit transaction
       if (manageTx) {
         if (db.exec) {
           await db.exec('COMMIT;');

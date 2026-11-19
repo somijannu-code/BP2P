@@ -542,8 +542,10 @@ export async function runPhase15_2SettlementTests(): Promise<{ passed: number; f
     const l2 = allocRows.rows.find((r: any) => Number(r.lender_id) === 202);
 
     assert(l1 && l2, 'Both lenders must have allocations');
-    assert.strictEqual(l1.payout_status, 'PAID_TO_LENDER');
-    assert.strictEqual(l2.payout_status, 'PAID_TO_LENDER');
+    assert.strictEqual(l1.payout_status, 'PENDING', 'Lender allocation must initially be PENDING payout from Escrow 2');
+    assert.strictEqual(l2.payout_status, 'PENDING', 'Lender allocation must initially be PENDING payout from Escrow 2');
+    assert.strictEqual(l1.paid_at, null, 'paid_at must be null prior to actual payout');
+    assert.strictEqual(l2.paid_at, null, 'paid_at must be null prior to actual payout');
 
     // Lender 201: 60% of principal = 3,000,000 paise
     assert.strictEqual(BigInt(l1.principal_share_paise), 3000000n);

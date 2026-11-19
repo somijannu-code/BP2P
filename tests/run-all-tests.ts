@@ -55,6 +55,7 @@ import { runPhase12_1_1DefectTests } from './phase-12.1.1/defect-verification.te
 import { runPhase13AuthSecurityTests } from './phase-13/staging-auth-and-security.test';
 import { runPhase15SecurityTests } from './phase-15/security-blocker-remediation.test';
 import { runPhase15_2SettlementTests } from './phase-15.2/settlement-financial-integrity.test';
+import { runPhase15_2_1SettlementVerificationTests } from './phase-15.2.1/independent-settlement-verification.test';
 
 async function main() {
   console.log('=============================================================================');
@@ -117,6 +118,7 @@ async function main() {
     { name: 'Phase 13 Staging Auth, CSRF, Persona-Switch Lockdown & Health Security', fn: runPhase13AuthSecurityTests },
     { name: 'Phase 15 Security Blocker Verification & Remediation', fn: runPhase15SecurityTests },
     { name: 'Phase 15.2 Settlement Financial Integrity Remediation', fn: runPhase15_2SettlementTests },
+    { name: 'Phase 15.2.1 Independent Settlement Financial Integrity Verification', fn: runPhase15_2_1SettlementVerificationTests },
   ];
 
   for (const suite of suites) {

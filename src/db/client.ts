@@ -130,20 +130,32 @@ export class PostgresConnectionManager {
     }
 
     this.activeEngine = 'pglite_wasm';
+    let pgliteTxQueue: Promise<any> = Promise.resolve();
+
     this.instance = {
       engineType: 'pglite_wasm',
       query: (sql, params) => this.pgliteInstance!.query(sql, params),
       exec: (sql) => this.pgliteInstance!.exec(sql),
       withTransaction: async <T>(fn: (tx: DatabaseClient) => Promise<T>): Promise<T> => {
-        await this.pgliteInstance!.exec('BEGIN;');
-        try {
-          const result = await fn(this.instance!);
-          await this.pgliteInstance!.exec('COMMIT;');
-          return result;
-        } catch (err) {
-          await this.pgliteInstance!.exec('ROLLBACK;');
-          throw err;
-        }
+        const executeInTx = async () => {
+          await this.pgliteInstance!.exec('BEGIN;');
+          try {
+            const result = await fn(this.instance!);
+            await this.pgliteInstance!.exec('COMMIT;');
+            return result;
+          } catch (err) {
+            try {
+              await this.pgliteInstance!.exec('ROLLBACK;');
+            } catch {
+              // Ignore rollback error if already rolled back
+            }
+            throw err;
+          }
+        };
+
+        const currentTx = pgliteTxQueue.then(executeInTx, executeInTx);
+        pgliteTxQueue = currentTx.catch(() => {});
+        return currentTx;
       },
       close: async () => {
         if (this.pgliteInstance) {
