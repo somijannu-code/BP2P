@@ -59,6 +59,7 @@ import { runPhase15_2_1SettlementVerificationTests } from './phase-15.2.1/indepe
 import { runPhase15_2_2FinancialClosureGateTests } from './phase-15.2.2/postgresql-financial-closure-gate.test';
 import { runPhase15_2_3FinancialExceptionResolutionTests } from './phase-15.2.3/financial-exception-resolution.test';
 import { runPhase16BrandingFoundationTests } from './phase-16/branding-and-environment-foundation.test';
+import { runPhase17OnboardingFoundationTests } from './phase-17/identity-role-onboarding-foundation.test';
 
 async function main() {
   console.log('=============================================================================');
@@ -125,6 +126,7 @@ async function main() {
     { name: 'Phase 15.2.2 PostgreSQL & Financial Closure Gate Verification', fn: runPhase15_2_2FinancialClosureGateTests },
     { name: 'Phase 15.2.3 Financial Exception Resolution & Final Closure Audit', fn: runPhase15_2_3FinancialExceptionResolutionTests },
     { name: 'Phase 16 Bankscart Branding & Environment Foundation', fn: runPhase16BrandingFoundationTests },
+    { name: 'Phase 17 Bankscart Identity, Role Selection & Onboarding Foundation', fn: runPhase17OnboardingFoundationTests },
   ];
 
   for (const suite of suites) {

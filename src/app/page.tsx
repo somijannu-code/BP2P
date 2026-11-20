@@ -16,6 +16,7 @@ import BorrowerDashboard from '@/components/borrower/BorrowerDashboard';
 import LoanApplicationWizard from '@/components/borrower/LoanApplicationWizard';
 import BorrowerRepaymentPortal from '@/components/borrower/BorrowerRepaymentPortal';
 import BorrowerOnboardingWizard from '@/components/onboarding/BorrowerOnboardingWizard';
+import { CustomerOnboardingFlow } from '@/components/onboarding/CustomerOnboardingFlow';
 import InstitutionalOperationsLanding from '@/components/admin/InstitutionalOperationsLanding';
 import OperationsConsole from '@/components/admin/OperationsConsole';
 import OperationsServicingConsole from '@/components/admin/OperationsServicingConsole';
@@ -146,14 +147,27 @@ export default function Home() {
         onSelectRole={handleSelectRole}
       >
         {effectiveRole === 'PUBLIC' ? (
-          <PublicLandingView
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            onSelectRole={handleSelectRole}
-          />
+          activeTab === 'onboarding_flow' ? (
+            <CustomerOnboardingFlow
+              onCompleted={() => setActiveTab('public_overview')}
+              onCancel={() => setActiveTab('public_overview')}
+            />
+          ) : (
+            <PublicLandingView
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              onSelectRole={handleSelectRole}
+            />
+          )
         ) : effectiveRole === 'LENDER' ? (
           <>
-            {activeTab === 'lender_onboarding' ? (
+            {activeTab === 'onboarding_flow' ? (
+              <CustomerOnboardingFlow
+                initialRole="LENDER"
+                onCompleted={() => setActiveTab('dashboard')}
+                onCancel={() => setActiveTab('dashboard')}
+              />
+            ) : activeTab === 'lender_onboarding' ? (
               <LenderOnboardingWizard />
             ) : activeTab === 'servicing' ? (
               <LenderServicingDashboard />
@@ -168,7 +182,13 @@ export default function Home() {
           </>
         ) : effectiveRole === 'BORROWER' ? (
           <>
-            {activeTab === 'borrower_onboarding' ? (
+            {activeTab === 'onboarding_flow' ? (
+              <CustomerOnboardingFlow
+                initialRole="BORROWER"
+                onCompleted={() => setActiveTab('borrower_overview')}
+                onCancel={() => setActiveTab('borrower_overview')}
+              />
+            ) : activeTab === 'borrower_onboarding' ? (
               <BorrowerOnboardingWizard />
             ) : activeTab === 'repayments' ? (
               <BorrowerRepaymentPortal />

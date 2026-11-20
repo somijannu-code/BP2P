@@ -56,6 +56,7 @@ export function RoleSidebar({
           section: 'Platform Discovery',
           items: [
             { id: 'public_overview', label: 'Platform Overview', icon: <Building className="w-4 h-4" /> },
+            { id: 'onboarding_flow', label: 'Customer Onboarding', icon: <UserCheck className="w-4 h-4" />, badge: 'Register / Login' },
             { id: 'how_it_works', label: 'How P2P Lending Works', icon: <Layers className="w-4 h-4" /> },
             { id: 'regulatory', label: 'Regulatory Standing', icon: <Scale className="w-4 h-4" />, badge: 'RBI 2025' },
             { id: 'fees', label: 'Fees & Charges', icon: <DollarSign className="w-4 h-4" /> },

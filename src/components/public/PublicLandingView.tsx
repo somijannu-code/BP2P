@@ -89,6 +89,13 @@ export function PublicLandingView({
             variant="brand"
             size="lg"
             rightIcon={<ArrowRight className="w-4 h-4" />}
+            onClick={() => setActiveTab('onboarding_flow')}
+          >
+            Get Started (Customer Onboarding)
+          </Button>
+          <Button
+            variant="outline"
+            size="lg"
             onClick={() => {
               onSelectRole('LENDER');
               setActiveTab('marketplace');
@@ -115,6 +122,31 @@ export function PublicLandingView({
             }}
           >
             Operations & Compliance Hub
+          </Button>
+        </div>
+      </section>
+
+      {/* Onboarding Callout Card */}
+      <section className="p-6 rounded-xl bg-gradient-to-r from-brand-50 to-blue-50 dark:from-brand-950/30 dark:to-slate-900 border border-brand-200 dark:border-brand-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <UserCheck className="w-5 h-5 text-brand-600 dark:text-brand-400" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Start Your Bankscart Journey
+            </h3>
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl">
+            Choose your role to get started: Apply for personal or SME funding as a Retail Borrower, or manually evaluate individual vetted credit profiles as a Retail Lender under Model A.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            variant="brand"
+            size="md"
+            onClick={() => setActiveTab('onboarding_flow')}
+            rightIcon={<ArrowRight className="w-4 h-4" />}
+          >
+            Begin Onboarding
           </Button>
         </div>
       </section>

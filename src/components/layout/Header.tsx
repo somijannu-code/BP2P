@@ -157,6 +157,18 @@ export function Header({
 
           {/* Right Actions: Escrow Float, Notifications, KYC, Statement, Help, Lock */}
           <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Get Started / Sign In Button for Public visitors */}
+            {effectiveRole === 'PUBLIC' && (
+              <Button
+                variant="brand"
+                size="sm"
+                onClick={() => setActiveTab('onboarding_flow')}
+                className="text-xs font-semibold px-3 py-1.5"
+              >
+                Get Started
+              </Button>
+            )}
+
             {/* Unallocated Escrow Float (for Lenders) */}
             {wallet && effectiveRole === 'LENDER' && (
               <div
