@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
+import { SecurityCrypto } from '@/lib/security/crypto';
 
 export async function POST(req: NextRequest) {
   try {
@@ -22,6 +23,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
+    SecurityCrypto.assertNoRawAadhaar(body);
     const { identifier, identifierType, fullName } = body;
 
     if (!identifier || typeof identifier !== 'string') {
@@ -60,10 +62,11 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     const isConsentErr = err.message?.includes('CONSENT_REQUIRED');
+    const isAadhaarErr = err.message?.includes('AADHAAR_STORAGE_PROHIBITED');
     return NextResponse.json(
       {
         success: false,
-        code: isConsentErr ? 'CONSENT_REQUIRED' : 'VERIFICATION_ERROR',
+        code: isAadhaarErr ? 'AADHAAR_STORAGE_PROHIBITED' : isConsentErr ? 'CONSENT_REQUIRED' : 'VERIFICATION_ERROR',
         error: err.message || 'CKYC search failed.',
       },
       { status: isConsentErr ? 403 : 400 }

@@ -36,7 +36,7 @@ INSERT INTO consent_purposes (
     'AADHAAR_OFFLINE_VERIFICATION',
     'Offline Aadhaar XML / DigiLocker Verification',
     'Authorization to verify identity via customer-directed DigiLocker XML digest without storing raw 12-digit Aadhaar number.',
-    TRUE,
+    FALSE,
     'ALL',
     'v1.0',
     'CONSENT',
@@ -44,7 +44,9 @@ INSERT INTO consent_purposes (
     'Aadhaar Act 2016 §29 & RBI KYC Master Directions 2025 §16',
     TRUE
 )
-ON CONFLICT (purpose_code) DO NOTHING;
+ON CONFLICT (purpose_code) DO UPDATE SET
+    is_mandatory = EXCLUDED.is_mandatory,
+    description = EXCLUDED.description;
 
 -- -----------------------------------------------------------------------------
 -- 2. Verification Cases (Controlled Verification Lifecycle & Result Normalization)

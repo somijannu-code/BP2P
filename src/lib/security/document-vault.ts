@@ -10,6 +10,7 @@
 // =============================================================================
 
 import crypto from 'crypto';
+import path from 'path';
 import { PostgresConnectionManager } from '../../db/client';
 
 export type KycDocumentType =
@@ -149,6 +150,63 @@ export class DocumentVaultService {
   }
 
   /**
+   * Validates authentic file magic bytes and rejects MIME spoofing, path traversal, or script content.
+   */
+  public static validateFileSignature(fileBuffer: Buffer, mimeType: string, fileName: string): void {
+    // 1. Path traversal & dangerous filename check
+    const sanitizedBase = path.basename(fileName);
+    if (sanitizedBase !== fileName || /[\\/\0<>:"|?*]/.test(fileName) || fileName.includes('..')) {
+      throw new Error(`Path Traversal Rejected: Filename '${fileName}' contains prohibited path traversal or illegal characters.`);
+    }
+
+    // 2. Reject active script / HTML execution signatures in uploads
+    const headerSlice = fileBuffer.slice(0, 1024).toString('utf8', 0, Math.min(1024, fileBuffer.length)).toLowerCase();
+    if (
+      headerSlice.includes('<script') ||
+      headerSlice.includes('<html') ||
+      headerSlice.includes('<!doctype') ||
+      headerSlice.includes('<svg') ||
+      headerSlice.includes('<?php') ||
+      headerSlice.includes('onload=') ||
+      headerSlice.includes('onerror=')
+    ) {
+      throw new Error('Malicious File Content: Script, HTML, or SVG execution payloads are strictly prohibited.');
+    }
+
+    // 3. Magic Byte Verification per MIME type
+    const normalizedMime = mimeType.toLowerCase();
+    if (normalizedMime === 'application/pdf') {
+      // Must start with %PDF- (0x25 0x50 0x44 0x46 0x2D)
+      if (
+        fileBuffer.length < 5 ||
+        fileBuffer[0] !== 0x25 ||
+        fileBuffer[1] !== 0x50 ||
+        fileBuffer[2] !== 0x44 ||
+        fileBuffer[3] !== 0x46 ||
+        fileBuffer[4] !== 0x2d
+      ) {
+        throw new Error('MIME Spoofing Detected: File declared as application/pdf does not have valid PDF magic bytes (%PDF-).');
+      }
+    } else if (normalizedMime === 'image/jpeg') {
+      // Must start with 0xFF 0xD8 0xFF
+      if (
+        fileBuffer.length < 3 ||
+        fileBuffer[0] !== 0xff ||
+        fileBuffer[1] !== 0xd8 ||
+        fileBuffer[2] !== 0xff
+      ) {
+        throw new Error('MIME Spoofing Detected: File declared as image/jpeg does not have valid JPEG magic bytes (FF D8 FF).');
+      }
+    } else if (normalizedMime === 'image/png') {
+      // Must start with 0x89 0x50 0x4E 0x47 0x0D 0x0A 0x1A 0x0A
+      const pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+      if (fileBuffer.length < 8 || !pngSig.every((b, i) => fileBuffer[i] === b)) {
+        throw new Error('MIME Spoofing Detected: File declared as image/png does not have valid PNG magic bytes.');
+      }
+    }
+  }
+
+  /**
    * Uploads and secures a customer KYC document into the vault
    */
   public static async uploadDocument(
@@ -185,6 +243,9 @@ export class DocumentVaultService {
         `File Type Error: Unsupported MIME type '${params.mimeType}'. Permitted types: [application/pdf, image/jpeg, image/png].`
       );
     }
+
+    // 2b. Magic Byte & Anti-Spoofing File Signature Validation
+    this.validateFileSignature(params.fileBuffer, params.mimeType, params.fileName);
 
     // 3. Compute SHA-256 Digest
     const fileHash = crypto.createHash('sha256').update(params.fileBuffer).digest('hex');

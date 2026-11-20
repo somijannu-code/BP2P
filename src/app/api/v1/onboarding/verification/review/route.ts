@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
+import { SecurityCrypto } from '@/lib/security/crypto';
 
 export async function POST(req: NextRequest) {
   try {
@@ -21,6 +22,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
+    SecurityCrypto.assertNoRawAadhaar(body);
     const { action, caseId, recommendation, decision, notes } = body;
 
     if (!caseId || typeof caseId !== 'string') {
@@ -96,12 +98,26 @@ export async function POST(req: NextRequest) {
     );
   } catch (err: any) {
     const isSegregation = err.message?.includes('MAKER_CHECKER_COLLISION') || err.message?.includes('SEGREGATION_OF_DUTIES_VIOLATION');
-    const status = isSegregation ? 403 : 400;
+    const isAlreadyDecided = err.message?.includes('ALREADY_DECIDED');
+    const isMakerRequired = err.message?.includes('MAKER_RECOMMENDATION_REQUIRED');
+    const isConcurrent = err.message?.includes('CONCURRENT_MODIFICATION');
+    const isAadhaarErr = err.message?.includes('AADHAAR_STORAGE_PROHIBITED');
+    const status = isSegregation ? 403 : isAlreadyDecided || isMakerRequired || isConcurrent || isAadhaarErr ? 400 : 400;
 
     return NextResponse.json(
       {
         success: false,
-        code: isSegregation ? 'SEGREGATION_OF_DUTIES_VIOLATION' : 'REVIEW_ERROR',
+        code: isAadhaarErr
+          ? 'AADHAAR_STORAGE_PROHIBITED'
+          : isSegregation
+          ? 'SEGREGATION_OF_DUTIES_VIOLATION'
+          : isAlreadyDecided
+          ? 'ALREADY_DECIDED'
+          : isMakerRequired
+          ? 'MAKER_RECOMMENDATION_REQUIRED'
+          : isConcurrent
+          ? 'CONCURRENT_MODIFICATION'
+          : 'REVIEW_ERROR',
         error: err.message || 'Review action failed.',
       },
       { status }

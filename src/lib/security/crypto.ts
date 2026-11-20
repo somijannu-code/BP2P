@@ -29,6 +29,69 @@ export class SecurityCrypto {
   }
 
   /**
+   * Scans arbitrary primitives, strings, objects, or nested JSON for raw 12-digit Aadhaar patterns.
+   * Compliance: Aadhaar Act 2016 Section 29 & UIDAI Security Regulations.
+   * Throws an explicit fail-closed error if any raw 12-digit Aadhaar number is detected.
+   */
+  public static assertNoRawAadhaar(data: unknown, fieldPath: string = 'payload'): void {
+    if (data === null || data === undefined) return;
+
+    if (typeof data === 'string') {
+      // Do not treat legitimate bank account numbers as Aadhaar
+      if (fieldPath.toLowerCase().includes('accountnumber')) {
+        return;
+      }
+
+      const trimmed = data.trim();
+      const cleaned = trimmed.replace(/[\s-]/g, '');
+      // Aadhaar 12-digit pattern: UIDAI specification strictly starts with 2-9 and has 12 numeric digits
+      if (/^[2-9]\d{11}$/.test(cleaned)) {
+        throw new Error(
+          `AADHAAR_STORAGE_PROHIBITED: Raw 12-digit Aadhaar number detected at '${fieldPath}'. ` +
+          `Collection or storage of raw 12-digit Aadhaar numbers is strictly prohibited under UIDAI Section 29 policy.`
+        );
+      }
+      // Check embedded 12-digit patterns in text
+      const embeddedMatch = /(?:^|[^0-9])([2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4})(?:$|[^0-9])/.exec(trimmed);
+      if (embeddedMatch) {
+        throw new Error(
+          `AADHAAR_STORAGE_PROHIBITED: Embedded 12-digit Aadhaar pattern detected at '${fieldPath}'. ` +
+          `Collection or storage of raw Aadhaar numbers is strictly prohibited under UIDAI Section 29 policy.`
+        );
+      }
+      return;
+    }
+
+    if (Array.isArray(data)) {
+      for (let i = 0; i < data.length; i++) {
+        this.assertNoRawAadhaar(data[i], `${fieldPath}[${i}]`);
+      }
+      return;
+    }
+
+    if (typeof data === 'object') {
+      for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+        // Special check on field names like 'aadhaar', 'uid', 'aadhaarNumber'
+        const lowerKey = key.toLowerCase();
+        if (
+          (lowerKey.includes('aadhaar') || lowerKey.includes('aadhar')) &&
+          !lowerKey.includes('masked') &&
+          !lowerKey.includes('last4') &&
+          !lowerKey.includes('hash') &&
+          !lowerKey.includes('token')
+        ) {
+          if (typeof value === 'string' && value.replace(/[\s-]/g, '').length === 12) {
+            throw new Error(
+              `AADHAAR_STORAGE_PROHIBITED: Raw Aadhaar field '${fieldPath}.${key}' is prohibited under UIDAI Section 29 policy.`
+            );
+          }
+        }
+        this.assertNoRawAadhaar(value, `${fieldPath}.${key}`);
+      }
+    }
+  }
+
+  /**
    * Masks a 10-character Indian Permanent Account Number (PAN).
    * Input: "ABCDE1234F"
    * Output: "ABCDE****F"

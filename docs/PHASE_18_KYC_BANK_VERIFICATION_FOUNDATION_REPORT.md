@@ -42,7 +42,7 @@ Phase 18 builds a secure, extensible, privacy-first identity verification founda
 
 ### Status: `VERIFIED`
 
-Under the platform's Model A operating model (RBI P2P Master Directions 2017/2024), retail P2P lending must operate strictly as a manual marketplace with explicit individual lender selection. Phase 18 operates under rigid architectural boundaries:
+Under the platform's Model A operating model (RBI Master Direction – NBFC-P2P Directions, 2025), retail P2P lending must operate strictly as a manual marketplace with explicit individual lender selection. Phase 18 operates under rigid architectural boundaries:
 
 | Boundary Dimension | Implementation Rule | Conformance Status |
 | :--- | :--- | :--- |

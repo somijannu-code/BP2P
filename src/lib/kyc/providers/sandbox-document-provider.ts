@@ -57,6 +57,23 @@ export class SandboxDocumentProvider implements DocumentVerificationProvider {
       };
     }
 
+    // 2b. Validate Path Traversal & Dangerous Filenames
+    if (req.fileName.includes('..') || req.fileName.includes('/') || req.fileName.includes('\\') || /[<>:"|?*]/.test(req.fileName)) {
+      return {
+        providerName: this.providerName,
+        providerReferenceId: `SIM-DOC-ERR-PATH-${Date.now()}`,
+        status: 'FAILED',
+        isSimulated: true,
+        disclaimer: 'SIMULATED — NOT A REAL VERIFICATION. Prohibited path traversal in filename.',
+        timestamp,
+        documentType: req.documentType,
+        fileName: req.fileName,
+        fileHashSha256: req.fileHashSha256,
+        isAuthenticDigest: false,
+        rawResponse: { errorCode: 'PATH_TRAVERSAL_DETECTED' },
+      };
+    }
+
     // 3. Simulated Corrupt or Malicious Document
     if (req.fileName.toLowerCase().includes('corrupt') || req.fileName.toLowerCase().includes('virus')) {
       return {

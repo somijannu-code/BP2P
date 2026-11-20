@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
+import { SecurityCrypto } from '@/lib/security/crypto';
 
 export async function POST(req: NextRequest) {
   try {
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
+    SecurityCrypto.assertNoRawAadhaar(body);
     const { pan, declaredName, dateOfBirth } = body;
 
     if (!pan || typeof pan !== 'string') {
@@ -58,12 +60,13 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     const isConsentErr = err.message?.includes('CONSENT_REQUIRED');
     const isRetryErr = err.message?.includes('MAX_RETRIES_EXCEEDED');
+    const isAadhaarErr = err.message?.includes('AADHAAR_STORAGE_PROHIBITED');
     const status = isConsentErr ? 403 : isRetryErr ? 429 : 400;
 
     return NextResponse.json(
       {
         success: false,
-        code: isConsentErr ? 'CONSENT_REQUIRED' : isRetryErr ? 'MAX_RETRIES_EXCEEDED' : 'VERIFICATION_ERROR',
+        code: isAadhaarErr ? 'AADHAAR_STORAGE_PROHIBITED' : isConsentErr ? 'CONSENT_REQUIRED' : isRetryErr ? 'MAX_RETRIES_EXCEEDED' : 'VERIFICATION_ERROR',
         error: err.message || 'PAN verification failed.',
       },
       { status }

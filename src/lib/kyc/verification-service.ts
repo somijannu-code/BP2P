@@ -155,6 +155,7 @@ export class VerificationService {
     userAgent?: string;
     clientDb?: DatabaseClient;
   }): Promise<{ success: boolean; consentRecordId: string }> {
+    SecurityCrypto.assertNoRawAadhaar(params);
     const db = params.clientDb || (await getDb());
 
     const consentRecord = await ConsentManagementService.grantConsent(
@@ -186,6 +187,7 @@ export class VerificationService {
     ipAddress?: string;
     clientDb?: DatabaseClient;
   }): Promise<VerificationCaseRecord> {
+    SecurityCrypto.assertNoRawAadhaar(params);
     const db = params.clientDb || (await getDb());
     const authUserId = params.authUserId;
     const participantId = params.participantId || null;
@@ -198,7 +200,7 @@ export class VerificationService {
       }
     }
 
-    // 2. Fetch existing case to check retry limits
+    // 2. Fetch existing case to check retry limits and prevent downgrade of VERIFIED status
     const existingCase = await this.getCase(authUserId, 'PAN', db);
     if (existingCase) {
       if (existingCase.status === 'VERIFIED') {
@@ -237,7 +239,7 @@ export class VerificationService {
       lifecycleStatus = 'FAILED';
     }
 
-    // 5. Upsert verification_cases record
+    // 5. Upsert verification_cases record (Protecting VERIFIED state against downgrade)
     const upsertRes = await db.query<any>(
       `INSERT INTO verification_cases (
         auth_user_id, participant_id, verification_type, provider_name,
@@ -249,17 +251,17 @@ export class VerificationService {
       ON CONFLICT (auth_user_id, verification_type) DO UPDATE SET
         provider_name = EXCLUDED.provider_name,
         provider_reference = EXCLUDED.provider_reference,
-        status = EXCLUDED.status,
+        status = CASE WHEN verification_cases.status = 'VERIFIED' THEN 'VERIFIED' ELSE EXCLUDED.status END,
         input_identifier_masked = EXCLUDED.input_identifier_masked,
         blind_index = EXCLUDED.blind_index,
         encrypted_data = EXCLUDED.encrypted_data,
         match_score = EXCLUDED.match_score,
         retry_count = EXCLUDED.retry_count,
-        review_status = EXCLUDED.review_status,
+        review_status = CASE WHEN verification_cases.status = 'VERIFIED' THEN verification_cases.review_status ELSE EXCLUDED.review_status END,
         normalized_result = EXCLUDED.normalized_result,
         error_code = EXCLUDED.error_code,
         updated_at = CURRENT_TIMESTAMP,
-        completed_at = EXCLUDED.completed_at
+        completed_at = CASE WHEN verification_cases.status = 'VERIFIED' THEN verification_cases.completed_at ELSE EXCLUDED.completed_at END
       RETURNING *;`,
       [
         authUserId,
@@ -303,6 +305,7 @@ export class VerificationService {
     ipAddress?: string;
     clientDb?: DatabaseClient;
   }): Promise<VerificationCaseRecord> {
+    SecurityCrypto.assertNoRawAadhaar(params);
     const db = params.clientDb || (await getDb());
     const authUserId = params.authUserId;
     const participantId = params.participantId || null;
@@ -355,7 +358,7 @@ export class VerificationService {
       lifecycleStatus = 'FAILED';
     }
 
-    // 5. Upsert verification_cases record
+    // 5. Upsert verification_cases record (Protecting VERIFIED state against downgrade)
     const upsertRes = await db.query<any>(
       `INSERT INTO verification_cases (
         auth_user_id, participant_id, verification_type, provider_name,
@@ -367,17 +370,17 @@ export class VerificationService {
       ON CONFLICT (auth_user_id, verification_type) DO UPDATE SET
         provider_name = EXCLUDED.provider_name,
         provider_reference = EXCLUDED.provider_reference,
-        status = EXCLUDED.status,
+        status = CASE WHEN verification_cases.status = 'VERIFIED' THEN 'VERIFIED' ELSE EXCLUDED.status END,
         input_identifier_masked = EXCLUDED.input_identifier_masked,
         blind_index = EXCLUDED.blind_index,
         encrypted_data = EXCLUDED.encrypted_data,
         match_score = EXCLUDED.match_score,
         retry_count = EXCLUDED.retry_count,
-        review_status = EXCLUDED.review_status,
+        review_status = CASE WHEN verification_cases.status = 'VERIFIED' THEN verification_cases.review_status ELSE EXCLUDED.review_status END,
         normalized_result = EXCLUDED.normalized_result,
         error_code = EXCLUDED.error_code,
         updated_at = CURRENT_TIMESTAMP,
-        completed_at = EXCLUDED.completed_at
+        completed_at = CASE WHEN verification_cases.status = 'VERIFIED' THEN verification_cases.completed_at ELSE EXCLUDED.completed_at END
       RETURNING *;`,
       [
         authUserId,
@@ -419,6 +422,7 @@ export class VerificationService {
     fullName: string;
     clientDb?: DatabaseClient;
   }): Promise<VerificationCaseRecord> {
+    SecurityCrypto.assertNoRawAadhaar(params);
     const db = params.clientDb || (await getDb());
     const authUserId = params.authUserId;
     const participantId = params.participantId || null;
@@ -449,10 +453,10 @@ export class VerificationService {
       ) VALUES ($1, $2, 'CKYC', $3, $4, $5, $6, 0, $7, TRUE, CURRENT_TIMESTAMP, $8)
       ON CONFLICT (auth_user_id, verification_type) DO UPDATE SET
         provider_reference = EXCLUDED.provider_reference,
-        status = EXCLUDED.status,
+        status = CASE WHEN verification_cases.status = 'VERIFIED' THEN 'VERIFIED' ELSE EXCLUDED.status END,
         normalized_result = EXCLUDED.normalized_result,
         updated_at = CURRENT_TIMESTAMP,
-        completed_at = EXCLUDED.completed_at
+        completed_at = CASE WHEN verification_cases.status = 'VERIFIED' THEN verification_cases.completed_at ELSE EXCLUDED.completed_at END
       RETURNING *;`,
       [
         authUserId,
@@ -483,6 +487,7 @@ export class VerificationService {
     storageVaultPath: string;
     clientDb?: DatabaseClient;
   }): Promise<VerificationCaseRecord> {
+    SecurityCrypto.assertNoRawAadhaar(params);
     const db = params.clientDb || (await getDb());
     const authUserId = params.authUserId;
     const participantId = params.participantId || null;
@@ -537,12 +542,15 @@ export class VerificationService {
 
   /**
    * Safely retries a failed or expired verification case.
+   * Hardened: Strictly rejects retrying VERIFIED cases, cases under MANUAL_REVIEW, or exceeding MAX_RETRIES.
+   * Concurrency-safe atomic conditional query prevents retry race conditions.
    */
   public static async retryVerification(params: {
     authUserId: number;
     caseId: string;
     clientDb?: DatabaseClient;
   }): Promise<VerificationCaseRecord> {
+    SecurityCrypto.assertNoRawAadhaar(params);
     const db = params.clientDb || (await getDb());
 
     // 1. Fetch case and verify tenant ownership (anti-IDOR)
@@ -560,11 +568,23 @@ export class VerificationService {
       throw new Error('FORBIDDEN_IDOR: Cannot retry verification case belonging to another user.');
     }
 
+    if (row.status === 'VERIFIED') {
+      throw new Error('CANNOT_RETRY: Cannot retry an already verified case.');
+    }
+
+    if (row.status === 'MANUAL_REVIEW') {
+      throw new Error('CANNOT_RETRY: Cannot retry a case currently undergoing compliance manual review.');
+    }
+
+    if (row.status !== 'FAILED' && row.status !== 'EXPIRED') {
+      throw new Error(`CANNOT_RETRY: Only cases in FAILED or EXPIRED status can be retried. Current status is ${row.status}.`);
+    }
+
     if (row.retry_count >= row.max_retries) {
       throw new Error('MAX_RETRIES_EXCEEDED: Maximum retry attempts reached for this case.');
     }
 
-    // 2. Increment retry count and reset status to INITIATED
+    // 2. Concurrency-safe atomic increment of retry count and reset to INITIATED
     const updatedRes = await db.query<any>(
       `UPDATE verification_cases
        SET status = 'INITIATED',
@@ -573,10 +593,19 @@ export class VerificationService {
            error_code = NULL,
            error_message = NULL,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1
+       WHERE id = $1 AND retry_count < max_retries AND status IN ('FAILED', 'EXPIRED')
        RETURNING *;`,
       [params.caseId]
     );
+
+    if (updatedRes.rows.length === 0) {
+      // Check if race condition caused max retries or status change
+      const refreshed = await db.query<any>('SELECT retry_count, max_retries, status FROM verification_cases WHERE id = $1', [params.caseId]);
+      if (refreshed.rows.length > 0 && refreshed.rows[0].retry_count >= refreshed.rows[0].max_retries) {
+        throw new Error('MAX_RETRIES_EXCEEDED: Maximum retry attempts reached for this case.');
+      }
+      throw new Error('CANNOT_RETRY: Case state changed concurrently and cannot be retried.');
+    }
 
     return this.mapRowToCase(updatedRes.rows[0]);
   }
@@ -584,6 +613,7 @@ export class VerificationService {
   /**
    * Manual Review Foundation: Maker Recommendation
    * Fulfills Maker-Checker segregation of duties.
+   * Hardened: Strictly enforces case is in MANUAL_REVIEW status and not already decided.
    */
   public static async submitMakerReview(params: {
     caseId: string;
@@ -592,6 +622,7 @@ export class VerificationService {
     notes: string;
     clientDb?: DatabaseClient;
   }): Promise<{ success: boolean; case: VerificationCaseRecord }> {
+    SecurityCrypto.assertNoRawAadhaar(params);
     const db = params.clientDb || (await getDb());
 
     const caseRes = await db.query<any>(
@@ -604,6 +635,16 @@ export class VerificationService {
     }
 
     const currentCase = caseRes.rows[0];
+
+    // Status validation: Case must be in MANUAL_REVIEW
+    if (currentCase.status !== 'MANUAL_REVIEW') {
+      throw new Error(`INVALID_STATE: Only cases in MANUAL_REVIEW status can receive maker recommendations. Current status is ${currentCase.status}.`);
+    }
+
+    // Review status validation: Prevent overwriting an already submitted recommendation or decision
+    if (currentCase.review_status !== 'REVIEW_PENDING' && currentCase.review_status !== 'NOT_REQUIRED') {
+      throw new Error(`INVALID_STATE: Maker recommendation has already been submitted or case is already decided. Current review status is ${currentCase.review_status}.`);
+    }
 
     // Anti-Self-Review: Maker cannot review their own verification case
     if (Number(currentCase.auth_user_id) === params.makerUserId) {
@@ -629,6 +670,7 @@ export class VerificationService {
       ]
     );
 
+    // Atomic conditional update ensuring no race conditions
     const updateRes = await db.query<any>(
       `UPDATE verification_cases
        SET review_status = $1,
@@ -636,7 +678,7 @@ export class VerificationService {
            reviewer_decision = $3,
            reviewer_notes = $4,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $5
+       WHERE id = $5 AND status = 'MANUAL_REVIEW' AND (review_status = 'REVIEW_PENDING' OR review_status = 'NOT_REQUIRED')
        RETURNING *;`,
       [
         newReviewStatus,
@@ -647,12 +689,17 @@ export class VerificationService {
       ]
     );
 
+    if (updateRes.rows.length === 0) {
+      throw new Error('CONCURRENT_MODIFICATION: Maker recommendation was already recorded concurrently or case status changed.');
+    }
+
     return { success: true, case: this.mapRowToCase(updateRes.rows[0]) };
   }
 
   /**
    * Manual Review Foundation: Checker Decision
    * Enforces Checker != Maker segregation of duties.
+   * Hardened: Strictly enforces case is in MANUAL_REVIEW status, requires prior Maker review, and prevents overwriting final decisions.
    */
   public static async submitCheckerDecision(params: {
     caseId: string;
@@ -661,6 +708,7 @@ export class VerificationService {
     notes: string;
     clientDb?: DatabaseClient;
   }): Promise<{ success: boolean; case: VerificationCaseRecord }> {
+    SecurityCrypto.assertNoRawAadhaar(params);
     const db = params.clientDb || (await getDb());
 
     const caseRes = await db.query<any>(
@@ -673,6 +721,28 @@ export class VerificationService {
     }
 
     const currentCase = caseRes.rows[0];
+
+    // Decision Overwrite Protection: Never allow overwriting an already finalized decision
+    if (
+      currentCase.status === 'VERIFIED' ||
+      currentCase.status === 'REJECTED' ||
+      currentCase.review_status === 'VERIFIED_BY_REVIEW' ||
+      currentCase.review_status === 'REJECTED_BY_REVIEW'
+    ) {
+      throw new Error('ALREADY_DECIDED: Verification case has already received a final decision and cannot be overwritten.');
+    }
+
+    // Status validation: Case must be in MANUAL_REVIEW
+    if (currentCase.status !== 'MANUAL_REVIEW') {
+      throw new Error(`INVALID_STATE: Only cases in MANUAL_REVIEW status can receive checker decisions. Current status is ${currentCase.status}.`);
+    }
+
+    // Strict Maker-Checker Dual Control: Prior Maker recommendation required
+    if (currentCase.review_status !== 'REVIEW_IN_PROGRESS') {
+      throw new Error(
+        `MAKER_RECOMMENDATION_REQUIRED: A Maker recommendation must be recorded before Checker decision can be made. Current review status is '${currentCase.review_status}'.`
+      );
+    }
 
     // Segregation of Duties: Checker cannot be the same user as Maker
     if (currentCase.reviewer_user_id && Number(currentCase.reviewer_user_id) === params.checkerUserId) {
@@ -705,6 +775,7 @@ export class VerificationService {
       ]
     );
 
+    // Concurrency-safe atomic conditional update
     const updateRes = await db.query<any>(
       `UPDATE verification_cases
        SET status = $1,
@@ -714,7 +785,7 @@ export class VerificationService {
            reviewer_notes = $5,
            updated_at = CURRENT_TIMESTAMP,
            completed_at = CURRENT_TIMESTAMP
-       WHERE id = $6
+       WHERE id = $6 AND status = 'MANUAL_REVIEW' AND review_status = 'REVIEW_IN_PROGRESS'
        RETURNING *;`,
       [
         newStatus,
@@ -725,6 +796,10 @@ export class VerificationService {
         params.caseId,
       ]
     );
+
+    if (updateRes.rows.length === 0) {
+      throw new Error('CONCURRENT_MODIFICATION: Checker decision was already recorded concurrently or case status changed.');
+    }
 
     const updatedCase = this.mapRowToCase(updateRes.rows[0]);
 
