@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { formatRupees } from '@/lib/utils';
 import { NotificationCenter } from './NotificationCenter';
+import { BankscartLogo } from '../brand/BankscartLogo';
 
 interface HeaderProps {
   activeTab: string;
@@ -43,10 +44,16 @@ export function Header({
     setIsDarkTheme(nextIsDark);
     if (nextIsDark) {
       document.documentElement.classList.add('dark');
-      try { localStorage.setItem('ldc-theme', 'dark'); } catch (_) {}
+      try {
+        localStorage.setItem('bankscart-theme', 'dark');
+        localStorage.setItem('ldc-theme', 'dark');
+      } catch (_) {}
     } else {
       document.documentElement.classList.remove('dark');
-      try { localStorage.setItem('ldc-theme', 'light'); } catch (_) {}
+      try {
+        localStorage.setItem('bankscart-theme', 'light');
+        localStorage.setItem('ldc-theme', 'light');
+      } catch (_) {}
     }
   };
 
@@ -65,9 +72,9 @@ export function Header({
               {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
 
-            {/* Institutional Brand Mark */}
+            {/* Bankscart Brand Mark */}
             <div
-              className="flex items-center gap-2.5 cursor-pointer"
+              className="flex items-center gap-3 cursor-pointer select-none"
               onClick={() => {
                 if (effectiveRole === 'PUBLIC') setActiveTab('public_overview');
                 else if (effectiveRole === 'BORROWER') setActiveTab('borrower_overview');
@@ -75,22 +82,10 @@ export function Header({
                 else setActiveTab('operations');
               }}
             >
-              <div className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-950 flex items-center justify-center font-bold text-sm tracking-tighter">
-                LDC
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-base text-slate-900 dark:text-slate-100 tracking-tight">
-                    LenDen<span className="text-brand-600 dark:text-brand-400">Club</span>
-                  </span>
-                  <Badge variant="warning" size="sm" dot>
-                    Sandbox
-                  </Badge>
-                </div>
-                <p className="hidden sm:block text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
-                  Model A P2P Marketplace • RBI Master Direction 2025
-                </p>
-              </div>
+              <BankscartLogo variant="full" size="md" />
+              <Badge variant="warning" size="sm" dot className="hidden sm:inline-flex">
+                Sandbox
+              </Badge>
             </div>
           </div>
 

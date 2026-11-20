@@ -79,7 +79,9 @@ export default function IntegrationAdminConsole() {
 
   const getCsrfHeader = (): Record<string, string> => {
     if (typeof document === 'undefined') return {};
-    const match = document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
+    const match =
+      document.cookie.match(/(?:^|;\s*)bankscart_csrf=([^;]+)/) ||
+      document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
     return match ? { 'x-csrf-token': match[1] } : {};
   };
 

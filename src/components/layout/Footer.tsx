@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldCheck, Scale, Landmark } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { BankscartLogo } from '../brand/BankscartLogo';
 
 interface FooterProps {
   openGrievance?: () => void;
@@ -12,12 +13,10 @@ export function Footer({ openGrievance }: FooterProps) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 flex items-center justify-center font-bold text-xs tracking-tighter">
-              LDC
-            </div>
+            <BankscartLogo variant="mark" size="md" />
             <div>
               <p className="font-semibold text-slate-900 dark:text-slate-200">
-                LenDenClub Institutional P2P Lending Platform
+                Bankscart P2P Lending Platform
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Model A Manual Marketplace • Reserve Bank of India NBFC-P2P Directions, 2025
@@ -50,8 +49,8 @@ export function Footer({ openGrievance }: FooterProps) {
             </p>
             <div className="space-y-0.5 text-[11px] text-slate-700 dark:text-slate-300">
               <p><strong>Designation:</strong> Principal Grievance Redressal Officer</p>
-              <p><strong>Staging Address:</strong> LenDenClub Operations Hub, Unit 401, Corporate Park, Bandra-Kurla Complex, Mumbai, MH 400051</p>
-              <p><strong>Email:</strong> <a href="mailto:grievance@lendenclub.staging.local" className="text-brand-600 dark:text-brand-400 hover:underline">grievance@lendenclub.staging.local</a></p>
+              <p><strong>Operations Hub:</strong> Bankscart Technologies Operations Hub, Bandra-Kurla Complex, Mumbai, MH 400051</p>
+              <p><strong>Email:</strong> <a href="mailto:grievance@bankscart.com" className="text-brand-600 dark:text-brand-400 hover:underline">grievance@bankscart.com</a></p>
               <p><strong>Service Target:</strong> 48-Hour Internal Acknowledgment Target (Non-Statutory) • 1-Month (30-Day) Statutory Disposal Max (Paragraph 51)</p>
             </div>
             {openGrievance && (
@@ -98,7 +97,7 @@ export function Footer({ openGrievance }: FooterProps) {
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800/60">
-          <p>© {new Date().getFullYear()} LenDenClub Technologies Pvt. Ltd. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Bankscart Technologies Pvt. Ltd. All rights reserved.</p>
           <p>Local Sandbox Architecture Prototype • Google Antigravity</p>
         </div>
       </div>

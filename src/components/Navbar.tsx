@@ -3,6 +3,7 @@
 import React from 'react';
 import { useP2P } from '@/context/P2PContext';
 import { ShieldCheck, Lock, ArrowLeftRight, Wallet, User, CheckCircle2 } from 'lucide-react';
+import { BankscartLogo } from './brand/BankscartLogo';
 
 interface NavbarProps {
   activeTab: string;
@@ -20,21 +21,11 @@ export default function Navbar({ activeTab, setActiveTab, openKyc, openStatement
         <div className="flex items-center justify-between h-16">
           {/* Brand Logo & Authority Badge */}
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-brand-400 flex items-center justify-center text-white shadow-md shadow-brand-500/20 font-black text-xl tracking-tighter">
-              LDC
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="font-extrabold text-xl text-slate-900 dark:text-white tracking-tight">LenDen<span className="text-brand-500">Club</span></span>
-                <span className="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-400 border border-amber-300 dark:border-amber-800 flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                  Sandbox Demo • Pre-Disbursement Lock
-                </span>
-              </div>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                Core Banking Engine: <span className="text-brand-600 dark:text-brand-400 font-semibold">Apache Fineract 1.10</span>
-              </p>
-            </div>
+            <BankscartLogo variant="full" size="md" />
+            <span className="hidden lg:inline-flex px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-400 border border-amber-300 dark:border-amber-800 items-center gap-1">
+              <ShieldCheck className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+              Sandbox
+            </span>
           </div>
 
           {/* Navigation Tabs based on Role */}

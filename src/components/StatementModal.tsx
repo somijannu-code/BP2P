@@ -55,7 +55,7 @@ export default function StatementModal({ onClose }: StatementModalProps) {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-900 dark:text-slate-100">
-                LenDen<span className="text-brand-600 dark:text-brand-400">Club</span> P2P
+                Bankscart P2P
               </span>
               <Badge variant="warning" size="sm" dot>
                 Sandbox Ledger

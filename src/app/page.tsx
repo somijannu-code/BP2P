@@ -22,6 +22,7 @@ import OperationsServicingConsole from '@/components/admin/OperationsServicingCo
 import ComplianceAmlWorkspace from '@/components/admin/ComplianceAmlWorkspace';
 import IntegrationAdminConsole from '@/components/admin/IntegrationAdminConsole';
 import { BusinessAnalyticsView } from '@/components/admin/BusinessAnalyticsView';
+import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
 export default function Home() {
@@ -89,12 +90,10 @@ export default function Home() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-slate-800 text-brand-400 flex items-center justify-center font-bold text-base border border-slate-700 animate-pulse">
-            LDC
-          </div>
+          <BankscartLogo variant="mark" size="lg" className="animate-pulse" />
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
             <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-            <span>Connecting to Core Ledger (Apache Fineract)...</span>
+            <span>Connecting to Bankscart Core Ledger...</span>
           </div>
         </div>
       </div>

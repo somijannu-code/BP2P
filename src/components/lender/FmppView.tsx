@@ -44,7 +44,7 @@ export default function FmppView() {
           </div>
           <h1 className="text-3xl font-black tracking-tight">Fractional Marginal Peer Pool (FMPP)</h1>
           <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-            LenDenClub&apos;s flagship algorithm that distributes your deposit into hundreds of ₹200 micro-loans across prime borrowers. Even if a few individual borrowers delay repayment, your portfolio continues delivering reliable target returns.
+            Legacy automated diversification algorithm that distributes your deposit into hundreds of ₹200 micro-loans across prime borrowers. Even if a few individual borrowers delay repayment, your portfolio continues delivering reliable target returns.
           </p>
         </div>
       </div>

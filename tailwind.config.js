@@ -10,16 +10,17 @@ module.exports = {
     extend: {
       colors: {
         brand: {
-          50: '#ecfdf5',
-          100: '#d1fae5',
-          200: '#a7f3d0',
-          300: '#6ee7b7',
-          400: '#34d399',
-          500: '#10b981', // LenDenClub Emerald Green
-          600: '#059669',
-          700: '#047857',
-          800: '#065f46',
-          900: '#064e3b',
+          50: '#f0f7ff',
+          100: '#e0effe',
+          200: '#bae0fd',
+          300: '#7cc5fb',
+          400: '#38a5f8',
+          500: '#0b86e8', // Bankscart Royal Blue
+          600: '#026bc5', // Bankscart Primary Brand
+          700: '#03549f',
+          800: '#074783',
+          900: '#0c3d6d',
+          950: '#082647',
         },
         navy: {
           800: '#1e293b',

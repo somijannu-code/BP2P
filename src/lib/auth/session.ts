@@ -294,10 +294,10 @@ export class SessionManager {
       authTransport = 'bearer';
     }
 
-    // 2. Check Cookie: ldc_session=<token>
+    // 2. Check Cookie: bankscart_session=<token> (or legacy ldc_session)
     if (!token) {
       if (req.cookies && typeof req.cookies.get === 'function') {
-        const cookie = req.cookies.get('ldc_session');
+        const cookie = req.cookies.get('bankscart_session') || req.cookies.get('ldc_session');
         token = cookie?.value;
         if (token) authTransport = 'cookie';
       } else {
@@ -309,7 +309,9 @@ export class SessionManager {
         }
 
         if (cookieHeader) {
-          const match = cookieHeader.match(/(?:^|;\s*)ldc_session=([^;]+)/);
+          const match =
+            cookieHeader.match(/(?:^|;\s*)bankscart_session=([^;]+)/) ||
+            cookieHeader.match(/(?:^|;\s*)ldc_session=([^;]+)/);
           if (match) {
             token = match[1].trim();
             authTransport = 'cookie';
@@ -341,6 +343,16 @@ export class SessionManager {
   ): void {
     const secure = this.shouldUseSecureCookies();
 
+    // Primary Bankscart session cookie
+    res.cookies.set('bankscart_session', token, {
+      httpOnly: true,
+      secure,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: maxAgeSeconds,
+    });
+
+    // Backward-compatible legacy session cookie
     res.cookies.set('ldc_session', token, {
       httpOnly: true,
       secure,
@@ -350,8 +362,16 @@ export class SessionManager {
     });
 
     if (csrfToken) {
-      res.cookies.set('ldc_csrf', csrfToken, {
+      res.cookies.set('bankscart_csrf', csrfToken, {
         httpOnly: false, // Readable by same-origin client to echo in x-csrf-token header
+        secure,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: maxAgeSeconds,
+      });
+
+      res.cookies.set('ldc_csrf', csrfToken, {
+        httpOnly: false,
         secure,
         sameSite: 'lax',
         path: '/',
@@ -365,19 +385,15 @@ export class SessionManager {
    */
   public static clearSessionCookies(res: NextResponse): void {
     const secure = this.shouldUseSecureCookies();
-    res.cookies.set('ldc_session', '', {
-      httpOnly: true,
-      secure,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 0,
-    });
-    res.cookies.set('ldc_csrf', '', {
-      httpOnly: false,
-      secure,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 0,
-    });
+    const cookieNames = ['bankscart_session', 'ldc_session', 'bankscart_csrf', 'ldc_csrf'];
+    for (const name of cookieNames) {
+      res.cookies.set(name, '', {
+        httpOnly: name.includes('session'),
+        secure,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 0,
+      });
+    }
   }
 }

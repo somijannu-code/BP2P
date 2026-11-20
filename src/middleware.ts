@@ -146,7 +146,9 @@ export function middleware(req: NextRequest) {
     !CSRF_EXEMPT_PATHS.has(pathname)
   ) {
     const authHeader = req.headers.get('authorization');
-    const hasSessionCookie = Boolean(req.cookies.get('ldc_session')?.value);
+    const hasSessionCookie = Boolean(
+      req.cookies.get('bankscart_session')?.value || req.cookies.get('ldc_session')?.value
+    );
 
     // Only enforce cookie-CSRF when request relies on ambient session cookie (not Bearer token)
     if (hasSessionCookie && (!authHeader || !authHeader.startsWith('Bearer '))) {
@@ -188,14 +190,15 @@ export function middleware(req: NextRequest) {
         }
       }
 
-      const csrfCookie = req.cookies.get('ldc_csrf')?.value;
+      const csrfCookie =
+        req.cookies.get('bankscart_csrf')?.value || req.cookies.get('ldc_csrf')?.value;
       const csrfHeader = req.headers.get('x-csrf-token');
       if (!csrfCookie || !csrfHeader || csrfCookie !== csrfHeader) {
         return NextResponse.json(
           {
             success: false,
             code: 'CSRF_TOKEN_INVALID',
-            error: 'Missing or mismatched CSRF protection token (ldc_csrf cookie vs x-csrf-token header).',
+            error: 'Missing or mismatched CSRF protection token (CSRF cookie vs x-csrf-token header).',
             correlationId,
           },
           { status: 403, headers: { 'X-Request-Id': correlationId } }

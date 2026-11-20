@@ -229,7 +229,7 @@ export function CustomerGrievanceModal({
 
                 {category === 'COLLECTIONS_CONDUCT' && (
                   <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-900 dark:text-amber-300 leading-relaxed">
-                    <strong>Code of Conduct for Recovery Notice (RBI Directions 2025 Paragraph 47):</strong> LenDenClub enforces strict compliance with Paragraph 47 recovery conduct rules (distinct from broader Fair Practices Code obligations under Paragraphs 44–46). Coercive tactics, harassment, uncivil conduct, and contacting borrowers outside permitted hours (08:00 to 19:00 IST) are strictly prohibited.
+                    <strong>Code of Conduct for Recovery Notice (RBI Directions 2025 Paragraph 47):</strong> Bankscart enforces strict compliance with Paragraph 47 recovery conduct rules (distinct from broader Fair Practices Code obligations under Paragraphs 44–46). Coercive tactics, harassment, uncivil conduct, and contacting borrowers outside permitted hours (08:00 to 19:00 IST) are strictly prohibited.
                   </div>
                 )}
 

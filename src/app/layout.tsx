@@ -3,8 +3,35 @@ import './globals.css';
 import { P2PProvider } from '@/context/P2PContext';
 
 export const metadata: Metadata = {
-  title: 'LenDenClub | Peer-to-Peer Lending Platform',
-  description: "India's premier RBI-registered NBFC-P2P platform with FMPP auto-diversification and institutional escrow ledger.",
+  metadataBase: new URL(process.env.APP_BASE_URL || 'https://app.bankscart.com'),
+  title: 'Bankscart | Transparent P2P Lending Marketplace',
+  description:
+    'Bankscart is a premier financial technology platform facilitating transparent Peer-to-Peer lending under RBI NBFC-P2P Directions, 2025. Model A manual marketplace with double-entry ledger and dual escrow governance.',
+  icons: {
+    icon: [
+      { url: '/favicon.ico' },
+      { url: '/favicon/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+    ],
+    apple: '/favicon/apple-touch-icon.png',
+  },
+  openGraph: {
+    title: 'Bankscart | P2P Lending Platform',
+    description:
+      'Bankscart transparent Model A Peer-to-Peer lending marketplace with institutional dual escrow governance.',
+    url: 'https://app.bankscart.com',
+    siteName: 'Bankscart',
+    images: [
+      {
+        url: '/brand/bankscart-logo.png',
+        width: 842,
+        height: 162,
+        alt: 'Bankscart Logo',
+      },
+    ],
+    locale: 'en_IN',
+    type: 'website',
+  },
 };
 
 export default function RootLayout({
@@ -19,7 +46,8 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               try {
-                if (localStorage.getItem('ldc-theme') === 'dark') {
+                var theme = localStorage.getItem('bankscart-theme') || localStorage.getItem('ldc-theme');
+                if (theme === 'dark') {
                   document.documentElement.classList.add('dark');
                 } else {
                   document.documentElement.classList.remove('dark');

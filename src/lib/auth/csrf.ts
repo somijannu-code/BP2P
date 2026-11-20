@@ -78,7 +78,7 @@ export class CsrfProtection {
     }
 
     // 3. Double-submit CSRF cookie + x-csrf-token header + session payload binding
-    const csrfCookie = getCookie(req, 'ldc_csrf');
+    const csrfCookie = getCookie(req, 'bankscart_csrf') || getCookie(req, 'ldc_csrf');
     const csrfHeader = getHeader(req, 'x-csrf-token');
 
     if (!csrfCookie || !csrfHeader) {

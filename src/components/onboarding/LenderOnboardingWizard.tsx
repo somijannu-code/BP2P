@@ -247,7 +247,7 @@ export default function LenderOnboardingWizard() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                  label="Planned Investment on LenDenClub (₹)"
+                  label="Planned Investment on Bankscart (₹)"
                   type="number"
                   value={formData.plannedExposure}
                   onChange={(e) => setFormData({ ...formData, plannedExposure: e.target.value })}
@@ -381,7 +381,7 @@ export default function LenderOnboardingWizard() {
                   Mandatory Fair Practices Code Risk Declaration (RBI Paragraph 46):
                 </h4>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                  I understand that peer-to-peer lending involves unsecured lending transactions. LenDenClub does not assure the return of principal or payment of interest. In case of default by a borrower, there exists a likelihood of loss of entire principal. I acknowledge that LenDenClub does not provide any assurance or guarantee for loan recovery and does not promote P2P lending as an assured-return product.
+                  I understand that peer-to-peer lending involves unsecured lending transactions. Bankscart does not assure the return of principal or payment of interest. In case of default by a borrower, there exists a likelihood of loss of entire principal. I acknowledge that Bankscart does not provide any assurance or guarantee for loan recovery and does not promote P2P lending as an assured-return product.
                 </p>
                 <label className="flex items-center gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800 cursor-pointer text-xs font-semibold text-slate-900 dark:text-slate-100">
                   <input

@@ -79,7 +79,7 @@ export function PublicLandingView({
             Institutional Indian P2P Lending & Marketplace Infrastructure
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-            LenDenClub provides institutional digital lending infrastructure engineered in strict compliance with the Reserve Bank of India NBFC-P2P Directions, 2025. Featuring explicit individual lender selection, double-entry financial ledger accounting, and trustee-supervised dual escrow controls.
+            Bankscart provides transparent digital lending infrastructure engineered in strict compliance with the Reserve Bank of India NBFC-P2P Directions, 2025. Featuring explicit individual lender selection, double-entry financial ledger accounting, and trustee-supervised dual escrow controls.
           </p>
         </div>
 
@@ -135,7 +135,7 @@ export function PublicLandingView({
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19]/60">
                 <th className="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400">Architectural Attribute</th>
-                <th className="px-4 py-3 font-semibold text-brand-700 dark:text-brand-400">LenDenClub (Model A Enforced)</th>
+                <th className="px-4 py-3 font-semibold text-brand-700 dark:text-brand-400">Bankscart (Model A Enforced)</th>
                 <th className="px-4 py-3 font-semibold text-rose-700 dark:text-rose-400">Prohibited Auto-Invest (FMPP)</th>
               </tr>
             </thead>
