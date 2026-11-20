@@ -10,6 +10,7 @@ import { DatabaseClient, PostgresConnectionManager } from '../../db/client';
 import crypto from 'crypto';
 import { LoanServicingService } from './service';
 import { LedgerService } from '../financial/ledger';
+import { Money } from '../financial/money';
 import { RBACGuard } from '../auth/rbac';
 
 export interface SettlementQuote {
@@ -693,28 +694,14 @@ export class LoanSettlementService {
       }> = [];
 
       if (allocRes.rows.length > 0 && (allocatedPrincipal > 0n || allocatedInterest > 0n)) {
-        const sanctionedTotal = BigInt(allocRes.rows[0].principal_amount_paise);
-        let distributedPrincipal = 0n;
-        let distributedInterest = 0n;
+        const weights = allocRes.rows.map(r => BigInt(r.slice_amount_paise));
+        const pShares = Money.distributeProRata(allocatedPrincipal, weights);
+        const iShares = Money.distributeProRata(allocatedInterest, weights);
 
         for (let idx = 0; idx < allocRes.rows.length; idx++) {
           const row = allocRes.rows[idx];
-          const slicePaise = BigInt(row.slice_amount_paise);
-          const isLastLender = idx === allocRes.rows.length - 1;
-
-          let pShare: bigint;
-          let iShare: bigint;
-
-          if (isLastLender) {
-            pShare = allocatedPrincipal - distributedPrincipal;
-            iShare = allocatedInterest - distributedInterest;
-          } else {
-            pShare = BigInt(Math.round(Number(allocatedPrincipal) * (Number(slicePaise) / Number(sanctionedTotal))));
-            iShare = BigInt(Math.round(Number(allocatedInterest) * (Number(slicePaise) / Number(sanctionedTotal))));
-          }
-
-          distributedPrincipal += pShare;
-          distributedInterest += iShare;
+          const pShare = pShares[idx];
+          const iShare = iShares[idx];
           const netPayout = pShare + iShare;
 
           await db.query(
@@ -850,7 +837,10 @@ export class LoanSettlementService {
     loanId: number,
     closureType: 'NORMAL_MATURITY' | 'EARLY_SETTLEMENT' | 'RESTRUCTURED' | 'WRITE_OFF' = 'EARLY_SETTLEMENT',
     closedByUserId: string = 'OPERATIONS_OFFICER',
-    options?: { client?: DatabaseClient }
+    options?: {
+      client?: DatabaseClient;
+      requireAllLenderPayoutsDispatched?: boolean;
+    }
   ): Promise<LoanClosureRecord> {
     const db = options?.client || (await PostgresConnectionManager.getClient());
 
@@ -866,6 +856,91 @@ export class LoanSettlementService {
         `Zero Balance Invariant Breach: Loan closure blocked when outstanding principal balance is > 0 paise (${(
           Number(servicingAccount.currentPrincipalOutstandingPaise) / 100
         ).toFixed(2)} paise remaining).`
+      );
+    }
+
+    // Contractual Interest & Schedule Obligations
+    if (closureType === 'NORMAL_MATURITY') {
+      if (servicingAccount.currentInterestOutstandingPaise > 0n) {
+        throw new Error(
+          `Outstanding Contractual Interest Breach: Loan closure under NORMAL_MATURITY blocked when interest balance is > 0 paise (${(
+            Number(servicingAccount.currentInterestOutstandingPaise) / 100
+          ).toFixed(2)} paise remaining).`
+        );
+      }
+      const unpaidScheds = await db.query(
+        `SELECT COUNT(*) AS c FROM repayment_schedules WHERE loan_id = $1 AND status != 'PAID'`,
+        [loanId]
+      );
+      if (Number(unpaidScheds.rows[0].c) > 0) {
+        throw new Error(
+          `Outstanding Repayment Obligation Breach: Loan closure blocked when ${unpaidScheds.rows[0].c} scheduled installment(s) remain unpaid.`
+        );
+      }
+    }
+
+    // Settlement Execution State Invariant
+    if (closureType === 'EARLY_SETTLEMENT') {
+      if (servicingAccount.status !== 'SETTLED') {
+        throw new Error(
+          `Unresolved Settlement Breach: Early settlement closure requires servicing account to be in SETTLED status (current status: '${servicingAccount.status}').`
+        );
+      }
+    }
+
+    // Pending In-Flight Transactions Invariant (e.g. pending outbox event or un-reconciled transaction)
+    const pendingOutbox = await db.query(
+      `SELECT COUNT(*) AS c FROM transactional_outbox
+       WHERE aggregate_type IN ('LOAN', 'REPAYMENT') AND aggregate_id = $1 AND status = 'PENDING'`,
+      [loanId.toString()]
+    );
+    if (Number(pendingOutbox.rows[0].c) > 0) {
+      throw new Error(
+        `Pending Transaction Breach: Loan closure blocked while ${pendingOutbox.rows[0].c} pending in-flight financial transaction(s) exist in outbox.`
+      );
+    }
+
+    // Unallocated Repayments Invariant (for loans with co-funding lenders)
+    const hasCoLenders = await db.query(
+      `SELECT COUNT(*) AS c FROM loan_allocations WHERE loan_id = $1`,
+      [loanId]
+    );
+    if (Number(hasCoLenders.rows[0].c) > 0) {
+      const unallocatedRepayments = await db.query(
+        `SELECT r.id FROM repayments r
+         LEFT JOIN repayment_allocations ra ON r.id = ra.repayment_id
+         WHERE r.loan_id = $1 AND ra.id IS NULL
+         LIMIT 1`,
+        [loanId]
+      );
+      if (unallocatedRepayments.rows.length > 0) {
+        throw new Error(
+          `Unallocated Repayment Breach: Loan closure blocked when realized repayments have not been allocated to co-funding lenders.`
+        );
+      }
+    }
+
+    // Delinquency Recovery Invariant
+    const activeDelinquency = await db.query(
+      `SELECT COUNT(*) AS c FROM delinquency_cases
+       WHERE loan_id = $1 AND total_overdue_paise > 0 AND classification != 'CURRENT'`,
+      [loanId]
+    );
+    if (Number(activeDelinquency.rows[0].c) > 0) {
+      throw new Error(
+        `Delinquency Recovery Breach: Loan closure blocked while unresolved delinquency cases remain active.`
+      );
+    }
+
+    // Pending Lender Payouts Gate (Escrow 2 Accounting)
+    const pendingPayoutsRes = await db.query(
+      `SELECT COUNT(*) AS c FROM repayment_allocations WHERE loan_id = $1 AND payout_status = 'PENDING'`,
+      [loanId]
+    );
+    const pendingPayoutsCount = Number(pendingPayoutsRes.rows[0].c);
+    if (options?.requireAllLenderPayoutsDispatched && pendingPayoutsCount > 0) {
+      throw new Error(
+        `Pending Lender Payout Breach: Loan closure blocked because ${pendingPayoutsCount} lender payout(s) remain PENDING escrow bank dispatch.`
       );
     }
 
@@ -912,6 +987,8 @@ export class LoanSettlementService {
       issuer: 'LenDenClub NBFC-P2P Platform (Development Architecture Testbed)',
       regulatory_declaration:
         'This certificate confirms full liquidation of loan dues in development sandbox. The SHA-256 digest validates internal database record integrity and does not constitute a statutory PKI digital signature under Information Technology Act Section 10A.',
+      lender_payout_status: pendingPayoutsCount > 0 ? 'PENDING_ESCROW_DISPATCH' : 'DISPATCHED_TO_LENDERS',
+      pending_payouts_count: pendingPayoutsCount,
       sha256_integrity_hash: certificateHash,
     };
 

@@ -7,6 +7,7 @@
 import { DatabaseClient, PostgresConnectionManager } from '../../db/client';
 import crypto from 'crypto';
 import { DelinquencyService } from './delinquency';
+import { Money } from '../financial/money';
 
 export interface AllocationInstruction {
   loanId: bigint;
@@ -279,28 +280,14 @@ export class RepaymentAllocationService {
       );
       const repaymentId = repRes.rows[0].id;
 
-      let distributedPrincipal = 0n;
-      let distributedInterest = 0n;
+      const weights = allocRes.rows.map(r => BigInt(r.slice_amount_paise));
+      const pShares = Money.distributeProRata(allocatedPrincipal, weights);
+      const iShares = Money.distributeProRata(allocatedInterest, weights);
 
       for (let idx = 0; idx < allocRes.rows.length; idx++) {
         const row = allocRes.rows[idx];
-        const slicePaise = BigInt(row.slice_amount_paise);
-        const isLastLender = idx === allocRes.rows.length - 1;
-
-        let pShare: bigint;
-        let iShare: bigint;
-
-        if (isLastLender) {
-          pShare = allocatedPrincipal - distributedPrincipal;
-          iShare = allocatedInterest - distributedInterest;
-        } else {
-          pShare = BigInt(Math.round(Number(allocatedPrincipal) * (Number(slicePaise) / Number(sanctionedTotal))));
-          iShare = BigInt(Math.round(Number(allocatedInterest) * (Number(slicePaise) / Number(sanctionedTotal))));
-        }
-
-        distributedPrincipal += pShare;
-        distributedInterest += iShare;
-
+        const pShare = pShares[idx];
+        const iShare = iShares[idx];
         const netPayout = pShare + iShare;
 
         await client.query(
@@ -308,11 +295,12 @@ export class RepaymentAllocationService {
             repayment_id, loan_id, lender_id, principal_share_paise,
             interest_share_paise, platform_fee_paise, tds_deducted_paise,
             net_payout_to_lender_paise, payout_status
-          ) VALUES ($1, $2, $3, $4, $5, 0, 0, $6, 'PAID_TO_LENDER')
+          ) VALUES ($1, $2, $3, $4, $5, 0, 0, $6, 'PENDING')
           ON CONFLICT (repayment_id, lender_id) DO UPDATE SET
             principal_share_paise = EXCLUDED.principal_share_paise,
             interest_share_paise = EXCLUDED.interest_share_paise,
-            net_payout_to_lender_paise = EXCLUDED.net_payout_to_lender_paise;`,
+            net_payout_to_lender_paise = EXCLUDED.net_payout_to_lender_paise,
+            payout_status = 'PENDING';`,
           [
             repaymentId,
             instruction.loanId.toString(),

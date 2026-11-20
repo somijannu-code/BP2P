@@ -56,6 +56,7 @@ import { runPhase13AuthSecurityTests } from './phase-13/staging-auth-and-securit
 import { runPhase15SecurityTests } from './phase-15/security-blocker-remediation.test';
 import { runPhase15_2SettlementTests } from './phase-15.2/settlement-financial-integrity.test';
 import { runPhase15_2_1SettlementVerificationTests } from './phase-15.2.1/independent-settlement-verification.test';
+import { runPhase15_2_2FinancialClosureGateTests } from './phase-15.2.2/postgresql-financial-closure-gate.test';
 
 async function main() {
   console.log('=============================================================================');
@@ -119,6 +120,7 @@ async function main() {
     { name: 'Phase 15 Security Blocker Verification & Remediation', fn: runPhase15SecurityTests },
     { name: 'Phase 15.2 Settlement Financial Integrity Remediation', fn: runPhase15_2SettlementTests },
     { name: 'Phase 15.2.1 Independent Settlement Financial Integrity Verification', fn: runPhase15_2_1SettlementVerificationTests },
+    { name: 'Phase 15.2.2 PostgreSQL & Financial Closure Gate Verification', fn: runPhase15_2_2FinancialClosureGateTests },
   ];
 
   for (const suite of suites) {
