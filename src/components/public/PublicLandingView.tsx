@@ -79,7 +79,7 @@ export function PublicLandingView({
             Institutional Indian P2P Lending & Marketplace Infrastructure
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-            Bankscart provides transparent digital lending infrastructure engineered in strict compliance with the Reserve Bank of India NBFC-P2P Directions, 2025. Featuring explicit individual lender selection, double-entry financial ledger accounting, and trustee-supervised dual escrow controls.
+            Bankscart provides transparent digital lending software infrastructure engineered for alignment with the technical and accounting specifications of the Reserve Bank of India NBFC-P2P Directions, 2025. Featuring explicit individual lender selection, double-entry financial ledger accounting, and trustee-supervised dual escrow controls.
           </p>
         </div>
 

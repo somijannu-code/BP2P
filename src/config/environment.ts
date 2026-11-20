@@ -172,10 +172,12 @@ export function getAppConfig(env: EnvInput = process.env): AppConfig {
     branding: {
       brandName: 'Bankscart',
       tagline: 'Transparent P2P Lending Marketplace',
-      supportEmail: 'support@bankscart.com',
-      grievanceEmail: 'grievance@bankscart.com',
-      operationsAddress: 'Bankscart Technologies Operations Hub, Bandra-Kurla Complex, Mumbai, MH 400051',
-      legalEntityName: 'Bankscart Technologies Pvt. Ltd.',
+      supportEmail: (env.SUPPORT_EMAIL || 'support@example.invalid').trim(),
+      grievanceEmail: (env.GRIEVANCE_EMAIL || 'grievance@example.invalid').trim(),
+      operationsAddress: (
+        env.OPERATIONS_ADDRESS || '[Designated Operations Address Pending Formal Registration]'
+      ).trim(),
+      legalEntityName: (env.LEGAL_ENTITY_NAME || 'Bankscart [Entity Pending Registration]').trim(),
     },
   };
 }

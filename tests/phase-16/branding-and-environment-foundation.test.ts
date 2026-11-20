@@ -220,6 +220,50 @@ export async function runPhase16BrandingFoundationTests(): Promise<{
     assert.strictEqual(auth.authTransport, 'cookie');
   });
 
+  await test('SessionManager: parseSessionFromRequest strictly prioritizes bankscart_session over conflicting ldc_session', () => {
+    const tokenPrimary = SessionManager.createSessionToken(
+      'usr_lender_primary',
+      'LENDER',
+      3600
+    );
+    const tokenLegacy = SessionManager.createSessionToken(
+      'usr_borrower_legacy',
+      'BORROWER',
+      3600
+    );
+
+    const mockReq = {
+      cookies: {
+        get: (name: string) => {
+          if (name === 'bankscart_session') return { value: tokenPrimary };
+          if (name === 'ldc_session') return { value: tokenLegacy };
+          return undefined;
+        },
+      },
+      headers: new Headers(),
+    } as any;
+
+    const auth = SessionManager.parseSessionFromRequest(mockReq);
+    assert.strictEqual(auth.valid, true);
+    assert.strictEqual(auth.payload?.userId, 'usr_lender_primary', 'Must resolve primary bankscart_session, never legacy');
+    assert.strictEqual(auth.payload?.role, 'LENDER');
+  });
+
+  await test('Business Identity: getAppConfig defaults to neutral unverified placeholders', () => {
+    const config = getAppConfig({ NODE_ENV: 'development' });
+    assert(!config.branding.operationsAddress.includes('Bandra-Kurla Complex'), 'Must not contain fabricated address');
+    assert(!config.branding.legalEntityName.includes('Bankscart Technologies Pvt. Ltd.'), 'Must not contain fabricated entity name');
+    assert(config.branding.operationsAddress.includes('Pending'), 'Must indicate pending formal registration');
+    assert(config.branding.legalEntityName.includes('Pending'), 'Must indicate pending registration');
+  });
+
+  await test('Regulatory Claims: layout.tsx description uses factual neutral architecture wording', () => {
+    const layoutPath = path.join(rootDir, 'src/app/layout.tsx');
+    const content = fs.readFileSync(layoutPath, 'utf-8');
+    assert(!content.includes('facilitating transparent Peer-to-Peer lending under RBI'), 'Must not claim active lending facilitation');
+    assert(content.includes('architecture designed for transparent Model A'), 'Must state software architecture design');
+  });
+
   await test('CsrfProtection: accepts both bankscart_csrf and ldc_csrf cookies', () => {
     const csrfToken = 'valid_csrf_token_secret_xyz_12345';
 
@@ -291,7 +335,9 @@ export async function runPhase16BrandingFoundationTests(): Promise<{
     assert(!headerContent.includes('LenDen<span'), 'Header must not contain LenDen brand mark');
     assert(!footerContent.includes('LenDenClub Institutional'), 'Footer must not contain LenDenClub title');
     assert(footerContent.includes('Bankscart P2P Lending Platform'), 'Footer must contain Bankscart P2P Lending Platform');
-    assert(footerContent.includes('grievance@bankscart.com'), 'Footer must list grievance@bankscart.com');
+    assert(footerContent.includes('GRIEVANCE_EMAIL'), 'Footer must reference configurable GRIEVANCE_EMAIL');
+    assert(!footerContent.includes('Bandra-Kurla Complex'), 'Footer must not contain fabricated address');
+    assert(!footerContent.includes('Bankscart Technologies Pvt. Ltd.'), 'Footer must not contain unverified entity name');
   });
 
   await test('Shell Views: PublicLandingView.tsx contains Bankscart and Model A Enforced', () => {

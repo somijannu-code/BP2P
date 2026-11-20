@@ -48,9 +48,9 @@ export function Footer({ openGrievance }: FooterProps) {
               In accordance with Paragraph 52 of RBI Master Direction – NBFC-P2P Directions, 2025, for any customer grievance or operational concern, participants may contact our designated officer:
             </p>
             <div className="space-y-0.5 text-[11px] text-slate-700 dark:text-slate-300">
-              <p><strong>Designation:</strong> Principal Grievance Redressal Officer</p>
-              <p><strong>Operations Hub:</strong> Bankscart Technologies Operations Hub, Bandra-Kurla Complex, Mumbai, MH 400051</p>
-              <p><strong>Email:</strong> <a href="mailto:grievance@bankscart.com" className="text-brand-600 dark:text-brand-400 hover:underline">grievance@bankscart.com</a></p>
+              <p><strong>Designation:</strong> Principal Grievance Redressal Officer (Designate)</p>
+              <p><strong>Operations Hub:</strong> [Designated Operations Address Pending Formal Registration]</p>
+              <p><strong>Email:</strong> <span className="text-slate-500">[Configured via GRIEVANCE_EMAIL environment variable]</span></p>
               <p><strong>Service Target:</strong> 48-Hour Internal Acknowledgment Target (Non-Statutory) • 1-Month (30-Day) Statutory Disposal Max (Paragraph 51)</p>
             </div>
             {openGrievance && (
@@ -97,7 +97,7 @@ export function Footer({ openGrievance }: FooterProps) {
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800/60">
-          <p>© {new Date().getFullYear()} Bankscart Technologies Pvt. Ltd. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Bankscart. All rights reserved. (Pre-Registration Architecture Prototype)</p>
           <p>Local Sandbox Architecture Prototype • Google Antigravity</p>
         </div>
       </div>
