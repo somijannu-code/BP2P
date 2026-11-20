@@ -8,6 +8,7 @@ import { DatabaseClient, PostgresConnectionManager } from '../../db/client';
 import crypto from 'crypto';
 import { DelinquencyService } from './delinquency';
 import { Money } from '../financial/money';
+import { LedgerService } from '../financial/ledger';
 
 export interface AllocationInstruction {
   loanId: bigint;
@@ -425,5 +426,112 @@ export class RepaymentAllocationService {
       reversalUuid,
       restoredBalancePaise: BigInt(accRes.rows[0].current_principal_outstanding_paise),
     };
+  }
+
+  /**
+   * Dispatches lender payout batch (transitions payout_status to PROCESSING)
+   */
+  public static async dispatchLenderPayout(
+    allocationId: number,
+    options?: { client?: DatabaseClient; actorId?: string }
+  ): Promise<any> {
+    const client = options?.client || (await PostgresConnectionManager.getClient());
+    const res = await client.query(
+      `UPDATE repayment_allocations
+       SET payout_status = 'PROCESSING'
+       WHERE id = $1 AND payout_status = 'PENDING'
+       RETURNING *;`,
+      [allocationId]
+    );
+    if (res.rows.length === 0) {
+      throw new Error(`Cannot dispatch payout: Allocation #${allocationId} not found or not in PENDING status.`);
+    }
+    return res.rows[0];
+  }
+
+  /**
+   * Confirms lender payout from Escrow 2 with bank UTR and posts balanced double-entry GL journal
+   */
+  public static async confirmLenderPayout(
+    allocationId: number,
+    bankUtr: string,
+    options?: { client?: DatabaseClient; actorId?: string }
+  ): Promise<any> {
+    const client = options?.client || (await PostgresConnectionManager.getClient());
+
+    // 1. Fetch allocation with row-lock
+    const allocRes = await client.query(
+      `SELECT * FROM repayment_allocations WHERE id = $1 FOR UPDATE;`,
+      [allocationId]
+    );
+    if (allocRes.rows.length === 0) {
+      throw new Error(`Allocation #${allocationId} not found.`);
+    }
+    const alloc = allocRes.rows[0];
+    if (alloc.payout_status === 'PAID_TO_LENDER') {
+      throw new Error(`Allocation #${allocationId} has already been paid to lender (UTR: ${alloc.payout_utr}).`);
+    }
+
+    const netPayoutPaise = BigInt(alloc.net_payout_to_lender_paise);
+    if (netPayoutPaise <= 0n) {
+      throw new Error(`Invalid net payout amount: ${netPayoutPaise} paise.`);
+    }
+
+    // 2. Update allocation record
+    const updatedRes = await client.query(
+      `UPDATE repayment_allocations
+       SET payout_status = 'PAID_TO_LENDER',
+           payout_utr = $1,
+           paid_at = CURRENT_TIMESTAMP
+       WHERE id = $2
+       RETURNING *;`,
+      [bankUtr, allocationId]
+    );
+
+    // 3. Post balanced double-entry GL journal:
+    // Debit 2010 (Lender Payable Collections) - clears payable
+    // Credit 1002 (Escrow 2 Bank Account) - cash out of Escrow 2
+    const txUuid = crypto.randomUUID();
+    await LedgerService.postJournalEntry(
+      {
+        transactionUuid: txUuid,
+        idempotencyKey: `payout_confirm_${allocationId}_${bankUtr}`,
+        sourceEventType: 'LENDER_PAYOUT_CONFIRMATION',
+        sourceEventRef: `PAYOUT_CONFIRM_${allocationId}`,
+        description: `Escrow 2 lender payout confirmed for Allocation #${allocationId} (Lender #${alloc.lender_id}) via UTR ${bankUtr}`,
+        lines: [
+          { accountCode: '2010', direction: 'DEBIT', amountPaise: netPayoutPaise },
+          { accountCode: '1002', direction: 'CREDIT', amountPaise: netPayoutPaise },
+        ],
+      },
+      client,
+      { inTransaction: true }
+    );
+
+    // 4. If all payouts for this loan are now resolved and a closure record exists, finalize servicing account to CLOSED
+    const pendingCountRes = await client.query(
+      `SELECT COUNT(*) AS c FROM repayment_allocations WHERE loan_id = $1 AND payout_status != 'PAID_TO_LENDER'`,
+      [alloc.loan_id]
+    );
+    if (Number(pendingCountRes.rows[0].c) === 0) {
+      const closureRes = await client.query(
+        `SELECT id FROM loan_closure_records WHERE loan_id = $1`,
+        [alloc.loan_id]
+      );
+      if (closureRes.rows.length > 0) {
+        await client.query(
+          `UPDATE loan_servicing_accounts
+           SET status = 'CLOSED', closed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+           WHERE loan_id = $1 AND status != 'CLOSED'`,
+          [alloc.loan_id]
+        );
+        await client.query(
+          `UPDATE loans SET status = 'CLOSED', updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status != 'CLOSED'`,
+          [alloc.loan_id]
+        );
+      }
+    }
+
+    return updatedRes.rows[0];
   }
 }

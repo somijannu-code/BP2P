@@ -162,11 +162,17 @@ export class LoanSettlementService {
     const remainingPrincipal = BigInt(schedRes.rows[0].remaining_principal || 0);
     const remainingInterest = BigInt(schedRes.rows[0].remaining_interest || 0);
 
-    // Invariant: Prepayment waiver cannot exceed accrued interest
-    let effectiveWaiver = waiverPaise;
-    if (effectiveWaiver > remainingInterest) {
-      effectiveWaiver = remainingInterest;
+    // Invariant: Prepayment waiver cannot exceed accrued interest (Model A principal protection)
+    if (waiverPaise > remainingInterest) {
+      throw new Error(
+        `Waiver Exceeds Accrued Interest Breach: Under Model A (RBI NBFC-P2P Directions), settlement waivers cannot reduce co-lender principal. Requested waiver of ₹${(
+          Number(waiverPaise) / 100
+        ).toFixed(2)} exceeds remaining contractual interest of ₹${(
+          Number(remainingInterest) / 100
+        ).toFixed(2)}.`
+      );
     }
+    const effectiveWaiver = waiverPaise;
 
     const totalSettlementPaise = remainingPrincipal + remainingInterest - effectiveWaiver;
     if (totalSettlementPaise <= 0n) {
@@ -881,9 +887,9 @@ export class LoanSettlementService {
 
     // Settlement Execution State Invariant
     if (closureType === 'EARLY_SETTLEMENT') {
-      if (servicingAccount.status !== 'SETTLED') {
+      if (!['SETTLED', 'CLOSED'].includes(servicingAccount.status)) {
         throw new Error(
-          `Unresolved Settlement Breach: Early settlement closure requires servicing account to be in SETTLED status (current status: '${servicingAccount.status}').`
+          `Unresolved Settlement Breach: Early settlement closure requires servicing account to be in SETTLED or CLOSED status (current status: '${servicingAccount.status}').`
         );
       }
     }
@@ -992,12 +998,16 @@ export class LoanSettlementService {
       sha256_integrity_hash: certificateHash,
     };
 
-    // 5. Insert closure record
+    // 5. Insert closure record (idempotent / updates certificate metadata if already issued)
     const insertRes = await db.query(
       `INSERT INTO loan_closure_records (
          loan_id, closure_type, closed_by_user_id, final_ledger_reconciled,
          certificate_hash, noc_document_json, issued_at
        ) VALUES ($1, $2, $3, TRUE, $4, $5, CURRENT_TIMESTAMP)
+       ON CONFLICT (loan_id) DO UPDATE SET
+         certificate_hash = EXCLUDED.certificate_hash,
+         noc_document_json = EXCLUDED.noc_document_json,
+         issued_at = CURRENT_TIMESTAMP
        RETURNING *`,
       [loanId, closureType, closedByUserId, certificateHash, JSON.stringify(nocDoc)]
     );
