@@ -1,0 +1,110 @@
+// =============================================================================
+// Bankscart Manual Verification Review Endpoint (Maker-Checker Architecture)
+// POST /api/v1/onboarding/verification/review
+// Phase 18: Segregation of Duties (Maker != Checker) for Compliance & Operations
+// =============================================================================
+
+import { NextRequest, NextResponse } from 'next/server';
+import { RBACGuard } from '@/lib/auth/rbac';
+import { VerificationService } from '@/lib/kyc/verification-service';
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = RBACGuard.extractAuth(req);
+    const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);
+
+    if (!auth.isAuthenticated || !authUserId || isNaN(authUserId)) {
+      return NextResponse.json(
+        { success: false, code: 'AUTH_REQUIRED', error: 'Authentication required for verification review.' },
+        { status: 401 }
+      );
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const { action, caseId, recommendation, decision, notes } = body;
+
+    if (!caseId || typeof caseId !== 'string') {
+      return NextResponse.json(
+        { success: false, code: 'INVALID_INPUT', error: 'caseId is required.' },
+        { status: 400 }
+      );
+    }
+
+    if (action === 'MAKER_RECOMMEND') {
+      // Must have OPERATIONS, COMPLIANCE, or ADMIN role
+      if (!auth.isOperations && !auth.isCompliance && auth.role !== 'ADMIN') {
+        return NextResponse.json(
+          { success: false, code: 'FORBIDDEN', error: 'Only Operations or Compliance personnel may submit maker recommendations.' },
+          { status: 403 }
+        );
+      }
+
+      if (!recommendation || !['APPROVE', 'REJECT', 'ESCALATE'].includes(recommendation)) {
+        return NextResponse.json(
+          { success: false, code: 'INVALID_INPUT', error: 'Valid recommendation required (APPROVE, REJECT, ESCALATE).' },
+          { status: 400 }
+        );
+      }
+
+      const res = await VerificationService.submitMakerReview({
+        caseId,
+        makerUserId: authUserId,
+        recommendation,
+        notes: notes || 'Maker recommendation submitted.',
+      });
+
+      return NextResponse.json({
+        success: true,
+        case: res.case,
+        message: 'Maker recommendation recorded successfully.',
+      });
+    }
+
+    if (action === 'CHECKER_DECIDE') {
+      // Must have COMPLIANCE or ADMIN role
+      if (!auth.isCompliance && auth.role !== 'ADMIN') {
+        return NextResponse.json(
+          { success: false, code: 'FORBIDDEN', error: 'Only Compliance officers or Administrators may make checker decisions.' },
+          { status: 403 }
+        );
+      }
+
+      if (!decision || !['APPROVED', 'REJECTED'].includes(decision)) {
+        return NextResponse.json(
+          { success: false, code: 'INVALID_INPUT', error: 'Valid decision required (APPROVED, REJECTED).' },
+          { status: 400 }
+        );
+      }
+
+      const res = await VerificationService.submitCheckerDecision({
+        caseId,
+        checkerUserId: authUserId,
+        decision,
+        notes: notes || 'Checker final decision recorded.',
+      });
+
+      return NextResponse.json({
+        success: true,
+        case: res.case,
+        message: `Checker decision recorded: ${decision}.`,
+      });
+    }
+
+    return NextResponse.json(
+      { success: false, code: 'INVALID_ACTION', error: "Action must be 'MAKER_RECOMMEND' or 'CHECKER_DECIDE'." },
+      { status: 400 }
+    );
+  } catch (err: any) {
+    const isSegregation = err.message?.includes('MAKER_CHECKER_COLLISION') || err.message?.includes('SEGREGATION_OF_DUTIES_VIOLATION');
+    const status = isSegregation ? 403 : 400;
+
+    return NextResponse.json(
+      {
+        success: false,
+        code: isSegregation ? 'SEGREGATION_OF_DUTIES_VIOLATION' : 'REVIEW_ERROR',
+        error: err.message || 'Review action failed.',
+      },
+      { status }
+    );
+  }
+}

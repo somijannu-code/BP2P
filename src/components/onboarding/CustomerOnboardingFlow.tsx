@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { useP2P } from '@/context/P2PContext';
+import VerificationDashboard from './VerificationDashboard';
 
 export type OnboardingScreen =
   | 'ENTRY'
@@ -36,6 +37,7 @@ export type OnboardingScreen =
   | 'EMAIL_FAILURE'
   | 'PROFILE'
   | 'PROGRESS_DASHBOARD'
+  | 'VERIFICATION_SANDBOX'
   | 'RESUME_PROMPT';
 
 interface CustomerOnboardingFlowProps {
@@ -864,16 +866,24 @@ export function CustomerOnboardingFlow({
         </p>
       </div>
 
-      <div className="flex gap-3">
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Button
+          type="button"
+          variant="brand"
+          size="lg"
+          className="flex-1"
+          onClick={() => setCurrentScreen('VERIFICATION_SANDBOX')}
+        >
+          Proceed to Identity & Bank Verification Sandbox <ArrowRight className="w-4 h-4 ml-1.5" />
+        </Button>
         {onCompleted && (
           <Button
             type="button"
-            variant="brand"
+            variant="outline"
             size="lg"
-            className="flex-1"
             onClick={onCompleted}
           >
-            Return to Dashboard
+            Dashboard
           </Button>
         )}
       </div>
@@ -964,6 +974,12 @@ export function CustomerOnboardingFlow({
       {currentScreen === 'EMAIL_FAILURE' && renderEmailFailure()}
       {currentScreen === 'PROFILE' && renderProfile()}
       {currentScreen === 'PROGRESS_DASHBOARD' && renderDashboard()}
+      {currentScreen === 'VERIFICATION_SANDBOX' && (
+        <VerificationDashboard
+          onBack={() => setCurrentScreen('PROGRESS_DASHBOARD')}
+          onComplete={onCompleted}
+        />
+      )}
     </div>
   );
 }

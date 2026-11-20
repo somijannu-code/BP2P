@@ -61,6 +61,7 @@ import { runPhase15_2_3FinancialExceptionResolutionTests } from './phase-15.2.3/
 import { runPhase16BrandingFoundationTests } from './phase-16/branding-and-environment-foundation.test';
 import { runPhase17OnboardingFoundationTests } from './phase-17/identity-role-onboarding-foundation.test';
 import { runPhase17_1IndependentVerificationTests } from './phase-17.1/independent-onboarding-verification.test';
+import { runPhase18KycBankVerificationFoundationTests } from './phase-18/kyc-bank-verification-foundation.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -132,6 +133,7 @@ async function main() {
     { name: 'Phase 16 Bankscart Branding & Environment Foundation', fn: runPhase16BrandingFoundationTests },
     { name: 'Phase 17 Bankscart Identity, Role Selection & Onboarding Foundation', fn: runPhase17OnboardingFoundationTests },
     { name: 'Phase 17.1 Independent Onboarding Security & Integration Verification', fn: runPhase17_1IndependentVerificationTests },
+    { name: 'Phase 18 Bankscart KYC, Identity & Bank Verification Foundation', fn: runPhase18KycBankVerificationFoundationTests },
   ];
 
   for (const suite of suites) {

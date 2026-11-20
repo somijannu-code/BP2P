@@ -80,7 +80,7 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
           migrationsDir
         );
         const appliedFirst = await runner.migrate();
-        assert.strictEqual(appliedFirst.length, 19, `Expected 19 migrations, got ${appliedFirst.length}`);
+        assert.strictEqual(appliedFirst.length, 20, `Expected 20 migrations, got ${appliedFirst.length}`);
 
         const appliedSecond = await runner.migrate();
         assert.strictEqual(appliedSecond.length, 0, 'Idempotent re-run must apply 0 migrations');
@@ -88,7 +88,7 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
         const recs = await migClient.query<{ version: string; checksum: string }>(
           'SELECT version, checksum FROM schema_migrations ORDER BY version ASC;'
         );
-        assert.strictEqual(recs.rows.length, 19);
+        assert.strictEqual(recs.rows.length, 20);
         assert.strictEqual(recs.rows[0].version, '001');
         assert.strictEqual(recs.rows[13].version, '014');
         assert.strictEqual(recs.rows[14].version, '015');
@@ -96,6 +96,7 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
         assert.strictEqual(recs.rows[16].version, '017');
         assert.strictEqual(recs.rows[17].version, '018');
         assert.strictEqual(recs.rows[18].version, '019');
+        assert.strictEqual(recs.rows[19].version, '020');
       } finally {
         await migClient.end();
       }
