@@ -9,6 +9,7 @@ import {
   DocumentVerificationRequest,
   DocumentProviderResult,
 } from './types';
+import { SecurityCrypto } from '@/lib/security/crypto';
 
 export class SandboxDocumentProvider implements DocumentVerificationProvider {
   public readonly providerName = 'SANDBOX_DOCUMENT_INTEGRITY_MOCK';
@@ -71,6 +72,25 @@ export class SandboxDocumentProvider implements DocumentVerificationProvider {
         fileHashSha256: req.fileHashSha256,
         isAuthenticDigest: false,
         rawResponse: { errorCode: 'PATH_TRAVERSAL_DETECTED' },
+      };
+    }
+
+    // 2c. Validate Aadhaar Boundary in Filename (UIDAI §29 Compliance)
+    try {
+      SecurityCrypto.assertNoRawAadhaar(req.fileName, 'fileName');
+    } catch (aadhaarErr: any) {
+      return {
+        providerName: this.providerName,
+        providerReferenceId: `SIM-DOC-ERR-AADHAAR-${Date.now()}`,
+        status: 'FAILED',
+        isSimulated: true,
+        disclaimer: 'SIMULATED — NOT A REAL VERIFICATION. Prohibited Aadhaar number detected in filename.',
+        timestamp,
+        documentType: req.documentType,
+        fileName: req.fileName,
+        fileHashSha256: req.fileHashSha256,
+        isAuthenticDigest: false,
+        rawResponse: { errorCode: 'AADHAAR_STORAGE_PROHIBITED', error: aadhaarErr.message },
       };
     }
 

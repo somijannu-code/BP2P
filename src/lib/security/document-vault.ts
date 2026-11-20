@@ -12,6 +12,7 @@
 import crypto from 'crypto';
 import path from 'path';
 import { PostgresConnectionManager } from '../../db/client';
+import { SecurityCrypto } from './crypto';
 
 export type KycDocumentType =
   | 'PAN_CARD'
@@ -153,11 +154,20 @@ export class DocumentVaultService {
    * Validates authentic file magic bytes and rejects MIME spoofing, path traversal, or script content.
    */
   public static validateFileSignature(fileBuffer: Buffer, mimeType: string, fileName: string): void {
-    // 1. Path traversal & dangerous filename check
+    // 1. Path traversal, length & dangerous filename check
+    if (!fileName || typeof fileName !== 'string') {
+      throw new Error('Filename Error: Filename is required.');
+    }
+    if (fileName.length > 255) {
+      throw new Error(`Filename Error: Filename exceeds maximum permissible length of 255 characters.`);
+    }
     const sanitizedBase = path.basename(fileName);
     if (sanitizedBase !== fileName || /[\\/\0<>:"|?*]/.test(fileName) || fileName.includes('..')) {
       throw new Error(`Path Traversal Rejected: Filename '${fileName}' contains prohibited path traversal or illegal characters.`);
     }
+
+    // 1b. Reject raw 12-digit Aadhaar number embedded in document filename (UIDAI §29 Compliance)
+    SecurityCrypto.assertNoRawAadhaar(fileName, 'fileName');
 
     // 2. Reject active script / HTML execution signatures in uploads
     const headerSlice = fileBuffer.slice(0, 1024).toString('utf8', 0, Math.min(1024, fileBuffer.length)).toLowerCase();
