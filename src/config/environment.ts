@@ -197,3 +197,25 @@ export function isDevelopment(env: EnvInput = process.env): boolean {
 export function isTest(env: EnvInput = process.env): boolean {
   return getAppConfig(env).isTest;
 }
+
+/**
+ * Determines whether raw email verification tokens and simulation links
+ * are permitted to be returned to the client.
+ * Strictly permitted ONLY in explicit local development or test environments.
+ * Staging, production, and ambiguous configurations FAIL CLOSED.
+ */
+export function isDevVerificationSimulationAllowed(env: EnvInput = process.env): boolean {
+  const raw = (env.APP_ENV || env.NODE_ENV || '').toLowerCase().trim();
+  const isExplicitDev = raw === 'development' || raw === 'dev' || raw === 'local';
+  const isExplicitTest = raw === 'test';
+
+  if (!isExplicitDev && !isExplicitTest) {
+    return false;
+  }
+
+  const config = getAppConfig(env);
+  if (config.isProduction || config.isStaging) {
+    return false;
+  }
+  return true;
+}

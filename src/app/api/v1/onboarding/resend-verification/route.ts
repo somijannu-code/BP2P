@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/db/client';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { EmailVerificationService } from '@/lib/onboarding/email-verification';
+import { isDevVerificationSimulationAllowed } from '@/config/environment';
 
 export async function POST(req: NextRequest) {
   try {
@@ -93,7 +94,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: 'Verification link resent successfully.',
-      ...(tokenResult.devVerificationLink
+      ...(tokenResult.devVerificationLink && isDevVerificationSimulationAllowed()
         ? {
             devNotice: 'DEVELOPMENT SIMULATION: Real email delivery is disabled in sandbox mode.',
             devVerificationLink: tokenResult.devVerificationLink,

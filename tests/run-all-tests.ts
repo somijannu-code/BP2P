@@ -60,8 +60,12 @@ import { runPhase15_2_2FinancialClosureGateTests } from './phase-15.2.2/postgres
 import { runPhase15_2_3FinancialExceptionResolutionTests } from './phase-15.2.3/financial-exception-resolution.test';
 import { runPhase16BrandingFoundationTests } from './phase-16/branding-and-environment-foundation.test';
 import { runPhase17OnboardingFoundationTests } from './phase-17/identity-role-onboarding-foundation.test';
+import { runPhase17_1IndependentVerificationTests } from './phase-17.1/independent-onboarding-verification.test';
 
 async function main() {
+  process.env.APP_ENV = 'test';
+  (process.env as any).NODE_ENV = 'test';
+
   console.log('=============================================================================');
   console.log('P2P LENDING PLATFORM MASTER AUTOMATED TEST SUITE (PHASES 3 TO 12.1 — STAGING UAT)');
   console.log('=============================================================================');
@@ -127,6 +131,7 @@ async function main() {
     { name: 'Phase 15.2.3 Financial Exception Resolution & Final Closure Audit', fn: runPhase15_2_3FinancialExceptionResolutionTests },
     { name: 'Phase 16 Bankscart Branding & Environment Foundation', fn: runPhase16BrandingFoundationTests },
     { name: 'Phase 17 Bankscart Identity, Role Selection & Onboarding Foundation', fn: runPhase17OnboardingFoundationTests },
+    { name: 'Phase 17.1 Independent Onboarding Security & Integration Verification', fn: runPhase17_1IndependentVerificationTests },
   ];
 
   for (const suite of suites) {

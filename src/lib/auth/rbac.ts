@@ -39,6 +39,7 @@ export interface AuthContext {
   isCollections: boolean;
   isCompliance: boolean;
   isAuthenticated?: boolean;
+  emailVerified?: boolean;
 }
 
 export class RBACGuard {
@@ -131,8 +132,11 @@ export class RBACGuard {
     if (base.authUserId || redisCheck.source === 'degraded_unavailable') {
       try {
         const db = await PostgresConnectionManager.getClient();
-        const res = await db.query<{ revoked_at: any; expires_at: any }>(
-          'SELECT revoked_at, expires_at FROM auth_sessions WHERE session_id = $1 LIMIT 1;',
+        const res = await db.query<{ revoked_at: any; expires_at: any; email_verified?: boolean }>(
+          `SELECT s.revoked_at, s.expires_at, u.email_verified
+           FROM auth_sessions s
+           LEFT JOIN auth_users u ON u.id = s.auth_user_id
+           WHERE s.session_id = $1 LIMIT 1;`,
           [base.sessionId]
         );
         if (res.rows.length > 0) {
@@ -140,6 +144,9 @@ export class RBACGuard {
           if (row.revoked_at || new Date(row.expires_at).getTime() <= Date.now()) {
             SessionManager.revokeSessionSync(base.sessionId);
             return anonymousFallback;
+          }
+          if (row.email_verified !== undefined && row.email_verified !== null) {
+            base.emailVerified = Boolean(row.email_verified);
           }
         } else if (base.authUserId) {
           // Persisted user token whose session row does not exist in DB -> fail closed
@@ -182,11 +189,31 @@ export class RBACGuard {
 
   /**
    * Asserts that the authenticated principal possesses one of the allowed roles.
+   * If the role is a retail customer (BORROWER or LENDER) whose email is unverified,
+   * access to protected endpoints is rejected fail-closed.
    */
   public static requireRole(auth: AuthContext, allowedRoles: UserRole[]): void {
     this.requireAuthenticated(auth);
     if (!allowedRoles.includes(auth.role) && !auth.isOperations) {
       throw new Error(`Unauthorized: Role '${auth.role}' is not permitted to perform this action.`);
+    }
+    if ((auth.role === 'BORROWER' || auth.role === 'LENDER') && auth.emailVerified === false) {
+      throw new Error(
+        'EMAIL_VERIFICATION_REQUIRED: You must verify your email address before accessing protected borrower or lender features.'
+      );
+    }
+  }
+
+  /**
+   * Explicitly asserts that an account has verified its email address.
+   */
+  public static requireVerifiedEmail(auth: AuthContext): void {
+    this.requireAuthenticated(auth);
+    if (auth.isOperations) return;
+    if (auth.emailVerified === false) {
+      throw new Error(
+        'EMAIL_VERIFICATION_REQUIRED: You must verify your email address before accessing protected borrower or lender features.'
+      );
     }
   }
 
@@ -224,6 +251,11 @@ export class RBACGuard {
     this.requireAuthenticated(auth);
     if (auth.role !== 'LENDER') {
       throw new Error(`Unauthorized: Role '${auth.role}' is not permitted to make investment commitments. Only verified lenders can commit funds.`);
+    }
+    if (auth.emailVerified === false) {
+      throw new Error(
+        'EMAIL_VERIFICATION_REQUIRED: You must verify your email address before making investment commitments.'
+      );
     }
     if (suppliedLenderId !== undefined && suppliedLenderId !== null && String(suppliedLenderId).trim() !== '') {
       if (String(suppliedLenderId).trim() !== String(auth.userId).trim()) {
@@ -326,6 +358,7 @@ export class RBACGuard {
     const isWaiverExecutionError = msg.includes('UNAUTHORIZED_WAIVER_EXECUTION');
     const isWaiverError = msg.includes('UNAUTHORIZED_WAIVER');
     const isCsrfError = msg.includes('CSRF_');
+    const isEmailVerificationError = msg.includes('EMAIL_VERIFICATION_REQUIRED');
     const isUnauth = msg.includes('Authentication Required');
     
     let status = 403;
@@ -334,6 +367,9 @@ export class RBACGuard {
     if (isUnauth) {
       status = 401;
       code = 'AUTHENTICATION_REQUIRED';
+    } else if (isEmailVerificationError) {
+      status = 403;
+      code = 'EMAIL_VERIFICATION_REQUIRED';
     } else if (isCsrfError) {
       status = 403;
       code = 'CSRF_VALIDATION_FAILED';

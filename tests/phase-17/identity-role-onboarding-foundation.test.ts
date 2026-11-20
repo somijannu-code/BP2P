@@ -67,6 +67,9 @@ export async function runPhase17OnboardingFoundationTests(): Promise<{
   failed: number;
   errors: string[];
 }> {
+  process.env.APP_ENV = 'test';
+  (process.env as any).NODE_ENV = 'test';
+
   console.log('\n=============================================================================');
   console.log(' Phase 17: Bankscart Identity, Role Selection & Onboarding Foundation Suite');
   console.log('=============================================================================\n');

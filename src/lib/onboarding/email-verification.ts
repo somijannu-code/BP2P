@@ -6,7 +6,7 @@
 
 import crypto from 'crypto';
 import { getDb, DatabaseClient } from '@/db/client';
-import { isProduction, isDevelopment, isTest } from '@/config/environment';
+import { isProduction, isDevelopment, isTest, isDevVerificationSimulationAllowed } from '@/config/environment';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export interface VerificationTokenResult {
@@ -115,8 +115,8 @@ export class EmailVerificationService {
 
     const devLink = `/verify-email?token=${rawToken}`;
 
-    // Never leak raw verification tokens in production
-    if (isProduction()) {
+    // Strictly prohibit raw verification token leakage in production, staging, or ambiguous environments
+    if (!isDevVerificationSimulationAllowed()) {
       return { tokenHash, expiresAt };
     }
 
@@ -198,13 +198,25 @@ export class EmailVerificationService {
       };
     }
 
-    // Atomic consumption & user verification
-    await db.query(
+    // Atomic consumption & user verification (optimistic concurrency guard against race conditions)
+    const updateRes = await db.query<{ id: string }>(
       `UPDATE auth_email_verification_tokens
        SET used_at = CURRENT_TIMESTAMP
-       WHERE id = $1;`,
+       WHERE id = $1 AND used_at IS NULL
+       RETURNING id;`,
       [row.id]
     );
+
+    if (updateRes.rows.length === 0) {
+      await this.logAuditEvent(db, 'EMAIL_VERIFICATION_FAILED', authUserId, 'DENIED', {
+        reason: 'TOKEN_ALREADY_USED_CONCURRENT',
+      });
+      return {
+        success: false,
+        code: 'TOKEN_ALREADY_USED',
+        error: 'This verification link has already been used.',
+      };
+    }
 
     await db.query(
       `UPDATE auth_users
