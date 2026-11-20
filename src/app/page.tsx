@@ -16,6 +16,7 @@ import BorrowerDashboard from '@/components/borrower/BorrowerDashboard';
 import LoanApplicationWizard from '@/components/borrower/LoanApplicationWizard';
 import BorrowerRepaymentPortal from '@/components/borrower/BorrowerRepaymentPortal';
 import BorrowerOnboardingWizard from '@/components/onboarding/BorrowerOnboardingWizard';
+import { BorrowerFinancialProfileForm } from '@/components/borrower/BorrowerFinancialProfileForm';
 import { CustomerOnboardingFlow } from '@/components/onboarding/CustomerOnboardingFlow';
 import InstitutionalOperationsLanding from '@/components/admin/InstitutionalOperationsLanding';
 import OperationsConsole from '@/components/admin/OperationsConsole';
@@ -23,6 +24,7 @@ import OperationsServicingConsole from '@/components/admin/OperationsServicingCo
 import ComplianceAmlWorkspace from '@/components/admin/ComplianceAmlWorkspace';
 import IntegrationAdminConsole from '@/components/admin/IntegrationAdminConsole';
 import { BusinessAnalyticsView } from '@/components/admin/BusinessAnalyticsView';
+import { UnderwriterReviewDashboard } from '@/components/admin/UnderwriterReviewDashboard';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
@@ -190,6 +192,14 @@ export default function Home() {
               />
             ) : activeTab === 'borrower_onboarding' ? (
               <BorrowerOnboardingWizard />
+            ) : activeTab === 'underwriting' || activeTab === 'financial_profile' ? (
+              <div className="py-6 px-4">
+                <BorrowerFinancialProfileForm
+                  onApplicationSubmitted={(_appId) => {
+                    setActiveTab('borrower_overview');
+                  }}
+                />
+              </div>
             ) : activeTab === 'repayments' ? (
               <BorrowerRepaymentPortal />
             ) : activeTab === 'apply_loan' ? (
@@ -218,7 +228,11 @@ export default function Home() {
         ) : (
           /* Operations & Compliance (ADMIN) */
           <>
-            {activeTab === 'origination' ? (
+            {activeTab === 'underwriting_review' || activeTab === 'underwriting_ops' ? (
+              <div className="py-6 px-4">
+                <UnderwriterReviewDashboard />
+              </div>
+            ) : activeTab === 'origination' ? (
               <OperationsConsole />
             ) : activeTab === 'integrations' ? (
               <IntegrationAdminConsole />

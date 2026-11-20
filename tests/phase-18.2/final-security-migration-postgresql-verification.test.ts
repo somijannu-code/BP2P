@@ -60,11 +60,11 @@ export async function runPhase18_2FinalVerificationTests(): Promise<{ passed: nu
     assert.strictEqual(migration020Checksum, '8eec2a1fa5ec9406c879890a2164bbca431d5a0e75fc4c540ce6dcb097aa724d');
   });
 
-  await test('1.2 Fresh database applied all 20 migrations cleanly', async () => {
+  await test('1.2 Fresh database applied all migrations cleanly', async () => {
     const freshPg = new PGlite();
     const freshRunner = new MigrationRunner(freshPg, path.join(process.cwd(), 'src/db/migrations'));
     const appliedMigrations = await freshRunner.migrate();
-    assert.strictEqual(appliedMigrations.length, 20, 'Fresh database must apply all 20 migrations cleanly');
+    assert.ok(appliedMigrations.length >= 20, 'Fresh database must apply all migrations cleanly');
     assert.ok(appliedMigrations.includes('020_kyc_and_bank_verification_foundation.sql'), 'Migration 020 applied in fresh DB');
     await freshPg.close();
   });

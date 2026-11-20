@@ -72,6 +72,7 @@ export function RoleSidebar({
           section: 'Borrower Portal',
           items: [
             { id: 'borrower_overview', label: 'Borrower Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+            { id: 'underwriting', label: 'Financial Profile & UW', icon: <Sliders className="w-4 h-4" />, badge: 'Phase 19' },
             { id: 'apply_loan', label: 'Apply for Loan', icon: <CreditCard className="w-4 h-4" />, badge: 'Max ₹10L' },
             { id: 'repayments', label: 'Repayments & Amortization', icon: <Calendar className="w-4 h-4" /> },
             { id: 'borrower_onboarding', label: 'KYC & Verification', icon: <UserCheck className="w-4 h-4" /> },
@@ -100,6 +101,7 @@ export function RoleSidebar({
         section: 'Core Operations',
         items: [
           { id: 'operations', label: 'Operations Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+          { id: 'underwriting_review', label: 'Underwriting Review Desk', icon: <CheckSquare className="w-4 h-4" />, badge: 'Maker-Checker' },
           { id: 'analytics', label: 'Platform Analytics', icon: <TrendingUp className="w-4 h-4" /> },
           { id: 'origination', label: 'Origination & Underwriting', icon: <CheckSquare className="w-4 h-4" />, badge: 'Maker' },
           { id: 'servicing_ops', label: 'Loan Servicing', icon: <CreditCard className="w-4 h-4" /> },
