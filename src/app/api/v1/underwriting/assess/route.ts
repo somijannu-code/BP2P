@@ -57,13 +57,18 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const isBorrowerOnly = app.authUserId === authUserId && !auth.isOperations && auth.role !== 'ADMIN';
     const assessment = await UnderwritingService.getLatestAssessment(applicationId);
-    const reviewHistory = await UnderwritingService.getReviewHistory(applicationId);
+    const assessmentHistory = await UnderwritingService.getAssessmentHistory(applicationId);
+    const reviewHistory = await UnderwritingService.getReviewHistory(applicationId, {
+      redactNotes: isBorrowerOnly,
+    });
 
     return NextResponse.json({
       success: true,
       application: serializeWithBigInt(app),
       assessment: assessment ? serializeWithBigInt(assessment) : null,
+      assessmentHistory: serializeWithBigInt(assessmentHistory),
       reviewHistory: serializeWithBigInt(reviewHistory),
     });
   } catch (err: any) {

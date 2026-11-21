@@ -107,6 +107,9 @@ export async function POST(req: NextRequest) {
       monthlyRentOrMortgagePaise: toPaise(body.monthlyRentOrMortgagePaise),
       monthlyOtherExpensesPaise: toPaise(body.monthlyOtherExpensesPaise),
       dependentsCount: parseInt(body.dependentsCount || '0', 10),
+      declaredOtherP2pOutstandingPaise: toPaise(body.declaredOtherP2pOutstandingPaise),
+      p2pBorrowingDeclarationStatus: body.p2pBorrowingDeclarationStatus,
+      p2pBorrowingDeclarationText: body.p2pBorrowingDeclarationText,
       incomeSources: Array.isArray(body.incomeSources)
         ? body.incomeSources.map((s: any) => ({
             sourceName: String(s.sourceName || 'Primary'),

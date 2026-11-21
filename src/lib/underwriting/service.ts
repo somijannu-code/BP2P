@@ -1,7 +1,9 @@
 // =============================================================================
 // Bankscart Borrower Underwriting & Credit Assessment Core Service
-// Phase 19: Financial Profile Management, Rule Assessment, Maker-Checker Reviews & Auditing
-// Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025;
+// Phase 19.1: Hardened Cross-Platform Statutory Caps, Separation of Regulatory
+// Mandates from Internal Credit Policies, Algorithmic Fairness & Maker-Checker Dual Control
+// Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025 §6;
+//                      RBI Master Direction - Know Your Customer (KYC) Direction, 2016;
 //                      Responsible Lending Conduct & Fair Practices Code
 // =============================================================================
 
@@ -19,6 +21,7 @@ import {
   UnderwritingReviewEvent,
   UnderwritingApplicationStatus,
   UnderwritingRecommendation,
+  P2pBorrowingDeclarationStatus,
 } from './types';
 
 export class UnderwritingService {
@@ -29,7 +32,8 @@ export class UnderwritingService {
   // ---------------------------------------------------------------------------
 
   /**
-   * Retrieves the borrower financial profile including income sources and liabilities
+   * Retrieves the borrower financial profile including income sources, liabilities,
+   * and statutory cross-platform borrowing declarations.
    */
   public static async getFinancialProfile(
     authUserId: number,
@@ -78,6 +82,15 @@ export class UnderwritingService {
       monthlyOtherExpensesPaise: BigInt(row.monthly_other_expenses_paise || 0),
       dependentsCount: Number(row.dependents_count || 0),
       incomeVerificationStatus: row.income_verification_status,
+      declaredOtherP2pOutstandingPaise: row.declared_other_p2p_outstanding_paise
+        ? BigInt(row.declared_other_p2p_outstanding_paise)
+        : 0n,
+      p2pBorrowingDeclarationStatus:
+        (row.p2p_borrowing_declaration_status as P2pBorrowingDeclarationStatus) || 'PENDING_DECLARATION',
+      p2pBorrowingDeclarationText: row.p2p_borrowing_declaration_text || undefined,
+      p2pBorrowingDeclarationDate: row.p2p_borrowing_declaration_date
+        ? new Date(row.p2p_borrowing_declaration_date)
+        : undefined,
       incomeSources: incomeRes.rows.map((r: any) => ({
         id: r.id,
         sourceName: r.source_name,
@@ -104,6 +117,7 @@ export class UnderwritingService {
 
   /**
    * Saves or updates a borrower financial profile with strict server-side validation
+   * and cross-platform P2P borrowing declarations.
    */
   public static async saveFinancialProfile(
     params: {
@@ -121,6 +135,9 @@ export class UnderwritingService {
       monthlyRentOrMortgagePaise?: bigint;
       monthlyOtherExpensesPaise?: bigint;
       dependentsCount?: number;
+      declaredOtherP2pOutstandingPaise?: bigint;
+      p2pBorrowingDeclarationStatus?: P2pBorrowingDeclarationStatus;
+      p2pBorrowingDeclarationText?: string;
       incomeSources?: Array<{
         sourceName: string;
         incomeType: string;
@@ -157,16 +174,23 @@ export class UnderwritingService {
     const rentPaise = params.monthlyRentOrMortgagePaise || 0n;
     const otherExpensesPaise = params.monthlyOtherExpensesPaise || 0n;
     const dependents = params.dependentsCount || 0;
+    const declaredOtherP2pPaise = params.declaredOtherP2pOutstandingPaise || 0n;
 
     if (
       otherIncomePaise < 0n ||
       householdExpensesPaise < 0n ||
       rentPaise < 0n ||
       otherExpensesPaise < 0n ||
-      dependents < 0
+      dependents < 0 ||
+      declaredOtherP2pPaise < 0n
     ) {
-      throw new Error('Validation Error: Expenses, additional income, and dependents cannot be negative.');
+      throw new Error('Validation Error: Expenses, additional income, dependents, and declared borrowings cannot be negative.');
     }
+
+    const declarationStatus: P2pBorrowingDeclarationStatus =
+      params.p2pBorrowingDeclarationStatus || 'PENDING_DECLARATION';
+    const declarationText = params.p2pBorrowingDeclarationText || null;
+    const declarationDate = declarationStatus === 'CERTIFIED_BY_BORROWER' ? new Date() : null;
 
     // 2. Upsert Borrower Financial Profile
     const profileRes = await db.query<any>(
@@ -175,8 +199,10 @@ export class UnderwritingService {
         employment_duration_months, occupation_category, income_frequency,
         gross_monthly_income_paise, net_monthly_income_paise, other_monthly_income_paise,
         monthly_household_expenses_paise, monthly_rent_or_mortgage_paise, monthly_other_expenses_paise,
-        dependents_count, income_verification_status, version, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'SELF_DECLARED', 1, CURRENT_TIMESTAMP)
+        dependents_count, declared_other_p2p_outstanding_paise,
+        p2p_borrowing_declaration_status, p2p_borrowing_declaration_text, p2p_borrowing_declaration_date,
+        income_verification_status, version, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'SELF_DECLARED', 1, CURRENT_TIMESTAMP)
       ON CONFLICT (auth_user_id) DO UPDATE SET
         employment_type = EXCLUDED.employment_type,
         employer_name = EXCLUDED.employer_name,
@@ -190,6 +216,10 @@ export class UnderwritingService {
         monthly_rent_or_mortgage_paise = EXCLUDED.monthly_rent_or_mortgage_paise,
         monthly_other_expenses_paise = EXCLUDED.monthly_other_expenses_paise,
         dependents_count = EXCLUDED.dependents_count,
+        declared_other_p2p_outstanding_paise = EXCLUDED.declared_other_p2p_outstanding_paise,
+        p2p_borrowing_declaration_status = EXCLUDED.p2p_borrowing_declaration_status,
+        p2p_borrowing_declaration_text = EXCLUDED.p2p_borrowing_declaration_text,
+        p2p_borrowing_declaration_date = EXCLUDED.p2p_borrowing_declaration_date,
         version = borrower_financial_profiles.version + 1,
         updated_at = CURRENT_TIMESTAMP
       RETURNING *;`,
@@ -208,6 +238,10 @@ export class UnderwritingService {
         rentPaise.toString(),
         otherExpensesPaise.toString(),
         dependents,
+        declaredOtherP2pPaise.toString(),
+        declarationStatus,
+        declarationText,
+        declarationDate,
       ]
     );
 
@@ -260,7 +294,8 @@ export class UnderwritingService {
   // ---------------------------------------------------------------------------
 
   /**
-   * Submits a borrower loan application for underwriting assessment
+   * Submits a borrower loan application for underwriting assessment,
+   * computing aggregate cross-platform P2P exposure.
    */
   public static async createApplication(
     params: {
@@ -300,13 +335,39 @@ export class UnderwritingService {
 
     const policyId = params.policyVersionId || this.DEFAULT_POLICY_ID;
 
-    // 3. Insert Application
+    // 3. Compute Aggregate Cross-Platform P2P Exposure
+    let existingP2pOutstandingPaise = 0n;
+    if (params.participantId) {
+      try {
+        const loansRes = await db.query<any>(
+          `SELECT COALESCE(SUM(principal_amount_paise), 0) as total
+           FROM loans
+           WHERE borrower_id = $1 AND status IN ('LISTED', 'FULLY_FUNDED', 'COOLING_OFF', 'DISBURSED', 'ACTIVE', 'DELINQUENT_SMA', 'NPA')`,
+          [params.participantId]
+        );
+        if (loansRes.rows.length > 0 && loansRes.rows[0].total) {
+          existingP2pOutstandingPaise = BigInt(loansRes.rows[0].total);
+        }
+      } catch {
+        existingP2pOutstandingPaise = 0n;
+      }
+    }
+
+    const declaredOtherP2pOutstandingPaise = profile.declaredOtherP2pOutstandingPaise || 0n;
+    const totalProjectedP2pExposurePaise =
+      existingP2pOutstandingPaise + declaredOtherP2pOutstandingPaise + params.requestedAmountPaise;
+    const p2pDeclarationStatus = profile.p2pBorrowingDeclarationStatus || 'PENDING_DECLARATION';
+    const isP2pCrossPlatformVerified = p2pDeclarationStatus === 'CERTIFIED_BY_BORROWER';
+
+    // 4. Insert Application with Aggregate Exposure Audit Data
     const appRes = await db.query<any>(
       `INSERT INTO underwriting_applications (
         auth_user_id, participant_id, financial_profile_id,
         requested_amount_paise, requested_tenure_months, loan_purpose,
-        status, policy_version_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, 'SUBMITTED', $7)
+        status, policy_version_id,
+        existing_p2p_outstanding_paise, declared_other_p2p_outstanding_paise,
+        total_projected_p2p_exposure_paise, p2p_cross_platform_verified, p2p_declaration_status
+      ) VALUES ($1, $2, $3, $4, $5, $6, 'SUBMITTED', $7, $8, $9, $10, $11, $12)
       RETURNING *;`,
       [
         params.authUserId,
@@ -316,6 +377,11 @@ export class UnderwritingService {
         params.requestedTenureMonths,
         params.loanPurpose.trim(),
         policyId,
+        existingP2pOutstandingPaise.toString(),
+        declaredOtherP2pOutstandingPaise.toString(),
+        totalProjectedP2pExposurePaise.toString(),
+        isP2pCrossPlatformVerified,
+        p2pDeclarationStatus,
       ]
     );
 
@@ -334,11 +400,12 @@ export class UnderwritingService {
           requestedAmountPaise: params.requestedAmountPaise.toString(),
           requestedTenureMonths: params.requestedTenureMonths,
           loanPurpose: params.loanPurpose,
+          totalProjectedP2pExposurePaise: totalProjectedP2pExposurePaise.toString(),
         }),
       ]
     );
 
-    // 4. Automatically trigger initial assessment
+    // 5. Automatically trigger initial assessment
     const assessment = await this.executeAssessment(appRow.id, params.authUserId, db);
 
     const refreshedApp = await this.getApplication(appRow.id, db);
@@ -361,22 +428,7 @@ export class UnderwritingService {
     );
 
     if (res.rows.length === 0) return null;
-    const r = res.rows[0];
-
-    return {
-      id: r.id,
-      authUserId: Number(r.auth_user_id),
-      participantId: r.participant_id ? Number(r.participant_id) : undefined,
-      financialProfileId: r.financial_profile_id || undefined,
-      requestedAmountPaise: BigInt(r.requested_amount_paise),
-      requestedTenureMonths: Number(r.requested_tenure_months),
-      loanPurpose: r.loan_purpose,
-      status: r.status,
-      decisionOutcome: r.decision_outcome || undefined,
-      policyVersionId: r.policy_version_id || undefined,
-      createdAt: new Date(r.created_at),
-      updatedAt: new Date(r.updated_at),
-    };
+    return this.mapRowToApplication(res.rows[0]);
   }
 
   // ---------------------------------------------------------------------------
@@ -469,7 +521,13 @@ export class UnderwritingService {
       requestedTenureMonths: app.requestedTenureMonths,
     });
 
-    // 6. Evaluate Rule Engine
+    // 6. Evaluate Rule Engine with Aggregate P2P Exposure
+    const existingP2pOutstandingPaise = app.existingP2pOutstandingPaise || 0n;
+    const declaredOtherP2pOutstandingPaise =
+      app.declaredOtherP2pOutstandingPaise ?? profile.declaredOtherP2pOutstandingPaise ?? 0n;
+    const p2pBorrowingDeclarationStatus: P2pBorrowingDeclarationStatus =
+      app.p2pDeclarationStatus || profile.p2pBorrowingDeclarationStatus || 'PENDING_DECLARATION';
+
     const ruleEvaluation = UnderwritingRuleEngine.evaluate({
       profile,
       affordability,
@@ -478,15 +536,24 @@ export class UnderwritingService {
       requestedTenureMonths: app.requestedTenureMonths,
       kycVerified,
       bankVerified,
+      existingP2pOutstandingPaise,
+      declaredOtherP2pOutstandingPaise,
+      p2pBorrowingDeclarationStatus,
     });
 
     // 7. Determine Next Application Status based on recommendation
     let nextAppStatus: UnderwritingApplicationStatus = 'ASSESSMENT_COMPLETED';
     if (ruleEvaluation.knockoutTriggered) {
       nextAppStatus = 'DECISION_RECORDED';
-    } else if (ruleEvaluation.riskClassification === 'MANUAL_REVIEW_REQUIRED' || ruleEvaluation.recommendation === 'MANUAL_REVIEW_REQUIRED') {
+    } else if (
+      ruleEvaluation.riskClassification === 'MANUAL_REVIEW_REQUIRED' ||
+      ruleEvaluation.recommendation === 'MANUAL_REVIEW_REQUIRED'
+    ) {
       nextAppStatus = 'MANUAL_REVIEW';
-    } else if (ruleEvaluation.recommendation === 'REQUEST_MORE_INFORMATION') {
+    } else if (
+      ruleEvaluation.recommendation === 'REQUEST_MORE_INFORMATION' ||
+      ruleEvaluation.recommendation === 'ASSESSMENT_INCOMPLETE'
+    ) {
       nextAppStatus = 'DATA_COLLECTION';
     }
 
@@ -543,12 +610,14 @@ export class UnderwritingService {
 
     const assessmentRow = insertRes.rows[0];
 
-    // 10. Update Application Status and Decision Outcome
+    // 10. Update Application Status, Decision Outcome, and Aggregate Exposure
     await db.query(
       `UPDATE underwriting_applications
-       SET status = $1, decision_outcome = $2, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $3;`,
-      [nextAppStatus, ruleEvaluation.recommendation, applicationId]
+       SET status = $1, decision_outcome = $2,
+           total_projected_p2p_exposure_paise = $3,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $4;`,
+      [nextAppStatus, ruleEvaluation.recommendation, ruleEvaluation.totalProjectedP2pExposurePaise.toString(), applicationId]
     );
 
     // 11. Record Review Event
@@ -568,6 +637,7 @@ export class UnderwritingService {
           score: ruleEvaluation.internalScore,
           risk: ruleEvaluation.riskClassification,
           dti: affordability.postLoanDtiRatioBps,
+          totalProjectedP2pExposurePaise: ruleEvaluation.totalProjectedP2pExposurePaise.toString(),
         }),
       ]
     );
@@ -591,6 +661,23 @@ export class UnderwritingService {
 
     if (res.rows.length === 0) return null;
     return this.mapRowToAssessment(res.rows[0]);
+  }
+
+  /**
+   * Retrieves the complete historical lineage of all assessments executed for an application.
+   */
+  public static async getAssessmentHistory(
+    applicationId: string,
+    dbClient?: DatabaseClient
+  ): Promise<UnderwritingAssessment[]> {
+    const db = dbClient || (await getDb());
+
+    const res = await db.query<any>(
+      'SELECT * FROM underwriting_assessments WHERE application_id = $1 ORDER BY assessment_version ASC',
+      [applicationId]
+    );
+
+    return res.rows.map(this.mapRowToAssessment);
   }
 
   // ---------------------------------------------------------------------------
@@ -797,13 +884,25 @@ export class UnderwritingService {
   }
 
   /**
-   * Retrieves review audit history for an application
+   * Retrieves review audit history for an application.
+   * If `options?.redactNotes` is true, internal reviewer deliberations are redacted.
    */
   public static async getReviewHistory(
     applicationId: string,
+    optionsOrDb?: { redactNotes?: boolean } | DatabaseClient,
     dbClient?: DatabaseClient
   ): Promise<UnderwritingReviewEvent[]> {
-    const db = dbClient || (await getDb());
+    let options: { redactNotes?: boolean } | undefined;
+    let client: DatabaseClient | undefined;
+
+    if (optionsOrDb && typeof (optionsOrDb as any).query === 'function') {
+      client = optionsOrDb as DatabaseClient;
+    } else {
+      options = optionsOrDb as { redactNotes?: boolean };
+      client = dbClient;
+    }
+
+    const db = client || (await getDb());
     const res = await db.query<any>(
       'SELECT * FROM underwriting_review_events WHERE application_id = $1 ORDER BY created_at ASC',
       [applicationId]
@@ -818,7 +917,7 @@ export class UnderwritingService {
       previousStatus: r.previous_status || undefined,
       newStatus: r.new_status || undefined,
       reason: r.reason,
-      notes: r.notes || undefined,
+      notes: options?.redactNotes ? undefined : (r.notes || undefined),
       actionPayload: typeof r.action_payload === 'string' ? JSON.parse(r.action_payload) : r.action_payload,
       createdAt: new Date(r.created_at),
     }));
@@ -899,7 +998,8 @@ export class UnderwritingService {
   }
 
   /**
-   * Overrides an underwriting assessment outcome with mandatory audit logging
+   * Overrides an underwriting assessment outcome with mandatory audit logging,
+   * segregation-of-duties enforcement, and protection against overriding finalized decisions.
    */
   public static async overrideAssessment(
     params: {
@@ -916,6 +1016,16 @@ export class UnderwritingService {
     const app = await this.getApplication(params.applicationId, db);
     if (!app) {
       throw new Error('Application not found.');
+    }
+
+    // Segregation of Duties: Underwriters cannot override their own loan application
+    if (app.authUserId === params.authorizedUserId) {
+      throw new Error('SEGREGATION_OF_DUTIES_VIOLATION: Underwriters cannot override their own loan application.');
+    }
+
+    // Overwrite Protection: Finalized decisions cannot be overridden without a new assessment cycle
+    if (app.status === 'DECISION_RECORDED') {
+      throw new Error('ALREADY_DECIDED: Underwriting decision has already been recorded and finalized. Overrides require a new assessment cycle.');
     }
 
     if (!params.overrideReason || params.overrideReason.trim().length < 10) {
@@ -977,6 +1087,14 @@ export class UnderwritingService {
   ): Promise<void> {
     const db = dbClient || (await getDb());
 
+    const app = await this.getApplication(params.applicationId, db);
+    if (app && app.authUserId === params.actorUserId) {
+      throw new Error('SEGREGATION_OF_DUTIES_VIOLATION: Underwriters cannot override their own loan application.');
+    }
+    if (app && app.status === 'DECISION_RECORDED') {
+      throw new Error('ALREADY_DECIDED: Underwriting decision has already been recorded and finalized.');
+    }
+
     if (!params.reason || params.reason.trim().length < 10) {
       throw new Error('Validation Error: A substantive reason (minimum 10 characters) is required for underwriting overrides.');
     }
@@ -1018,6 +1136,11 @@ export class UnderwritingService {
       status: r.status,
       decisionOutcome: r.decision_outcome || undefined,
       policyVersionId: r.policy_version_id || undefined,
+      existingP2pOutstandingPaise: r.existing_p2p_outstanding_paise ? BigInt(r.existing_p2p_outstanding_paise) : 0n,
+      declaredOtherP2pOutstandingPaise: r.declared_other_p2p_outstanding_paise ? BigInt(r.declared_other_p2p_outstanding_paise) : 0n,
+      totalProjectedP2pExposurePaise: r.total_projected_p2p_exposure_paise ? BigInt(r.total_projected_p2p_exposure_paise) : 0n,
+      p2pCrossPlatformVerified: Boolean(r.p2p_cross_platform_verified),
+      p2pDeclarationStatus: (r.p2p_declaration_status as P2pBorrowingDeclarationStatus) || 'PENDING_DECLARATION',
       createdAt: new Date(r.created_at),
       updatedAt: new Date(r.updated_at),
     };

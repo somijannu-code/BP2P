@@ -28,19 +28,26 @@ export class AffordabilityCalculator {
     benchmarkRateBps?: number;
   }): AffordabilityMetrics {
     const { profile, liabilities, requestedAmountPaise, requestedTenureMonths } = params;
-    const benchmarkRate = params.benchmarkRateBps || this.DEFAULT_BENCHMARK_INTEREST_RATE_BPS;
+    const benchmarkRate =
+      params.benchmarkRateBps !== undefined ? params.benchmarkRateBps : this.DEFAULT_BENCHMARK_INTEREST_RATE_BPS;
     const notes: string[] = [];
 
-    // 1. Calculate Income Dimensions
+    // 1. Calculate Income Dimensions with Negative-Input Clamping
+    const rawNetIncome = profile.netMonthlyIncomePaise;
+    const rawOtherIncome = profile.otherMonthlyIncomePaise;
+    const netIncomePaise = rawNetIncome < 0n ? 0n : rawNetIncome;
+    const otherIncomePaise = rawOtherIncome < 0n ? 0n : rawOtherIncome;
+
+    if (rawNetIncome < 0n || rawOtherIncome < 0n) {
+      notes.push('Negative income inputs detected; clamped to zero for affordability evaluation.');
+    }
+
     const isVerifiedIncome =
       profile.incomeVerificationStatus === 'DOCUMENT_VERIFIED' ||
       profile.incomeVerificationStatus === 'BANK_STATEMENT_VERIFIED';
 
-    const verifiedIncomePaise = isVerifiedIncome ? profile.netMonthlyIncomePaise : 0n;
-    const unverifiedIncomePaise = isVerifiedIncome ? 0n : profile.netMonthlyIncomePaise;
-    const otherIncomePaise = profile.otherMonthlyIncomePaise;
-
-    const totalNetMonthlyIncomePaise = profile.netMonthlyIncomePaise + profile.otherMonthlyIncomePaise;
+    const verifiedIncomePaise = isVerifiedIncome ? netIncomePaise : 0n;
+    const totalNetMonthlyIncomePaise = netIncomePaise + otherIncomePaise;
 
     if (!isVerifiedIncome) {
       notes.push('Income is self-declared and has not undergone document or bank statement verification.');
@@ -49,17 +56,25 @@ export class AffordabilityCalculator {
       notes.push('Zero net monthly income declared. Loan is severely unaffordable.');
     }
 
-    // 2. Calculate Total Monthly Living Expenses
-    const totalMonthlyExpensesPaise =
-      profile.monthlyHouseholdExpensesPaise +
-      profile.monthlyRentOrMortgagePaise +
-      profile.monthlyOtherExpensesPaise;
+    // 2. Calculate Total Monthly Living Expenses with Negative-Input Clamping
+    const householdExpenses = profile.monthlyHouseholdExpensesPaise < 0n ? 0n : profile.monthlyHouseholdExpensesPaise;
+    const rentExpenses = profile.monthlyRentOrMortgagePaise < 0n ? 0n : profile.monthlyRentOrMortgagePaise;
+    const otherExpenses = profile.monthlyOtherExpensesPaise < 0n ? 0n : profile.monthlyOtherExpensesPaise;
 
-    // 3. Calculate Existing Monthly Debt Obligations (Sum of declared & verified EMIs)
+    const totalMonthlyExpensesPaise = householdExpenses + rentExpenses + otherExpenses;
+
+    // 3. Calculate Existing Monthly Debt Obligations (with ID deduplication & negative clamping)
     let existingMonthlyDebtObligationsPaise = 0n;
+    const seenLiabilityIds = new Set<string>();
+
     for (const liability of liabilities) {
-      if (liability.monthlyEmiPaise > 0n) {
-        existingMonthlyDebtObligationsPaise += liability.monthlyEmiPaise;
+      if (liability.id) {
+        if (seenLiabilityIds.has(liability.id)) continue;
+        seenLiabilityIds.add(liability.id);
+      }
+      const emi = liability.monthlyEmiPaise < 0n ? 0n : liability.monthlyEmiPaise;
+      if (emi > 0n) {
+        existingMonthlyDebtObligationsPaise += emi;
       }
     }
 
@@ -83,10 +98,15 @@ export class AffordabilityCalculator {
       );
     }
 
-    // 6. Calculate Proposed Loan Monthly EMI (Benchmark Rate)
+    // 6. Calculate Proposed Loan Monthly EMI (Benchmark Rate & Zero-Interest Edge Case)
     let indicativeProposedMonthlyEmiPaise = 0n;
     if (requestedAmountPaise > 0n && requestedTenureMonths > 0) {
-      if (requestedTenureMonths <= 36) {
+      if (benchmarkRate === 0) {
+        // Zero-interest promotional / subsidy edge case: simple equal principal amortization
+        const effectiveTenure = Math.min(36, requestedTenureMonths);
+        indicativeProposedMonthlyEmiPaise = requestedAmountPaise / BigInt(effectiveTenure);
+        notes.push('Zero-interest benchmark applied: EMI computed as straight-line principal division.');
+      } else if (requestedTenureMonths <= 36) {
         indicativeProposedMonthlyEmiPaise = Money.calculateMonthlyEMI(
           requestedAmountPaise,
           benchmarkRate,

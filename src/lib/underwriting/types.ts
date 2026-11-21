@@ -80,6 +80,16 @@ export type UnderwritingReviewActionType =
   | 'OVERRIDE_RECORDED'
   | 'REASSESSMENT_TRIGGERED';
 
+export type P2pBorrowingDeclarationStatus =
+  | 'PENDING_DECLARATION'
+  | 'SELF_DECLARED'
+  | 'CERTIFIED_BY_BORROWER';
+
+export type RuleKind =
+  | 'STATUTORY_REQUIREMENT'
+  | 'INTERNAL_CREDIT_POLICY'
+  | 'SANDBOX_ASSUMPTION';
+
 export interface BorrowerIncomeSource {
   id?: string;
   sourceName: string;
@@ -117,6 +127,10 @@ export interface BorrowerFinancialProfile {
   monthlyOtherExpensesPaise: bigint;
   dependentsCount: number;
   incomeVerificationStatus: IncomeVerificationStatus;
+  declaredOtherP2pOutstandingPaise?: bigint;
+  p2pBorrowingDeclarationStatus?: P2pBorrowingDeclarationStatus;
+  p2pBorrowingDeclarationText?: string;
+  p2pBorrowingDeclarationDate?: Date;
   incomeSources?: BorrowerIncomeSource[];
   liabilities?: BorrowerLiability[];
   version: number;
@@ -148,6 +162,11 @@ export interface RuleEvaluationResult {
   actualValue: string | number;
   thresholdValue: string | number;
   isKnockout: boolean;
+  isStatutory: boolean;
+  authority: string;
+  ruleKind: RuleKind;
+  policyVersion: string;
+  effectiveDate?: string;
 }
 
 export interface UnderwritingPolicy {
@@ -196,6 +215,11 @@ export interface UnderwritingApplication {
   status: UnderwritingApplicationStatus;
   decisionOutcome?: UnderwritingRecommendation;
   policyVersionId?: string;
+  existingP2pOutstandingPaise?: bigint;
+  declaredOtherP2pOutstandingPaise?: bigint;
+  totalProjectedP2pExposurePaise?: bigint;
+  p2pCrossPlatformVerified?: boolean;
+  p2pDeclarationStatus?: P2pBorrowingDeclarationStatus;
   createdAt: Date;
   updatedAt: Date;
 }

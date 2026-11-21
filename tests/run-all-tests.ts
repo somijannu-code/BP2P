@@ -65,6 +65,7 @@ import { runPhase18KycBankVerificationFoundationTests } from './phase-18/kyc-ban
 import { runPhase18_1IndependentSecurityAuditTests } from './phase-18.1/independent-security-privacy-verification-audit.test';
 import { runPhase18_2FinalVerificationTests } from './phase-18.2/final-security-migration-postgresql-verification.test';
 import { runPhase19UnderwritingRuleEngineTests } from './phase-19/borrower-underwriting-rule-engine.test';
+import { runPhase191UnderwritingIntegrityAuditTests } from './phase-19.1/underwriting-integrity-audit-remediation.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -140,6 +141,7 @@ async function main() {
     { name: 'Phase 18.1 Independent Security, Privacy & Verification Integrity Audit', fn: runPhase18_1IndependentSecurityAuditTests },
     { name: 'Phase 18.2 Final Security Evidence, Migration & PostgreSQL Verification', fn: runPhase18_2FinalVerificationTests },
     { name: 'Phase 19 Borrower Underwriting, Credit Assessment & Rule Engine Foundation', fn: runPhase19UnderwritingRuleEngineTests },
+    { name: 'Phase 19.1 Underwriting Integrity, Regulatory Boundary & Fairness Audit', fn: runPhase191UnderwritingIntegrityAuditTests },
   ];
 
   for (const suite of suites) {

@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const validDecisions = ['APPROVED_ELIGIBLE', 'DECLINED', 'RETURN_TO_MAKER'];
+      const validDecisions = ['APPROVE_RECOMMENDATION', 'DECLINE_RECOMMENDATION', 'APPROVED_ELIGIBLE', 'DECLINED'];
       if (!validDecisions.includes(decision)) {
         return NextResponse.json(
           { success: false, code: 'INVALID_INPUT', error: `Invalid decision. Allowed: ${validDecisions.join(', ')}` },
@@ -109,10 +109,15 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const normalizedDecision =
+        decision === 'APPROVE_RECOMMENDATION' || decision === 'APPROVED_ELIGIBLE'
+          ? 'APPROVE_RECOMMENDATION'
+          : 'DECLINE_RECOMMENDATION';
+
       const res = await UnderwritingService.submitCheckerDecision({
         applicationId,
         checkerUserId: authUserId,
-        decision,
+        decision: normalizedDecision,
         notes: notes.trim(),
       });
 

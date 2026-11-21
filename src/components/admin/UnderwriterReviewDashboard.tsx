@@ -35,6 +35,11 @@ interface ApplicationSummary {
   loanPurpose: string;
   status: string;
   decisionOutcome?: string;
+  existingP2pOutstandingPaise?: string;
+  declaredOtherP2pOutstandingPaise?: string;
+  totalProjectedP2pExposurePaise?: string;
+  p2pCrossPlatformVerified?: boolean;
+  p2pDeclarationStatus?: string;
   createdAt: string;
 }
 
@@ -335,6 +340,59 @@ export const UnderwriterReviewDashboard: React.FC = () => {
         <div className="lg:col-span-2 space-y-6">
           {selectedApp ? (
             <>
+              {/* Statutory Aggregate P2P Exposure Summary */}
+              <div className="p-4 rounded-xl border border-blue-900/60 bg-blue-950/20 space-y-2">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-blue-400" />
+                    <span className="text-xs font-semibold text-blue-200">
+                      RBI Cross-Platform Statutory P2P Exposure (§6(1)(ii))
+                    </span>
+                  </div>
+                  <span
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded ${
+                      selectedApp.p2pDeclarationStatus === 'CERTIFIED_BY_BORROWER'
+                        ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                        : 'bg-amber-950 text-amber-300 border border-amber-800'
+                    }`}
+                  >
+                    Declaration: {selectedApp.p2pDeclarationStatus || 'PENDING_DECLARATION'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1">
+                  <div className="p-2 rounded bg-slate-900 border border-slate-800">
+                    <span className="text-slate-500 block text-[10px]">Requested Loan</span>
+                    <span className="font-mono font-medium text-slate-200">
+                      {fmtInr(selectedApp.requestedAmountPaise)}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded bg-slate-900 border border-slate-800">
+                    <span className="text-slate-500 block text-[10px]">Declared Other P2P</span>
+                    <span className="font-mono font-medium text-slate-200">
+                      {fmtInr(selectedApp.declaredOtherP2pOutstandingPaise || '0')}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded bg-slate-900 border border-slate-800">
+                    <span className="text-slate-500 block text-[10px]">Total Aggregate P2P</span>
+                    <span
+                      className={`font-mono font-semibold ${
+                        Number(selectedApp.totalProjectedP2pExposurePaise || selectedApp.requestedAmountPaise) <=
+                        100000000
+                          ? 'text-cyan-300'
+                          : 'text-rose-400'
+                      }`}
+                    >
+                      {fmtInr(selectedApp.totalProjectedP2pExposurePaise || selectedApp.requestedAmountPaise)}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded bg-slate-900 border border-slate-800">
+                    <span className="text-slate-500 block text-[10px]">Statutory Limit</span>
+                    <span className="font-mono font-medium text-slate-300">₹10,00,000</span>
+                  </div>
+                </div>
+              </div>
+
               {/* Underwriting Assessment Display */}
               <UnderwritingAssessmentView applicationId={selectedApp.id} onReassessmentRequested={fetchApplications} />
 

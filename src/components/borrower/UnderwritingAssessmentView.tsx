@@ -327,6 +327,75 @@ export const UnderwritingAssessmentView: React.FC<UnderwritingAssessmentViewProp
           </div>
         )}
 
+        {/* Underwriting Rules & Regulatory Mandates Evaluation */}
+        {assessment.ruleResults && assessment.ruleResults.length > 0 && (
+          <div className="space-y-3 pt-2 border-t border-slate-800">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-semibold text-slate-200 uppercase tracking-wider">
+                Underwriting Rules & Regulatory Mandates Evaluation
+              </h4>
+              <span className="text-[10px] text-slate-400">
+                {assessment.ruleResults.filter((r: any) => r.passed).length} / {assessment.ruleResults.length} Passed
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {assessment.ruleResults.map((rule: any, idx: number) => (
+                <div
+                  key={idx}
+                  className={`p-3 rounded-lg border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                    rule.passed
+                      ? 'bg-slate-950/40 border-slate-800'
+                      : rule.isKnockout
+                      ? 'bg-rose-950/30 border-rose-800/60'
+                      : 'bg-amber-950/30 border-amber-800/60'
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono font-bold text-slate-200">{rule.ruleId}</span>
+                      <span className="text-slate-200 font-medium">{rule.name}</span>
+                      <span
+                        className={`text-[9px] font-semibold px-2 py-0.5 rounded ${
+                          rule.ruleKind === 'STATUTORY_MANDATE'
+                            ? 'bg-blue-950 text-blue-300 border border-blue-800'
+                            : 'bg-purple-950 text-purple-300 border border-purple-800'
+                        }`}
+                      >
+                        {rule.ruleKind === 'STATUTORY_MANDATE' ? 'RBI STATUTORY MANDATE' : 'INTERNAL POLICY'}
+                      </span>
+                      {rule.isKnockout && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800">
+                          KNOCKOUT
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-400">{rule.description}</p>
+                    {rule.authority && (
+                      <p className="text-[10px] text-slate-500 font-mono">Authority: {rule.authority}</p>
+                    )}
+                  </div>
+
+                  <div className="flex sm:flex-col items-end justify-between sm:justify-center gap-1 shrink-0">
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                        rule.passed
+                          ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                          : 'bg-rose-950 text-rose-300 border border-rose-800'
+                      }`}
+                    >
+                      {rule.passed ? 'PASSED' : 'FAILED'}
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      Actual: {rule.actualValue} | Limit: {rule.thresholdValue}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Explainability Breakdown: Positive & Negative Factors */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Positive Factors */}

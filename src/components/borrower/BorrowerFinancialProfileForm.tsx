@@ -58,6 +58,8 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
   const [rentOrMortgage, setRentOrMortgage] = useState('15000');
   const [otherExpenses, setOtherExpenses] = useState('5000');
   const [dependentsCount, setDependentsCount] = useState('1');
+  const [declaredOtherP2pOutstanding, setDeclaredOtherP2pOutstanding] = useState('0');
+  const [isP2pCertified, setIsP2pCertified] = useState(true);
 
   // Liabilities
   const [liabilities, setLiabilities] = useState<LiabilityItem[]>([
@@ -99,6 +101,8 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
           setRentOrMortgage(String(Math.round(Number(p.monthlyRentOrMortgagePaise || '0') / 100)));
           setOtherExpenses(String(Math.round(Number(p.monthlyOtherExpensesPaise || '0') / 100)));
           setDependentsCount(String(p.dependentsCount || '0'));
+          setDeclaredOtherP2pOutstanding(String(Math.round(Number(p.declaredOtherP2pOutstandingPaise || '0') / 100)));
+          setIsP2pCertified(p.p2pBorrowingDeclarationStatus === 'CERTIFIED_BY_BORROWER');
 
           if (Array.isArray(p.liabilities) && p.liabilities.length > 0) {
             setLiabilities(
@@ -180,8 +184,11 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
     const postLoanDtiPercent = totalIncome > 0 ? (postLoanEmiObligations / totalIncome) * 100 : 100;
     const postLoanDisposable = currentDisposable - proposedEmi;
 
+    const otherP2p = Math.max(0, Number(declaredOtherP2pOutstanding) || 0);
+    const totalProjectedP2pExposure = reqPrincipal + otherP2p;
+
     const isKnockout =
-      reqPrincipal > 1000000 || // ₹10L cap
+      totalProjectedP2pExposure > 1000000 || // ₹10L aggregate cross-platform P2P limit under RBI Directions 2025 §6(1)(ii)
       reqMonths > 36 || // 36 months cap
       postLoanDtiPercent > 65 ||
       postLoanDisposable < 0 ||
@@ -196,6 +203,7 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
       proposedEmi,
       postLoanDtiPercent: Math.round(postLoanDtiPercent * 10) / 10,
       postLoanDisposable,
+      totalProjectedP2pExposure,
       isKnockout,
     };
   }, [
@@ -207,6 +215,7 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
     liabilities,
     requestedAmount,
     requestedTenure,
+    declaredOtherP2pOutstanding,
   ]);
 
   // Save Profile Handler
@@ -229,6 +238,11 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
         monthlyRentOrMortgagePaise: (Number(rentOrMortgage) || 0) * 100,
         monthlyOtherExpensesPaise: (Number(otherExpenses) || 0) * 100,
         dependentsCount: parseInt(dependentsCount || '0', 10),
+        declaredOtherP2pOutstandingPaise: (Number(declaredOtherP2pOutstanding) || 0) * 100,
+        p2pBorrowingDeclarationStatus: isP2pCertified ? 'CERTIFIED_BY_BORROWER' : 'PENDING_DECLARATION',
+        p2pBorrowingDeclarationText: isP2pCertified
+          ? 'I hereby certify and declare that my total outstanding borrowings across all peer-to-peer (P2P) lending platforms (including this request) do not exceed the statutory limit of ₹10,00,000 as prescribed under RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii).'
+          : '',
         liabilities: liabilities.map((l) => ({
           lenderName: l.lenderName || 'Lender',
           liabilityType: l.liabilityType,
@@ -600,6 +614,55 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
             )}
           </div>
 
+          {/* 4b. Statutory Cross-Platform P2P Borrowing Declaration */}
+          <div className="p-5 rounded-xl border border-blue-900/60 bg-blue-950/20 space-y-4">
+            <div className="flex items-center gap-2 border-b border-blue-900/40 pb-3">
+              <ShieldCheck className="w-4 h-4 text-blue-400" />
+              <h3 className="font-semibold text-sm text-slate-100">
+                4b. Statutory Cross-Platform P2P Borrowing Declaration
+              </h3>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <p className="text-slate-300">
+                Under RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii), the aggregate borrowings across all
+                P2P platforms must not exceed ₹10,00,000 at any point of time.
+              </p>
+
+              <div>
+                <label className="block text-slate-400 mb-1 font-medium">
+                  Existing Outstanding Borrowings across other P2P Platforms (₹)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="1000000"
+                  value={declaredOtherP2pOutstanding}
+                  onChange={(e) => setDeclaredOtherP2pOutstanding(e.target.value)}
+                  placeholder="0"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-blue-500"
+                />
+                <span className="text-[11px] text-slate-500">
+                  Enter ₹0 if you have no active borrowings on other P2P lending platforms.
+                </span>
+              </div>
+
+              <div className="p-3 rounded-lg bg-slate-900/80 border border-slate-800 flex items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  id="p2p-cert"
+                  checked={isP2pCertified}
+                  onChange={(e) => setIsP2pCertified(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-700 text-cyan-600 focus:ring-0"
+                />
+                <label htmlFor="p2p-cert" className="text-[11px] text-slate-300 leading-relaxed cursor-pointer">
+                  I hereby solemnly certify that my total borrowings across all P2P platforms (including this proposed
+                  loan) do not exceed the statutory limit of ₹10,00,000 as prescribed under RBI NBFC-P2P Directions, 2025 §6(1)(ii).
+                </label>
+              </div>
+            </div>
+          </div>
+
           {/* 5. Loan Application Specifications */}
           <div className="p-5 rounded-xl border border-slate-700 bg-slate-900/60 space-y-4">
             <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
@@ -751,6 +814,19 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
                     <span className="text-slate-400">Indicative Monthly EMI</span>
                     <span className="font-mono font-semibold text-cyan-300">
                       ₹{affordabilityMetrics.proposedEmi.toLocaleString('en-IN')}/mo
+                    </span>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Total Projected P2P Exposure</span>
+                    <span
+                      className={`font-mono font-semibold ${
+                        affordabilityMetrics.totalProjectedP2pExposure <= 1000000
+                          ? 'text-cyan-300'
+                          : 'text-rose-400 font-bold'
+                      }`}
+                    >
+                      ₹{affordabilityMetrics.totalProjectedP2pExposure.toLocaleString('en-IN')}
                     </span>
                   </div>
 
