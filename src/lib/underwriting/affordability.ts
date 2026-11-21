@@ -32,9 +32,9 @@ export class AffordabilityCalculator {
       params.benchmarkRateBps !== undefined ? params.benchmarkRateBps : this.DEFAULT_BENCHMARK_INTEREST_RATE_BPS;
     const notes: string[] = [];
 
-    // 1. Calculate Income Dimensions with Negative-Input Clamping
-    const rawNetIncome = profile.netMonthlyIncomePaise;
-    const rawOtherIncome = profile.otherMonthlyIncomePaise;
+    // 1. Calculate Income Dimensions with Negative-Input Clamping & Null Safety
+    const rawNetIncome = profile.netMonthlyIncomePaise ?? 0n;
+    const rawOtherIncome = profile.otherMonthlyIncomePaise ?? 0n;
     const netIncomePaise = rawNetIncome < 0n ? 0n : rawNetIncome;
     const otherIncomePaise = rawOtherIncome < 0n ? 0n : rawOtherIncome;
 
@@ -56,10 +56,13 @@ export class AffordabilityCalculator {
       notes.push('Zero net monthly income declared. Loan is severely unaffordable.');
     }
 
-    // 2. Calculate Total Monthly Living Expenses with Negative-Input Clamping
-    const householdExpenses = profile.monthlyHouseholdExpensesPaise < 0n ? 0n : profile.monthlyHouseholdExpensesPaise;
-    const rentExpenses = profile.monthlyRentOrMortgagePaise < 0n ? 0n : profile.monthlyRentOrMortgagePaise;
-    const otherExpenses = profile.monthlyOtherExpensesPaise < 0n ? 0n : profile.monthlyOtherExpensesPaise;
+    // 2. Calculate Total Monthly Living Expenses with Negative-Input Clamping & Null Safety
+    const rawHousehold = profile.monthlyHouseholdExpensesPaise ?? 0n;
+    const rawRent = profile.monthlyRentOrMortgagePaise ?? 0n;
+    const rawOtherExpenses = profile.monthlyOtherExpensesPaise ?? 0n;
+    const householdExpenses = rawHousehold < 0n ? 0n : rawHousehold;
+    const rentExpenses = rawRent < 0n ? 0n : rawRent;
+    const otherExpenses = rawOtherExpenses < 0n ? 0n : rawOtherExpenses;
 
     const totalMonthlyExpensesPaise = householdExpenses + rentExpenses + otherExpenses;
 
@@ -72,7 +75,8 @@ export class AffordabilityCalculator {
         if (seenLiabilityIds.has(liability.id)) continue;
         seenLiabilityIds.add(liability.id);
       }
-      const emi = liability.monthlyEmiPaise < 0n ? 0n : liability.monthlyEmiPaise;
+      const rawEmi = liability.monthlyEmiPaise ?? 0n;
+      const emi = rawEmi < 0n ? 0n : rawEmi;
       if (emi > 0n) {
         existingMonthlyDebtObligationsPaise += emi;
       }

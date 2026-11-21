@@ -12,6 +12,7 @@ import { UnderwritingRuleEngine } from '../../src/lib/underwriting/rule-engine';
 import { UnderwritingService } from '../../src/lib/underwriting/service';
 import {
   BorrowerFinancialProfile,
+  BorrowerLiability,
   UnderwritingPolicy,
   RuleEvaluationResult,
 } from '../../src/lib/underwriting/types';
@@ -287,7 +288,7 @@ async function runTestSuite() {
   });
 
   await test('3.3 Affordability: Duplicate liability IDs deduplicated in calculation', async () => {
-    const duplicateLiabilities = [
+    const duplicateLiabilities: BorrowerLiability[] = [
       {
         id: 'dup-1',
         lenderName: 'HDFC',

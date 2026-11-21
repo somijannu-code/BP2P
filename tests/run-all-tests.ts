@@ -66,6 +66,7 @@ import { runPhase18_1IndependentSecurityAuditTests } from './phase-18.1/independ
 import { runPhase18_2FinalVerificationTests } from './phase-18.2/final-security-migration-postgresql-verification.test';
 import { runPhase19UnderwritingRuleEngineTests } from './phase-19/borrower-underwriting-rule-engine.test';
 import { runPhase191UnderwritingIntegrityAuditTests } from './phase-19.1/underwriting-integrity-audit-remediation.test';
+import { runPhase192FinalVerificationTests } from './phase-19.2/final-underwriting-verification.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -142,6 +143,7 @@ async function main() {
     { name: 'Phase 18.2 Final Security Evidence, Migration & PostgreSQL Verification', fn: runPhase18_2FinalVerificationTests },
     { name: 'Phase 19 Borrower Underwriting, Credit Assessment & Rule Engine Foundation', fn: runPhase19UnderwritingRuleEngineTests },
     { name: 'Phase 19.1 Underwriting Integrity, Regulatory Boundary & Fairness Audit', fn: runPhase191UnderwritingIntegrityAuditTests },
+    { name: 'Phase 19.2 Final Independent Verification & Underwriting Release Gate', fn: runPhase192FinalVerificationTests },
   ];
 
   for (const suite of suites) {

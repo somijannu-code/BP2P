@@ -86,7 +86,7 @@ export class UnderwritingRuleEngine {
     // -------------------------------------------------------------------------
 
     // R-STAT-001: Statutory Aggregate Borrower Exposure Cap across ALL P2P platforms (₹10,00,000 / 100,000,000 paise)
-    const statutoryCapPaise = policy.maxRequestedAmountPaise;
+    const statutoryCapPaise = (policy as any).maxAggregateP2pBorrowingPaise || policy.maxRequestedAmountPaise || 100000000n;
     const statCapPassed = totalProjectedP2pExposurePaise <= statutoryCapPaise;
     ruleResults.push({
       ruleId: 'R-STAT-001',
