@@ -2,7 +2,7 @@
 // Bankscart Explainable Underwriting Rule Engine
 // Phase 19.1: Hardened Cross-Platform Statutory Caps, Separation of Regulatory
 // Mandates from Internal Credit Policies, Algorithmic Fairness & Explainability
-// Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025 §6;
+// Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025;
 //                      RBI Master Direction - Know Your Customer (KYC) Direction, 2016;
 //                      Responsible Lending Conduct & Fair Practices Code
 // =============================================================================
@@ -51,8 +51,8 @@ export class UnderwritingRuleEngine {
 
   /**
    * Statutory aggregate borrower exposure limit across ALL P2P platforms under
-   * RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii):
-   * "the aggregate exposure of a borrower across all P2P platforms shall not exceed ₹10,00,000 at any point of time."
+   * RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27:
+   * "The aggregate loans taken by a borrower at any point of time, across all NBFC-P2Ps, shall be subject to a cap of ₹10,00,000/-."
    * Represented in exact paise: ₹10,00,000 * 100 = 100,000,000 paise (100000000n).
    *
    * IMMUTABLE STATUTORY CONSTANT:
@@ -99,8 +99,8 @@ export class UnderwritingRuleEngine {
     }
 
     // Aggregate cross-platform P2P exposure calculation
-    // Per RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii):
-    // "the aggregate exposure of a borrower across all P2P platforms shall not exceed ₹10,00,000 at any point of time."
+    // Per RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27:
+    // "The aggregate loans taken by a borrower at any point of time, across all NBFC-P2Ps, shall be subject to a cap of ₹10,00,000/-."
     const totalProjectedP2pExposurePaise =
       existingP2pOutstandingPaise + declaredOtherP2pOutstandingPaise + requestedAmountPaise;
 
@@ -110,7 +110,7 @@ export class UnderwritingRuleEngine {
     }
 
     // -------------------------------------------------------------------------
-    // 1. STATUTORY KNOCK-OUT RULES (RBI NBFC-P2P Directions, 2025 §6)
+    // 1. STATUTORY KNOCK-OUT RULES (RBI NBFC-P2P Directions, 2025 Paragraphs 27, 29, 30)
     // -------------------------------------------------------------------------
 
     // R-STAT-001: Statutory Aggregate Borrower Exposure Cap across ALL P2P platforms (₹10,00,000 / 100,000,000 paise)
@@ -126,12 +126,12 @@ export class UnderwritingRuleEngine {
       name: 'Statutory Aggregate Borrower Exposure Cap Across All P2P Platforms',
       passed: statCapPassed,
       category: 'STATUTORY',
-      description: 'Aggregate borrowing across all P2P platforms must not exceed statutory limit of ₹10,00,000 under §6(1)(ii).',
+      description: 'Aggregate borrowing across all P2P platforms must not exceed statutory limit of ₹10,00,000 under Paragraph 27.',
       actualValue: Money.toRupeesString(totalProjectedP2pExposurePaise),
       thresholdValue: Money.toRupeesString(statutoryCapPaise),
       isKnockout: true,
       isStatutory: true,
-      authority: 'RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii)',
+      authority: 'RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27',
       ruleKind: 'STATUTORY_REQUIREMENT',
       policyVersion: policy?.versionCode || 'STATUTORY',
       effectiveDate: policy?.effectiveFrom ? policy.effectiveFrom.toISOString() : undefined,
@@ -184,12 +184,12 @@ export class UnderwritingRuleEngine {
       name: 'Borrower Cross-Platform P2P Exposure Statutory Declaration',
       passed: isP2pCertified,
       category: 'STATUTORY',
-      description: 'Applicant must execute a statutory self-certification of borrowings across all P2P platforms under §6(1)(ii).',
+      description: 'Applicant must execute a statutory self-certification of borrowings across all P2P platforms under Paragraph 30.',
       actualValue: p2pBorrowingDeclarationStatus,
       thresholdValue: 'CERTIFIED_BY_BORROWER',
       isKnockout: false,
       isStatutory: true,
-      authority: 'RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii)',
+      authority: 'RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 30',
       ruleKind: 'STATUTORY_REQUIREMENT',
       policyVersion: policy.versionCode,
       effectiveDate: policy.effectiveFrom.toISOString(),
@@ -209,12 +209,12 @@ export class UnderwritingRuleEngine {
       name: 'Statutory Maximum Tenure Cap',
       passed: statTenurePassed,
       category: 'STATUTORY',
-      description: 'Requested loan tenure must not exceed statutory maximum permissible tenure of 36 months under §6(1)(iv).',
+      description: 'Requested loan tenure must not exceed statutory maximum permissible tenure of 36 months under Paragraph 29.',
       actualValue: `${requestedTenureMonths} months`,
       thresholdValue: `${statutoryTenureMonths} months`,
       isKnockout: true,
       isStatutory: true,
-      authority: 'RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(iv)',
+      authority: 'RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 29',
       ruleKind: 'STATUTORY_REQUIREMENT',
       policyVersion: policy.versionCode,
       effectiveDate: policy.effectiveFrom.toISOString(),

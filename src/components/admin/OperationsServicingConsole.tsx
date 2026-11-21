@@ -777,7 +777,7 @@ export default function OperationsServicingConsole() {
       {activeTab === 'regulatory' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <span className="text-[11px] font-bold text-brand-600 uppercase tracking-wider block">RBI §6(1)(ii)</span>
+            <span className="text-[11px] font-bold text-brand-600 uppercase tracking-wider block">RBI Paragraph 27</span>
             <h4 className="text-base font-black text-slate-900 dark:text-white">Aggregate Borrower Cap</h4>
             <div className="text-2xl font-black text-slate-900 dark:text-white">₹10,00,000</div>
             <p className="text-xs text-slate-500">
@@ -786,7 +786,7 @@ export default function OperationsServicingConsole() {
           </div>
 
           <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <span className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider block">RBI §6(2)</span>
+            <span className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider block">RBI Paragraph 28</span>
             <h4 className="text-base font-black text-slate-900 dark:text-white">Single-Lender per Borrower</h4>
             <div className="text-2xl font-black text-slate-900 dark:text-white">₹50,000</div>
             <p className="text-xs text-slate-500">
@@ -795,7 +795,7 @@ export default function OperationsServicingConsole() {
           </div>
 
           <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wider block">RBI §6(1)(i)</span>
+            <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wider block">RBI Paragraph 26</span>
             <h4 className="text-base font-black text-slate-900 dark:text-white">Aggregate Lender Cap</h4>
             <div className="text-2xl font-black text-slate-900 dark:text-white">₹50,00,000</div>
             <p className="text-xs text-slate-500">

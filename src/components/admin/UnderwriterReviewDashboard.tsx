@@ -346,7 +346,7 @@ export const UnderwriterReviewDashboard: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-blue-400" />
                     <span className="text-xs font-semibold text-blue-200">
-                      RBI Cross-Platform Statutory P2P Exposure (§6(1)(ii))
+                      RBI Cross-Platform Statutory P2P Exposure (Paragraph 27)
                     </span>
                   </div>
                   <span

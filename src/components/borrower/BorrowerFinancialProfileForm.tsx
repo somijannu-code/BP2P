@@ -188,7 +188,7 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
     const totalProjectedP2pExposure = reqPrincipal + otherP2p;
 
     const isKnockout =
-      totalProjectedP2pExposure > 1000000 || // ₹10L aggregate cross-platform P2P limit under RBI Directions 2025 §6(1)(ii)
+      totalProjectedP2pExposure > 1000000 || // ₹10L aggregate cross-platform P2P limit under RBI Directions 2025 Paragraph 27
       reqMonths > 36 || // 36 months cap
       postLoanDtiPercent > 65 ||
       postLoanDisposable < 0 ||
@@ -241,7 +241,7 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
         declaredOtherP2pOutstandingPaise: (Number(declaredOtherP2pOutstanding) || 0) * 100,
         p2pBorrowingDeclarationStatus: isP2pCertified ? 'CERTIFIED_BY_BORROWER' : 'PENDING_DECLARATION',
         p2pBorrowingDeclarationText: isP2pCertified
-          ? 'I hereby certify and declare that my total outstanding borrowings across all peer-to-peer (P2P) lending platforms (including this request) do not exceed the statutory limit of ₹10,00,000 as prescribed under RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii).'
+          ? 'I hereby certify and declare that my total outstanding borrowings across all peer-to-peer (P2P) lending platforms (including this request) do not exceed the statutory limit of ₹10,00,000 as prescribed under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27 & Paragraph 30.'
           : '',
         liabilities: liabilities.map((l) => ({
           lenderName: l.lenderName || 'Lender',
@@ -625,7 +625,7 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
 
             <div className="space-y-3 text-xs">
               <p className="text-slate-300">
-                Under RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii), the aggregate borrowings across all
+                Under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27, the aggregate borrowings across all
                 P2P platforms must not exceed ₹10,00,000 at any point of time.
               </p>
 
@@ -657,7 +657,7 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
                 />
                 <label htmlFor="p2p-cert" className="text-[11px] text-slate-300 leading-relaxed cursor-pointer">
                   I hereby solemnly certify that my total borrowings across all P2P platforms (including this proposed
-                  loan) do not exceed the statutory limit of ₹10,00,000 as prescribed under RBI NBFC-P2P Directions, 2025 §6(1)(ii).
+                  loan) do not exceed the statutory limit of ₹10,00,000 as prescribed under RBI NBFC-P2P Directions, 2025 Paragraph 27 & Paragraph 30.
                 </label>
               </div>
             </div>

@@ -2,7 +2,7 @@
 // Individual Borrower Onboarding Workflow Service
 // Orchestrates: Personal profile, PAN verification, Bank verification,
 //               Mandatory consents, AML screening, and KYC state progression.
-// Compliance: RBI NBFC-P2P Directions 2025 §6 & RBI KYC Directions 2025
+// Compliance: RBI NBFC-P2P Directions 2025 Paragraphs 27, 29 & RBI KYC Directions 2016
 // =============================================================================
 
 import { PostgresConnectionManager } from '../../db/client';

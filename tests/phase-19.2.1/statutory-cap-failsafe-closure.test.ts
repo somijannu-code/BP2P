@@ -1,7 +1,7 @@
 // =============================================================================
 // Bankscart P2P Lending Platform — Phase 19.2.1 Test Suite
 // Statutory Cap Fail-Safe, Missing-Data Integrity & Final Git Closure
-// Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii);
+// Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27;
 //                      RBI Master Direction - Know Your Customer (KYC) Direction, 2016;
 //                      Responsible Lending Conduct & Fair Practices Code
 // Model: Model A — Manual Marketplace & Explicit Individual Lender Selection
@@ -114,7 +114,7 @@ export async function runPhase1921StatutoryCapClosureTests(): Promise<{ passed: 
   };
 
   // ---------------------------------------------------------------------------
-  // 1. STATUTORY-CAP ISOLATION & INDEPENDENCE (RBI 2025 §6(1)(ii))
+  // 1. STATUTORY-CAP ISOLATION & INDEPENDENCE (RBI 2025 Paragraph 27)
   // ---------------------------------------------------------------------------
   console.log('--- 1. Statutory Cap Isolation & Independence Tests ---');
 
@@ -122,7 +122,7 @@ export async function runPhase1921StatutoryCapClosureTests(): Promise<{ passed: 
     assert.strictEqual(
       UnderwritingRuleEngine.STATUTORY_AGGREGATE_BORROWER_CAP_PAISE,
       100000000n,
-      'STATUTORY_AGGREGATE_BORROWER_CAP_PAISE must be immutable 100000000n paise under RBI 2025 §6(1)(ii)'
+      'STATUTORY_AGGREGATE_BORROWER_CAP_PAISE must be immutable 100000000n paise under RBI 2025 Paragraph 27'
     );
   });
 

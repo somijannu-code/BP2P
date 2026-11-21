@@ -1009,7 +1009,7 @@ export default function InstitutionalOperationsLanding() {
               <div className="space-y-3 text-xs">
                 <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
                   <div className="flex items-center justify-between font-bold">
-                    <span className="text-slate-800 dark:text-slate-300">Borrower Exposure Cap (§6(1)(ii))</span>
+                    <span className="text-slate-800 dark:text-slate-300">Borrower Exposure Cap (Paragraph 27)</span>
                     <span className="text-emerald-600 dark:text-emerald-400 font-mono">₹10,00,000</span>
                   </div>
                   <p className="text-[11px] text-slate-500">
@@ -1019,7 +1019,7 @@ export default function InstitutionalOperationsLanding() {
 
                 <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
                   <div className="flex items-center justify-between font-bold">
-                    <span className="text-slate-800 dark:text-slate-300">Single Lender Slice Limit (§6(2))</span>
+                    <span className="text-slate-800 dark:text-slate-300">Single Lender Slice Limit (Paragraph 28)</span>
                     <span className="text-emerald-600 dark:text-emerald-400 font-mono">₹50,000</span>
                   </div>
                   <p className="text-[11px] text-slate-500">
@@ -1029,7 +1029,7 @@ export default function InstitutionalOperationsLanding() {
 
                 <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
                   <div className="flex items-center justify-between font-bold">
-                    <span className="text-slate-800 dark:text-slate-300">Aggregate Lender Cap (§6(1)(i))</span>
+                    <span className="text-slate-800 dark:text-slate-300">Aggregate Lender Cap (Paragraph 26)</span>
                     <span className="text-emerald-600 dark:text-emerald-400 font-mono">₹50,00,000</span>
                   </div>
                   <p className="text-[11px] text-slate-500">

@@ -2,7 +2,7 @@
 // Bankscart Borrower Underwriting & Credit Assessment Core Service
 // Phase 19.1: Hardened Cross-Platform Statutory Caps, Separation of Regulatory
 // Mandates from Internal Credit Policies, Algorithmic Fairness & Maker-Checker Dual Control
-// Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025 §6;
+// Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025;
 //                      RBI Master Direction - Know Your Customer (KYC) Direction, 2016;
 //                      Responsible Lending Conduct & Fair Practices Code
 // =============================================================================
@@ -325,12 +325,12 @@ export class UnderwritingService {
     }
     if (params.requestedAmountPaise > 100000000n) {
       throw new Error(
-        'Statutory Limit Breach: Requested loan amount exceeds statutory aggregate borrower cap of ₹10,00,000 under RBI NBFC-P2P Directions, 2025.'
+        'Statutory Limit Breach: Requested loan amount exceeds statutory aggregate borrower cap of ₹10,00,000 under RBI NBFC-P2P Directions, 2025 Paragraph 27.'
       );
     }
     if (params.requestedTenureMonths < 1 || params.requestedTenureMonths > 36) {
       throw new Error(
-        'Statutory Limit Breach: Requested tenure must be between 1 and 36 months under RBI NBFC-P2P Directions, 2025.'
+        'Statutory Limit Breach: Requested tenure must be between 1 and 36 months under RBI NBFC-P2P Directions, 2025 Paragraph 29.'
       );
     }
 

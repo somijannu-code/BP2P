@@ -92,7 +92,7 @@ async function runTestSuite() {
   };
 
   // ---------------------------------------------------------------------------
-  // 1. STATUTORY CROSS-PLATFORM P2P AGGREGATE CAP AUDIT (RBI 2025 §6(1)(ii))
+  // 1. STATUTORY CROSS-PLATFORM P2P AGGREGATE CAP AUDIT (RBI 2025 Paragraph 27)
   // ---------------------------------------------------------------------------
   console.log('--- 1. Statutory Cross-Platform Borrower Aggregate Cap Audit ---');
 
@@ -133,7 +133,7 @@ async function runTestSuite() {
     assert.strictEqual(statRule.passed, false);
     assert.strictEqual(statRule.isKnockout, true);
     assert.strictEqual(statRule.isStatutory, true);
-    assert.strictEqual(statRule.authority, 'RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii)');
+    assert.strictEqual(statRule.authority, 'RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27');
     assert.strictEqual(statRule.ruleKind, 'STATUTORY_REQUIREMENT');
   });
 

@@ -173,7 +173,7 @@ export async function runPhase192FinalVerificationTests(): Promise<{ passed: num
     assert.strictEqual(statRule.passed, false, 'R-STAT-001 must fail');
     assert.strictEqual(statRule.isKnockout, true, 'R-STAT-001 must be a knockout rule');
     assert.strictEqual(statRule.isStatutory, true, 'R-STAT-001 must be flagged as statutory');
-    assert.strictEqual(statRule.authority, 'RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii)');
+    assert.strictEqual(statRule.authority, 'RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27');
   });
 
   await test('Scenario B: Existing ₹5L other P2P + Requested ₹3L = ₹8L <= ₹10L -> Statutory exposure passes', async () => {
