@@ -57,14 +57,9 @@ export default function BorrowerDashboard({ onNavigateTab, onResumeDraft, openGr
   const totalPayable = calculatedEmi * tenureMonths;
   const totalInterest = totalPayable - loanAmount;
 
-  const handleApply = async (e: React.FormEvent) => {
+  const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
-    const ok = await applyLoan(purpose, loanAmount, tenureMonths);
-    if (ok) {
-      setApplicationSubmitted(true);
-    }
-    setSubmitting(false);
+    onNavigateTab('apply_loan');
   };
 
   return (
@@ -498,7 +493,7 @@ export default function BorrowerDashboard({ onNavigateTab, onResumeDraft, openGr
                 className="w-full"
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                Submit Application for Listing
+                Proceed to Eligibility & Loan Application
               </Button>
             </div>
           </form>

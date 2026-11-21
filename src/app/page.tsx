@@ -25,6 +25,8 @@ import ComplianceAmlWorkspace from '@/components/admin/ComplianceAmlWorkspace';
 import IntegrationAdminConsole from '@/components/admin/IntegrationAdminConsole';
 import { BusinessAnalyticsView } from '@/components/admin/BusinessAnalyticsView';
 import { UnderwriterReviewDashboard } from '@/components/admin/UnderwriterReviewDashboard';
+import BorrowerLoanRequestFlow from '@/components/borrower/BorrowerLoanRequestFlow';
+import LoanRequestOperationsQueue from '@/components/admin/LoanRequestOperationsQueue';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
@@ -202,24 +204,23 @@ export default function Home() {
               </div>
             ) : activeTab === 'repayments' ? (
               <BorrowerRepaymentPortal />
-            ) : activeTab === 'apply_loan' ? (
-              <LoanApplicationWizard
-                initialApplicationId={resumeAppId}
-                onCancel={() => {
-                  setResumeAppId(null);
-                  setActiveTab('borrower_overview');
-                }}
-                onApplicationCompleted={() => {
-                  setResumeAppId(null);
-                  setActiveTab('borrower_overview');
-                }}
-              />
+            ) : activeTab === 'apply_loan' || activeTab === 'loan_request_flow' ? (
+              <div className="py-6 px-4">
+                <BorrowerLoanRequestFlow
+                  onBackToDashboard={() => {
+                    setResumeAppId(null);
+                    setActiveTab('borrower_overview');
+                  }}
+                  onNavigateToFinancialProfile={() => setActiveTab('financial_profile')}
+                  onNavigateToKyc={() => setActiveTab('onboarding_flow')}
+                />
+              </div>
             ) : (
               <BorrowerDashboard
                 onNavigateTab={setActiveTab}
                 onResumeDraft={(appId) => {
                   setResumeAppId(appId);
-                  setActiveTab('apply_loan');
+                  setActiveTab('loan_request_flow');
                 }}
                 openGrievance={() => setShowGrievance(true)}
               />
@@ -228,7 +229,11 @@ export default function Home() {
         ) : (
           /* Operations & Compliance (ADMIN) */
           <>
-            {activeTab === 'underwriting_review' || activeTab === 'underwriting_ops' ? (
+            {activeTab === 'loan_requests_queue' || activeTab === 'loan_requests_ops' ? (
+              <div className="py-6 px-4">
+                <LoanRequestOperationsQueue />
+              </div>
+            ) : activeTab === 'underwriting_review' || activeTab === 'underwriting_ops' ? (
               <div className="py-6 px-4">
                 <UnderwriterReviewDashboard />
               </div>

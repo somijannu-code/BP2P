@@ -249,6 +249,61 @@ export class PostgresConnectionManager {
           'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '30 days'
         )
         ON CONFLICT (id) DO NOTHING;
+
+        -- Seed sandbox demo users in auth_users
+        INSERT INTO auth_users (id, email, password_hash, password_salt, role, email_verified, status, participant_id)
+        VALUES
+          (101, 'borrower101@example.in', 'hash', 'salt', 'BORROWER', true, 'ACTIVE', 101),
+          (201, 'lender201@example.in', 'hash', 'salt', 'LENDER', true, 'ACTIVE', 201),
+          (901, 'admin901@bankscart.test', 'hash', 'salt', 'ADMIN', true, 'ACTIVE', NULL),
+          (902, 'checker902@bankscart.test', 'hash', 'salt', 'ADMIN', true, 'ACTIVE', NULL)
+        ON CONFLICT (id) DO NOTHING;
+
+        INSERT INTO verification_cases (
+          id, auth_user_id, participant_id, verification_type, status, input_identifier_masked, provider_name
+        ) VALUES
+          ('10100000-0000-0000-0000-000000000001', 101, 101, 'PAN', 'VERIFIED', 'ABCDE1234F', 'SANDBOX_PAN'),
+          ('10100000-0000-0000-0000-000000000002', 101, 101, 'BANK_ACCOUNT', 'VERIFIED', 'XXXXXX1234', 'SANDBOX_PENNY_DROP')
+        ON CONFLICT (auth_user_id, verification_type) DO UPDATE SET status = 'VERIFIED';
+
+        INSERT INTO borrower_financial_profiles (
+          id, auth_user_id, participant_id, employment_type, employer_name, employment_duration_months,
+          occupation_category, gross_monthly_income_paise, net_monthly_income_paise,
+          monthly_household_expenses_paise, declared_other_p2p_outstanding_paise,
+          p2p_borrowing_declaration_status, p2p_borrowing_declaration_text
+        ) VALUES (
+          '10100000-0000-0000-0000-000000000003', 101, 101, 'SALARIED', 'Tech Mahindra Ltd', 36,
+          'IT_SOFTWARE', 12000000, 10000000, 2500000, 0,
+          'CERTIFIED_BY_BORROWER', 'I certify that my aggregate P2P borrowings across all NBFC-P2P platforms do not exceed ₹10,00,000 as per RBI Directions.'
+        ) ON CONFLICT (auth_user_id) DO NOTHING;
+
+        INSERT INTO underwriting_applications (
+          id, auth_user_id, requested_amount_paise, requested_tenure_months, loan_purpose, status, decision_outcome
+        ) VALUES (
+          '10100000-0000-0000-0000-000000000004', 101, 25000000, 24, 'DEBT_CONSOLIDATION', 'DECISION_RECORDED', 'APPROVE_RECOMMENDATION'
+        ) ON CONFLICT (id) DO NOTHING;
+
+        INSERT INTO underwriting_assessments (
+          id, application_id, auth_user_id, policy_version_id, assessment_version,
+          total_verified_monthly_income_paise, total_other_income_paise,
+          total_monthly_expenses_paise, existing_monthly_debt_obligations_paise,
+          indicative_proposed_monthly_emi_paise, dti_ratio_bps, post_loan_dti_ratio_bps,
+          current_disposable_income_paise, post_loan_disposable_income_paise,
+          risk_classification, internal_score, score_label,
+          rule_results, positive_factors, negative_factors, missing_information,
+          recommendation, is_latest
+        ) VALUES (
+          '10100000-0000-0000-0000-000000000005',
+          '10100000-0000-0000-0000-000000000004',
+          101, 'UW_POL_2025_V1', 1,
+          10000000, 0,
+          2500000, 0,
+          1800000, 2500, 4300,
+          7500000, 5700000,
+          'LOW_RISK', 785, 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE',
+          '[]'::jsonb, '["Stable employment", "Low DTI"]'::jsonb, '[]'::jsonb, '[]'::jsonb,
+          'APPROVE_RECOMMENDATION', true
+        ) ON CONFLICT (id) DO NOTHING;
       `);
       console.log('Initial demo marketplace listings seeded successfully.');
     } catch (sErr) {

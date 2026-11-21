@@ -20,6 +20,7 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/v1/onboarding/register',
   '/api/v1/onboarding/verify-email',
   '/api/v1/onboarding/resend-verification',
+  '/api/role/switch',
 ]);
 
 const MAX_API_BODY_BYTES = 1_048_576; // 1 MiB request-size limit
