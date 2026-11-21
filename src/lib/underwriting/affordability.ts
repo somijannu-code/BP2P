@@ -32,14 +32,24 @@ export class AffordabilityCalculator {
       params.benchmarkRateBps !== undefined ? params.benchmarkRateBps : this.DEFAULT_BENCHMARK_INTEREST_RATE_BPS;
     const notes: string[] = [];
 
-    // 1. Calculate Income Dimensions with Negative-Input Clamping & Null Safety
-    const rawNetIncome = profile.netMonthlyIncomePaise ?? 0n;
+    // -------------------------------------------------------------------------
+    // 1. Calculate Income Dimensions: Essential Net Income vs. Documented Optional Income
+    // -------------------------------------------------------------------------
+    // Essential: netMonthlyIncomePaise is mandatory for debt servicing capacity.
+    // Documented safe default: otherMonthlyIncomePaise is optional (default: 0n).
+    const rawNetIncome = profile.netMonthlyIncomePaise;
+    const isNetIncomeMissingOrZero = rawNetIncome === undefined || rawNetIncome === null || rawNetIncome <= 0n;
+    const netIncomePaise = !isNetIncomeMissingOrZero && rawNetIncome > 0n ? rawNetIncome : 0n;
+
     const rawOtherIncome = profile.otherMonthlyIncomePaise ?? 0n;
-    const netIncomePaise = rawNetIncome < 0n ? 0n : rawNetIncome;
     const otherIncomePaise = rawOtherIncome < 0n ? 0n : rawOtherIncome;
 
-    if (rawNetIncome < 0n || rawOtherIncome < 0n) {
+    if ((rawNetIncome !== undefined && rawNetIncome !== null && rawNetIncome < 0n) || rawOtherIncome < 0n) {
       notes.push('Negative income inputs detected; clamped to zero for affordability evaluation.');
+    }
+
+    if (isNetIncomeMissingOrZero) {
+      notes.push('Essential net monthly income is missing or zero. Affordability cannot be established.');
     }
 
     const isVerifiedIncome =
@@ -56,17 +66,34 @@ export class AffordabilityCalculator {
       notes.push('Zero net monthly income declared. Loan is severely unaffordable.');
     }
 
-    // 2. Calculate Total Monthly Living Expenses with Negative-Input Clamping & Null Safety
-    const rawHousehold = profile.monthlyHouseholdExpensesPaise ?? 0n;
+    // -------------------------------------------------------------------------
+    // 2. Calculate Total Monthly Living Expenses: Essential Living Costs vs. Documented Optional Costs
+    // -------------------------------------------------------------------------
+    // Essential: monthlyHouseholdExpensesPaise (core household expenses must be positive).
+    // Documented safe defaults:
+    // - monthlyRentOrMortgagePaise: default 0n (optional if applicant owns home or stays with family).
+    // - monthlyOtherExpensesPaise: default 0n (optional discretionary expenditure).
+    const rawHousehold = profile.monthlyHouseholdExpensesPaise;
+    const isHouseholdMissingOrZero = rawHousehold === undefined || rawHousehold === null || rawHousehold <= 0n;
+    const householdExpenses = !isHouseholdMissingOrZero && rawHousehold > 0n ? rawHousehold : 0n;
+
     const rawRent = profile.monthlyRentOrMortgagePaise ?? 0n;
     const rawOtherExpenses = profile.monthlyOtherExpensesPaise ?? 0n;
-    const householdExpenses = rawHousehold < 0n ? 0n : rawHousehold;
     const rentExpenses = rawRent < 0n ? 0n : rawRent;
     const otherExpenses = rawOtherExpenses < 0n ? 0n : rawOtherExpenses;
+
+    if ((rawHousehold !== undefined && rawHousehold !== null && rawHousehold < 0n) || rawRent < 0n || rawOtherExpenses < 0n) {
+      notes.push('Negative living expense inputs detected; clamped to zero.');
+    }
+
+    if (isHouseholdMissingOrZero) {
+      notes.push('Essential household living expenses are missing or zero; living expense verification required.');
+    }
 
     const totalMonthlyExpensesPaise = householdExpenses + rentExpenses + otherExpenses;
 
     // 3. Calculate Existing Monthly Debt Obligations (with ID deduplication & negative clamping)
+    // Documented safe default: If liabilities array is empty, applicant has zero existing debt obligations.
     let existingMonthlyDebtObligationsPaise = 0n;
     const seenLiabilityIds = new Set<string>();
 
@@ -76,6 +103,9 @@ export class AffordabilityCalculator {
         seenLiabilityIds.add(liability.id);
       }
       const rawEmi = liability.monthlyEmiPaise ?? 0n;
+      if (rawEmi < 0n) {
+        notes.push('Negative EMI detected in liability obligations; clamped to zero.');
+      }
       const emi = rawEmi < 0n ? 0n : rawEmi;
       if (emi > 0n) {
         existingMonthlyDebtObligationsPaise += emi;
@@ -151,11 +181,16 @@ export class AffordabilityCalculator {
     }
 
     // 9. Affordability Determination
-    // Affordable requires:
-    // a) Positive post-loan disposable income (> 0)
-    // b) Post-loan DTI <= 60.00% (6,000 bps)
-    // c) Net monthly income > 0
+    // Prudent capacity requires:
+    // a) Valid requested loan amount and tenure (between 1 and 36 months)
+    // b) Essential net monthly income is present and positive
+    // c) Positive post-loan disposable income (>= 0)
+    // d) Post-loan DTI <= 60.00% (6,000 bps)
+    const hasValidLoanTerms = requestedAmountPaise > 0n && requestedTenureMonths > 0 && requestedTenureMonths <= 36;
+
     const isAffordable =
+      hasValidLoanTerms &&
+      !isNetIncomeMissingOrZero &&
       totalNetMonthlyIncomePaise > 0n &&
       postLoanDisposableIncomePaise >= 0n &&
       postLoanDtiRatioBps <= 6000;

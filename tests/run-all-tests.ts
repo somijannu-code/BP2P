@@ -67,6 +67,7 @@ import { runPhase18_2FinalVerificationTests } from './phase-18.2/final-security-
 import { runPhase19UnderwritingRuleEngineTests } from './phase-19/borrower-underwriting-rule-engine.test';
 import { runPhase191UnderwritingIntegrityAuditTests } from './phase-19.1/underwriting-integrity-audit-remediation.test';
 import { runPhase192FinalVerificationTests } from './phase-19.2/final-underwriting-verification.test';
+import { runPhase1921StatutoryCapClosureTests } from './phase-19.2.1/statutory-cap-failsafe-closure.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -144,6 +145,7 @@ async function main() {
     { name: 'Phase 19 Borrower Underwriting, Credit Assessment & Rule Engine Foundation', fn: runPhase19UnderwritingRuleEngineTests },
     { name: 'Phase 19.1 Underwriting Integrity, Regulatory Boundary & Fairness Audit', fn: runPhase191UnderwritingIntegrityAuditTests },
     { name: 'Phase 19.2 Final Independent Verification & Underwriting Release Gate', fn: runPhase192FinalVerificationTests },
+    { name: 'Phase 19.2.1 Statutory Cap Fail-Safe, Missing-Data Integrity & Closure Gate', fn: runPhase1921StatutoryCapClosureTests },
   ];
 
   for (const suite of suites) {

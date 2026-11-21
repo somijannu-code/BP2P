@@ -50,6 +50,18 @@ export class UnderwritingRuleEngine {
     'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE';
 
   /**
+   * Statutory aggregate borrower exposure limit across ALL P2P platforms under
+   * RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii):
+   * "the aggregate exposure of a borrower across all P2P platforms shall not exceed ₹10,00,000 at any point of time."
+   * Represented in exact paise: ₹10,00,000 * 100 = 100,000,000 paise (100000000n).
+   *
+   * IMMUTABLE STATUTORY CONSTANT:
+   * This statutory ceiling is mandated by RBI regulation and must NEVER be derived from,
+   * overridden by, or mixed with internal credit policy limits (e.g. maxRequestedAmountPaise).
+   */
+  public static readonly STATUTORY_AGGREGATE_BORROWER_CAP_PAISE = 100000000n;
+
+  /**
    * Evaluates underwriting rules deterministically against borrower profile, affordability,
    * statutory cross-platform borrowing caps, and policy rules.
    */
@@ -75,19 +87,40 @@ export class UnderwritingRuleEngine {
     const negativeFactors: string[] = [];
     const missingInformation: string[] = [];
 
+    // Detect malformed negative monetary inputs
+    const hasNegativeMonetaryInputs =
+      requestedAmountPaise < 0n ||
+      existingP2pOutstandingPaise < 0n ||
+      declaredOtherP2pOutstandingPaise < 0n;
+
+    if (hasNegativeMonetaryInputs) {
+      knockouts.push('KO-MALFORMED-DATA');
+      negativeFactors.push('Malformed financial data: Negative monetary values detected in borrowing inputs.');
+    }
+
     // Aggregate cross-platform P2P exposure calculation
     // Per RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii):
     // "the aggregate exposure of a borrower across all P2P platforms shall not exceed ₹10,00,000 at any point of time."
     const totalProjectedP2pExposurePaise =
       existingP2pOutstandingPaise + declaredOtherP2pOutstandingPaise + requestedAmountPaise;
 
+    if (totalProjectedP2pExposurePaise < 0n && !hasNegativeMonetaryInputs) {
+      knockouts.push('KO-MALFORMED-DATA');
+      negativeFactors.push('Malformed financial data: Total projected P2P exposure cannot be negative.');
+    }
+
     // -------------------------------------------------------------------------
     // 1. STATUTORY KNOCK-OUT RULES (RBI NBFC-P2P Directions, 2025 §6)
     // -------------------------------------------------------------------------
 
     // R-STAT-001: Statutory Aggregate Borrower Exposure Cap across ALL P2P platforms (₹10,00,000 / 100,000,000 paise)
-    const statutoryCapPaise = (policy as any).maxAggregateP2pBorrowingPaise || policy.maxRequestedAmountPaise || 100000000n;
-    const statCapPassed = totalProjectedP2pExposurePaise <= statutoryCapPaise;
+    // Strictly immutable constant: NEVER derived from internal policy limits or maxRequestedAmountPaise
+    const statutoryCapPaise = UnderwritingRuleEngine.STATUTORY_AGGREGATE_BORROWER_CAP_PAISE;
+    const statCapPassed =
+      !hasNegativeMonetaryInputs &&
+      totalProjectedP2pExposurePaise >= 0n &&
+      totalProjectedP2pExposurePaise <= statutoryCapPaise;
+
     ruleResults.push({
       ruleId: 'R-STAT-001',
       name: 'Statutory Aggregate Borrower Exposure Cap Across All P2P Platforms',
@@ -100,8 +133,8 @@ export class UnderwritingRuleEngine {
       isStatutory: true,
       authority: 'RBI Master Direction – NBFC-P2P Directions, 2025 §6(1)(ii)',
       ruleKind: 'STATUTORY_REQUIREMENT',
-      policyVersion: policy.versionCode,
-      effectiveDate: policy.effectiveFrom.toISOString(),
+      policyVersion: policy?.versionCode || 'STATUTORY',
+      effectiveDate: policy?.effectiveFrom ? policy.effectiveFrom.toISOString() : undefined,
     });
     if (!statCapPassed) {
       knockouts.push('KO-STAT-001');
@@ -111,6 +144,36 @@ export class UnderwritingRuleEngine {
     } else {
       positiveFactors.push(
         `Aggregate cross-platform P2P exposure of ${Money.toRupeesString(totalProjectedP2pExposurePaise)} is within statutory limit of ₹10,00,000.`
+      );
+    }
+
+    // R-POL-001: Internal Policy Maximum Loan Amount Cap (Independent Internal Credit Policy)
+    // Completely separated from statutory cross-platform aggregate cap R-STAT-001
+    const maxPolicyAmountPaise = policy?.maxRequestedAmountPaise ?? 50000000n; // Default ₹5,00,000 if policy unset
+    const policyAmountPassed = requestedAmountPaise > 0n && requestedAmountPaise <= maxPolicyAmountPaise;
+    ruleResults.push({
+      ruleId: 'R-POL-001',
+      name: 'Internal Policy Maximum Loan Amount',
+      passed: policyAmountPassed,
+      category: 'AFFORDABILITY',
+      description: `Requested loan amount must not exceed internal credit policy limit of ${Money.toRupeesString(maxPolicyAmountPaise)}.`,
+      actualValue: Money.toRupeesString(requestedAmountPaise),
+      thresholdValue: Money.toRupeesString(maxPolicyAmountPaise),
+      isKnockout: true,
+      isStatutory: false,
+      authority: 'Bankscart Internal Credit Policy v1.0',
+      ruleKind: 'INTERNAL_CREDIT_POLICY',
+      policyVersion: policy?.versionCode || 'DEFAULT',
+      effectiveDate: policy?.effectiveFrom ? policy.effectiveFrom.toISOString() : undefined,
+    });
+    if (!policyAmountPassed && requestedAmountPaise > 0n) {
+      knockouts.push('KO-POL-001');
+      negativeFactors.push(
+        `Requested loan amount of ${Money.toRupeesString(requestedAmountPaise)} exceeds internal credit policy ceiling of ${Money.toRupeesString(maxPolicyAmountPaise)}.`
+      );
+    } else if (policyAmountPassed) {
+      positiveFactors.push(
+        `Requested loan amount of ${Money.toRupeesString(requestedAmountPaise)} is within internal credit policy ceiling of ${Money.toRupeesString(maxPolicyAmountPaise)}.`
       );
     }
 
@@ -416,23 +479,70 @@ export class UnderwritingRuleEngine {
     let riskClassification: RiskClassification = 'LOW_RISK';
     let recommendation: UnderwritingRecommendation = 'APPROVE_RECOMMENDATION';
 
-    const totalLivingExpenses =
-      (profile.monthlyHouseholdExpensesPaise || 0n) +
-      (profile.monthlyRentOrMortgagePaise || 0n) +
-      (profile.monthlyOtherExpensesPaise || 0n);
+    // Verification of Essential Financial Information vs Documented Optional Fields:
+    // Essential inputs:
+    // 1. netMonthlyIncomePaise: must be present and > 0n
+    // 2. monthlyHouseholdExpensesPaise: must be present and > 0n
+    // 3. employmentType: must be present and non-empty string
+    // 4. requestedAmountPaise: must be present and > 0n
+    // 5. requestedTenureMonths: must be present and between 1 and 36
+    // Optional inputs (with documented safe defaults):
+    // - otherMonthlyIncomePaise (default 0n: secondary income non-mandatory)
+    // - monthlyRentOrMortgagePaise (default 0n: housing rent/mortgage non-mandatory)
+    // - monthlyOtherExpensesPaise (default 0n: discretionary expenses non-mandatory)
+    // - dependentsCount (default 0: non-mandatory)
+    // - employerName, occupationCategory (optional strings)
+
+    const hasMissingNetIncome =
+      profile.netMonthlyIncomePaise === undefined ||
+      profile.netMonthlyIncomePaise === null ||
+      profile.netMonthlyIncomePaise <= 0n;
+
+    const hasMissingHouseholdExpenses =
+      profile.monthlyHouseholdExpensesPaise === undefined ||
+      profile.monthlyHouseholdExpensesPaise === null ||
+      profile.monthlyHouseholdExpensesPaise <= 0n;
+
+    const hasMissingEmploymentType =
+      !profile.employmentType || typeof profile.employmentType !== 'string' || profile.employmentType.trim() === '';
+
+    const hasInvalidRequestedTerms =
+      requestedAmountPaise === undefined ||
+      requestedAmountPaise === null ||
+      requestedAmountPaise <= 0n ||
+      requestedTenureMonths === undefined ||
+      requestedTenureMonths === null ||
+      requestedTenureMonths <= 0;
+
+    const isMissingEssentialData =
+      hasMissingNetIncome ||
+      hasMissingHouseholdExpenses ||
+      hasMissingEmploymentType ||
+      hasInvalidRequestedTerms;
 
     if (knockouts.length > 0) {
       riskClassification = 'HIGH_RISK';
       recommendation = 'INELIGIBLE';
-    } else if (
-      profile.netMonthlyIncomePaise === 0n ||
-      !profile.employmentType ||
-      totalLivingExpenses === 0n
-    ) {
-      // Incomplete financial profile: classify as INSUFFICIENT_DATA rather than fabricating adverse credit
+    } else if (isMissingEssentialData) {
+      // Incomplete essential financial profile: classify as INSUFFICIENT_DATA rather than fabricating adverse credit
       riskClassification = 'INSUFFICIENT_DATA';
       recommendation = 'ASSESSMENT_INCOMPLETE';
       missingInformation.push('Income and essential expenditure details required');
+      if (hasMissingNetIncome && !missingInformation.some((m) => m.toLowerCase().includes('income is required'))) {
+        missingInformation.push('Essential net monthly income is required and must be greater than zero');
+      }
+      if (
+        hasMissingHouseholdExpenses &&
+        !missingInformation.some((m) => m.toLowerCase().includes('household') || m.toLowerCase().includes('living'))
+      ) {
+        missingInformation.push('Essential household living expenses are required');
+      }
+      if (hasMissingEmploymentType && !missingInformation.some((m) => m.toLowerCase().includes('employment type'))) {
+        missingInformation.push('Employment type and occupational category required');
+      }
+      if (hasInvalidRequestedTerms && !missingInformation.some((m) => m.toLowerCase().includes('valid requested'))) {
+        missingInformation.push('Valid requested loan amount and tenure required');
+      }
     } else if (
       affordability.postLoanDisposableIncomePaise < 0n ||
       affordability.postLoanDtiRatioBps > 6500 ||

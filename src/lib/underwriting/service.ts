@@ -187,6 +187,14 @@ export class UnderwritingService {
       throw new Error('Validation Error: Expenses, additional income, dependents, and declared borrowings cannot be negative.');
     }
 
+    if (params.liabilities) {
+      for (const liab of params.liabilities) {
+        if (liab.monthlyEmiPaise < 0n || liab.outstandingPrincipalPaise < 0n || liab.remainingTenureMonths < 0) {
+          throw new Error('Validation Error: Liability amounts and tenure cannot be negative.');
+        }
+      }
+    }
+
     const declarationStatus: P2pBorrowingDeclarationStatus =
       params.p2pBorrowingDeclarationStatus || 'PENDING_DECLARATION';
     const declarationText = params.p2pBorrowingDeclarationText || null;
@@ -266,22 +274,23 @@ export class UnderwritingService {
     if (params.liabilities) {
       await db.query('DELETE FROM borrower_liabilities WHERE financial_profile_id = $1', [savedProfileId]);
       for (const liab of params.liabilities) {
-        if (liab.monthlyEmiPaise >= 0n) {
-          await db.query(
-            `INSERT INTO borrower_liabilities (
-              financial_profile_id, lender_name, liability_type,
-              outstanding_principal_paise, monthly_emi_paise, remaining_tenure_months, verification_status
-            ) VALUES ($1, $2, $3, $4, $5, $6, 'SELF_DECLARED');`,
-            [
-              savedProfileId,
-              liab.lenderName,
-              liab.liabilityType,
-              liab.outstandingPrincipalPaise.toString(),
-              liab.monthlyEmiPaise.toString(),
-              liab.remainingTenureMonths,
-            ]
-          );
+        if (liab.monthlyEmiPaise < 0n || liab.outstandingPrincipalPaise < 0n || liab.remainingTenureMonths < 0) {
+          throw new Error('Validation Error: Liability amounts and tenure cannot be negative.');
         }
+        await db.query(
+          `INSERT INTO borrower_liabilities (
+            financial_profile_id, lender_name, liability_type,
+            outstanding_principal_paise, monthly_emi_paise, remaining_tenure_months, verification_status
+          ) VALUES ($1, $2, $3, $4, $5, $6, 'SELF_DECLARED');`,
+          [
+            savedProfileId,
+            liab.lenderName,
+            liab.liabilityType,
+            liab.outstandingPrincipalPaise.toString(),
+            liab.monthlyEmiPaise.toString(),
+            liab.remainingTenureMonths,
+          ]
+        );
       }
     }
 
