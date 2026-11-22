@@ -18,6 +18,8 @@ import {
   MakerRecommendation,
   CheckerDecision,
   EligibilityGateResult,
+  BorrowerAggregateP2pExposureSummary,
+  IllustrativeEmiPreview,
   LoanRequestLifecycleEvent,
   CreateLoanRequestParams,
   UpdateLoanRequestParams,
@@ -52,7 +54,184 @@ export class BorrowerLoanRequestService {
   }
 
   // ---------------------------------------------------------------------------
-  // 1. ELIGIBILITY GATES EVALUATION
+  // 1. STATUTORY AGGREGATE EXPOSURE & EMI CALCULATION UTILITIES
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Authoritative calculation and verification of Borrower Aggregate P2P Exposure
+   * across all external P2P platforms and active Bankscart facilities.
+   * Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27 & 30
+   */
+  public static async getBorrowerAggregateP2pExposure(
+    authUserId: number,
+    currentRequestId?: string,
+    requestedAmountPaise: bigint = 0n,
+    dbClient?: DatabaseClient
+  ): Promise<BorrowerAggregateP2pExposureSummary> {
+    const db = dbClient || (await getDb());
+
+    // 1. Fetch external P2P borrowing declaration from borrower_financial_profiles
+    const profRes = await db.query(
+      `SELECT declared_other_p2p_outstanding_paise, p2p_borrowing_declaration_status
+       FROM borrower_financial_profiles
+       WHERE auth_user_id = $1;`,
+      [authUserId]
+    );
+    const profile = profRes.rows[0];
+    const declaredOtherP2pExposurePaise = profile
+      ? BigInt(profile.declared_other_p2p_outstanding_paise || 0)
+      : 0n;
+    const p2pBorrowingDeclarationStatus = profile
+      ? profile.p2p_borrowing_declaration_status
+      : 'PENDING_DECLARATION';
+    const isDeclarationCertified =
+      p2pBorrowingDeclarationStatus === 'CERTIFIED_BY_BORROWER';
+
+    // 2. Fetch active loans on Bankscart platform
+    const borrowerProfRes = await db.query(
+      `SELECT participant_id FROM borrower_profiles WHERE participant_id = $1;`,
+      [authUserId]
+    );
+    const borrowerId = borrowerProfRes.rows[0]?.participant_id || null;
+
+    let onPlatformActiveLoansPaise = 0n;
+    if (borrowerId) {
+      const loansRes = await db.query(
+        `SELECT COALESCE(SUM(principal_amount_paise), 0) as total
+         FROM loans
+         WHERE borrower_id = $1 AND status NOT IN ('CLOSED', 'CANCELLED');`,
+        [borrowerId]
+      );
+      onPlatformActiveLoansPaise = BigInt(loansRes.rows[0]?.total || 0);
+    }
+
+    // 3. Fetch active non-terminal borrower_loan_requests on Bankscart
+    const activeStatuses: LoanRequestStatus[] = [
+      'SUBMITTED',
+      'UNDER_OPERATIONS_REVIEW',
+      'ADDITIONAL_INFORMATION_REQUIRED',
+      'RESUBMITTED',
+      'APPROVED_FOR_NEXT_STAGE',
+    ];
+    let onPlatformActiveRequestsPaise = 0n;
+    if (currentRequestId) {
+      const activeReqRes = await db.query(
+        `SELECT COALESCE(SUM(requested_amount_paise), 0) as total
+         FROM borrower_loan_requests
+         WHERE auth_user_id = $1 AND status = ANY($2) AND id != $3;`,
+        [authUserId, activeStatuses, currentRequestId]
+      );
+      onPlatformActiveRequestsPaise = BigInt(activeReqRes.rows[0]?.total || 0);
+    } else {
+      const activeReqRes = await db.query(
+        `SELECT COALESCE(SUM(requested_amount_paise), 0) as total
+         FROM borrower_loan_requests
+         WHERE auth_user_id = $1 AND status = ANY($2);`,
+        [authUserId, activeStatuses]
+      );
+      onPlatformActiveRequestsPaise = BigInt(activeReqRes.rows[0]?.total || 0);
+    }
+
+    // 4. Calculate total projected exposure
+    const existingTotal =
+      declaredOtherP2pExposurePaise +
+      onPlatformActiveLoansPaise +
+      onPlatformActiveRequestsPaise;
+    const totalProjectedP2pExposurePaise = existingTotal + requestedAmountPaise;
+    const statutoryLimitPaise = this.STATUTORY_MAX_BORROWER_CAP_PAISE; // 100,000,000 paise (₹10,00,000)
+    const isStatutoryLimitExceeded = totalProjectedP2pExposurePaise > statutoryLimitPaise;
+    const remainingExposureHeadroomPaise =
+      statutoryLimitPaise > existingTotal
+        ? statutoryLimitPaise - existingTotal
+        : 0n;
+
+    return {
+      authUserId,
+      declaredOtherP2pExposurePaise,
+      onPlatformActiveLoansPaise,
+      onPlatformActiveRequestsPaise,
+      currentRequestedAmountPaise: requestedAmountPaise,
+      totalProjectedP2pExposurePaise,
+      statutoryLimitPaise,
+      remainingExposureHeadroomPaise,
+      isStatutoryLimitExceeded,
+      p2pBorrowingDeclarationStatus,
+      isDeclarationCertified,
+    };
+  }
+
+  /**
+   * Transparent, explainable Illustrative EMI calculation using standard reducing balance amortization.
+   * Model A Disclosure: Actual rate and terms are subject to explicit individual lender participation.
+   */
+  public static calculateIllustrativeEmi(
+    principalPaise: bigint,
+    tenureMonths: number,
+    annualInterestRateBps: number = 1350
+  ): IllustrativeEmiPreview {
+    if (principalPaise <= 0n) {
+      throw new Error('Principal amount must be greater than zero.');
+    }
+    if (tenureMonths < 1 || tenureMonths > this.MAX_PERMISSIBLE_TENURE_MONTHS) {
+      throw new Error(`Tenure must be between 1 and ${this.MAX_PERMISSIBLE_TENURE_MONTHS} months.`);
+    }
+    if (annualInterestRateBps < 0) {
+      throw new Error('Interest rate cannot be negative.');
+    }
+
+    const annualInterestRatePercent = annualInterestRateBps / 100;
+    const calculationBasis =
+      annualInterestRateBps === 0
+        ? 'Zero-Interest Equal Installment Division'
+        : 'Monthly Reducing Balance Amortization';
+
+    const disclaimerText =
+      'Illustrative benchmark calculation only at 13.50% p.a. using standard reducing balance amortization. Actual interest rate, monthly EMI, and repayment schedule are determined solely by participating individual lenders upon loan listing in Model A manual marketplace. Bankscart does not guarantee any specific interest rate or lender funding.';
+
+    if (annualInterestRateBps === 0) {
+      const emi = principalPaise / BigInt(tenureMonths);
+      const totalRepayment = emi * BigInt(tenureMonths);
+      return {
+        principalPaise,
+        tenureMonths,
+        annualInterestRateBps: 0,
+        annualInterestRatePercent: 0,
+        monthlyEmiPaise: emi,
+        totalInterestPaise: 0n,
+        totalRepaymentPaise: totalRepayment,
+        calculationBasis,
+        isIllustrative: true,
+        disclaimerText,
+      };
+    }
+
+    const principalRupees = Number(principalPaise) / 100;
+    const monthlyRate = annualInterestRateBps / 10000 / 12;
+    const factor = Math.pow(1 + monthlyRate, tenureMonths);
+    const emiRupees = (principalRupees * monthlyRate * factor) / (factor - 1);
+    const monthlyEmiPaise = BigInt(Math.round(emiRupees * 100));
+    const totalRepaymentPaise = monthlyEmiPaise * BigInt(tenureMonths);
+    const totalInterestPaise =
+      totalRepaymentPaise > principalPaise
+        ? totalRepaymentPaise - principalPaise
+        : 0n;
+
+    return {
+      principalPaise,
+      tenureMonths,
+      annualInterestRateBps,
+      annualInterestRatePercent,
+      monthlyEmiPaise,
+      totalInterestPaise,
+      totalRepaymentPaise,
+      calculationBasis,
+      isIllustrative: true,
+      disclaimerText,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. ELIGIBILITY GATES EVALUATION
   // ---------------------------------------------------------------------------
   public static async evaluateBorrowerEligibility(
     authUserId: number,
@@ -73,6 +252,8 @@ export class BorrowerLoanRequestService {
     gates.push({
       id: 'GATE-AUTH-001',
       name: 'Account & Role Authorization',
+      classification: 'PLATFORM_SECURITY',
+      authority: 'Bankscart Internal Security Policy & Role-Based Access Controls',
       passed: isRoleEligible,
       message: isRoleEligible
         ? 'Account identity and borrower role authorized.'
@@ -105,6 +286,8 @@ export class BorrowerLoanRequestService {
     gates.push({
       id: 'GATE-KYC-001',
       name: 'Identity & KYC Verification',
+      classification: 'VERIFICATION_PREREQUISITE',
+      authority: 'RBI Master Direction – KYC Directions, 2016 & Prevention of Money Laundering (PML) Rules',
       passed: kycVerified,
       message: kycVerified
         ? 'Identity documents and KYC checks verified.'
@@ -116,6 +299,8 @@ export class BorrowerLoanRequestService {
     gates.push({
       id: 'GATE-BNK-001',
       name: 'Bank Account Ownership Verification',
+      classification: 'OPERATIONAL_CONTROL',
+      authority: 'RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 19 (Dual Escrow Servicing Norms)',
       passed: effectiveBankVerified,
       message: effectiveBankVerified
         ? 'Bank account verified via penny-drop validation.'
@@ -132,12 +317,12 @@ export class BorrowerLoanRequestService {
     const profile = profRes.rows[0];
     const profileExists = !!profile;
     const incomePositive = profileExists && BigInt(profile.net_monthly_income_paise || 0) > 0n;
-    const p2pCertified =
-      profileExists && profile.p2p_borrowing_declaration_status === 'CERTIFIED_BY_BORROWER';
 
     gates.push({
       id: 'GATE-FIN-001',
       name: 'Borrower Financial Profile Completion',
+      classification: 'INTERNAL_UNDERWRITING',
+      authority: 'Bankscart Board-Approved Underwriting & Affordability Policy v1.0',
       passed: profileExists && incomePositive,
       message: profileExists && incomePositive
         ? 'Financial profile, income sources, and living expenses completed.'
@@ -148,20 +333,44 @@ export class BorrowerLoanRequestService {
     });
     if (!(profileExists && incomePositive)) blockingReasons.push('Financial profile incomplete or net income zero.');
 
+    // 4. Statutory Aggregate P2P Exposure Declaration & Available Headroom (RBI Paragraph 27 & 30)
+    const exposureSummary = await this.getBorrowerAggregateP2pExposure(authUserId, undefined, 0n, db);
+    const hasHeadroom = exposureSummary.remainingExposureHeadroomPaise > 0n;
+    const regGatePassed = exposureSummary.isDeclarationCertified && hasHeadroom;
+    let regGateMessage = '';
+    let regActionableStep: string | undefined;
+
+    if (!exposureSummary.isDeclarationCertified) {
+      regGateMessage =
+        'Mandatory statutory self-certification under RBI NBFC-P2P Directions, 2025 Paragraph 30 required in financial profile.';
+      regActionableStep = 'Complete and save statutory cross-platform P2P borrowing declaration in profile.';
+      blockingReasons.push('Statutory cross-platform borrowing certification missing.');
+    } else if (!hasHeadroom) {
+      regGateMessage = `Statutory aggregate P2P exposure limit of ₹10,00,000 has been reached (Declared external: ${Money.toRupeesString(
+        exposureSummary.declaredOtherP2pExposurePaise
+      )}, On-platform: ${Money.toRupeesString(
+        exposureSummary.onPlatformActiveLoansPaise + exposureSummary.onPlatformActiveRequestsPaise
+      )}). Under RBI NBFC-P2P Directions, 2025 Paragraph 27, no additional borrowing headroom is available.`;
+      regActionableStep = 'Cannot apply for additional borrowing while total P2P exposure is at statutory cap of ₹10,00,000.';
+      blockingReasons.push('Statutory aggregate P2P borrowing limit of ₹10,00,000 reached.');
+    } else {
+      regGateMessage = `Statutory cross-platform P2P borrowing self-certification verified. Available borrowing headroom: ${Money.toRupeesString(
+        exposureSummary.remainingExposureHeadroomPaise
+      )} (RBI NBFC-P2P Directions, 2025 Paragraph 27 & 30).`;
+    }
+
     gates.push({
       id: 'GATE-REG-001',
-      name: 'Cross-Platform P2P Exposure Declaration',
-      passed: p2pCertified,
-      message: p2pCertified
-        ? 'Statutory declaration of cross-platform P2P borrowings certified.'
-        : 'Mandatory statutory self-certification under RBI NBFC-P2P Directions, 2025 Paragraph 30 required.',
-      actionableStep: !p2pCertified
-        ? 'Complete statutory declaration checkbox in financial profile.'
-        : undefined,
+      name: 'Statutory Cross-Platform P2P Exposure Declaration',
+      classification: 'STATUTORY_REQUIREMENT',
+      authority:
+        'RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27 (Aggregate Cap) & Paragraph 30 (Self-Certification)',
+      passed: regGatePassed,
+      message: regGateMessage,
+      actionableStep: regActionableStep,
     });
-    if (!p2pCertified) blockingReasons.push('Statutory cross-platform borrowing certification missing.');
 
-    // 4. Underwriting Assessment Eligibility
+    // 5. Underwriting Assessment Eligibility
     const uwRes = await db.query(
       `SELECT a.*, ua.decision_outcome, ua.status as app_status
        FROM underwriting_assessments a
@@ -186,6 +395,8 @@ export class BorrowerLoanRequestService {
     gates.push({
       id: 'GATE-UW-001',
       name: 'Underwriting Credit Assessment Eligibility',
+      classification: 'INTERNAL_UNDERWRITING',
+      authority: 'Bankscart Board-Approved Participant Eligibility & Credit Assessment Policy',
       passed: isUnderwritingEligible,
       message: isUnderwritingEligible
         ? `Assessment completed with recommendation '${latestAssessment.recommendation}'. Score: ${latestAssessment.internal_score}`
@@ -223,7 +434,7 @@ export class BorrowerLoanRequestService {
             isComplete: incomePositive,
             netIncomePaise: BigInt(profile.net_monthly_income_paise || 0),
             monthlyExpensesPaise: BigInt(profile.monthly_household_expenses_paise || 0),
-            p2pCertified,
+            p2pCertified: exposureSummary.isDeclarationCertified,
           }
         : undefined,
       underwriting: isAssessed
@@ -236,6 +447,7 @@ export class BorrowerLoanRequestService {
             scoreLabel: latestAssessment.score_label,
           }
         : undefined,
+      aggregateExposure: exposureSummary,
       blockingReasons,
     };
   }
@@ -267,7 +479,24 @@ export class BorrowerLoanRequestService {
       throw new Error('Loan purpose is required.');
     }
 
-    // 2. Fetch Latest Lineage Links
+    // 2. Cross-Platform Aggregate Exposure & Statutory Cap Verification (RBI Paragraph 27 & 30)
+    const exposure = await this.getBorrowerAggregateP2pExposure(
+      params.authUserId,
+      undefined,
+      params.requestedAmountPaise,
+      db
+    );
+    if (exposure.isStatutoryLimitExceeded) {
+      throw new Error(
+        `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
+          exposure.totalProjectedP2pExposurePaise
+        )} (including declared external borrowings of ${Money.toRupeesString(
+          exposure.declaredOtherP2pExposurePaise
+        )} and existing platform exposure) exceeds the statutory aggregate borrower cap of ₹10,00,000 under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
+      );
+    }
+
+    // 3. Fetch Latest Lineage Links
     const profRes = await db.query(
       `SELECT id FROM borrower_financial_profiles WHERE auth_user_id = $1;`,
       [params.authUserId]
@@ -312,9 +541,11 @@ export class BorrowerLoanRequestService {
         underwriting_application_id,
         underwriting_assessment_id,
         verification_case_id,
+        declared_other_p2p_exposure_paise,
+        total_projected_p2p_exposure_paise,
         status,
         version
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'DRAFT', 1)
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'DRAFT', 1)
       RETURNING *;`,
       [
         referenceNumber,
@@ -329,6 +560,8 @@ export class BorrowerLoanRequestService {
         underwritingApplicationId,
         underwritingAssessmentId,
         verificationCaseId,
+        exposure.declaredOtherP2pExposurePaise.toString(),
+        exposure.totalProjectedP2pExposurePaise.toString(),
       ]
     );
 
@@ -469,6 +702,23 @@ export class BorrowerLoanRequestService {
       throw new Error(`Requested tenure of ${newTenure} months violates statutory cap of 36 months under Paragraph 29.`);
     }
 
+    // Cross-Platform Aggregate Exposure & Statutory Cap Verification (RBI Paragraph 27 & 30)
+    const exposure = await this.getBorrowerAggregateP2pExposure(
+      params.authUserId,
+      params.loanRequestId,
+      newAmount,
+      db
+    );
+    if (exposure.isStatutoryLimitExceeded) {
+      throw new Error(
+        `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
+          exposure.totalProjectedP2pExposurePaise
+        )} (including declared external borrowings of ${Money.toRupeesString(
+          exposure.declaredOtherP2pExposurePaise
+        )} and existing platform exposure) exceeds the statutory aggregate borrower cap of ₹10,00,000 under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
+      );
+    }
+
     const updateRes = await db.query(
       `UPDATE borrower_loan_requests
        SET requested_amount_paise = $1,
@@ -476,9 +726,11 @@ export class BorrowerLoanRequestService {
            loan_purpose = $3,
            loan_description = $4,
            supporting_documents = $5,
+           declared_other_p2p_exposure_paise = $6,
+           total_projected_p2p_exposure_paise = $7,
            version = version + 1,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $6
+       WHERE id = $8 AND (status = 'DRAFT' OR status = 'RETURNED_TO_BORROWER')
        RETURNING *;`,
       [
         newAmount.toString(),
@@ -486,9 +738,15 @@ export class BorrowerLoanRequestService {
         newPurpose.trim(),
         newDesc?.trim() || null,
         JSON.stringify(newDocs),
+        exposure.declaredOtherP2pExposurePaise.toString(),
+        exposure.totalProjectedP2pExposurePaise.toString(),
         params.loanRequestId,
       ]
     );
+
+    if (updateRes.rows.length === 0) {
+      throw new Error('CONCURRENCY_CONFLICT: Loan request was concurrently modified.');
+    }
 
     const record = this.mapRow(updateRes.rows[0]);
 
@@ -538,6 +796,21 @@ export class BorrowerLoanRequestService {
       );
     }
 
+    // Authoritative Aggregate Exposure Verification at Submission (RBI Paragraph 27)
+    const exposure = await this.getBorrowerAggregateP2pExposure(
+      params.authUserId,
+      params.loanRequestId,
+      existing.requestedAmountPaise,
+      db
+    );
+    if (exposure.isStatutoryLimitExceeded) {
+      throw new Error(
+        `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
+          exposure.totalProjectedP2pExposurePaise
+        )} exceeds the statutory limit of ₹10,00,000 across all NBFC-P2P platforms under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
+      );
+    }
+
     const consentVersion = params.consentVersion || 'BANKSCART-LOAN-DISCLOSURE-V1';
     const consentText =
       params.consentText ||
@@ -551,12 +824,25 @@ export class BorrowerLoanRequestService {
            borrower_consent_timestamp = CURRENT_TIMESTAMP,
            borrower_consent_version = $1,
            borrower_consent_text = $2,
+           declared_other_p2p_exposure_paise = $3,
+           total_projected_p2p_exposure_paise = $4,
            version = version + 1,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $3
+       WHERE id = $5 AND (status = 'DRAFT' OR status = 'READY_FOR_SUBMISSION') AND version = $6
        RETURNING *;`,
-      [consentVersion, consentText, params.loanRequestId]
+      [
+        consentVersion,
+        consentText,
+        exposure.declaredOtherP2pExposurePaise.toString(),
+        exposure.totalProjectedP2pExposurePaise.toString(),
+        params.loanRequestId,
+        existing.version,
+      ]
     );
+
+    if (updateRes.rows.length === 0) {
+      throw new Error('CONCURRENCY_CONFLICT: Loan request was concurrently modified or already submitted.');
+    }
 
     const record = this.mapRow(updateRes.rows[0]);
 
@@ -724,6 +1010,23 @@ export class BorrowerLoanRequestService {
       throw new Error(`Requested tenure of ${newTenure} months violates statutory cap of 36 months under Paragraph 29.`);
     }
 
+    // Cross-Platform Aggregate Exposure & Statutory Cap Verification (RBI Paragraph 27 & 30)
+    const exposure = await this.getBorrowerAggregateP2pExposure(
+      params.authUserId,
+      params.loanRequestId,
+      newAmount,
+      db
+    );
+    if (exposure.isStatutoryLimitExceeded) {
+      throw new Error(
+        `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
+          exposure.totalProjectedP2pExposurePaise
+        )} (including declared external borrowings of ${Money.toRupeesString(
+          exposure.declaredOtherP2pExposurePaise
+        )} and existing platform exposure) exceeds the statutory aggregate borrower cap of ₹10,00,000 under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
+      );
+    }
+
     const updateRes = await db.query(
       `UPDATE borrower_loan_requests
        SET status = 'RESUBMITTED',
@@ -731,18 +1034,27 @@ export class BorrowerLoanRequestService {
            requested_tenure_months = $2,
            loan_purpose = $3,
            information_provided_response = $4,
+           declared_other_p2p_exposure_paise = $5,
+           total_projected_p2p_exposure_paise = $6,
            version = version + 1,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $5
+       WHERE id = $7 AND status = 'RETURNED_TO_BORROWER' AND version = $8
        RETURNING *;`,
       [
         newAmount.toString(),
         newTenure,
         newPurpose.trim(),
         params.correctionExplanation.trim(),
+        exposure.declaredOtherP2pExposurePaise.toString(),
+        exposure.totalProjectedP2pExposurePaise.toString(),
         params.loanRequestId,
+        existing.version,
       ]
     );
+
+    if (updateRes.rows.length === 0) {
+      throw new Error('CONCURRENCY_CONFLICT: Loan request was concurrently modified or already resubmitted.');
+    }
 
     const record = this.mapRow(updateRes.rows[0]);
 
@@ -958,7 +1270,7 @@ export class BorrowerLoanRequestService {
            decision_reason = $5,
            version = version + 1,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $6
+       WHERE id = $6 AND status = 'UNDER_OPERATIONS_REVIEW' AND version = $7
        RETURNING *;`,
       [
         params.checkerUserId,
@@ -967,8 +1279,15 @@ export class BorrowerLoanRequestService {
         nextStatus,
         params.decisionReason.trim(),
         params.loanRequestId,
+        existing.version,
       ]
     );
+
+    if (updateRes.rows.length === 0) {
+      throw new Error(
+        'CONCURRENCY_CONFLICT: Loan request decision has already been submitted or modified by another reviewer.'
+      );
+    }
 
     const record = this.mapRow(updateRes.rows[0]);
 
@@ -1112,6 +1431,8 @@ export class BorrowerLoanRequestService {
         : null,
       borrowerConsentVersion: row.borrower_consent_version || null,
       borrowerConsentText: row.borrower_consent_text || null,
+      declaredOtherP2pExposurePaise: BigInt(row.declared_other_p2p_exposure_paise || 0),
+      totalProjectedP2pExposurePaise: BigInt(row.total_projected_p2p_exposure_paise || 0),
       createdAt: new Date(row.created_at),
       updatedAt: new Date(row.updated_at),
       isActive: Boolean(row.is_active),

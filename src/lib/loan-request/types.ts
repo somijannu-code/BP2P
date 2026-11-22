@@ -84,17 +84,57 @@ export interface BorrowerLoanRequest {
   borrowerConsentVersion?: string | null;
   borrowerConsentText?: string | null;
 
+  // Cross-Platform Exposure Hardening (RBI NBFC-P2P Directions, 2025 Paragraph 27 & 30)
+  declaredOtherP2pExposurePaise: bigint;
+  totalProjectedP2pExposurePaise: bigint;
+
   createdAt: Date;
   updatedAt: Date;
   isActive: boolean;
 }
 
+export type EligibilityGateClassification =
+  | 'PLATFORM_SECURITY'
+  | 'VERIFICATION_PREREQUISITE'
+  | 'OPERATIONAL_CONTROL'
+  | 'INTERNAL_UNDERWRITING'
+  | 'STATUTORY_REQUIREMENT';
+
 export interface EligibilityGateItem {
   id: string;
   name: string;
+  classification: EligibilityGateClassification;
+  authority: string;
   passed: boolean;
   message: string;
   actionableStep?: string;
+}
+
+export interface BorrowerAggregateP2pExposureSummary {
+  authUserId: number;
+  declaredOtherP2pExposurePaise: bigint;
+  onPlatformActiveLoansPaise: bigint;
+  onPlatformActiveRequestsPaise: bigint;
+  currentRequestedAmountPaise: bigint;
+  totalProjectedP2pExposurePaise: bigint;
+  statutoryLimitPaise: bigint;
+  remainingExposureHeadroomPaise: bigint;
+  isStatutoryLimitExceeded: boolean;
+  p2pBorrowingDeclarationStatus: string;
+  isDeclarationCertified: boolean;
+}
+
+export interface IllustrativeEmiPreview {
+  principalPaise: bigint;
+  tenureMonths: number;
+  annualInterestRateBps: number;
+  annualInterestRatePercent: number;
+  monthlyEmiPaise: bigint;
+  totalInterestPaise: bigint;
+  totalRepaymentPaise: bigint;
+  calculationBasis: string;
+  isIllustrative: true;
+  disclaimerText: string;
 }
 
 export interface EligibilityGateResult {
@@ -121,6 +161,7 @@ export interface EligibilityGateResult {
     score?: number;
     scoreLabel?: string;
   };
+  aggregateExposure?: BorrowerAggregateP2pExposureSummary;
   blockingReasons: string[];
 }
 

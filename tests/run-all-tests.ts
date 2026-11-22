@@ -70,6 +70,7 @@ import { runPhase192FinalVerificationTests } from './phase-19.2/final-underwriti
 import { runPhase1921StatutoryCapClosureTests } from './phase-19.2.1/statutory-cap-failsafe-closure.test';
 import { runPhase1922RegulatoryCitationTests } from './phase-19.2.2/regulatory-citation-correction.test';
 import { runPhase20BorrowerLoanRequestTests } from './phase-20/borrower-loan-request-lifecycle.test';
+import { runPhase201LoanRequestIntegrityAuditTests } from './phase-20.1/loan-request-integrity-audit.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -150,6 +151,7 @@ async function main() {
     { name: 'Phase 19.2.1 Statutory Cap Fail-Safe, Missing-Data Integrity & Closure Gate', fn: runPhase1921StatutoryCapClosureTests },
     { name: 'Phase 19.2.2 Regulatory Citation Correction & Official RBI Mapping Gate', fn: runPhase1922RegulatoryCitationTests },
     { name: 'Phase 20 Borrower Loan Request & Application Lifecycle Foundation', fn: runPhase20BorrowerLoanRequestTests },
+    { name: 'Phase 20.1 Loan Request Integrity, Regulatory Boundary & Closure Audit', fn: runPhase201LoanRequestIntegrityAuditTests },
   ];
 
   for (const suite of suites) {

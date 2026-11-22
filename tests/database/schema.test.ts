@@ -33,11 +33,11 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 23, `MigrationRunner applied exactly 23 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 24, `MigrationRunner applied exactly 24 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 23, 'schema_migrations contains 23 rows');
+    assert(migRecords.rows.length === 24, 'schema_migrations contains 24 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
@@ -60,6 +60,8 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(migRecords.rows[19].version === '020', 'Twentieth migration is version 020');
     assert(migRecords.rows[20].version === '021', 'Twenty-first migration is version 021');
     assert(migRecords.rows[21].version === '022', 'Twenty-second migration is version 022');
+    assert(migRecords.rows[22].version === '023', 'Twenty-third migration is version 023');
+    assert(migRecords.rows[23].version === '024', 'Twenty-fourth migration is version 024');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);

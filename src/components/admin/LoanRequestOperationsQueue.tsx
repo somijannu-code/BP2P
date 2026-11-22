@@ -370,8 +370,16 @@ export default function LoanRequestOperationsQueue() {
                   <span className="font-mono text-slate-300">User #{selectedRequest.authUserId}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Statutory Cap Compliance:</span>
-                  <span className="font-mono text-emerald-400 font-bold">≤ ₹10L (Paragraph 27)</span>
+                  <span className="text-slate-400">Declared External P2P:</span>
+                  <span className="font-mono text-slate-300">
+                    ₹{(Number(selectedRequest.declaredOtherP2pExposurePaise || 0) / 100).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">Total Projected Aggregate Exposure:</span>
+                  <span className="font-mono text-emerald-400 font-bold">
+                    ₹{(Number(selectedRequest.totalProjectedP2pExposurePaise || selectedRequest.requestedAmountPaise) / 100).toLocaleString('en-IN')} / ₹10L (RBI Para 27)
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Statutory Consent Captured:</span>

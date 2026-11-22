@@ -419,8 +419,36 @@ export default function BorrowerLoanRequestFlow({
                       <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                     )}
                     <div>
-                      <div className="font-semibold">{g.name}</div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">{g.message}</div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold">{g.name}</span>
+                        {g.classification === 'STATUTORY_REQUIREMENT' && (
+                          <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-purple-950/80 text-purple-300 border border-purple-800">
+                            STATUTORY
+                          </span>
+                        )}
+                        {g.classification === 'VERIFICATION_PREREQUISITE' && (
+                          <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-950/80 text-blue-300 border border-blue-800">
+                            VERIFICATION
+                          </span>
+                        )}
+                        {g.classification === 'OPERATIONAL_CONTROL' && (
+                          <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-950/80 text-indigo-300 border border-indigo-800">
+                            OPERATIONAL CONTROL
+                          </span>
+                        )}
+                        {g.classification === 'INTERNAL_UNDERWRITING' && (
+                          <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800">
+                            INTERNAL POLICY
+                          </span>
+                        )}
+                        {g.classification === 'PLATFORM_SECURITY' && (
+                          <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                            SECURITY
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-500 mt-0.5">Authority: {g.authority}</div>
+                      <div className="text-[11px] text-slate-400 mt-1">{g.message}</div>
                       {g.actionableStep && (
                         <div className="text-[11px] font-mono text-cyan-400 mt-1">
                           Required action: {g.actionableStep}
@@ -451,6 +479,50 @@ export default function BorrowerLoanRequestFlow({
                 </div>
               ))}
             </div>
+
+            {/* Cross-Platform Aggregate Exposure Tracking Box */}
+            {eligibility?.aggregateExposure && (
+              <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/80 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between text-slate-300 font-semibold border-b border-slate-800 pb-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-cyan-400" />
+                    <span>Statutory Cross-Platform Exposure Tracking</span>
+                    <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800">
+                      RBI PARA 27 & 30
+                    </span>
+                  </div>
+                  <span className="font-mono text-slate-400 text-[11px]">
+                    Statutory Cap: ₹{(Number(eligibility.aggregateExposure.statutoryLimitPaise) / 100).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <span className="text-slate-500 text-[10px] block uppercase">Declared Other P2P</span>
+                    <span className="font-mono font-bold text-slate-200">
+                      ₹{(Number(eligibility.aggregateExposure.declaredOtherP2pExposurePaise) / 100).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-[10px] block uppercase">Bankscart Active Facilities</span>
+                    <span className="font-mono font-bold text-slate-200">
+                      ₹{((Number(eligibility.aggregateExposure.onPlatformActiveLoansPaise) + Number(eligibility.aggregateExposure.onPlatformActiveRequestsPaise)) / 100).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-[10px] block uppercase">Available Headroom</span>
+                    <span className={`font-mono font-bold ${Number(eligibility.aggregateExposure.remainingExposureHeadroomPaise) > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      ₹{(Number(eligibility.aggregateExposure.remainingExposureHeadroomPaise) / 100).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-[10px] block uppercase">Declaration Status</span>
+                    <span className="font-mono font-semibold text-cyan-300 text-[11px]">
+                      {eligibility.aggregateExposure.p2pBorrowingDeclarationStatus}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="pt-4 border-t border-slate-800 flex justify-between items-center">
               <span className="text-xs text-slate-400">
@@ -589,30 +661,46 @@ export default function BorrowerLoanRequestFlow({
               </div>
             </div>
 
-            {/* Live EMI Estimate Preview Box */}
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/80 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div>
-                <span className="text-slate-500 block text-[10px] uppercase">Principal</span>
-                <span className="font-mono font-bold text-slate-200 text-sm">
-                  ₹{calculation.principal.toLocaleString('en-IN')}
+            {/* Live Illustrative EMI Preview Box */}
+            <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/80 space-y-3 text-xs">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-slate-200">Repayment Preview</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 font-bold">
+                    ILLUSTRATIVE BENCHMARK
+                  </span>
+                </div>
+                <span className="text-[11px] font-mono text-slate-400">
+                  Assumed Rate: 13.50% p.a. (Reducing Balance)
                 </span>
               </div>
-              <div>
-                <span className="text-slate-500 block text-[10px] uppercase">Tenure</span>
-                <span className="font-mono font-bold text-slate-200 text-sm">{calculation.months} Mos</span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <span className="text-slate-500 block text-[10px] uppercase">Principal</span>
+                  <span className="font-mono font-bold text-slate-200 text-sm">
+                    ₹{calculation.principal.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[10px] uppercase">Tenure</span>
+                  <span className="font-mono font-bold text-slate-200 text-sm">{calculation.months} Mos</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[10px] uppercase">Estimated EMI</span>
+                  <span className="font-mono font-bold text-emerald-400 text-sm">
+                    ₹{calculation.emi.toLocaleString('en-IN')} / mo
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[10px] uppercase">Est. Total Interest</span>
+                  <span className="font-mono font-bold text-slate-200 text-sm">
+                    ₹{calculation.totalInterest.toLocaleString('en-IN')}
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="text-slate-500 block text-[10px] uppercase">Estimated EMI</span>
-                <span className="font-mono font-bold text-emerald-400 text-sm">
-                  ₹{calculation.emi.toLocaleString('en-IN')} / mo
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500 block text-[10px] uppercase">Est. Total Interest</span>
-                <span className="font-mono font-bold text-slate-200 text-sm">
-                  ₹{calculation.totalInterest.toLocaleString('en-IN')}
-                </span>
-              </div>
+              <p className="text-[10px] text-slate-400 leading-relaxed border-t border-slate-800/80 pt-2">
+                <strong>Model A Disclosure:</strong> The above calculation is purely illustrative based on a 13.50% p.a. benchmark using monthly reducing balance amortization. Actual interest rate, monthly EMI, and repayment schedule are determined solely by participating individual lenders upon loan listing. Bankscart does not guarantee any specific rate or funding.
+              </p>
             </div>
 
             <div className="pt-4 border-t border-slate-800 flex justify-between items-center">
@@ -691,6 +779,40 @@ export default function BorrowerLoanRequestFlow({
                   <strong>Disbursement Prerequisite:</strong> Dual-escrow disbursement requires KYC verification, penny-drop bank account confirmation, and operations Maker-Checker signoff.
                 </li>
               </ul>
+            </div>
+
+            {/* Projected Cross-Platform Aggregate Exposure Review */}
+            <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/80 space-y-2 text-xs">
+              <div className="flex items-center justify-between text-slate-300 font-semibold border-b border-slate-800 pb-2">
+                <span>Statutory Exposure Headroom Accounting</span>
+                <span className="font-mono text-purple-400">RBI NBFC-P2P Directions, 2025 Paragraph 27</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <span className="text-slate-500 text-[10px] block uppercase">Requested This Application</span>
+                  <span className="font-mono font-bold text-cyan-400">
+                    ₹{requestedAmountRupees.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px] block uppercase">Declared External Borrowings</span>
+                  <span className="font-mono font-bold text-slate-200">
+                    ₹{(Number(eligibility?.aggregateExposure?.declaredOtherP2pExposurePaise || 0) / 100).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px] block uppercase">Total Projected Exposure</span>
+                  <span className="font-mono font-bold text-slate-200">
+                    ₹{(requestedAmountRupees + Number(eligibility?.aggregateExposure?.declaredOtherP2pExposurePaise || 0) / 100).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px] block uppercase">Statutory Ceiling</span>
+                  <span className="font-mono font-bold text-slate-300">
+                    ₹10,00,000
+                  </span>
+                </div>
+              </div>
             </div>
 
             {/* Affirmative Consent Checkbox */}
