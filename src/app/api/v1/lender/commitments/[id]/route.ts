@@ -1,0 +1,84 @@
+// =============================================================================
+// Bankscart Lender Commitment Details & Audit Lineage API Route
+// GET /api/v1/lender/commitments/[id]
+// Phase 22: Lender Commitment Workflow Foundation
+// =============================================================================
+
+import { NextRequest, NextResponse } from 'next/server';
+import { RBACGuard } from '@/lib/auth/rbac';
+import { LenderCommitmentService } from '@/lib/lender-commitment/service';
+import { PostgresConnectionManager } from '@/db/client';
+
+export const dynamic = 'force-dynamic';
+
+function serializeWithBigInt(data: any): any {
+  return JSON.parse(
+    JSON.stringify(data, (_, value) =>
+      typeof value === 'bigint' ? value.toString() : value
+    )
+  );
+}
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const auth = RBACGuard.extractAuth(req);
+    const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);
+
+    if (!auth.isAuthenticated || !authUserId || isNaN(authUserId)) {
+      return NextResponse.json(
+        { success: false, code: 'AUTH_REQUIRED', error: 'Authentication required to view commitment.' },
+        { status: 401 }
+      );
+    }
+
+    const commitmentId = BigInt(params.id);
+
+    const db = await PostgresConnectionManager.getClient();
+    const userRes = await db.query(
+      `SELECT participant_id FROM auth_users WHERE id = $1;`,
+      [authUserId]
+    );
+    const lenderId = userRes.rows[0]?.participant_id
+      ? BigInt(userRes.rows[0].participant_id)
+      : BigInt(authUserId);
+
+    const result = await LenderCommitmentService.getLenderCommitmentDetails(
+      commitmentId,
+      lenderId,
+      auth.isOperations || auth.role === 'ADMIN'
+    );
+
+    return NextResponse.json({
+      success: true,
+      data: serializeWithBigInt(result),
+      commitment: serializeWithBigInt(result.commitment),
+      events: serializeWithBigInt(result.events),
+    });
+  } catch (err: any) {
+    const isForbidden = err.message?.includes('Unauthorized');
+    const isNotFound = err.message?.includes('not found');
+
+    let status = 500;
+    let code = 'FETCH_FAILED';
+
+    if (isForbidden) {
+      status = 403;
+      code = 'FORBIDDEN';
+    } else if (isNotFound) {
+      status = 404;
+      code = 'NOT_FOUND';
+    }
+
+    return NextResponse.json(
+      {
+        success: false,
+        code,
+        error: err.message || 'Failed to fetch commitment details.',
+      },
+      { status }
+    );
+  }
+}

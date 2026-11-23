@@ -21,11 +21,16 @@ import {
   Building,
   MapPin,
   Briefcase,
-  AlertCircle
+  AlertCircle,
+  Coins,
+  Lock
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
+import { LenderCommitmentWorkflowModal } from './LenderCommitmentWorkflowModal';
+import { LenderCommitmentPortfolioView } from './LenderCommitmentPortfolioView';
 
 export default function ManualMarketplaceView() {
+  const [viewTab, setViewTab] = useState<'DISCOVERY' | 'PORTFOLIO'>('DISCOVERY');
   const [listings, setListings] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -33,8 +38,9 @@ export default function ManualMarketplaceView() {
   const [selectedTenure, setSelectedTenure] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ACTIVE');
 
-  // Read-Only Listing Inspection Modal State
+  // Modal States
   const [selectedListing, setSelectedListing] = useState<any | null>(null);
+  const [commitmentListing, setCommitmentListing] = useState<any | null>(null);
   const [showConsentInfo, setShowConsentInfo] = useState<boolean>(false);
 
   // Fetch live marketplace listings
@@ -188,18 +194,52 @@ export default function ManualMarketplaceView() {
       />
 
       {/* Scope Clarification Alert */}
-      <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3">
+      <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl text-xs text-blue-900 dark:text-blue-200 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
           <span>
-            <strong>Sandbox marketplace — discovery and inspection only.</strong> Lending, investment, commitment, funding, and disbursement are not available in this phase.
+            <strong>Phase 22 Model A Manual Commitment:</strong> Explicit individual lender selection, transparent calculations, and statutory exposure limit verification (RBI Master Directions 2025).
           </span>
         </div>
-        <Badge variant="neutral" size="sm">Phase 21 Discovery</Badge>
+        <Badge variant="brand" size="sm">Phase 22 Model A</Badge>
       </div>
 
-      {/* Filter and Search Bar */}
-      <Card>
+      {/* View Navigation Tabs */}
+      <div className="flex border-b border-slate-200 dark:border-slate-800 gap-6">
+        <button
+          type="button"
+          onClick={() => setViewTab('DISCOVERY')}
+          className={`pb-3 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 ${
+            viewTab === 'DISCOVERY'
+              ? 'border-brand-600 text-brand-600 dark:text-brand-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          <Search className="w-4 h-4" />
+          <span>Discover Opportunities</span>
+          <Badge variant="neutral" size="sm">{filteredListings.length}</Badge>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setViewTab('PORTFOLIO')}
+          className={`pb-3 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 ${
+            viewTab === 'PORTFOLIO'
+              ? 'border-brand-600 text-brand-600 dark:text-brand-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          <Coins className="w-4 h-4" />
+          <span>My Commitments & Portfolio</span>
+        </button>
+      </div>
+
+      {viewTab === 'PORTFOLIO' ? (
+        <LenderCommitmentPortfolioView />
+      ) : (
+        <>
+          {/* Filter and Search Bar */}
+          <Card>
         <CardContent className="p-4">
           <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 flex-1">
@@ -393,20 +433,43 @@ export default function ManualMarketplaceView() {
                 </CardContent>
 
                 <div className="p-4 pt-0">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => handleOpenListing(listing)}
-                    rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-                  >
-                    Inspect Opportunity
-                  </Button>
+                  {listing.status === 'ACTIVE' ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleOpenListing(listing)}
+                        rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                      >
+                        Inspect
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setCommitmentListing(listing)}
+                        leftIcon={<Coins className="w-3.5 h-3.5" />}
+                      >
+                        Commit
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => handleOpenListing(listing)}
+                      rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                    >
+                      Inspect Opportunity
+                    </Button>
+                  )}
                 </div>
               </Card>
             );
           })}
         </div>
+      )}
+        </>
       )}
 
       {/* Borrower Opportunity Inspection Modal (READ-ONLY) */}
@@ -418,9 +481,25 @@ export default function ManualMarketplaceView() {
           description={`Listing #${selectedListing.id} • Risk Grade ${selectedListing.riskGrade || 'A'} • Read-Only Discovery`}
           maxWidth="2xl"
           footer={
-            <Button variant="primary" size="sm" onClick={() => setSelectedListing(null)}>
-              Close
-            </Button>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setSelectedListing(null)}>
+                Close
+              </Button>
+              {selectedListing.status === 'ACTIVE' && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    const target = selectedListing;
+                    setSelectedListing(null);
+                    setCommitmentListing(target);
+                  }}
+                  leftIcon={<Coins className="w-3.5 h-3.5" />}
+                >
+                  Commit (Model A)
+                </Button>
+              )}
+            </div>
           }
         >
           <div className="space-y-4">
@@ -606,6 +685,16 @@ export default function ManualMarketplaceView() {
             </div>
           </div>
         </Modal>
+      )}
+
+      {/* Model A Lender Commitment Workflow Modal */}
+      {commitmentListing && (
+        <LenderCommitmentWorkflowModal
+          isOpen={Boolean(commitmentListing)}
+          onClose={() => setCommitmentListing(null)}
+          listing={commitmentListing}
+          onCommitmentSuccess={fetchListings}
+        />
       )}
     </div>
   );

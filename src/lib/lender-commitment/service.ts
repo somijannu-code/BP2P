@@ -1,0 +1,973 @@
+// =============================================================================
+// Core Lender Commitment Domain Service & State Machine
+// Model A Manual Marketplace: Explicit Affirmative Individual Lender Selection
+// Phase 22: Lender Commitment Workflow Foundation
+//
+// Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025
+//   - Paragraph 26: ₹50,00,000 Lender Aggregate Cap (₹10,00,000 without CA Certificate)
+//   - Paragraph 27: ₹10,00,000 Borrower Aggregate Cap
+//   - Paragraph 28: ₹50,00,00 Single Lender-to-Borrower Exposure Cap (₹50,000)
+//   - Paragraph 29: 36 Months Maximum Loan Tenure Cap
+//   - Paragraph 34: Explicit Individual Lender Affirmative Approval (Model A)
+//   - Paragraph 46: Mandatory Statutory Risk Disclosures & Transparency
+//
+// Scope Boundary: TOTAL FINANCIAL ISOLATION.
+//   Sandbox commitment records only. Zero loans created, zero escrow movements,
+//   zero ledger entries, zero disbursements.
+// =============================================================================
+
+import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
+import { Money } from '../financial/money';
+import { LenderExposureService } from './exposure-service';
+import {
+  CommitmentStatus,
+  STATUTORY_LIMITS,
+  STATUTORY_COMMITMENT_WARNINGS,
+  CommitmentPreviewResult,
+  LenderCommitmentRecord,
+  CommitmentLifecycleEvent,
+  CreateCommitmentDraftParams,
+  ConfirmCommitmentParams,
+  WithdrawCommitmentParams,
+} from './types';
+import crypto from 'crypto';
+
+export class LenderCommitmentService {
+  /**
+   * Preview a proposed lender investment commitment with transparent calculations,
+   * indicative yield estimations, and real-time statutory limits check.
+   */
+  public static async previewLenderCommitment(params: {
+    lenderId: bigint;
+    authUserId: bigint;
+    marketplaceListingId: bigint;
+    proposedAmountPaise: bigint;
+  }): Promise<CommitmentPreviewResult> {
+    const { lenderId, authUserId, marketplaceListingId, proposedAmountPaise } = params;
+    const db = await PostgresConnectionManager.getClient();
+
+    // 1. Fetch listing details
+    const listingRes = await db.query(
+      `SELECT 
+         id, 
+         listing_uuid, 
+         anonymized_borrower_code, 
+         risk_grade, 
+         risk_category, 
+         credit_score, 
+         score_label, 
+         target_principal_paise, 
+         funded_principal_paise, 
+         remaining_principal_paise, 
+         tenure_months, 
+         interest_rate_bps, 
+         apr_bps, 
+         min_investment_slice_paise, 
+         max_investment_slice_paise, 
+         status
+       FROM marketplace_listings
+       WHERE id = $1;`,
+      [marketplaceListingId.toString()]
+    );
+
+    if (listingRes.rows.length === 0) {
+      throw new Error(`Marketplace opportunity ${marketplaceListingId} not found.`);
+    }
+
+    const listing = listingRes.rows[0];
+    const tenureMonths = Number(listing.tenure_months);
+    const interestRateBps = Number(listing.interest_rate_bps);
+    const indicativeAnnualRatePercent = interestRateBps / 100;
+
+    // 2. Calculate Indicative Yield (Transparent estimates; integer-paise arithmetic)
+    // Indicative total interest using annual simple rate: (P * R * T) / (100 * 12)
+    // where P = proposedAmountPaise, R = interestRateBps / 100, T = tenureMonths
+    const tenureBigInt = BigInt(tenureMonths);
+    const rateBpsBigInt = BigInt(interestRateBps);
+    const indicativeTotalInterestPaise =
+      (proposedAmountPaise * rateBpsBigInt * tenureBigInt) / (10000n * 12n);
+    const indicativeTotalReceivablePaise =
+      proposedAmountPaise + indicativeTotalInterestPaise;
+    const indicativeMonthlyEmiPaise =
+      tenureBigInt > 0n
+        ? indicativeTotalReceivablePaise / tenureBigInt
+        : proposedAmountPaise;
+
+    // 3. Evaluate Exposures and Capacities
+    const [lenderExposure, borrowerExposure, listingCapacity] = await Promise.all([
+      LenderExposureService.calculateLenderExposure(
+        lenderId,
+        authUserId,
+        proposedAmountPaise,
+        undefined,
+        db
+      ),
+      LenderExposureService.calculateSingleBorrowerExposure(
+        lenderId,
+        marketplaceListingId,
+        proposedAmountPaise,
+        undefined,
+        db
+      ),
+      LenderExposureService.calculateListingCapacity(marketplaceListingId, db),
+    ]);
+
+    // 4. Determine Eligibility & Gather Ineligibility Reasons
+    const ineligibilityReasons: string[] = [];
+
+    if (proposedAmountPaise <= 0n) {
+      ineligibilityReasons.push('Commitment amount must be greater than zero.');
+    }
+
+    if (proposedAmountPaise > STATUTORY_LIMITS.MAX_SINGLE_BORROWER_PAISE) {
+      ineligibilityReasons.push(
+        `Proposed commitment of ${Money.toRupeesString(
+          proposedAmountPaise
+        )} exceeds the RBI statutory single-borrower cap of ₹50,000 (5,000,000 paise) under Paragraph 28.`
+      );
+    }
+
+    if (!listingCapacity.canAcceptCommitment) {
+      ineligibilityReasons.push(
+        listingCapacity.reason || 'Marketplace listing cannot accept investment commitments.'
+      );
+    } else {
+      if (proposedAmountPaise > listingCapacity.remainingPrincipalPaise) {
+        ineligibilityReasons.push(
+          `Proposed commitment of ${Money.toRupeesString(
+            proposedAmountPaise
+          )} exceeds remaining listing capacity of ${Money.toRupeesString(
+            listingCapacity.remainingPrincipalPaise
+          )}.`
+        );
+      }
+      if (proposedAmountPaise < listingCapacity.minInvestmentSlicePaise) {
+        ineligibilityReasons.push(
+          `Proposed commitment of ${Money.toRupeesString(
+            proposedAmountPaise
+          )} is below the minimum investment slice of ${Money.toRupeesString(
+            listingCapacity.minInvestmentSlicePaise
+          )}.`
+        );
+      }
+    }
+
+    if (borrowerExposure.isSingleBorrowerCapExceeded) {
+      ineligibilityReasons.push(
+        `Statutory single-borrower limit breach (Paragraph 28): Total projected exposure to this borrower across all P2P platforms (${Money.toRupeesString(
+          borrowerExposure.totalProjectedBorrowerExposurePaise
+        )}) exceeds statutory maximum of ₹50,000. Remaining headroom: ${Money.toRupeesString(
+          borrowerExposure.remainingBorrowerHeadroomPaise
+        )}.`
+      );
+    }
+
+    if (lenderExposure.isStatutoryLimitExceeded) {
+      if (!lenderExposure.hasValidCaNetWorthCert) {
+        ineligibilityReasons.push(
+          `Statutory aggregate P2P exposure limit breach (Paragraph 26): Total projected exposure across all P2P platforms (${Money.toRupeesString(
+            lenderExposure.totalProjectedP2pExposurePaise
+          )}) exceeds ₹10,00,000 without a certified practicing Chartered Accountant net-worth certificate certifying net worth >= ₹50,00,000. Remaining uncertified headroom: ${Money.toRupeesString(
+            lenderExposure.remainingExposureHeadroomPaise
+          )}.`
+        );
+      } else {
+        ineligibilityReasons.push(
+          `Statutory aggregate P2P exposure limit breach (Paragraph 26): Total projected exposure across all P2P platforms (${Money.toRupeesString(
+            lenderExposure.totalProjectedP2pExposurePaise
+          )}) exceeds the absolute statutory ceiling of ₹50,00,000. Remaining headroom: ${Money.toRupeesString(
+            lenderExposure.remainingExposureHeadroomPaise
+          )}.`
+        );
+      }
+    }
+
+    const isEligible = ineligibilityReasons.length === 0;
+
+    return {
+      listingId: marketplaceListingId,
+      listingUuid: listing.listing_uuid,
+      anonymizedBorrowerCode: listing.anonymized_borrower_code,
+      creditScore: listing.credit_score,
+      scoreLabel: listing.score_label || 'BANKSCART INTERNAL SANDBOX ASSESSMENT',
+      riskCategory: listing.risk_category || listing.risk_grade,
+      targetPrincipalPaise: BigInt(listing.target_principal_paise),
+      remainingPrincipalPaise: listingCapacity.remainingPrincipalPaise,
+      proposedAmountPaise,
+      tenureMonths,
+      interestRateBps,
+      indicativeAnnualRatePercent,
+      indicativeTotalInterestPaise,
+      indicativeTotalReceivablePaise,
+      indicativeMonthlyEmiPaise,
+      lenderExposure,
+      borrowerExposure,
+      listingCapacity,
+      isEligible,
+      ineligibilityReasons,
+      statutoryDisclosures: STATUTORY_COMMITMENT_WARNINGS,
+      simulationDisclaimer:
+        'Indicative Yield Disclaimer: These calculations are estimates under sandbox simulation for discovery purposes only. Bankscart does NOT assure or guarantee any return of principal or interest under RBI Master Direction 2025 Paragraph 46. No actual funds are moved or reserved.',
+    };
+  }
+
+  /**
+   * Create an initial investment commitment draft in PENDING_CONFIRMATION status.
+   * Performs idempotency check, limits validation, and captures immutable snapshots.
+   */
+  public static async createCommitmentDraft(
+    params: CreateCommitmentDraftParams
+  ): Promise<LenderCommitmentRecord> {
+    const { lenderId, authUserId, marketplaceListingId, commitmentAmountPaise, idempotencyKey } =
+      params;
+
+    if (commitmentAmountPaise <= 0n) {
+      throw new Error('Commitment amount must be greater than zero.');
+    }
+
+    if (commitmentAmountPaise > STATUTORY_LIMITS.MAX_SINGLE_BORROWER_PAISE) {
+      throw new Error(
+        `Commitment amount of ${Money.toRupeesString(
+          commitmentAmountPaise
+        )} exceeds the RBI statutory single-borrower cap of ₹50,000 (Paragraph 28).`
+      );
+    }
+
+    const client = await PostgresConnectionManager.getClient();
+
+    // Check existing idempotency key outside transaction for fast duplicate return
+    if (idempotencyKey) {
+      const existingRes = await client.query(
+        `SELECT id FROM lender_commitments WHERE idempotency_key = $1;`,
+        [idempotencyKey]
+      );
+      if (existingRes.rows.length > 0) {
+        return (await this.getLenderCommitmentDetails(BigInt(existingRes.rows[0].id), lenderId))
+          .commitment;
+      }
+    }
+
+    // Check if an active commitment already exists for this lender and listing
+    const existingActiveRes = await client.query(
+      `SELECT id, status FROM lender_commitments 
+       WHERE lender_id = $1 AND marketplace_listing_id = $2 
+         AND status IN ('PENDING_CONFIRMATION', 'COMMITTED');`,
+      [lenderId.toString(), marketplaceListingId.toString()]
+    );
+    if (existingActiveRes.rows.length > 0) {
+      throw new Error(
+        `An active investment commitment already exists for this opportunity (Status: ${existingActiveRes.rows[0].status}). Multiple active commitments to the same listing are not permitted.`
+      );
+    }
+
+    // Atomic transaction to validate caps and create draft
+    if (!client.withTransaction) {
+      throw new Error('Database client does not support transaction management.');
+    }
+
+    return await client.withTransaction(async (tx) => {
+      // 1. Acquire advisory locks
+      await LenderExposureService.acquireListingLock(marketplaceListingId, tx);
+      await LenderExposureService.acquireLenderLock(lenderId, tx);
+
+      // 2. Fetch and lock listing row
+      const listingRes = await tx.query(
+        `SELECT 
+           id, 
+           listing_uuid, 
+           loan_request_id, 
+           anonymized_borrower_code, 
+           target_principal_paise, 
+           funded_principal_paise, 
+           remaining_principal_paise, 
+           tenure_months, 
+           interest_rate_bps, 
+           apr_bps, 
+           risk_category, 
+           credit_score, 
+           min_investment_slice_paise, 
+           max_investment_slice_paise, 
+           status
+         FROM marketplace_listings
+         WHERE id = $1 FOR UPDATE;`,
+        [marketplaceListingId.toString()]
+      );
+
+      if (listingRes.rows.length === 0) {
+        throw new Error(`Marketplace listing ${marketplaceListingId} not found.`);
+      }
+
+      const listing = listingRes.rows[0];
+      if (listing.status !== 'ACTIVE') {
+        throw new Error(`Listing is not available for investment (Status: ${listing.status}).`);
+      }
+
+      const targetPrincipalPaise = BigInt(listing.target_principal_paise);
+      const fundedPrincipalPaise = BigInt(listing.funded_principal_paise || 0);
+      const remainingPrincipalPaise =
+        targetPrincipalPaise > fundedPrincipalPaise
+          ? targetPrincipalPaise - fundedPrincipalPaise
+          : 0n;
+
+      if (commitmentAmountPaise > remainingPrincipalPaise) {
+        throw new Error(
+          `Proposed commitment of ${Money.toRupeesString(
+            commitmentAmountPaise
+          )} exceeds remaining listing capacity of ${Money.toRupeesString(
+            remainingPrincipalPaise
+          )}.`
+        );
+      }
+
+      const minInvestmentSlicePaise = BigInt(listing.min_investment_slice_paise || 10000);
+      if (commitmentAmountPaise < minInvestmentSlicePaise) {
+        throw new Error(
+          `Proposed commitment is below the minimum investment slice of ${Money.toRupeesString(
+            minInvestmentSlicePaise
+          )}.`
+        );
+      }
+
+      // 3. Verify Single Borrower Limit
+      const borrowerExposure = await LenderExposureService.calculateSingleBorrowerExposure(
+        lenderId,
+        marketplaceListingId,
+        commitmentAmountPaise,
+        undefined,
+        tx
+      );
+      if (borrowerExposure.isSingleBorrowerCapExceeded) {
+        throw new Error(
+          `Statutory single-borrower cap breach: Proposed commitment would cause total exposure to this borrower across all P2P platforms (${Money.toRupeesString(
+            borrowerExposure.totalProjectedBorrowerExposurePaise
+          )}) to exceed the statutory cap of ₹50,000 (Paragraph 28).`
+        );
+      }
+
+      // 4. Verify Lender Aggregate Limit
+      const lenderExposure = await LenderExposureService.calculateLenderExposure(
+        lenderId,
+        authUserId,
+        commitmentAmountPaise,
+        undefined,
+        tx
+      );
+      if (lenderExposure.isStatutoryLimitExceeded) {
+        if (!lenderExposure.hasValidCaNetWorthCert) {
+          throw new Error(
+            `Statutory aggregate P2P exposure cap breach: Proposed commitment would cause total P2P exposure (${Money.toRupeesString(
+              lenderExposure.totalProjectedP2pExposurePaise
+            )}) to exceed ₹10,00,000 without a practicing CA net-worth certificate (Paragraph 26).`
+          );
+        } else {
+          throw new Error(
+            `Statutory aggregate P2P exposure cap breach: Proposed commitment would cause total P2P exposure (${Money.toRupeesString(
+              lenderExposure.totalProjectedP2pExposurePaise
+            )}) to exceed the absolute statutory ceiling of ₹50,00,000 (Paragraph 26).`
+          );
+        }
+      }
+
+      // 5. Prepare Snapshots
+      const termsSnapshot = {
+        listingUuid: listing.listing_uuid,
+        anonymizedBorrowerCode: listing.anonymized_borrower_code,
+        targetPrincipalPaise: listing.target_principal_paise,
+        tenureMonths: listing.tenure_months,
+        interestRateBps: listing.interest_rate_bps,
+        aprBps: listing.apr_bps,
+        riskCategory: listing.risk_category,
+        creditScore: listing.credit_score,
+        snapshotCreatedAt: new Date().toISOString(),
+      };
+
+      const exposureSnapshot = {
+        lenderAggregateProjectedPaise: lenderExposure.totalProjectedP2pExposurePaise.toString(),
+        singleBorrowerProjectedPaise:
+          borrowerExposure.totalProjectedBorrowerExposurePaise.toString(),
+        hasValidCaNetWorthCert: lenderExposure.hasValidCaNetWorthCert,
+        applicableCapPaise: lenderExposure.applicableCapPaise.toString(),
+        snapshotCreatedAt: new Date().toISOString(),
+      };
+
+      // 6. Insert into lender_commitments
+      const insertRes = await tx.query(
+        `INSERT INTO lender_commitments (
+           lender_id,
+           auth_user_id,
+           marketplace_listing_id,
+           borrower_loan_request_id,
+           commitment_amount_paise,
+           currency,
+           status,
+           idempotency_key,
+           terms_snapshot,
+           exposure_snapshot
+         ) VALUES ($1, $2, $3, $4, $5, 'INR', 'PENDING_CONFIRMATION', $6, $7, $8)
+         RETURNING *;`,
+        [
+          lenderId.toString(),
+          authUserId.toString(),
+          marketplaceListingId.toString(),
+          listing.loan_request_id || null,
+          commitmentAmountPaise.toString(),
+          idempotencyKey || null,
+          JSON.stringify(termsSnapshot),
+          JSON.stringify(exposureSnapshot),
+        ]
+      );
+
+      const row = insertRes.rows[0];
+
+      // 7. Insert lifecycle audit event
+      await tx.query(
+        `INSERT INTO lender_commitment_lifecycle_events (
+           commitment_id,
+           commitment_uuid,
+           from_status,
+           to_status,
+           actor_user_id,
+           actor_role,
+           event_reason,
+           metadata
+         ) VALUES ($1, $2, 'DRAFT', 'PENDING_CONFIRMATION', $3, 'LENDER', $4, $5);`,
+        [
+          row.id,
+          row.commitment_uuid,
+          authUserId.toString(),
+          'Lender initiated affirmative investment commitment draft',
+          JSON.stringify({
+            amountPaise: commitmentAmountPaise.toString(),
+            listingId: marketplaceListingId.toString(),
+          }),
+        ]
+      );
+
+      return this.mapCommitmentRow(row);
+    });
+  }
+
+  /**
+   * Confirm an investment commitment with affirmative Model A consent and statutory acknowledgments.
+   * Atomically verifies exposure limits under row locks and updates listing funded principal.
+   * Strictly maintains TOTAL FINANCIAL ISOLATION (0 loans, 0 escrow movements, 0 ledger entries).
+   */
+  public static async confirmLenderCommitmentWithConsent(
+    params: ConfirmCommitmentParams
+  ): Promise<LenderCommitmentRecord> {
+    const {
+      commitmentId,
+      lenderId,
+      authUserId,
+      affirmativeBorrowerSelectionConsent,
+      statutoryRiskDisclosureAcknowledged,
+      singleBorrowerCapAcknowledged,
+      aggregateExposureCapAcknowledged,
+      idempotencyKey,
+    } = params;
+
+    // Enforce Model A and Statutory Disclosures
+    if (!affirmativeBorrowerSelectionConsent) {
+      throw new Error(
+        'RBI Model A Mandate (Paragraph 34): Lenders must affirmatively select individual borrower opportunities. Automatic or non-affirmative allocation is strictly prohibited.'
+      );
+    }
+
+    if (!statutoryRiskDisclosureAcknowledged) {
+      throw new Error(
+        'RBI Mandatory Risk Disclosure (Paragraph 46): Affirmative acknowledgment of P2P investment risks and absence of platform return guarantee is required.'
+      );
+    }
+
+    if (!singleBorrowerCapAcknowledged) {
+      throw new Error(
+        'RBI Statutory Mandate (Paragraph 28): Acknowledgment of the ₹50,000 single borrower exposure limit across all P2P platforms is required.'
+      );
+    }
+
+    if (!aggregateExposureCapAcknowledged) {
+      throw new Error(
+        'RBI Statutory Mandate (Paragraph 26): Acknowledgment of the aggregate P2P exposure limit and CA net-worth certification requirement is required.'
+      );
+    }
+
+    const client = await PostgresConnectionManager.getClient();
+    if (!client.withTransaction) {
+      throw new Error('Database client does not support transaction management.');
+    }
+
+    return await client.withTransaction(async (tx) => {
+      // 1. Fetch commitment with row lock
+      const commitRes = await tx.query(
+        `SELECT * FROM lender_commitments WHERE id = $1 FOR UPDATE;`,
+        [commitmentId.toString()]
+      );
+
+      if (commitRes.rows.length === 0) {
+        throw new Error(`Commitment record ${commitmentId} not found.`);
+      }
+
+      const commitment = commitRes.rows[0];
+
+      // Verify ownership
+      if (BigInt(commitment.lender_id) !== lenderId && BigInt(commitment.auth_user_id) !== authUserId) {
+        throw new Error('Unauthorized: You are not authorized to confirm this commitment.');
+      }
+
+      // Check if already COMMITTED (Idempotent safe return)
+      if (commitment.status === 'COMMITTED') {
+        return this.mapCommitmentRow(commitment);
+      }
+
+      if (commitment.status !== 'PENDING_CONFIRMATION' && commitment.status !== 'DRAFT') {
+        throw new Error(
+          `Commitment cannot be confirmed in its current status (${commitment.status}).`
+        );
+      }
+
+      const listingId = BigInt(commitment.marketplace_listing_id);
+      const commitmentAmountPaise = BigInt(commitment.commitment_amount_paise);
+
+      // 2. Lock listing
+      await LenderExposureService.acquireListingLock(listingId, tx);
+      await LenderExposureService.acquireLenderLock(lenderId, tx);
+
+      const listingRes = await tx.query(
+        `SELECT 
+           id, 
+           target_principal_paise, 
+           funded_principal_paise, 
+           remaining_principal_paise, 
+           status 
+         FROM marketplace_listings 
+         WHERE id = $1 FOR UPDATE;`,
+        [listingId.toString()]
+      );
+
+      if (listingRes.rows.length === 0) {
+        throw new Error(`Marketplace listing ${listingId} not found.`);
+      }
+
+      const listing = listingRes.rows[0];
+      if (listing.status !== 'ACTIVE') {
+        throw new Error(
+          `Marketplace listing is no longer active (Status: ${listing.status}). Commitment cannot be confirmed.`
+        );
+      }
+
+      const targetPrincipalPaise = BigInt(listing.target_principal_paise);
+      const currentFundedPaise = BigInt(listing.funded_principal_paise || 0);
+      const remainingPrincipalPaise =
+        targetPrincipalPaise > currentFundedPaise ? targetPrincipalPaise - currentFundedPaise : 0n;
+
+      if (commitmentAmountPaise > remainingPrincipalPaise) {
+        throw new Error(
+          `Listing capacity exceeded: Remaining capacity is ${Money.toRupeesString(
+            remainingPrincipalPaise
+          )}, but commitment requires ${Money.toRupeesString(commitmentAmountPaise)}.`
+        );
+      }
+
+      // 3. Re-verify exposures under atomic lock (Prevents race conditions)
+      const borrowerExposure = await LenderExposureService.calculateSingleBorrowerExposure(
+        lenderId,
+        listingId,
+        commitmentAmountPaise,
+        commitmentId,
+        tx
+      );
+      if (borrowerExposure.isSingleBorrowerCapExceeded) {
+        throw new Error(
+          `Statutory single-borrower cap breach: Total exposure to this borrower across all P2P platforms (${Money.toRupeesString(
+            borrowerExposure.totalProjectedBorrowerExposurePaise
+          )}) exceeds ₹50,000 (Paragraph 28).`
+        );
+      }
+
+      const lenderExposure = await LenderExposureService.calculateLenderExposure(
+        lenderId,
+        authUserId,
+        commitmentAmountPaise,
+        commitmentId,
+        tx
+      );
+      if (lenderExposure.isStatutoryLimitExceeded) {
+        if (!lenderExposure.hasValidCaNetWorthCert) {
+          throw new Error(
+            `Statutory aggregate P2P exposure limit breach: Total exposure across all P2P platforms (${Money.toRupeesString(
+              lenderExposure.totalProjectedP2pExposurePaise
+            )}) exceeds ₹10,00,000 without a certified CA net-worth certificate (Paragraph 26).`
+          );
+        } else {
+          throw new Error(
+            `Statutory aggregate P2P exposure limit breach: Total exposure across all P2P platforms (${Money.toRupeesString(
+              lenderExposure.totalProjectedP2pExposurePaise
+            )}) exceeds ₹50,00,000 (Paragraph 26).`
+          );
+        }
+      }
+
+      // 4. Generate cryptographic consent hash
+      const consentTimestamp = new Date().toISOString();
+      const consentPayload = JSON.stringify({
+        lenderId: lenderId.toString(),
+        authUserId: authUserId.toString(),
+        listingId: listingId.toString(),
+        amountPaise: commitmentAmountPaise.toString(),
+        consentTimestamp,
+        affirmativeBorrowerSelectionConsent,
+        statutoryRiskDisclosureAcknowledged,
+        singleBorrowerCapAcknowledged,
+        aggregateExposureCapAcknowledged,
+      });
+      const consentHash = crypto.createHash('sha256').update(consentPayload).digest('hex');
+
+      // 5. Update commitment record to COMMITTED
+      const updateCommitRes = await tx.query(
+        `UPDATE lender_commitments
+         SET status = 'COMMITTED',
+             consent_timestamp = $1,
+             consent_hash = $2,
+             statutory_declarations_acknowledged = TRUE,
+             ca_certificate_verified = $3,
+             committed_at = CURRENT_TIMESTAMP,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $4
+         RETURNING *;`,
+        [
+          consentTimestamp,
+          consentHash,
+          lenderExposure.hasValidCaNetWorthCert,
+          commitmentId.toString(),
+        ]
+      );
+
+      // 6. Update marketplace listing funded principal
+      const newFundedPrincipalPaise = currentFundedPaise + commitmentAmountPaise;
+      const newRemainingPrincipalPaise =
+        targetPrincipalPaise > newFundedPrincipalPaise
+          ? targetPrincipalPaise - newFundedPrincipalPaise
+          : 0n;
+      const isFullyFunded = newRemainingPrincipalPaise === 0n;
+
+      await tx.query(
+        `UPDATE marketplace_listings
+         SET funded_principal_paise = $1,
+             remaining_principal_paise = $2,
+             status = CASE WHEN $3 = TRUE THEN 'FULLY_FUNDED' ELSE status END,
+             fully_funded_at = CASE WHEN $3 = TRUE THEN CURRENT_TIMESTAMP ELSE fully_funded_at END,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $4;`,
+        [
+          newFundedPrincipalPaise.toString(),
+          newRemainingPrincipalPaise.toString(),
+          isFullyFunded,
+          listingId.toString(),
+        ]
+      );
+
+      // 7. Write immutable audit lifecycle event
+      await tx.query(
+        `INSERT INTO lender_commitment_lifecycle_events (
+           commitment_id,
+           commitment_uuid,
+           from_status,
+           to_status,
+           actor_user_id,
+           actor_role,
+           event_reason,
+           metadata
+         ) VALUES ($1, $2, $3, 'COMMITTED', $4, 'LENDER', $5, $6);`,
+        [
+          commitment.id,
+          commitment.commitment_uuid,
+          commitment.status,
+          authUserId.toString(),
+          'Lender affirmatively confirmed investment commitment with statutory consent',
+          JSON.stringify({
+            consentHash,
+            consentTimestamp,
+            amountPaise: commitmentAmountPaise.toString(),
+            isListingFullyFunded: isFullyFunded,
+          }),
+        ]
+      );
+
+      return this.mapCommitmentRow(updateCommitRes.rows[0]);
+    });
+  }
+
+  /**
+   * Withdraw an investment commitment prior to loan generation and escrow settlement.
+   * Releases listing capacity and updates audit lineage.
+   */
+  public static async withdrawLenderCommitment(
+    params: WithdrawCommitmentParams
+  ): Promise<LenderCommitmentRecord> {
+    const { commitmentId, lenderId, authUserId, reason } = params;
+
+    if (!reason || reason.trim().length === 0) {
+      throw new Error('A valid reason for withdrawal must be provided.');
+    }
+
+    const client = await PostgresConnectionManager.getClient();
+    if (!client.withTransaction) {
+      throw new Error('Database client does not support transaction management.');
+    }
+
+    return await client.withTransaction(async (tx) => {
+      // 1. Fetch commitment with row lock
+      const commitRes = await tx.query(
+        `SELECT * FROM lender_commitments WHERE id = $1 FOR UPDATE;`,
+        [commitmentId.toString()]
+      );
+
+      if (commitRes.rows.length === 0) {
+        throw new Error(`Commitment ${commitmentId} not found.`);
+      }
+
+      const commitment = commitRes.rows[0];
+
+      if (BigInt(commitment.lender_id) !== lenderId && BigInt(commitment.auth_user_id) !== authUserId) {
+        throw new Error('Unauthorized: You are not authorized to withdraw this commitment.');
+      }
+
+      if (commitment.status === 'WITHDRAWN') {
+        return this.mapCommitmentRow(commitment);
+      }
+
+      if (commitment.status !== 'PENDING_CONFIRMATION' && commitment.status !== 'COMMITTED') {
+        throw new Error(
+          `Commitment cannot be withdrawn in its current status (${commitment.status}).`
+        );
+      }
+
+      const wasCommitted = commitment.status === 'COMMITTED';
+      const listingId = BigInt(commitment.marketplace_listing_id);
+      const commitmentAmountPaise = BigInt(commitment.commitment_amount_paise);
+
+      // 2. Lock listing
+      await LenderExposureService.acquireListingLock(listingId, tx);
+
+      // 3. If it was COMMITTED, release listing capacity
+      if (wasCommitted) {
+        await tx.query(
+          `UPDATE marketplace_listings
+           SET funded_principal_paise = GREATEST(0, funded_principal_paise - $1),
+               remaining_principal_paise = LEAST(target_principal_paise, remaining_principal_paise + $1),
+               status = CASE WHEN status = 'FULLY_FUNDED' THEN 'ACTIVE' ELSE status END,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $2;`,
+          [commitmentAmountPaise.toString(), listingId.toString()]
+        );
+      }
+
+      // 4. Update commitment record
+      const updateRes = await tx.query(
+        `UPDATE lender_commitments
+         SET status = 'WITHDRAWN',
+             withdrawn_reason = $1,
+             withdrawn_at = CURRENT_TIMESTAMP,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2
+         RETURNING *;`,
+        [reason.trim(), commitmentId.toString()]
+      );
+
+      // 5. Insert audit lifecycle event
+      await tx.query(
+        `INSERT INTO lender_commitment_lifecycle_events (
+           commitment_id,
+           commitment_uuid,
+           from_status,
+           to_status,
+           actor_user_id,
+           actor_role,
+           event_reason,
+           metadata
+         ) VALUES ($1, $2, $3, 'WITHDRAWN', $4, 'LENDER', $5, $6);`,
+        [
+          commitment.id,
+          commitment.commitment_uuid,
+          commitment.status,
+          authUserId.toString(),
+          reason.trim(),
+          JSON.stringify({
+            releasedAmountPaise: wasCommitted ? commitmentAmountPaise.toString() : '0',
+          }),
+        ]
+      );
+
+      return this.mapCommitmentRow(updateRes.rows[0]);
+    });
+  }
+
+  /**
+   * Fetch detailed commitment record along with its full audit event history.
+   */
+  public static async getLenderCommitmentDetails(
+    commitmentId: bigint,
+    lenderId?: bigint,
+    isOperations: boolean = false
+  ): Promise<{ commitment: LenderCommitmentRecord; events: CommitmentLifecycleEvent[] }> {
+    const db = await PostgresConnectionManager.getClient();
+
+    const commitRes = await db.query(
+      `SELECT 
+         c.*,
+         m.anonymized_borrower_code,
+         m.tenure_months,
+         m.interest_rate_bps,
+         m.status as listing_status
+       FROM lender_commitments c
+       JOIN marketplace_listings m ON c.marketplace_listing_id = m.id
+       WHERE c.id = $1;`,
+      [commitmentId.toString()]
+    );
+
+    if (commitRes.rows.length === 0) {
+      throw new Error(`Commitment record ${commitmentId} not found.`);
+    }
+
+    const commitment = this.mapCommitmentRow(commitRes.rows[0]);
+
+    // Tenant isolation
+    if (!isOperations && lenderId && commitment.lenderId !== lenderId) {
+      throw new Error('Unauthorized: You are not authorized to view this commitment.');
+    }
+
+    // Fetch lifecycle audit events
+    const eventsRes = await db.query(
+      `SELECT * FROM lender_commitment_lifecycle_events 
+       WHERE commitment_id = $1 
+       ORDER BY created_at ASC, id ASC;`,
+      [commitmentId.toString()]
+    );
+
+    const events: CommitmentLifecycleEvent[] = eventsRes.rows.map((r: any) => ({
+      id: BigInt(r.id),
+      commitmentId: BigInt(r.commitment_id),
+      commitmentUuid: r.commitment_uuid,
+      fromStatus: r.from_status || null,
+      toStatus: r.to_status,
+      actorUserId: r.actor_user_id ? BigInt(r.actor_user_id) : null,
+      actorRole: r.actor_role,
+      eventReason: r.event_reason,
+      metadata: typeof r.metadata === 'string' ? JSON.parse(r.metadata) : r.metadata || {},
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
+
+    return { commitment, events };
+  }
+
+  /**
+   * Fetch all commitments for a given lender with live portfolio and exposure summary.
+   */
+  public static async getLenderCommitmentPortfolio(
+    lenderId: bigint,
+    authUserId: bigint
+  ): Promise<{
+    commitments: LenderCommitmentRecord[];
+    exposure: any;
+    totalCommittedPaise: bigint;
+    activeCommitmentsCount: number;
+  }> {
+    const db = await PostgresConnectionManager.getClient();
+
+    const commitRes = await db.query(
+      `SELECT 
+         c.*,
+         m.anonymized_borrower_code,
+         m.tenure_months,
+         m.interest_rate_bps,
+         m.status as listing_status
+       FROM lender_commitments c
+       JOIN marketplace_listings m ON c.marketplace_listing_id = m.id
+       WHERE c.lender_id = $1
+       ORDER BY c.created_at DESC;`,
+      [lenderId.toString()]
+    );
+
+    const commitments = commitRes.rows.map((r: any) => this.mapCommitmentRow(r));
+    const exposure = await LenderExposureService.calculateLenderExposure(
+      lenderId,
+      authUserId,
+      0n,
+      undefined,
+      db
+    );
+
+    let totalCommittedPaise = 0n;
+    let activeCommitmentsCount = 0;
+    for (const c of commitments) {
+      if (c.status === 'COMMITTED') {
+        totalCommittedPaise += c.commitmentAmountPaise;
+        activeCommitmentsCount++;
+      }
+    }
+
+    return {
+      commitments,
+      exposure,
+      totalCommittedPaise,
+      activeCommitmentsCount,
+    };
+  }
+
+  private static mapCommitmentRow(row: any): LenderCommitmentRecord {
+    const tenureMonths = row.tenure_months ? Number(row.tenure_months) : undefined;
+    const interestRateBps = row.interest_rate_bps ? Number(row.interest_rate_bps) : undefined;
+    const commitmentAmountPaise = BigInt(row.commitment_amount_paise);
+
+    let indicativeMonthlyEmiPaise: bigint | undefined;
+    let indicativeTotalReceivablePaise: bigint | undefined;
+
+    if (tenureMonths && interestRateBps) {
+      const tenureBigInt = BigInt(tenureMonths);
+      const rateBpsBigInt = BigInt(interestRateBps);
+      const interestPaise = (commitmentAmountPaise * rateBpsBigInt * tenureBigInt) / (10000n * 12n);
+      indicativeTotalReceivablePaise = commitmentAmountPaise + interestPaise;
+      indicativeMonthlyEmiPaise =
+        tenureBigInt > 0n ? indicativeTotalReceivablePaise / tenureBigInt : commitmentAmountPaise;
+    }
+
+    return {
+      id: BigInt(row.id),
+      commitmentUuid: row.commitment_uuid,
+      lenderId: BigInt(row.lender_id),
+      authUserId: BigInt(row.auth_user_id),
+      marketplaceListingId: BigInt(row.marketplace_listing_id),
+      borrowerLoanRequestId: row.borrower_loan_request_id || null,
+      commitmentAmountPaise,
+      currency: row.currency || 'INR',
+      status: row.status as CommitmentStatus,
+      idempotencyKey: row.idempotency_key || null,
+      termsSnapshot:
+        typeof row.terms_snapshot === 'string'
+          ? JSON.parse(row.terms_snapshot)
+          : row.terms_snapshot || {},
+      exposureSnapshot:
+        typeof row.exposure_snapshot === 'string'
+          ? JSON.parse(row.exposure_snapshot)
+          : row.exposure_snapshot || {},
+      consentTimestamp: row.consent_timestamp
+        ? new Date(row.consent_timestamp).toISOString()
+        : null,
+      consentHash: row.consent_hash || null,
+      statutoryDeclarationsAcknowledged: Boolean(row.statutory_declarations_acknowledged),
+      caCertificateVerified: Boolean(row.ca_certificate_verified),
+      cancellationReason: row.cancellation_reason || null,
+      withdrawnReason: row.withdrawn_reason || null,
+      withdrawnAt: row.withdrawn_at ? new Date(row.withdrawn_at).toISOString() : null,
+      committedAt: row.committed_at ? new Date(row.committed_at).toISOString() : null,
+      createdAt: new Date(row.created_at).toISOString(),
+      updatedAt: new Date(row.updated_at).toISOString(),
+      anonymizedBorrowerCode: row.anonymized_borrower_code,
+      tenureMonths,
+      interestRateBps,
+      indicativeMonthlyEmiPaise,
+      indicativeTotalReceivablePaise,
+      listingStatus: row.listing_status,
+    };
+  }
+}

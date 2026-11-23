@@ -74,6 +74,7 @@ import { runPhase201LoanRequestIntegrityAuditTests } from './phase-20.1/loan-req
 import { runPhase2011AggregateExposureFinalVerificationTests } from './phase-20.1.1/aggregate-exposure-final-verification.test';
 import { runPhase21MarketplaceOpportunityDiscoveryTests } from './phase-21/marketplace-listing-opportunity-discovery.test';
 import { runPhase211MarketplaceIntegrityTests } from './phase-21.1/marketplace-integrity-final-verification.test';
+import { runPhase22LenderCommitmentWorkflowTests } from './phase-22/lender-commitment-workflow.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -158,6 +159,7 @@ async function main() {
     { name: 'Phase 20.1.1 Final Aggregate Exposure Concurrency & Double-Counting Verification', fn: runPhase2011AggregateExposureFinalVerificationTests },
     { name: 'Phase 21 Marketplace Listing & Opportunity Discovery Foundation', fn: runPhase21MarketplaceOpportunityDiscoveryTests },
     { name: 'Phase 21.1 Independent Marketplace Integrity & Scope Audit', fn: runPhase211MarketplaceIntegrityTests },
+    { name: 'Phase 22 Lender Commitment & Individual Investment Workflow Foundation', fn: runPhase22LenderCommitmentWorkflowTests },
   ];
 
   for (const suite of suites) {

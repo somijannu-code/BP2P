@@ -33,11 +33,11 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 25, `MigrationRunner applied exactly 25 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 26, `MigrationRunner applied exactly 26 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 25, 'schema_migrations contains 25 rows');
+    assert(migRecords.rows.length === 26, 'schema_migrations contains 26 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
@@ -63,6 +63,7 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(migRecords.rows[22].version === '023', 'Twenty-third migration is version 023');
     assert(migRecords.rows[23].version === '024', 'Twenty-fourth migration is version 024');
     assert(migRecords.rows[24].version === '025', 'Twenty-fifth migration is version 025');
+    assert(migRecords.rows[25].version === '026', 'Twenty-sixth migration is version 026');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);
@@ -131,6 +132,8 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(tableNames.has('borrower_identity_access_logs'), "Table 'borrower_identity_access_logs' exists (Migration 013)");
     assert(tableNames.has('selective_erasure_audit_log'), "Table 'selective_erasure_audit_log' exists (Migration 011)");
     assert(tableNames.has('consent_purpose_legal_basis_history'), "Table 'consent_purpose_legal_basis_history' exists (Migration 012)");
+    assert(tableNames.has('lender_commitments'), "Table 'lender_commitments' exists (Migration 026)");
+    assert(tableNames.has('lender_commitment_lifecycle_events'), "Table 'lender_commitment_lifecycle_events' exists (Migration 026)");
 
     // Verify Sec_6_4_6 exists in dpdp_commencement_register
     const regRes = await db.query<any>(
