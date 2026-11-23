@@ -1,0 +1,140 @@
+// =============================================================================
+// Operations Loan Formation Readiness Checker Decision API Route
+// POST /api/v1/operations/loan-formation/evaluations/[id]/checker-decision
+// Phase 23: Commitment Aggregation, Loan Formation Readiness & Dual Control
+// =============================================================================
+
+import { NextRequest, NextResponse } from 'next/server';
+import { RBACGuard } from '@/lib/auth/rbac';
+import { LoanFormationReadinessService } from '@/lib/loan-formation/readiness-service';
+import { PostgresConnectionManager } from '@/db/client';
+
+export const dynamic = 'force-dynamic';
+
+function serializeWithBigInt(data: any): any {
+  return JSON.parse(
+    JSON.stringify(data, (_, value) =>
+      typeof value === 'bigint' ? value.toString() : value
+    )
+  );
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const auth = RBACGuard.extractAuth(req);
+    const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);
+
+    if (!auth.isAuthenticated || !authUserId || isNaN(authUserId)) {
+      return NextResponse.json(
+        { success: false, code: 'AUTH_REQUIRED', error: 'Authentication required.' },
+        { status: 401 }
+      );
+    }
+
+    if (!auth.isOperations && auth.role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, code: 'FORBIDDEN', error: 'Operations role required.' },
+        { status: 403 }
+      );
+    }
+
+    try {
+      RBACGuard.requireCsrfForCookieMutation(req, auth);
+    } catch (csrfErr: any) {
+      return RBACGuard.handleAuthError(csrfErr);
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const { decision, notes, expectedSnapshotHash } = body;
+
+    if (!decision || (decision !== 'APPROVED' && decision !== 'REJECTED')) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'INVALID_INPUT',
+          error: "Invalid decision. Must be 'APPROVED' or 'REJECTED'.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!notes || typeof notes !== 'string' || notes.trim().length === 0) {
+      return NextResponse.json(
+        { success: false, code: 'INVALID_INPUT', error: 'Decision notes are required.' },
+        { status: 400 }
+      );
+    }
+
+    if (!expectedSnapshotHash || typeof expectedSnapshotHash !== 'string') {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'INVALID_INPUT',
+          error: 'Cryptographic expectedSnapshotHash is required to ensure terms-drift integrity.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const db = await PostgresConnectionManager.getClient();
+    const evaluation = await LoanFormationReadinessService.submitCheckerDecision(
+      {
+        evaluationId: params.id,
+        checkerUserId: BigInt(authUserId),
+        checkerRole: auth.role || 'OPERATIONS',
+        decision,
+        notes: notes.trim(),
+        expectedSnapshotHash,
+      },
+      db
+    );
+
+    return NextResponse.json({
+      success: true,
+      message: `Checker decision recorded: ${decision}. Formation readiness is ${
+        evaluation.isFormationReady ? 'AUTHORIZED' : 'BLOCKED'
+      }.`,
+      evaluation: serializeWithBigInt(evaluation),
+    });
+  } catch (err: any) {
+    const msg = err.message || 'Checker decision failed.';
+    const isMakerCheckerCollision = msg.includes('MAKER_CHECKER_COLLISION');
+    const isConflict = msg.includes('CONFLICT');
+    const isHashMismatch = msg.includes('SNAPSHOT_HASH_MISMATCH');
+    const isNotFound = msg.includes('not found');
+    const isValidationError =
+      msg.includes('Cannot approve') || msg.includes('active blockers');
+
+    return NextResponse.json(
+      {
+        success: false,
+        code: isMakerCheckerCollision
+          ? 'MAKER_CHECKER_COLLISION'
+          : isHashMismatch
+          ? 'SNAPSHOT_HASH_MISMATCH'
+          : isConflict
+          ? 'CONFLICT_ERROR'
+          : isNotFound
+          ? 'NOT_FOUND'
+          : isValidationError
+          ? 'VALIDATION_ERROR'
+          : 'INTERNAL_ERROR',
+        error: msg,
+      },
+      {
+        status: isMakerCheckerCollision || isConflict
+          ? 403
+          : isHashMismatch
+          ? 409
+          : isNotFound
+          ? 404
+          : isValidationError
+          ? 400
+          : 500,
+      }
+    );
+  }
+}

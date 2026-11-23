@@ -20,7 +20,8 @@ import {
   Search,
   Scale,
   Calendar,
-  Lock
+  Lock,
+  ShieldCheck
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
@@ -101,6 +102,7 @@ export function RoleSidebar({
         section: 'Core Operations',
         items: [
           { id: 'operations', label: 'Operations Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+          { id: 'loan_formation_queue', label: 'Formation Readiness Desk', icon: <ShieldCheck className="w-4 h-4" />, badge: 'Phase 23' },
           { id: 'underwriting_review', label: 'Underwriting Review Desk', icon: <CheckSquare className="w-4 h-4" />, badge: 'Maker-Checker' },
           { id: 'loan_requests_queue', label: 'Loan Requests Queue', icon: <FileText className="w-4 h-4" />, badge: 'Phase 20' },
           { id: 'analytics', label: 'Platform Analytics', icon: <TrendingUp className="w-4 h-4" /> },

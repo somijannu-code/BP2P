@@ -26,8 +26,10 @@ import IntegrationAdminConsole from '@/components/admin/IntegrationAdminConsole'
 import { BusinessAnalyticsView } from '@/components/admin/BusinessAnalyticsView';
 import { UnderwriterReviewDashboard } from '@/components/admin/UnderwriterReviewDashboard';
 import BorrowerLoanRequestFlow from '@/components/borrower/BorrowerLoanRequestFlow';
+import BorrowerReadinessProgress from '@/components/borrower/BorrowerReadinessProgress';
 import LoanRequestOperationsQueue from '@/components/admin/LoanRequestOperationsQueue';
 import MarketplaceOperationsQueue from '@/components/admin/MarketplaceOperationsQueue';
+import LoanFormationReadinessQueue from '@/components/admin/LoanFormationReadinessQueue';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
@@ -45,7 +47,13 @@ export default function Home() {
   const [showKyc, setShowKyc] = useState(false);
   const [showStatement, setShowStatement] = useState(false);
   const [showGrievance, setShowGrievance] = useState(false);
-  const [resumeAppId, setResumeAppId] = useState<string | null>(null);
+  const [resumeAppId, setResumeAppId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      return p.get('appId') || p.get('loanRequestId') || null;
+    }
+    return null;
+  });
 
   const [overrideRole, setOverrideRole] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
@@ -60,6 +68,8 @@ export default function Home() {
       const params = new URLSearchParams(window.location.search);
       const urlTab = params.get('tab');
       if (urlTab) setActiveTab(urlTab);
+      const urlAppId = params.get('appId') || params.get('loanRequestId');
+      if (urlAppId) setResumeAppId(urlAppId);
       const urlKyc = params.get('kyc');
       if (urlKyc === 'open' || urlKyc === 'true') setShowKyc(true);
       const urlSupport = params.get('support') || params.get('grievance');
@@ -205,6 +215,13 @@ export default function Home() {
               </div>
             ) : activeTab === 'repayments' ? (
               <BorrowerRepaymentPortal />
+            ) : activeTab === 'loan_readiness' ? (
+              <div className="py-6 px-4">
+                <BorrowerReadinessProgress
+                  loanRequestId={resumeAppId || ''}
+                  onBack={() => setActiveTab('borrower_overview')}
+                />
+              </div>
             ) : activeTab === 'apply_loan' || activeTab === 'loan_request_flow' ? (
               <div className="py-6 px-4">
                 <BorrowerLoanRequestFlow
@@ -230,7 +247,13 @@ export default function Home() {
         ) : (
           /* Operations & Compliance (ADMIN) */
           <>
-            {activeTab === 'marketplace_ops' || activeTab === 'marketplace_queue' ? (
+            {activeTab === 'formation_readiness' ||
+            activeTab === 'loan_formation_queue' ||
+            activeTab === 'formation_ops' ? (
+              <div className="py-6 px-4">
+                <LoanFormationReadinessQueue />
+              </div>
+            ) : activeTab === 'marketplace_ops' || activeTab === 'marketplace_queue' ? (
               <div className="py-6 px-4">
                 <MarketplaceOperationsQueue />
               </div>
