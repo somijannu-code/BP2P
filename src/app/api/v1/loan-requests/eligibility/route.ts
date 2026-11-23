@@ -32,13 +32,18 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const queryUserId = searchParams.get('userId');
+    const queryRequestId = searchParams.get('requestId') || undefined;
 
     let targetUserId = authUserId;
     if ((auth.isOperations || auth.role === 'ADMIN') && queryUserId) {
       targetUserId = parseInt(queryUserId, 10);
     }
 
-    const eligibility = await BorrowerLoanRequestService.evaluateBorrowerEligibility(targetUserId);
+    const eligibility = await BorrowerLoanRequestService.evaluateBorrowerEligibility(
+      targetUserId,
+      undefined,
+      queryRequestId
+    );
 
     return NextResponse.json({
       success: true,

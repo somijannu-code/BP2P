@@ -58,6 +58,47 @@ export class BorrowerLoanRequestService {
   // ---------------------------------------------------------------------------
 
   /**
+   * Concurrency & Mutual Exclusion Safeguard:
+   * Serializes concurrent exposure-affecting operations for a given borrower using
+   * transactional row-level locking on auth_users and transactional advisory locks.
+   */
+  public static async withBorrowerLock<T>(
+    authUserId: number,
+    dbClient: DatabaseClient | undefined,
+    action: (tx: DatabaseClient) => Promise<T>
+  ): Promise<T> {
+    const db = dbClient || (await getDb());
+
+    const executeWithLock = async (tx: DatabaseClient) => {
+      // 1. Acquire transaction row-level lock on auth_users
+      const lockRes = await tx.query(
+        `SELECT id FROM auth_users WHERE id = $1 FOR UPDATE;`,
+        [authUserId]
+      );
+      if (lockRes.rows.length === 0) {
+        throw new Error(`User with ID ${authUserId} not found in auth_users.`);
+      }
+
+      // 2. Also acquire transactional advisory lock keyed to borrower id for defense-in-depth
+      try {
+        await tx.query(
+          `SELECT pg_advisory_xact_lock(hashtext('borrower_exposure_' || $1::text));`,
+          [authUserId]
+        );
+      } catch {
+        // Advisory locks fallback gracefully if unsupported
+      }
+
+      return await action(tx);
+    };
+
+    if (db.withTransaction) {
+      return await db.withTransaction(executeWithLock);
+    }
+    return await executeWithLock(db);
+  }
+
+  /**
    * Authoritative calculation and verification of Borrower Aggregate P2P Exposure
    * across all external P2P platforms and active Bankscart facilities.
    * Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27 & 30
@@ -106,10 +147,18 @@ export class BorrowerLoanRequestService {
     }
 
     // 3. Fetch active non-terminal borrower_loan_requests on Bankscart
+    // Status Aggregation Policy:
+    // Counts all non-terminal statuses holding potential or committed borrowing exposure:
+    // DRAFT, READY_FOR_SUBMISSION, SUBMITTED, UNDER_OPERATIONS_REVIEW,
+    // ADDITIONAL_INFORMATION_REQUIRED, RETURNED_TO_BORROWER, RESUBMITTED, APPROVED_FOR_NEXT_STAGE.
+    // Excludes terminal states: REJECTED (adverse termination) and WITHDRAWN (borrower cancellation).
     const activeStatuses: LoanRequestStatus[] = [
+      'DRAFT',
+      'READY_FOR_SUBMISSION',
       'SUBMITTED',
       'UNDER_OPERATIONS_REVIEW',
       'ADDITIONAL_INFORMATION_REQUIRED',
+      'RETURNED_TO_BORROWER',
       'RESUBMITTED',
       'APPROVED_FOR_NEXT_STAGE',
     ];
@@ -235,7 +284,8 @@ export class BorrowerLoanRequestService {
   // ---------------------------------------------------------------------------
   public static async evaluateBorrowerEligibility(
     authUserId: number,
-    dbClient?: DatabaseClient
+    dbClient?: DatabaseClient,
+    currentRequestId?: string
   ): Promise<EligibilityGateResult> {
     const db = dbClient || (await getDb());
     const gates: EligibilityGateResult['gates'] = [];
@@ -334,7 +384,8 @@ export class BorrowerLoanRequestService {
     if (!(profileExists && incomePositive)) blockingReasons.push('Financial profile incomplete or net income zero.');
 
     // 4. Statutory Aggregate P2P Exposure Declaration & Available Headroom (RBI Paragraph 27 & 30)
-    const exposureSummary = await this.getBorrowerAggregateP2pExposure(authUserId, undefined, 0n, db);
+    // Pass currentRequestId to prevent the application from counting against its own eligibility evaluation
+    const exposureSummary = await this.getBorrowerAggregateP2pExposure(authUserId, currentRequestId, 0n, db);
     const hasHeadroom = exposureSummary.remainingExposureHeadroomPaise > 0n;
     const regGatePassed = exposureSummary.isDeclarationCertified && hasHeadroom;
     let regGateMessage = '';
@@ -459,130 +510,130 @@ export class BorrowerLoanRequestService {
     params: CreateLoanRequestParams,
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
-    const db = dbClient || (await getDb());
+    return await this.withBorrowerLock(params.authUserId, dbClient, async (tx) => {
+      // 1. Statutory Bounds Validation
+      if (params.requestedAmountPaise <= 0n) {
+        throw new Error('Requested loan amount must be greater than zero.');
+      }
+      if (params.requestedAmountPaise > this.STATUTORY_MAX_BORROWER_CAP_PAISE) {
+        throw new Error(
+          `Statutory Limit Breach: Requested loan amount of ${Money.toRupeesString(params.requestedAmountPaise)} exceeds statutory aggregate borrower cap of ₹10,00,000 under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
+        );
+      }
+      if (params.requestedTenureMonths < 1 || params.requestedTenureMonths > this.MAX_PERMISSIBLE_TENURE_MONTHS) {
+        throw new Error(
+          `Statutory Limit Breach: Requested loan tenure of ${params.requestedTenureMonths} months must be between 1 and 36 months under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 29.`
+        );
+      }
+      if (!params.loanPurpose || params.loanPurpose.trim().length === 0) {
+        throw new Error('Loan purpose is required.');
+      }
 
-    // 1. Statutory Bounds Validation
-    if (params.requestedAmountPaise <= 0n) {
-      throw new Error('Requested loan amount must be greater than zero.');
-    }
-    if (params.requestedAmountPaise > this.STATUTORY_MAX_BORROWER_CAP_PAISE) {
-      throw new Error(
-        `Statutory Limit Breach: Requested loan amount of ${Money.toRupeesString(params.requestedAmountPaise)} exceeds statutory aggregate borrower cap of ₹10,00,000 under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
-      );
-    }
-    if (params.requestedTenureMonths < 1 || params.requestedTenureMonths > this.MAX_PERMISSIBLE_TENURE_MONTHS) {
-      throw new Error(
-        `Statutory Limit Breach: Requested loan tenure of ${params.requestedTenureMonths} months must be between 1 and 36 months under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 29.`
-      );
-    }
-    if (!params.loanPurpose || params.loanPurpose.trim().length === 0) {
-      throw new Error('Loan purpose is required.');
-    }
-
-    // 2. Cross-Platform Aggregate Exposure & Statutory Cap Verification (RBI Paragraph 27 & 30)
-    const exposure = await this.getBorrowerAggregateP2pExposure(
-      params.authUserId,
-      undefined,
-      params.requestedAmountPaise,
-      db
-    );
-    if (exposure.isStatutoryLimitExceeded) {
-      throw new Error(
-        `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
-          exposure.totalProjectedP2pExposurePaise
-        )} (including declared external borrowings of ${Money.toRupeesString(
-          exposure.declaredOtherP2pExposurePaise
-        )} and existing platform exposure) exceeds the statutory aggregate borrower cap of ₹10,00,000 under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
-      );
-    }
-
-    // 3. Fetch Latest Lineage Links
-    const profRes = await db.query(
-      `SELECT id FROM borrower_financial_profiles WHERE auth_user_id = $1;`,
-      [params.authUserId]
-    );
-    const financialProfileId = profRes.rows[0]?.id || null;
-
-    const uwRes = await db.query(
-      `SELECT a.id as assessment_id, a.application_id
-       FROM underwriting_assessments a
-       WHERE a.auth_user_id = $1 AND a.is_latest = true
-       ORDER BY a.created_at DESC LIMIT 1;`,
-      [params.authUserId]
-    );
-    const underwritingAssessmentId = uwRes.rows[0]?.assessment_id || null;
-    const underwritingApplicationId = uwRes.rows[0]?.application_id || null;
-
-    const verRes = await db.query(
-      `SELECT id FROM verification_cases WHERE auth_user_id = $1 ORDER BY updated_at DESC LIMIT 1;`,
-      [params.authUserId]
-    );
-    const verificationCaseId = verRes.rows[0]?.id || null;
-
-    const borrowerProfRes = await db.query(
-      `SELECT participant_id FROM borrower_profiles WHERE participant_id = $1;`,
-      [params.authUserId]
-    );
-    const borrowerId = borrowerProfRes.rows[0]?.participant_id || null;
-
-    const referenceNumber = this.generateReferenceNumber();
-
-    const insertRes = await db.query(
-      `INSERT INTO borrower_loan_requests (
-        reference_number,
-        auth_user_id,
-        borrower_id,
-        requested_amount_paise,
-        requested_tenure_months,
-        loan_purpose,
-        loan_description,
-        supporting_documents,
-        financial_profile_id,
-        underwriting_application_id,
-        underwriting_assessment_id,
-        verification_case_id,
-        declared_other_p2p_exposure_paise,
-        total_projected_p2p_exposure_paise,
-        status,
-        version
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'DRAFT', 1)
-      RETURNING *;`,
-      [
-        referenceNumber,
+      // 2. Cross-Platform Aggregate Exposure & Statutory Cap Verification (RBI Paragraph 27 & 30)
+      const exposure = await this.getBorrowerAggregateP2pExposure(
         params.authUserId,
-        borrowerId,
-        params.requestedAmountPaise.toString(),
-        params.requestedTenureMonths,
-        params.loanPurpose.trim(),
-        params.loanDescription?.trim() || null,
-        JSON.stringify(params.supportingDocuments || []),
-        financialProfileId,
-        underwritingApplicationId,
-        underwritingAssessmentId,
-        verificationCaseId,
-        exposure.declaredOtherP2pExposurePaise.toString(),
-        exposure.totalProjectedP2pExposurePaise.toString(),
-      ]
-    );
+        undefined,
+        params.requestedAmountPaise,
+        tx
+      );
+      if (exposure.isStatutoryLimitExceeded) {
+        throw new Error(
+          `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
+            exposure.totalProjectedP2pExposurePaise
+          )} (including declared external borrowings of ${Money.toRupeesString(
+            exposure.declaredOtherP2pExposurePaise
+          )} and existing platform exposure) exceeds the statutory aggregate borrower cap of ₹10,00,000 under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
+        );
+      }
 
-    const record = this.mapRow(insertRes.rows[0]);
+      // 3. Fetch Latest Lineage Links
+      const profRes = await tx.query(
+        `SELECT id FROM borrower_financial_profiles WHERE auth_user_id = $1;`,
+        [params.authUserId]
+      );
+      const financialProfileId = profRes.rows[0]?.id || null;
 
-    // Record lifecycle event
-    await this.recordLifecycleEvent(
-      {
-        loanRequestId: record.id,
-        eventType: 'CREATED',
-        actorUserId: params.authUserId,
-        actorRole: 'BORROWER',
-        fromStatus: null,
-        toStatus: 'DRAFT',
-        notes: 'Borrower initialized draft loan request.',
-        isInternalNotes: false,
-      },
-      db
-    );
+      const uwRes = await tx.query(
+        `SELECT a.id as assessment_id, a.application_id
+         FROM underwriting_assessments a
+         WHERE a.auth_user_id = $1 AND a.is_latest = true
+         ORDER BY a.created_at DESC LIMIT 1;`,
+        [params.authUserId]
+      );
+      const underwritingAssessmentId = uwRes.rows[0]?.assessment_id || null;
+      const underwritingApplicationId = uwRes.rows[0]?.application_id || null;
 
-    return record;
+      const verRes = await tx.query(
+        `SELECT id FROM verification_cases WHERE auth_user_id = $1 ORDER BY updated_at DESC LIMIT 1;`,
+        [params.authUserId]
+      );
+      const verificationCaseId = verRes.rows[0]?.id || null;
+
+      const borrowerProfRes = await tx.query(
+        `SELECT participant_id FROM borrower_profiles WHERE participant_id = $1;`,
+        [params.authUserId]
+      );
+      const borrowerId = borrowerProfRes.rows[0]?.participant_id || null;
+
+      const referenceNumber = this.generateReferenceNumber();
+
+      const insertRes = await tx.query(
+        `INSERT INTO borrower_loan_requests (
+          reference_number,
+          auth_user_id,
+          borrower_id,
+          requested_amount_paise,
+          requested_tenure_months,
+          loan_purpose,
+          loan_description,
+          supporting_documents,
+          financial_profile_id,
+          underwriting_application_id,
+          underwriting_assessment_id,
+          verification_case_id,
+          declared_other_p2p_exposure_paise,
+          total_projected_p2p_exposure_paise,
+          status,
+          version
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'DRAFT', 1)
+        RETURNING *;`,
+        [
+          referenceNumber,
+          params.authUserId,
+          borrowerId,
+          params.requestedAmountPaise.toString(),
+          params.requestedTenureMonths,
+          params.loanPurpose.trim(),
+          params.loanDescription?.trim() || null,
+          JSON.stringify(params.supportingDocuments || []),
+          financialProfileId,
+          underwritingApplicationId,
+          underwritingAssessmentId,
+          verificationCaseId,
+          exposure.declaredOtherP2pExposurePaise.toString(),
+          exposure.totalProjectedP2pExposurePaise.toString(),
+        ]
+      );
+
+      const record = this.mapRow(insertRes.rows[0]);
+
+      // Record lifecycle event
+      await this.recordLifecycleEvent(
+        {
+          loanRequestId: record.id,
+          eventType: 'CREATED',
+          actorUserId: params.authUserId,
+          actorRole: 'BORROWER',
+          fromStatus: null,
+          toStatus: 'DRAFT',
+          notes: 'Borrower initialized draft loan request.',
+          isInternalNotes: false,
+        },
+        tx
+      );
+
+      return record;
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -677,94 +728,95 @@ export class BorrowerLoanRequestService {
     params: UpdateLoanRequestParams,
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
-    const db = dbClient || (await getDb());
-    const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, db);
-    if (!existing) {
-      throw new Error('Loan request not found.');
-    }
+    return await this.withBorrowerLock(params.authUserId, dbClient, async (tx) => {
+      const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, tx);
+      if (!existing) {
+        throw new Error('Loan request not found.');
+      }
 
-    if (existing.status !== 'DRAFT' && existing.status !== 'RETURNED_TO_BORROWER') {
-      throw new Error(`Cannot modify loan request in '${existing.status}' status. Only DRAFT or RETURNED requests can be edited.`);
-    }
+      if (existing.status !== 'DRAFT' && existing.status !== 'RETURNED_TO_BORROWER') {
+        throw new Error(`Cannot modify loan request in '${existing.status}' status. Only DRAFT or RETURNED requests can be edited.`);
+      }
 
-    const newAmount = params.requestedAmountPaise ?? existing.requestedAmountPaise;
-    const newTenure = params.requestedTenureMonths ?? existing.requestedTenureMonths;
-    const newPurpose = params.loanPurpose ?? existing.loanPurpose;
-    const newDesc = params.loanDescription !== undefined ? params.loanDescription : existing.loanDescription;
-    const newDocs = params.supportingDocuments ?? existing.supportingDocuments;
+      const newAmount = params.requestedAmountPaise ?? existing.requestedAmountPaise;
+      const newTenure = params.requestedTenureMonths ?? existing.requestedTenureMonths;
+      const newPurpose = params.loanPurpose ?? existing.loanPurpose;
+      const newDesc = params.loanDescription !== undefined ? params.loanDescription : existing.loanDescription;
+      const newDocs = params.supportingDocuments ?? existing.supportingDocuments;
 
-    if (newAmount <= 0n || newAmount > this.STATUTORY_MAX_BORROWER_CAP_PAISE) {
-      throw new Error(
-        `Requested amount of ${Money.toRupeesString(newAmount)} violates statutory cap of ₹10,00,000 under Paragraph 27.`
-      );
-    }
-    if (newTenure < 1 || newTenure > this.MAX_PERMISSIBLE_TENURE_MONTHS) {
-      throw new Error(`Requested tenure of ${newTenure} months violates statutory cap of 36 months under Paragraph 29.`);
-    }
+      if (newAmount <= 0n || newAmount > this.STATUTORY_MAX_BORROWER_CAP_PAISE) {
+        throw new Error(
+          `Requested amount of ${Money.toRupeesString(newAmount)} violates statutory cap of ₹10,00,000 under Paragraph 27.`
+        );
+      }
+      if (newTenure < 1 || newTenure > this.MAX_PERMISSIBLE_TENURE_MONTHS) {
+        throw new Error(`Requested tenure of ${newTenure} months violates statutory cap of 36 months under Paragraph 29.`);
+      }
 
-    // Cross-Platform Aggregate Exposure & Statutory Cap Verification (RBI Paragraph 27 & 30)
-    const exposure = await this.getBorrowerAggregateP2pExposure(
-      params.authUserId,
-      params.loanRequestId,
-      newAmount,
-      db
-    );
-    if (exposure.isStatutoryLimitExceeded) {
-      throw new Error(
-        `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
-          exposure.totalProjectedP2pExposurePaise
-        )} (including declared external borrowings of ${Money.toRupeesString(
-          exposure.declaredOtherP2pExposurePaise
-        )} and existing platform exposure) exceeds the statutory aggregate borrower cap of ₹10,00,000 under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
-      );
-    }
-
-    const updateRes = await db.query(
-      `UPDATE borrower_loan_requests
-       SET requested_amount_paise = $1,
-           requested_tenure_months = $2,
-           loan_purpose = $3,
-           loan_description = $4,
-           supporting_documents = $5,
-           declared_other_p2p_exposure_paise = $6,
-           total_projected_p2p_exposure_paise = $7,
-           version = version + 1,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $8 AND (status = 'DRAFT' OR status = 'RETURNED_TO_BORROWER')
-       RETURNING *;`,
-      [
-        newAmount.toString(),
-        newTenure,
-        newPurpose.trim(),
-        newDesc?.trim() || null,
-        JSON.stringify(newDocs),
-        exposure.declaredOtherP2pExposurePaise.toString(),
-        exposure.totalProjectedP2pExposurePaise.toString(),
+      // Cross-Platform Aggregate Exposure & Statutory Cap Verification (RBI Paragraph 27 & 30)
+      const exposure = await this.getBorrowerAggregateP2pExposure(
+        params.authUserId,
         params.loanRequestId,
-      ]
-    );
+        newAmount,
+        tx
+      );
+      if (exposure.isStatutoryLimitExceeded) {
+        throw new Error(
+          `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
+            exposure.totalProjectedP2pExposurePaise
+          )} (including declared external borrowings of ${Money.toRupeesString(
+            exposure.declaredOtherP2pExposurePaise
+          )} and existing platform exposure) exceeds the statutory aggregate borrower cap of ₹10,00,000 under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
+        );
+      }
 
-    if (updateRes.rows.length === 0) {
-      throw new Error('CONCURRENCY_CONFLICT: Loan request was concurrently modified.');
-    }
+      const updateRes = await tx.query(
+        `UPDATE borrower_loan_requests
+         SET requested_amount_paise = $1,
+             requested_tenure_months = $2,
+             loan_purpose = $3,
+             loan_description = $4,
+             supporting_documents = $5,
+             declared_other_p2p_exposure_paise = $6,
+             total_projected_p2p_exposure_paise = $7,
+             version = version + 1,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $8 AND (status = 'DRAFT' OR status = 'RETURNED_TO_BORROWER')
+         RETURNING *;`,
+        [
+          newAmount.toString(),
+          newTenure,
+          newPurpose.trim(),
+          newDesc?.trim() || null,
+          JSON.stringify(newDocs),
+          exposure.declaredOtherP2pExposurePaise.toString(),
+          exposure.totalProjectedP2pExposurePaise.toString(),
+          params.loanRequestId,
+        ]
+      );
 
-    const record = this.mapRow(updateRes.rows[0]);
+      if (updateRes.rows.length === 0) {
+        throw new Error('CONCURRENCY_CONFLICT: Loan request was concurrently modified.');
+      }
 
-    await this.recordLifecycleEvent(
-      {
-        loanRequestId: record.id,
-        eventType: 'UPDATED',
-        actorUserId: params.authUserId,
-        actorRole: 'BORROWER',
-        fromStatus: existing.status,
-        toStatus: record.status,
-        notes: 'Borrower updated loan request terms.',
-        isInternalNotes: false,
-      },
-      db
-    );
+      const record = this.mapRow(updateRes.rows[0]);
 
-    return record;
+      await this.recordLifecycleEvent(
+        {
+          loanRequestId: record.id,
+          eventType: 'UPDATED',
+          actorUserId: params.authUserId,
+          actorRole: 'BORROWER',
+          fromStatus: existing.status,
+          toStatus: record.status,
+          notes: 'Borrower updated loan request terms.',
+          isInternalNotes: false,
+        },
+        tx
+      );
+
+      return record;
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -774,98 +826,99 @@ export class BorrowerLoanRequestService {
     params: SubmitLoanRequestParams,
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
-    const db = dbClient || (await getDb());
-    const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, db);
-    if (!existing) {
-      throw new Error('Loan request not found.');
-    }
+    return await this.withBorrowerLock(params.authUserId, dbClient, async (tx) => {
+      const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, tx);
+      if (!existing) {
+        throw new Error('Loan request not found.');
+      }
 
-    if (existing.status !== 'DRAFT' && existing.status !== 'READY_FOR_SUBMISSION') {
-      throw new Error(`Application already in '${existing.status}' status. Cannot re-submit.`);
-    }
+      if (existing.status !== 'DRAFT' && existing.status !== 'READY_FOR_SUBMISSION') {
+        throw new Error(`Application already in '${existing.status}' status. Cannot re-submit.`);
+      }
 
-    if (!params.consentAccepted) {
-      throw new Error('Mandatory applicant statutory consent declaration must be affirmatively accepted.');
-    }
+      if (!params.consentAccepted) {
+        throw new Error('Mandatory applicant statutory consent declaration must be affirmatively accepted.');
+      }
 
-    // Server-Side Eligibility Gate Re-Evaluation
-    const eligibility = await this.evaluateBorrowerEligibility(params.authUserId, db);
-    if (!eligibility.canSubmit) {
-      throw new Error(
-        `Eligibility Gate Failure: Application cannot be submitted. Reasons: ${eligibility.blockingReasons.join('; ')}`
-      );
-    }
+      // Server-Side Eligibility Gate Re-Evaluation (pass loanRequestId to exclude current application from self-counting)
+      const eligibility = await this.evaluateBorrowerEligibility(params.authUserId, tx, params.loanRequestId);
+      if (!eligibility.canSubmit) {
+        throw new Error(
+          `Eligibility Gate Failure: Application cannot be submitted. Reasons: ${eligibility.blockingReasons.join('; ')}`
+        );
+      }
 
-    // Authoritative Aggregate Exposure Verification at Submission (RBI Paragraph 27)
-    const exposure = await this.getBorrowerAggregateP2pExposure(
-      params.authUserId,
-      params.loanRequestId,
-      existing.requestedAmountPaise,
-      db
-    );
-    if (exposure.isStatutoryLimitExceeded) {
-      throw new Error(
-        `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
-          exposure.totalProjectedP2pExposurePaise
-        )} exceeds the statutory limit of ₹10,00,000 across all NBFC-P2P platforms under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
-      );
-    }
-
-    const consentVersion = params.consentVersion || 'BANKSCART-LOAN-DISCLOSURE-V1';
-    const consentText =
-      params.consentText ||
-      `I solemnly certify that all details submitted are accurate and that my total borrowings across all P2P platforms do not exceed ₹10,00,000 as prescribed under RBI NBFC-P2P Directions, 2025 Paragraph 27 & 30.`;
-
-    const updateRes = await db.query(
-      `UPDATE borrower_loan_requests
-       SET status = 'SUBMITTED',
-           submitted_at = CURRENT_TIMESTAMP,
-           borrower_consent_accepted = true,
-           borrower_consent_timestamp = CURRENT_TIMESTAMP,
-           borrower_consent_version = $1,
-           borrower_consent_text = $2,
-           declared_other_p2p_exposure_paise = $3,
-           total_projected_p2p_exposure_paise = $4,
-           version = version + 1,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $5 AND (status = 'DRAFT' OR status = 'READY_FOR_SUBMISSION') AND version = $6
-       RETURNING *;`,
-      [
-        consentVersion,
-        consentText,
-        exposure.declaredOtherP2pExposurePaise.toString(),
-        exposure.totalProjectedP2pExposurePaise.toString(),
+      // Authoritative Aggregate Exposure Verification at Submission (RBI Paragraph 27)
+      const exposure = await this.getBorrowerAggregateP2pExposure(
+        params.authUserId,
         params.loanRequestId,
-        existing.version,
-      ]
-    );
+        existing.requestedAmountPaise,
+        tx
+      );
+      if (exposure.isStatutoryLimitExceeded) {
+        throw new Error(
+          `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
+            exposure.totalProjectedP2pExposurePaise
+          )} exceeds the statutory limit of ₹10,00,000 across all NBFC-P2P platforms under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
+        );
+      }
 
-    if (updateRes.rows.length === 0) {
-      throw new Error('CONCURRENCY_CONFLICT: Loan request was concurrently modified or already submitted.');
-    }
+      const consentVersion = params.consentVersion || 'BANKSCART-LOAN-DISCLOSURE-V1';
+      const consentText =
+        params.consentText ||
+        `I solemnly certify that all details submitted are accurate and that my total borrowings across all P2P platforms do not exceed ₹10,00,000 as prescribed under RBI NBFC-P2P Directions, 2025 Paragraph 27 & 30.`;
 
-    const record = this.mapRow(updateRes.rows[0]);
-
-    await this.recordLifecycleEvent(
-      {
-        loanRequestId: record.id,
-        eventType: 'SUBMITTED',
-        actorUserId: params.authUserId,
-        actorRole: 'BORROWER',
-        fromStatus: existing.status,
-        toStatus: 'SUBMITTED',
-        notes: 'Borrower affirmatively accepted statutory terms and submitted loan request.',
-        isInternalNotes: false,
-        metadata: {
+      const updateRes = await tx.query(
+        `UPDATE borrower_loan_requests
+         SET status = 'SUBMITTED',
+             submitted_at = CURRENT_TIMESTAMP,
+             borrower_consent_accepted = true,
+             borrower_consent_timestamp = CURRENT_TIMESTAMP,
+             borrower_consent_version = $1,
+             borrower_consent_text = $2,
+             declared_other_p2p_exposure_paise = $3,
+             total_projected_p2p_exposure_paise = $4,
+             version = version + 1,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $5 AND (status = 'DRAFT' OR status = 'READY_FOR_SUBMISSION') AND version = $6
+         RETURNING *;`,
+        [
           consentVersion,
-          submittedAmountPaise: record.requestedAmountPaise.toString(),
-          submittedTenureMonths: record.requestedTenureMonths,
-        },
-      },
-      db
-    );
+          consentText,
+          exposure.declaredOtherP2pExposurePaise.toString(),
+          exposure.totalProjectedP2pExposurePaise.toString(),
+          params.loanRequestId,
+          existing.version,
+        ]
+      );
 
-    return record;
+      if (updateRes.rows.length === 0) {
+        throw new Error('CONCURRENCY_CONFLICT: Loan request was concurrently modified or already submitted.');
+      }
+
+      const record = this.mapRow(updateRes.rows[0]);
+
+      await this.recordLifecycleEvent(
+        {
+          loanRequestId: record.id,
+          eventType: 'SUBMITTED',
+          actorUserId: params.authUserId,
+          actorRole: 'BORROWER',
+          fromStatus: existing.status,
+          toStatus: 'SUBMITTED',
+          notes: 'Borrower affirmatively accepted statutory terms and submitted loan request.',
+          isInternalNotes: false,
+          metadata: {
+            consentVersion,
+            submittedAmountPaise: record.requestedAmountPaise.toString(),
+            submittedTenureMonths: record.requestedTenureMonths,
+          },
+        },
+        tx
+      );
+
+      return record;
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -877,48 +930,49 @@ export class BorrowerLoanRequestService {
     reason?: string,
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
-    const db = dbClient || (await getDb());
-    const existing = await this.getLoanRequestById(loanRequestId, authUserId, false, db);
-    if (!existing) {
-      throw new Error('Loan request not found.');
-    }
+    return await this.withBorrowerLock(authUserId, dbClient, async (tx) => {
+      const existing = await this.getLoanRequestById(loanRequestId, authUserId, false, tx);
+      if (!existing) {
+        throw new Error('Loan request not found.');
+      }
 
-    const nonWithdrawable: LoanRequestStatus[] = [
-      'APPROVED_FOR_NEXT_STAGE',
-      'REJECTED',
-      'WITHDRAWN',
-    ];
-    if (nonWithdrawable.includes(existing.status)) {
-      throw new Error(`Cannot withdraw loan request in '${existing.status}' terminal state.`);
-    }
+      const nonWithdrawable: LoanRequestStatus[] = [
+        'APPROVED_FOR_NEXT_STAGE',
+        'REJECTED',
+        'WITHDRAWN',
+      ];
+      if (nonWithdrawable.includes(existing.status)) {
+        throw new Error(`Cannot withdraw loan request in '${existing.status}' terminal state.`);
+      }
 
-    const updateRes = await db.query(
-      `UPDATE borrower_loan_requests
-       SET status = 'WITHDRAWN',
-           version = version + 1,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1
-       RETURNING *;`,
-      [loanRequestId]
-    );
+      const updateRes = await tx.query(
+        `UPDATE borrower_loan_requests
+         SET status = 'WITHDRAWN',
+             version = version + 1,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1
+         RETURNING *;`,
+        [loanRequestId]
+      );
 
-    const record = this.mapRow(updateRes.rows[0]);
+      const record = this.mapRow(updateRes.rows[0]);
 
-    await this.recordLifecycleEvent(
-      {
-        loanRequestId: record.id,
-        eventType: 'WITHDRAWN',
-        actorUserId: authUserId,
-        actorRole: 'BORROWER',
-        fromStatus: existing.status,
-        toStatus: 'WITHDRAWN',
-        notes: reason || 'Borrower voluntarily withdrew loan request.',
-        isInternalNotes: false,
-      },
-      db
-    );
+      await this.recordLifecycleEvent(
+        {
+          loanRequestId: record.id,
+          eventType: 'WITHDRAWN',
+          actorUserId: authUserId,
+          actorRole: 'BORROWER',
+          fromStatus: existing.status,
+          toStatus: 'WITHDRAWN',
+          notes: reason || 'Borrower voluntarily withdrew loan request.',
+          isInternalNotes: false,
+        },
+        tx
+      );
 
-    return record;
+      return record;
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -928,56 +982,57 @@ export class BorrowerLoanRequestService {
     params: RespondInformationParams,
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
-    const db = dbClient || (await getDb());
-    const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, db);
-    if (!existing) {
-      throw new Error('Loan request not found.');
-    }
+    return await this.withBorrowerLock(params.authUserId, dbClient, async (tx) => {
+      const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, tx);
+      if (!existing) {
+        throw new Error('Loan request not found.');
+      }
 
-    if (existing.status !== 'ADDITIONAL_INFORMATION_REQUIRED') {
-      throw new Error(
-        `Cannot respond: application is in '${existing.status}' status (must be ADDITIONAL_INFORMATION_REQUIRED).`
+      if (existing.status !== 'ADDITIONAL_INFORMATION_REQUIRED') {
+        throw new Error(
+          `Cannot respond: application is in '${existing.status}' status (must be ADDITIONAL_INFORMATION_REQUIRED).`
+        );
+      }
+
+      if (!params.responseNotes || params.responseNotes.trim().length < 5) {
+        throw new Error('A comprehensive response note (minimum 5 characters) is required.');
+      }
+
+      const mergedDocs = [
+        ...existing.supportingDocuments,
+        ...(params.supplementaryDocuments || []),
+      ];
+
+      const updateRes = await tx.query(
+        `UPDATE borrower_loan_requests
+         SET status = 'RESUBMITTED',
+             information_provided_response = $1,
+             supporting_documents = $2,
+             version = version + 1,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3
+         RETURNING *;`,
+        [params.responseNotes.trim(), JSON.stringify(mergedDocs), params.loanRequestId]
       );
-    }
 
-    if (!params.responseNotes || params.responseNotes.trim().length < 5) {
-      throw new Error('A comprehensive response note (minimum 5 characters) is required.');
-    }
+      const record = this.mapRow(updateRes.rows[0]);
 
-    const mergedDocs = [
-      ...existing.supportingDocuments,
-      ...(params.supplementaryDocuments || []),
-    ];
+      await this.recordLifecycleEvent(
+        {
+          loanRequestId: record.id,
+          eventType: 'INFORMATION_SUBMITTED',
+          actorUserId: params.authUserId,
+          actorRole: 'BORROWER',
+          fromStatus: 'ADDITIONAL_INFORMATION_REQUIRED',
+          toStatus: 'RESUBMITTED',
+          notes: params.responseNotes.trim(),
+          isInternalNotes: false,
+        },
+        tx
+      );
 
-    const updateRes = await db.query(
-      `UPDATE borrower_loan_requests
-       SET status = 'RESUBMITTED',
-           information_provided_response = $1,
-           supporting_documents = $2,
-           version = version + 1,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $3
-       RETURNING *;`,
-      [params.responseNotes.trim(), JSON.stringify(mergedDocs), params.loanRequestId]
-    );
-
-    const record = this.mapRow(updateRes.rows[0]);
-
-    await this.recordLifecycleEvent(
-      {
-        loanRequestId: record.id,
-        eventType: 'INFORMATION_SUBMITTED',
-        actorUserId: params.authUserId,
-        actorRole: 'BORROWER',
-        fromStatus: 'ADDITIONAL_INFORMATION_REQUIRED',
-        toStatus: 'RESUBMITTED',
-        notes: params.responseNotes.trim(),
-        isInternalNotes: false,
-      },
-      db
-    );
-
-    return record;
+      return record;
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -987,92 +1042,93 @@ export class BorrowerLoanRequestService {
     params: ResubmitLoanRequestParams,
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
-    const db = dbClient || (await getDb());
-    const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, db);
-    if (!existing) {
-      throw new Error('Loan request not found.');
-    }
+    return await this.withBorrowerLock(params.authUserId, dbClient, async (tx) => {
+      const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, tx);
+      if (!existing) {
+        throw new Error('Loan request not found.');
+      }
 
-    if (existing.status !== 'RETURNED_TO_BORROWER') {
-      throw new Error(
-        `Cannot resubmit: application is in '${existing.status}' status (must be RETURNED_TO_BORROWER).`
-      );
-    }
+      if (existing.status !== 'RETURNED_TO_BORROWER') {
+        throw new Error(
+          `Cannot resubmit: application is in '${existing.status}' status (must be RETURNED_TO_BORROWER).`
+        );
+      }
 
-    const newAmount = params.requestedAmountPaise ?? existing.requestedAmountPaise;
-    const newTenure = params.requestedTenureMonths ?? existing.requestedTenureMonths;
-    const newPurpose = params.loanPurpose ?? existing.loanPurpose;
+      const newAmount = params.requestedAmountPaise ?? existing.requestedAmountPaise;
+      const newTenure = params.requestedTenureMonths ?? existing.requestedTenureMonths;
+      const newPurpose = params.loanPurpose ?? existing.loanPurpose;
 
-    if (newAmount <= 0n || newAmount > this.STATUTORY_MAX_BORROWER_CAP_PAISE) {
-      throw new Error(`Requested amount of ${Money.toRupeesString(newAmount)} violates statutory cap of ₹10,00,000 under Paragraph 27.`);
-    }
-    if (newTenure < 1 || newTenure > this.MAX_PERMISSIBLE_TENURE_MONTHS) {
-      throw new Error(`Requested tenure of ${newTenure} months violates statutory cap of 36 months under Paragraph 29.`);
-    }
+      if (newAmount <= 0n || newAmount > this.STATUTORY_MAX_BORROWER_CAP_PAISE) {
+        throw new Error(`Requested amount of ${Money.toRupeesString(newAmount)} violates statutory cap of ₹10,00,000 under Paragraph 27.`);
+      }
+      if (newTenure < 1 || newTenure > this.MAX_PERMISSIBLE_TENURE_MONTHS) {
+        throw new Error(`Requested tenure of ${newTenure} months violates statutory cap of 36 months under Paragraph 29.`);
+      }
 
-    // Cross-Platform Aggregate Exposure & Statutory Cap Verification (RBI Paragraph 27 & 30)
-    const exposure = await this.getBorrowerAggregateP2pExposure(
-      params.authUserId,
-      params.loanRequestId,
-      newAmount,
-      db
-    );
-    if (exposure.isStatutoryLimitExceeded) {
-      throw new Error(
-        `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
-          exposure.totalProjectedP2pExposurePaise
-        )} (including declared external borrowings of ${Money.toRupeesString(
-          exposure.declaredOtherP2pExposurePaise
-        )} and existing platform exposure) exceeds the statutory aggregate borrower cap of ₹10,00,000 under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
-      );
-    }
-
-    const updateRes = await db.query(
-      `UPDATE borrower_loan_requests
-       SET status = 'RESUBMITTED',
-           requested_amount_paise = $1,
-           requested_tenure_months = $2,
-           loan_purpose = $3,
-           information_provided_response = $4,
-           declared_other_p2p_exposure_paise = $5,
-           total_projected_p2p_exposure_paise = $6,
-           version = version + 1,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $7 AND status = 'RETURNED_TO_BORROWER' AND version = $8
-       RETURNING *;`,
-      [
-        newAmount.toString(),
-        newTenure,
-        newPurpose.trim(),
-        params.correctionExplanation.trim(),
-        exposure.declaredOtherP2pExposurePaise.toString(),
-        exposure.totalProjectedP2pExposurePaise.toString(),
+      // Cross-Platform Aggregate Exposure & Statutory Cap Verification (RBI Paragraph 27 & 30)
+      const exposure = await this.getBorrowerAggregateP2pExposure(
+        params.authUserId,
         params.loanRequestId,
-        existing.version,
-      ]
-    );
+        newAmount,
+        tx
+      );
+      if (exposure.isStatutoryLimitExceeded) {
+        throw new Error(
+          `Statutory Limit Breach: Total projected aggregate P2P exposure of ${Money.toRupeesString(
+            exposure.totalProjectedP2pExposurePaise
+          )} (including declared external borrowings of ${Money.toRupeesString(
+            exposure.declaredOtherP2pExposurePaise
+          )} and existing platform exposure) exceeds the statutory aggregate borrower cap of ₹10,00,000 under RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 27.`
+        );
+      }
 
-    if (updateRes.rows.length === 0) {
-      throw new Error('CONCURRENCY_CONFLICT: Loan request was concurrently modified or already resubmitted.');
-    }
+      const updateRes = await tx.query(
+        `UPDATE borrower_loan_requests
+         SET status = 'RESUBMITTED',
+             requested_amount_paise = $1,
+             requested_tenure_months = $2,
+             loan_purpose = $3,
+             information_provided_response = $4,
+             declared_other_p2p_exposure_paise = $5,
+             total_projected_p2p_exposure_paise = $6,
+             version = version + 1,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $7 AND status = 'RETURNED_TO_BORROWER' AND version = $8
+         RETURNING *;`,
+        [
+          newAmount.toString(),
+          newTenure,
+          newPurpose.trim(),
+          params.correctionExplanation.trim(),
+          exposure.declaredOtherP2pExposurePaise.toString(),
+          exposure.totalProjectedP2pExposurePaise.toString(),
+          params.loanRequestId,
+          existing.version,
+        ]
+      );
 
-    const record = this.mapRow(updateRes.rows[0]);
+      if (updateRes.rows.length === 0) {
+        throw new Error('CONCURRENCY_CONFLICT: Loan request was concurrently modified or already resubmitted.');
+      }
 
-    await this.recordLifecycleEvent(
-      {
-        loanRequestId: record.id,
-        eventType: 'RESUBMITTED',
-        actorUserId: params.authUserId,
-        actorRole: 'BORROWER',
-        fromStatus: 'RETURNED_TO_BORROWER',
-        toStatus: 'RESUBMITTED',
-        notes: params.correctionExplanation.trim(),
-        isInternalNotes: false,
-      },
-      db
-    );
+      const record = this.mapRow(updateRes.rows[0]);
 
-    return record;
+      await this.recordLifecycleEvent(
+        {
+          loanRequestId: record.id,
+          eventType: 'RESUBMITTED',
+          actorUserId: params.authUserId,
+          actorRole: 'BORROWER',
+          fromStatus: 'RETURNED_TO_BORROWER',
+          toStatus: 'RESUBMITTED',
+          notes: params.correctionExplanation.trim(),
+          isInternalNotes: false,
+        },
+        tx
+      );
+
+      return record;
+    });
   }
 
   // ---------------------------------------------------------------------------

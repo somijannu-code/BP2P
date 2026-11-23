@@ -37,12 +37,18 @@ export class SecurityCrypto {
     if (data === null || data === undefined) return;
 
     if (typeof data === 'string') {
-      // Do not treat legitimate bank account numbers as Aadhaar
-      if (fieldPath.toLowerCase().includes('accountnumber')) {
+      const trimmed = data.trim();
+
+      // Do not treat legitimate bank account numbers or phone numbers as Aadhaar
+      if (
+        fieldPath.toLowerCase().includes('accountnumber') ||
+        fieldPath.toLowerCase().includes('phone') ||
+        fieldPath.toLowerCase().includes('mobile') ||
+        trimmed.startsWith('+')
+      ) {
         return;
       }
 
-      const trimmed = data.trim();
       const cleaned = trimmed.replace(/[\s-]/g, '');
       // Aadhaar 12-digit pattern: UIDAI specification strictly starts with 2-9 and has 12 numeric digits
       if (/^[2-9]\d{11}$/.test(cleaned)) {

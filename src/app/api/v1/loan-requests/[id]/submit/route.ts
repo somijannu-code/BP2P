@@ -69,11 +69,12 @@ export async function POST(
   } catch (err: any) {
     const msg = err.message || 'Submission failed';
     const isIdor = msg.includes('FORBIDDEN_IDOR');
-    const isGate = msg.includes('Eligibility Gate Failure') || msg.includes('Cannot re-submit');
+    const isCap = msg.includes('Statutory Limit Breach');
+    const isGate = msg.includes('Eligibility Gate Failure') || msg.includes('Cannot re-submit') || isCap;
     return NextResponse.json(
       {
         success: false,
-        code: isIdor ? 'FORBIDDEN_IDOR' : isGate ? 'ELIGIBILITY_GATE_FAILED' : 'INTERNAL_ERROR',
+        code: isIdor ? 'FORBIDDEN_IDOR' : isCap ? 'STATUTORY_CAP_EXCEEDED' : isGate ? 'ELIGIBILITY_GATE_FAILED' : 'INTERNAL_ERROR',
         error: msg,
       },
       { status: isIdor ? 403 : isGate ? 400 : 500 }

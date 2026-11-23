@@ -282,8 +282,8 @@ export async function runPhase18_1IndependentSecurityAuditTests(): Promise<{ pas
         },
       })
     );
-    assert.strictEqual(res.status, 403);
     const body = await res.json();
+    assert.strictEqual(res.status, 403, `Expected 403 but got ${res.status}: ${JSON.stringify(body)}`);
     assert.strictEqual(body.code, 'SEGREGATION_OF_DUTIES_VIOLATION');
   });
 
@@ -342,7 +342,7 @@ export async function runPhase18_1IndependentSecurityAuditTests(): Promise<{ pas
 
     // Confirm immutable audit log entry
     const auditRes = await db.query<any>(
-      `SELECT * FROM verification_review_events WHERE case_id = $1 ORDER BY created_at DESC LIMIT 1;`,
+      `SELECT * FROM verification_review_events WHERE case_id = $1 ORDER BY id DESC LIMIT 1;`,
       [reviewCaseId]
     );
     assert.strictEqual(auditRes.rows[0].action_type, 'CHECKER_APPROVED');

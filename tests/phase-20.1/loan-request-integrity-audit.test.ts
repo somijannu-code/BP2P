@@ -178,6 +178,9 @@ export async function runPhase201LoanRequestIntegrityAuditTests(): Promise<{
     assert.strictEqual(draft.requestedAmountPaise, 40000000n, 'Requested amount must match ₹4L');
     assert.strictEqual(draft.declaredOtherP2pExposurePaise, 50000000n, 'Persisted declared other P2P must match ₹5L');
     assert.strictEqual(draft.totalProjectedP2pExposurePaise, 90000000n, 'Total projected aggregate exposure must equal ₹9L');
+
+    // Clean up draft after Scenario B so user 9502 headroom is freed for subsequent tests
+    await BorrowerLoanRequestService.withdrawRequest(draft.id, 9502, 'Scenario B completed', db);
   });
 
   // Scenario C: Existing aggregate borrowing ₹10L + New request ₹1 -> REJECTED

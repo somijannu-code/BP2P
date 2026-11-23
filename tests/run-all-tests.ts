@@ -71,6 +71,7 @@ import { runPhase1921StatutoryCapClosureTests } from './phase-19.2.1/statutory-c
 import { runPhase1922RegulatoryCitationTests } from './phase-19.2.2/regulatory-citation-correction.test';
 import { runPhase20BorrowerLoanRequestTests } from './phase-20/borrower-loan-request-lifecycle.test';
 import { runPhase201LoanRequestIntegrityAuditTests } from './phase-20.1/loan-request-integrity-audit.test';
+import { runPhase2011AggregateExposureFinalVerificationTests } from './phase-20.1.1/aggregate-exposure-final-verification.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -152,6 +153,7 @@ async function main() {
     { name: 'Phase 19.2.2 Regulatory Citation Correction & Official RBI Mapping Gate', fn: runPhase1922RegulatoryCitationTests },
     { name: 'Phase 20 Borrower Loan Request & Application Lifecycle Foundation', fn: runPhase20BorrowerLoanRequestTests },
     { name: 'Phase 20.1 Loan Request Integrity, Regulatory Boundary & Closure Audit', fn: runPhase201LoanRequestIntegrityAuditTests },
+    { name: 'Phase 20.1.1 Final Aggregate Exposure Concurrency & Double-Counting Verification', fn: runPhase2011AggregateExposureFinalVerificationTests },
   ];
 
   for (const suite of suites) {
