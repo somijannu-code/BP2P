@@ -1,0 +1,83 @@
+// =============================================================================
+// Operations CA Net-Worth Certification Revocation API Route
+// POST /api/v1/operations/ca-certifications/[id]/revoke
+// Phase 22.1: Independent Commitment Integrity & CA Certification Audit
+// =============================================================================
+
+import { NextRequest, NextResponse } from 'next/server';
+import { RBACGuard } from '@/lib/auth/rbac';
+import { CaCertificationService } from '@/lib/compliance/ca-certification-service';
+
+export const dynamic = 'force-dynamic';
+
+function serializeWithBigInt(data: any): any {
+  return JSON.parse(
+    JSON.stringify(data, (_, value) =>
+      typeof value === 'bigint' ? value.toString() : value
+    )
+  );
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const auth = RBACGuard.extractAuth(req);
+    const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);
+
+    if (!auth.isAuthenticated || !authUserId || isNaN(authUserId)) {
+      return NextResponse.json(
+        { success: false, code: 'AUTH_REQUIRED', error: 'Authentication required.' },
+        { status: 401 }
+      );
+    }
+
+    if (!auth.isOperations && auth.role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, code: 'FORBIDDEN', error: 'Operations or Admin role required to revoke CA certificate.' },
+        { status: 403 }
+      );
+    }
+
+    try {
+      RBACGuard.requireCsrfForCookieMutation(req, auth);
+    } catch (csrfErr: any) {
+      return RBACGuard.handleAuthError(csrfErr);
+    }
+
+    const caseId = BigInt(params.id);
+    const body = await req.json().catch(() => ({}));
+    const reason = body.reason;
+
+    if (!reason || reason.trim().length === 0) {
+      return NextResponse.json(
+        { success: false, code: 'INVALID_INPUT', error: 'reason is required for revocation.' },
+        { status: 400 }
+      );
+    }
+
+    const revokedCase = await CaCertificationService.revokeCertificate({
+      caseId,
+      actorUserId: BigInt(authUserId),
+      reason,
+      ipAddress: req.headers.get('x-forwarded-for') || '127.0.0.1',
+      userAgent: req.headers.get('user-agent') || 'Bankscart-Ops',
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: 'CA Certificate revoked successfully. Lender exposure cap immediately reverted to ₹10 Lakh uncertified limit.',
+      case: serializeWithBigInt(revokedCase),
+    });
+  } catch (err: any) {
+    return NextResponse.json(
+      {
+        success: false,
+        code: 'REVOCATION_FAILED',
+        error: err.message || 'Failed to revoke CA certificate.',
+      },
+      { status: 500 }
+    );
+  }
+}

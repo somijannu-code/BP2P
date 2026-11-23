@@ -66,7 +66,10 @@ export class LenderExposureService {
          active_platform_investments_paise, 
          has_valid_ca_net_worth_cert, 
          ca_udin, 
-         ca_certified_net_worth_paise
+         ca_certified_net_worth_paise,
+         ca_cert_verified_at,
+         ca_cert_expiry_date,
+         ca_cert_verification_status
        FROM lender_profiles 
        WHERE participant_id = $1;`,
       [lenderId.toString()]
@@ -76,11 +79,43 @@ export class LenderExposureService {
     const declaredOutsideP2pExposurePaise = profile
       ? BigInt(profile.declared_outside_p2p_exposure_paise || 0)
       : 0n;
-    const hasValidCaNetWorthCert = Boolean(profile?.has_valid_ca_net_worth_cert);
-    const caUdin = profile?.ca_udin || null;
+
+    // Fail-Safe Rule (RBI NBFC-P2P Directions 2025 Paragraph 26 & Phase 22.1 Audit):
+    // A database boolean alone must NOT be considered proof of certification.
+    // The higher cap (₹50,00,000) is strictly unavailable unless:
+    // 1. has_valid_ca_net_worth_cert is explicitly TRUE
+    // 2. ca_cert_verified_at IS NOT NULL (verified via Maker-Checker audit)
+    // 3. ca_cert_expiry_date IS NOT NULL AND ca_cert_expiry_date >= CURRENT_DATE
+    // 4. ca_certified_net_worth_paise >= ₹50,00,000 (500000000 paise per Paragraph 26)
+    // 5. ca_cert_verification_status is not 'REJECTED' or 'REVOKED'
+    const isCertFlagTrue = Boolean(profile?.has_valid_ca_net_worth_cert);
+    const isVerifiedTimestampPresent = Boolean(profile?.ca_cert_verified_at);
+    const isStatusValid =
+      !profile?.ca_cert_verification_status ||
+      profile.ca_cert_verification_status === 'VERIFIED';
+
+    let isExpiryValid = false;
+    if (profile?.ca_cert_expiry_date) {
+      const expDate = new Date(profile.ca_cert_expiry_date);
+      isExpiryValid =
+        !isNaN(expDate.getTime()) && expDate >= new Date(new Date().setHours(0, 0, 0, 0));
+    }
+
     const caCertifiedNetWorthPaise = profile?.ca_certified_net_worth_paise
       ? BigInt(profile.ca_certified_net_worth_paise)
       : null;
+    const isNetWorthSufficient =
+      caCertifiedNetWorthPaise !== null &&
+      caCertifiedNetWorthPaise >= STATUTORY_LIMITS.MIN_CA_CERTIFIED_NET_WORTH_PAISE;
+
+    const hasValidCaNetWorthCert =
+      isCertFlagTrue &&
+      isVerifiedTimestampPresent &&
+      isStatusValid &&
+      isExpiryValid &&
+      isNetWorthSufficient;
+
+    const caUdin = hasValidCaNetWorthCert ? profile?.ca_udin || null : null;
 
     // 2. Fetch existing active platform loan allocations
     const allocRes = await db.query(

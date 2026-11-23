@@ -165,13 +165,19 @@ export async function runPhase22LenderCommitmentWorkflowTests(): Promise<{
     ON CONFLICT (participant_id) DO UPDATE SET declared_outside_p2p_exposure_paise = 20000000, has_valid_ca_net_worth_cert = FALSE;
   `);
 
-  // 9852: CA Certified (Net Worth ₹75 Lakhs, cap = ₹50,00,000)
+  // 9852: CA Certified (Net Worth ₹75 Lakhs, cap = ₹50,00,000, verified by Operations Maker-Checker)
   await db.query(`
     INSERT INTO lender_profiles (
       participant_id, declared_outside_p2p_exposure_paise, active_platform_investments_paise,
-      has_valid_ca_net_worth_cert, ca_udin, ca_certified_net_worth_paise
-    ) VALUES (9852, 50000000, 0, TRUE, '24098765AAAAAA1234', 750000000) -- 5 Lakh declared external debt
-    ON CONFLICT (participant_id) DO UPDATE SET declared_outside_p2p_exposure_paise = 50000000, has_valid_ca_net_worth_cert = TRUE;
+      has_valid_ca_net_worth_cert, ca_udin, ca_certified_net_worth_paise,
+      ca_cert_verified_at, ca_cert_expiry_date, ca_cert_verification_status
+    ) VALUES (9852, 50000000, 0, TRUE, '24098765AAAAAA1234', 750000000, CURRENT_TIMESTAMP, CURRENT_DATE + INTERVAL '180 days', 'VERIFIED')
+    ON CONFLICT (participant_id) DO UPDATE SET
+      declared_outside_p2p_exposure_paise = 50000000,
+      has_valid_ca_net_worth_cert = TRUE,
+      ca_cert_verified_at = CURRENT_TIMESTAMP,
+      ca_cert_expiry_date = CURRENT_DATE + INTERVAL '180 days',
+      ca_cert_verification_status = 'VERIFIED';
   `);
 
   // 9853: Standard

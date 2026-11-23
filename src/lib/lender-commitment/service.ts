@@ -266,9 +266,13 @@ export class LenderCommitmentService {
     }
 
     return await client.withTransaction(async (tx) => {
-      // 1. Acquire advisory locks
+      // 1. Acquire advisory locks and serialize lender profile row
       await LenderExposureService.acquireListingLock(marketplaceListingId, tx);
       await LenderExposureService.acquireLenderLock(lenderId, tx);
+      await tx.query(
+        `SELECT participant_id FROM lender_profiles WHERE participant_id = $1 FOR UPDATE;`,
+        [lenderId.toString()]
+      );
 
       // 2. Fetch and lock listing row
       const listingRes = await tx.query(
@@ -528,9 +532,13 @@ export class LenderCommitmentService {
       const listingId = BigInt(commitment.marketplace_listing_id);
       const commitmentAmountPaise = BigInt(commitment.commitment_amount_paise);
 
-      // 2. Lock listing
+      // 2. Lock listing and serialize lender profile row
       await LenderExposureService.acquireListingLock(listingId, tx);
       await LenderExposureService.acquireLenderLock(lenderId, tx);
+      await tx.query(
+        `SELECT participant_id FROM lender_profiles WHERE participant_id = $1 FOR UPDATE;`,
+        [lenderId.toString()]
+      );
 
       const listingRes = await tx.query(
         `SELECT 
@@ -538,6 +546,8 @@ export class LenderCommitmentService {
            target_principal_paise, 
            funded_principal_paise, 
            remaining_principal_paise, 
+           tenure_months,
+           interest_rate_bps,
            status 
          FROM marketplace_listings 
          WHERE id = $1 FOR UPDATE;`,
@@ -552,6 +562,29 @@ export class LenderCommitmentService {
       if (listing.status !== 'ACTIVE') {
         throw new Error(
           `Marketplace listing is no longer active (Status: ${listing.status}). Commitment cannot be confirmed.`
+        );
+      }
+
+      // Terms Drift Check: Verify opportunity parameters have not changed since draft creation
+      const termsSnapshot =
+        typeof commitment.terms_snapshot === 'string'
+          ? JSON.parse(commitment.terms_snapshot)
+          : commitment.terms_snapshot || {};
+
+      if (
+        termsSnapshot.interestRateBps !== undefined &&
+        Number(listing.interest_rate_bps) !== Number(termsSnapshot.interestRateBps)
+      ) {
+        throw new Error(
+          'TERMS_CHANGED: Opportunity interest rate has changed since draft creation. A new preview and affirmative consent are required.'
+        );
+      }
+      if (
+        termsSnapshot.tenureMonths !== undefined &&
+        Number(listing.tenure_months) !== Number(termsSnapshot.tenureMonths)
+      ) {
+        throw new Error(
+          'TERMS_CHANGED: Opportunity tenure has changed since draft creation. A new preview and affirmative consent are required.'
         );
       }
 
@@ -746,8 +779,12 @@ export class LenderCommitmentService {
       const listingId = BigInt(commitment.marketplace_listing_id);
       const commitmentAmountPaise = BigInt(commitment.commitment_amount_paise);
 
-      // 2. Lock listing
+      // 2. Lock listing row for update
       await LenderExposureService.acquireListingLock(listingId, tx);
+      await tx.query(
+        `SELECT id FROM marketplace_listings WHERE id = $1 FOR UPDATE;`,
+        [listingId.toString()]
+      );
 
       // 3. If it was COMMITTED, release listing capacity
       if (wasCommitted) {
@@ -832,7 +869,7 @@ export class LenderCommitmentService {
     const commitment = this.mapCommitmentRow(commitRes.rows[0]);
 
     // Tenant isolation
-    if (!isOperations && lenderId && commitment.lenderId !== lenderId) {
+    if (!isOperations && (!lenderId || commitment.lenderId !== lenderId)) {
       throw new Error('Unauthorized: You are not authorized to view this commitment.');
     }
 

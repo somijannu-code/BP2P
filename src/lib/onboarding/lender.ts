@@ -313,7 +313,7 @@ export class LenderOnboardingService {
       [
         input.participantId,
         input.declaredOutsideP2pExposurePaise,
-        compliance.hasValidCaCertificate,
+        false, // Fail-Safe Rule: has_valid_ca_net_worth_cert is strictly FALSE until verified by Operations Maker-Checker
         input.caCertDocumentId || certDetails?.caUdin || null,
         input.nomineeName || null,
         input.nomineeRelationship || null,
