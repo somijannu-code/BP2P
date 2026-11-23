@@ -32,6 +32,30 @@ import {
 } from './types';
 import crypto from 'crypto';
 
+/**
+ * Deterministically serializes any JSON-compatible object or value with recursively sorted keys.
+ * Handles primitives, BigInts, arrays, and objects, guaranteeing reproducible SHA-256 digests.
+ */
+export function canonicalizeJson(value: any): string {
+  if (value === undefined) {
+    return 'null';
+  }
+  if (value === null || typeof value !== 'object') {
+    if (typeof value === 'bigint') {
+      return JSON.stringify(value.toString());
+    }
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return '[' + value.map((elem) => (elem === undefined ? 'null' : canonicalizeJson(elem))).join(',') + ']';
+  }
+  const keys = Object.keys(value).filter((key) => value[key] !== undefined).sort();
+  const entries = keys.map((key) => {
+    return JSON.stringify(key) + ':' + canonicalizeJson(value[key]);
+  });
+  return '{' + entries.join(',') + '}';
+}
+
 export class LenderCommitmentService {
   /**
    * Preview a proposed lender investment commitment with transparent calculations,
@@ -280,6 +304,7 @@ export class LenderCommitmentService {
            id, 
            listing_uuid, 
            loan_request_id, 
+           borrower_id,
            anonymized_borrower_code, 
            target_principal_paise, 
            funded_principal_paise, 
@@ -375,13 +400,19 @@ export class LenderCommitmentService {
       // 5. Prepare Snapshots
       const termsSnapshot = {
         listingUuid: listing.listing_uuid,
+        marketplaceListingId: marketplaceListingId.toString(),
+        borrowerLoanRequestId: listing.loan_request_id ? listing.loan_request_id.toString() : null,
+        borrowerId: listing.borrower_id ? listing.borrower_id.toString() : null,
         anonymizedBorrowerCode: listing.anonymized_borrower_code,
-        targetPrincipalPaise: listing.target_principal_paise,
-        tenureMonths: listing.tenure_months,
-        interestRateBps: listing.interest_rate_bps,
-        aprBps: listing.apr_bps,
-        riskCategory: listing.risk_category,
-        creditScore: listing.credit_score,
+        targetPrincipalPaise: listing.target_principal_paise ? listing.target_principal_paise.toString() : null,
+        commitmentAmountPaise: commitmentAmountPaise.toString(),
+        tenureMonths: Number(listing.tenure_months),
+        interestRateBps: Number(listing.interest_rate_bps),
+        aprBps: listing.apr_bps !== null && listing.apr_bps !== undefined ? Number(listing.apr_bps) : null,
+        riskCategory: listing.risk_category || null,
+        creditScore: listing.credit_score !== null && listing.credit_score !== undefined ? Number(listing.credit_score) : null,
+        termsVersion: 'BANKSCART_MODEL_A_V1',
+        disclosuresVersion: 'RBI_P2P_2025_PARA46_V1',
         snapshotCreatedAt: new Date().toISOString(),
       };
 
@@ -543,11 +574,18 @@ export class LenderCommitmentService {
       const listingRes = await tx.query(
         `SELECT 
            id, 
+           listing_uuid,
+           loan_request_id,
+           borrower_id,
+           anonymized_borrower_code,
            target_principal_paise, 
            funded_principal_paise, 
            remaining_principal_paise, 
            tenure_months,
            interest_rate_bps,
+           apr_bps,
+           risk_category,
+           credit_score,
            status 
          FROM marketplace_listings 
          WHERE id = $1 FOR UPDATE;`,
@@ -576,7 +614,7 @@ export class LenderCommitmentService {
         Number(listing.interest_rate_bps) !== Number(termsSnapshot.interestRateBps)
       ) {
         throw new Error(
-          'TERMS_CHANGED: Opportunity interest rate has changed since draft creation. A new preview and affirmative consent are required.'
+          `TERMS_CHANGED: Opportunity interest rate has changed since draft creation (${termsSnapshot.interestRateBps} bps -> ${listing.interest_rate_bps} bps). A new preview and affirmative consent are required.`
         );
       }
       if (
@@ -584,7 +622,69 @@ export class LenderCommitmentService {
         Number(listing.tenure_months) !== Number(termsSnapshot.tenureMonths)
       ) {
         throw new Error(
-          'TERMS_CHANGED: Opportunity tenure has changed since draft creation. A new preview and affirmative consent are required.'
+          `TERMS_CHANGED: Opportunity tenure has changed since draft creation (${termsSnapshot.tenureMonths} months -> ${listing.tenure_months} months). A new preview and affirmative consent are required.`
+        );
+      }
+      if (
+        termsSnapshot.targetPrincipalPaise !== undefined &&
+        termsSnapshot.targetPrincipalPaise !== null &&
+        listing.target_principal_paise?.toString() !== termsSnapshot.targetPrincipalPaise.toString()
+      ) {
+        throw new Error(
+          `TERMS_CHANGED: Opportunity target principal has changed since draft creation (${termsSnapshot.targetPrincipalPaise} -> ${listing.target_principal_paise}). A new preview and affirmative consent are required.`
+        );
+      }
+      if (
+        termsSnapshot.aprBps !== undefined &&
+        termsSnapshot.aprBps !== null &&
+        listing.apr_bps !== null &&
+        listing.apr_bps !== undefined &&
+        Number(listing.apr_bps) !== Number(termsSnapshot.aprBps)
+      ) {
+        throw new Error(
+          `TERMS_CHANGED: Opportunity APR has changed since draft creation (${termsSnapshot.aprBps} bps -> ${listing.apr_bps} bps). A new preview and affirmative consent are required.`
+        );
+      }
+      if (
+        termsSnapshot.riskCategory !== undefined &&
+        termsSnapshot.riskCategory !== null &&
+        listing.risk_category !== null &&
+        listing.risk_category !== undefined &&
+        listing.risk_category !== termsSnapshot.riskCategory
+      ) {
+        throw new Error(
+          `TERMS_CHANGED: Opportunity risk category has changed since draft creation (${termsSnapshot.riskCategory} -> ${listing.risk_category}). A new preview and affirmative consent are required.`
+        );
+      }
+      if (
+        termsSnapshot.creditScore !== undefined &&
+        termsSnapshot.creditScore !== null &&
+        listing.credit_score !== null &&
+        listing.credit_score !== undefined &&
+        Number(listing.credit_score) !== Number(termsSnapshot.creditScore)
+      ) {
+        throw new Error(
+          `TERMS_CHANGED: Opportunity credit score has changed since draft creation (${termsSnapshot.creditScore} -> ${listing.credit_score}). A new preview and affirmative consent are required.`
+        );
+      }
+      if (
+        termsSnapshot.borrowerId !== undefined &&
+        termsSnapshot.borrowerId !== null &&
+        listing.borrower_id !== null &&
+        listing.borrower_id !== undefined &&
+        listing.borrower_id.toString() !== termsSnapshot.borrowerId.toString()
+      ) {
+        throw new Error(
+          `TERMS_CHANGED: Opportunity borrower identity has changed since draft creation (${termsSnapshot.borrowerId} -> ${listing.borrower_id}). A new preview and affirmative consent are required.`
+        );
+      }
+      if (
+        termsSnapshot.anonymizedBorrowerCode !== undefined &&
+        termsSnapshot.anonymizedBorrowerCode !== null &&
+        listing.anonymized_borrower_code !== termsSnapshot.anonymizedBorrowerCode
+      ) {
+        throw new Error(
+          `TERMS_CHANGED: Opportunity borrower code has changed since draft creation (${termsSnapshot.anonymizedBorrowerCode} -> ${listing.anonymized_borrower_code}). A new preview and affirmative consent are required.`
         );
       }
 
@@ -640,20 +740,39 @@ export class LenderCommitmentService {
         }
       }
 
-      // 4. Generate cryptographic consent hash
+      // 4. Generate cryptographic consent hash binding exact accepted terms
+      const termsSnapshotCanonical = canonicalizeJson(termsSnapshot);
+      const termsSnapshotHash = crypto.createHash('sha256').update(termsSnapshotCanonical).digest('hex');
+
       const consentTimestamp = new Date().toISOString();
-      const consentPayload = JSON.stringify({
+      const consentPayloadObj = {
         lenderId: lenderId.toString(),
         authUserId: authUserId.toString(),
+        commitmentId: commitmentId.toString(),
         listingId: listingId.toString(),
+        borrowerLoanRequestId: commitment.borrower_loan_request_id
+          ? commitment.borrower_loan_request_id.toString()
+          : (listing.loan_request_id ? listing.loan_request_id.toString() : null),
         amountPaise: commitmentAmountPaise.toString(),
-        consentTimestamp,
+        interestRateBps: listing.interest_rate_bps !== undefined
+          ? Number(listing.interest_rate_bps)
+          : Number(termsSnapshot.interestRateBps),
+        tenureMonths: listing.tenure_months !== undefined
+          ? Number(listing.tenure_months)
+          : Number(termsSnapshot.tenureMonths),
+        riskCategory: listing.risk_category || termsSnapshot.riskCategory || null,
         affirmativeBorrowerSelectionConsent,
         statutoryRiskDisclosureAcknowledged,
         singleBorrowerCapAcknowledged,
         aggregateExposureCapAcknowledged,
-      });
-      const consentHash = crypto.createHash('sha256').update(consentPayload).digest('hex');
+        termsVersion: termsSnapshot.termsVersion || 'BANKSCART_MODEL_A_V1',
+        disclosuresVersion: termsSnapshot.disclosuresVersion || 'RBI_P2P_2025_PARA46_V1',
+        termsSnapshotHash,
+        consentTimestamp,
+      };
+
+      const canonicalConsentPayload = canonicalizeJson(consentPayloadObj);
+      const consentHash = crypto.createHash('sha256').update(canonicalConsentPayload).digest('hex');
 
       // 5. Update commitment record to COMMITTED
       const updateCommitRes = await tx.query(
@@ -720,8 +839,11 @@ export class LenderCommitmentService {
           JSON.stringify({
             consentHash,
             consentTimestamp,
+            termsSnapshotHash,
+            canonicalConsentPayload,
             amountPaise: commitmentAmountPaise.toString(),
             isListingFullyFunded: isFullyFunded,
+            caCertificateVerified: lenderExposure.hasValidCaNetWorthCert,
           }),
         ]
       );
@@ -948,6 +1070,61 @@ export class LenderCommitmentService {
       exposure,
       totalCommittedPaise,
       activeCommitmentsCount,
+    };
+  }
+
+  /**
+   * Deterministically verifies a consent hash against the canonical consent payload.
+   */
+  public static verifyConsentHash(
+    payload: Record<string, any>,
+    expectedHash: string
+  ): boolean {
+    const canonical = canonicalizeJson(payload);
+    const computedHash = crypto.createHash('sha256').update(canonical).digest('hex');
+    return computedHash === expectedHash;
+  }
+
+  /**
+   * Helper to build a canonical consent payload object given commitment parameters.
+   */
+  public static buildCanonicalConsentPayload(params: {
+    lenderId: bigint | string;
+    authUserId: bigint | string;
+    commitmentId: bigint | string;
+    listingId: bigint | string;
+    borrowerLoanRequestId?: string | null;
+    amountPaise: bigint | string;
+    interestRateBps: number;
+    tenureMonths: number;
+    riskCategory?: string | null;
+    affirmativeBorrowerSelectionConsent: boolean;
+    statutoryRiskDisclosureAcknowledged: boolean;
+    singleBorrowerCapAcknowledged: boolean;
+    aggregateExposureCapAcknowledged: boolean;
+    termsVersion?: string;
+    disclosuresVersion?: string;
+    termsSnapshotHash: string;
+    consentTimestamp: string;
+  }): Record<string, any> {
+    return {
+      lenderId: params.lenderId.toString(),
+      authUserId: params.authUserId.toString(),
+      commitmentId: params.commitmentId.toString(),
+      listingId: params.listingId.toString(),
+      borrowerLoanRequestId: params.borrowerLoanRequestId || null,
+      amountPaise: params.amountPaise.toString(),
+      interestRateBps: Number(params.interestRateBps),
+      tenureMonths: Number(params.tenureMonths),
+      riskCategory: params.riskCategory || null,
+      affirmativeBorrowerSelectionConsent: Boolean(params.affirmativeBorrowerSelectionConsent),
+      statutoryRiskDisclosureAcknowledged: Boolean(params.statutoryRiskDisclosureAcknowledged),
+      singleBorrowerCapAcknowledged: Boolean(params.singleBorrowerCapAcknowledged),
+      aggregateExposureCapAcknowledged: Boolean(params.aggregateExposureCapAcknowledged),
+      termsVersion: params.termsVersion || 'BANKSCART_MODEL_A_V1',
+      disclosuresVersion: params.disclosuresVersion || 'RBI_P2P_2025_PARA46_V1',
+      termsSnapshotHash: params.termsSnapshotHash,
+      consentTimestamp: params.consentTimestamp,
     };
   }
 

@@ -76,6 +76,7 @@ import { runPhase21MarketplaceOpportunityDiscoveryTests } from './phase-21/marke
 import { runPhase211MarketplaceIntegrityTests } from './phase-21.1/marketplace-integrity-final-verification.test';
 import { runPhase22LenderCommitmentWorkflowTests } from './phase-22/lender-commitment-workflow.test';
 import { runPhase22_1CommitmentIntegrityAuditTests } from './phase-22.1/commitment-integrity-audit.test';
+import { runPhase22_1_1FinalIntegrityEvidenceClosureTests } from './phase-22.1.1/final-integrity-evidence-closure.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -162,6 +163,7 @@ async function main() {
     { name: 'Phase 21.1 Independent Marketplace Integrity & Scope Audit', fn: runPhase211MarketplaceIntegrityTests },
     { name: 'Phase 22 Lender Commitment & Individual Investment Workflow Foundation', fn: runPhase22LenderCommitmentWorkflowTests },
     { name: 'Phase 22.1 Independent Commitment Integrity, Concurrency & CA Certification Audit', fn: runPhase22_1CommitmentIntegrityAuditTests },
+    { name: 'Phase 22.1.1 Final Consent Integrity, PostgreSQL Concurrency, CA Evidence & Closure', fn: runPhase22_1_1FinalIntegrityEvidenceClosureTests },
   ];
 
   for (const suite of suites) {
