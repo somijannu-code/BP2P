@@ -9,7 +9,26 @@ import { Money } from '../financial/money';
 import { P2PSubledgerService } from '../financial/subledger';
 import { LoanPricingService } from '../pricing/pricing';
 import { RedisService } from '../infra/redis';
+import { SecurityCrypto } from '../security/crypto';
+import { mapIncomeToBracket, mapOccupationToIndustry } from './taxonomy';
+import {
+  MarketplaceListingStatus,
+  MarketplaceOpportunityDiscovery,
+  ListingEligibilityResult,
+  CreateListingFromRequestParams,
+  MarketplaceDiscoveryFilter,
+  MarketplaceDiscoveryPageResult,
+} from './types';
+import { BorrowerLoanRequestService } from '../loan-request/service';
 import crypto from 'crypto';
+
+export const STATUTORY_RISK_WARNINGS = [
+  'RBI MANDATORY RISK DISCLOSURE (Paragraph 46): P2P lending is not an assured return product and involves risk of total loss of principal.',
+  'Zero Platform Guarantee: Bankscart does NOT guarantee or assure recovery of principal or payment of interest.',
+  'Reserve Bank of India does not accept any responsibility or guarantee about the present position as to the financial soundness of the platform or for the correctness of any statements or representations made or opinions expressed.',
+  'Lenders must independently review borrower disclosures and Key Fact Statement (KFS) prior to affirmative commitment.',
+  'Credit assessment shown is an internal sandbox scoring model and does NOT represent an external credit bureau rating.',
+];
 
 export interface MarketplaceListingSummary {
   id: bigint;
@@ -273,9 +292,10 @@ export class MarketplaceService {
     const interestBps = Number(listing.interest_rate_bps);
     const tenureMonths = Number(listing.tenure_months);
 
+    const effectiveLoanId = listing.loan_id ? BigInt(listing.loan_id) : (listing.id ? BigInt(listing.id) : 0n);
     const pricing = LoanPricingService.calculatePricing(principalPaise, interestBps, tenureMonths);
     const kfs = LoanPricingService.generateKeyFactStatement(
-      BigInt(listing.loan_id),
+      effectiveLoanId,
       listing.anonymized_borrower_code,
       listing.risk_grade,
       principalPaise,
@@ -891,16 +911,985 @@ export class MarketplaceService {
     });
   }
 
+  // ===========================================================================
+  // PHASE 21: MARKETPLACE LISTING LIFECYCLE & OPPORTUNITY DISCOVERY (MODEL A)
+  // ===========================================================================
+
+  /**
+   * Escapes SQL LIKE / ILIKE special pattern characters (%, _, \) to prevent pattern injection
+   */
+  public static escapeSqlWildcards(input: string): string {
+    return input.replace(/[\\%_]/g, '\\$&');
+  }
+
+  /**
+   * Evaluates the 6 mandatory eligibility gates for listing publication:
+   * Gate 1: Loan Request Exists and is in APPROVED_FOR_NEXT_STAGE
+   * Gate 2: No active duplicate marketplace listing for this loan request
+   * Gate 3: Borrower KYC verified
+   * Gate 4: Borrower Bank Account verified
+   * Gate 5: Statutory Aggregate Borrower P2P Cap (₹10,00,000 ceiling - RBI Para 27)
+   * Gate 6: Statutory Maximum Tenure (36 months - RBI Para 29)
+   */
+  public static async evaluateListingEligibility(
+    loanRequestId: string,
+    db?: any
+  ): Promise<ListingEligibilityResult> {
+    const client = db || (await PostgresConnectionManager.getClient());
+
+    // 1. Fetch loan request
+    const reqRes = await client.query(
+      `SELECT lr.*, u.role as user_role, u.email_verified
+       FROM borrower_loan_requests lr
+       JOIN auth_users u ON u.id = lr.auth_user_id
+       WHERE lr.id = $1;`,
+      [loanRequestId]
+    );
+
+    if (reqRes.rows.length === 0) {
+      return {
+        eligible: false,
+        loanRequestId,
+        authUserId: 0,
+        requestedAmountPaise: 0n,
+        requestedTenureMonths: 0,
+        loanPurpose: 'UNKNOWN',
+        gateResults: [
+          {
+            gateId: 'GATE-STATUS-001',
+            name: 'Loan Request Existence & Status',
+            passed: false,
+            reason: `Loan request with ID ${loanRequestId} not found.`,
+          },
+        ],
+        failureReasons: [`Loan request with ID ${loanRequestId} not found.`],
+      };
+    }
+
+    const req = reqRes.rows[0];
+    const authUserId = Number(req.auth_user_id);
+    const requestedAmountPaise = BigInt(req.requested_amount_paise);
+    const requestedTenureMonths = Number(req.requested_tenure_months);
+    const loanPurpose = req.loan_purpose || 'General';
+
+    const gateResults: ListingEligibilityResult['gateResults'] = [];
+    const failureReasons: string[] = [];
+
+    // Gate 1: Request Status must be APPROVED_FOR_NEXT_STAGE
+    const isApproved = req.status === 'APPROVED_FOR_NEXT_STAGE';
+    gateResults.push({
+      gateId: 'GATE-STATUS-001',
+      name: 'Loan Request Approval Status',
+      passed: isApproved,
+      reason: isApproved
+        ? 'Loan request has completed Operations Maker-Checker review and is APPROVED_FOR_NEXT_STAGE.'
+        : `Loan request is currently in '${req.status}' status. Only APPROVED_FOR_NEXT_STAGE requests can be listed on the marketplace.`,
+    });
+    if (!isApproved) {
+      failureReasons.push(`Loan request status '${req.status}' is not eligible for listing publication.`);
+    }
+
+    // Gate 2: No active duplicate marketplace listing
+    const existingListingRes = await client.query(
+      `SELECT id, status FROM marketplace_listings
+       WHERE loan_request_id = $1 AND status NOT IN ('REJECTED', 'WITHDRAWN', 'EXPIRED');`,
+      [loanRequestId]
+    );
+    const hasDuplicate = existingListingRes.rows.length > 0;
+    const existingListing = existingListingRes.rows[0];
+    gateResults.push({
+      gateId: 'GATE-DUPLICATE-001',
+      name: 'Active Marketplace Listing Exclusivity',
+      passed: !hasDuplicate,
+      reason: !hasDuplicate
+        ? 'No active duplicate marketplace listing found for this loan request.'
+        : `A marketplace listing (#${existingListing.id}) already exists in status '${existingListing.status}'.`,
+    });
+    if (hasDuplicate) {
+      failureReasons.push(`An active or pending marketplace listing already exists (Status: ${existingListing.status}).`);
+    }
+
+    // Gate 3: KYC Verification Status
+    const casesRes = await client.query(
+      `SELECT verification_type, status FROM verification_cases WHERE auth_user_id = $1;`,
+      [authUserId]
+    );
+    const panVerified = casesRes.rows.some(
+      (r: any) =>
+        (r.verification_type === 'PAN' || r.verification_type === 'CKYC' || r.verification_type === 'AADHAAR_OFFLINE') &&
+        r.status === 'VERIFIED'
+    );
+    const onbRes = await client.query(
+      `SELECT state FROM onboarding_progress WHERE auth_user_id = $1;`,
+      [authUserId]
+    );
+    const onbState = onbRes.rows[0]?.state;
+    const isKycVerified =
+      panVerified ||
+      onbState === 'KYC_VERIFIED' ||
+      onbState === 'BANK_VERIFIED' ||
+      onbState === 'UNDERWRITING_PENDING' ||
+      onbState === 'APPROVED';
+
+    gateResults.push({
+      gateId: 'GATE-KYC-001',
+      name: 'Borrower KYC Verification',
+      passed: isKycVerified,
+      reason: isKycVerified
+        ? 'Borrower identity verified under RBI KYC Master Directions.'
+        : 'Borrower KYC verification is incomplete or unverified.',
+    });
+    if (!isKycVerified) {
+      failureReasons.push('Borrower identity verification (KYC) required prior to listing.');
+    }
+
+    // Gate 4: Bank Account Verification
+    const bankVerified = casesRes.rows.some(
+      (r: any) => r.verification_type === 'BANK_ACCOUNT' && r.status === 'VERIFIED'
+    );
+    const isBankVerified =
+      bankVerified ||
+      onbState === 'BANK_VERIFIED' ||
+      onbState === 'UNDERWRITING_PENDING' ||
+      onbState === 'APPROVED';
+
+    gateResults.push({
+      gateId: 'GATE-BANK-001',
+      name: 'Disbursement Bank Account Verification',
+      passed: isBankVerified,
+      reason: isBankVerified
+        ? 'Borrower bank account verified for repayment and disbursement routing.'
+        : 'Borrower bank account ownership verification (penny-drop validation) required.',
+    });
+    if (!isBankVerified) {
+      failureReasons.push('Verified bank account required for marketplace listing.');
+    }
+
+    // Gate 5: Statutory Aggregate Borrower P2P Cap (₹10,00,000 / 100,000,000 paise - RBI Para 27)
+    const exposureSummary = await BorrowerLoanRequestService.getBorrowerAggregateP2pExposure(
+      authUserId,
+      loanRequestId,
+      0n,
+      client
+    );
+    const totalExposureWithLoan =
+      exposureSummary.declaredOtherP2pExposurePaise +
+      exposureSummary.onPlatformActiveLoansPaise +
+      exposureSummary.onPlatformActiveRequestsPaise +
+      requestedAmountPaise;
+    const withinStatutoryCap = totalExposureWithLoan <= 100000000n;
+
+    gateResults.push({
+      gateId: 'GATE-CAP-001',
+      name: 'Statutory Aggregate Borrower Exposure Cap (RBI Para 27)',
+      passed: withinStatutoryCap,
+      reason: withinStatutoryCap
+        ? `Aggregate P2P borrower exposure across all platforms is ${Money.toRupeesString(totalExposureWithLoan)}, within statutory limit of ₹10,00,000.`
+        : `Aggregate P2P borrower exposure (${Money.toRupeesString(totalExposureWithLoan)}) exceeds RBI statutory ceiling of ₹10,00,000.`,
+    });
+    if (!withinStatutoryCap) {
+      failureReasons.push(
+        `Statutory aggregate P2P borrowing cap of ₹10,00,000 exceeded (Current total: ${Money.toRupeesString(totalExposureWithLoan)}).`
+      );
+    }
+
+    // Gate 6: Statutory Maximum Tenure (36 months - RBI Para 29)
+    const withinTenureCap = requestedTenureMonths > 0 && requestedTenureMonths <= 36;
+    gateResults.push({
+      gateId: 'GATE-TENURE-001',
+      name: 'Statutory Maximum Loan Tenure Cap (RBI Para 29)',
+      passed: withinTenureCap,
+      reason: withinTenureCap
+        ? `Requested tenure of ${requestedTenureMonths} months is within statutory limit of 36 months.`
+        : `Requested tenure of ${requestedTenureMonths} months exceeds RBI statutory maximum of 36 months.`,
+    });
+    if (!withinTenureCap) {
+      failureReasons.push(`Tenure of ${requestedTenureMonths} months exceeds RBI statutory limit of 36 months.`);
+    }
+
+    const eligible = gateResults.every((g) => g.passed);
+
+    return {
+      eligible,
+      loanRequestId,
+      authUserId,
+      requestedAmountPaise,
+      requestedTenureMonths,
+      loanPurpose,
+      existingListingId: existingListing?.id ? existingListing.id.toString() : undefined,
+      existingListingStatus: existingListing?.status,
+      gateResults,
+      failureReasons,
+    };
+  }
+
+  /**
+   * Creates a marketplace listing from an approved borrower loan request.
+   * Staged as PENDING_LISTING_REVIEW for Operations Maker review.
+   */
+  public static async createListingFromLoanRequest(
+    params: CreateListingFromRequestParams,
+    db?: any
+  ): Promise<MarketplaceListingSummary> {
+    const client = db || (await PostgresConnectionManager.getClient());
+
+    // 1. Verify caller authorization (Operations or Admin)
+    const allowedRoles = ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'SUPER_ADMIN'];
+    if (!allowedRoles.includes(params.actorRole)) {
+      throw new Error(`Unauthorized: Role '${params.actorRole}' is not permitted to create marketplace listings.`);
+    }
+
+    // 2. Evaluate eligibility gates
+    const eligibility = await this.evaluateListingEligibility(params.loanRequestId, client);
+    if (!eligibility.eligible) {
+      throw new Error(
+        `Cannot create marketplace listing: Eligibility checks failed: ${eligibility.failureReasons.join('; ')}`
+      );
+    }
+
+    // 3. Fetch full loan request, borrower financial profile, and underwriting assessment
+    const reqRes = await client.query(
+      `SELECT * FROM borrower_loan_requests WHERE id = $1;`,
+      [params.loanRequestId]
+    );
+    const req = reqRes.rows[0];
+
+    const profRes = await client.query(
+      `SELECT * FROM borrower_financial_profiles WHERE auth_user_id = $1 ORDER BY created_at DESC LIMIT 1;`,
+      [eligibility.authUserId]
+    );
+    const finProfile = profRes.rows[0];
+
+    const uwRes = await client.query(
+      `SELECT * FROM underwriting_assessments WHERE auth_user_id = $1 AND is_latest = true ORDER BY created_at DESC LIMIT 1;`,
+      [eligibility.authUserId]
+    );
+    const uwAssessment = uwRes.rows[0];
+
+    // 4. Derive anonymized attributes with zero PII
+    const pseudonym = SecurityCrypto.generateBorrowerPseudonym();
+    const cityTier = params.options?.borrowerCityTier || finProfile?.city_tier || 'TIER_1';
+    const rawIndustry = finProfile?.occupation_category || finProfile?.employer_name || req.loan_purpose;
+    const industry = params.options?.borrowerIndustry || mapOccupationToIndustry(rawIndustry);
+    const monthlyIncome = finProfile?.net_monthly_income_paise || uwAssessment?.total_verified_monthly_income_paise || 5000000n;
+    const incomeBracket = params.options?.borrowerIncomeBracket || mapIncomeToBracket(monthlyIncome);
+
+    // Score and Risk Category
+    const internalScore = uwAssessment?.internal_score || 750;
+    let riskGrade: 'GRADE_A' | 'GRADE_B' | 'GRADE_C' | 'GRADE_D' = 'GRADE_B';
+    let indicativeInterestRateBps = 1650;
+
+    if (internalScore >= 850) {
+      riskGrade = 'GRADE_A';
+      indicativeInterestRateBps = 1350;
+    } else if (internalScore >= 750) {
+      riskGrade = 'GRADE_B';
+      indicativeInterestRateBps = 1650;
+    } else if (internalScore >= 680) {
+      riskGrade = 'GRADE_C';
+      indicativeInterestRateBps = 2000;
+    } else {
+      riskGrade = 'GRADE_D';
+      indicativeInterestRateBps = 2500;
+    }
+
+    const riskCategory =
+      uwAssessment?.risk_classification ||
+      (riskGrade === 'GRADE_A' ? 'LOW_RISK' : riskGrade === 'GRADE_B' ? 'MODERATE_RISK' : 'HIGH_RISK');
+    const aprBps = indicativeInterestRateBps + 200;
+    const principalPaise = eligibility.requestedAmountPaise;
+    const tenureMonths = eligibility.requestedTenureMonths;
+    const listingUuid = crypto.randomUUID();
+
+    const minSlicePaise = 50000n;
+    const maxSlicePaise = principalPaise > 5000000n ? 5000000n : principalPaise;
+
+    // 5. Insert listing staged as PENDING_LISTING_REVIEW
+    const insertRes = await client.query(
+      `INSERT INTO marketplace_listings (
+        listing_uuid, loan_request_id, auth_user_id, borrower_id, underwriting_assessment_id,
+        anonymized_borrower_code, borrower_city_tier, borrower_industry, borrower_income_bracket,
+        risk_grade, credit_score, purpose_category, risk_category, internal_score,
+        target_principal_paise, funded_principal_paise, remaining_principal_paise,
+        tenure_months, interest_rate_bps, indicative_interest_rate_bps, apr_bps,
+        min_investment_slice_paise, max_investment_slice_paise,
+        status, maker_user_id, maker_notes, maker_submitted_at, listing_version
+      ) VALUES (
+        $1, $2, $3, $4, $5,
+        $6, $7, $8, $9,
+        $10, $11, $12, $13, $14,
+        $15, 0, $15,
+        $16, $17, $17, $18,
+        $19, $20,
+        'PENDING_LISTING_REVIEW', $21, $22, CURRENT_TIMESTAMP, 1
+      )
+      RETURNING *;`,
+      [
+        listingUuid,
+        params.loanRequestId,
+        eligibility.authUserId,
+        req.borrower_id || null,
+        uwAssessment?.id || null,
+        pseudonym,
+        cityTier,
+        industry,
+        incomeBracket,
+        riskGrade,
+        internalScore,
+        req.loan_purpose || 'General Personal Loan',
+        riskCategory,
+        internalScore,
+        principalPaise.toString(),
+        tenureMonths,
+        indicativeInterestRateBps,
+        aprBps,
+        minSlicePaise.toString(),
+        maxSlicePaise.toString(),
+        params.actorUserId,
+        params.options?.notes || 'Staged for Maker review',
+      ]
+    );
+
+    const listing = insertRes.rows[0];
+
+    // 6. Record state history
+    await client.query(
+      `INSERT INTO listing_state_history (
+        listing_id, loan_request_id, previous_status, new_status, actor_type, actor_id, reason
+      ) VALUES ($1, $2, 'DRAFT', 'PENDING_LISTING_REVIEW', 'OPERATIONS', $3, $4);`,
+      [
+        listing.id.toString(),
+        params.loanRequestId,
+        params.actorUserId.toString(),
+        'Staged from approved borrower loan request for Operations Maker review',
+      ]
+    );
+
+    return this.mapRowToListing(listing);
+  }
+
+  /**
+   * Submits Operations Maker review for a staged listing
+   */
+  public static async submitListingMakerReview(
+    params: {
+      listingId: bigint | string;
+      makerUserId: number;
+      makerRole: string;
+      recommendation: 'APPROVE' | 'DECLINE';
+      notes?: string;
+    },
+    db?: any
+  ): Promise<any> {
+    const client = db || (await PostgresConnectionManager.getClient());
+    const allowedRoles = ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'SUPER_ADMIN'];
+    if (!allowedRoles.includes(params.makerRole)) {
+      throw new Error(`Unauthorized: Role '${params.makerRole}' cannot perform Operations Maker review.`);
+    }
+
+    const res = await client.query(`SELECT * FROM marketplace_listings WHERE id = $1;`, [
+      params.listingId.toString(),
+    ]);
+    if (res.rows.length === 0) throw new Error(`Listing ${params.listingId} not found`);
+
+    const listing = res.rows[0];
+    if (listing.status !== 'PENDING_LISTING_REVIEW') {
+      throw new Error(
+        `Listing is in '${listing.status}' status. Only PENDING_LISTING_REVIEW listings can undergo Maker review.`
+      );
+    }
+
+    await client.query(
+      `UPDATE marketplace_listings
+       SET maker_user_id = $1, maker_notes = $2, maker_submitted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $3;`,
+      [params.makerUserId, params.notes || null, params.listingId.toString()]
+    );
+
+    await client.query(
+      `INSERT INTO listing_state_history (
+        listing_id, loan_request_id, previous_status, new_status, actor_type, actor_id, reason
+      ) VALUES ($1, $2, 'PENDING_LISTING_REVIEW', 'PENDING_LISTING_REVIEW', 'OPERATIONS', $3, $4);`,
+      [
+        listing.id.toString(),
+        listing.loan_request_id,
+        params.makerUserId.toString(),
+        `Maker review submitted: recommendation=${params.recommendation}; notes=${params.notes || 'None'}`,
+      ]
+    );
+
+    return {
+      listingId: listing.id.toString(),
+      status: listing.status,
+      makerUserId: params.makerUserId,
+      recommendation: params.recommendation,
+    };
+  }
+
+  /**
+   * Submits Operations Checker final decision for a listing (Segregation of Duties: Maker != Checker)
+   */
+  public static async submitListingCheckerDecision(
+    params: {
+      listingId: bigint | string;
+      checkerUserId: number;
+      checkerRole: string;
+      decision: 'PUBLISH' | 'REJECT';
+      notes?: string;
+      rejectionReason?: string;
+    },
+    db?: any
+  ): Promise<any> {
+    const client = db || (await PostgresConnectionManager.getClient());
+    const allowedRoles = ['ADMIN', 'OPERATIONS', 'OPERATIONS_CHECKER', 'SUPER_ADMIN'];
+    if (!allowedRoles.includes(params.checkerRole)) {
+      throw new Error(`Unauthorized: Role '${params.checkerRole}' cannot perform Operations Checker decision.`);
+    }
+
+    const res = await client.query(`SELECT * FROM marketplace_listings WHERE id = $1;`, [
+      params.listingId.toString(),
+    ]);
+    if (res.rows.length === 0) throw new Error(`Listing ${params.listingId} not found`);
+
+    const listing = res.rows[0];
+    if (listing.status !== 'PENDING_LISTING_REVIEW') {
+      throw new Error(
+        `Listing is in '${listing.status}' status. Only PENDING_LISTING_REVIEW listings can undergo Checker review.`
+      );
+    }
+
+    // Segregation of Duties / Anti-Self-Review: Maker != Checker
+    if (listing.maker_user_id && Number(listing.maker_user_id) === params.checkerUserId) {
+      throw new Error(
+        'Segregation of Duties Violation: Maker and Checker cannot be the same user. Operations dual control strictly requires independent review.'
+      );
+    }
+
+    if (params.decision === 'PUBLISH') {
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30-day listing tenure
+      await client.query(
+        `UPDATE marketplace_listings
+         SET status = 'ACTIVE',
+             checker_user_id = $1,
+             checker_notes = $2,
+             checker_approved_at = CURRENT_TIMESTAMP,
+             published_at = CURRENT_TIMESTAMP,
+             published_by = $3,
+             expires_at = $4,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $5;`,
+        [
+          params.checkerUserId,
+          params.notes || null,
+          params.checkerUserId.toString(),
+          expiresAt.toISOString(),
+          params.listingId.toString(),
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO listing_state_history (
+          listing_id, loan_request_id, previous_status, new_status, actor_type, actor_id, reason
+        ) VALUES ($1, $2, 'PENDING_LISTING_REVIEW', 'ACTIVE', 'OPERATIONS', $3, $4);`,
+        [
+          listing.id.toString(),
+          listing.loan_request_id,
+          params.checkerUserId.toString(),
+          `Checker approved and published listing to marketplace. Notes: ${params.notes || 'None'}`,
+        ]
+      );
+
+      return {
+        listingId: listing.id.toString(),
+        status: 'ACTIVE',
+        checkerUserId: params.checkerUserId,
+        publishedAt: new Date().toISOString(),
+      };
+    } else {
+      const rejectionReason =
+        params.rejectionReason || params.notes || 'Rejected during Operations Checker review';
+      await client.query(
+        `UPDATE marketplace_listings
+         SET status = 'REJECTED',
+             checker_user_id = $1,
+             checker_notes = $2,
+             checker_approved_at = CURRENT_TIMESTAMP,
+             rejection_reason = $3,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $4;`,
+        [
+          params.checkerUserId,
+          params.notes || null,
+          rejectionReason,
+          params.listingId.toString(),
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO listing_state_history (
+          listing_id, loan_request_id, previous_status, new_status, actor_type, actor_id, reason
+        ) VALUES ($1, $2, 'PENDING_LISTING_REVIEW', 'REJECTED', 'OPERATIONS', $3, $4);`,
+        [
+          listing.id.toString(),
+          listing.loan_request_id,
+          params.checkerUserId.toString(),
+          `Checker rejected listing publication: ${rejectionReason}`,
+        ]
+      );
+
+      return {
+        listingId: listing.id.toString(),
+        status: 'REJECTED',
+        checkerUserId: params.checkerUserId,
+        rejectionReason,
+      };
+    }
+  }
+
+  /**
+   * Pauses an active marketplace listing
+   */
+  public static async pauseListingById(
+    listingId: bigint | string,
+    actorUserId: number,
+    actorRole: string,
+    reason: string,
+    db?: any
+  ): Promise<void> {
+    const allowedRoles = ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'SUPER_ADMIN'];
+    if (!allowedRoles.includes(actorRole)) {
+      throw new Error(`Unauthorized: Role '${actorRole}' is not permitted to pause marketplace listings.`);
+    }
+
+    const client = db || (await PostgresConnectionManager.getClient());
+    const res = await client.query(`SELECT * FROM marketplace_listings WHERE id = $1;`, [
+      listingId.toString(),
+    ]);
+    if (res.rows.length === 0) throw new Error(`Listing ${listingId} not found`);
+
+    const listing = res.rows[0];
+    if (listing.status !== 'ACTIVE' && listing.status !== 'FUNDING_IN_PROGRESS') {
+      throw new Error(`Cannot pause listing in status '${listing.status}'. Only ACTIVE listings can be paused.`);
+    }
+
+    await client.query(
+      `UPDATE marketplace_listings SET status = 'PAUSED', updated_at = CURRENT_TIMESTAMP WHERE id = $1;`,
+      [listingId.toString()]
+    );
+
+    await client.query(
+      `INSERT INTO listing_state_history (
+        listing_id, loan_request_id, previous_status, new_status, actor_type, actor_id, reason
+      ) VALUES ($1, $2, $3, 'PAUSED', 'OPERATIONS', $4, $5);`,
+      [listingId.toString(), listing.loan_request_id, listing.status, actorUserId.toString(), reason]
+    );
+  }
+
+  /**
+   * Resumes a paused marketplace listing
+   */
+  public static async resumeListingById(
+    listingId: bigint | string,
+    actorUserId: number,
+    actorRole: string,
+    db?: any
+  ): Promise<void> {
+    const allowedRoles = ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'SUPER_ADMIN'];
+    if (!allowedRoles.includes(actorRole)) {
+      throw new Error(`Unauthorized: Role '${actorRole}' is not permitted to resume marketplace listings.`);
+    }
+
+    const client = db || (await PostgresConnectionManager.getClient());
+    const res = await client.query(`SELECT * FROM marketplace_listings WHERE id = $1;`, [
+      listingId.toString(),
+    ]);
+    if (res.rows.length === 0) throw new Error(`Listing ${listingId} not found`);
+
+    const listing = res.rows[0];
+    if (listing.status !== 'PAUSED') {
+      throw new Error(`Cannot resume listing in status '${listing.status}'. Only PAUSED listings can be resumed.`);
+    }
+
+    const funded = BigInt(listing.funded_principal_paise || 0);
+    const target = BigInt(listing.target_principal_paise);
+    const nextStatus = funded >= target ? 'FULLY_FUNDED' : 'ACTIVE';
+
+    await client.query(
+      `UPDATE marketplace_listings SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2;`,
+      [nextStatus, listingId.toString()]
+    );
+
+    await client.query(
+      `INSERT INTO listing_state_history (
+        listing_id, loan_request_id, previous_status, new_status, actor_type, actor_id, reason
+      ) VALUES ($1, $2, 'PAUSED', $3, 'OPERATIONS', $4, 'Listing resumed by operations manager');`,
+      [listingId.toString(), listing.loan_request_id, nextStatus, actorUserId.toString()]
+    );
+  }
+
+  /**
+   * Allows borrower to voluntarily withdraw their own listing
+   */
+  public static async withdrawListingById(
+    listingId: bigint | string,
+    borrowerUserId: number,
+    reason: string,
+    db?: any
+  ): Promise<void> {
+    const client = db || (await PostgresConnectionManager.getClient());
+    const res = await client.query(`SELECT * FROM marketplace_listings WHERE id = $1;`, [
+      listingId.toString(),
+    ]);
+    if (res.rows.length === 0) throw new Error(`Listing ${listingId} not found`);
+
+    const listing = res.rows[0];
+
+    // Verify ownership
+    if (Number(listing.auth_user_id) !== borrowerUserId) {
+      throw new Error(`Forbidden: Borrower cannot withdraw a listing that does not belong to them.`);
+    }
+
+    // Must be in withdrawable state
+    if (
+      listing.status !== 'PENDING_LISTING_REVIEW' &&
+      listing.status !== 'ACTIVE' &&
+      listing.status !== 'PAUSED'
+    ) {
+      throw new Error(`Cannot withdraw listing in '${listing.status}' status.`);
+    }
+
+    const funded = BigInt(listing.funded_principal_paise || 0);
+    if (funded > 0n) {
+      throw new Error(`Cannot withdraw listing with committed lender funds. Please contact operations.`);
+    }
+
+    await client.query(
+      `UPDATE marketplace_listings
+       SET status = 'WITHDRAWN', withdrawn_reason = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2;`,
+      [reason, listingId.toString()]
+    );
+
+    await client.query(
+      `INSERT INTO listing_state_history (
+        listing_id, loan_request_id, previous_status, new_status, actor_type, actor_id, reason
+      ) VALUES ($1, $2, $3, 'WITHDRAWN', 'BORROWER', $4, $5);`,
+      [listingId.toString(), listing.loan_request_id, listing.status, borrowerUserId.toString(), reason]
+    );
+  }
+
+  /**
+   * Fetches marketplace opportunities for discovery (Public / Lender view)
+   * Enforces zero PII, search wildcard escaping, sorting whitelist, and statutory warnings
+   */
+  public static async getOpportunityDiscovery(
+    filters?: MarketplaceDiscoveryFilter,
+    db?: any
+  ): Promise<MarketplaceDiscoveryPageResult> {
+    const client = db || (await PostgresConnectionManager.getClient());
+
+    let sqlWhere = ` WHERE status IN ('ACTIVE', 'FUNDING_IN_PROGRESS')`;
+    const params: any[] = [];
+
+    if (filters?.minAmountPaise !== undefined) {
+      params.push(filters.minAmountPaise.toString());
+      sqlWhere += ` AND target_principal_paise >= $${params.length}`;
+    }
+    if (filters?.maxAmountPaise !== undefined) {
+      params.push(filters.maxAmountPaise.toString());
+      sqlWhere += ` AND target_principal_paise <= $${params.length}`;
+    }
+    if (filters?.minTenureMonths !== undefined) {
+      params.push(filters.minTenureMonths);
+      sqlWhere += ` AND tenure_months >= $${params.length}`;
+    }
+    if (filters?.maxTenureMonths !== undefined) {
+      params.push(filters.maxTenureMonths);
+      sqlWhere += ` AND tenure_months <= $${params.length}`;
+    }
+    if (filters?.minInterestRateBps !== undefined) {
+      params.push(filters.minInterestRateBps);
+      sqlWhere += ` AND interest_rate_bps >= $${params.length}`;
+    }
+    if (filters?.maxInterestRateBps !== undefined) {
+      params.push(filters.maxInterestRateBps);
+      sqlWhere += ` AND interest_rate_bps <= $${params.length}`;
+    }
+    if (filters?.riskGrade) {
+      params.push(filters.riskGrade);
+      sqlWhere += ` AND risk_grade = $${params.length}`;
+    }
+    if (filters?.riskCategory) {
+      params.push(filters.riskCategory);
+      sqlWhere += ` AND risk_category = $${params.length}`;
+    }
+    if (filters?.purposeCategory) {
+      params.push(filters.purposeCategory);
+      sqlWhere += ` AND purpose_category = $${params.length}`;
+    }
+    if (filters?.search && filters.search.trim()) {
+      const escaped = this.escapeSqlWildcards(filters.search.trim());
+      params.push(`%${escaped}%`);
+      sqlWhere += ` AND (
+        anonymized_borrower_code ILIKE $${params.length}
+        OR borrower_industry ILIKE $${params.length}
+        OR purpose_category ILIKE $${params.length}
+      )`;
+    }
+
+    // Count total matching listings
+    const countRes = await client.query(
+      `SELECT COUNT(*) as total FROM marketplace_listings ${sqlWhere};`,
+      params
+    );
+    const total = Number(countRes.rows[0]?.total || 0);
+
+    // Sorting
+    const sortFieldMap: Record<string, string> = {
+      created_at: 'created_at',
+      interest_rate_bps: 'interest_rate_bps',
+      tenure_months: 'tenure_months',
+      target_principal_paise: 'target_principal_paise',
+    };
+    const sortField =
+      filters?.sortBy && sortFieldMap[filters.sortBy] ? sortFieldMap[filters.sortBy] : 'created_at';
+    const sortOrder = filters?.sortOrder?.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+
+    // Pagination
+    const page = Math.max(1, filters?.page || 1);
+    const limit = Math.min(50, Math.max(1, filters?.limit || 12));
+    const offset = (page - 1) * limit;
+
+    const dataParams = [...params, limit, offset];
+    const dataSql = `
+      SELECT * FROM marketplace_listings
+      ${sqlWhere}
+      ORDER BY ${sortField} ${sortOrder}
+      LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length};
+    `;
+
+    const dataRes = await client.query(dataSql, dataParams);
+
+    const listings: MarketplaceOpportunityDiscovery[] = dataRes.rows.map((row: any) => {
+      const target = BigInt(row.target_principal_paise);
+      const funded = BigInt(row.funded_principal_paise || 0);
+      const remaining = BigInt(
+        row.remaining_principal_paise !== null && row.remaining_principal_paise !== undefined
+          ? row.remaining_principal_paise
+          : target
+      );
+      const fundingPercentage =
+        target > 0n ? Math.min(100, Number((funded * 10000n) / target) / 100) : 0;
+
+      return {
+        id: row.id.toString(),
+        listingUuid: row.listing_uuid,
+        loanRequestId: row.loan_request_id ? row.loan_request_id.toString() : null,
+        anonymizedBorrowerCode: row.anonymized_borrower_code,
+        borrowerCityTier: row.borrower_city_tier || 'TIER_1',
+        borrowerIndustry: row.borrower_industry || 'General Services & Others',
+        borrowerIncomeBracket: row.borrower_income_bracket || '₹50,000 - ₹75,000',
+        riskGrade: row.risk_grade || 'GRADE_B',
+        riskCategory: row.risk_category || 'MODERATE_RISK',
+        internalScore: row.internal_score || row.credit_score || 750,
+        scoreLabel:
+          row.score_label || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE',
+        purposeCategory: row.purpose_category || 'General Personal Loan',
+        targetPrincipalPaise: target,
+        fundedPrincipalPaise: funded,
+        remainingPrincipalPaise: remaining,
+        fundingPercentage,
+        tenureMonths: Number(row.tenure_months),
+        interestRateBps: Number(row.interest_rate_bps),
+        aprBps: Number(row.apr_bps || row.interest_rate_bps + 200),
+        minInvestmentSlicePaise: BigInt(row.min_investment_slice_paise || 50000),
+        maxInvestmentSlicePaise: BigInt(row.max_investment_slice_paise || 5000000),
+        status: row.status,
+        publishedAt: row.published_at ? new Date(row.published_at).toISOString() : null,
+        expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
+        createdAt: new Date(row.created_at).toISOString(),
+        updatedAt: new Date(row.updated_at).toISOString(),
+      };
+    });
+
+    return {
+      listings,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+      statutoryRiskWarnings: STATUTORY_RISK_WARNINGS,
+    };
+  }
+
+  /**
+   * Fetches single opportunity details with status-aware IDOR protection
+   * - ACTIVE: visible to public/lender
+   * - Non-ACTIVE: visible ONLY to owner borrower or operations
+   */
+  public static async getOpportunityDetails(
+    listingId: bigint | string,
+    authUserId?: number | null,
+    userRole?: string | null,
+    db?: any
+  ): Promise<any> {
+    const client = db || (await PostgresConnectionManager.getClient());
+    const res = await client.query(`SELECT * FROM marketplace_listings WHERE id = $1;`, [
+      listingId.toString(),
+    ]);
+    if (res.rows.length === 0) {
+      return null;
+    }
+
+    const listing = res.rows[0];
+
+    // Status-Aware IDOR gate:
+    const isPublic = listing.status === 'ACTIVE' || listing.status === 'FUNDING_IN_PROGRESS';
+    const isOwner = authUserId && Number(listing.auth_user_id) === authUserId;
+    const isOps =
+      userRole &&
+      [
+        'ADMIN',
+        'OPERATIONS',
+        'OPERATIONS_MAKER',
+        'OPERATIONS_CHECKER',
+        'SUPER_ADMIN',
+        'RISK_OFFICER',
+      ].includes(userRole);
+
+    if (!isPublic && !isOwner && !isOps) {
+      return null;
+    }
+
+    const target = BigInt(listing.target_principal_paise);
+    const funded = BigInt(listing.funded_principal_paise || 0);
+    const remaining = BigInt(
+      listing.remaining_principal_paise !== null && listing.remaining_principal_paise !== undefined
+        ? listing.remaining_principal_paise
+        : target
+    );
+    const fundingPercentage =
+      target > 0n ? Math.min(100, Number((funded * 10000n) / target) / 100) : 0;
+    const interestBps = Number(listing.interest_rate_bps);
+    const tenureMonths = Number(listing.tenure_months);
+
+    const opportunity: MarketplaceOpportunityDiscovery = {
+      id: listing.id.toString(),
+      listingUuid: listing.listing_uuid,
+      loanRequestId: listing.loan_request_id ? listing.loan_request_id.toString() : null,
+      anonymizedBorrowerCode: listing.anonymized_borrower_code,
+      borrowerCityTier: listing.borrower_city_tier || 'TIER_1',
+      borrowerIndustry: listing.borrower_industry || 'General Services & Others',
+      borrowerIncomeBracket: listing.borrower_income_bracket || '₹50,000 - ₹75,000',
+      riskGrade: listing.risk_grade || 'GRADE_B',
+      riskCategory: listing.risk_category || 'MODERATE_RISK',
+      internalScore: listing.internal_score || listing.credit_score || 750,
+      scoreLabel:
+        listing.score_label || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE',
+      purposeCategory: listing.purpose_category || 'General Personal Loan',
+      targetPrincipalPaise: target,
+      fundedPrincipalPaise: funded,
+      remainingPrincipalPaise: remaining,
+      fundingPercentage,
+      tenureMonths,
+      interestRateBps: interestBps,
+      aprBps: Number(listing.apr_bps || interestBps + 200),
+      minInvestmentSlicePaise: BigInt(listing.min_investment_slice_paise || 50000),
+      maxInvestmentSlicePaise: BigInt(listing.max_investment_slice_paise || 5000000),
+      status: listing.status,
+      publishedAt: listing.published_at ? new Date(listing.published_at).toISOString() : null,
+      expiresAt: listing.expires_at ? new Date(listing.expires_at).toISOString() : null,
+      createdAt: new Date(listing.created_at).toISOString(),
+      updatedAt: new Date(listing.updated_at).toISOString(),
+    };
+
+    const effectiveLoanId = listing.loan_id ? BigInt(listing.loan_id) : (listing.id ? BigInt(listing.id) : 0n);
+    const pricing = LoanPricingService.calculatePricing(target, interestBps, tenureMonths);
+    const kfs = LoanPricingService.generateKeyFactStatement(
+      effectiveLoanId,
+      listing.anonymized_borrower_code,
+      listing.risk_grade,
+      target,
+      interestBps,
+      tenureMonths
+    );
+
+    const result: any = {
+      opportunity,
+      pricing,
+      kfs,
+      statutoryRiskWarnings: STATUTORY_RISK_WARNINGS,
+    };
+
+    if (isOps) {
+      result.operationsReviewDetails = {
+        makerUserId: listing.maker_user_id ? Number(listing.maker_user_id) : null,
+        makerNotes: listing.maker_notes,
+        makerSubmittedAt: listing.maker_submitted_at
+          ? new Date(listing.maker_submitted_at).toISOString()
+          : null,
+        checkerUserId: listing.checker_user_id ? Number(listing.checker_user_id) : null,
+        checkerNotes: listing.checker_notes,
+        checkerApprovedAt: listing.checker_approved_at
+          ? new Date(listing.checker_approved_at).toISOString()
+          : null,
+        rejectionReason: listing.rejection_reason,
+        withdrawnReason: listing.withdrawn_reason,
+      };
+    }
+
+    return result;
+  }
+
+  /**
+   * Fetches pending listings for Operations Maker-Checker queue
+   */
+  public static async getPendingReviewListings(db?: any): Promise<any[]> {
+    const client = db || (await PostgresConnectionManager.getClient());
+    const res = await client.query(`
+      SELECT m.*, lr.reference_number as loan_request_reference, lr.loan_purpose,
+             u.email as maker_email
+      FROM marketplace_listings m
+      LEFT JOIN borrower_loan_requests lr ON lr.id = m.loan_request_id
+      LEFT JOIN auth_users u ON u.id = m.maker_user_id
+      WHERE m.status = 'PENDING_LISTING_REVIEW'
+      ORDER BY m.created_at ASC;
+    `);
+    return res.rows.map((row: any) => ({
+      id: row.id.toString(),
+      listingUuid: row.listing_uuid,
+      loanRequestId: row.loan_request_id ? row.loan_request_id.toString() : null,
+      loanRequestReference: row.loan_request_reference || 'N/A',
+      anonymizedBorrowerCode: row.anonymized_borrower_code,
+      borrowerCityTier: row.borrower_city_tier,
+      borrowerIndustry: row.borrower_industry,
+      borrowerIncomeBracket: row.borrower_income_bracket,
+      riskGrade: row.risk_grade,
+      riskCategory: row.risk_category,
+      internalScore: row.internal_score,
+      purposeCategory: row.purpose_category || row.loan_purpose,
+      targetPrincipalPaise: BigInt(row.target_principal_paise),
+      tenureMonths: Number(row.tenure_months),
+      interestRateBps: Number(row.interest_rate_bps),
+      status: row.status,
+      makerUserId: row.maker_user_id ? Number(row.maker_user_id) : null,
+      makerEmail: row.maker_email || null,
+      makerNotes: row.maker_notes,
+      makerSubmittedAt: row.maker_submitted_at ? new Date(row.maker_submitted_at).toISOString() : null,
+      createdAt: new Date(row.created_at).toISOString(),
+    }));
+  }
+
   private static mapRowToListing(row: any): MarketplaceListingSummary {
     const target = BigInt(row.target_principal_paise);
-    const funded = BigInt(row.funded_principal_paise);
+    const funded = BigInt(row.funded_principal_paise || 0);
     const fundingPercent = target > 0n ? Number((funded * 10000n) / target) / 100 : 0;
 
     return {
       id: BigInt(row.id),
       listingUuid: row.listing_uuid,
-      loanId: BigInt(row.loan_id),
-      applicationId: BigInt(row.application_id),
+      loanId: row.loan_id ? BigInt(row.loan_id) : 0n,
+      applicationId: row.application_id ? BigInt(row.application_id) : 0n,
       anonymizedBorrowerCode: row.anonymized_borrower_code,
       borrowerCityTier: row.borrower_city_tier,
       borrowerIndustry: row.borrower_industry,
@@ -909,7 +1898,11 @@ export class MarketplaceService {
       creditScore: row.credit_score,
       targetPrincipalPaise: target,
       fundedPrincipalPaise: funded,
-      remainingPrincipalPaise: BigInt(row.remaining_principal_paise),
+      remainingPrincipalPaise: BigInt(
+        row.remaining_principal_paise !== null && row.remaining_principal_paise !== undefined
+          ? row.remaining_principal_paise
+          : target
+      ),
       fundingPercent,
       tenureMonths: row.tenure_months,
       interestRateBps: row.interest_rate_bps,

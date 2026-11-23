@@ -72,6 +72,7 @@ import { runPhase1922RegulatoryCitationTests } from './phase-19.2.2/regulatory-c
 import { runPhase20BorrowerLoanRequestTests } from './phase-20/borrower-loan-request-lifecycle.test';
 import { runPhase201LoanRequestIntegrityAuditTests } from './phase-20.1/loan-request-integrity-audit.test';
 import { runPhase2011AggregateExposureFinalVerificationTests } from './phase-20.1.1/aggregate-exposure-final-verification.test';
+import { runPhase21MarketplaceOpportunityDiscoveryTests } from './phase-21/marketplace-listing-opportunity-discovery.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -154,6 +155,7 @@ async function main() {
     { name: 'Phase 20 Borrower Loan Request & Application Lifecycle Foundation', fn: runPhase20BorrowerLoanRequestTests },
     { name: 'Phase 20.1 Loan Request Integrity, Regulatory Boundary & Closure Audit', fn: runPhase201LoanRequestIntegrityAuditTests },
     { name: 'Phase 20.1.1 Final Aggregate Exposure Concurrency & Double-Counting Verification', fn: runPhase2011AggregateExposureFinalVerificationTests },
+    { name: 'Phase 21 Marketplace Listing & Opportunity Discovery Foundation', fn: runPhase21MarketplaceOpportunityDiscoveryTests },
   ];
 
   for (const suite of suites) {

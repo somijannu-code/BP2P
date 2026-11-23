@@ -27,6 +27,7 @@ import { BusinessAnalyticsView } from '@/components/admin/BusinessAnalyticsView'
 import { UnderwriterReviewDashboard } from '@/components/admin/UnderwriterReviewDashboard';
 import BorrowerLoanRequestFlow from '@/components/borrower/BorrowerLoanRequestFlow';
 import LoanRequestOperationsQueue from '@/components/admin/LoanRequestOperationsQueue';
+import MarketplaceOperationsQueue from '@/components/admin/MarketplaceOperationsQueue';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
@@ -229,7 +230,11 @@ export default function Home() {
         ) : (
           /* Operations & Compliance (ADMIN) */
           <>
-            {activeTab === 'loan_requests_queue' || activeTab === 'loan_requests_ops' ? (
+            {activeTab === 'marketplace_ops' || activeTab === 'marketplace_queue' ? (
+              <div className="py-6 px-4">
+                <MarketplaceOperationsQueue />
+              </div>
+            ) : activeTab === 'loan_requests_queue' || activeTab === 'loan_requests_ops' ? (
               <div className="py-6 px-4">
                 <LoanRequestOperationsQueue />
               </div>

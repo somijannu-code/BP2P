@@ -128,7 +128,8 @@ export default function ManualMarketplaceView() {
       
       const matchesSearch = !query || borrowerCode.includes(query) || industry.includes(query);
       
-      const matchesGrade = selectedGrade === 'ALL' || l.riskGrade === selectedGrade;
+      const normalizedListingGrade = (l.riskGrade || '').replace(/^GRADE_/, '');
+      const matchesGrade = selectedGrade === 'ALL' || l.riskGrade === selectedGrade || normalizedListingGrade === selectedGrade;
 
       let matchesTenure = true;
       if (selectedTenure === 'SHORT') matchesTenure = l.tenureMonths <= 6;
@@ -153,6 +154,13 @@ export default function ManualMarketplaceView() {
     setConsentCap(false);
   };
 
+  // CSRF token extraction helper
+  const getCsrfHeaders = (): Record<string, string> => {
+    if (typeof document === 'undefined') return {};
+    const match = document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
+    return match ? { 'x-csrf-token': match[1] } : {};
+  };
+
   // Step 1: Preview Investment
   const handlePreviewInvestment = async () => {
     if (!selectedListing) return;
@@ -164,6 +172,7 @@ export default function ManualMarketplaceView() {
         credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
+          ...getCsrfHeaders(),
         },
         body: JSON.stringify({
           listingId: selectedListing.id,
@@ -218,6 +227,7 @@ export default function ManualMarketplaceView() {
         credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
+          ...getCsrfHeaders(),
         },
         body: JSON.stringify({
           listingId: selectedListing.id,
@@ -246,15 +256,18 @@ export default function ManualMarketplaceView() {
   };
 
   const getGradeBadge = (grade: string) => {
-    switch (grade) {
+    const normalized = (grade || '').replace(/^GRADE_/, '');
+    switch (normalized) {
       case 'A':
         return <Badge variant="success" size="sm" dot>Grade A</Badge>;
       case 'B':
         return <Badge variant="info" size="sm" dot>Grade B</Badge>;
       case 'C':
         return <Badge variant="warning" size="sm" dot>Grade C</Badge>;
+      case 'D':
+        return <Badge variant="danger" size="sm" dot>Grade D</Badge>;
       default:
-        return <Badge variant="danger" size="sm" dot>Grade {grade}</Badge>;
+        return <Badge variant="neutral" size="sm" dot>Grade {normalized || 'N/A'}</Badge>;
     }
   };
 
@@ -439,7 +452,7 @@ export default function ManualMarketplaceView() {
                   </div>
 
                   {/* Financial Metrics Strip */}
-                  <div className="grid grid-cols-2 gap-2 p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 text-xs">
+                  <div className="grid grid-cols-3 gap-2 p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 text-xs">
                     <div>
                       <span className="text-[10px] text-slate-400 block">Interest Rate</span>
                       <strong className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100">
@@ -452,6 +465,15 @@ export default function ManualMarketplaceView() {
                         {listing.tenureMonths} Months
                       </strong>
                     </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Internal Score</span>
+                      <strong className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100">
+                        {listing.internalScore || listing.creditScore || 750}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="text-[9px] text-slate-400 dark:text-slate-500 font-mono italic leading-tight">
+                    {listing.scoreLabel || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE'}
                   </div>
 
                   {/* Funding Progress Bar */}

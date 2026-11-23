@@ -157,4 +157,19 @@ export class SecurityCrypto {
     decrypted += decipher.final('utf8');
     return decrypted;
   }
+
+  /**
+   * Generates a non-sequential, cryptographically secure pseudonym for marketplace discovery.
+   * Format: BORROWER-XXXXXXXX (e.g. BORROWER-7K9W2X4A)
+   * Complies with DPDP Act 2023 & RBI Paragraph 40 by preventing correlation to sequential IDs.
+   */
+  public static generateBorrowerPseudonym(): string {
+    const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // Exclude ambiguous chars (0, O, 1, I)
+    const bytes = crypto.randomBytes(8);
+    let code = '';
+    for (let i = 0; i < 8; i++) {
+      code += chars[bytes[i] % chars.length];
+    }
+    return `BORROWER-${code}`;
+  }
 }
