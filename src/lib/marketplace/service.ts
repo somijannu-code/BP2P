@@ -25,6 +25,7 @@ import crypto from 'crypto';
 export const STATUTORY_RISK_WARNINGS = [
   'RBI MANDATORY RISK DISCLOSURE (Paragraph 46): P2P lending is not an assured return product and involves risk of total loss of principal.',
   'Zero Platform Guarantee: Bankscart does NOT guarantee or assure recovery of principal or payment of interest.',
+  'Model A Statutory Mandate (RBI Paragraph 34): Lenders must affirmatively select individual borrower opportunities. Automated investment pooling, portfolio auto-sweeps, and FMPP are strictly prohibited under RBI Master Direction 2025.',
   'Reserve Bank of India does not accept any responsibility or guarantee about the present position as to the financial soundness of the platform or for the correctness of any statements or representations made or opinions expressed.',
   'Lenders must independently review borrower disclosures and Key Fact Statement (KFS) prior to affirmative commitment.',
   'Credit assessment shown is an internal sandbox scoring model and does NOT represent an external credit bureau rating.',

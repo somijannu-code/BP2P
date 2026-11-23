@@ -1,18 +1,28 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { 
-  ShieldCheck, Search, Filter, AlertTriangle, CheckCircle2, ChevronRight, 
-  X, Info, Landmark, Check, ArrowRight, RefreshCw, FileText, Lock, HelpCircle
-} from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { Input, Select } from '@/components/ui/Input';
 import { MoneyDisplay } from '@/components/ui/MoneyDisplay';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { 
+  ShieldCheck, 
+  AlertTriangle, 
+  Search, 
+  Info, 
+  ArrowRight, 
+  CheckCircle2, 
+  Clock, 
+  TrendingUp, 
+  Percent, 
+  RefreshCw,
+  Building,
+  MapPin,
+  Briefcase,
+  AlertCircle
+} from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
 
 export default function ManualMarketplaceView() {
@@ -23,20 +33,8 @@ export default function ManualMarketplaceView() {
   const [selectedTenure, setSelectedTenure] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ACTIVE');
 
-  // Investment Modal State
+  // Read-Only Listing Inspection Modal State
   const [selectedListing, setSelectedListing] = useState<any | null>(null);
-  const [modalStep, setModalStep] = useState<'DETAILS' | 'CONSENT' | 'SUCCESS'>('DETAILS');
-  const [commitAmount, setCommitAmount] = useState<number>(5000);
-  const [previewData, setPreviewData] = useState<any | null>(null);
-  const [previewLoading, setPreviewLoading] = useState<boolean>(false);
-  const [commitLoading, setCommitLoading] = useState<boolean>(false);
-  const [commitResult, setCommitResult] = useState<any | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // Consent Checkboxes
-  const [consentKfs, setConsentKfs] = useState<boolean>(false);
-  const [consentAffirmative, setConsentAffirmative] = useState<boolean>(false);
-  const [consentCap, setConsentCap] = useState<boolean>(false);
   const [showConsentInfo, setShowConsentInfo] = useState<boolean>(false);
 
   // Fetch live marketplace listings
@@ -104,17 +102,6 @@ export default function ManualMarketplaceView() {
       const m = params.get('modal');
       if (m === 'details' && !selectedListing) {
         setSelectedListing(listings[0]);
-        setModalStep('DETAILS');
-      } else if (m === 'consent' && !selectedListing) {
-        setSelectedListing(listings[0]);
-        setModalStep('CONSENT');
-        setPreviewData({
-          slicePrincipalPaise: 500000,
-          expectedMonthlyPayoutPaise: 45000,
-          totalExpectedInterestPaise: 40000,
-          targetAnnualYieldPercent: 13.5,
-          previewId: 'PREV-AUTO-2026',
-        });
       }
     }
   }, [listings, selectedListing]);
@@ -140,119 +127,9 @@ export default function ManualMarketplaceView() {
     });
   }, [listings, searchQuery, selectedGrade, selectedTenure]);
 
-  // Open Details Modal
+  // Open Details Modal for Inspection
   const handleOpenListing = (listing: any) => {
     setSelectedListing(listing);
-    setModalStep('DETAILS');
-    const defaultAmt = Math.min(5000, Number(listing.remainingPrincipalAmount) || 5000);
-    setCommitAmount(defaultAmt);
-    setPreviewData(null);
-    setCommitResult(null);
-    setErrorMsg(null);
-    setConsentKfs(false);
-    setConsentAffirmative(false);
-    setConsentCap(false);
-  };
-
-  // CSRF token extraction helper
-  const getCsrfHeaders = (): Record<string, string> => {
-    if (typeof document === 'undefined') return {};
-    const match = document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
-    return match ? { 'x-csrf-token': match[1] } : {};
-  };
-
-  // Step 1: Preview Investment
-  const handlePreviewInvestment = async () => {
-    if (!selectedListing) return;
-    setPreviewLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetch('/api/v1/lender/investments/preview', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getCsrfHeaders(),
-        },
-        body: JSON.stringify({
-          listingId: selectedListing.id,
-          amountPaise: commitAmount * 100,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to preview investment');
-      }
-
-      const p = data.preview;
-      const proposedPaise = p.proposedAmountPaise || p.slicePrincipalPaise || (commitAmount * 100);
-      const monthlyPaise = p.estimatedMonthlyPayoutPaise || p.expectedMonthlyPayoutPaise || 0;
-      const tenure = selectedListing.tenureMonths || 12;
-      const totalExpectedInterest = p.totalExpectedInterestPaise !== undefined
-        ? p.totalExpectedInterestPaise
-        : Math.max(0, (Number(monthlyPaise) * tenure) - Number(proposedPaise));
-      const annualYield = p.indicativeInterestRateBps 
-        ? (p.indicativeInterestRateBps / 100).toFixed(1)
-        : (p.targetAnnualYieldPercent || selectedListing.interestRatePercent || 13.5);
-
-      setPreviewData({
-        ...p,
-        previewUuid: p.previewUuid || p.previewId,
-        slicePrincipalPaise: proposedPaise,
-        expectedMonthlyPayoutPaise: monthlyPaise,
-        totalExpectedInterestPaise: totalExpectedInterest,
-        targetAnnualYieldPercent: annualYield,
-      });
-      setModalStep('CONSENT');
-    } catch (err: any) {
-      setErrorMsg(err.message);
-    } finally {
-      setPreviewLoading(false);
-    }
-  };
-
-  // Step 2: Confirm Commit with Explicit Affirmative Consent
-  const handleConfirmCommit = async () => {
-    if (!consentKfs || !consentAffirmative || !consentCap) {
-      setErrorMsg('You must affirmatively check all 3 statutory declarations to proceed.');
-      return;
-    }
-
-    setCommitLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetch('/api/v1/lender/investments/commit', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getCsrfHeaders(),
-        },
-        body: JSON.stringify({
-          listingId: selectedListing.id,
-          amountPaise: commitAmount * 100,
-          para34BorrowerApproval: consentAffirmative,
-          para46RiskDeclarationAcknowledged: consentKfs,
-          explicitAffirmativeConsent: consentAffirmative && consentKfs && consentCap,
-          previewUuid: previewData?.previewUuid || previewData?.previewId || 'direct_preview',
-          kfsHash: previewData?.kfsHash,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Investment commit rejected by subledger engine');
-      }
-
-      setCommitResult(data);
-      setModalStep('SUCCESS');
-      fetchListings();
-    } catch (err: any) {
-      setErrorMsg(err.message);
-    } finally {
-      setCommitLoading(false);
-    }
   };
 
   const getGradeBadge = (grade: string) => {
@@ -276,7 +153,7 @@ export default function ManualMarketplaceView() {
       {/* Page Header */}
       <PageHeader
         title="Manual P2P Marketplace (Model A)"
-        description="Inspect credit-appraised borrower opportunities and manually select loan slices. Strictly compliant with RBI Master Direction 2025 Paragraph 34 (Individual Lender Approval) and Paragraph 28 (₹50k Single-Borrower Cap)."
+        description="Explore credit-appraised borrower opportunities under Model A governance. Strictly compliant with RBI Master Direction 2025 Paragraph 34 (Explicit Individual Lender Selection) and Paragraph 27/28 statutory exposure caps. Sandbox marketplace — discovery and inspection only. Lending, investment, commitment, funding, and disbursement are not available in this phase."
         badge={
           <div className="flex items-center gap-1.5">
             <Badge variant="brand" size="sm">
@@ -310,6 +187,17 @@ export default function ManualMarketplaceView() {
         }
       />
 
+      {/* Scope Clarification Alert */}
+      <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>
+            <strong>Sandbox marketplace — discovery and inspection only.</strong> Lending, investment, commitment, funding, and disbursement are not available in this phase.
+          </span>
+        </div>
+        <Badge variant="neutral" size="sm">Phase 21 Discovery</Badge>
+      </div>
+
       {/* Filter and Search Bar */}
       <Card>
         <CardContent className="p-4">
@@ -319,7 +207,7 @@ export default function ManualMarketplaceView() {
                 <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search by ID (e.g. BL-7821) or Purpose..."
+                  placeholder="Search by ID (e.g. BL-7821) or Industry..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
@@ -381,131 +269,138 @@ export default function ManualMarketplaceView() {
         </CardContent>
       </Card>
 
-      {/* Listing Cards Grid */}
-      {listings.length === 0 ? (
-        <EmptyState
-          icon={<AlertTriangle className="w-6 h-6 text-amber-500" />}
-          title="No Marketplace Listings Currently Published"
-          description="There are currently 0 underwritten borrower opportunities published for manual lender allocation. Under Model A, all loan listings require multi-tier credit evaluation and operational authorization before publication."
-          action={
-            <Button variant="outline" size="sm" onClick={fetchListings} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
-              Check for Newly Published Listings
-            </Button>
-          }
-        />
-      ) : filteredListings.length === 0 ? (
-        <EmptyState
-          icon={<Filter className="w-6 h-6 text-slate-400" />}
-          title="No Listings Match Filter Criteria"
-          description="Try broadening your filter selection to view available opportunities."
-          action={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedGrade('ALL');
-                setSelectedTenure('ALL');
-              }}
-            >
-              Reset All Filters
-            </Button>
-          }
-        />
-      ) : (
+      {/* Listings Grid */}
+      {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <Card key={i} className="animate-pulse h-64 bg-slate-100 dark:bg-slate-800/40" />
+          ))}
+        </div>
+      ) : filteredListings.length === 0 ? (
+        <Card className="text-center py-12">
+          <CardContent className="space-y-3">
+            <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
+              <Search className="w-6 h-6" />
+            </div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              No borrower opportunities found
+            </h3>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              No active listings match your current search and filter criteria. Try adjusting your filters.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredListings.map((listing) => {
-            const progress = listing.targetPrincipalAmount > 0
-              ? Math.min(100, Math.round((listing.fundedPrincipalAmount / listing.targetPrincipalAmount) * 100))
-              : 0;
-
-            const isFullyFunded = listing.status === 'FULLY_FUNDED' || listing.remainingPrincipalAmount <= 0;
+            const isPaused = listing.status === 'PAUSED';
+            const isWithdrawn = listing.status === 'WITHDRAWN';
+            const isRejected = listing.status === 'REJECTED';
 
             return (
-              <Card
-                key={listing.id}
-                className="flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+              <Card 
+                key={listing.id} 
+                className="flex flex-col justify-between hover:shadow-md transition-shadow border-slate-200 dark:border-slate-800"
               >
-                <div className="p-5 space-y-4">
-                  {/* Top Bar: Anonymized ID & Risk Badge */}
-                  <div className="flex items-center justify-between">
+                <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/60">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
-                          {listing.anonymizedBorrowerId}
+                        <span className="font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
+                          {listing.anonymizedBorrowerCode || listing.anonymizedBorrowerId}
                         </span>
-                        <span className="text-[10px] text-slate-400">• #{listing.id}</span>
+                        {listing.borrowerCityTier && (
+                          <Badge variant="neutral" size="sm">
+                            {listing.borrowerCityTier}
+                          </Badge>
+                        )}
                       </div>
-                      <span className="text-[10px] text-slate-400 uppercase font-medium">
-                        {listing.borrowerCityTier || 'Tier 1'} • {listing.borrowerIndustry || 'Salaried'}
-                      </span>
+                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                        {listing.borrowerIndustry || listing.purpose}
+                      </p>
                     </div>
                     {getGradeBadge(listing.riskGrade)}
                   </div>
+                </CardHeader>
 
-                  {/* Loan Purpose */}
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block mb-0.5">Stated End-Use</span>
-                    <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-1">
-                      {listing.purpose}
-                    </h4>
-                  </div>
-
-                  {/* Financial Metrics Strip */}
-                  <div className="grid grid-cols-3 gap-2 p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 text-xs">
+                <CardContent className="py-4 space-y-3 text-xs flex-1">
+                  {/* Financial Overview Grid */}
+                  <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/30">
                     <div>
-                      <span className="text-[10px] text-slate-400 block">Interest Rate</span>
-                      <strong className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100">
+                      <span className="text-[10px] text-slate-400 block uppercase font-medium">Interest Rate</span>
+                      <strong className="text-slate-800 dark:text-slate-200 flex items-center gap-1 text-sm">
+                        <TrendingUp className="w-3.5 h-3.5 text-brand-500" />
                         {listing.interestRatePercent}% p.a.
                       </strong>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 block">Tenure</span>
-                      <strong className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <span className="text-[10px] text-slate-400 block uppercase font-medium">Tenure</span>
+                      <strong className="text-slate-800 dark:text-slate-200 flex items-center gap-1 text-sm">
+                        <Clock className="w-3.5 h-3.5 text-indigo-500" />
                         {listing.tenureMonths} Months
                       </strong>
                     </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 block">Internal Score</span>
-                      <strong className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100">
-                        {listing.internalScore || listing.creditScore || 750}
-                      </strong>
-                    </div>
-                  </div>
-                  <div className="text-[9px] text-slate-400 dark:text-slate-500 font-mono italic leading-tight">
-                    {listing.scoreLabel || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE'}
                   </div>
 
-                  {/* Funding Progress Bar */}
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-[11px] font-mono">
-                      <span className="text-slate-500">Funded: {progress}%</span>
-                      <span className="text-slate-700 dark:text-slate-300 font-semibold">
-                        ₹{formatRupees(listing.remainingPrincipalAmount, false)} remaining
+                  {/* Principal Details */}
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-slate-500">Requested Principal</span>
+                      <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                        ₹{formatRupees(listing.targetPrincipalAmount, false)}
                       </span>
                     </div>
-                    <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          isFullyFunded ? 'bg-emerald-500' : 'bg-slate-900 dark:bg-white'
-                        }`}
-                        style={{ width: `${progress}%` }}
-                      />
+
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-slate-500">Tenure Limit</span>
+                      <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                        ≤ 36M (RBI Para 29)
+                      </span>
                     </div>
                   </div>
-                </div>
 
-                {/* Card Action Button */}
+                  {/* Internal Credit Assessment Details */}
+                  {listing.internalScore && (
+                    <div className="p-2 rounded-lg bg-slate-100/70 dark:bg-slate-800/50 space-y-1">
+                      <div className="flex justify-between items-center text-[11px]">
+                        <span className="text-slate-500">Assessment Score:</span>
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                          {listing.internalScore} / 900
+                        </span>
+                      </div>
+                      <p className="text-[9px] text-slate-400 leading-tight">
+                        {listing.scoreLabel || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE'}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Status Banner */}
+                  {isPaused && (
+                    <div className="p-1.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 text-[11px] text-center font-medium">
+                      Listing Currently Paused by Operations
+                    </div>
+                  )}
+                  {isWithdrawn && (
+                    <div className="p-1.5 rounded-md bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-[11px] text-center font-medium">
+                      Withdrawn by Borrower
+                    </div>
+                  )}
+                  {isRejected && (
+                    <div className="p-1.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[11px] text-center font-medium">
+                      Rejected by Operations Checker
+                    </div>
+                  )}
+                </CardContent>
+
                 <div className="p-4 pt-0">
                   <Button
-                    variant={isFullyFunded ? 'outline' : 'primary'}
+                    variant="outline"
                     size="sm"
                     className="w-full"
-                    disabled={isFullyFunded}
                     onClick={() => handleOpenListing(listing)}
                     rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
                   >
-                    {isFullyFunded ? 'Fully Funded' : 'Inspect & Commit Slice'}
+                    Inspect Opportunity
                   </Button>
                 </div>
               </Card>
@@ -514,252 +409,129 @@ export default function ManualMarketplaceView() {
         </div>
       )}
 
-      {/* Investment Commitment Modal */}
+      {/* Borrower Opportunity Inspection Modal (READ-ONLY) */}
       {selectedListing && (
         <Modal
           isOpen={true}
           onClose={() => setSelectedListing(null)}
-          title={`Loan ${selectedListing.anonymizedBorrowerId}`}
-          description={`Listing #${selectedListing.id} • Grade ${selectedListing.riskGrade} • Model A Allocation`}
+          title={`Borrower Opportunity: ${selectedListing.anonymizedBorrowerId}`}
+          description={`Listing #${selectedListing.id} • Risk Grade ${selectedListing.riskGrade || 'A'} • Read-Only Discovery`}
           maxWidth="2xl"
           footer={
-            modalStep === 'DETAILS' ? (
-              <>
-                <Button variant="outline" size="sm" onClick={() => setSelectedListing(null)}>
-                  Cancel
-                </Button>
-                <Button
-                  variant="brand"
-                  size="sm"
-                  isLoading={previewLoading}
-                  onClick={handlePreviewInvestment}
-                  rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-                >
-                  Preview Schedule & KFS
-                </Button>
-              </>
-            ) : modalStep === 'CONSENT' ? (
-              <>
-                <Button variant="outline" size="sm" onClick={() => setModalStep('DETAILS')}>
-                  ← Back to Details
-                </Button>
-                <Button
-                  variant="brand"
-                  size="sm"
-                  isLoading={commitLoading}
-                  disabled={!consentKfs || !consentAffirmative || !consentCap}
-                  onClick={handleConfirmCommit}
-                  rightIcon={<ShieldCheck className="w-4 h-4" />}
-                >
-                  Confirm & Commit Slice
-                </Button>
-              </>
-            ) : (
-              <Button variant="brand" size="sm" onClick={() => setSelectedListing(null)}>
-                Done
-              </Button>
-            )
+            <Button variant="primary" size="sm" onClick={() => setSelectedListing(null)}>
+              Close
+            </Button>
           }
         >
           <div className="space-y-4">
-            {errorMsg && (
-              <div role="alert" className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{errorMsg}</span>
+            {/* Scope Notice Banner */}
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-900 dark:text-amber-200 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Sandbox Marketplace — Discovery and Inspection Only</span>
               </div>
-            )}
+              <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                Lending, investment, commitment, funding, and disbursement are not available in this phase.
+              </p>
+            </div>
 
-            {/* STEP 1: DETAILS */}
-            {modalStep === 'DETAILS' && (
-              <div className="space-y-4">
-                {/* Borrower Disclosures Tile */}
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-                  <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>Anonymized Borrower Disclosures (RBI Master Direction 2025)</span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                    <div>
-                      <span className="text-[10px] text-slate-400 block uppercase font-medium">Employment</span>
-                      <strong className="text-slate-800 dark:text-slate-200">{selectedListing.borrowerIndustry || 'Salaried'}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 block uppercase font-medium">City Tier</span>
-                      <strong className="text-slate-800 dark:text-slate-200">{selectedListing.borrowerCityTier || 'Tier 1'}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 block uppercase font-medium">Interest Rate</span>
-                      <strong className="text-slate-800 dark:text-slate-200">{selectedListing.interestRatePercent}% p.a.</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 block uppercase font-medium">Tenure</span>
-                      <strong className="text-slate-800 dark:text-slate-200">{selectedListing.tenureMonths} Months</strong>
-                    </div>
-                  </div>
+            {/* Borrower Anonymized Disclosures */}
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <span>Anonymized Borrower Disclosures (RBI Master Direction 2025 Paragraph 40 & DPDP Act 2023)</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                <div>
+                  <span className="text-[10px] text-slate-400 block uppercase font-medium">Pseudonym</span>
+                  <strong className="text-slate-800 dark:text-slate-200 font-mono">
+                    {selectedListing.anonymizedBorrowerCode || selectedListing.anonymizedBorrowerId}
+                  </strong>
                 </div>
-
-                {/* Remaining Amount & Cap Info */}
-                <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-                  <span>Remaining to fund: <strong className="font-mono">₹{formatRupees(selectedListing.remainingPrincipalAmount, false)}</strong></span>
-                  <Badge variant="warning" size="sm">Single-Borrower Cap: ₹50,000</Badge>
+                <div>
+                  <span className="text-[10px] text-slate-400 block uppercase font-medium">Employment / Sector</span>
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {selectedListing.borrowerIndustry || 'General Services & Others'}
+                  </strong>
                 </div>
-
-                {/* Commitment Input */}
-                <div className="space-y-2">
-                  <Input
-                    label="Investment Commitment Amount (₹)"
-                    type="number"
-                    min="500"
-                    max={Math.min(selectedListing.remainingPrincipalAmount, 50000)}
-                    step="500"
-                    value={commitAmount}
-                    onChange={(e) => setCommitAmount(Number(e.target.value))}
-                    helperText="Statutory maximum ₹50,000 per borrower under RBI Paragraph 28"
-                    required
-                  />
-
-                  {/* Quick Chips */}
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {[1000, 2500, 5000, 10000].map((amt) => {
-                      if (amt > selectedListing.remainingPrincipalAmount) return null;
-                      return (
-                        <button
-                          key={amt}
-                          type="button"
-                          onClick={() => setCommitAmount(amt)}
-                          className="px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
-                        >
-                          + ₹{formatRupees(amt, false)}
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      onClick={() => setCommitAmount(Math.min(selectedListing.remainingPrincipalAmount, 50000))}
-                      className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                    >
-                      Max Permissible
-                    </button>
-                  </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 block uppercase font-medium">City Tier</span>
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {selectedListing.borrowerCityTier || 'TIER_1_METRO'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 block uppercase font-medium">Income Bracket</span>
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {selectedListing.incomeBracket || 'Binned Bracket'}
+                  </strong>
                 </div>
               </div>
-            )}
+            </div>
 
-            {/* STEP 2: CONSENT & PROJECTION */}
-            {modalStep === 'CONSENT' && previewData && (
-              <div className="space-y-4">
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs">
-                  <div>
-                    <span className="text-[10px] text-slate-400 block uppercase">Committed Principal</span>
-                    <MoneyDisplay paise={BigInt(previewData.slicePrincipalPaise ?? previewData.proposedAmountPaise ?? 0)} size="md" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block uppercase">Expected Monthly</span>
-                    <MoneyDisplay paise={BigInt(previewData.expectedMonthlyPayoutPaise ?? previewData.estimatedMonthlyPayoutPaise ?? 0)} size="md" variant="neutral" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block uppercase">Total Interest</span>
-                    <MoneyDisplay paise={BigInt(previewData.totalExpectedInterestPaise ?? 0)} size="md" variant="success" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block uppercase">Annual Yield</span>
-                    <span className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 block">
-                      {previewData.targetAnnualYieldPercent ?? (previewData.indicativeInterestRateBps ? (previewData.indicativeInterestRateBps / 100).toFixed(1) : '13.5')}% p.a.
-                    </span>
-                  </div>
+            {/* Loan Parameters Overview */}
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200">
+                <Briefcase className="w-4 h-4 text-brand-600" />
+                <span>Loan Parameters & Stated Purpose</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                <div>
+                  <span className="text-[10px] text-slate-400 block uppercase font-medium">Requested Principal</span>
+                  <strong className="text-slate-800 dark:text-slate-200 font-mono text-sm">
+                    ₹{formatRupees(selectedListing.targetPrincipalAmount, false)}
+                  </strong>
                 </div>
-
-                {/* Statutory Risk Notice */}
-                <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-300 space-y-1">
-                  <div className="flex items-center gap-1.5 font-bold">
-                    <AlertTriangle className="w-4 h-4 text-amber-600" />
-                    <span>Statutory Fair Practices Risk Disclosure (RBI Paragraph 46):</span>
-                  </div>
-                  <p className="text-[11px] leading-relaxed">
-                    Uncollateralized lending involves risk of borrower default. Returns are not guaranteed. No guaranteed return of principal or payment of interest.
-                  </p>
+                <div>
+                  <span className="text-[10px] text-slate-400 block uppercase font-medium">Stated Purpose</span>
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {selectedListing.purpose || selectedListing.purposeCategory || 'Working Capital'}
+                  </strong>
                 </div>
-
-                {/* 3 Checkboxes */}
-                <div className="space-y-3 pt-2 text-xs">
-                  <label className="flex items-start gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={consentKfs}
-                      onChange={(e) => setConsentKfs(e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-                    />
-                    <span className="text-slate-700 dark:text-slate-300">
-                      I have inspected the Key Fact Statement (KFS) and risk grade for borrower <strong>{selectedListing.anonymizedBorrowerId}</strong>.
-                    </span>
-                  </label>
-
-                  <label className="flex items-start gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={consentAffirmative}
-                      onChange={(e) => setConsentAffirmative(e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-                    />
-                    <span className="text-slate-700 dark:text-slate-300">
-                      <strong>Affirmative Individual Approval (RBI Paragraph 34):</strong> I explicitly approve this individual recipient before disbursement and direct allocation of ₹{formatRupees(commitAmount, false)} from my escrow balance (zero automated pooling).
-                    </span>
-                  </label>
-
-                  <label className="flex items-start gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={consentCap}
-                      onChange={(e) => setConsentCap(e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-                    />
-                    <span className="text-slate-700 dark:text-slate-300">
-                      I certify that my aggregate exposure to this borrower across all P2P platforms does not exceed ₹50,000 (RBI Paragraph 28 & 30).
-                    </span>
-                  </label>
+                <div>
+                  <span className="text-[10px] text-slate-400 block uppercase font-medium">Loan Tenure</span>
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {selectedListing.tenureMonths} Months
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 block uppercase font-medium">Indicative Annual Rate</span>
+                  <strong className="text-slate-800 dark:text-slate-200 text-brand-600 dark:text-brand-400">
+                    {selectedListing.interestRatePercent}% p.a.
+                  </strong>
                 </div>
               </div>
-            )}
+            </div>
 
-            {/* STEP 3: SUCCESS */}
-            {modalStep === 'SUCCESS' && commitResult && (
-              <div className="space-y-4 text-center py-4">
-                <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-6 h-6" />
-                </div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  Investment Commitment Confirmed
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Funds allocated to loan <strong className="text-slate-800 dark:text-slate-200">{selectedListing.anonymizedBorrowerId}</strong> under Model A subledger controls.
-                </p>
-
-                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19]/60 max-w-md mx-auto text-xs text-left">
-                  <table className="w-full">
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Allocation Slice ID</td>
-                        <td className="p-3 font-mono font-bold text-slate-900 dark:text-slate-100 text-right">{commitResult.sliceId || 'SLC-9921'}</td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Committed Amount</td>
-                        <td className="p-3 font-mono font-bold text-emerald-600 dark:text-emerald-400 text-right">₹{formatRupees(commitAmount, false)}</td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Statutory Consent Hash</td>
-                        <td className="p-3 font-mono text-[10px] text-slate-500 truncate max-w-[200px] text-right">{commitResult.consentHash || 'sha256_verified'}</td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Listing Status</td>
-                        <td className="p-3 text-right">
-                          <Badge variant="brand" size="sm">{commitResult.listingStatus}</Badge>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+            {/* Credit Assessment Tile */}
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  Internal Credit Assessment
+                </span>
+                {getGradeBadge(selectedListing.riskGrade)}
               </div>
-            )}
+              <div className="flex items-center justify-between text-xs pt-1">
+                <span className="text-slate-500">Assessment Score:</span>
+                <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                  {selectedListing.internalScore || '750'} / 900
+                </span>
+              </div>
+              <div className="p-2 rounded bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 text-[11px] text-amber-800 dark:text-amber-300">
+                <strong>Disclaimer:</strong> {selectedListing.scoreLabel || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE'}
+              </div>
+            </div>
+
+            {/* Statutory Risk Disclosures (Paragraph 46) */}
+            <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-300 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <span>Statutory Fair Practices Risk Disclosure (RBI Paragraph 46):</span>
+              </div>
+              <p className="text-[11px] leading-relaxed">
+                Peer-to-peer lending is not an assured return investment. The platform does not guarantee return of principal or payment of interest. In the event of borrower default, there exists a possibility of total loss of principal. Model A governs all opportunities — automated pooling and auto-invest sweeps are strictly prohibited under RBI Master Direction Paragraph 34.
+              </p>
+            </div>
           </div>
         </Modal>
       )}
@@ -784,13 +556,22 @@ export default function ManualMarketplaceView() {
                 1. Individual Lender Approval (Paragraph 34)
               </span>
               <p className="text-slate-600 dark:text-slate-400 text-[11px]">
-                No loan shall be disbursed unless individual lenders have approved the individual recipients. Automated investment pooling and auto-invest sweeps are prohibited.
+                No loan shall be disbursed unless individual lenders have approved the individual recipients. Automated investment pooling and auto-invest sweeps are strictly prohibited.
               </p>
             </div>
 
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <span className="font-bold text-slate-900 dark:text-slate-100 block mb-1">
-                2. Single-Borrower Exposure Cap (Paragraph 28)
+                2. Borrower Aggregate Exposure Cap (Paragraph 27)
+              </span>
+              <p className="text-slate-600 dark:text-slate-400 text-[11px]">
+                The aggregate exposure of a borrower across all P2P platforms shall not exceed ₹10,00,000 at any point in time.
+              </p>
+            </div>
+
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <span className="font-bold text-slate-900 dark:text-slate-100 block mb-1">
+                3. Single-Borrower Exposure Cap (Paragraph 28)
               </span>
               <p className="text-slate-600 dark:text-slate-400 text-[11px]">
                 The exposure of a single lender to the same borrower across all NBFC-P2P platforms shall not exceed ₹50,000.
@@ -799,10 +580,28 @@ export default function ManualMarketplaceView() {
 
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <span className="font-bold text-slate-900 dark:text-slate-100 block mb-1">
-                3. Fair Practices Code Risk Disclosure (Paragraph 46)
+                4. Maximum Loan Maturity (Paragraph 29)
               </span>
               <p className="text-slate-600 dark:text-slate-400 text-[11px]">
-                Lenders explicitly declare understanding unsecured credit risks and absence of guaranteed principal or interest.
+                The maturity of loans originated across the platform shall not exceed 36 months.
+              </p>
+            </div>
+
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <span className="font-bold text-slate-900 dark:text-slate-100 block mb-1">
+                5. Privacy & Data Minimization (Paragraph 40 & DPDP Act 2023)
+              </span>
+              <p className="text-slate-600 dark:text-slate-400 text-[11px]">
+                Direct identifiers (legal name, PAN, Aadhaar, bank details, phone, email) are withheld from discovery feeds; only coarse quasi-identifiers and credit risk assessment attributes are visible.
+              </p>
+            </div>
+
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <span className="font-bold text-slate-900 dark:text-slate-100 block mb-1">
+                6. Fair Practices Code Risk Disclosure (Paragraph 46)
+              </span>
+              <p className="text-slate-600 dark:text-slate-400 text-[11px]">
+                Lenders explicitly declare understanding unsecured credit risks and the absence of guaranteed principal or interest.
               </p>
             </div>
           </div>

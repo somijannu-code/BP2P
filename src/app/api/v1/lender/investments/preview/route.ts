@@ -12,26 +12,12 @@ export async function POST(req: NextRequest) {
     // Strict Server-Side Identity Derivation & BOLA/IDOR Protection
     const lenderId = RBACGuard.assertLenderInvestmentAuthority(auth, body.lenderId);
 
-    const listingId = BigInt(body.listingId);
-    const amountPaise = BigInt(body.amountPaise);
-
-    const preview = await MarketplaceService.previewInvestment(
-      listingId,
-      lenderId,
-      amountPaise
-    );
-
+    // Phase 21 Scope Boundary Enforcement: Investment preview and schedules are strictly deferred to Phase 22.
     return NextResponse.json({
-      success: true,
-      preview: {
-        ...preview,
-        listingId: preview.listingId.toString(),
-        lenderId: preview.lenderId.toString(),
-        proposedAmountPaise: preview.proposedAmountPaise.toString(),
-        estimatedMonthlyPayoutPaise: preview.estimatedMonthlyPayoutPaise.toString(),
-        remainingListingCapacityPaise: preview.remainingListingCapacityPaise.toString(),
-      },
-    });
+      success: false,
+      error: 'INVESTMENT_PREVIEW_PROHIBITED_IN_PHASE_21',
+      message: 'Investment schedule and KFS commitment previews are deferred to Phase 22. In Phase 21, the marketplace operates strictly in read-only discovery and listing inspection mode.',
+    }, { status: 403 });
   } catch (err: any) {
     if (
       err.message?.includes('Unauthorized') ||
