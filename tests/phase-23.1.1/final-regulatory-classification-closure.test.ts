@@ -122,6 +122,56 @@ export async function runPhase23_1_1FinalRegulatoryClassificationClosureTests():
     ON CONFLICT (id) DO NOTHING;
   `);
 
+  async function seedKYC(pId: bigint | number, uId: bigint | number, role: 'BORROWER' | 'LENDER') {
+    const idStr = pId.toString();
+    const uStr = uId.toString();
+    await db.query(`
+      INSERT INTO customer_onboarding_applications (
+        participant_id, application_type, status, current_stage, kyc_risk_category, completed_at
+      ) VALUES ($1, $2, 'KYC_VERIFIED', 'VERIFIED', 'LOW', CURRENT_TIMESTAMP)
+      ON CONFLICT DO NOTHING;
+    `, [idStr, role === 'BORROWER' ? 'BORROWER_INDIVIDUAL' : 'LENDER_INDIVIDUAL']);
+
+    await db.query(`
+      INSERT INTO verification_cases (
+        auth_user_id, participant_id, verification_type, provider_name, provider_reference,
+        status, input_identifier_masked, is_simulated
+      ) VALUES ($1, $2, 'PAN', 'NSDL_SIMULATOR', $3, 'VERIFIED', 'ABCDE1234F', TRUE)
+      ON CONFLICT DO NOTHING;
+    `, [uStr, idStr, `REF_PAN_${idStr}`]);
+
+    await db.query(`
+      INSERT INTO bank_accounts (
+        participant_id, account_number_masked, ifsc_code, bank_name, account_holder_name,
+        is_penny_drop_verified, verification_match_score, account_number_encrypted
+      ) VALUES ($1, 'XXXX1234', 'HDFC0000123', 'HDFC Bank', $2, TRUE, 95, decode('deadbeef', 'hex'))
+      ON CONFLICT DO NOTHING;
+    `, [idStr, `Test User ${idStr}`]);
+
+    await db.query(`
+      INSERT INTO identity_records (
+        participant_id, full_legal_name, date_of_birth, pan_masked, pan_encrypted, pan_blind_index,
+        aadhaar_masked, aadhaar_xml_hash, uidai_ref_token
+      ) VALUES ($1::bigint, $2, '1995-01-01', 'ABCDE1234F', decode('deadbeef', 'hex'), $3, 'XXXX-XXXX-1234', $4, $5)
+      ON CONFLICT DO NOTHING;
+    `, [idStr, `Test User ${idStr}`, `blind_${idStr}`, `hash_${idStr}`, `token_${idStr}`]);
+
+    if (role === 'BORROWER') {
+      await db.query(`
+        INSERT INTO borrower_profiles (
+          participant_id, employment_type, verified_monthly_income_paise, residential_status, calculated_foir_bps, bureau_score
+        ) VALUES ($1, 'SALARIED', 10000000, 'OWNED', 3000, 750)
+        ON CONFLICT (participant_id) DO UPDATE SET
+          calculated_foir_bps = 3000,
+          bureau_score = 750;
+      `, [idStr]);
+    }
+  }
+
+  await seedKYC(9901, 9901, 'BORROWER');
+  await seedKYC(9911, 9911, 'LENDER');
+  await seedKYC(9912, 9912, 'LENDER');
+
   // Helper to create a clean loan request and active listing
   async function createCleanLoanRequestAndListing(
     testSuffix: string,
@@ -149,6 +199,8 @@ export async function runPhase23_1_1FinalRegulatoryClassificationClosureTests():
       [testSuffix, borrowerId.toString()]
     );
     const borrowerAuthUserId = BigInt(uRes.rows[0].id);
+
+    await seedKYC(borrowerId, borrowerAuthUserId, 'BORROWER');
 
     const loanRequestIdRes = await db.query(
       `INSERT INTO borrower_loan_requests (

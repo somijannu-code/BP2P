@@ -109,14 +109,19 @@ export async function runPhase22LenderCommitmentWorkflowTests(): Promise<{
   const allTestUserIds = [...testLenderIds, ...testBorrowerIds];
 
   // Cleanup prior runs
+  await db.query(`DELETE FROM ca_certification_verification_cases WHERE lender_id IN (${allTestUserIds.join(',')}) OR auth_user_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM verification_cases WHERE participant_id IN (${allTestUserIds.join(',')}) OR auth_user_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM customer_onboarding_applications WHERE participant_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM bank_accounts WHERE participant_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM identity_records WHERE participant_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM lender_commitment_lifecycle_events WHERE commitment_id IN (SELECT id FROM lender_commitments WHERE auth_user_id IN (${allTestUserIds.join(',')}));`);
   await db.query(`DELETE FROM lender_commitments WHERE auth_user_id IN (${allTestUserIds.join(',')}) OR lender_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM marketplace_listings WHERE auth_user_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM borrower_loan_requests WHERE auth_user_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM lender_profiles WHERE participant_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM borrower_profiles WHERE participant_id IN (${allTestUserIds.join(',')});`);
-  await db.query(`DELETE FROM participants WHERE id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM auth_users WHERE id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM participants WHERE id IN (${allTestUserIds.join(',')});`);
 
   // Seed Users & Participants (participants must be inserted BEFORE auth_users due to foreign key)
   for (const uid of testLenderIds) {
@@ -154,6 +159,88 @@ export async function runPhase22LenderCommitmentWorkflowTests(): Promise<{
       [uid]
     );
   }
+
+  // Seed KYC for Test Participants
+  for (const uid of testLenderIds) {
+    await db.query(`
+      INSERT INTO customer_onboarding_applications (
+        participant_id, application_type, status, current_stage, kyc_risk_category, completed_at
+      ) VALUES ($1, 'LENDER_INDIVIDUAL', 'KYC_VERIFIED', 'VERIFIED', 'LOW', CURRENT_TIMESTAMP)
+      ON CONFLICT DO NOTHING;
+    `, [uid.toString()]);
+
+    await db.query(`
+      INSERT INTO verification_cases (
+        auth_user_id, participant_id, verification_type, provider_name, provider_reference,
+        status, input_identifier_masked, is_simulated
+      ) VALUES ($1, $1, 'PAN', 'NSDL_SIMULATOR', $2, 'VERIFIED', 'ABCDE1234F', TRUE)
+      ON CONFLICT DO NOTHING;
+    `, [uid.toString(), `REF_PAN_${uid}`]);
+
+    await db.query(`
+      INSERT INTO bank_accounts (
+        participant_id, account_number_masked, ifsc_code, bank_name, account_holder_name,
+        is_penny_drop_verified, verification_match_score, account_number_encrypted
+      ) VALUES ($1, 'XXXX1234', 'HDFC0000123', 'HDFC Bank', 'Test Account Holder', TRUE, 95, decode('deadbeef', 'hex'))
+      ON CONFLICT DO NOTHING;
+    `, [uid.toString()]);
+
+    await db.query(`
+      INSERT INTO identity_records (
+        participant_id, full_legal_name, date_of_birth, pan_masked, pan_encrypted, pan_blind_index,
+        aadhaar_masked, aadhaar_xml_hash, uidai_ref_token
+      ) VALUES ($1, $2, '1990-01-01', 'ABCDE1234F', decode('deadbeef', 'hex'), $3, 'XXXX-XXXX-1234', $4, $5)
+      ON CONFLICT DO NOTHING;
+    `, [uid.toString(), `Lender ${uid}`, `blind_lnd_${uid}`, `hash_lnd_${uid}`, `token_lnd_${uid}`]);
+  }
+
+  for (const uid of testBorrowerIds) {
+    await db.query(`
+      INSERT INTO customer_onboarding_applications (
+        participant_id, application_type, status, current_stage, kyc_risk_category, completed_at
+      ) VALUES ($1, 'BORROWER_INDIVIDUAL', 'KYC_VERIFIED', 'VERIFIED', 'LOW', CURRENT_TIMESTAMP)
+      ON CONFLICT DO NOTHING;
+    `, [uid.toString()]);
+
+    await db.query(`
+      INSERT INTO verification_cases (
+        auth_user_id, participant_id, verification_type, provider_name, provider_reference,
+        status, input_identifier_masked, is_simulated
+      ) VALUES ($1, $1, 'PAN', 'NSDL_SIMULATOR', $2, 'VERIFIED', 'ABCDE1234F', TRUE)
+      ON CONFLICT DO NOTHING;
+    `, [uid.toString(), `REF_PAN_${uid}`]);
+
+    await db.query(`
+      INSERT INTO bank_accounts (
+        participant_id, account_number_masked, ifsc_code, bank_name, account_holder_name,
+        is_penny_drop_verified, verification_match_score, account_number_encrypted
+      ) VALUES ($1, 'XXXX1234', 'HDFC0000123', 'HDFC Bank', 'Test Account Holder', TRUE, 95, decode('deadbeef', 'hex'))
+      ON CONFLICT DO NOTHING;
+    `, [uid.toString()]);
+
+    await db.query(`
+      INSERT INTO identity_records (
+        participant_id, full_legal_name, date_of_birth, pan_masked, pan_encrypted, pan_blind_index,
+        aadhaar_masked, aadhaar_xml_hash, uidai_ref_token
+      ) VALUES ($1, $2, '1995-01-01', 'ABCDE1234F', decode('deadbeef', 'hex'), $3, 'XXXX-XXXX-1234', $4, $5)
+      ON CONFLICT DO NOTHING;
+    `, [uid.toString(), `Borrower ${uid}`, `blind_brw_${uid}`, `hash_brw_${uid}`, `token_brw_${uid}`]);
+
+    await db.query(`
+      UPDATE borrower_profiles
+      SET calculated_foir_bps = 3000, bureau_score = 750
+      WHERE participant_id = $1;
+    `, [uid.toString()]);
+  }
+
+  // Seed CA Verification Case for 9852 (CA Certified Lender)
+  await db.query(`
+    INSERT INTO ca_certification_verification_cases (
+      case_uuid, lender_id, auth_user_id, ca_membership_number, ca_udin, ca_certified_net_worth_paise,
+      ca_cert_issue_date, ca_cert_expiry_date, status, checker_decision, checker_user_id, checker_evaluated_at
+    ) VALUES (gen_random_uuid(), 9852, 9852, '123456', '24098765AAAAAA1234', 750000000, CURRENT_DATE, CURRENT_DATE + INTERVAL '180 days', 'VERIFIED', 'APPROVED', 9852, CURRENT_TIMESTAMP)
+    ON CONFLICT DO NOTHING;
+  `);
 
   // Seed Lender Profiles:
   // 9851: Standard (No CA certificate, uncertified cap = ₹10,00,000)
@@ -882,6 +969,11 @@ export async function runPhase22LenderCommitmentWorkflowTests(): Promise<{
   });
 
   // Final cleanup of test users
+  await db.query(`DELETE FROM ca_certification_verification_cases WHERE lender_id IN (${allTestUserIds.join(',')}) OR auth_user_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM verification_cases WHERE participant_id IN (${allTestUserIds.join(',')}) OR auth_user_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM customer_onboarding_applications WHERE participant_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM bank_accounts WHERE participant_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM identity_records WHERE participant_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM lender_commitment_lifecycle_events WHERE commitment_id IN (SELECT id FROM lender_commitments WHERE auth_user_id IN (${allTestUserIds.join(',')}));`);
   await db.query(`DELETE FROM lender_commitments WHERE auth_user_id IN (${allTestUserIds.join(',')}) OR lender_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM marketplace_listings WHERE auth_user_id IN (${allTestUserIds.join(',')});`);

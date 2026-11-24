@@ -95,42 +95,104 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
   const initialDelinquencyCount = parseInt(baselineDelinquency.rows[0].count, 10);
 
   // ---------------------------------------------------------------------------
-  // Seed Static Test Participants & Operators
+  // Seed Static Test Participants & Operators (Isolated dedicated IDs: 9831, 9841-9843, 9871-9879)
   // ---------------------------------------------------------------------------
+  const allTestUserIds = [9831, 9841, 9842, 9843, 9871, 9872, 9879];
+  await db.query(`DELETE FROM verification_cases WHERE participant_id IN (${allTestUserIds.join(',')}) OR auth_user_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM customer_onboarding_applications WHERE participant_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM bank_accounts WHERE participant_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM identity_records WHERE participant_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM lender_commitments WHERE auth_user_id IN (${allTestUserIds.join(',')}) OR lender_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM lender_profiles WHERE participant_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM borrower_profiles WHERE participant_id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM auth_users WHERE id IN (${allTestUserIds.join(',')});`);
+  await db.query(`DELETE FROM participants WHERE id IN (${allTestUserIds.join(',')});`);
+
   await db.query(`
     INSERT INTO participants (id, participant_type, mobile_number, email, status) VALUES
-    (9801, 'BORROWER', '9811009801', 'borrower9801@test.in', 'ACTIVE'),
-    (9811, 'INDIVIDUAL_LENDER', '9811009811', 'lender9811@test.in', 'ACTIVE'),
-    (9812, 'INDIVIDUAL_LENDER', '9811009812', 'lender9812@test.in', 'ACTIVE'),
-    (9813, 'INDIVIDUAL_LENDER', '9811009813', 'lender9813@test.in', 'ACTIVE')
+    (9831, 'BORROWER', '9811009831', 'borrower9831@test.in', 'ACTIVE'),
+    (9841, 'INDIVIDUAL_LENDER', '9811009841', 'lender9841@test.in', 'ACTIVE'),
+    (9842, 'INDIVIDUAL_LENDER', '9811009842', 'lender9842@test.in', 'ACTIVE'),
+    (9843, 'INDIVIDUAL_LENDER', '9811009843', 'lender9843@test.in', 'ACTIVE')
     ON CONFLICT (id) DO NOTHING;
   `);
 
   await db.query(`
     INSERT INTO borrower_profiles (participant_id, employment_type, verified_monthly_income_paise, residential_status) VALUES
-    (9801, 'SALARIED', 10000000, 'OWNED')
+    (9831, 'SALARIED', 10000000, 'OWNED')
     ON CONFLICT (participant_id) DO NOTHING;
   `);
 
   await db.query(`
     INSERT INTO lender_profiles (participant_id, active_platform_investments_paise, unallocated_escrow_float_paise, ca_cert_verification_status) VALUES
-    (9811, 0, 50000000, 'UNVERIFIED'),
-    (9812, 0, 50000000, 'UNVERIFIED'),
-    (9813, 0, 50000000, 'UNVERIFIED')
+    (9841, 0, 50000000, 'UNVERIFIED'),
+    (9842, 0, 50000000, 'UNVERIFIED'),
+    (9843, 0, 50000000, 'UNVERIFIED')
     ON CONFLICT (participant_id) DO NOTHING;
   `);
 
   await db.query(`
     INSERT INTO auth_users (id, email, password_hash, password_salt, role, participant_id, status) VALUES
-    (9801, 'borrower9801@test.in', 'hash', 'salt', 'BORROWER', 9801, 'ACTIVE'),
-    (9811, 'lender9811@test.in', 'hash', 'salt', 'LENDER', 9811, 'ACTIVE'),
-    (9812, 'lender9812@test.in', 'hash', 'salt', 'LENDER', 9812, 'ACTIVE'),
-    (9813, 'lender9813@test.in', 'hash', 'salt', 'LENDER', 9813, 'ACTIVE'),
-    (9891, 'maker9891@bankscart.in', 'hash', 'salt', 'OPERATIONS', NULL, 'ACTIVE'),
-    (9892, 'checker9892@bankscart.in', 'hash', 'salt', 'OPERATIONS', NULL, 'ACTIVE'),
-    (9899, 'checker9899@bankscart.in', 'hash', 'salt', 'ADMIN', NULL, 'ACTIVE')
+    (9831, 'borrower9831@test.in', 'hash', 'salt', 'BORROWER', 9831, 'ACTIVE'),
+    (9841, 'lender9841@test.in', 'hash', 'salt', 'LENDER', 9841, 'ACTIVE'),
+    (9842, 'lender9842@test.in', 'hash', 'salt', 'LENDER', 9842, 'ACTIVE'),
+    (9843, 'lender9843@test.in', 'hash', 'salt', 'LENDER', 9843, 'ACTIVE'),
+    (9871, 'maker9871@bankscart.in', 'hash', 'salt', 'OPERATIONS', NULL, 'ACTIVE'),
+    (9872, 'checker9872@bankscart.in', 'hash', 'salt', 'OPERATIONS', NULL, 'ACTIVE'),
+    (9879, 'checker9879@bankscart.in', 'hash', 'salt', 'ADMIN', NULL, 'ACTIVE')
     ON CONFLICT (id) DO NOTHING;
   `);
+
+  async function seedKYC(pId: bigint | number, uId: bigint | number, role: 'BORROWER' | 'LENDER') {
+    const idStr = pId.toString();
+    const uStr = uId.toString();
+    await db.query(`
+      INSERT INTO customer_onboarding_applications (
+        participant_id, application_type, status, current_stage, kyc_risk_category, completed_at
+      ) VALUES ($1, $2, 'KYC_VERIFIED', 'VERIFIED', 'LOW', CURRENT_TIMESTAMP)
+      ON CONFLICT DO NOTHING;
+    `, [idStr, role === 'BORROWER' ? 'BORROWER_INDIVIDUAL' : 'LENDER_INDIVIDUAL']);
+
+    await db.query(`
+      INSERT INTO verification_cases (
+        auth_user_id, participant_id, verification_type, provider_name, provider_reference,
+        status, input_identifier_masked, is_simulated
+      ) VALUES ($1, $2, 'PAN', 'NSDL_SIMULATOR', $3, 'VERIFIED', 'ABCDE1234F', TRUE)
+      ON CONFLICT DO NOTHING;
+    `, [uStr, idStr, `REF_PAN_${idStr}`]);
+
+    await db.query(`
+      INSERT INTO bank_accounts (
+        participant_id, account_number_masked, ifsc_code, bank_name, account_holder_name,
+        is_penny_drop_verified, verification_match_score, account_number_encrypted
+      ) VALUES ($1, 'XXXX1234', 'HDFC0000123', 'HDFC Bank', $2, TRUE, 95, decode('deadbeef', 'hex'))
+      ON CONFLICT DO NOTHING;
+    `, [idStr, `Test User ${idStr}`]);
+
+    await db.query(`
+      INSERT INTO identity_records (
+        participant_id, full_legal_name, date_of_birth, pan_masked, pan_encrypted, pan_blind_index,
+        aadhaar_masked, aadhaar_xml_hash, uidai_ref_token
+      ) VALUES ($1::bigint, $2, '1995-01-01', 'ABCDE1234F', decode('deadbeef', 'hex'), $3, 'XXXX-XXXX-1234', $4, $5)
+      ON CONFLICT DO NOTHING;
+    `, [idStr, `Test User ${idStr}`, `blind_${idStr}`, `hash_${idStr}`, `token_${idStr}`]);
+
+    if (role === 'BORROWER') {
+      await db.query(`
+        INSERT INTO borrower_profiles (
+          participant_id, employment_type, verified_monthly_income_paise, residential_status, calculated_foir_bps, bureau_score
+        ) VALUES ($1, 'SALARIED', 10000000, 'OWNED', 3000, 750)
+        ON CONFLICT (participant_id) DO UPDATE SET
+          calculated_foir_bps = 3000,
+          bureau_score = 750;
+      `, [idStr]);
+    }
+  }
+
+  await seedKYC(9831, 9831, 'BORROWER');
+  await seedKYC(9841, 9841, 'LENDER');
+  await seedKYC(9842, 9842, 'LENDER');
+  await seedKYC(9843, 9843, 'LENDER');
 
   // Helper to create a clean loan request and active listing
   async function createCleanLoanRequestAndListing(
@@ -159,6 +221,8 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
       [testSuffix, borrowerId.toString()]
     );
     const borrowerAuthUserId = BigInt(uRes.rows[0].id);
+
+    await seedKYC(borrowerId, borrowerAuthUserId, 'BORROWER');
 
     const loanRequestIdRes = await db.query(
       `INSERT INTO borrower_loan_requests (
@@ -384,8 +448,8 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
     const { loanRequestId, listingId } = await createCleanLoanRequestAndListing('P32_GATE1', 5000000n, 12);
     // Partially committed (₹20,000 out of ₹50,000)
     await insertCommittedCommitment({
-      lenderId: 9811n,
-      authUserId: 9811n,
+      lenderId: 9841n,
+      authUserId: 9841n,
       listingId,
       loanRequestId,
       amountPaise: 2000000n,
@@ -408,8 +472,8 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
   await test('1.4 Technical Security Category D: Gate 6 verifies SHA-256 Consent Integrity under Paragraph 34 & 46', async () => {
     const { loanRequestId, listingId } = await createCleanLoanRequestAndListing('P46_GATE6', 5000000n, 12);
     await insertCommittedCommitment({
-      lenderId: 9811n,
-      authUserId: 9811n,
+      lenderId: 9841n,
+      authUserId: 9841n,
       listingId,
       loanRequestId,
       amountPaise: 5000000n,
@@ -457,8 +521,8 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
     
     // Commit ₹50,000 to reach 100% full funding
     const c1 = await insertCommittedCommitment({
-      lenderId: 9811n,
-      authUserId: 9811n,
+      lenderId: 9841n,
+      authUserId: 9841n,
       listingId,
       loanRequestId,
       amountPaise: 5000000n,
@@ -473,7 +537,7 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
 
     await LoanFormationReadinessService.submitMakerReview({
       evaluationId: ev.id,
-      makerUserId: 9891n,
+      makerUserId: 9871n,
       makerRole: 'OPERATIONS_MAKER',
       recommendation: 'RECOMMEND_FORMATION',
       notes: 'Initial maker pass',
@@ -481,7 +545,7 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
 
     const approvedEv = await LoanFormationReadinessService.submitCheckerDecision({
       evaluationId: ev.id,
-      checkerUserId: 9892n,
+      checkerUserId: 9872n,
       checkerRole: 'OPERATIONS_CHECKER',
       decision: 'APPROVED',
       notes: 'Initial checker pass',
@@ -493,8 +557,8 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
     // Lender withdraws commitment
     await LenderCommitmentService.withdrawLenderCommitment({
       commitmentId: c1.id,
-      lenderId: 9811n,
-      authUserId: 9811n,
+      lenderId: 9841n,
+      authUserId: 9841n,
       reason: 'Urgent liquidity need',
     });
 
@@ -515,8 +579,8 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
   await test('2.2 invalidateReadinessForLoanRequest invalidates FORMATION_READY state on loan request lifecycle events', async () => {
     const { loanRequestId, listingId } = await createCleanLoanRequestAndListing('INV_LOANREQ', 5000000n, 12);
     await insertCommittedCommitment({
-      lenderId: 9811n,
-      authUserId: 9811n,
+      lenderId: 9841n,
+      authUserId: 9841n,
       listingId,
       loanRequestId,
       amountPaise: 5000000n,
@@ -529,7 +593,7 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
 
     await LoanFormationReadinessService.submitMakerReview({
       evaluationId: ev.id,
-      makerUserId: 9891n,
+      makerUserId: 9871n,
       makerRole: 'OPERATIONS',
       recommendation: 'RECOMMEND_FORMATION',
       notes: 'Maker pass',
@@ -537,7 +601,7 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
 
     await LoanFormationReadinessService.submitCheckerDecision({
       evaluationId: ev.id,
-      checkerUserId: 9892n,
+      checkerUserId: 9872n,
       checkerRole: 'OPERATIONS',
       decision: 'APPROVED',
       notes: 'Checker pass',
@@ -548,7 +612,7 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
     const didInvalidate = await LoanFormationReadinessService.invalidateReadinessForLoanRequest(
       loanRequestId,
       'Borrower KYC verification revoked by compliance officer',
-      9899n
+      9879n
     );
     assert.strictEqual(didInvalidate, true);
 
@@ -569,8 +633,8 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
   await test('3.1 Re-evaluation on modified opportunity resets Maker review and Checker decision', async () => {
     const { loanRequestId, listingId } = await createCleanLoanRequestAndListing('RST_TEST', 5000000n, 12);
     await insertCommittedCommitment({
-      lenderId: 9811n,
-      authUserId: 9811n,
+      lenderId: 9841n,
+      authUserId: 9841n,
       listingId,
       loanRequestId,
       amountPaise: 5000000n,
@@ -583,14 +647,14 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
 
     await LoanFormationReadinessService.submitMakerReview({
       evaluationId: ev.id,
-      makerUserId: 9891n,
+      makerUserId: 9871n,
       makerRole: 'OPERATIONS_MAKER',
       recommendation: 'RECOMMEND_FORMATION',
       notes: 'Initial maker recommendation',
     });
 
     const withMaker = await LoanFormationReadinessService.getReadinessEvaluation(ev.id);
-    assert.strictEqual(withMaker.makerUserId, '9891');
+    assert.strictEqual(withMaker.makerUserId, '9871');
     assert.strictEqual(withMaker.makerRecommendation, 'RECOMMEND_FORMATION');
 
     // Now re-evaluate (e.g. triggered after terms or commitment drift)
@@ -611,8 +675,8 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
   await test('3.2 Dual-Checker collision race: Exactly one Checker decision succeeds', async () => {
     const { loanRequestId, listingId } = await createCleanLoanRequestAndListing('CHK_RACE', 5000000n, 12);
     await insertCommittedCommitment({
-      lenderId: 9811n,
-      authUserId: 9811n,
+      lenderId: 9841n,
+      authUserId: 9841n,
       listingId,
       loanRequestId,
       amountPaise: 5000000n,
@@ -625,17 +689,17 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
 
     await LoanFormationReadinessService.submitMakerReview({
       evaluationId: ev.id,
-      makerUserId: 9891n,
+      makerUserId: 9871n,
       makerRole: 'OPERATIONS_MAKER',
       recommendation: 'RECOMMEND_FORMATION',
       notes: 'Ready for concurrent checker race',
     });
 
-    // Checkers 9892 and 9899 race to approve
+    // Checkers 9872 and 9879 race to approve
     const [d1, d2] = await Promise.allSettled([
       LoanFormationReadinessService.submitCheckerDecision({
         evaluationId: ev.id,
-        checkerUserId: 9892n,
+        checkerUserId: 9872n,
         checkerRole: 'OPERATIONS_CHECKER',
         decision: 'APPROVED',
         notes: 'Checker 1 approval',
@@ -643,7 +707,7 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
       }),
       LoanFormationReadinessService.submitCheckerDecision({
         evaluationId: ev.id,
-        checkerUserId: 9899n,
+        checkerUserId: 9879n,
         checkerRole: 'OPERATIONS_CHECKER',
         decision: 'APPROVED',
         notes: 'Checker 2 approval',
@@ -671,8 +735,8 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
   await test('4.1 Readiness snapshot redacts lender participant IDs, auth IDs and consent hashes for borrowers', async () => {
     const { loanRequestId, listingId } = await createCleanLoanRequestAndListing('PRV_TEST', 5000000n, 12);
     const { consentHash } = await insertCommittedCommitment({
-      lenderId: 9811n,
-      authUserId: 9811n,
+      lenderId: 9841n,
+      authUserId: 9841n,
       listingId,
       loanRequestId,
       amountPaise: 5000000n,
@@ -686,8 +750,8 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
     // Verify unredacted internal snapshot has full operational details
     const fullCommitments = ev.readinessSnapshot.eligibleCommitments;
     assert.strictEqual(fullCommitments.length, 1);
-    assert.strictEqual(fullCommitments[0].authUserId, '9811');
-    assert.strictEqual(fullCommitments[0].lenderId, '9811');
+    assert.strictEqual(fullCommitments[0].authUserId, '9841');
+    assert.strictEqual(fullCommitments[0].lenderId, '9841');
     assert.strictEqual(fullCommitments[0].consentHash, consentHash);
 
     // Verify redacted view for non-operations borrower

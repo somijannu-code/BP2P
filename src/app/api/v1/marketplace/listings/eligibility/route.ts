@@ -42,10 +42,18 @@ export async function GET(req: NextRequest) {
 
     const eligibility = await MarketplaceService.evaluateListingEligibility(loanRequestId);
 
-    // IDOR check: if borrower, must own the loan request
-    if (auth.isBorrower && eligibility.authUserId !== 0 && eligibility.authUserId !== authUserId) {
+    // IDOR / BOLA check: Borrowers may only inspect their own loan requests.
+    // Lenders and other non-operations roles are strictly forbidden from inspecting borrower listing underwriting and internal gates.
+    if (auth.isBorrower) {
+      if (eligibility.authUserId !== 0 && eligibility.authUserId !== authUserId) {
+        return NextResponse.json(
+          { success: false, code: 'FORBIDDEN', error: 'Borrowers may only check eligibility for their own loan requests.' },
+          { status: 403 }
+        );
+      }
+    } else if (!auth.isOperations && auth.role !== 'ADMIN') {
       return NextResponse.json(
-        { success: false, code: 'FORBIDDEN', error: 'Borrowers may only check eligibility for their own loan requests.' },
+        { success: false, code: 'FORBIDDEN', error: 'Only the loan applicant or authorized operations personnel may inspect listing eligibility.' },
         { status: 403 }
       );
     }

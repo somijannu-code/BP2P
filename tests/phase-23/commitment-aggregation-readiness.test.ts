@@ -130,6 +130,59 @@ export async function runPhase23CommitmentAggregationReadinessTests(): Promise<{
     ON CONFLICT (id) DO NOTHING;
   `);
 
+  async function seedKYC(pId: bigint | number, uId: bigint | number, role: 'BORROWER' | 'LENDER') {
+    const idStr = pId.toString();
+    const uStr = uId.toString();
+    await db.query(`
+      INSERT INTO customer_onboarding_applications (
+        participant_id, application_type, status, current_stage, kyc_risk_category, completed_at
+      ) VALUES ($1, $2, 'KYC_VERIFIED', 'VERIFIED', 'LOW', CURRENT_TIMESTAMP)
+      ON CONFLICT DO NOTHING;
+    `, [idStr, role === 'BORROWER' ? 'BORROWER_INDIVIDUAL' : 'LENDER_INDIVIDUAL']);
+
+    await db.query(`
+      INSERT INTO verification_cases (
+        auth_user_id, participant_id, verification_type, provider_name, provider_reference,
+        status, input_identifier_masked, is_simulated
+      ) VALUES ($1, $2, 'PAN', 'NSDL_SIMULATOR', $3, 'VERIFIED', 'ABCDE1234F', TRUE)
+      ON CONFLICT DO NOTHING;
+    `, [uStr, idStr, `REF_PAN_${idStr}`]);
+
+    await db.query(`
+      INSERT INTO bank_accounts (
+        participant_id, account_number_masked, ifsc_code, bank_name, account_holder_name,
+        is_penny_drop_verified, verification_match_score, account_number_encrypted
+      ) VALUES ($1, 'XXXX1234', 'HDFC0000123', 'HDFC Bank', 'Test Account Holder', TRUE, 95, decode('deadbeef', 'hex'))
+      ON CONFLICT DO NOTHING;
+    `, [idStr]);
+
+    await db.query(`
+      INSERT INTO identity_records (
+        participant_id, full_legal_name, date_of_birth, pan_masked, pan_encrypted, pan_blind_index,
+        aadhaar_masked, aadhaar_xml_hash, uidai_ref_token
+      ) VALUES ($1, $2, '1995-01-01', 'ABCDE1234F', decode('deadbeef', 'hex'), $3, 'XXXX-XXXX-1234', $4, $5)
+      ON CONFLICT DO NOTHING;
+    `, [idStr, `Test User ${idStr}`, `blind_${idStr}`, `hash_${idStr}`, `token_${idStr}`]);
+
+    if (role === 'BORROWER') {
+      await db.query(`
+        INSERT INTO borrower_profiles (
+          participant_id, employment_type, verified_monthly_income_paise, residential_status, calculated_foir_bps, bureau_score
+        ) VALUES ($1, 'SALARIED', 10000000, 'OWNED', 3000, 750)
+        ON CONFLICT (participant_id) DO UPDATE SET
+          calculated_foir_bps = 3000,
+          bureau_score = 750;
+      `, [idStr]);
+    }
+  }
+
+  await seedKYC(8801, 8801, 'BORROWER');
+  await seedKYC(8811, 8811, 'LENDER');
+  await seedKYC(8812, 8812, 'LENDER');
+  await seedKYC(8813, 8813, 'LENDER');
+  await seedKYC(8814, 8814, 'LENDER');
+  await seedKYC(8815, 8815, 'LENDER');
+
   // Helper to create a clean loan request and active listing with isolated borrower
   async function createCleanLoanRequestAndListing(testSuffix: string, requestedAmountPaise: bigint) {
     // Unique borrower participant
@@ -154,6 +207,8 @@ export async function runPhase23CommitmentAggregationReadinessTests(): Promise<{
       [testSuffix, borrowerId.toString()]
     );
     const borrowerAuthUserId = BigInt(uRes.rows[0].id);
+
+    await seedKYC(borrowerId, borrowerAuthUserId, 'BORROWER');
 
     const loanRequestIdRes = await db.query(
       `INSERT INTO borrower_loan_requests (
@@ -829,9 +884,9 @@ export async function runPhase23CommitmentAggregationReadinessTests(): Promise<{
   });
 
   await test('Scenario 6: Concurrent Multi-Borrower Aggregate Exposure Race (Capped at ₹10L without CA cert)', async () => {
-    // Set lender 8814 to active investments = ₹9,80,000 (98,000,000 paise)
+    // Set lender 8814 to active investments = ₹9,80,000 (98,000,000 paise) and float = 0
     await db.query(
-      `UPDATE lender_profiles SET active_platform_investments_paise = 98000000, has_valid_ca_net_worth_cert = FALSE, ca_cert_verification_status = 'UNVERIFIED' WHERE participant_id = 8814;`
+      `UPDATE lender_profiles SET active_platform_investments_paise = 98000000, unallocated_escrow_float_paise = 0, has_valid_ca_net_worth_cert = FALSE, ca_cert_verification_status = 'UNVERIFIED' WHERE participant_id = 8814;`
     );
 
     const l1 = await createCleanLoanRequestAndListing('RACE_6A', 5000000n);
@@ -906,6 +961,12 @@ export async function runPhase23CommitmentAggregationReadinessTests(): Promise<{
            ca_cert_verification_status = 'VERIFIED' 
        WHERE participant_id = 8815;`
     );
+    await db.query(
+      `INSERT INTO ca_certification_verification_cases (
+         case_uuid, lender_id, auth_user_id, ca_membership_number, ca_udin, ca_certified_net_worth_paise,
+         ca_cert_issue_date, ca_cert_expiry_date, status, checker_decision, checker_user_id, checker_evaluated_at
+       ) VALUES (gen_random_uuid(), 8815, 8815, '123456', '23123456AAAA1234', 600000000, CURRENT_DATE, CURRENT_DATE + INTERVAL '1 year', 'VERIFIED', 'APPROVED', 8892, CURRENT_TIMESTAMP);`
+    );
 
     const { loanRequestId, listingId } = await createCleanLoanRequestAndListing('RACE_8', 5000000n);
     const d = await LenderCommitmentService.createCommitmentDraft({
@@ -918,6 +979,9 @@ export async function runPhase23CommitmentAggregationReadinessTests(): Promise<{
     // Compliance revokes CA cert
     await db.query(
       `UPDATE lender_profiles SET ca_cert_verification_status = 'REVOKED' WHERE participant_id = 8815;`
+    );
+    await db.query(
+      `UPDATE ca_certification_verification_cases SET status = 'REVOKED' WHERE lender_id = 8815;`
     );
 
     let caRevokedError = false;

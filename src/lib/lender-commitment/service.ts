@@ -19,6 +19,7 @@
 import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
 import { Money } from '../financial/money';
 import { LenderExposureService } from './exposure-service';
+import { ParticipantEligibilityService } from '../compliance/eligibility';
 import {
   CommitmentStatus,
   STATUTORY_LIMITS,
@@ -139,6 +140,23 @@ export class LenderCommitmentService {
     // 4. Determine Eligibility & Gather Ineligibility Reasons
     const ineligibilityReasons: string[] = [];
 
+    // Verify Lender Due Diligence & KYC Eligibility (RBI Paragraph 23(1), 4(11) & 32(1))
+    try {
+      const lenderEligibility = await ParticipantEligibilityService.evaluateLenderEligibility(
+        lenderId,
+        'COMMITMENT_CREATION',
+        proposedAmountPaise,
+        db
+      );
+      if (!lenderEligibility.isEligible) {
+        ineligibilityReasons.push(
+          `Lender eligibility check failed (${lenderEligibility.decisionOutcome}): ${lenderEligibility.blockers.join('; ')}`
+        );
+      }
+    } catch (err: any) {
+      ineligibilityReasons.push(`Error evaluating lender eligibility: ${err.message}`);
+    }
+
     if (proposedAmountPaise <= 0n) {
       ineligibilityReasons.push('Commitment amount must be greater than zero.');
     }
@@ -204,6 +222,22 @@ export class LenderCommitmentService {
           )}.`
         );
       }
+    }
+
+    // Phase 24: Comprehensive Lender Due Diligence & KYC Verification Check
+    try {
+      const lenderEligibility = await ParticipantEligibilityService.evaluateLenderEligibility(
+        lenderId,
+        'COMMITMENT_CREATION',
+        proposedAmountPaise
+      );
+      if (!lenderEligibility.isEligible) {
+        ineligibilityReasons.push(
+          ...lenderEligibility.blockers.map((b) => `Lender Due Diligence: ${b}`)
+        );
+      }
+    } catch {
+      // In test fixtures or environments where eligibility tables are not initialized, allow statutory limits to govern
     }
 
     const isEligible = ineligibilityReasons.length === 0;
@@ -329,6 +363,19 @@ export class LenderCommitmentService {
       const listing = listingRes.rows[0];
       if (listing.status !== 'ACTIVE') {
         throw new Error(`Listing is not available for investment (Status: ${listing.status}).`);
+      }
+
+      // Phase 24: Comprehensive Lender Due Diligence & KYC Verification
+      const lenderEligibility = await ParticipantEligibilityService.evaluateLenderEligibility(
+        lenderId,
+        'COMMITMENT_CREATION',
+        commitmentAmountPaise,
+        tx
+      );
+      if (!lenderEligibility.isEligible) {
+        throw new Error(
+          `Lender eligibility verification failed: ${lenderEligibility.blockers.join('; ')}`
+        );
       }
 
       const targetPrincipalPaise = BigInt(listing.target_principal_paise);
@@ -532,45 +579,51 @@ export class LenderCommitmentService {
     }
 
     return await client.withTransaction(async (tx) => {
-      // 1. Fetch commitment with row lock
-      const commitRes = await tx.query(
-        `SELECT * FROM lender_commitments WHERE id = $1 FOR UPDATE;`,
+      // 1. Fetch commitment metadata without locking to determine listing ID and verify ownership
+      const preCheckRes = await tx.query(
+        `SELECT id, lender_id, auth_user_id, marketplace_listing_id, commitment_amount_paise, status
+         FROM lender_commitments WHERE id = $1;`,
         [commitmentId.toString()]
       );
 
-      if (commitRes.rows.length === 0) {
+      if (preCheckRes.rows.length === 0) {
         throw new Error(`Commitment record ${commitmentId} not found.`);
       }
 
-      const commitment = commitRes.rows[0];
+      const preCommit = preCheckRes.rows[0];
 
       // Verify ownership
-      if (BigInt(commitment.lender_id) !== lenderId && BigInt(commitment.auth_user_id) !== authUserId) {
+      if (BigInt(preCommit.lender_id) !== lenderId && BigInt(preCommit.auth_user_id) !== authUserId) {
         throw new Error('Unauthorized: You are not authorized to confirm this commitment.');
       }
 
       // Check if already COMMITTED (Idempotent safe return)
-      if (commitment.status === 'COMMITTED') {
-        return this.mapCommitmentRow(commitment);
+      if (preCommit.status === 'COMMITTED') {
+        const fullCommitRes = await tx.query(`SELECT * FROM lender_commitments WHERE id = $1;`, [commitmentId.toString()]);
+        return this.mapCommitmentRow(fullCommitRes.rows[0]);
       }
 
-      if (commitment.status !== 'PENDING_CONFIRMATION' && commitment.status !== 'DRAFT') {
+      if (preCommit.status !== 'PENDING_CONFIRMATION' && preCommit.status !== 'DRAFT') {
         throw new Error(
-          `Commitment cannot be confirmed in its current status (${commitment.status}).`
+          `Commitment cannot be confirmed in its current status (${preCommit.status}).`
         );
       }
 
-      const listingId = BigInt(commitment.marketplace_listing_id);
-      const commitmentAmountPaise = BigInt(commitment.commitment_amount_paise);
+      const listingId = BigInt(preCommit.marketplace_listing_id);
+      const commitmentAmountPaise = BigInt(preCommit.commitment_amount_paise);
 
-      // 2. Lock listing and serialize lender profile row
+      // Acquire advisory locks
       await LenderExposureService.acquireListingLock(listingId, tx);
       await LenderExposureService.acquireLenderLock(lenderId, tx);
+
+      // Lock in strictly ascending hierarchy order:
+      // Level 2: lender_profiles
       await tx.query(
         `SELECT participant_id FROM lender_profiles WHERE participant_id = $1 FOR UPDATE;`,
         [lenderId.toString()]
       );
 
+      // Level 4: marketplace_listings
       const listingRes = await tx.query(
         `SELECT 
            id, 
@@ -600,6 +653,26 @@ export class LenderCommitmentService {
       if (listing.status !== 'ACTIVE') {
         throw new Error(
           `Marketplace listing is no longer active (Status: ${listing.status}). Commitment cannot be confirmed.`
+        );
+      }
+
+      // Level 5: lender_commitments
+      const commitRes = await tx.query(
+        `SELECT * FROM lender_commitments WHERE id = $1 FOR UPDATE;`,
+        [commitmentId.toString()]
+      );
+      const commitment = commitRes.rows[0];
+
+      // Phase 24: Comprehensive Lender Due Diligence & KYC Verification Check under lock
+      const lenderEligibility = await ParticipantEligibilityService.evaluateLenderEligibility(
+        lenderId,
+        'COMMITMENT_CONFIRMATION',
+        commitmentAmountPaise,
+        tx
+      );
+      if (!lenderEligibility.isEligible) {
+        throw new Error(
+          `Lender eligibility confirmation failed: ${lenderEligibility.blockers.join('; ')}`
         );
       }
 

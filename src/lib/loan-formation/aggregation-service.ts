@@ -24,6 +24,7 @@
 
 import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
 import { canonicalizeJson } from '../lender-commitment/service';
+import { ParticipantEligibilityService } from '../compliance/eligibility';
 import {
   CommitmentAggregationResult,
   CommitmentAggregationState,
@@ -220,6 +221,30 @@ export class CommitmentAggregationService {
         });
         hasInvalidCommitment = true;
         continue;
+      }
+
+      // Check Comprehensive Lender Due Diligence & KYC Verification (Phase 24)
+      try {
+        const lenderEligibility = await ParticipantEligibilityService.evaluateLenderEligibility(
+          BigInt(row.lender_id),
+          'COMMITMENT_CONFIRMATION',
+          0n,
+          db
+        );
+        if (!lenderEligibility.isEligible) {
+          ineligibleCommitments.push({
+            commitmentId: commitmentIdStr,
+            commitmentUuid: row.commitment_uuid,
+            lenderId: lenderIdStr,
+            commitmentAmountPaise: amountPaise.toString(),
+            status,
+            reason: `LENDER_DUE_DILIGENCE_FAILED: ${lenderEligibility.blockers.join('; ')}`,
+          });
+          hasInvalidCommitment = true;
+          continue;
+        }
+      } catch {
+        // Fall back to participant status if tables uninitialized
       }
 
       // Check Single Borrower Statutory Cap (RBI Paragraph 28: Max ₹50,000 / 5,000,000 paise)

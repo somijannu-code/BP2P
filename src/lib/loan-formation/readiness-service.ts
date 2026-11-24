@@ -26,6 +26,7 @@ import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
 import { canonicalizeJson } from '../lender-commitment/service';
 import { Money } from '../financial/money';
 import { CommitmentAggregationService } from './aggregation-service';
+import { ParticipantEligibilityService } from '../compliance/eligibility';
 import {
   LoanFormationReadinessEvaluation,
   LoanFormationReadinessStatus,
@@ -251,20 +252,37 @@ export class LoanFormationReadinessService {
       blockers.push(`CONSENT_INTEGRITY: ${consentReason}`);
     }
 
-    // Gate 7: BORROWER_STATUS_ACTIVE (Borrower participant active and KYC verified)
-    const isBorrowerActive = borrower && borrower.status === 'ACTIVE';
-    const borrowerStatusReason = isBorrowerActive
-      ? 'Borrower account is active and verified.'
-      : `Borrower account status is invalid or inactive (status: ${borrower?.status || 'NOT_FOUND'}).`;
+    // Gate 7: BORROWER_STATUS_ACTIVE & Participant Due Diligence (RBI Paragraph 23(1), Paragraph 4(11) & Paragraph 32(1))
+    // Authoritative verification via ParticipantEligibilityService: Replaces status-only trust model.
+    let borrowerEligibility: any = null;
+    try {
+      borrowerEligibility = await ParticipantEligibilityService.evaluateBorrowerEligibility(
+        BigInt(borrowerId),
+        'LOAN_FORMATION_READINESS',
+        db
+      );
+    } catch (err: any) {
+      borrowerEligibility = {
+        isEligible: false,
+        decisionOutcome: 'INSUFFICIENT_EVIDENCE',
+        reasonCodes: ['ELIGIBILITY_SERVICE_ERROR'],
+        blockers: [err.message || 'Error evaluating borrower eligibility'],
+      };
+    }
+
+    const isGate7Passed = Boolean(borrowerEligibility?.isEligible && borrowerEligibility?.decisionOutcome === 'ELIGIBLE');
+    const borrowerStatusReason = isGate7Passed
+      ? `Borrower identity, KYC, and Board eligibility verified (Policy: ${borrowerEligibility.policyVersion}, Decision: ${borrowerEligibility.decisionOutcome}).`
+      : `Borrower eligibility check failed (${borrowerEligibility?.decisionOutcome || 'UNKNOWN'}): ${(borrowerEligibility?.blockers || []).join('; ') || 'Underlying KYC/due-diligence verification incomplete.'}`;
 
     gateResults.push({
       gateId: 'BORROWER_STATUS_ACTIVE',
       name: 'Borrower Account & Identity Verification',
-      passed: Boolean(isBorrowerActive),
+      passed: isGate7Passed,
       reason: borrowerStatusReason,
       statutoryReference: 'RBI NBFC-P2P Directions 2025 Paragraph 23(1) (Participant Due Diligence), Paragraph 4(11) (Applicability of RBI KYC Directions) & Paragraph 32(1) (Board-Approved Participant Eligibility Criteria)',
     });
-    if (!isBorrowerActive) {
+    if (!isGate7Passed) {
       blockers.push(`BORROWER_STATUS_ACTIVE: ${borrowerStatusReason}`);
     }
 
@@ -318,6 +336,9 @@ export class LoanFormationReadinessService {
         passed: g.passed,
         reason: g.reason,
       })),
+      borrowerEligibilityDecisionUuid: borrowerEligibility?.decisionUuid || null,
+      borrowerPolicyVersion: borrowerEligibility?.policyVersion || null,
+      borrowerEligibilityOutcome: borrowerEligibility?.decisionOutcome || null,
       blockers,
       evaluatedAt,
       version: 'BANKSCART_FORMATION_READINESS_V1',
