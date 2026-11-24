@@ -42,12 +42,16 @@
 
 import assert from 'assert';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { getDb } from '../../src/db/client';
+import { MigrationRunner } from '../../src/db/migrate';
 import { LoanAgreementService } from '../../src/lib/agreements/agreement-service';
 import { PreDisbursementReadinessService } from '../../src/lib/agreements/readiness-service';
 import { RepaymentScheduleService } from '../../src/lib/servicing/schedule-service';
 import { RepaymentService } from '../../src/lib/servicing/repayment-service';
 import { DelinquencyService } from '../../src/lib/servicing/delinquency-service';
+import { DPD_BUCKET_METADATA } from '../../src/lib/servicing/delinquency';
 import { ReconciliationService } from '../../src/lib/servicing/reconciliation-service';
 import { DashboardService } from '../../src/lib/servicing/dashboard-service';
 import {
@@ -58,6 +62,7 @@ import {
   STATUTORY_NPA_CLASSIFICATION_STATUS,
   isStatutoryNpaThresholdExceeded,
   CIC_REPORTING_CAPABILITY_MATRIX,
+  CicCapabilityStatus,
   HISTORICAL_SEQUENCE_CLASSIFICATION,
   AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
 } from '../../src/lib/servicing/types';
@@ -74,6 +79,11 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
   console.log('=============================================================================\n');
 
   const db = await getDb();
+  // Ensure all migrations up to 034 are executed for standalone test runs
+  const migrationsDir = path.join(__dirname, '../../src/db/migrations');
+  const runner = new MigrationRunner(db, migrationsDir);
+  await runner.migrate();
+
   let passed = 0;
   let failed = 0;
   const errors: any[] = [];
@@ -1064,14 +1074,18 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
 
     // CIC Reporting Capability Matrix Truthfulness (Workstream B)
     assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.productionBlocker, true);
-    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.CONTRACTUAL_CONSENT.status, 'IMPLEMENTED');
-    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.BUREAU_MEMBERSHIP.status, 'UNIMPLEMENTED');
-    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.API_CONNECTIVITY.status, 'UNIMPLEMENTED');
-    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DATA_FILE_PREPARATION.status, 'UNIMPLEMENTED');
-    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DATA_SUBMISSION.status, 'UNIMPLEMENTED');
-    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.ACKNOWLEDGEMENT_RECONCILIATION.status, 'UNIMPLEMENTED');
-    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DISPUTE_RESOLUTION.status, 'UNIMPLEMENTED');
-    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.AUDIT_EVIDENCE.status, 'UNIMPLEMENTED');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.CONTRACTUAL_CONSENT.status, 'Implemented and tested');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.BUREAU_INQUIRY_CONSENT.status, 'Implemented and tested');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.BUREAU_MEMBERSHIP.status, 'Not implemented');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.API_CONNECTIVITY.status, 'Not implemented');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DATA_FILE_PREPARATION.status, 'Not implemented');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DATA_SUBMISSION.status, 'Not implemented');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.ACKNOWLEDGEMENT_RECONCILIATION.status, 'Not implemented');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DISPUTE_RESOLUTION.status, 'Partially implemented');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DEFAULT_ALERT_PIPELINE.status, 'Implemented as contract/interface only');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.AUDIT_EVIDENCE.status, 'Not implemented');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.FIRST_LOSS_DEFAULT_GUARANTEE_REPORTING.status, 'Not applicable');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.BALANCE_SHEET_LOAN_REPORTING.status, 'Not applicable');
 
     // Historical Sequence Ordering Classification Framework (Workstream C)
     assert.strictEqual(HISTORICAL_SEQUENCE_CLASSIFICATION.AUTHORITATIVE_HISTORICAL_ORDER, 'AUTHORITATIVE_HISTORICAL_ORDER');
@@ -2132,6 +2146,583 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
       assert(err.message.includes('INVALID_AGREEMENT_STATUS'));
     }
     assert.strictEqual(threwTerminal, true, 'Schedule generation must fail closed on CANCELLED agreement');
+  });
+
+  // =============================================================================
+  // Phase 26.1.3.1 Adversarial Regression Tests: Historical Reversal Safety,
+  // Chronology Reconciliation, CIC Timeline Truthfulness & DPD Ageing Invariants
+  // =============================================================================
+
+  await test('PHASE-26.1.3.1-TEST-1: Multi-payment pre-033 installment with DETERMINISTIC_RECONSTRUCTED_ORDER fails automatic LIFO reversal with RECONSTRUCTED_CHRONOLOGY_REVERSAL_BLOCKED', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    const inst = genRes.installments[0];
+
+    // Record two simulated payments on installment
+    const p1 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 100000n,
+        paymentDate: '2026-03-01',
+        paymentReference: 'REF-HIST-01',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-hist-01',
+      },
+      db
+    );
+
+    const p2 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 50000n,
+        paymentDate: '2026-03-02',
+        paymentReference: 'REF-HIST-02',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-hist-02',
+      },
+      db
+    );
+
+    // Simulate pre-033 backfill state: mark both events as DETERMINISTIC_RECONSTRUCTED_ORDER
+    await db.query(
+      `UPDATE p2p_simulated_payment_events 
+       SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' 
+       WHERE installment_id = $1;`,
+      [inst.id.toString()]
+    );
+
+    // Attempting reversal of p2 WITHOUT external proof or manual reconciliation must fail closed
+    let threwReconstructedBlock = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal(
+        {
+          paymentEventId: p2.paymentEvent.id,
+          actorUserId: 9998n,
+          actorRole: 'OPERATIONS_CHECKER',
+          reason: 'Attempting reversal on unverified historical order',
+        },
+        db
+      );
+    } catch (err: any) {
+      threwReconstructedBlock = true;
+      assert(
+        err.message.includes('RECONSTRUCTED_CHRONOLOGY_REVERSAL_BLOCKED'),
+        `Expected RECONSTRUCTED_CHRONOLOGY_REVERSAL_BLOCKED but got: ${err.message}`
+      );
+    }
+    assert.strictEqual(threwReconstructedBlock, true, 'Reversal on reconstructed chronology must throw RECONSTRUCTED_CHRONOLOGY_REVERSAL_BLOCKED');
+
+    // Verify exception recorded in p2p_reconciliation_exceptions
+    const excRes = await db.query(
+      `SELECT * FROM p2p_reconciliation_exceptions 
+       WHERE installment_id = $1 AND exception_type = 'HISTORICAL_CHRONOLOGY_RECONCILIATION';`,
+      [inst.id.toString()]
+    );
+    assert(excRes.rows.length >= 1, 'Reconciliation exception HISTORICAL_CHRONOLOGY_RECONCILIATION must be logged');
+    assert.strictEqual(excRes.rows[0].status, 'OPEN');
+
+    // Verify audit event recorded in p2p_repayment_audit_events
+    const auditRes = await db.query(
+      `SELECT * FROM p2p_repayment_audit_events 
+       WHERE installment_id = $1 AND event_type = 'HISTORICAL_CHRONOLOGY_REVERSAL_BLOCKED';`,
+      [inst.id.toString()]
+    );
+    assert(auditRes.rows.length >= 1, 'Audit event HISTORICAL_CHRONOLOGY_REVERSAL_BLOCKED must be logged');
+  });
+
+  await test('PHASE-26.1.3.1-TEST-2: Single-payment (N=1) pre-033 installment allows reversal unconditionally (unambiguous order)', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    const inst = genRes.installments[1];
+
+    // Record single simulated payment
+    const p1 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 80000n,
+        paymentDate: '2026-03-01',
+        paymentReference: 'REF-SINGLE-01',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-single-01',
+      },
+      db
+    );
+
+    // Mark as DETERMINISTIC_RECONSTRUCTED_ORDER to test single-payment bypass
+    await db.query(
+      `UPDATE p2p_simulated_payment_events 
+       SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' 
+       WHERE id = $1;`,
+      [p1.paymentEvent.id.toString()]
+    );
+
+    // Single-event reversal must succeed unconditionally because relative ordering is unambiguous
+    const rev = await RepaymentService.recordSimulatedPaymentReversal(
+      {
+        paymentEventId: p1.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Legitimate reversal of single pre-033 payment',
+      },
+      db
+    );
+    assert.strictEqual(rev.reversal.original_payment_event_id, p1.paymentEvent.id);
+    assert.strictEqual(rev.reversal.reversal_amount_paise, 80000n);
+
+    // Verify installment balance is restored
+    const instAfter = await db.query(
+      `SELECT paid_total_paise, status FROM p2p_repayment_installments WHERE id = $1;`,
+      [inst.id.toString()]
+    );
+    assert.strictEqual(BigInt(instAfter.rows[0].paid_total_paise), 0n);
+    assert.strictEqual(instAfter.rows[0].status, 'SCHEDULED');
+  });
+
+  await test('PHASE-26.1.3.1-TEST-3: Reversal of multi-payment reconstructed installment succeeds when provided valid settlementProofReference in reversal params', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    const inst = genRes.installments[2];
+
+    const p1 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 60000n,
+        paymentDate: '2026-03-01',
+        paymentReference: 'REF-PROOF-01',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-proof-01',
+      },
+      db
+    );
+
+    const p2 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 40000n,
+        paymentDate: '2026-03-02',
+        paymentReference: 'REF-PROOF-02',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-proof-02',
+      },
+      db
+    );
+
+    // Mark as reconstructed order
+    await db.query(
+      `UPDATE p2p_simulated_payment_events 
+       SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' 
+       WHERE installment_id = $1;`,
+      [inst.id.toString()]
+    );
+
+    // Reversal WITH settlementProofReference must succeed
+    const rev = await RepaymentService.recordSimulatedPaymentReversal(
+      {
+        paymentEventId: p2.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Authorized reversal with bank statement verification proof',
+        settlementProofReference: 'BANK-UTR-9988112233',
+        manualReconciliationRef: 'OPERATIONS-TICKET-5544',
+      },
+      db
+    );
+    assert.strictEqual(rev.reversal.original_payment_event_id, p2.paymentEvent.id);
+
+    // Verify settlement proof recorded in p2p_simulated_payment_reversals
+    const revRecord = await db.query(
+      `SELECT settlement_proof_reference, manual_reconciliation_ref 
+       FROM p2p_simulated_payment_reversals WHERE id = $1;`,
+      [rev.reversal.id.toString()]
+    );
+    assert.strictEqual(revRecord.rows[0].settlement_proof_reference, 'BANK-UTR-9988112233');
+    assert.strictEqual(revRecord.rows[0].manual_reconciliation_ref, 'OPERATIONS-TICKET-5544');
+  });
+
+  await test('PHASE-26.1.3.1-TEST-4: Documented manual reconciliation via RepaymentService.resolveChronologyException updates status to MANUALLY_RECONCILED and permits subsequent LIFO reversal', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    const inst = genRes.installments[3];
+
+    const p1 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 70000n,
+        paymentDate: '2026-03-01',
+        paymentReference: 'REF-RESOLVE-01',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-resolve-01',
+      },
+      db
+    );
+
+    const p2 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 30000n,
+        paymentDate: '2026-03-02',
+        paymentReference: 'REF-RESOLVE-02',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-resolve-02',
+      },
+      db
+    );
+
+    // Mark as reconstructed order
+    await db.query(
+      `UPDATE p2p_simulated_payment_events 
+       SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' 
+       WHERE installment_id = $1;`,
+      [inst.id.toString()]
+    );
+
+    // Initial reversal attempt triggers exception
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal(
+        {
+          paymentEventId: p2.paymentEvent.id,
+          actorUserId: 9998n,
+          actorRole: 'OPERATIONS_CHECKER',
+          reason: 'Reversal before manual resolution',
+        },
+        db
+      );
+    } catch {
+      // Expected block
+    }
+
+    // Now resolve chronology exception as OPERATIONS_CHECKER
+    await RepaymentService.resolveChronologyException(
+      {
+        installmentId: inst.id,
+        settlementProofReference: 'BANK-STMT-OCT2026-REF123',
+        resolutionNotes: 'Bank statement verified by Treasury Checker against Escrow log',
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+      },
+      db
+    );
+
+    // Verify payments classified as MANUALLY_RECONCILED
+    const updatedEvents = await db.query(
+      `SELECT chronology_classification, external_settlement_reference 
+       FROM p2p_simulated_payment_events WHERE installment_id = $1;`,
+      [inst.id.toString()]
+    );
+    for (const row of updatedEvents.rows) {
+      assert.strictEqual(row.chronology_classification, 'MANUALLY_RECONCILED');
+      assert.strictEqual(row.external_settlement_reference, 'BANK-STMT-OCT2026-REF123');
+    }
+
+    // Verify exception marked RESOLVED
+    const excAfter = await db.query(
+      `SELECT status, resolution_notes FROM p2p_reconciliation_exceptions 
+       WHERE installment_id = $1 AND exception_type = 'HISTORICAL_CHRONOLOGY_RECONCILIATION';`,
+      [inst.id.toString()]
+    );
+    assert.strictEqual(excAfter.rows[0].status, 'RESOLVED');
+
+    // Subsequent LIFO reversal without inline proof now succeeds
+    const revAfter = await RepaymentService.recordSimulatedPaymentReversal(
+      {
+        paymentEventId: p2.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Post-reconciliation verified LIFO reversal',
+      },
+      db
+    );
+    assert.strictEqual(revAfter.reversal.original_payment_event_id, p2.paymentEvent.id);
+  });
+
+  await test('PHASE-26.1.3.1-TEST-5: Maker-Checker dual control enforcement on historical reversal', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    const inst = genRes.installments[4];
+
+    const p1 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 50000n,
+        paymentDate: '2026-03-01',
+        paymentReference: 'REF-DUAL-01',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-dual-01',
+      },
+      db
+    );
+
+    // 1. Same user (9999) attempting reversal must fail
+    let sameUserBlocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal(
+        {
+          paymentEventId: p1.paymentEvent.id,
+          actorUserId: 9999n,
+          actorRole: 'OPERATIONS_CHECKER',
+          reason: 'Attempting self-reversal violation',
+        },
+        db
+      );
+    } catch (err: any) {
+      sameUserBlocked = true;
+      assert(err.message.includes('DUAL_CONTROL_VIOLATION'), `Expected DUAL_CONTROL_VIOLATION but got: ${err.message}`);
+    }
+    assert.strictEqual(sameUserBlocked, true, 'Self-reversal by same user must be blocked');
+
+    // 2. Maker role attempting reversal must fail
+    let makerRoleBlocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal(
+        {
+          paymentEventId: p1.paymentEvent.id,
+          actorUserId: 9997n,
+          actorRole: 'OPERATIONS_MAKER',
+          reason: 'Maker attempting reversal violation',
+        },
+        db
+      );
+    } catch (err: any) {
+      makerRoleBlocked = true;
+      assert(
+        err.message.includes('DUAL_CONTROL_VIOLATION') || err.message.includes('UNAUTHORIZED_ACTOR_ROLE'),
+        `Expected DUAL_CONTROL_VIOLATION or UNAUTHORIZED_ACTOR_ROLE but got: ${err.message}`
+      );
+    }
+    assert.strictEqual(makerRoleBlocked, true, 'Reversal by OPERATIONS_MAKER role must be blocked');
+  });
+
+  await test('PHASE-26.1.3.1-TEST-6: Reversal reason validation rejects reasons under 5 characters', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    const inst = genRes.installments[5];
+
+    const p1 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 50000n,
+        paymentDate: '2026-03-01',
+        paymentReference: 'REF-REASON-01',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-reason-01',
+      },
+      db
+    );
+
+    let shortReasonBlocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal(
+        {
+          paymentEventId: p1.paymentEvent.id,
+          actorUserId: 9998n,
+          actorRole: 'OPERATIONS_CHECKER',
+          reason: 'bad',
+        },
+        db
+      );
+    } catch (err: any) {
+      shortReasonBlocked = true;
+      assert(err.message.includes('INVALID_REVERSAL_REASON'), `Expected INVALID_REVERSAL_REASON but got: ${err.message}`);
+    }
+    assert.strictEqual(shortReasonBlocked, true, 'Reversal reason < 5 chars must be rejected');
+  });
+
+  await test('PHASE-26.1.3.1-TEST-7: LIFO enforcement on post-reconciliation events blocks non-LIFO sequence reversal', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    const inst = genRes.installments[6];
+
+    const p1 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 50000n,
+        paymentDate: '2026-03-01',
+        paymentReference: 'REF-LIFO-01',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-lifo-01',
+      },
+      db
+    );
+
+    const p2 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 50000n,
+        paymentDate: '2026-03-02',
+        paymentReference: 'REF-LIFO-02',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-lifo-02',
+      },
+      db
+    );
+
+    // Attempt to reverse p1 (seq 1) while p2 (seq 2) is active -> MUST FAIL NON_LIFO_REVERSAL_REJECTED
+    let nonLifoBlocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal(
+        {
+          paymentEventId: p1.paymentEvent.id,
+          actorUserId: 9998n,
+          actorRole: 'OPERATIONS_CHECKER',
+          reason: 'Attempting non-LIFO sequence reversal',
+        },
+        db
+      );
+    } catch (err: any) {
+      nonLifoBlocked = true;
+      assert(err.message.includes('NON_LIFO_REVERSAL_REJECTED'), `Expected NON_LIFO_REVERSAL_REJECTED but got: ${err.message}`);
+    }
+    assert.strictEqual(nonLifoBlocked, true, 'Non-LIFO sequence reversal must fail closed');
+  });
+
+  await test('PHASE-26.1.3.1-TEST-8: Idempotent re-execution of Migration 034 without constraint or uniqueness collisions', async () => {
+    const migrationPath = path.join(__dirname, '../../src/db/migrations/034_p2p_repayment_historical_chronology_guard.sql');
+    const sql = fs.readFileSync(migrationPath, 'utf8');
+
+    // Executing the migration SQL again on the populated database must succeed idempotently
+    if ((db as any).exec) {
+      await (db as any).exec(sql);
+    } else {
+      await db.query(sql);
+    }
+    assert(true, 'Migration 034 executed idempotently without errors');
+  });
+
+  await test('PHASE-26.1.3.1-TEST-9: Verification of CIC 5-column capability matrix asserting strict enum statuses and fortnightly cadence details', async () => {
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.productionBlocker, true);
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.reportingCadence.frequency, 'FORTNIGHTLY');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.reportingCadence.submissionDeadlineDays, 7);
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.reportingCadence.effectiveMandateDate, '2025-01-01');
+
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.disputeResolutionTat.aggregateDays, 30);
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.disputeResolutionTat.creditInstitutionInvestigationDays, 21);
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.disputeResolutionTat.cicUpdationDays, 9);
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.disputeResolutionTat.delayCompensationPaisePerDay, 10000n);
+
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.mandatoryBureaus.length, 4);
+    assert(CIC_REPORTING_CAPABILITY_MATRIX.mandatoryBureaus.includes('TransUnion CIBIL Limited'));
+    assert(CIC_REPORTING_CAPABILITY_MATRIX.mandatoryBureaus.includes('Equifax Credit Information Services Private Limited'));
+    assert(CIC_REPORTING_CAPABILITY_MATRIX.mandatoryBureaus.includes('Experian Credit Information Company of India Private Limited'));
+    assert(CIC_REPORTING_CAPABILITY_MATRIX.mandatoryBureaus.includes('CRIF High Mark Credit Information Services Private Limited'));
+
+    // Verify 5-column statuses strictly match CicCapabilityStatus enum
+    const allowedStatuses: CicCapabilityStatus[] = [
+      'Implemented and tested',
+      'Implemented as contract/interface only',
+      'Partially implemented',
+      'Not implemented',
+      'Not applicable',
+    ];
+
+    const caps = CIC_REPORTING_CAPABILITY_MATRIX.capabilities;
+    for (const [key, cap] of Object.entries(caps)) {
+      assert(
+        allowedStatuses.includes(cap.status),
+        `Capability ${key} has invalid status '${cap.status}'. Must be one of: ${allowedStatuses.join(', ')}`
+      );
+    }
+
+    assert.strictEqual(caps.CONTRACTUAL_CONSENT.status, 'Implemented and tested');
+    assert.strictEqual(caps.BUREAU_INQUIRY_CONSENT.status, 'Implemented and tested');
+    assert.strictEqual(caps.BUREAU_MEMBERSHIP.status, 'Not implemented');
+    assert.strictEqual(caps.API_CONNECTIVITY.status, 'Not implemented');
+    assert.strictEqual(caps.DATA_FILE_PREPARATION.status, 'Not implemented');
+    assert.strictEqual(caps.DATA_SUBMISSION.status, 'Not implemented');
+    assert.strictEqual(caps.ACKNOWLEDGEMENT_RECONCILIATION.status, 'Not implemented');
+    assert.strictEqual(caps.DISPUTE_RESOLUTION.status, 'Partially implemented');
+    assert.strictEqual(caps.DEFAULT_ALERT_PIPELINE.status, 'Implemented as contract/interface only');
+    assert.strictEqual(caps.AUDIT_EVIDENCE.status, 'Not implemented');
+    assert.strictEqual(caps.FIRST_LOSS_DEFAULT_GUARANTEE_REPORTING.status, 'Not applicable');
+    assert.strictEqual(caps.BALANCE_SHEET_LOAN_REPORTING.status, 'Not applicable');
+  });
+
+  await test('PHASE-26.1.3.1-TEST-10: Verification of operational DPD buckets asserting zero SMA inference and strict Para 7(3) NPA threshold behavior at Day 91', async () => {
+    assert.strictEqual(
+      DPD_BUCKET_METADATA.SMA_0.regulatoryClassification,
+      'Operational Watch Category (1–30 DPD)'
+    );
+    assert.strictEqual(
+      DPD_BUCKET_METADATA.SMA_1.regulatoryClassification,
+      'Operational Delinquent Category (31–60 DPD)'
+    );
+    assert.strictEqual(
+      DPD_BUCKET_METADATA.SMA_2.regulatoryClassification,
+      'Critical Operational Watch Category (61–90 DPD)'
+    );
+
+    // Verify zero statutory inference in operational DPD metadata
+    assert(!DPD_BUCKET_METADATA.SMA_0.regulatoryClassification.includes('Statutory'));
+    assert(!DPD_BUCKET_METADATA.SMA_1.regulatoryClassification.includes('Statutory'));
+    assert(!DPD_BUCKET_METADATA.SMA_2.regulatoryClassification.includes('Statutory'));
+
+    // Boundary conditions: strictly >90 days per RBI NBFC-P2P Directions 2025 Para 7(3)
+    assert.strictEqual(isStatutoryNpaThresholdExceeded(0), false, '0 DPD is not NPA');
+    assert.strictEqual(isStatutoryNpaThresholdExceeded(15), false, '15 DPD is not NPA');
+    assert.strictEqual(isStatutoryNpaThresholdExceeded(45), false, '45 DPD is not NPA');
+    assert.strictEqual(isStatutoryNpaThresholdExceeded(75), false, '75 DPD is not NPA');
+    assert.strictEqual(isStatutoryNpaThresholdExceeded(90), false, '90 DPD is strictly NOT NPA (> 90 required)');
+    assert.strictEqual(isStatutoryNpaThresholdExceeded(91), true, '91 DPD strictly EXCEEDS statutory NPA threshold (> 90 days)');
+
+    // Ensure production blocker invariant is active
+    assert.strictEqual(STATUTORY_NPA_CLASSIFICATION_STATUS.productionBlocker, true);
+    assert.strictEqual(STATUTORY_NPA_CLASSIFICATION_STATUS.status, 'UNIMPLEMENTED');
   });
 
   return { passed, failed, errors };

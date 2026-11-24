@@ -363,7 +363,7 @@ export function BusinessAnalyticsView() {
                   Internal Delinquency Monitoring
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Operational portfolio health monitoring based on Days Past Due (DPD). Note: SMA-0/1/2 and NPA Proxy are internal operational indicators and not statutory prudential asset classifications.
+                  Operational portfolio health monitoring based on Days Past Due (DPD). Note: Overdue aging categories and NPA Proxy are internal operational indicators and not statutory prudential asset classifications.
                 </p>
               </div>
               <span className="inline-flex items-center text-xs font-medium text-slate-500">
@@ -389,7 +389,7 @@ export function BusinessAnalyticsView() {
 
               <div className="p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 text-center">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
-                  SMA-0 (1–30 DPD)
+                  Overdue (1–30 DPD)
                 </span>
                 <p className="text-2xl font-bold text-amber-900 dark:text-amber-200 mt-1">
                   {data.servicing.delinquencyDistribution.sma0}
@@ -399,22 +399,22 @@ export function BusinessAnalyticsView() {
 
               <div className="p-4 rounded-xl bg-orange-50/60 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-800/40 text-center">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-orange-800 dark:text-orange-400">
-                  SMA-1 (31–60 DPD)
+                  Overdue (31–60 DPD)
                 </span>
                 <p className="text-2xl font-bold text-orange-900 dark:text-orange-200 mt-1">
                   {data.servicing.delinquencyDistribution.sma1}
                 </p>
-                <span className="text-[10px] text-orange-700 dark:text-orange-400">Sub-standard</span>
+                <span className="text-[10px] text-orange-700 dark:text-orange-400">Active Delinquent</span>
               </div>
 
               <div className="p-4 rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/40 text-center">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800 dark:text-rose-400">
-                  SMA-2 (61–90 DPD)
+                  Overdue (61–90 DPD)
                 </span>
                 <p className="text-2xl font-bold text-rose-900 dark:text-rose-200 mt-1">
                   {data.servicing.delinquencyDistribution.sma2}
                 </p>
-                <span className="text-[10px] text-rose-700 dark:text-rose-400">Imminent Default</span>
+                <span className="text-[10px] text-rose-700 dark:text-rose-400">Critical Watch</span>
               </div>
 
               <div className="p-4 rounded-xl bg-red-100/60 dark:bg-red-950/40 border border-red-300 dark:border-red-800 text-center col-span-2 sm:col-span-1">

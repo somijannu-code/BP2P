@@ -29,6 +29,7 @@ import {
   RepaymentInstallmentStatus,
   AttributionStatus,
   HISTORICAL_SEQUENCE_CLASSIFICATION,
+  ChronologyClassification,
 } from './types';
 import { RepaymentScheduleService } from './schedule-service';
 import { DelinquencyService } from './delinquency-service';
@@ -43,6 +44,8 @@ export interface RecordPaymentParams {
   actorUserId: bigint;
   actorRole: string;
   notes?: string;
+  chronologyClassification?: ChronologyClassification;
+  externalSettlementReference?: string;
 }
 
 export interface ReversePaymentParams {
@@ -50,6 +53,8 @@ export interface ReversePaymentParams {
   reason: string;
   actorUserId: bigint;
   actorRole: string;
+  settlementProofReference?: string;
+  manualReconciliationRef?: string;
 }
 
 export class RepaymentService {
@@ -238,9 +243,9 @@ export class RepaymentService {
           amount_paise, principal_component_paise, interest_component_paise,
           payment_date, payment_reference, simulation_marker,
           recorded_by_user_id, recorded_by_role, status,
-          idempotency_key, notes
+          idempotency_key, notes, chronology_classification, external_settlement_reference
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'RECORDED', $13, $14
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'RECORDED', $13, $14, $15, $16
         ) RETURNING *;`,
         [
           params.agreementId.toString(),
@@ -257,6 +262,8 @@ export class RepaymentService {
           params.actorRole,
           params.idempotencyKey,
           params.notes || null,
+          params.chronologyClassification || 'AUTHORITATIVE_HISTORICAL_ORDER',
+          params.externalSettlementReference || null,
         ]
       );
 
@@ -471,18 +478,46 @@ export class RepaymentService {
       throw new Error(`INVALID_REVERSAL_REASON: A substantive reversal reason of at least 5 characters is required.`);
     }
 
-    return this.withTransaction(async (client) => {
-      // 1. Lock and load payment event
+    try {
+      return await this.withTransaction(async (client) => {
+      // 1. Look up target event without locking to get installment_id and agreement_id
+      const preEventRes = await client.query<any>(
+        `SELECT id, installment_id, agreement_id, recorded_by_user_id, status FROM p2p_simulated_payment_events WHERE id = $1;`,
+        [params.paymentEventId.toString()]
+      );
+
+      if (preEventRes.rows.length === 0) {
+        throw new Error(`PAYMENT_EVENT_NOT_FOUND: Payment event ID ${params.paymentEventId} does not exist.`);
+      }
+      const preEvent = preEventRes.rows[0];
+
+      // 2. Uniform Lock Hierarchy: Lock installment FIRST (serializes against concurrent payments on this installment)
+      const instRes = await client.query<any>(
+        `SELECT * FROM p2p_repayment_installments WHERE id = $1 FOR UPDATE;`,
+        [preEvent.installment_id.toString()]
+      );
+      if (instRes.rows.length === 0) {
+        throw new Error(`INSTALLMENT_NOT_FOUND: Installment ID ${preEvent.installment_id} does not exist.`);
+      }
+      const installmentRow = instRes.rows[0];
+
+      // 3. Lock schedule SECOND
+      const schedRes = await client.query<any>(
+        `SELECT * FROM p2p_repayment_schedules WHERE id = $1 FOR UPDATE;`,
+        [installmentRow.schedule_id.toString()]
+      );
+      if (schedRes.rows.length === 0) {
+        throw new Error(`SCHEDULE_NOT_FOUND: Schedule ID ${installmentRow.schedule_id} does not exist.`);
+      }
+      const scheduleRow = schedRes.rows[0];
+
+      // 4. Lock payment event THIRD
       const eventRes = await client.query<any>(
         `SELECT * FROM p2p_simulated_payment_events WHERE id = $1 FOR UPDATE;`,
         [params.paymentEventId.toString()]
       );
-
-      if (eventRes.rows.length === 0) {
-        throw new Error(`PAYMENT_EVENT_NOT_FOUND: Payment event ID ${params.paymentEventId} does not exist.`);
-      }
-
       const paymentEvent = this.mapPaymentEventRow(eventRes.rows[0]);
+
       if (paymentEvent.status === 'REVERSED') {
         throw new Error(`PAYMENT_ALREADY_REVERSED: Payment event ID ${params.paymentEventId} has already been reversed.`);
       }
@@ -494,48 +529,112 @@ export class RepaymentService {
         );
       }
 
-      // 2. Lock installment and schedule FIRST (serializes against concurrent payments on this installment)
-      const instRes = await client.query<any>(
-        `SELECT * FROM p2p_repayment_installments WHERE id = $1 FOR UPDATE;`,
+      // 5. Query complete event history on this installment
+      const historyRes = await client.query<any>(
+        `SELECT id, payment_sequence_number, chronology_classification, status, payment_reference, created_at, notes
+         FROM p2p_simulated_payment_events
+         WHERE installment_id = $1
+         ORDER BY payment_sequence_number ASC, id ASC;`,
         [paymentEvent.installment_id.toString()]
       );
-      if (instRes.rows.length === 0) {
-        throw new Error(`INSTALLMENT_NOT_FOUND: Installment ID ${paymentEvent.installment_id} does not exist.`);
-      }
-      const installmentRow = instRes.rows[0];
+      const allEvents = historyRes.rows;
+      const totalEventsCount = allEvents.length;
 
-      const schedRes = await client.query<any>(
-        `SELECT * FROM p2p_repayment_schedules WHERE id = $1 FOR UPDATE;`,
-        [installmentRow.schedule_id.toString()]
-      );
-      if (schedRes.rows.length === 0) {
-        throw new Error(`SCHEDULE_NOT_FOUND: Schedule ID ${installmentRow.schedule_id} does not exist.`);
-      }
-      const scheduleRow = schedRes.rows[0];
-
-      // 3. Historical Chronology & Sequence Validation (Fail-closed on ambiguous historical order)
+      // 5a. Positive Sequence Validation
       if (!paymentEvent.payment_sequence_number || paymentEvent.payment_sequence_number < 1) {
         throw new Error(
           `INVALID_PAYMENT_SEQUENCE: Payment event ${paymentEvent.id} has invalid sequence number (${paymentEvent.payment_sequence_number}). Historical sequence reconciliation is required before reversal.`
         );
       }
 
-      // Check for ambiguous duplicate sequence numbers on this installment (requires manual reconciliation)
-      const dupSeqRes = await client.query<any>(
-        `SELECT payment_sequence_number, COUNT(*) as cnt
-         FROM p2p_simulated_payment_events
-         WHERE installment_id = $1
-         GROUP BY payment_sequence_number
-         HAVING COUNT(*) > 1;`,
-        [paymentEvent.installment_id.toString()]
-      );
-      if (dupSeqRes.rows.length > 0) {
+      // 5b. Check for ambiguous duplicate sequence numbers on this installment
+      const seqCounts = new Map<number, number>();
+      for (const ev of allEvents) {
+        const seq = Number(ev.payment_sequence_number);
+        seqCounts.set(seq, (seqCounts.get(seq) || 0) + 1);
+      }
+      if (Array.from(seqCounts.values()).some((cnt) => cnt > 1)) {
         throw new Error(
-          `AMBIGUOUS_HISTORICAL_ORDER: Installment ${paymentEvent.installment_id} has duplicate sequence number #${dupSeqRes.rows[0].payment_sequence_number}. Reversal is rejected pending manual reconciliation.`
+          `AMBIGUOUS_HISTORICAL_ORDER: Installment ${paymentEvent.installment_id} has duplicate sequence numbers. Reversal is rejected pending manual reconciliation.`
         );
       }
 
-      // LIFO Reversal Sequence: Ensure no subsequent active payments exist on the same installment
+      // 5c. Historical Chronology Invariant:
+      // Single event (N = 1) is unambiguous with respect to ordering.
+      // Multiple events (N >= 2) with reconstructed order CANNOT be automatically reversed under LIFO.
+      if (totalEventsCount > 1) {
+        const hasReconstructedEvents = allEvents.some(
+          (ev: any) =>
+            ev.chronology_classification === 'DETERMINISTIC_RECONSTRUCTED_ORDER' ||
+            ev.chronology_classification === 'AMBIGUOUS_HISTORICAL_ORDER'
+        );
+
+        if (hasReconstructedEvents) {
+          // Reversal is permitted ONLY if documented manual reconciliation with authoritative external settlement proof is supplied
+          const hasProof =
+            (params.settlementProofReference && params.settlementProofReference.trim().length >= 5) ||
+            (params.manualReconciliationRef && params.manualReconciliationRef.trim().length >= 5);
+
+          if (!hasProof) {
+            // Check if a resolved manual reconciliation exception already exists for this installment
+            const resolvedRecon = await client.query<any>(
+              `SELECT id FROM p2p_reconciliation_exceptions 
+               WHERE installment_id = $1 
+                 AND exception_type = 'HISTORICAL_CHRONOLOGY_RECONCILIATION' 
+                 AND status = 'RESOLVED';`,
+              [paymentEvent.installment_id.toString()]
+            );
+
+            if (resolvedRecon.rows.length === 0) {
+              // Log high-severity reconciliation exception
+              await client.query(
+                `INSERT INTO p2p_reconciliation_exceptions (
+                  agreement_id, installment_id, exception_type, severity, description, status
+                ) VALUES (
+                  $1, $2, 'HISTORICAL_CHRONOLOGY_RECONCILIATION', 'HIGH',
+                  $3, 'OPEN'
+                );`,
+                [
+                  paymentEvent.agreement_id.toString(),
+                  paymentEvent.installment_id.toString(),
+                  `Automatic reversal blocked: Installment ${paymentEvent.installment_id} has multiple historical payments (${totalEventsCount} events) with reconstructed chronology. Documented manual reconciliation with authoritative external settlement proof required.`,
+                ]
+              );
+
+              // Emit immutable audit event
+              await client.query(
+                `INSERT INTO p2p_repayment_audit_events (
+                  agreement_id, installment_id, event_type, actor_user_id, actor_role,
+                  from_status, to_status, notes, payload
+                ) VALUES (
+                  $1, $2, 'HISTORICAL_CHRONOLOGY_REVERSAL_BLOCKED', $3, $4, $5, $6, $7, $8
+                );`,
+                [
+                  paymentEvent.agreement_id.toString(),
+                  paymentEvent.installment_id.toString(),
+                  params.actorUserId.toString(),
+                  params.actorRole,
+                  paymentEvent.status,
+                  paymentEvent.status,
+                  `Automatic reversal blocked on installment ${paymentEvent.installment_id}: reconstructed historical payment sequence requires documented manual reconciliation.`,
+                  JSON.stringify({
+                    paymentEventId: paymentEvent.id.toString(),
+                    totalHistoricalEvents: totalEventsCount,
+                    chronologyClassification: paymentEvent.chronology_classification,
+                    reason: params.reason,
+                  }),
+                ]
+              );
+
+              throw new Error(
+                `RECONSTRUCTED_CHRONOLOGY_REVERSAL_BLOCKED: Historical payment sequence for installment ${paymentEvent.installment_id} was deterministically reconstructed from database timestamps and cannot be automatically reversed. Documented manual reconciliation by an operations supervisor with external settlement proof is required.`
+              );
+            }
+          }
+        }
+      }
+
+      // 5d. LIFO Reversal Sequence: Ensure no subsequent active payments exist on the same installment
       // Monotonically ordered by payment_sequence_number scoped per installment
       const laterActiveRes = await client.query<any>(
         `SELECT id, payment_sequence_number FROM p2p_simulated_payment_events 
@@ -550,13 +649,13 @@ export class RepaymentService {
         );
       }
 
-      // 3. Mark payment event as REVERSED
+      // 6. Mark payment event as REVERSED
       await client.query(
         `UPDATE p2p_simulated_payment_events SET status = 'REVERSED' WHERE id = $1;`,
         [paymentEvent.id.toString()]
       );
 
-      // 4. Mark attributions as REVERSED
+      // 7. Mark attributions as REVERSED
       await client.query(
         `UPDATE p2p_lender_repayment_attributions 
          SET attribution_status = 'REVERSED' 
@@ -564,14 +663,14 @@ export class RepaymentService {
         [paymentEvent.id.toString()]
       );
 
-      // 5. Insert reversal record
+      // 8. Insert reversal record
       const insertRevRes = await client.query<any>(
         `INSERT INTO p2p_simulated_payment_reversals (
           original_payment_event_id, agreement_id, installment_id,
           reversal_amount_paise, reversed_by_user_id, reversed_by_role,
-          reason, simulation_marker
+          reason, simulation_marker, settlement_proof_reference, manual_reconciliation_ref
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
         ) RETURNING *;`,
         [
           paymentEvent.id.toString(),
@@ -582,6 +681,8 @@ export class RepaymentService {
           params.actorRole,
           params.reason,
           SIMULATED_REVERSAL_MARKER,
+          params.settlementProofReference || null,
+          params.manualReconciliationRef || null,
         ]
       );
 
@@ -707,6 +808,56 @@ export class RepaymentService {
         schedule: updatedSchedule,
       };
     }, externalClient);
+    } catch (err: any) {
+      if (err.message && err.message.includes('RECONSTRUCTED_CHRONOLOGY_REVERSAL_BLOCKED')) {
+        const fallbackClient = externalClient || (await PostgresConnectionManager.getClient());
+        try {
+          const evRes = await fallbackClient.query<any>(
+            `SELECT agreement_id, installment_id FROM p2p_simulated_payment_events WHERE id = $1;`,
+            [params.paymentEventId.toString()]
+          );
+          if (evRes.rows.length > 0) {
+            const ev = evRes.rows[0];
+            await fallbackClient.query(
+              `INSERT INTO p2p_reconciliation_exceptions (
+                run_id, agreement_id, installment_id, exception_type, severity, description, status
+              ) VALUES (
+                NULL, $1, $2, 'HISTORICAL_CHRONOLOGY_RECONCILIATION', 'HIGH',
+                $3, 'OPEN'
+              );`,
+              [
+                ev.agreement_id.toString(),
+                ev.installment_id.toString(),
+                `Automatic reversal blocked: Payment event ${params.paymentEventId} on installment ${ev.installment_id} has reconstructed historical sequence. Documented manual reconciliation with authoritative external settlement proof required.`,
+              ]
+            );
+
+            await fallbackClient.query(
+              `INSERT INTO p2p_repayment_audit_events (
+                agreement_id, installment_id, event_type, actor_user_id, actor_role,
+                from_status, to_status, notes, payload
+              ) VALUES (
+                $1, $2, 'HISTORICAL_CHRONOLOGY_REVERSAL_BLOCKED', $3, $4, 'RECONSTRUCTED', 'BLOCKED', $5, $6
+              );`,
+              [
+                ev.agreement_id.toString(),
+                ev.installment_id.toString(),
+                params.actorUserId.toString(),
+                params.actorRole,
+                'Automatic reversal blocked due to reconstructed historical sequence without authoritative external settlement proof',
+                JSON.stringify({
+                  paymentEventId: params.paymentEventId.toString(),
+                  reason: params.reason,
+                }),
+              ]
+            );
+          }
+        } catch (logErr) {
+          console.error('Failed to log chronology reversal block exception/audit:', logErr);
+        }
+      }
+      throw err;
+    }
   }
 
   /**
@@ -840,6 +991,8 @@ export class RepaymentService {
       installment_id: BigInt(row.installment_id),
       borrower_id: BigInt(row.borrower_id),
       payment_sequence_number: Number(row.payment_sequence_number),
+      chronology_classification: row.chronology_classification || 'AUTHORITATIVE_HISTORICAL_ORDER',
+      external_settlement_reference: row.external_settlement_reference || undefined,
       amount_paise: BigInt(row.amount_paise),
       principal_component_paise: BigInt(row.principal_component_paise),
       interest_component_paise: BigInt(row.interest_component_paise),
@@ -867,8 +1020,111 @@ export class RepaymentService {
       reversed_by_role: row.reversed_by_role,
       reason: row.reason,
       simulation_marker: row.simulation_marker,
+      settlement_proof_reference: row.settlement_proof_reference || undefined,
+      manual_reconciliation_ref: row.manual_reconciliation_ref || undefined,
       created_at: new Date(row.created_at),
     };
+  }
+
+  /**
+   * Documented Manual Reconciliation of Historical Payment Chronology
+   *
+   * Fulfills banking auditability standards when an installment contains multiple historical
+   * payment events whose sequence was reconstructed from database timestamps or primary keys.
+   * Enables Operations Checkers / Supervisors to attach authoritative external settlement proof
+   * (e.g. Bank UTR, escrow bank statement credit) to resolve the chronology exception.
+   */
+  public static async resolveChronologyException(
+    params: {
+      installmentId: bigint;
+      settlementProofReference: string;
+      verifiedSequence?: Array<{ paymentEventId: bigint; sequenceNumber: number }>;
+      resolutionNotes: string;
+      actorUserId: bigint;
+      actorRole: string;
+    },
+    externalClient?: DatabaseClient
+  ): Promise<void> {
+    const checkerRoles = ['OPERATIONS_CHECKER', 'ADMIN', 'SERVICING_CHECKER'];
+    if (!checkerRoles.includes(params.actorRole)) {
+      throw new Error(
+        `UNAUTHORIZED_ACTOR_ROLE: Role '${params.actorRole}' is not authorized to resolve chronology exceptions. Checker role required.`
+      );
+    }
+
+    if (!params.settlementProofReference || params.settlementProofReference.trim().length < 5) {
+      throw new Error(
+        `INVALID_SETTLEMENT_PROOF: A valid external settlement proof reference of at least 5 characters is required.`
+      );
+    }
+
+    return this.withTransaction(async (client) => {
+      // 1. Lock installment
+      const instRes = await client.query<any>(
+        `SELECT * FROM p2p_repayment_installments WHERE id = $1 FOR UPDATE;`,
+        [params.installmentId.toString()]
+      );
+      if (instRes.rows.length === 0) {
+        throw new Error(`INSTALLMENT_NOT_FOUND: Installment ID ${params.installmentId} does not exist.`);
+      }
+      const installmentRow = instRes.rows[0];
+
+      // 2. Update verified sequence if provided
+      if (params.verifiedSequence && params.verifiedSequence.length > 0) {
+        for (const item of params.verifiedSequence) {
+          await client.query(
+            `UPDATE p2p_simulated_payment_events 
+             SET payment_sequence_number = $1, 
+                 chronology_classification = 'MANUALLY_RECONCILED',
+                 external_settlement_reference = $2
+             WHERE id = $3 AND installment_id = $4;`,
+            [item.sequenceNumber, params.settlementProofReference, item.paymentEventId.toString(), params.installmentId.toString()]
+          );
+        }
+      } else {
+        await client.query(
+          `UPDATE p2p_simulated_payment_events 
+           SET chronology_classification = 'MANUALLY_RECONCILED',
+               external_settlement_reference = $1
+           WHERE installment_id = $2;`,
+          [params.settlementProofReference, params.installmentId.toString()]
+        );
+      }
+
+      // 3. Mark any open exceptions as RESOLVED
+      await client.query(
+        `UPDATE p2p_reconciliation_exceptions 
+         SET status = 'RESOLVED',
+             resolved_by_user_id = $1,
+             resolution_notes = $2,
+             resolved_at = CURRENT_TIMESTAMP
+         WHERE installment_id = $3 AND exception_type = 'HISTORICAL_CHRONOLOGY_RECONCILIATION';`,
+        [params.actorUserId.toString(), params.resolutionNotes, params.installmentId.toString()]
+      );
+
+      // 4. Emit audit event
+      await client.query(
+        `INSERT INTO p2p_repayment_audit_events (
+          agreement_id, installment_id, event_type, actor_user_id, actor_role,
+          from_status, to_status, notes, payload
+        ) VALUES (
+          $1, $2, 'HISTORICAL_CHRONOLOGY_MANUALLY_RECONCILED', $3, $4, 'RECONSTRUCTED', 'MANUALLY_RECONCILED', $5, $6
+        );`,
+        [
+          installmentRow.agreement_id.toString(),
+          params.installmentId.toString(),
+          params.actorUserId.toString(),
+          params.actorRole,
+          `Chronology manually reconciled with proof ${params.settlementProofReference}: ${params.resolutionNotes}`,
+          JSON.stringify({
+            installmentId: params.installmentId.toString(),
+            settlementProofReference: params.settlementProofReference,
+            verifiedSequence: params.verifiedSequence,
+            resolutionNotes: params.resolutionNotes,
+          }),
+        ]
+      );
+    }, externalClient);
   }
 
   public static mapAttributionRow(row: any): P2pLenderRepaymentAttributionRecord {

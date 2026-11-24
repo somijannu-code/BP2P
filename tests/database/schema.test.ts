@@ -33,11 +33,11 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 33, `MigrationRunner applied exactly 33 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 34, `MigrationRunner applied exactly 34 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 33, 'schema_migrations contains 33 rows');
+    assert(migRecords.rows.length === 34, 'schema_migrations contains 34 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
@@ -71,6 +71,7 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(migRecords.rows[30].version === '031', 'Thirty-first migration is version 031');
     assert(migRecords.rows[31].version === '032', 'Thirty-second migration is version 032');
     assert(migRecords.rows[32].version === '033', 'Thirty-third migration is version 033');
+    assert(migRecords.rows[33].version === '034', 'Thirty-fourth migration is version 034');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);
@@ -204,6 +205,43 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     );
     const indexNames = idxRes.rows.map((r: any) => r.indexname);
     assert(!indexNames.includes('idx_p2p_payment_events_installment_seq'), "Redundant secondary index is omitted (Migration 033)");
+
+    // Migration 034: chronology_classification, external_settlement_reference, settlement_proof_reference, manual_reconciliation_ref
+    const chronColRes = await db.query<any>(
+      `SELECT column_name, is_nullable, data_type 
+       FROM information_schema.columns 
+       WHERE table_name = 'p2p_simulated_payment_events' AND column_name = 'chronology_classification';`
+    );
+    assert(chronColRes.rows.length === 1, "p2p_simulated_payment_events has 'chronology_classification' column (Migration 034)");
+    assert(chronColRes.rows[0].is_nullable === 'NO', "'chronology_classification' is NOT NULL (Migration 034)");
+
+    const extRefColRes = await db.query<any>(
+      `SELECT column_name 
+       FROM information_schema.columns 
+       WHERE table_name = 'p2p_simulated_payment_events' AND column_name = 'external_settlement_reference';`
+    );
+    assert(extRefColRes.rows.length === 1, "p2p_simulated_payment_events has 'external_settlement_reference' column (Migration 034)");
+
+    const revProofColRes = await db.query<any>(
+      `SELECT column_name 
+       FROM information_schema.columns 
+       WHERE table_name = 'p2p_simulated_payment_reversals' AND column_name = 'settlement_proof_reference';`
+    );
+    assert(revProofColRes.rows.length === 1, "p2p_simulated_payment_reversals has 'settlement_proof_reference' column (Migration 034)");
+
+    const revManualColRes = await db.query<any>(
+      `SELECT column_name 
+       FROM information_schema.columns 
+       WHERE table_name = 'p2p_simulated_payment_reversals' AND column_name = 'manual_reconciliation_ref';`
+    );
+    assert(revManualColRes.rows.length === 1, "p2p_simulated_payment_reversals has 'manual_reconciliation_ref' column (Migration 034)");
+
+    const chronChkRes = await db.query<any>(
+      `SELECT constraint_name 
+       FROM information_schema.table_constraints 
+       WHERE table_name = 'p2p_simulated_payment_events' AND constraint_name = 'chk_p2p_chronology_classification';`
+    );
+    assert(chronChkRes.rows.length === 1, "Check constraint 'chk_p2p_chronology_classification' exists (Migration 034)");
   } catch (err: any) {
     failed++;
     errors.push(err.message);

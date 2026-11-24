@@ -474,9 +474,9 @@ export default function InstitutionalOperationsLanding() {
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
               {[
                 { bucket: 'CURRENT', name: 'Standard (0 DPD)', color: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400' },
-                { bucket: 'SMA_0', name: 'SMA-0 (1–30 DPD)', color: 'border-amber-500/40 bg-amber-500/10 text-amber-400' },
-                { bucket: 'SMA_1', name: 'SMA-1 (31–60 DPD)', color: 'border-orange-500/40 bg-orange-500/10 text-orange-400' },
-                { bucket: 'SMA_2', name: 'SMA-2 (61–90 DPD)', color: 'border-rose-500/40 bg-rose-500/10 text-rose-400' },
+                { bucket: 'SMA_0', name: 'Overdue (1–30 DPD)', color: 'border-amber-500/40 bg-amber-500/10 text-amber-400' },
+                { bucket: 'SMA_1', name: 'Overdue (31–60 DPD)', color: 'border-orange-500/40 bg-orange-500/10 text-orange-400' },
+                { bucket: 'SMA_2', name: 'Overdue (61–90 DPD)', color: 'border-rose-500/40 bg-rose-500/10 text-rose-400' },
                 { bucket: 'NPA_PROXY', name: 'High-Risk (>90 DPD)', color: 'border-purple-500/40 bg-purple-500/10 text-purple-400' },
               ].map((b) => {
                 const found = stats?.delinquencyBuckets.find((item) => item.bucket === b.bucket);

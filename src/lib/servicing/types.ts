@@ -306,72 +306,151 @@ export function isStatutoryNpaThresholdExceeded(dpd: number): boolean {
   return dpd > 90;
 }
 
+export type CicCapabilityStatus =
+  | 'Implemented and tested'
+  | 'Implemented as contract/interface only'
+  | 'Partially implemented'
+  | 'Not implemented'
+  | 'Not applicable';
+
 /**
  * Credit Information Company (CIC) Reporting Capability Matrix
  * Statutory Basis:
- *   - RBI Master Direction – NBFC-P2P Directions, 2025, Paragraph 39
+ *   - RBI Master Direction – NBFC-P2P Directions, 2025, Paragraph 39 (Reporting to Credit Information Companies, sub-paras 39(1), 39(2), 39(3)) & Paragraph 23(3) (Prior explicit consent for bureau pull)
  *   - RBI Master Direction – Credit Information Reporting Directions, 2025 (Master Direction id=12955)
- *   - Credit Information Companies (Regulation) Act, 2005 (CICRA 2005) §§ 15, 17, 19, 20, 21
+ *   - RBI Circular RBI/2024-25/60 (DoR.FIN.REC.No.32/20.16.056/2024-25) dated August 8, 2024: Fortnightly Reporting Cadence (mandatory effective January 1, 2025)
+ *   - RBI Circular RBI/2023-24/72 (DoR.FIN.REC.48/20.16.003/2023-24) dated October 26, 2023: Customer Dispute Turnaround (30-day aggregate TAT / ₹100 per day delayed compensation)
+ *   - RBI Circular DNBR(PD).CC.No.019/03.10.01/2014-15 & CICRA 2005 §15: Mandatory membership in ALL FOUR registered CICs
  *
  * Technical & Regulatory Truthfulness:
  *   - Obtaining participant consent under Para 39(3) is merely a condition precedent; it does NOT
- *     constitute implementation of mandatory bureau membership (Para 39(1)) or monthly data reporting (Para 39(2)).
+ *     constitute implementation of mandatory bureau membership (Para 39(1)) or fortnightly data reporting (Para 39(2)).
  *   - Live CIC reporting and automated bureau transmissions are strictly UNIMPLEMENTED in the pre-registration
  *     sandbox and represent an absolute PRODUCTION_BLOCKER.
  */
 export const CIC_REPORTING_CAPABILITY_MATRIX = {
   governingInstrument:
-    'RBI Master Direction – Credit Information Reporting Directions, 2025 (Master Direction id=12955) & RBI NBFC-P2P Directions 2025 (Paragraph 39)',
+    'RBI Master Direction – Credit Information Reporting Directions, 2025 (Master Direction id=12955), RBI NBFC-P2P Directions 2025 (Paragraph 39), & Circular RBI/2024-25/60 (DoR.FIN.REC.No.32/20.16.056/2024-25)',
   productionBlocker: true,
+  reportingCadence: {
+    frequency: 'FORTNIGHTLY',
+    referenceDates: ['15th day of each month', 'Last day of each month'],
+    submissionDeadlineDays: 7, // within 7 calendar days of close of fortnight (by 22nd / 7th)
+    effectiveMandateDate: '2025-01-01',
+    multiCycleWeeklyTransition: 'Effective 2026-07-01 (9th, 16th, 23rd, last day)',
+  },
+  disputeResolutionTat: {
+    aggregateDays: 30,
+    creditInstitutionInvestigationDays: 21,
+    cicUpdationDays: 9,
+    delayCompensationPaisePerDay: 10000n, // ₹100 per calendar day under RBI circular RBI/2023-24/72
+  },
+  mandatoryBureaus: [
+    'TransUnion CIBIL Limited',
+    'Equifax Credit Information Services Private Limited',
+    'Experian Credit Information Company of India Private Limited',
+    'CRIF High Mark Credit Information Services Private Limited',
+  ],
   capabilities: {
     CONTRACTUAL_CONSENT: {
-      status: 'IMPLEMENTED' as const,
+      status: 'Implemented and tested' as CicCapabilityStatus,
+      rawStatus: 'IMPLEMENTED' as const,
+      legalReference: 'RBI MD id=12934 Para 39(3); CICRA 2005 §20; DPDP Act 2023 §6',
       description:
         'Contractual borrower consent for CIC reporting collected via onboarding wizard, KYC declarations, and Loan Agreement Clause §12.',
       sourceLocation:
         'src/db/migrations/007_customer_onboarding_kyc_aml_and_compliance.sql & src/lib/agreements/template-renderer.ts',
+      productionBlocker: false,
+    },
+    BUREAU_INQUIRY_CONSENT: {
+      status: 'Implemented and tested' as CicCapabilityStatus,
+      rawStatus: 'IMPLEMENTED' as const,
+      legalReference: 'RBI MD id=12934 Para 23(3); CICRA 2005 §20; DPDP Act 2023 §6',
+      description:
+        'Prior explicit consent for inbound bureau inquiry pull captured during origination before credit assessment.',
+      sourceLocation:
+        'src/db/migrations/012_rbi_cicra_incometax_legal_reference_corrections.sql & tests/phase7.2.4-regulatory-reference-corrections.test.ts',
+      productionBlocker: false,
     },
     BUREAU_MEMBERSHIP: {
-      status: 'UNIMPLEMENTED' as const,
+      status: 'Not implemented' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'CICRA 2005 §15(1) & §2(f); RBI Circular DNBR(PD).CC.No.019/03.10.01/2014-15; RBI MD 12934 Para 39(1); RBI MD 12955 Chapter II',
       description:
-        'Formal registered membership with licensed CICs (TransUnion CIBIL, Equifax, Experian, CRIF High Mark). Requires RBI Certificate of Registration.',
+        'Formal registered membership across all 4 licensed CICs (TransUnion CIBIL, Equifax, Experian, CRIF High Mark). Requires RBI Certificate of Registration.',
       productionBlocker: true,
     },
     API_CONNECTIVITY: {
-      status: 'UNIMPLEMENTED' as const,
+      status: 'Not implemented' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'RBI MD id=12955 Chapter III; RBI IT Governance Directions 2023/2025; CICRA 2005 §19',
       description:
         'Live SFTP, VPN tunnel, or mutual TLS REST API connectivity to authorized CIC ingestion endpoints.',
       productionBlocker: true,
     },
     DATA_FILE_PREPARATION: {
-      status: 'UNIMPLEMENTED' as const,
+      status: 'Not implemented' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'RBI MD id=12955 Chapter III Section A; RBI Circular DBOD.No.CID.BC.127/20.16.056/2013-14',
       description:
-        'Automated generation of standardized monthly/fortnightly bureau submission data formats (e.g. TransUnion CIBIL TUDF, CIR 2.0, or CCR).',
+        'Automated generation of standardized fortnightly bureau submission data formats (e.g. TransUnion CIBIL TUDF 6.0, CIR 2.0, or CCR).',
       productionBlocker: true,
     },
     DATA_SUBMISSION: {
-      status: 'UNIMPLEMENTED' as const,
+      status: 'Not implemented' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'RBI Circular RBI/2024-25/60; RBI MD id=12955 Chapter III Section B; RBI MD id=12934 Para 39(1)&(2)',
       description:
-        'Scheduled or real-time submission of loan performance, installment ageing, and default records to CICs.',
+        'Fortnightly submission of loan performance, installment ageing, and default records to CICs within 7 calendar days of the 15th and last day of each month.',
       productionBlocker: true,
     },
     ACKNOWLEDGEMENT_RECONCILIATION: {
-      status: 'UNIMPLEMENTED' as const,
+      status: 'Not implemented' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'RBI MD id=12955 Chapter III Section D (Rectification of rejected data and DQI review)',
       description:
-        'Ingestion and parsing of CIC validation error response files, acceptance acknowledgements, and rejection logs.',
+        'Ingestion and parsing of CIC validation error response files (.err, .rej), acceptance acknowledgements, and Data Quality Index (DQI) tracking.',
       productionBlocker: true,
     },
     DISPUTE_RESOLUTION: {
-      status: 'UNIMPLEMENTED' as const,
+      status: 'Partially implemented' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'CICRA 2005 §21(3); CIC Rules 2006 Rule 20(3); RBI Circular RBI/2023-24/72; RBI MD id=12955 Chapter V Section B',
       description:
-        'Statutory grievance and dispute rectification workflow under Credit Information Companies (Regulation) Act, 2005 (CICRA §21) with 30-day turnaround / ₹100/day compensation mandate.',
+        'Internal delinquency cases and servicing notes exist, but dedicated statutory CIC dispute intake, 21-day CI investigation timer, bureau broadcast, and ₹100/day customer compensation ledger are unbuilt.',
+      productionBlocker: true,
+    },
+    DEFAULT_ALERT_PIPELINE: {
+      status: 'Implemented as contract/interface only' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'RBI Circular RBI/2023-24/73 Para 2; RBI MD id=12955 Chapter V Section A',
+      description:
+        'Borrower default & DPD outbound alert notification channels defined in database and UI, but automated dispatch immediately prior to bureau reporting is not wired.',
       productionBlocker: true,
     },
     AUDIT_EVIDENCE: {
-      status: 'UNIMPLEMENTED' as const,
+      status: 'Not implemented' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'CICRA 2005 §19; RBI IT Governance Directions 2023/2025; PMLA 2002 §12',
       description:
-        'Tamper-evident transmission receipts and regulatory audit compliance trails for bureau filings.',
+        'Tamper-evident external bureau filing receipts and cryptographic transmission audit logs.',
       productionBlocker: true,
+    },
+    FIRST_LOSS_DEFAULT_GUARANTEE_REPORTING: {
+      status: 'Not applicable' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'RBI MD id=12934 Para 6(1)(ii); RBI Digital Lending Directions',
+      description:
+        'First loss default guarantee (FLDG) or credit enhancement is strictly prohibited by law for NBFC-P2P platforms. Platform carries zero balance sheet risk.',
+      productionBlocker: false,
+    },
+    BALANCE_SHEET_LOAN_REPORTING: {
+      status: 'Not applicable' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'RBI MD id=12934 Para 6(1)(i); RBI MD id=12955',
+      description:
+        'NBFC-P2P platforms are strictly prohibited from lending on their own balance sheet; all loans are bilateral participant agreements.',
+      productionBlocker: false,
     },
   },
 } as const;
@@ -394,6 +473,12 @@ export const HISTORICAL_SEQUENCE_CLASSIFICATION = {
 
 export type HistoricalSequenceClassification =
   (typeof HISTORICAL_SEQUENCE_CLASSIFICATION)[keyof typeof HISTORICAL_SEQUENCE_CLASSIFICATION];
+
+export type ChronologyClassification =
+  | 'AUTHORITATIVE_HISTORICAL_ORDER'
+  | 'DETERMINISTIC_RECONSTRUCTED_ORDER'
+  | 'AMBIGUOUS_HISTORICAL_ORDER'
+  | 'MANUALLY_RECONCILED';
 
 export type RepaymentInstallmentStatus =
   | 'SCHEDULED'
@@ -443,7 +528,8 @@ export type ReconciliationExceptionType =
   | 'PRINCIPAL_DISCREPANCY'
   | 'INTEREST_DISCREPANCY'
   | 'DPD_MISMATCH'
-  | 'ORPHAN_PAYMENT';
+  | 'ORPHAN_PAYMENT'
+  | 'HISTORICAL_CHRONOLOGY_RECONCILIATION';
 
 export type ExceptionSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
@@ -508,6 +594,8 @@ export interface P2pSimulatedPaymentEventRecord {
   installment_id: bigint;
   borrower_id: bigint;
   payment_sequence_number: number;
+  chronology_classification: ChronologyClassification;
+  external_settlement_reference?: string | null;
   amount_paise: bigint;
   principal_component_paise: bigint;
   interest_component_paise: bigint;
@@ -533,6 +621,8 @@ export interface P2pSimulatedPaymentReversalRecord {
   reversed_by_role: string;
   reason: string;
   simulation_marker: typeof SIMULATED_REVERSAL_MARKER;
+  settlement_proof_reference?: string | null;
+  manual_reconciliation_ref?: string | null;
   created_at: Date;
 }
 

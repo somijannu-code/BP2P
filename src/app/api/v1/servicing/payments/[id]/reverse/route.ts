@@ -30,8 +30,8 @@ export async function POST(
     const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : 1);
     const actorRole = auth.role || 'OPERATIONS_CHECKER';
 
-    const body = await req.json();
-    const { reason } = body;
+    const body = await req.json().catch(() => ({}));
+    const { reason, settlementProofReference, manualReconciliationRef } = body;
 
     if (!reason || reason.trim().length < 5) {
       return NextResponse.json(
@@ -51,6 +51,8 @@ export async function POST(
       reason,
       actorUserId: BigInt(authUserId),
       actorRole,
+      settlementProofReference,
+      manualReconciliationRef,
     });
 
     return NextResponse.json(

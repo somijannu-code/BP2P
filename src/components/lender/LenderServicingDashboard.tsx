@@ -45,7 +45,7 @@ export default function LenderServicingDashboard({ lenderId = 2 }: LenderServici
         let totalPaidPrincipal = 0n;
         let totalPaidInterest = 0n;
         let current = 0;
-        let sma = 0;
+        let overdue = 0;
         let npa = 0;
 
         rows.forEach((loan: any) => {
@@ -53,9 +53,9 @@ export default function LenderServicingDashboard({ lenderId = 2 }: LenderServici
           totalPaidPrincipal += BigInt(loan.total_principal_paid_paise || 0);
           totalPaidInterest += BigInt(loan.total_interest_paid_paise || 0);
 
-          if (loan.dpd_bucket === 'CURRENT') current++;
-          else if (['SMA_0', 'SMA_1', 'SMA_2'].includes(loan.dpd_bucket)) sma++;
-          else if (loan.dpd_bucket === 'NPA_PROXY') npa++;
+          if (['CURRENT', 'NOT_DUE', 'SETTLED'].includes(loan.dpd_bucket)) current++;
+          else if (['SMA_0', 'SMA_1', 'SMA_2', 'DUE_TODAY', 'OVERDUE_1_7_DAYS', 'OVERDUE_8_30_DAYS', 'OVERDUE_31_60_DAYS', 'OVERDUE_61_90_DAYS'].includes(loan.dpd_bucket)) overdue++;
+          else if (['NPA_PROXY', 'OVERDUE_90_PLUS_DAYS'].includes(loan.dpd_bucket)) npa++;
         });
 
         setMetrics({
@@ -64,7 +64,7 @@ export default function LenderServicingDashboard({ lenderId = 2 }: LenderServici
           totalPrincipalRecoveredPaise: totalPaidPrincipal,
           totalInterestEarnedPaise: totalPaidInterest,
           currentCount: current,
-          smaCount: sma,
+          smaCount: overdue,
           npaCount: npa
         });
       }
@@ -82,15 +82,25 @@ export default function LenderServicingDashboard({ lenderId = 2 }: LenderServici
   const getDpdBadge = (bucket: string, dpd: number) => {
     switch (bucket) {
       case 'CURRENT':
+      case 'NOT_DUE':
         return <Badge variant="success" size="sm" dot>Current (0 DPD)</Badge>;
+      case 'DUE_TODAY':
+        return <Badge variant="warning" size="sm" dot>Due Today</Badge>;
       case 'SMA_0':
-        return <Badge variant="warning" size="sm" dot>SMA-0 ({dpd} DPD)</Badge>;
+      case 'OVERDUE_1_7_DAYS':
+      case 'OVERDUE_8_30_DAYS':
+        return <Badge variant="warning" size="sm" dot>Overdue (1–30 DPD)</Badge>;
       case 'SMA_1':
-        return <Badge variant="warning" size="sm" dot>SMA-1 ({dpd} DPD)</Badge>;
+      case 'OVERDUE_31_60_DAYS':
+        return <Badge variant="warning" size="sm" dot>Overdue (31–60 DPD)</Badge>;
       case 'SMA_2':
-        return <Badge variant="danger" size="sm" dot>SMA-2 ({dpd} DPD)</Badge>;
+      case 'OVERDUE_61_90_DAYS':
+        return <Badge variant="danger" size="sm" dot>Overdue (61–90 DPD)</Badge>;
       case 'NPA_PROXY':
+      case 'OVERDUE_90_PLUS_DAYS':
         return <Badge variant="danger" size="sm" dot>NPA Proxy ({dpd} DPD)</Badge>;
+      case 'SETTLED':
+        return <Badge variant="success" size="sm">Settled</Badge>;
       default:
         return <Badge variant="neutral" size="sm">{bucket}</Badge>;
     }
@@ -165,7 +175,7 @@ export default function LenderServicingDashboard({ lenderId = 2 }: LenderServici
             </span>
             <div className="flex items-center gap-1.5 pt-1">
               <Badge variant="success" size="sm">{metrics.currentCount} Current</Badge>
-              <Badge variant="warning" size="sm">{metrics.smaCount} SMA</Badge>
+              <Badge variant="warning" size="sm">{metrics.smaCount} Overdue</Badge>
               {metrics.npaCount > 0 && <Badge variant="danger" size="sm">{metrics.npaCount} NPA</Badge>}
             </div>
             <span className="text-[10px] text-slate-400 block pt-1">Monitored via daily DPD aging</span>

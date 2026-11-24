@@ -242,15 +242,25 @@ export default function BorrowerRepaymentPortal({ loanId = 1, borrowerId = 1 }: 
   const getDpdBadge = (bucket: string, dpd: number) => {
     switch (bucket) {
       case 'CURRENT':
+      case 'NOT_DUE':
         return <Badge variant="success" size="sm" dot>Current (0 DPD)</Badge>;
+      case 'DUE_TODAY':
+        return <Badge variant="warning" size="sm" dot>Due Today</Badge>;
       case 'SMA_0':
-        return <Badge variant="warning" size="sm" dot>SMA-0 ({dpd} DPD)</Badge>;
+      case 'OVERDUE_1_7_DAYS':
+      case 'OVERDUE_8_30_DAYS':
+        return <Badge variant="warning" size="sm" dot>Overdue (1–30 DPD)</Badge>;
       case 'SMA_1':
-        return <Badge variant="warning" size="sm" dot>SMA-1 ({dpd} DPD)</Badge>;
+      case 'OVERDUE_31_60_DAYS':
+        return <Badge variant="warning" size="sm" dot>Overdue (31–60 DPD)</Badge>;
       case 'SMA_2':
-        return <Badge variant="danger" size="sm" dot>SMA-2 ({dpd} DPD)</Badge>;
+      case 'OVERDUE_61_90_DAYS':
+        return <Badge variant="danger" size="sm" dot>Overdue (61–90 DPD)</Badge>;
       case 'NPA_PROXY':
+      case 'OVERDUE_90_PLUS_DAYS':
         return <Badge variant="danger" size="sm" dot>NPA Proxy ({dpd} DPD)</Badge>;
+      case 'SETTLED':
+        return <Badge variant="success" size="sm">Settled</Badge>;
       default:
         return <Badge variant="neutral" size="sm">{bucket}</Badge>;
     }
