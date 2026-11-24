@@ -569,7 +569,7 @@ export function LoanAgreementManagementConsole({
             )}
 
             <p className="text-[11px] text-blue-800 leading-relaxed">
-              <strong>Statutory Boundary Notice:</strong> This action creates an <em>authenticated electronic acceptance record</em> binding the participant identity to the SHA-256 agreement terms digest. It does not constitute a statutory digital/electronic signature under Section 3 or 3A of the Information Technology Act, 2000 (such as Aadhaar eSign or DSC), which is a future production requirement.
+              <strong>Statutory Boundary Notice (IT Act, 2000):</strong> This action records an <em>authenticated electronic acceptance record</em> binding the participant session identity to the SHA-256 agreement terms digest. It does not constitute a Section 3 Digital Signature (requiring a licensed CA DSC token) or a Section 3A Electronic Signature (requiring a licensed eSign ESP such as Aadhaar eSign), which are reserved as future production requirements.
             </p>
           </div>
 

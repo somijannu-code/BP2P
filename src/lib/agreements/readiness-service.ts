@@ -102,7 +102,7 @@ export class PreDisbursementReadinessService {
     // -----------------------------------------------------------------------
     // GATE 1: Agreement Lifecycle & Expiry Integrity
     // -----------------------------------------------------------------------
-    const isNotTerminal = !['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED'].includes(agreement.status);
+    const isNotTerminal = !['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED'].includes(agreement.status);
     const isNotExpired = new Date(agreement.expires_at) > new Date();
     const gate1Passed = isNotTerminal && isNotExpired;
 

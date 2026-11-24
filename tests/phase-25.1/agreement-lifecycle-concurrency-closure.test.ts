@@ -726,6 +726,45 @@ export async function runPhase25_1AgreementLifecycleConcurrencyClosureTests(): P
       [sc.agreementId.toString()]
     );
     assert.strictEqual(v1Res.rows[0].status, 'SUPERSEDED');
+
+    // Also verify direct agreement invalidation via invalidateAgreement
+    const sc2 = await setupScenario();
+    const invalidatedAg = await LoanAgreementService.invalidateAgreement(
+      sc2.agreementId,
+      'Regulatory compliance stop order',
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    assert.strictEqual(invalidatedAg.status, 'INVALIDATED');
+    assert.strictEqual(invalidatedAg.is_pre_disbursement_ready, false);
+
+    // Rejection of acceptance on INVALIDATED agreement
+    await assert.rejects(
+      async () => {
+        await LoanAgreementService.recordBorrowerAcceptance(
+          sc2.agreementId,
+          sc2.borrowerId,
+          sc2.borrowerAuthId,
+          sc2.contentHash,
+          '127.0.0.1',
+          'TestBrowser/1.0',
+          db
+        );
+      },
+      /INVALID_STATE_FOR_ACCEPTANCE/,
+      'Acceptance on INVALIDATED agreement must fail closed'
+    );
+
+    // Readiness evaluation Gate 1 failure on INVALIDATED agreement
+    const readinessReport = await PreDisbursementReadinessService.evaluateReadiness(
+      sc2.agreementId,
+      9999n,
+      db
+    );
+    assert.strictEqual(readinessReport.isPreDisbursementReady, false);
+    const gate1 = readinessReport.gateResults.find((g: any) => g.gateId === 'GATE_PRE_01_LIFECYCLE');
+    assert.strictEqual(gate1?.status, 'FAIL', 'Gate 1 must fail on INVALIDATED agreement');
   });
 
   // ===========================================================================
@@ -761,6 +800,60 @@ export async function runPhase25_1AgreementLifecycleConcurrencyClosureTests(): P
   await test('12. Cryptographic binding boundary: Content hash binding does not constitute a statutory IT Act 2000 Sec 3/3A e-Signature', async () => {
     // Assert that the system documents and preserves this boundary
     const sc = await setupScenario();
+
+    // 1. Verify reserved DIGITAL_SIGNATURE method fails closed (Section 3/3A DSC/ESP required)
+    await assert.rejects(
+      async () => {
+        await LoanAgreementService.recordBorrowerAcceptance(
+          sc.agreementId,
+          sc.borrowerId,
+          sc.borrowerAuthId,
+          sc.contentHash,
+          '127.0.0.1',
+          'TestBrowser/1.0',
+          db,
+          'DIGITAL_SIGNATURE' as any
+        );
+      },
+      /UNSUPPORTED_SIGNATURE_METHOD/,
+      'DIGITAL_SIGNATURE without licensed CA integration must fail closed'
+    );
+
+    await assert.rejects(
+      async () => {
+        await LoanAgreementService.recordLenderAcceptance(
+          sc.agreementId,
+          sc.lender1Id,
+          sc.lender1AuthId,
+          sc.commitment1Id,
+          sc.contentHash,
+          '127.0.0.1',
+          'TestBrowser/1.0',
+          db,
+          'DIGITAL_SIGNATURE' as any
+        );
+      },
+      /UNSUPPORTED_SIGNATURE_METHOD/,
+      'DIGITAL_SIGNATURE lender acceptance must fail closed'
+    );
+
+    // 2. Unsupported arbitrary signature method fails closed
+    await assert.rejects(
+      async () => {
+        await LoanAgreementService.recordBorrowerAcceptance(
+          sc.agreementId,
+          sc.borrowerId,
+          sc.borrowerAuthId,
+          sc.contentHash,
+          '127.0.0.1',
+          'TestBrowser/1.0',
+          db,
+          'HARDWARE_TOKEN_PKCS11' as any
+        );
+      },
+      /UNSUPPORTED_ACCEPTANCE_METHOD/,
+      'Unsupported acceptance method must fail closed'
+    );
 
     const auditRes = await db.query(
       `SELECT * FROM p2p_loan_agreement_audit_events

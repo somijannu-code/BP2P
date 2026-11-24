@@ -34,7 +34,18 @@ export async function POST(
     }
 
     const body = await req.json();
-    const { expectedContentHash, commitmentId } = body;
+    const { expectedContentHash, commitmentId, acceptanceMethod } = body;
+
+    if (acceptanceMethod && acceptanceMethod !== 'EXPLICIT_AFFIRMATIVE_CLICK') {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'UNSUPPORTED_ACCEPTANCE_METHOD',
+          error: `Acceptance method '${acceptanceMethod}' is reserved for future licensed Certifying Authority integration (IT Act 2000 Section 3/3A) and cannot be used in sandbox.`,
+        },
+        { status: 400 }
+      );
+    }
 
     if (!expectedContentHash || typeof expectedContentHash !== 'string') {
       return NextResponse.json(

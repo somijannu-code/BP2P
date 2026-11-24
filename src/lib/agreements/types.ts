@@ -41,11 +41,22 @@ export type AgreementParticipantRole = 'BORROWER' | 'LENDER';
 /**
  * Authenticated Electronic Acceptance Method.
  * 
- * Statutory & Regulatory Boundary:
- * An authenticated electronic acceptance record binding participant identity to a SHA-256
- * agreement content digest does NOT constitute a statutory digital/electronic signature
- * under Section 3 or Section 3A of the Information Technology Act, 2000 (such as Aadhaar eSign or DSC).
- * A full e-Signature integration (e.g. C-DAC / NSDL eSign ESP) is an explicit future production requirement.
+ * Statutory & Legal Boundary (Information Technology Act, 2000):
+ * 1. Current Sandbox Workflow: "Authenticated electronic acceptance record"
+ *    - An affirmative click binding authenticated participant session identity to the SHA-256
+ *      canonical agreement terms digest creates an auditable electronic consent record.
+ * 2. Section 3 Distinction (Digital Signatures):
+ *    - Section 3 of the IT Act, 2000 specifically governs "Digital Signatures" generated using
+ *      an asymmetric cryptosystem and hash function, verifiable via a Digital Signature Certificate (DSC)
+ *      issued by a licensed Certifying Authority (CCA). The platform does NOT issue DSCs or generate Section 3
+ *      digital signatures in this workflow.
+ * 3. Section 3A Distinction (Electronic Signatures):
+ *    - Section 3A of the IT Act, 2000 governs "Electronic Signatures" utilizing reliable electronic
+ *      authentication techniques specified in the Second Schedule (e.g. Aadhaar eSign via licensed ESPs
+ *      such as C-DAC / NSDL / Protean). Integration with a licensed ESP is an explicit future production milestone.
+ * 4. Reserved Method 'DIGITAL_SIGNATURE':
+ *    - The enum value 'DIGITAL_SIGNATURE' is reserved exclusively for future licensed ESP integration.
+ *      Any invocation in the sandbox environment fails closed with UNSUPPORTED_SIGNATURE_METHOD.
  */
 export type AgreementAcceptanceMethod =
   | 'EXPLICIT_AFFIRMATIVE_CLICK'

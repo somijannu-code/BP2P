@@ -24,6 +24,9 @@ import { AgreementTemplateRenderer } from './template-renderer';
 import {
   CanonicalAgreementTerms,
   LoanAgreementStatus,
+  LoanAgreementVersionStatus,
+  AgreementAcceptanceStatus,
+  AgreementAcceptanceMethod,
   P2pLoanAgreementRecord,
   P2pLoanAgreementVersionRecord,
   P2pLoanAgreementAcceptanceRecord,
@@ -155,7 +158,7 @@ export class LoanAgreementService {
       // Check if an active agreement already exists for this loan request
       const existingRes = await client.query(
         `SELECT id, agreement_number, status FROM p2p_loan_agreements
-         WHERE loan_request_id = $1 AND status NOT IN ('CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED')
+         WHERE loan_request_id = $1 AND status NOT IN ('CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED')
          LIMIT 1;`,
         [evaluation.loan_request_id]
       );
@@ -479,8 +482,18 @@ export class LoanAgreementService {
     expectedContentHash: string,
     ipAddress: string = '127.0.0.1',
     userAgent: string = 'Bankscart-Browser/1.0',
-    dbClient?: DatabaseClient
+    dbClient?: DatabaseClient,
+    acceptanceMethod: AgreementAcceptanceMethod = 'EXPLICIT_AFFIRMATIVE_CLICK'
   ): Promise<{ agreement: P2pLoanAgreementRecord; acceptance: P2pLoanAgreementAcceptanceRecord }> {
+    if (acceptanceMethod === 'DIGITAL_SIGNATURE') {
+      throw new Error(
+        `UNSUPPORTED_SIGNATURE_METHOD: 'DIGITAL_SIGNATURE' is a reserved future method under IT Act 2000 Section 3/3A and cannot be used without a licensed Certifying Authority eSign integration.`
+      );
+    }
+    if (acceptanceMethod !== 'EXPLICIT_AFFIRMATIVE_CLICK') {
+      throw new Error(`UNSUPPORTED_ACCEPTANCE_METHOD: Acceptance method '${acceptanceMethod}' is not supported in the sandbox environment.`);
+    }
+
     await this.checkAndExpireIfLapsed(agreementId, borrowerUserId, 'BORROWER', dbClient);
     return this.withTransaction(async (client) => {
       const agreementRes = await client.query(
@@ -491,6 +504,12 @@ export class LoanAgreementService {
         throw new Error(`AGREEMENT_NOT_FOUND: No agreement found with ID ${agreementId}`);
       }
       const agreement = agreementRes.rows[0];
+
+      if (['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED'].includes(agreement.status)) {
+        throw new Error(
+          `INVALID_STATE_FOR_ACCEPTANCE: Agreement status is '${agreement.status}'. Must be 'AGREEMENT_PENDING_ACCEPTANCE' or 'PARTIAL_ACCEPTANCE'.`
+        );
+      }
 
       // Lifecycle checks
       if (!['AGREEMENT_PENDING_ACCEPTANCE', 'PARTIAL_ACCEPTANCE'].includes(agreement.status)) {
@@ -627,8 +646,18 @@ export class LoanAgreementService {
     expectedContentHash: string,
     ipAddress: string = '127.0.0.1',
     userAgent: string = 'Bankscart-Browser/1.0',
-    dbClient?: DatabaseClient
+    dbClient?: DatabaseClient,
+    acceptanceMethod: AgreementAcceptanceMethod = 'EXPLICIT_AFFIRMATIVE_CLICK'
   ): Promise<{ agreement: P2pLoanAgreementRecord; acceptance: P2pLoanAgreementAcceptanceRecord }> {
+    if (acceptanceMethod === 'DIGITAL_SIGNATURE') {
+      throw new Error(
+        `UNSUPPORTED_SIGNATURE_METHOD: 'DIGITAL_SIGNATURE' is a reserved future method under IT Act 2000 Section 3/3A and cannot be used without a licensed Certifying Authority eSign integration.`
+      );
+    }
+    if (acceptanceMethod !== 'EXPLICIT_AFFIRMATIVE_CLICK') {
+      throw new Error(`UNSUPPORTED_ACCEPTANCE_METHOD: Acceptance method '${acceptanceMethod}' is not supported in the sandbox environment.`);
+    }
+
     await this.checkAndExpireIfLapsed(agreementId, lenderUserId, 'LENDER', dbClient);
     return this.withTransaction(async (client) => {
       const agreementRes = await client.query(
@@ -639,6 +668,12 @@ export class LoanAgreementService {
         throw new Error(`AGREEMENT_NOT_FOUND: No agreement found with ID ${agreementId}`);
       }
       const agreement = agreementRes.rows[0];
+
+      if (['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED'].includes(agreement.status)) {
+        throw new Error(
+          `INVALID_STATE_FOR_ACCEPTANCE: Agreement status is '${agreement.status}'. Must be 'AGREEMENT_PENDING_ACCEPTANCE' or 'PARTIAL_ACCEPTANCE'.`
+        );
+      }
 
       if (!['AGREEMENT_PENDING_ACCEPTANCE', 'PARTIAL_ACCEPTANCE'].includes(agreement.status)) {
         throw new Error(
@@ -793,7 +828,7 @@ export class LoanAgreementService {
       }
       const agreement = res.rows[0];
 
-      if (['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED'].includes(agreement.status)) {
+      if (['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED'].includes(agreement.status)) {
         throw new Error(`ALREADY_TERMINATED: Agreement is already in terminal state '${agreement.status}'.`);
       }
 
@@ -878,7 +913,7 @@ export class LoanAgreementService {
       }
       const agreement = res.rows[0];
 
-      if (['CANCELLED', 'EXPIRED', 'REJECTED'].includes(agreement.status)) {
+      if (['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED'].includes(agreement.status)) {
         throw new Error(`CANNOT_REVISE_TERMINAL: Agreement is in terminal state '${agreement.status}' and cannot be revised.`);
       }
 
@@ -1084,7 +1119,7 @@ export class LoanAgreementService {
       }
       const agreement = res.rows[0];
 
-      if (['CANCELLED', 'EXPIRED', 'REJECTED'].includes(agreement.status)) {
+      if (['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED'].includes(agreement.status)) {
         throw new Error(`ALREADY_TERMINAL: Agreement is already in terminal state '${agreement.status}'.`);
       }
 
@@ -1114,6 +1149,91 @@ export class LoanAgreementService {
           agreement.status,
           `Agreement cancelled: ${cancellationReason}`,
           JSON.stringify({ cancellationReason }),
+        ]
+      );
+
+      return updatedAgreement;
+    }, dbClient);
+  }
+
+  /**
+   * Directly invalidates an agreement due to regulatory, counterparty, or eligibility reasons,
+   * transitioning to terminal INVALIDATED status and revoking pre-disbursement readiness.
+   */
+  public static async invalidateAgreement(
+    agreementId: bigint,
+    invalidationReason: string,
+    actorUserId: bigint,
+    actorRole: string = 'OPERATIONS_MAKER',
+    dbClient?: DatabaseClient
+  ): Promise<P2pLoanAgreementRecord> {
+    if (!['OPERATIONS_MAKER', 'ADMIN', 'OPERATIONS'].includes(actorRole)) {
+      throw new Error(`UNAUTHORIZED_ACTOR_ROLE: Role '${actorRole}' is not authorized to invalidate loan agreements.`);
+    }
+
+    return this.withTransaction(async (client) => {
+      const res = await client.query(
+        `SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`,
+        [agreementId.toString()]
+      );
+      if (res.rows.length === 0) {
+        throw new Error(`AGREEMENT_NOT_FOUND: No agreement found with ID ${agreementId}`);
+      }
+      const agreement = res.rows[0];
+
+      if (['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED'].includes(agreement.status)) {
+        throw new Error(`ALREADY_TERMINAL: Agreement is already in terminal state '${agreement.status}'.`);
+      }
+
+      const updateRes = await client.query(
+        `UPDATE p2p_loan_agreements
+         SET status = 'INVALIDATED',
+             is_pre_disbursement_ready = FALSE,
+             cancellation_reason = $1,
+             cancelled_at = CURRENT_TIMESTAMP,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2
+         RETURNING *;`,
+        [`Invalidated by ${actorRole}: ${invalidationReason}`, agreementId.toString()]
+      );
+      const updatedAgreement = updateRes.rows[0];
+
+      // Invalidate existing version acceptances
+      await client.query(
+        `UPDATE p2p_loan_agreement_acceptances
+         SET acceptance_status = 'INVALIDATED',
+             invalidation_reason = $1,
+             invalidated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $2;`,
+        [invalidationReason, agreementId.toString()]
+      );
+
+      // Revoke latest readiness evaluation if any
+      await client.query(
+        `UPDATE p2p_loan_agreement_readiness_evaluations
+         SET evaluation_status = 'REVOKED',
+             is_ready = FALSE
+         WHERE id = (
+           SELECT id FROM p2p_loan_agreement_readiness_evaluations
+           WHERE agreement_id = $1
+           ORDER BY id DESC LIMIT 1
+         );`,
+        [agreementId.toString()]
+      );
+
+      await client.query(
+        `INSERT INTO p2p_loan_agreement_audit_events (
+            agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
+            from_status, to_status, notes, payload
+         ) VALUES ($1, $2, 'AGREEMENT_INVALIDATED', $3, $4, $5, 'INVALIDATED', $6, $7);`,
+        [
+          agreementId.toString(),
+          agreement.agreement_uuid,
+          actorUserId.toString(),
+          actorRole,
+          agreement.status,
+          `Agreement invalidated: ${invalidationReason}`,
+          JSON.stringify({ invalidationReason, actorUserId: actorUserId.toString(), actorRole }),
         ]
       );
 
