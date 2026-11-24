@@ -18,6 +18,7 @@ import {
   ServicingActionType,
   P2pServicingCaseRecord,
   P2pServicingNoteRecord,
+  isStatutoryNpaThresholdExceeded,
 } from './types';
 
 export class DelinquencyService {
@@ -54,7 +55,21 @@ export class DelinquencyService {
   }
 
   /**
+   * Check whether an overdue duration exceeds the statutory NPA threshold pursuant to
+   * RBI Master Direction – NBFC-P2P Directions, 2025, Chapter I, Paragraph 7(3).
+   * Statutory Rule: Overdue for MORE THAN 90 days (> 90 DPD, i.e., 91 days or more).
+   */
+  public static isStatutoryNpaThresholdExceeded(dpd: number): boolean {
+    return isStatutoryNpaThresholdExceeded(dpd);
+  }
+
+  /**
    * Classify DPD into standardized operational ageing bucket.
+   * Statutory Boundary Note:
+   *   Pursuant to RBI Master Direction – NBFC-P2P Directions, 2025 (Notification RBI/DOR/2025-26/370)
+   *   Paragraph 7(3), an asset is classified as NPA only when overdue for MORE THAN 90 days (> 90 days).
+   *   Exactly 90 days overdue (dpd = 90) remains in OVERDUE_61_90_DAYS and does NOT exceed the statutory threshold.
+   *   Only when dpd >= 91 does it transition to OVERDUE_90_PLUS_DAYS.
    */
   public static classifyDpdBucket(dpd: number, isPaid: boolean, isDueToday: boolean): DpdBucket {
     if (isPaid) return 'SETTLED';

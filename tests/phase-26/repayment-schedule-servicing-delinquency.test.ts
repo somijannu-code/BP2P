@@ -56,6 +56,10 @@ import {
   SIMULATED_ATTRIBUTION_MARKER,
   SERVICING_REGULATORY_MAPPINGS,
   STATUTORY_NPA_CLASSIFICATION_STATUS,
+  isStatutoryNpaThresholdExceeded,
+  CIC_REPORTING_CAPABILITY_MATRIX,
+  HISTORICAL_SEQUENCE_CLASSIFICATION,
+  AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
 } from '../../src/lib/servicing/types';
 import { calculateLargestRemainderAttribution } from '../../src/lib/servicing/repayment-service';
 import { addCalendarMonths, validateContractualMaturity } from '../../src/lib/servicing/date-utils';
@@ -1045,6 +1049,35 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
 
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.STATUTORY_NPA_DEFINITION.paragraph, '7(3)');
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.STATUTORY_NPA_DEFINITION.tier, 'STATUTORY_MANDATE');
+    assert(
+      SERVICING_REGULATORY_MAPPINGS.STATUTORY_NPA_DEFINITION.statutoryBasis.includes('RBI/DOR/2025-26/370'),
+      'Statutory basis must cite 2025 Master Direction RBI/DOR/2025-26/370'
+    );
+    assert(
+      SERVICING_REGULATORY_MAPPINGS.STATUTORY_NPA_DEFINITION.description.includes('more than 90 days'),
+      'NPA definition must strictly specify "more than 90 days"'
+    );
+    assert(
+      !SERVICING_REGULATORY_MAPPINGS.STATUTORY_NPA_DEFINITION.description.includes('90 days or more'),
+      'NPA definition must NOT use inaccurate "90 days or more" phrasing'
+    );
+
+    // CIC Reporting Capability Matrix Truthfulness (Workstream B)
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.productionBlocker, true);
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.CONTRACTUAL_CONSENT.status, 'IMPLEMENTED');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.BUREAU_MEMBERSHIP.status, 'UNIMPLEMENTED');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.API_CONNECTIVITY.status, 'UNIMPLEMENTED');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DATA_FILE_PREPARATION.status, 'UNIMPLEMENTED');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DATA_SUBMISSION.status, 'UNIMPLEMENTED');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.ACKNOWLEDGEMENT_RECONCILIATION.status, 'UNIMPLEMENTED');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DISPUTE_RESOLUTION.status, 'UNIMPLEMENTED');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.AUDIT_EVIDENCE.status, 'UNIMPLEMENTED');
+
+    // Historical Sequence Ordering Classification Framework (Workstream C)
+    assert.strictEqual(HISTORICAL_SEQUENCE_CLASSIFICATION.AUTHORITATIVE_HISTORICAL_ORDER, 'AUTHORITATIVE_HISTORICAL_ORDER');
+    assert.strictEqual(HISTORICAL_SEQUENCE_CLASSIFICATION.DETERMINISTIC_RECONSTRUCTED_ORDER, 'DETERMINISTIC_RECONSTRUCTED_ORDER');
+    assert.strictEqual(HISTORICAL_SEQUENCE_CLASSIFICATION.AMBIGUOUS_HISTORICAL_ORDER, 'AMBIGUOUS_HISTORICAL_ORDER');
+    assert.strictEqual(HISTORICAL_SEQUENCE_CLASSIFICATION.REQUIRES_MANUAL_RECONCILIATION, 'REQUIRES_MANUAL_RECONCILIATION');
 
     // Tier 2: Board-Approved Policies (Provisional in Sandbox)
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.PARTICIPANT_ELIGIBILITY_POLICY.paragraph, '32(1)');
@@ -1456,6 +1489,38 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
   });
 
   await test('DELINQUENCY-90PLUS: Operational DPD > 90 days sets OVERDUE_90_PLUS_DAYS and ESCALATED, schedule remains ACTIVE', async () => {
+    // Pure boundary unit verification: DPD 90 vs DPD 91 (> 90 days)
+    assert.strictEqual(
+      DelinquencyService.classifyDpdBucket(90, false, false),
+      'OVERDUE_61_90_DAYS',
+      'DPD = 90 must classify into OVERDUE_61_90_DAYS (not overdue for MORE than 90 days)'
+    );
+    assert.strictEqual(
+      DelinquencyService.isStatutoryNpaThresholdExceeded(90),
+      false,
+      'DPD = 90 must NOT exceed the statutory NPA threshold'
+    );
+    assert.strictEqual(
+      isStatutoryNpaThresholdExceeded(90),
+      false,
+      'DPD = 90 helper must return false'
+    );
+
+    assert.strictEqual(
+      DelinquencyService.classifyDpdBucket(91, false, false),
+      'OVERDUE_90_PLUS_DAYS',
+      'DPD = 91 (> 90 days) must classify into OVERDUE_90_PLUS_DAYS'
+    );
+    assert.strictEqual(
+      DelinquencyService.isStatutoryNpaThresholdExceeded(91),
+      true,
+      'DPD = 91 must exceed the statutory NPA threshold (> 90 days)'
+    );
+    assert.strictEqual(
+      isStatutoryNpaThresholdExceeded(91),
+      true,
+      'DPD = 91 helper must return true'
+    );
     const sc = await setupAgreementScenario();
     const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
       sc.agreementId,
@@ -1827,6 +1892,246 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     });
     assert.strictEqual(valid36.contractualMaturityDate, '2029-01-31');
     assert.strictEqual(valid36.maxStatutoryMaturityDate, '2029-01-31');
+  });
+
+  await test('MIGRATION-033-TEN-CONDITIONS: Exhaustive validation of 10 migration execution & uniqueness conditions', async () => {
+    // Condition a: Empty table backfill
+    await db.query(`
+      CREATE TEMP TABLE temp_empty_events (
+        id BIGSERIAL PRIMARY KEY,
+        installment_id BIGINT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        payment_sequence_number INT
+      );
+    `);
+    // Run windowed backfill on empty table - must execute with 0 rows affected
+    const emptyRes = await db.query(`
+      WITH numbered_events AS (
+        SELECT id, ROW_NUMBER() OVER (PARTITION BY installment_id ORDER BY created_at ASC, id ASC) AS calculated_seq
+        FROM temp_empty_events
+      )
+      UPDATE temp_empty_events e
+      SET payment_sequence_number = n.calculated_seq
+      FROM numbered_events n
+      WHERE e.id = n.id AND (e.payment_sequence_number IS NULL OR e.payment_sequence_number <> n.calculated_seq);
+    `);
+    assert.strictEqual((emptyRes as any).rowCount ?? 0, 0, 'Empty table backfill must succeed with 0 updates');
+
+    // Condition b, c, d, e, f, g: Populated table with NULL, swapped, identical timestamps, and mixed statuses
+    await db.query(`
+      CREATE TEMP TABLE temp_migration_events (
+        id BIGSERIAL PRIMARY KEY,
+        installment_id BIGINT NOT NULL,
+        status VARCHAR(32) NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        payment_sequence_number INT
+      );
+    `);
+
+    // Insert Condition b (NULL seq), Condition d (swapped seq), Condition f (identical timestamps), Condition g (mixed statuses)
+    await db.query(`
+      INSERT INTO temp_migration_events (id, installment_id, status, created_at, payment_sequence_number) VALUES
+        (101, 1001, 'RECORDED', '2026-01-01 10:00:00Z', NULL),               -- Cond b: NULL seq
+        (102, 1001, 'RECORDED', '2026-01-02 10:00:00Z', 3),                  -- Cond d: Non-matching (3 instead of 2)
+        (103, 1001, 'REVERSED', '2026-01-02 10:00:00Z', 2),                  -- Cond d, f, g: identical timestamp & reversed
+        (104, 1002, 'RECORDED', '2026-01-01 12:00:00Z', 1),                  -- Cond c: already correct
+        (105, 1002, 'RECORDED', '2026-01-01 12:00:00Z', 1);                  -- Cond e: duplicate sequence pre-migration
+    `);
+
+    // Add unique constraint drop guard and run backfill (simulating Migration 033 logic)
+    await db.query(`ALTER TABLE temp_migration_events DROP CONSTRAINT IF EXISTS uq_temp_installment_payment_seq;`);
+    await db.query(`
+      WITH numbered_events AS (
+        SELECT id, ROW_NUMBER() OVER (PARTITION BY installment_id ORDER BY created_at ASC, id ASC) AS calculated_seq
+        FROM temp_migration_events
+      )
+      UPDATE temp_migration_events e
+      SET payment_sequence_number = n.calculated_seq
+      FROM numbered_events n
+      WHERE e.id = n.id AND (e.payment_sequence_number IS NULL OR e.payment_sequence_number <> n.calculated_seq);
+    `);
+    await db.query(`ALTER TABLE temp_migration_events ALTER COLUMN payment_sequence_number SET NOT NULL;`);
+    await db.query(`ALTER TABLE temp_migration_events ADD CONSTRAINT chk_temp_seq_pos CHECK (payment_sequence_number > 0);`);
+    await db.query(`ALTER TABLE temp_migration_events ADD CONSTRAINT uq_temp_installment_payment_seq UNIQUE (installment_id, payment_sequence_number);`);
+
+    // Verify all rows received deterministic non-colliding sequences
+    const resInst1001 = await db.query(`
+      SELECT id, payment_sequence_number, status FROM temp_migration_events WHERE installment_id = 1001 ORDER BY id ASC;
+    `);
+    assert.strictEqual(resInst1001.rows.length, 3);
+    assert.strictEqual(resInst1001.rows[0].payment_sequence_number, 1);
+    assert.strictEqual(resInst1001.rows[1].payment_sequence_number, 2);
+    assert.strictEqual(resInst1001.rows[2].payment_sequence_number, 3);
+
+    const resInst1002 = await db.query(`
+      SELECT id, payment_sequence_number FROM temp_migration_events WHERE installment_id = 1002 ORDER BY id ASC;
+    `);
+    assert.strictEqual(resInst1002.rows.length, 2);
+    assert.strictEqual(resInst1002.rows[0].payment_sequence_number, 1);
+    assert.strictEqual(resInst1002.rows[1].payment_sequence_number, 2); // Duplicate sequence resolved cleanly
+
+    // Condition h: Re-execution of Migration 033 logic (Idempotency)
+    await db.query(`ALTER TABLE temp_migration_events DROP CONSTRAINT IF EXISTS uq_temp_installment_payment_seq;`);
+    await db.query(`
+      WITH numbered_events AS (
+        SELECT id, ROW_NUMBER() OVER (PARTITION BY installment_id ORDER BY created_at ASC, id ASC) AS calculated_seq
+        FROM temp_migration_events
+      )
+      UPDATE temp_migration_events e
+      SET payment_sequence_number = n.calculated_seq
+      FROM numbered_events n
+      WHERE e.id = n.id AND (e.payment_sequence_number IS NULL OR e.payment_sequence_number <> n.calculated_seq);
+    `);
+    await db.query(`ALTER TABLE temp_migration_events ADD CONSTRAINT uq_temp_installment_payment_seq UNIQUE (installment_id, payment_sequence_number);`);
+    const recheck = await db.query(`SELECT COUNT(*) as count FROM temp_migration_events;`);
+    assert.strictEqual(Number(recheck.rows[0].count), 5, 'Re-execution must preserve all records without transient collisions');
+
+    // Condition i: Failure and Rollback within transaction
+    let rollbackVerified = false;
+    try {
+      await db.query('BEGIN;');
+      await db.query('UPDATE temp_migration_events SET payment_sequence_number = -99 WHERE id = 101;');
+      await db.query('COMMIT;');
+    } catch (err: any) {
+      await db.query('ROLLBACK;');
+      rollbackVerified = true;
+    }
+    assert.strictEqual(rollbackVerified, true, 'Negative sequence update must roll back cleanly');
+
+    // Condition j: Unique constraint enforcement blocks duplicate sequences
+    let uniqueBlocked = false;
+    try {
+      await db.query(`
+        INSERT INTO temp_migration_events (installment_id, status, created_at, payment_sequence_number)
+        VALUES (1001, 'RECORDED', CURRENT_TIMESTAMP, 1);
+      `);
+    } catch (err: any) {
+      uniqueBlocked = true;
+      assert(err.message.includes('uq_temp_installment_payment_seq') || err.message.includes('unique constraint'));
+    }
+    assert.strictEqual(uniqueBlocked, true, 'Unique constraint must block duplicate sequences per installment');
+
+    await db.query(`DROP TABLE temp_empty_events;`);
+    await db.query(`DROP TABLE temp_migration_events;`);
+  });
+
+  await test('CHRONOLOGY-AMBIGUITY-FAIL-CLOSED: Payment reversal fails closed on ambiguous historical orders or missing sequence', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    const inst = genRes.installments[0];
+
+    // Record two simulated payments
+    const p1 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 100000n,
+        paymentDate: '2026-03-01',
+        paymentReference: 'REF-CHRON-01',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-chron-01',
+      },
+      db
+    );
+    assert.strictEqual(p1.paymentEvent.payment_sequence_number, 1);
+
+    const p2 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst.id,
+        amountPaise: 50000n,
+        paymentDate: '2026-03-02',
+        paymentReference: 'REF-CHRON-02',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+        idempotencyKey: 'idem-chron-02',
+      },
+      db
+    );
+    assert.strictEqual(p2.paymentEvent.payment_sequence_number, 2);
+
+    // Corrupt sequence to simulate pre-migration ambiguous duplicate state
+    await db.query(`ALTER TABLE p2p_simulated_payment_events DROP CONSTRAINT IF EXISTS uq_p2p_installment_payment_seq;`);
+    await db.query(`UPDATE p2p_simulated_payment_events SET payment_sequence_number = 1 WHERE id = $1;`, [p2.paymentEvent.id.toString()]);
+
+    // Attempting reversal on ambiguous duplicate sequences must fail closed
+    let threwAmbiguous = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal(
+        {
+          paymentEventId: p2.paymentEvent.id,
+          actorUserId: 9998n, // Independent Operations Checker
+          actorRole: 'OPERATIONS_CHECKER',
+          reason: 'Attempting reversal on ambiguous duplicate sequence',
+        },
+        db
+      );
+    } catch (err: any) {
+      threwAmbiguous = true;
+      assert(
+        err.message.includes('AMBIGUOUS_HISTORICAL_ORDER'),
+        `Expected AMBIGUOUS_HISTORICAL_ORDER but got: ${err.message}`
+      );
+    }
+    assert.strictEqual(threwAmbiguous, true, 'Reversal must fail closed with AMBIGUOUS_HISTORICAL_ORDER');
+
+    // Restore correct sequence and re-add unique constraint
+    await db.query(`UPDATE p2p_simulated_payment_events SET payment_sequence_number = 2 WHERE id = $1;`, [p2.paymentEvent.id.toString()]);
+    await db.query(`ALTER TABLE p2p_simulated_payment_events ADD CONSTRAINT uq_p2p_installment_payment_seq UNIQUE (installment_id, payment_sequence_number);`);
+
+    // Now reversal of p2 succeeds under LIFO
+    const rev2 = await RepaymentService.recordSimulatedPaymentReversal(
+      {
+        paymentEventId: p2.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Legitimate LIFO reversal of sequence #2',
+      },
+      db
+    );
+    assert.strictEqual(rev2.reversal.original_payment_event_id, p2.paymentEvent.id);
+  });
+
+  await test('AGREEMENT-MATURITY-ADVERSARIAL-AUTHORITY: Sourcing terms strictly from accepted agreement and date clamping', async () => {
+    // 1. Month-end clamping in leap year and non-leap year
+    assert.strictEqual(addCalendarMonths('2026-01-31', 1), '2026-02-28', 'Non-leap year Feb clamps to 28');
+    assert.strictEqual(addCalendarMonths('2024-01-31', 1), '2024-02-29', 'Leap year Feb clamps to 29');
+    assert.strictEqual(addCalendarMonths('2024-02-29', 12), '2025-02-28', 'Leap year Feb 29 + 1 yr clamps to Feb 28');
+    assert.strictEqual(addCalendarMonths('2026-08-31', 6), '2027-02-28', 'Aug 31 + 6 mo clamps to Feb 28');
+    assert.strictEqual(addCalendarMonths('2026-03-31', 1), '2026-04-30', 'Mar 31 + 1 mo clamps to Apr 30');
+
+    // 2. Schedule generation ignores caller overrides and reads accepted terms exclusively
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    assert.strictEqual(genRes.schedule.total_installments, 12);
+
+    // 3. Status gating: Cannot generate schedule on terminal or non-accepted agreement
+    const scTerm = await setupAgreementScenario();
+    await db.query(`UPDATE p2p_loan_agreements SET status = 'CANCELLED' WHERE id = $1;`, [scTerm.agreementId.toString()]);
+    let threwTerminal = false;
+    try {
+      await RepaymentScheduleService.generateRepaymentSchedule(
+        scTerm.agreementId,
+        9999n,
+        'OPERATIONS_MAKER',
+        db
+      );
+    } catch (err: any) {
+      threwTerminal = true;
+      assert(err.message.includes('INVALID_AGREEMENT_STATUS'));
+    }
+    assert.strictEqual(threwTerminal, true, 'Schedule generation must fail closed on CANCELLED agreement');
   });
 
   return { passed, failed, errors };

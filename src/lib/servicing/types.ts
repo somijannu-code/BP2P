@@ -35,10 +35,13 @@
 // =============================================================================
 // Servicing & Delinquency Regulatory Classifications & Mappings
 // Canonical Statutory Source:
-//   Reserve Bank of India – Master Direction – Non-Banking Financial Company –
-//   Peer to Peer Lending Platform (Reserve Bank) Directions, 2017
-//   (Notification No. DNBR (PD) 090/03.10.124/2017-18, Gazetted September 20, 2017,
-//   updated as of August 16, 2024, consolidated under RBI Master Direction id=12934)
+//   Reserve Bank of India (Non-Banking Financial Companies – Peer to Peer Lending Platform) Directions, 2025
+//   (Notification No. RBI/DOR/2025-26/370 / DOR.FIN.REC.No.289/03.10.124/2025-26,
+//   issued November 28, 2025, consolidated under RBI Master Direction id=12934;
+//   supersedes and repeals the 2017 Master Directions DNBR (PD) 090/03.10.124/2017-18 pursuant to Chapter VI)
+
+export const AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS =
+  'RBI Master Direction – NBFC-P2P Directions, 2025 (Notification No. RBI/DOR/2025-26/370, dated November 28, 2025, id=12934)';
 //
 // Five-Tier Governance Classification:
 //   - Tier 1: Statutory Mandates (RBI NBFC-P2P Master Directions):
@@ -83,7 +86,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   PARTICIPANT_DUE_DILIGENCE: {
     paragraph: '23(1)',
     title: 'Participant Due Diligence',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Mandatory due diligence on participants before onboarding and transaction participation.',
@@ -91,7 +94,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   CREDIT_ASSESSMENT: {
     paragraph: '23(2)',
     title: 'Credit Assessment and Risk Profiling',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Mandatory credit assessment and risk profiling of borrowers, made available to prospective lenders.',
@@ -99,7 +102,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   DISBURSEMENT_REPAYMENT_ASSISTANCE: {
     paragraph: '23(5)',
     title: 'Assistance in Disbursement and Repayments',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Platform may provide assistance in disbursal and repayment of loan amount without guaranteeing recovery or returns.',
@@ -107,7 +110,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   ASSISTANCE_DISBURSEMENT_REPAYMENTS: {
     paragraph: '23(5)',
     title: 'Assistance in Disbursement and Repayments',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Platform may provide assistance in disbursal and repayment of loan amount without guaranteeing recovery or returns.',
@@ -115,7 +118,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   LOAN_RECOVERY_SERVICES: {
     paragraph: '23(6)',
     title: 'Recovery Services',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Platform may provide services for recovery of loans originated on the platform without offering any guarantee.',
@@ -123,7 +126,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   RECOVERY_SERVICES: {
     paragraph: '23(6)',
     title: 'Recovery Services',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Platform may provide services for recovery of loans originated on the platform without offering any guarantee.',
@@ -132,7 +135,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
     paragraph: '45-50',
     paragraphs: '45-50',
     title: 'Fair Practices Code (FPC)',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Platform must follow fair recovery practices; zero coercive tactics, intimidation, or harassment.',
@@ -140,7 +143,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   RECOVERY_CONDUCT: {
     paragraph: '46',
     title: 'Conduct of Recovery Staff and Third Parties',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Zero harassment, threatening language, contact at odd hours (outside 7 AM to 7 PM), or unauthorized public disclosures.',
@@ -148,7 +151,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   RECOVERY_CONDUCT_HARASSMENT_PROHIBITION: {
     paragraph: '46',
     title: 'Conduct of Recovery Staff and Third Parties',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Zero harassment, threatening language, contact at odd hours (outside 7 AM to 7 PM), or unauthorized public disclosures.',
@@ -156,7 +159,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   TENURE_CAP: {
     paragraph: '29',
     title: 'Loan Tenure Limitation (Max 36 Months)',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Loans shall not have a tenure exceeding 36 months.',
@@ -164,7 +167,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   TENURE_LIMIT_36_MONTHS: {
     paragraph: '29',
     title: 'Loan Tenure Limitation (Max 36 Months)',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Loans shall not have a tenure exceeding 36 months.',
@@ -172,7 +175,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   INDIVIDUAL_LENDER_APPROVAL: {
     paragraph: '34',
     title: 'Individual Lender Recipient Approval',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'No loan disbursed unless individual lenders approve the individual recipient.',
@@ -180,7 +183,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   CIC_REPORTING: {
     paragraph: '39',
     title: 'Credit Information Company (CIC) Reporting',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Mandatory reporting of loan performance, repayment status, and delinquency data to Credit Information Companies (CICs).',
@@ -188,7 +191,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   MANDATORY_DISCLOSURES: {
     paragraph: '40',
     title: 'Mandatory Disclosures',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
     description: 'Mandatory disclosures of loan terms, fees, interest, overdue tracking, and repayment schedules.',
@@ -196,15 +199,15 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   STATUTORY_NPA_DEFINITION: {
     paragraph: '7(3)',
     title: 'Statutory Definition of Non-Performing Asset (NPA)',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'STATUTORY_MANDATE' as const,
     classification: 'STATUTORY_OBLIGATION' as const,
-    description: 'Non-Performing Asset (NPA) is an asset for which interest and/or installment of principal has remained overdue for a period of 90 days or more.',
+    description: 'Non-Performing Asset (NPA) means a loan where interest and/or installment of principal remain overdue for a period of more than 90 days (Chapter I, Paragraph 7(3)).',
   },
   PARTICIPANT_ELIGIBILITY_POLICY: {
     paragraph: '32(1)',
     title: 'Board-Approved Participant Eligibility Policy',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'BOARD_APPROVED_POLICY' as const,
     classification: 'BOARD_APPROVED_POLICY' as const,
     description: 'Provisional in development sandbox pending formal Board of Directors adoption.',
@@ -212,7 +215,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   PRICING_POLICY: {
     paragraph: '32(2)',
     title: 'Board-Approved Pricing Policy for Platform Services',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'BOARD_APPROVED_POLICY' as const,
     classification: 'BOARD_APPROVED_POLICY' as const,
     description: 'Transparent interest rates, processing fees, and servicing charges approved by the Board.',
@@ -220,7 +223,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   MATCHING_AND_MAPPING_POLICY: {
     paragraph: '32(3)',
     title: 'Board-Approved Matching and Mapping Policy',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'BOARD_APPROVED_POLICY' as const,
     classification: 'BOARD_APPROVED_POLICY' as const,
     description: 'Governs loan allocation rules. Implemented via Model A (Manual Marketplace & Explicit Individual Lender Selection). Model A is an architectural product design choice fulfilling Paragraph 32(3) without pooling or auto-matching.',
@@ -228,7 +231,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   MATCHING_MAPPING_POLICY: {
     paragraph: '32(3)',
     title: 'Board-Approved Matching and Mapping Policy',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934)',
+    statutoryBasis: AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
     tier: 'BOARD_APPROVED_POLICY' as const,
     classification: 'BOARD_APPROVED_POLICY' as const,
     description: 'Governs loan allocation rules. Implemented via Model A (Manual Marketplace & Explicit Individual Lender Selection). Model A is an architectural product design choice fulfilling Paragraph 32(3) without pooling or auto-matching.',
@@ -254,7 +257,7 @@ export const SERVICING_REGULATORY_MAPPINGS = {
   STATUTORY_NPA_CLASSIFICATION: {
     paragraph: '7(3)',
     title: 'Statutory Default / Non-Performing Asset (NPA) Classification',
-    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions (Notification No. DNBR (PD) 090/03.10.124/2017-18, updated August 16, 2024, id=12934), Paragraph 7(3) & Board Policy under Paragraph 32',
+    statutoryBasis: 'RBI Master Direction – NBFC-P2P Directions, 2025 (Notification No. RBI/DOR/2025-26/370, dated November 28, 2025, id=12934), Paragraph 7(3) & Board Policy under Paragraph 32',
     tier: 'BOARD_APPROVED_POLICY' as const,
     classification: 'BOARD_APPROVED_POLICY' as const,
     implementationStatus: 'UNIMPLEMENTED_IN_SANDBOX' as const,
@@ -289,6 +292,108 @@ export const STATUTORY_NPA_CLASSIFICATION_STATUS = {
   reason: 'Statutory Non-Performing Asset (NPA) classification under RBI IRACP / NBFC-SBR prudential norms requires formal Board-approved Prudential Norms policy and CIC bureau reporting integration.',
   productionBlocker: true,
 } as const;
+
+/**
+ * Helper to determine whether an overdue duration exceeds the statutory NPA threshold
+ * pursuant to RBI Master Direction – Non-Banking Financial Company – Peer to Peer Lending
+ * Platform (Reserve Bank) Directions, 2025, Chapter I, Paragraph 7(3).
+ *
+ * Statutory Rule: Overdue for MORE THAN 90 days (> 90 DPD, i.e. 91 days or more).
+ * Exactly 90 days overdue (dpd = 90) remains in operational ageing (OVERDUE_61_90_DAYS)
+ * and does NOT exceed the statutory threshold.
+ */
+export function isStatutoryNpaThresholdExceeded(dpd: number): boolean {
+  return dpd > 90;
+}
+
+/**
+ * Credit Information Company (CIC) Reporting Capability Matrix
+ * Statutory Basis:
+ *   - RBI Master Direction – NBFC-P2P Directions, 2025, Paragraph 39
+ *   - RBI Master Direction – Credit Information Reporting Directions, 2025 (Master Direction id=12955)
+ *   - Credit Information Companies (Regulation) Act, 2005 (CICRA 2005) §§ 15, 17, 19, 20, 21
+ *
+ * Technical & Regulatory Truthfulness:
+ *   - Obtaining participant consent under Para 39(3) is merely a condition precedent; it does NOT
+ *     constitute implementation of mandatory bureau membership (Para 39(1)) or monthly data reporting (Para 39(2)).
+ *   - Live CIC reporting and automated bureau transmissions are strictly UNIMPLEMENTED in the pre-registration
+ *     sandbox and represent an absolute PRODUCTION_BLOCKER.
+ */
+export const CIC_REPORTING_CAPABILITY_MATRIX = {
+  governingInstrument:
+    'RBI Master Direction – Credit Information Reporting Directions, 2025 (Master Direction id=12955) & RBI NBFC-P2P Directions 2025 (Paragraph 39)',
+  productionBlocker: true,
+  capabilities: {
+    CONTRACTUAL_CONSENT: {
+      status: 'IMPLEMENTED' as const,
+      description:
+        'Contractual borrower consent for CIC reporting collected via onboarding wizard, KYC declarations, and Loan Agreement Clause §12.',
+      sourceLocation:
+        'src/db/migrations/007_customer_onboarding_kyc_aml_and_compliance.sql & src/lib/agreements/template-renderer.ts',
+    },
+    BUREAU_MEMBERSHIP: {
+      status: 'UNIMPLEMENTED' as const,
+      description:
+        'Formal registered membership with licensed CICs (TransUnion CIBIL, Equifax, Experian, CRIF High Mark). Requires RBI Certificate of Registration.',
+      productionBlocker: true,
+    },
+    API_CONNECTIVITY: {
+      status: 'UNIMPLEMENTED' as const,
+      description:
+        'Live SFTP, VPN tunnel, or mutual TLS REST API connectivity to authorized CIC ingestion endpoints.',
+      productionBlocker: true,
+    },
+    DATA_FILE_PREPARATION: {
+      status: 'UNIMPLEMENTED' as const,
+      description:
+        'Automated generation of standardized monthly/fortnightly bureau submission data formats (e.g. TransUnion CIBIL TUDF, CIR 2.0, or CCR).',
+      productionBlocker: true,
+    },
+    DATA_SUBMISSION: {
+      status: 'UNIMPLEMENTED' as const,
+      description:
+        'Scheduled or real-time submission of loan performance, installment ageing, and default records to CICs.',
+      productionBlocker: true,
+    },
+    ACKNOWLEDGEMENT_RECONCILIATION: {
+      status: 'UNIMPLEMENTED' as const,
+      description:
+        'Ingestion and parsing of CIC validation error response files, acceptance acknowledgements, and rejection logs.',
+      productionBlocker: true,
+    },
+    DISPUTE_RESOLUTION: {
+      status: 'UNIMPLEMENTED' as const,
+      description:
+        'Statutory grievance and dispute rectification workflow under Credit Information Companies (Regulation) Act, 2005 (CICRA §21) with 30-day turnaround / ₹100/day compensation mandate.',
+      productionBlocker: true,
+    },
+    AUDIT_EVIDENCE: {
+      status: 'UNIMPLEMENTED' as const,
+      description:
+        'Tamper-evident transmission receipts and regulatory audit compliance trails for bureau filings.',
+      productionBlocker: true,
+    },
+  },
+} as const;
+
+/**
+ * Historical Payment Sequence Ordering Classification
+ *
+ * Distinguishes true transactionally assigned sequence numbers from reconstructed or ambiguous orders:
+ *   - AUTHORITATIVE_HISTORICAL_ORDER: Concurrently locked (FOR UPDATE) monotonically assigned sequence.
+ *   - DETERMINISTIC_RECONSTRUCTED_ORDER: Post-facto backfilled using ROW_NUMBER() OVER (... ORDER BY created_at ASC, id ASC).
+ *   - AMBIGUOUS_HISTORICAL_ORDER: Events with identical created_at timestamps or concurrent un-ordered transactions.
+ *   - REQUIRES_MANUAL_RECONCILIATION: Ambiguous payment sequences where automatic LIFO reversal must fail closed.
+ */
+export const HISTORICAL_SEQUENCE_CLASSIFICATION = {
+  AUTHORITATIVE_HISTORICAL_ORDER: 'AUTHORITATIVE_HISTORICAL_ORDER',
+  DETERMINISTIC_RECONSTRUCTED_ORDER: 'DETERMINISTIC_RECONSTRUCTED_ORDER',
+  AMBIGUOUS_HISTORICAL_ORDER: 'AMBIGUOUS_HISTORICAL_ORDER',
+  REQUIRES_MANUAL_RECONCILIATION: 'REQUIRES_MANUAL_RECONCILIATION',
+} as const;
+
+export type HistoricalSequenceClassification =
+  (typeof HISTORICAL_SEQUENCE_CLASSIFICATION)[keyof typeof HISTORICAL_SEQUENCE_CLASSIFICATION];
 
 export type RepaymentInstallmentStatus =
   | 'SCHEDULED'

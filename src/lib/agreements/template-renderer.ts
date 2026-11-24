@@ -67,6 +67,7 @@ export class AgreementTemplateRenderer {
       `3. Zero Assured Returns: Bankscart does not guarantee or assure any return on investment.`,
       `4. Non-Guaranteed Principal: The platform does not guarantee principal recovery or provide balance-sheet credit enhancement.`,
       `5. Governing Law: Governed by the Laws of India and subject to RBI NBFC-P2P Directions, 2025.`,
+      `6. Credit Information Bureau Reporting (§12 Mandatory Consent): Pursuant to RBI Master Directions 2025 Paragraph 39 and Credit Information Companies (Regulation) Act, 2005 (CICRA §15/§17), borrower affirmatively consents to the collection, processing, and transmission of loan performance, repayment, and delinquency data to licensed Credit Information Companies (TransUnion CIBIL, Equifax, Experian, CRIF High Mark)`,
     ]
       .filter(Boolean)
       .join('\n');

@@ -20,6 +20,10 @@ LOCK TABLE p2p_simulated_payment_events IN SHARE ROW EXCLUSIVE MODE;
 ALTER TABLE p2p_simulated_payment_events 
 ADD COLUMN IF NOT EXISTS payment_sequence_number INT;
 
+-- 2b. Drop unique constraint if already present to prevent transient collisions during re-sequencing
+ALTER TABLE p2p_simulated_payment_events
+DROP CONSTRAINT IF EXISTS uq_p2p_installment_payment_seq;
+
 -- 3. Deterministically backfill existing rows (re-sequencing cleanly without partial-run collisions)
 WITH numbered_events AS (
   SELECT 

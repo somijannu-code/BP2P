@@ -28,6 +28,7 @@ import {
   PaymentEventStatus,
   RepaymentInstallmentStatus,
   AttributionStatus,
+  HISTORICAL_SEQUENCE_CLASSIFICATION,
 } from './types';
 import { RepaymentScheduleService } from './schedule-service';
 import { DelinquencyService } from './delinquency-service';
@@ -512,7 +513,29 @@ export class RepaymentService {
       }
       const scheduleRow = schedRes.rows[0];
 
-      // 3. LIFO Reversal Sequence: Ensure no subsequent active payments exist on the same installment
+      // 3. Historical Chronology & Sequence Validation (Fail-closed on ambiguous historical order)
+      if (!paymentEvent.payment_sequence_number || paymentEvent.payment_sequence_number < 1) {
+        throw new Error(
+          `INVALID_PAYMENT_SEQUENCE: Payment event ${paymentEvent.id} has invalid sequence number (${paymentEvent.payment_sequence_number}). Historical sequence reconciliation is required before reversal.`
+        );
+      }
+
+      // Check for ambiguous duplicate sequence numbers on this installment (requires manual reconciliation)
+      const dupSeqRes = await client.query<any>(
+        `SELECT payment_sequence_number, COUNT(*) as cnt
+         FROM p2p_simulated_payment_events
+         WHERE installment_id = $1
+         GROUP BY payment_sequence_number
+         HAVING COUNT(*) > 1;`,
+        [paymentEvent.installment_id.toString()]
+      );
+      if (dupSeqRes.rows.length > 0) {
+        throw new Error(
+          `AMBIGUOUS_HISTORICAL_ORDER: Installment ${paymentEvent.installment_id} has duplicate sequence number #${dupSeqRes.rows[0].payment_sequence_number}. Reversal is rejected pending manual reconciliation.`
+        );
+      }
+
+      // LIFO Reversal Sequence: Ensure no subsequent active payments exist on the same installment
       // Monotonically ordered by payment_sequence_number scoped per installment
       const laterActiveRes = await client.query<any>(
         `SELECT id, payment_sequence_number FROM p2p_simulated_payment_events 
