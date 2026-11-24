@@ -164,6 +164,46 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     );
     assert(regRes.rows.length === 1, "dpdp_commencement_register contains 'Sec_6_4_6'");
     assert(regRes.rows[0].commencement_status === 'FUTURE_COMMENCEMENT', "Sec_6_4_6 is FUTURE_COMMENCEMENT");
+
+    // Verify Migration 032 & 033 servicing tables and sequence constraints
+    assert(tableNames.has('p2p_repayment_schedules'), "Table 'p2p_repayment_schedules' exists (Migration 032)");
+    assert(tableNames.has('p2p_repayment_installments'), "Table 'p2p_repayment_installments' exists (Migration 032)");
+    assert(tableNames.has('p2p_simulated_payment_events'), "Table 'p2p_simulated_payment_events' exists (Migration 032)");
+    assert(tableNames.has('p2p_lender_repayment_attributions'), "Table 'p2p_lender_repayment_attributions' exists (Migration 032)");
+    assert(tableNames.has('p2p_servicing_cases'), "Table 'p2p_servicing_cases' exists (Migration 032)");
+
+    // Migration 033: payment_sequence_number NOT NULL, positive check, and UNIQUE constraint
+    const seqColRes = await db.query<any>(
+      `SELECT column_name, is_nullable, data_type 
+       FROM information_schema.columns 
+       WHERE table_name = 'p2p_simulated_payment_events' AND column_name = 'payment_sequence_number';`
+    );
+    assert(seqColRes.rows.length === 1, "p2p_simulated_payment_events has 'payment_sequence_number' column (Migration 033)");
+    assert(seqColRes.rows[0].is_nullable === 'NO', "'payment_sequence_number' is NOT NULL (Migration 033)");
+
+    const constrRes = await db.query<any>(
+      `SELECT constraint_name 
+       FROM information_schema.table_constraints 
+       WHERE table_name = 'p2p_simulated_payment_events' AND constraint_type = 'UNIQUE';`
+    );
+    const constrNames = constrRes.rows.map((r: any) => r.constraint_name);
+    assert(constrNames.includes('uq_p2p_installment_payment_seq'), "Unique constraint 'uq_p2p_installment_payment_seq' exists (Migration 033)");
+
+    // Verify positive check constraint
+    const chkRes = await db.query<any>(
+      `SELECT constraint_name 
+       FROM information_schema.table_constraints 
+       WHERE table_name = 'p2p_simulated_payment_events' AND constraint_type = 'CHECK';`
+    );
+    const chkNames = chkRes.rows.map((r: any) => r.constraint_name);
+    assert(chkNames.includes('chk_p2p_payment_sequence_positive'), "Check constraint 'chk_p2p_payment_sequence_positive' exists (Migration 033)");
+
+    // Verify redundant secondary index was eliminated
+    const idxRes = await db.query<any>(
+      `SELECT indexname FROM pg_indexes WHERE tablename = 'p2p_simulated_payment_events';`
+    );
+    const indexNames = idxRes.rows.map((r: any) => r.indexname);
+    assert(!indexNames.includes('idx_p2p_payment_events_installment_seq'), "Redundant secondary index is omitted (Migration 033)");
   } catch (err: any) {
     failed++;
     errors.push(err.message);

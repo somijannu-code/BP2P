@@ -1136,6 +1136,37 @@ export class LoanAgreementService {
       }
       const updatedAgreement = updateAgreementRes.rows[0];
 
+      // 5b. Cancel active repayment schedule, unpaid installments, and close servicing cases for the superseded agreement version
+      await client.query(
+        `UPDATE p2p_repayment_schedules
+         SET status = 'CANCELLED',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1 AND status NOT IN ('CANCELLED', 'COMPLETED', 'SETTLED');`,
+        [agreement.id.toString()]
+      );
+
+      await client.query(
+        `UPDATE p2p_repayment_installments
+         SET status = 'CANCELLED',
+             dpd = 0,
+             dpd_bucket = 'NOT_DUE',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1 AND status NOT IN ('PAID', 'CANCELLED');`,
+        [agreement.id.toString()]
+      );
+
+      await client.query(
+        `UPDATE p2p_servicing_cases
+         SET case_status = 'CLOSED',
+             current_dpd = 0,
+             dpd_bucket = 'NOT_DUE',
+             total_overdue_paise = 0,
+             oldest_unpaid_due_date = NULL,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1;`,
+        [agreement.id.toString()]
+      );
+
       // 6. Append audit event
       await client.query(
         `INSERT INTO p2p_loan_agreement_audit_events (

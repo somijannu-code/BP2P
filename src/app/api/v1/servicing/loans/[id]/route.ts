@@ -15,6 +15,7 @@ export async function GET(
     }
 
     const auth = RBACGuard.extractAuth(request);
+    RBACGuard.requireAuthenticated(auth);
     const db = await PostgresConnectionManager.getClient();
 
     // 1. Fetch Loan Borrower Profile for Tenant Isolation Check

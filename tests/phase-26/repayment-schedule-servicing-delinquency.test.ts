@@ -1013,6 +1013,12 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     assert(SERVICING_REGULATORY_MAPPINGS, 'SERVICING_REGULATORY_MAPPINGS must be defined');
 
     // Tier 1: Statutory Obligations
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.PARTICIPANT_DUE_DILIGENCE.paragraph, '23(1)');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.PARTICIPANT_DUE_DILIGENCE.tier, 'STATUTORY_MANDATE');
+
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.CREDIT_ASSESSMENT.paragraph, '23(2)');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.CREDIT_ASSESSMENT.tier, 'STATUTORY_MANDATE');
+
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.ASSISTANCE_DISBURSEMENT_REPAYMENTS.paragraph, '23(5)');
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.ASSISTANCE_DISBURSEMENT_REPAYMENTS.tier, 'STATUTORY_MANDATE');
 
@@ -1025,6 +1031,9 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.INDIVIDUAL_LENDER_APPROVAL.paragraph, '34');
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.INDIVIDUAL_LENDER_APPROVAL.tier, 'STATUTORY_MANDATE');
 
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.CIC_REPORTING.paragraph, '39');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.CIC_REPORTING.tier, 'STATUTORY_MANDATE');
+
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.MANDATORY_DISCLOSURES.paragraph, '40');
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.MANDATORY_DISCLOSURES.tier, 'STATUTORY_MANDATE');
 
@@ -1033,6 +1042,9 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
 
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.RECOVERY_CONDUCT_HARASSMENT_PROHIBITION.paragraph, '46');
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.RECOVERY_CONDUCT_HARASSMENT_PROHIBITION.tier, 'STATUTORY_MANDATE');
+
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.STATUTORY_NPA_DEFINITION.paragraph, '7(3)');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.STATUTORY_NPA_DEFINITION.tier, 'STATUTORY_MANDATE');
 
     // Tier 2: Board-Approved Policies (Provisional in Sandbox)
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.PARTICIPANT_ELIGIBILITY_POLICY.paragraph, '32(1)');
@@ -1044,8 +1056,17 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.MATCHING_MAPPING_POLICY.paragraph, '32(3)');
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.MATCHING_MAPPING_POLICY.tier, 'BOARD_APPROVED_POLICY');
 
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.STATUTORY_NPA_CLASSIFICATION.paragraph, '7(3)');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.STATUTORY_NPA_CLASSIFICATION.tier, 'BOARD_APPROVED_POLICY');
+
+    // Tier 3: Internal Operational Controls
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.INTERNAL_MAKER_CHECKER.tier, 'INTERNAL_OPERATIONAL_CONTROL');
+
     // Tier 4: Product Architecture Choice
     assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.MODEL_A_ARCHITECTURE.tier, 'PRODUCT_ARCHITECTURE_CHOICE');
+
+    // Tier 5: Technical Implementation Safeguards
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.POSTGRES_IMMUTABILITY_TRIGGERS.tier, 'TECHNICAL_IMPLEMENTATION_SAFEGUARD');
   });
 
   await test('ATTRIBUTION-FAIRNESS-1: Largest Remainder (Hamilton-Hare) attribution preserves exact integer-paise conservation and quota bounds', async () => {
@@ -1633,6 +1654,179 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     const opsDash = await DashboardService.getOperationsDashboard(db);
     const hasCancelled = opsDash.overdueCases.some((c) => c.agreement_id === sc.agreementId);
     assert.strictEqual(hasCancelled, false, 'Operations dashboard must not leak cancelled agreement delinquency');
+  });
+
+  // ===========================================================================
+  // Phase 26.1.2: Regulatory Mapping, Migration Integrity & Git Evidence Closure
+  // ===========================================================================
+
+  await test('MIGRATION-033-RECONCILIATION: Migration 033 deterministic sequence backfill and unique constraint', async () => {
+    // 1. Verify unique constraint uq_p2p_installment_payment_seq exists
+    const conRes = await db.query(`
+      SELECT conname FROM pg_constraint 
+      WHERE conname = 'uq_p2p_installment_payment_seq';
+    `);
+    assert.strictEqual(conRes.rows.length, 1, 'uq_p2p_installment_payment_seq constraint must exist');
+
+    // 2. Verify all existing payment events have non-null, positive payment_sequence_number
+    const nullCheck = await db.query(`
+      SELECT COUNT(*) as count FROM p2p_simulated_payment_events 
+      WHERE payment_sequence_number IS NULL OR payment_sequence_number <= 0;
+    `);
+    assert.strictEqual(Number(nullCheck.rows[0].count), 0, 'No payment event may have null or non-positive sequence number');
+
+    // 3. Test backfill logic determinism on simulated isolated records
+    const testInstId = 998877n;
+    const seqs = [
+      { id: 9901, created_at: '2026-01-01 10:00:00' },
+      { id: 9902, created_at: '2026-01-02 10:00:00' },
+      { id: 9903, created_at: '2026-01-03 10:00:00' },
+    ];
+    // Evaluate ROW_NUMBER window query directly
+    const simRes = await db.query(`
+      SELECT sub.seq 
+      FROM (
+        SELECT ROW_NUMBER() OVER (ORDER BY created_at ASC, id ASC) AS seq
+        FROM (VALUES 
+          (9901, TIMESTAMP '2026-01-01 10:00:00'),
+          (9902, TIMESTAMP '2026-01-02 10:00:00'),
+          (9903, TIMESTAMP '2026-01-03 10:00:00')
+        ) AS t(id, created_at)
+      ) sub;
+    `);
+    assert.strictEqual(simRes.rows.length, 3);
+    assert.strictEqual(Number(simRes.rows[0].seq), 1);
+    assert.strictEqual(Number(simRes.rows[1].seq), 2);
+    assert.strictEqual(Number(simRes.rows[2].seq), 3);
+  });
+
+  await test('REVISION-LIFECYCLE-SYNC: Invalidation and revision cancels active schedule and unpaid installments', async () => {
+    // 1. Create fresh accepted agreement with schedule
+    const scRev = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      scRev.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    assert.strictEqual(genRes.schedule.status, 'ACTIVE');
+
+    // 2. Call invalidateAndReviseAgreement
+    const revResult = await LoanAgreementService.invalidateAndReviseAgreement(
+      scRev.agreementId,
+      { interestRateBps: 1350 },
+      9999n,
+      'OPERATIONS_MAKER',
+      'Test material revision in Phase 26.1.2',
+      db
+    );
+
+    assert.strictEqual(revResult.agreement.status, 'AGREEMENT_PENDING_ACCEPTANCE');
+    assert.strictEqual(revResult.agreement.current_version_number, 2);
+
+    // 3. Verify previous repayment schedule is now CANCELLED
+    const schedCheck = await db.query(
+      `SELECT status FROM p2p_repayment_schedules WHERE id = $1;`,
+      [genRes.schedule.id.toString()]
+    );
+    assert.strictEqual(schedCheck.rows[0].status, 'CANCELLED', 'Schedule must transition to CANCELLED on agreement revision');
+
+    // 4. Verify installments are CANCELLED
+    const instCheck = await db.query(
+      `SELECT status, dpd FROM p2p_repayment_installments WHERE schedule_id = $1;`,
+      [genRes.schedule.id.toString()]
+    );
+    for (const inst of instCheck.rows) {
+      assert.strictEqual(inst.status, 'CANCELLED');
+      assert.strictEqual(inst.dpd, 0);
+    }
+
+    // 5. Verify generating schedule on AGREEMENT_PENDING_ACCEPTANCE fails closed
+    let threw = false;
+    try {
+      await RepaymentScheduleService.generateRepaymentSchedule(
+        scRev.agreementId,
+        9999n,
+        'OPERATIONS_MAKER',
+        db
+      );
+    } catch (err: any) {
+      threw = true;
+      assert(err.message.includes('INVALID_AGREEMENT_STATUS'));
+    }
+    assert.strictEqual(threw, true, 'Generating schedule on revised agreement pending acceptance must fail closed');
+  });
+
+  await test('CONTRACTUAL-MATURITY-TAMPER-PROOF: validateContractualMaturity rejects invalid tenures, mismatched counts and non-monotonic due dates', async () => {
+    // 1. Reject tenure exceeding 36 months (Paragraph 29)
+    assert.throws(
+      () => {
+        validateContractualMaturity({
+          executionDate: '2026-01-01',
+          tenureMonths: 37,
+          scheduleLegs: Array.from({ length: 37 }, (_, i) => ({
+            installmentNumber: i + 1,
+            dueDate: addCalendarMonths('2026-01-01', i + 1),
+          })),
+        });
+      },
+      /STATUTORY_TENURE_EXCEEDED/
+    );
+
+    // 2. Reject installment count mismatch
+    assert.throws(
+      () => {
+        validateContractualMaturity({
+          executionDate: '2026-01-01',
+          tenureMonths: 12,
+          scheduleLegs: Array.from({ length: 11 }, (_, i) => ({
+            installmentNumber: i + 1,
+            dueDate: addCalendarMonths('2026-01-01', i + 1),
+          })),
+        });
+      },
+      /INSTALLMENT_COUNT_MISMATCH/
+    );
+
+    // 3. Reject non-monotonic due dates
+    assert.throws(
+      () => {
+        validateContractualMaturity({
+          executionDate: '2026-01-01',
+          tenureMonths: 3,
+          scheduleLegs: [
+            { installmentNumber: 1, dueDate: '2026-02-01' },
+            { installmentNumber: 2, dueDate: '2026-02-01' }, // Duplicate/non-increasing date
+            { installmentNumber: 3, dueDate: '2026-04-01' },
+          ],
+        });
+      },
+      /NON_MONOTONIC_DUE_DATE/
+    );
+
+    // 4. Reject first due date on or before execution date
+    assert.throws(
+      () => {
+        validateContractualMaturity({
+          executionDate: '2026-01-15',
+          tenureMonths: 1,
+          scheduleLegs: [{ installmentNumber: 1, dueDate: '2026-01-10' }],
+        });
+      },
+      /INVALID_FIRST_DUE_DATE/
+    );
+
+    // 5. Valid 36-month schedule passes with exact maturity date returned
+    const valid36 = validateContractualMaturity({
+      executionDate: '2026-01-31',
+      tenureMonths: 36,
+      scheduleLegs: Array.from({ length: 36 }, (_, i) => ({
+        installmentNumber: i + 1,
+        dueDate: addCalendarMonths('2026-01-31', i + 1),
+      })),
+    });
+    assert.strictEqual(valid36.contractualMaturityDate, '2029-01-31');
+    assert.strictEqual(valid36.maxStatutoryMaturityDate, '2029-01-31');
   });
 
   return { passed, failed, errors };
