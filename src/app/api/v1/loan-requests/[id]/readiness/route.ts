@@ -184,6 +184,37 @@ export async function POST(
       db
     );
 
+    // For borrowers, redact sensitive lender PII & internal dual-control artifacts (SEC-23-01)
+    if (!isOps) {
+      const redactedResponse = {
+        id: evaluation.id,
+        evaluationUuid: evaluation.evaluationUuid,
+        loanRequestId: evaluation.loanRequestId,
+        requestedPrincipalPaise: evaluation.requestedPrincipalPaise,
+        eligibleCommittedPaise: evaluation.eligibleCommittedPaise,
+        remainingPrincipalPaise: evaluation.remainingPrincipalPaise,
+        commitmentProgressBps: evaluation.commitmentProgressBps,
+        eligibleLenderCount: evaluation.eligibleLenderCount,
+        aggregationState: evaluation.aggregationState,
+        readinessStatus: evaluation.readinessStatus,
+        isFormationReady: evaluation.isFormationReady,
+        blockers: evaluation.blockers,
+        gateResults: evaluation.gateResults.map((g) => ({
+          gateId: g.gateId,
+          name: g.name,
+          passed: g.passed,
+          reason: g.reason,
+        })),
+        updatedAt: evaluation.updatedAt,
+      };
+
+      return NextResponse.json({
+        success: true,
+        message: 'Loan formation readiness evaluated successfully under atomic lock.',
+        readiness: serializeWithBigInt(redactedResponse),
+      });
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Loan formation readiness evaluated successfully under atomic lock.',

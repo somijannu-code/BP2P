@@ -9,6 +9,7 @@
 //   Paragraph 27: ₹10,00,000 Borrower Aggregate Borrowing Limit
 //   Paragraph 28: ₹50,000 Single Lender-to-Same-Borrower Cap
 //   Paragraph 29: 36 Months Maximum Loan Tenure Cap
+//   Paragraph 32: Board-approved Operational Governance & CDD
 //   Paragraph 34: Explicit Individual Lender Affirmative Selection (No Auto-Invest / No Pooling)
 //
 // Total Financial Isolation: Zero Real Loans, Zero Escrow Movements, Zero Ledger Entries
@@ -80,23 +81,21 @@ export class CommitmentAggregationService {
         listingId = BigInt(listing.id);
       }
     } else if (listingId) {
-      const mktRes = await db.query(
-        `SELECT id, listing_uuid, anonymized_borrower_code, risk_grade, risk_category,
-                credit_score, target_principal_paise, funded_principal_paise,
-                remaining_principal_paise, tenure_months, interest_rate_bps, apr_bps,
-                status, borrower_id, loan_request_id
-         FROM marketplace_listings
-         WHERE id = $1
-         FOR UPDATE;`,
+      // 5-Level Deadlock Prevention Hierarchy:
+      // Level 1: borrower_loan_requests (FOR UPDATE)
+      // Level 2: marketplace_listings (FOR UPDATE)
+      // Preliminarily resolve loan_request_id without lock to ensure Level 1 is locked before Level 2
+      const prelimRes = await db.query(
+        `SELECT loan_request_id FROM marketplace_listings WHERE id = $1;`,
         [listingId.toString()]
       );
-      if (mktRes.rows.length === 0) {
+      if (prelimRes.rows.length === 0) {
         throw new Error(`Marketplace listing ${listingId} not found.`);
       }
-      listing = mktRes.rows[0];
 
-      if (listing.loan_request_id) {
-        loanRequestId = listing.loan_request_id;
+      if (prelimRes.rows[0].loan_request_id) {
+        loanRequestId = prelimRes.rows[0].loan_request_id;
+        // Acquire Level 1 lock first
         const lrRes = await db.query(
           `SELECT id, reference_number, auth_user_id, borrower_id, requested_amount_paise,
                   requested_tenure_months, loan_purpose, status, borrower_consent_accepted
@@ -109,6 +108,19 @@ export class CommitmentAggregationService {
           loanRequest = lrRes.rows[0];
         }
       }
+
+      // Acquire Level 2 lock second
+      const mktRes = await db.query(
+        `SELECT id, listing_uuid, anonymized_borrower_code, risk_grade, risk_category,
+                credit_score, target_principal_paise, funded_principal_paise,
+                remaining_principal_paise, tenure_months, interest_rate_bps, apr_bps,
+                status, borrower_id, loan_request_id
+         FROM marketplace_listings
+         WHERE id = $1
+         FOR UPDATE;`,
+        [listingId.toString()]
+      );
+      listing = mktRes.rows[0];
     }
 
     let resolvedBorrowerId = listing?.borrower_id || loanRequest?.borrower_id || null;
@@ -309,6 +321,55 @@ export class CommitmentAggregationService {
           commitmentDrift = true;
           driftReasons.push(
             `Credit score drifted: committed=${termsSnapshot.creditScore} vs current=${listing.credit_score}`
+          );
+        }
+
+        if (
+          termsSnapshot.anonymizedBorrowerCode !== undefined &&
+          termsSnapshot.anonymizedBorrowerCode !== null &&
+          listing.anonymized_borrower_code &&
+          termsSnapshot.anonymizedBorrowerCode !== listing.anonymized_borrower_code
+        ) {
+          commitmentDrift = true;
+          driftReasons.push(
+            `Borrower code drifted: committed=${termsSnapshot.anonymizedBorrowerCode} vs current=${listing.anonymized_borrower_code}`
+          );
+        }
+
+        if (
+          termsSnapshot.riskGrade !== undefined &&
+          termsSnapshot.riskGrade !== null &&
+          listing.risk_grade &&
+          termsSnapshot.riskGrade !== listing.risk_grade
+        ) {
+          commitmentDrift = true;
+          driftReasons.push(
+            `Risk grade drifted: committed=${termsSnapshot.riskGrade} vs current=${listing.risk_grade}`
+          );
+        }
+
+        if (
+          termsSnapshot.borrowerId !== undefined &&
+          termsSnapshot.borrowerId !== null &&
+          listing.borrower_id &&
+          String(termsSnapshot.borrowerId) !== String(listing.borrower_id)
+        ) {
+          commitmentDrift = true;
+          driftReasons.push(
+            `Borrower identity drifted: committed=${termsSnapshot.borrowerId} vs current=${listing.borrower_id}`
+          );
+        }
+
+        const snapshotListingId = termsSnapshot.marketplaceListingId || termsSnapshot.listingId;
+        if (
+          snapshotListingId !== undefined &&
+          snapshotListingId !== null &&
+          listing.id &&
+          String(snapshotListingId) !== String(listing.id)
+        ) {
+          commitmentDrift = true;
+          driftReasons.push(
+            `Listing ID drifted: committed=${snapshotListingId} vs current=${listing.id}`
           );
         }
       }

@@ -8,8 +8,8 @@
 //                      Paragraph 27: ₹10,00,000 Borrower Aggregate Exposure Cap
 //                      Paragraph 28: ₹50,000 Single Lender-to-Borrower Exposure Cap
 //                      Paragraph 29: 36 Months Maximum Loan Tenure Cap
-//                      Paragraph 32: Board-approved Governance & Risk Management
-//                      Paragraph 34: Dual-Control Maker-Checker Segregation & Model A
+//                      Paragraph 32: Board-approved Governance & Operational Maker-Checker Dual Control
+//                      Paragraph 34: Model A Manual Selection & Affirmative Consent
 // Total Financial Isolation: Zero Real Loans, Zero Escrow Movements, Zero Ledger Entries
 // =============================================================================
 
@@ -995,7 +995,7 @@ export default function LoanFormationReadinessQueue() {
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                     <UserCheck className="w-4 h-4 text-indigo-600" />
-                    Maker-Checker Dual Control Desk (RBI Paragraph 34)
+                    Maker-Checker Dual Control Desk (Operational Governance — Paragraph 32)
                   </h4>
                   <span className="text-[10px] bg-indigo-100 text-indigo-800 font-semibold px-2 py-0.5 rounded">
                     Anti-Self-Approval Enforced

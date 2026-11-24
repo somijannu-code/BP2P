@@ -8,9 +8,9 @@
 //   - Paragraph 27: ₹10,00,000 Borrower Aggregate Borrowing Cap
 //   - Paragraph 28: ₹50,000 Single Lender-to-Same-Borrower Exposure Cap
 //   - Paragraph 29: 36 Months Maximum Loan Tenure Cap
-//   - Paragraph 32: Board-approved Operational Governance & CDD
-//   - Paragraph 34: Explicit Individual Lender Affirmative Selection & Maker-Checker Dual Control
-//   - Paragraph 46: Mandatory Statutory Risk Disclosures & Cryptographic Consent Hashing
+//   - Paragraph 32: Board-approved Operational Governance, CDD & Maker-Checker Dual Control
+//   - Paragraph 34: Explicit Individual Lender Affirmative Selection (Model A)
+//   - Paragraph 46: Mandatory Statutory Risk Disclosures & No Assured Returns
 //
 // Total Financial Isolation: Zero Real Loans, Zero Escrow Movements, Zero Ledger Entries
 // =============================================================================
@@ -1006,8 +1006,15 @@ export async function runPhase23CommitmentAggregationReadinessTests(): Promise<{
       }),
     ]);
 
-    assert.strictEqual(d1.status, 'fulfilled');
-    assert.strictEqual(d2.status, 'fulfilled');
+    const fulfilled = [d1, d2].filter((d) => d.status === 'fulfilled');
+    const rejected = [d1, d2].filter((d) => d.status === 'rejected');
+    assert.strictEqual(fulfilled.length, 1, 'Exactly one Checker decision can be recorded');
+    assert.strictEqual(rejected.length, 1, 'Concurrent second Checker decision must be rejected');
+    const rejReason = (rejected[0] as PromiseRejectedResult).reason?.message || '';
+    assert(
+      rejReason.includes('CHECKER_DECISION_ALREADY_RECORDED'),
+      `Second checker must fail with already recorded error: ${rejReason}`
+    );
     const finalEv = await LoanFormationReadinessService.getReadinessEvaluation(ev.id);
     assert.strictEqual(finalEv.isFormationReady, true);
   });
@@ -1353,4 +1360,19 @@ export async function runPhase23CommitmentAggregationReadinessTests(): Promise<{
   console.log('=============================================================================\n');
 
   return { passed, failed, errors };
+}
+
+if (require.main === module || process.argv[1]?.endsWith('commitment-aggregation-readiness.test.ts')) {
+  runPhase23CommitmentAggregationReadinessTests()
+    .then((res) => {
+      if (res.failed > 0) {
+        console.error(`Phase 23 tests failed: ${res.failed} errors`);
+        process.exit(1);
+      }
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error('Fatal error during Phase 23 test run:', err);
+      process.exit(1);
+    });
 }

@@ -34,7 +34,7 @@ export async function POST(
       );
     }
 
-    if (!auth.isOperations && auth.role !== 'ADMIN') {
+    if (!auth.isChecker && !auth.isOperations && auth.role !== 'ADMIN') {
       return NextResponse.json(
         { success: false, code: 'FORBIDDEN', error: 'Operations role required.' },
         { status: 403 }

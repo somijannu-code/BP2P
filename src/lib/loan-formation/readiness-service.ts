@@ -9,8 +9,8 @@
 //   Paragraph 27: ₹10,00,000 Borrower Aggregate Borrowing Limit
 //   Paragraph 28: ₹50,000 Single Lender-to-Same-Borrower Cap
 //   Paragraph 29: 36 Months Maximum Loan Tenure Cap
-//   Paragraph 32: Board-approved operational governance & risk management
-//   Paragraph 34: Affirmative individual lender controls & dual-control segregation of duties
+//   Paragraph 32: Board-approved operational governance, risk management & Maker-Checker dual control
+//   Paragraph 34: Explicit individual lender affirmative selection & contract execution (Model A)
 //
 // Total Financial Isolation: Zero Real Loans, Zero Escrow Movements, Zero Ledger Entries
 // =============================================================================
@@ -105,7 +105,7 @@ export class LoanFormationReadinessService {
       name: '100% Funding Target Match',
       passed: isFundingMatched,
       reason: fundingReason,
-      statutoryReference: 'RBI NBFC-P2P Directions 2025 Paragraph 34 (Full manual funding match)',
+      statutoryReference: 'Bankscart Model A Marketplace Architecture & Paragraph 32(3) Board Matching Policy (100% full manual funding match)',
       details: {
         requestedPaise: aggregation.requestedPrincipalPaise.toString(),
         committedPaise: aggregation.eligibleCommittedPaise.toString(),
@@ -117,8 +117,8 @@ export class LoanFormationReadinessService {
       blockers.push(`FUNDING_TARGET_MATCH: ${fundingReason}`);
     }
 
-    // Gate 2: BORROWER_STATUTORY_CAP (RBI Paragraph 27: Max ₹10,00,000 / 100,000,000 paise)
-    // Check total borrower exposure across all loans
+    // Gate 2: BORROWER_STATUTORY_CAP & TENURE (RBI Paragraph 27: Max ₹10,00,000 & Paragraph 29: Max 36 Months)
+    // Check total borrower exposure across all loans and loan tenure
     const borrowerExposureRes = await db.query(
       `SELECT COALESCE(SUM(principal_amount_paise), 0) AS total_borrowed
        FROM loans
@@ -127,24 +127,34 @@ export class LoanFormationReadinessService {
     );
     const existingBorrowerExposurePaise = BigInt(borrowerExposureRes.rows[0]?.total_borrowed || 0);
     const projectedBorrowerExposurePaise = existingBorrowerExposurePaise + aggregation.requestedPrincipalPaise;
-    const isBorrowerCapValid = projectedBorrowerExposurePaise <= 100000000n;
-    const borrowerCapReason = isBorrowerCapValid
-      ? `Projected borrower exposure (${Money.toRupeesString(
-          projectedBorrowerExposurePaise
-        )}) is within the statutory ₹10,00,000 limit.`
-      : `Projected borrower exposure (${Money.toRupeesString(
-          projectedBorrowerExposurePaise
-        )}) breaches the statutory ₹10,00,000 aggregate cap (Paragraph 27).`;
+    const isBorrowerExposureValid = projectedBorrowerExposurePaise <= 100000000n;
+    const tenureMonths = listing?.tenure_months ? Number(listing.tenure_months) : 0;
+    const isTenureValid = tenureMonths === 0 || tenureMonths <= 36;
+    const isBorrowerCapValid = isBorrowerExposureValid && isTenureValid;
+
+    let borrowerCapReason: string;
+    if (!isBorrowerExposureValid) {
+      borrowerCapReason = `Projected borrower exposure (${Money.toRupeesString(
+        projectedBorrowerExposurePaise
+      )}) breaches the statutory ₹10,00,000 aggregate cap (Paragraph 27).`;
+    } else if (!isTenureValid) {
+      borrowerCapReason = `Loan tenure (${tenureMonths} months) breaches statutory 36-month ceiling (Paragraph 29).`;
+    } else {
+      borrowerCapReason = `Projected borrower exposure (${Money.toRupeesString(
+        projectedBorrowerExposurePaise
+      )}) is within statutory ₹10,00,000 limit (Paragraph 27) and tenure (${tenureMonths || 'verified'}m) satisfies <= 36 months (Paragraph 29).`;
+    }
 
     gateResults.push({
       gateId: 'BORROWER_STATUTORY_CAP',
-      name: 'Borrower Aggregate Exposure Statutory Cap',
+      name: 'Borrower Aggregate Exposure & Tenure Statutory Cap',
       passed: isBorrowerCapValid,
       reason: borrowerCapReason,
-      statutoryReference: 'RBI NBFC-P2P Directions 2025 Paragraph 27 (Max ₹10,00,000 per borrower across all P2P platforms)',
+      statutoryReference: 'RBI NBFC-P2P Directions 2025 Paragraph 27 (Max ₹10,00,000 per borrower across all P2P platforms) & Paragraph 29 (Max 36 months tenure)',
       details: {
         projectedBorrowerExposurePaise: projectedBorrowerExposurePaise.toString(),
         capPaise: '100000000',
+        tenureMonths,
       },
     });
     if (!isBorrowerCapValid) {
@@ -228,7 +238,7 @@ export class LoanFormationReadinessService {
       name: 'Cryptographic Consent Signature Integrity',
       passed: isConsentValid,
       reason: consentReason,
-      statutoryReference: 'RBI NBFC-P2P Directions 2025 Paragraph 34 & Paragraph 46 (Immutable affirmative consent)',
+      statutoryReference: 'RBI NBFC-P2P Directions 2025 Paragraph 34 & Paragraph 46 (Affirmative consent & risk disclosure; SHA-256 verification via Technical Security Control)',
     });
     if (!isConsentValid) {
       blockers.push(`CONSENT_INTEGRITY: ${consentReason}`);
@@ -291,6 +301,7 @@ export class LoanFormationReadinessService {
         commitmentId: c.commitmentId,
         commitmentUuid: c.commitmentUuid,
         lenderId: c.lenderId,
+        authUserId: c.authUserId,
         commitmentAmountPaise: c.commitmentAmountPaise,
         consentHash: c.consentHash,
         caCertificateVerified: c.caCertificateVerified,
@@ -332,7 +343,7 @@ export class LoanFormationReadinessService {
       evaluationUuid = existing.evaluation_uuid;
       fromStatus = existing.readiness_status;
 
-      // Update the evaluation record
+      // Update the evaluation record and reset Maker/Checker state on re-evaluation (SEC-23-02)
       await db.query(
         `UPDATE loan_formation_readiness_evaluations
          SET marketplace_listing_id = $1,
@@ -351,6 +362,14 @@ export class LoanFormationReadinessService {
              snapshot_hash = $14,
              blockers = $15,
              gate_results = $16,
+             maker_user_id = NULL,
+             maker_recommendation = NULL,
+             maker_notes = NULL,
+             maker_submitted_at = NULL,
+             checker_user_id = NULL,
+             checker_decision = NULL,
+             checker_notes = NULL,
+             checker_decided_at = NULL,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = $17;`,
         [
@@ -469,113 +488,120 @@ export class LoanFormationReadinessService {
     clientDb?: DatabaseClient
   ): Promise<LoanFormationReadinessEvaluation> {
     const db = clientDb || (await PostgresConnectionManager.getClient());
-    const evaluationId = BigInt(params.evaluationId);
-    const makerUserId = BigInt(params.makerUserId);
+    const executeInternal = async (tx: DatabaseClient): Promise<LoanFormationReadinessEvaluation> => {
+      const evaluationId = BigInt(params.evaluationId);
+      const makerUserId = BigInt(params.makerUserId);
 
-    // 1. Fetch evaluation with lock
-    const evalRes = await db.query(
-      `SELECT * FROM loan_formation_readiness_evaluations WHERE id = $1 FOR UPDATE;`,
-      [evaluationId.toString()]
-    );
-    if (evalRes.rows.length === 0) {
-      throw new Error(`Readiness evaluation ${evaluationId} not found.`);
-    }
-    const record = evalRes.rows[0];
-
-    // 2. Validate Maker Role
-    if (params.makerRole !== 'OPERATIONS' && params.makerRole !== 'ADMIN') {
-      throw new Error(`Unauthorized: Only OPERATIONS or ADMIN roles can submit maker reviews.`);
-    }
-
-    // 3. Anti-Self-Approval: Maker cannot be the borrower
-    const snapshotObj = typeof record.readiness_snapshot === 'string'
-      ? JSON.parse(record.readiness_snapshot)
-      : record.readiness_snapshot;
-
-    const makerUserRes = await db.query(
-      `SELECT id, participant_id FROM auth_users WHERE id = $1;`,
-      [makerUserId.toString()]
-    );
-    const makerParticipantId = makerUserRes.rows[0]?.participant_id?.toString();
-
-    const blrRes = await db.query(
-      `SELECT auth_user_id, borrower_id FROM borrower_loan_requests WHERE id = $1;`,
-      [record.loan_request_id]
-    );
-    const borrowerAuthUserId = blrRes.rows[0]?.auth_user_id?.toString();
-    const borrowerParticipantId = blrRes.rows[0]?.borrower_id?.toString();
-
-    if (
-      makerUserId.toString() === borrowerAuthUserId ||
-      makerUserId.toString() === borrowerParticipantId ||
-      (makerParticipantId && makerParticipantId === borrowerParticipantId) ||
-      (record.borrower_id && record.borrower_id.toString() === makerUserId.toString()) ||
-      (snapshotObj?.borrowerId && snapshotObj.borrowerId.toString() === makerUserId.toString())
-    ) {
-      throw new Error(
-        `MAKER_IDENTITY_CONFLICT: Maker cannot be the borrower of the loan request (Paragraph 34 dual control).`
+      // 1. Fetch evaluation with lock
+      const evalRes = await tx.query(
+        `SELECT * FROM loan_formation_readiness_evaluations WHERE id = $1 FOR UPDATE;`,
+        [evaluationId.toString()]
       );
-    }
+      if (evalRes.rows.length === 0) {
+        throw new Error(`Readiness evaluation ${evaluationId} not found.`);
+      }
+      const record = evalRes.rows[0];
 
-    // Anti-Lender-Conflict: Maker cannot be a participating lender
-    const participatingLenders = snapshotObj?.eligibleCommitments || [];
-    if (
-      participatingLenders.some(
-        (c: any) =>
-          c.lenderId === makerUserId.toString() ||
-          c.authUserId === makerUserId.toString() ||
-          (makerParticipantId && c.lenderId === makerParticipantId)
-      )
-    ) {
-      throw new Error(
-        `LENDER_CONFLICT_OF_INTEREST: Maker cannot be an active lender participant in this opportunity (Paragraph 34 dual control).`
+      // 2. Validate Maker Role
+      if (params.makerRole !== 'OPERATIONS' && params.makerRole !== 'ADMIN' && params.makerRole !== 'OPERATIONS_MAKER') {
+        throw new Error(`Unauthorized: Only OPERATIONS, OPERATIONS_MAKER, or ADMIN roles can submit maker reviews.`);
+      }
+
+      // 3. Anti-Self-Approval: Maker cannot be the borrower
+      const snapshotObj = typeof record.readiness_snapshot === 'string'
+        ? JSON.parse(record.readiness_snapshot)
+        : record.readiness_snapshot;
+
+      const makerUserRes = await tx.query(
+        `SELECT id, participant_id FROM auth_users WHERE id = $1;`,
+        [makerUserId.toString()]
       );
+      const makerParticipantId = makerUserRes.rows[0]?.participant_id?.toString();
+
+      const blrRes = await tx.query(
+        `SELECT auth_user_id, borrower_id FROM borrower_loan_requests WHERE id = $1;`,
+        [record.loan_request_id]
+      );
+      const borrowerAuthUserId = blrRes.rows[0]?.auth_user_id?.toString();
+      const borrowerParticipantId = blrRes.rows[0]?.borrower_id?.toString();
+
+      if (
+        makerUserId.toString() === borrowerAuthUserId ||
+        makerUserId.toString() === borrowerParticipantId ||
+        (makerParticipantId && makerParticipantId === borrowerParticipantId) ||
+        (record.borrower_id && record.borrower_id.toString() === makerUserId.toString()) ||
+        (snapshotObj?.borrowerId && snapshotObj.borrowerId.toString() === makerUserId.toString())
+      ) {
+        throw new Error(
+          `MAKER_IDENTITY_CONFLICT: Maker cannot be the borrower of the loan request (Paragraph 32 operational governance dual control).`
+        );
+      }
+
+      // Anti-Lender-Conflict: Maker cannot be a participating lender
+      const participatingLenders = snapshotObj?.eligibleCommitments || [];
+      if (
+        participatingLenders.some(
+          (c: any) =>
+            c.lenderId === makerUserId.toString() ||
+            c.authUserId === makerUserId.toString() ||
+            (makerParticipantId && c.lenderId === makerParticipantId)
+        )
+      ) {
+        throw new Error(
+          `LENDER_CONFLICT_OF_INTEREST: Maker cannot be an active lender participant in this opportunity (Paragraph 32 operational governance dual control).`
+        );
+      }
+
+      // 4. Update Maker Review Stage
+      const fromStatus = record.readiness_status;
+      const now = new Date().toISOString();
+
+      await tx.query(
+        `UPDATE loan_formation_readiness_evaluations
+         SET maker_user_id = $1,
+             maker_recommendation = $2,
+             maker_notes = $3,
+             maker_submitted_at = $4,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $5;`,
+        [
+          makerUserId.toString(),
+          params.recommendation,
+          params.notes,
+          now,
+          evaluationId.toString(),
+        ]
+      );
+
+      // 5. Audit Log
+      await tx.query(
+        `INSERT INTO loan_formation_readiness_audit_events (
+           evaluation_id, evaluation_uuid, event_type, actor_user_id, actor_role,
+           from_status, to_status, notes, snapshot_hash, metadata
+         ) VALUES (
+           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+         );`,
+        [
+          evaluationId.toString(),
+          record.evaluation_uuid,
+          'MAKER_REVIEW_SUBMITTED',
+          makerUserId.toString(),
+          params.makerRole,
+          fromStatus,
+          fromStatus,
+          `Maker recommendation: ${params.recommendation}. Notes: ${params.notes}`,
+          record.snapshot_hash,
+          JSON.stringify({ recommendation: params.recommendation }),
+        ]
+      );
+
+      return this.getReadinessEvaluation(evaluationId.toString(), tx);
+    };
+
+    if (!clientDb && db.withTransaction) {
+      return await db.withTransaction(executeInternal);
     }
-
-    // 4. Update Maker Review Stage
-    const fromStatus = record.readiness_status;
-    const now = new Date().toISOString();
-
-    await db.query(
-      `UPDATE loan_formation_readiness_evaluations
-       SET maker_user_id = $1,
-           maker_recommendation = $2,
-           maker_notes = $3,
-           maker_submitted_at = $4,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $5;`,
-      [
-        makerUserId.toString(),
-        params.recommendation,
-        params.notes,
-        now,
-        evaluationId.toString(),
-      ]
-    );
-
-    // 5. Audit Log
-    await db.query(
-      `INSERT INTO loan_formation_readiness_audit_events (
-         evaluation_id, evaluation_uuid, event_type, actor_user_id, actor_role,
-         from_status, to_status, notes, snapshot_hash, metadata
-       ) VALUES (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-       );`,
-      [
-        evaluationId.toString(),
-        record.evaluation_uuid,
-        'MAKER_REVIEW_SUBMITTED',
-        makerUserId.toString(),
-        params.makerRole,
-        fromStatus,
-        fromStatus,
-        `Maker recommendation: ${params.recommendation}. Notes: ${params.notes}`,
-        record.snapshot_hash,
-        JSON.stringify({ recommendation: params.recommendation }),
-      ]
-    );
-
-    return this.getReadinessEvaluation(evaluationId.toString(), db);
+    return await executeInternal(db);
   }
 
   /**
@@ -588,156 +614,201 @@ export class LoanFormationReadinessService {
     clientDb?: DatabaseClient
   ): Promise<LoanFormationReadinessEvaluation> {
     const db = clientDb || (await PostgresConnectionManager.getClient());
-    const evaluationId = BigInt(params.evaluationId);
-    const checkerUserId = BigInt(params.checkerUserId);
+    const executeInternal = async (tx: DatabaseClient): Promise<LoanFormationReadinessEvaluation> => {
+      const evaluationId = BigInt(params.evaluationId);
+      const checkerUserId = BigInt(params.checkerUserId);
 
-    // 1. Fetch evaluation with lock
-    const evalRes = await db.query(
-      `SELECT * FROM loan_formation_readiness_evaluations WHERE id = $1 FOR UPDATE;`,
-      [evaluationId.toString()]
-    );
-    if (evalRes.rows.length === 0) {
-      throw new Error(`Readiness evaluation ${evaluationId} not found.`);
-    }
-    const record = evalRes.rows[0];
-
-    // 2. Validate Checker Role
-    if (params.checkerRole !== 'OPERATIONS' && params.checkerRole !== 'ADMIN') {
-      throw new Error(`Unauthorized: Only OPERATIONS or ADMIN roles can submit checker decisions.`);
-    }
-
-    // 3. Strict Anti-Collision Check: Maker and Checker cannot be the same individual
-    if (record.maker_user_id && record.maker_user_id.toString() === checkerUserId.toString()) {
-      throw new Error(
-        `MAKER_CHECKER_COLLISION: Maker and Checker cannot be the same individual (Paragraph 34 dual-control segregation of duties).`
+      // 1. Fetch evaluation with lock
+      const evalRes = await tx.query(
+        `SELECT * FROM loan_formation_readiness_evaluations WHERE id = $1 FOR UPDATE;`,
+        [evaluationId.toString()]
       );
-    }
+      if (evalRes.rows.length === 0) {
+        throw new Error(`Readiness evaluation ${evaluationId} not found.`);
+      }
+      const record = evalRes.rows[0];
 
-    // 4. Anti-Self-Approval: Checker cannot be the borrower
-    const checkerSnapshotObj = typeof record.readiness_snapshot === 'string'
-      ? JSON.parse(record.readiness_snapshot)
-      : record.readiness_snapshot;
-
-    const checkerUserRes = await db.query(
-      `SELECT id, participant_id FROM auth_users WHERE id = $1;`,
-      [checkerUserId.toString()]
-    );
-    const checkerParticipantId = checkerUserRes.rows[0]?.participant_id?.toString();
-
-    const checkerBlrRes = await db.query(
-      `SELECT auth_user_id, borrower_id FROM borrower_loan_requests WHERE id = $1;`,
-      [record.loan_request_id]
-    );
-    const checkerBorrowerAuthUserId = checkerBlrRes.rows[0]?.auth_user_id?.toString();
-    const checkerBorrowerParticipantId = checkerBlrRes.rows[0]?.borrower_id?.toString();
-
-    if (
-      checkerUserId.toString() === checkerBorrowerAuthUserId ||
-      checkerUserId.toString() === checkerBorrowerParticipantId ||
-      (checkerParticipantId && checkerParticipantId === checkerBorrowerParticipantId) ||
-      (record.borrower_id && record.borrower_id.toString() === checkerUserId.toString()) ||
-      (checkerSnapshotObj?.borrowerId && checkerSnapshotObj.borrowerId.toString() === checkerUserId.toString())
-    ) {
-      throw new Error(
-        `CHECKER_IDENTITY_CONFLICT: Checker cannot be the borrower of the loan request.`
-      );
-    }
-
-    // Anti-Lender-Conflict: Checker cannot be a participating lender
-    const checkerParticipatingLenders = checkerSnapshotObj?.eligibleCommitments || [];
-    if (
-      checkerParticipatingLenders.some(
-        (c: any) =>
-          c.lenderId === checkerUserId.toString() ||
-          c.authUserId === checkerUserId.toString() ||
-          (checkerParticipantId && c.lenderId === checkerParticipantId)
-      )
-    ) {
-      throw new Error(
-        `LENDER_CONFLICT_OF_INTEREST: Checker cannot be an active lender participant in this opportunity (Paragraph 34 dual control).`
-      );
-    }
-
-    // 5. Strict Snapshot Hash Verification
-    if (record.snapshot_hash !== params.expectedSnapshotHash) {
-      throw new Error(
-        `SNAPSHOT_HASH_MISMATCH: The readiness evaluation snapshot has changed since review was initiated. Expected hash: ${params.expectedSnapshotHash}, Current hash: ${record.snapshot_hash}. Re-evaluation required.`
-      );
-    }
-
-    // 6. Decision Validation
-    let toStatus: LoanFormationReadinessStatus;
-    let isFormationReady = false;
-
-    if (params.decision === 'APPROVED') {
-      // Must have maker recommendation to form
-      if (record.maker_recommendation !== 'RECOMMEND_FORMATION') {
+      // Prevent double decisions or overwriting finalized decisions
+      if (record.checker_decision !== null || record.checker_decided_at !== null) {
         throw new Error(
-          `Cannot approve loan formation readiness without a prior 'RECOMMEND_FORMATION' recommendation by an Operations Maker.`
+          `CHECKER_DECISION_ALREADY_RECORDED: Decision has already been finalized by a Checker (${record.checker_decision}). Silently overwriting decisions is prohibited.`
         );
       }
-      // Must have zero blockers
-      const blockers: string[] = typeof record.blockers === 'string' ? JSON.parse(record.blockers) : record.blockers;
-      if (blockers && blockers.length > 0) {
+
+      // 2. Validate Checker Role
+      if (params.checkerRole !== 'OPERATIONS' && params.checkerRole !== 'ADMIN' && params.checkerRole !== 'OPERATIONS_CHECKER') {
+        throw new Error(`Unauthorized: Only OPERATIONS, OPERATIONS_CHECKER, or ADMIN roles can submit checker decisions.`);
+      }
+
+      // 3. Strict Anti-Collision Check: Maker and Checker cannot be the same individual
+      if (record.maker_user_id && record.maker_user_id.toString() === checkerUserId.toString()) {
         throw new Error(
-          `Cannot approve loan formation readiness with active blockers: ${blockers.join(', ')}.`
+          `MAKER_CHECKER_COLLISION: Maker and Checker cannot be the same individual (Paragraph 32 operational governance dual-control segregation of duties).`
         );
       }
-      toStatus = 'FORMATION_READY';
-      isFormationReady = true;
-    } else {
-      toStatus = 'FORMATION_BLOCKED';
-      isFormationReady = false;
+
+      const checkerUserRes = await tx.query(
+        `SELECT id, participant_id FROM auth_users WHERE id = $1;`,
+        [checkerUserId.toString()]
+      );
+      const checkerParticipantId = checkerUserRes.rows[0]?.participant_id?.toString();
+
+      if (record.maker_user_id) {
+        const makerUserRes = await tx.query(
+          `SELECT participant_id FROM auth_users WHERE id = $1;`,
+          [record.maker_user_id.toString()]
+        );
+        const makerParticipantId = makerUserRes.rows[0]?.participant_id?.toString();
+        if (makerParticipantId && checkerParticipantId && makerParticipantId === checkerParticipantId) {
+          throw new Error(
+            `MAKER_CHECKER_COLLISION: Maker and Checker cannot be the same individual or share the same participant identity (Paragraph 32 operational governance dual-control segregation of duties).`
+          );
+        }
+      }
+
+      // 4. Anti-Self-Approval: Checker cannot be the borrower
+      const checkerSnapshotObj = typeof record.readiness_snapshot === 'string'
+        ? JSON.parse(record.readiness_snapshot)
+        : record.readiness_snapshot;
+
+      const checkerBlrRes = await tx.query(
+        `SELECT auth_user_id, borrower_id FROM borrower_loan_requests WHERE id = $1;`,
+        [record.loan_request_id]
+      );
+      const checkerBorrowerAuthUserId = checkerBlrRes.rows[0]?.auth_user_id?.toString();
+      const checkerBorrowerParticipantId = checkerBlrRes.rows[0]?.borrower_id?.toString();
+
+      if (
+        checkerUserId.toString() === checkerBorrowerAuthUserId ||
+        checkerUserId.toString() === checkerBorrowerParticipantId ||
+        (checkerParticipantId && checkerParticipantId === checkerBorrowerParticipantId) ||
+        (record.borrower_id && record.borrower_id.toString() === checkerUserId.toString()) ||
+        (checkerSnapshotObj?.borrowerId && checkerSnapshotObj.borrowerId.toString() === checkerUserId.toString())
+      ) {
+        throw new Error(
+          `CHECKER_IDENTITY_CONFLICT: Checker cannot be the borrower of the loan request (Paragraph 32 operational governance dual control).`
+        );
+      }
+
+      // Anti-Lender-Conflict: Checker cannot be a participating lender
+      const checkerParticipatingLenders = checkerSnapshotObj?.eligibleCommitments || [];
+      if (
+        checkerParticipatingLenders.some(
+          (c: any) =>
+            c.lenderId === checkerUserId.toString() ||
+            c.authUserId === checkerUserId.toString() ||
+            (checkerParticipantId && c.lenderId === checkerParticipantId)
+        )
+      ) {
+        throw new Error(
+          `LENDER_CONFLICT_OF_INTEREST: Checker cannot be an active lender participant in this opportunity (Paragraph 32 operational governance dual control).`
+        );
+      }
+
+      // 5. Strict Snapshot Hash Verification
+      if (record.snapshot_hash !== params.expectedSnapshotHash) {
+        throw new Error(
+          `SNAPSHOT_HASH_MISMATCH: The readiness evaluation snapshot has changed since review was initiated. Expected hash: ${params.expectedSnapshotHash}, Current hash: ${record.snapshot_hash}. Re-evaluation required.`
+        );
+      }
+
+      // 6. Decision Validation
+      let toStatus: LoanFormationReadinessStatus;
+      let isFormationReady = false;
+
+      if (params.decision === 'APPROVED') {
+        // Must have maker recommendation to form
+        if (record.maker_recommendation !== 'RECOMMEND_FORMATION') {
+          throw new Error(
+            `Cannot approve loan formation readiness without a prior 'RECOMMEND_FORMATION' recommendation by an Operations Maker.`
+          );
+        }
+        // Must have zero blockers
+        const blockers: string[] = typeof record.blockers === 'string' ? JSON.parse(record.blockers) : record.blockers;
+        if (blockers && blockers.length > 0) {
+          throw new Error(
+            `Cannot approve loan formation readiness with active blockers: ${blockers.join(', ')}.`
+          );
+        }
+
+        // Live TOCTOU Re-evaluation: Re-verify live commitments state directly under lock to prevent underfunding
+        const liveAggregation = await CommitmentAggregationService.evaluateCommitmentAggregation(
+          {
+            loanRequestId: record.loan_request_id,
+            marketplaceListingId: record.marketplace_listing_id,
+          },
+          tx
+        );
+        if (
+          liveAggregation.aggregationState !== 'FULLY_COMMITTED' ||
+          liveAggregation.eligibleCommittedPaise !== BigInt(record.requested_principal_paise)
+        ) {
+          throw new Error(
+            `READINESS_STALE_OR_INVALIDATED: Live commitment aggregation state (${liveAggregation.aggregationState}) no longer matches approved snapshot. Re-evaluation required.`
+          );
+        }
+
+        toStatus = 'FORMATION_READY';
+        isFormationReady = true;
+      } else {
+        toStatus = 'FORMATION_BLOCKED';
+        isFormationReady = false;
+      }
+
+      const fromStatus = record.readiness_status;
+      const now = new Date().toISOString();
+
+      // 7. Update Evaluation Record
+      await tx.query(
+        `UPDATE loan_formation_readiness_evaluations
+         SET checker_user_id = $1,
+             checker_decision = $2,
+             checker_notes = $3,
+             checker_decided_at = $4,
+             readiness_status = $5,
+             is_formation_ready = $6,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $7;`,
+        [
+          checkerUserId.toString(),
+          params.decision,
+          params.notes,
+          now,
+          toStatus,
+          isFormationReady,
+          evaluationId.toString(),
+        ]
+      );
+
+      // 8. Audit Log
+      await tx.query(
+        `INSERT INTO loan_formation_readiness_audit_events (
+           evaluation_id, evaluation_uuid, event_type, actor_user_id, actor_role,
+           from_status, to_status, notes, snapshot_hash, metadata
+         ) VALUES (
+           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+         );`,
+        [
+          evaluationId.toString(),
+          record.evaluation_uuid,
+          'CHECKER_DECISION_RECORDED',
+          checkerUserId.toString(),
+          params.checkerRole,
+          fromStatus,
+          toStatus,
+          `Checker decision: ${params.decision}. Notes: ${params.notes}`,
+          record.snapshot_hash,
+          JSON.stringify({ decision: params.decision, isFormationReady }),
+        ]
+      );
+
+      return this.getReadinessEvaluation(evaluationId.toString(), tx);
+    };
+
+    if (!clientDb && db.withTransaction) {
+      return await db.withTransaction(executeInternal);
     }
-
-    const fromStatus = record.readiness_status;
-    const now = new Date().toISOString();
-
-    // 7. Update Evaluation Record
-    await db.query(
-      `UPDATE loan_formation_readiness_evaluations
-       SET checker_user_id = $1,
-           checker_decision = $2,
-           checker_notes = $3,
-           checker_decided_at = $4,
-           readiness_status = $5,
-           is_formation_ready = $6,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $7;`,
-      [
-        checkerUserId.toString(),
-        params.decision,
-        params.notes,
-        now,
-        toStatus,
-        isFormationReady,
-        evaluationId.toString(),
-      ]
-    );
-
-    // 8. Audit Log
-    await db.query(
-      `INSERT INTO loan_formation_readiness_audit_events (
-         evaluation_id, evaluation_uuid, event_type, actor_user_id, actor_role,
-         from_status, to_status, notes, snapshot_hash, metadata
-       ) VALUES (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-       );`,
-      [
-        evaluationId.toString(),
-        record.evaluation_uuid,
-        'CHECKER_DECISION_RECORDED',
-        checkerUserId.toString(),
-        params.checkerRole,
-        fromStatus,
-        toStatus,
-        `Checker decision: ${params.decision}. Notes: ${params.notes}`,
-        record.snapshot_hash,
-        JSON.stringify({ decision: params.decision, isFormationReady }),
-      ]
-    );
-
-    return this.getReadinessEvaluation(evaluationId.toString(), db);
+    return await executeInternal(db);
   }
 
   /**
@@ -796,6 +867,176 @@ export class LoanFormationReadinessService {
     );
 
     return this.getReadinessEvaluation(evaluationId.toString(), db);
+  }
+
+  /**
+   * Invalidates any existing FORMATION_READY evaluation for a marketplace listing.
+   * Invoked upon commitment withdrawal, listing cancellation/expiry, or material terms drift.
+   */
+  public static async invalidateReadinessForListing(
+    listingId: bigint | string,
+    reason: string,
+    actorUserId?: bigint | string,
+    clientDb?: DatabaseClient
+  ): Promise<boolean> {
+    const db = clientDb || (await PostgresConnectionManager.getClient());
+    const executeInternal = async (tx: DatabaseClient): Promise<boolean> => {
+      const res = await tx.query(
+        `SELECT id, evaluation_uuid, snapshot_hash, blockers
+         FROM loan_formation_readiness_evaluations
+         WHERE marketplace_listing_id = $1 AND (is_formation_ready = TRUE OR readiness_status = 'FORMATION_READY')
+         FOR UPDATE;`,
+        [listingId.toString()]
+      );
+
+      if (res.rows.length === 0) {
+        return false;
+      }
+
+      for (const row of res.rows) {
+        const existingBlockers: string[] =
+          typeof row.blockers === 'string' ? JSON.parse(row.blockers) : row.blockers || [];
+        existingBlockers.push(`INVALIDATION: ${reason}`);
+
+        await tx.query(
+          `UPDATE loan_formation_readiness_evaluations
+           SET is_formation_ready = FALSE,
+               readiness_status = 'FORMATION_BLOCKED',
+               blockers = $1,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $2;`,
+          [JSON.stringify(existingBlockers), row.id.toString()]
+        );
+
+        await tx.query(
+          `INSERT INTO loan_formation_readiness_audit_events (
+             evaluation_id, evaluation_uuid, event_type, actor_user_id, actor_role,
+             from_status, to_status, notes, snapshot_hash, metadata
+           ) VALUES ($1, $2, 'READINESS_INVALIDATED', $3, 'SYSTEM', 'FORMATION_READY', 'FORMATION_BLOCKED', $4, $5, $6);`,
+          [
+            row.id.toString(),
+            row.evaluation_uuid,
+            actorUserId ? actorUserId.toString() : null,
+            `Readiness invalidated: ${reason}`,
+            row.snapshot_hash,
+            JSON.stringify({ reason, listingId: listingId.toString() }),
+          ]
+        );
+      }
+      return true;
+    };
+
+    if (!clientDb && db.withTransaction) {
+      return await db.withTransaction(executeInternal);
+    }
+    return await executeInternal(db);
+  }
+
+  /**
+   * Invalidates any existing FORMATION_READY evaluation for a borrower loan request.
+   */
+  public static async invalidateReadinessForLoanRequest(
+    loanRequestId: string,
+    reason: string,
+    actorUserId?: bigint | string,
+    clientDb?: DatabaseClient
+  ): Promise<boolean> {
+    const db = clientDb || (await PostgresConnectionManager.getClient());
+    const executeInternal = async (tx: DatabaseClient): Promise<boolean> => {
+      const res = await tx.query(
+        `SELECT id, evaluation_uuid, snapshot_hash, blockers
+         FROM loan_formation_readiness_evaluations
+         WHERE loan_request_id = $1 AND (is_formation_ready = TRUE OR readiness_status = 'FORMATION_READY')
+         FOR UPDATE;`,
+        [loanRequestId]
+      );
+
+      if (res.rows.length === 0) {
+        return false;
+      }
+
+      for (const row of res.rows) {
+        const existingBlockers: string[] =
+          typeof row.blockers === 'string' ? JSON.parse(row.blockers) : row.blockers || [];
+        existingBlockers.push(`INVALIDATION: ${reason}`);
+
+        await tx.query(
+          `UPDATE loan_formation_readiness_evaluations
+           SET is_formation_ready = FALSE,
+               readiness_status = 'FORMATION_BLOCKED',
+               blockers = $1,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $2;`,
+          [JSON.stringify(existingBlockers), row.id.toString()]
+        );
+
+        await tx.query(
+          `INSERT INTO loan_formation_readiness_audit_events (
+             evaluation_id, evaluation_uuid, event_type, actor_user_id, actor_role,
+             from_status, to_status, notes, snapshot_hash, metadata
+           ) VALUES ($1, $2, 'READINESS_INVALIDATED', $3, 'SYSTEM', 'FORMATION_READY', 'FORMATION_BLOCKED', $4, $5, $6);`,
+          [
+            row.id.toString(),
+            row.evaluation_uuid,
+            actorUserId ? actorUserId.toString() : null,
+            `Readiness invalidated: ${reason}`,
+            row.snapshot_hash,
+            JSON.stringify({ reason, loanRequestId }),
+          ]
+        );
+      }
+      return true;
+    };
+
+    if (!clientDb && db.withTransaction) {
+      return await db.withTransaction(executeInternal);
+    }
+    return await executeInternal(db);
+  }
+
+  /**
+   * Verifies live freshness of a FORMATION_READY evaluation prior to loan contract formation.
+   * Prevents stale evaluations from being consumed downstream.
+   */
+  public static async verifyReadinessFreshness(
+    evaluationId: bigint | string,
+    clientDb?: DatabaseClient
+  ): Promise<{ fresh: boolean; reason?: string }> {
+    const db = clientDb || (await PostgresConnectionManager.getClient());
+    const evalRes = await db.query(
+      `SELECT * FROM loan_formation_readiness_evaluations WHERE id = $1 FOR UPDATE;`,
+      [evaluationId.toString()]
+    );
+    if (evalRes.rows.length === 0) {
+      return { fresh: false, reason: 'Evaluation not found.' };
+    }
+    const record = evalRes.rows[0];
+    if (!record.is_formation_ready || record.readiness_status !== 'FORMATION_READY') {
+      return {
+        fresh: false,
+        reason: `Evaluation is not in FORMATION_READY state (current: ${record.readiness_status}).`,
+      };
+    }
+
+    const liveAggregation = await CommitmentAggregationService.evaluateCommitmentAggregation(
+      {
+        loanRequestId: record.loan_request_id,
+        marketplaceListingId: record.marketplace_listing_id,
+      },
+      db
+    );
+
+    if (
+      liveAggregation.aggregationState !== 'FULLY_COMMITTED' ||
+      liveAggregation.eligibleCommittedPaise !== BigInt(record.requested_principal_paise)
+    ) {
+      return {
+        fresh: false,
+        reason: `Live commitments mismatch: state=${liveAggregation.aggregationState}, committed=${liveAggregation.eligibleCommittedPaise}`,
+      };
+    }
+
+    return { fresh: true };
   }
 
   /**

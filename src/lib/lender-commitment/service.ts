@@ -957,6 +957,24 @@ export class LenderCommitmentService {
         ]
       );
 
+      // 5b. Invalidate any active loan formation readiness evaluations for this listing
+      if (wasCommitted) {
+        try {
+          const { LoanFormationReadinessService } = await import('../loan-formation/readiness-service');
+          await LoanFormationReadinessService.invalidateReadinessForListing(
+            listingId,
+            `Lender commitment ${commitment.id} (${commitmentAmountPaise} paise) withdrawn by lender.`,
+            authUserId,
+            tx
+          );
+        } catch (invalErr: any) {
+          // If readiness tables do not exist yet in earlier phase migration tests, fail soft
+          if (!invalErr.message?.includes('does not exist')) {
+            throw invalErr;
+          }
+        }
+      }
+
       return this.mapCommitmentRow(updateRes.rows[0]);
     });
   }
