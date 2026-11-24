@@ -73,6 +73,10 @@ export function LoanAgreementManagementConsole({
   const [reviseRateBps, setReviseRateBps] = useState('');
   const [reviseReason, setReviseReason] = useState('');
 
+  // Rejection state
+  const [rejectReason, setRejectReason] = useState('');
+  const [showRejectModal, setShowRejectModal] = useState<{ role: 'BORROWER' | 'LENDER'; label: string } | null>(null);
+
   const fetchAgreementDetails = async () => {
     try {
       setLoading(true);
@@ -133,6 +137,34 @@ export function LoanAgreementManagementConsole({
       const data = await res.json();
       if (data.success) {
         setMessage({ type: 'success', text: `Explicit acceptance recorded successfully for ${role}.` });
+        fetchAgreementDetails();
+      } else {
+        setMessage({ type: 'error', text: data.error });
+      }
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleReject = async (role: 'BORROWER' | 'LENDER') => {
+    if (!rejectReason.trim()) {
+      setMessage({ type: 'error', text: 'A rejection reason is required.' });
+      return;
+    }
+    try {
+      setActionLoading(true);
+      const res = await fetch(`/api/v1/agreements/${agreementId}/reject`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rejectionReason: rejectReason.trim() }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMessage({ type: 'success', text: `Agreement successfully rejected by ${role}. Status updated to REJECTED.` });
+        setShowRejectModal(null);
+        setRejectReason('');
         fetchAgreementDetails();
       } else {
         setMessage({ type: 'error', text: data.error });
@@ -469,6 +501,73 @@ export function LoanAgreementManagementConsole({
                 </button>
               ))}
             </div>
+
+            {/* Sandbox Explicit Rejection Actions */}
+            {!['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED'].includes(agreement.status) && (
+              <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-blue-200">
+                <span className="text-xs font-semibold text-rose-900">Sandbox Rejection Actions:</span>
+                <button
+                  onClick={() => setShowRejectModal({ role: 'BORROWER', label: `Borrower (${agreement.borrower_id})` })}
+                  disabled={actionLoading}
+                  className="px-3 py-1 bg-rose-700 hover:bg-rose-800 text-white text-xs rounded transition"
+                >
+                  Reject Agreement as Borrower
+                </button>
+                {participations.map((p, idx) => (
+                  <button
+                    key={`reject-${p.id}`}
+                    onClick={() => setShowRejectModal({ role: 'LENDER', label: `Lender #${idx + 1} (${p.lender_id})` })}
+                    disabled={actionLoading}
+                    className="px-3 py-1 bg-rose-800 hover:bg-rose-900 text-white text-xs rounded transition"
+                  >
+                    Reject Agreement as Lender #{idx + 1}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Rejection Modal / Prompt */}
+            {showRejectModal && (
+              <div className="p-3 bg-rose-50 border border-rose-300 rounded space-y-2 mt-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-bold text-rose-900">
+                    Explicit Rejection by {showRejectModal.label}
+                  </span>
+                  <button
+                    onClick={() => { setShowRejectModal(null); setRejectReason(''); }}
+                    className="text-xs text-gray-500 hover:text-gray-700"
+                  >
+                    ✕ Cancel
+                  </button>
+                </div>
+                <p className="text-[11px] text-rose-800">
+                  Rejecting this agreement immediately transitions it to <strong>REJECTED</strong>, revokes pre-disbursement readiness, and terminates the loan formation process.
+                </p>
+                <textarea
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="Enter statutory reason for rejection (e.g. Terms dispute, unaffordable EMI, withdrawal of interest)..."
+                  rows={2}
+                  className="w-full text-xs p-2 border border-rose-300 rounded focus:ring-1 focus:ring-rose-500"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    onClick={() => { setShowRejectModal(null); setRejectReason(''); }}
+                    className="px-2.5 py-1 text-xs border border-gray-300 rounded text-gray-700 hover:bg-gray-100"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => handleReject(showRejectModal.role)}
+                    disabled={actionLoading || !rejectReason.trim()}
+                    className="px-3 py-1 text-xs bg-rose-700 text-white font-medium rounded hover:bg-rose-800 disabled:opacity-50"
+                  >
+                    Confirm Rejection & Terminate
+                  </button>
+                </div>
+              </div>
+            )}
+
             <p className="text-[11px] text-blue-800 leading-relaxed">
               <strong>Statutory Boundary Notice:</strong> This action creates an <em>authenticated electronic acceptance record</em> binding the participant identity to the SHA-256 agreement terms digest. It does not constitute a statutory digital/electronic signature under Section 3 or 3A of the Information Technology Act, 2000 (such as Aadhaar eSign or DSC), which is a future production requirement.
             </p>

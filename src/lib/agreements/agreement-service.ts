@@ -120,6 +120,10 @@ export class LoanAgreementService {
     actorRole: string = 'OPERATIONS_MAKER',
     dbClient?: DatabaseClient
   ): Promise<{ agreement: P2pLoanAgreementRecord; version: P2pLoanAgreementVersionRecord }> {
+    if (!['OPERATIONS_MAKER', 'ADMIN', 'OPERATIONS'].includes(actorRole)) {
+      throw new Error(`UNAUTHORIZED_ACTOR_ROLE: Role '${actorRole}' is not authorized to draft loan agreements.`);
+    }
+
     return this.withTransaction(async (client) => {
       // 1. Verify and lock the readiness evaluation
       const lockRes = await client.query(
@@ -793,6 +797,24 @@ export class LoanAgreementService {
         throw new Error(`ALREADY_TERMINATED: Agreement is already in terminal state '${agreement.status}'.`);
       }
 
+      // Authorization / BOLA check: Ensure participant is borrower or assigned lender
+      if (participantRole === 'BORROWER') {
+        if (BigInt(agreement.borrower_id) !== participantId) {
+          throw new Error(`UNAUTHORIZED_PARTICIPANT: Participant ${participantId} is not the borrower for agreement ${agreementId}.`);
+        }
+      } else if (participantRole === 'LENDER') {
+        const partRes = await client.query(
+          `SELECT id FROM p2p_loan_agreement_lender_participations
+           WHERE agreement_id = $1 AND lender_id = $2;`,
+          [agreementId.toString(), participantId.toString()]
+        );
+        if (partRes.rows.length === 0) {
+          throw new Error(`UNAUTHORIZED_PARTICIPANT: Participant ${participantId} is not a participating lender for agreement ${agreementId}.`);
+        }
+      } else {
+        throw new Error(`INVALID_ROLE: Role must be BORROWER or LENDER.`);
+      }
+
       const updateRes = await client.query(
         `UPDATE p2p_loan_agreements
          SET status = 'REJECTED',
@@ -842,6 +864,10 @@ export class LoanAgreementService {
     invalidationReason: string = 'Material terms modified',
     dbClient?: DatabaseClient
   ): Promise<{ agreement: P2pLoanAgreementRecord; newVersion: P2pLoanAgreementVersionRecord }> {
+    if (!['OPERATIONS_MAKER', 'ADMIN', 'OPERATIONS'].includes(actorRole)) {
+      throw new Error(`UNAUTHORIZED_ACTOR_ROLE: Role '${actorRole}' is not authorized to revise loan agreements.`);
+    }
+
     return this.withTransaction(async (client) => {
       const res = await client.query(
         `SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`,

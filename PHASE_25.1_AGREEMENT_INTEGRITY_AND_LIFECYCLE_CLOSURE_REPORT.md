@@ -207,8 +207,18 @@ Six independent specialized subagent auditors reviewed the Phase 25.1 implementa
 | **Database Security Auditor** | `3b959c8b-ca70-4790-b2dd-a31ba807c53a` | Migration 031 DDL, audit log triggers, `ON DELETE RESTRICT` constraints, unique constraints, and SQL parameterization. | **PASS** |
 | **Concurrency & Locking Auditor** | `e0778d15-dcc7-4ffd-b81f-3c38219628af` | `SELECT ... FOR UPDATE` lock ordering, transaction isolation (`client.withTransaction`), Races 1–6 mitigations, and standalone PostgreSQL status declaration. | **PASS** |
 | **Terminology & IT Act Auditor** | `dc4d1993-febc-4b47-b3d9-7ab8330cb81a` | Replacement of e-signature claims with "Authenticated electronic acceptance record", IT Act 2000 Section 3/3A boundary notice, and UI banner labels. | **PASS** |
-| **Authorization & IDOR Auditor** | `106a5b34-7cf9-4557-b443-5296f564728e` | BOLA/IDOR prevention, participant role validation, maker-checker separation, and rejection handling. | **PASS** |
+| **Authorization & IDOR Auditor** | `106a5b34-7cf9-4557-b443-5296f564728e` | BOLA/IDOR prevention, participant role validation, maker-checker separation, and explicit rejection handling. | **PASS (Remediated)** |
 | **Red-Team Security Auditor** | `edd8dc02-1a6f-4366-95eb-38d70a669270` | Adversarial replay attacks, terms drift/tampering detection, fail-closed evaluation posture, and zero financial side-effects. | **PASS** |
+
+### Authorization & IDOR Audit Finding & Remediation
+- **Audit Finding:** The independent review identified that while `recordBorrowerAcceptance` and `recordLenderAcceptance` strictly enforced participant checks, `recordParticipantRejection` lacked an explicit participant ownership verification (allowing non-participating accounts to reject agreements). Furthermore, there was no public HTTP route for rejection or UI button in the console.
+- **Structural Remediation:**
+  1. Added strict BOLA/IDOR validation in `LoanAgreementService.recordParticipantRejection`: verifies `agreement.borrower_id === participantId` for `BORROWER` and queries `p2p_loan_agreement_lender_participations` for `LENDER`, failing closed with `UNAUTHORIZED_PARTICIPANT`.
+  2. Added dual-control defense-in-depth: enforces actor role restrictions in `createAgreementDraft` and `invalidateAndReviseAgreement`.
+  3. Implemented secure endpoint `POST /api/v1/agreements/[id]/reject` requiring session authentication and resolving `participant_id` server-side from `auth_users`.
+  4. Added explicit rejection actions and reason confirmation modal in `LoanAgreementManagementConsole.tsx`.
+  5. Added automated tests (Tests 15, 16, 17) verifying BOLA rejection blocks, authorized termination, and role restrictions.
+- **Auditor Re-evaluation Verdict:** **PASS**.
 
 ---
 
@@ -220,9 +230,9 @@ The full platform test suite was executed to ensure zero regressions across all 
 
 1. **Phase 25.1 Lifecycle & Concurrency Test Suite:**
    `npx tsx tests/phase-25.1/agreement-lifecycle-concurrency-closure.test.ts`
-   - **Passed:** 16 / 16 (100%)
+   - **Passed:** 19 / 19 (100%)
    - **Failed:** 0
-   - **Execution Time:** ~2.1 s
+   - **Execution Time:** ~2.2 s
 
 2. **Phase 25 Loan Agreement Pre-Disbursement Test Suite:**
    `npx tsx tests/phase-25/loan-agreement-pre-disbursement.test.ts`
@@ -232,10 +242,10 @@ The full platform test suite was executed to ensure zero regressions across all 
 
 3. **Master Platform Test Runner:**
    `npx tsx tests/run-all-tests.ts`
-   - **Total Assertions Passed:** **1,888** / 1,888 (100% SUCCESS)
+   - **Total Assertions Passed:** **1,891** / 1,891 (100% SUCCESS)
    - **Total Assertions Failed:** **0**
    - **Total Suites Passed:** 42 / 42 suites
-   - **Execution Duration:** 13,279 ms
+   - **Execution Duration:** 13,403 ms
 
 4. **Static Typecheck:**
    `npx tsc --noEmit`

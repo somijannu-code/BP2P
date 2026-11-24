@@ -830,12 +830,117 @@ export async function runPhase25_1AgreementLifecycleConcurrencyClosureTests(): P
     assert.strictEqual(deleteParticipantThrew, true, 'Deleting borrower with agreement must be restricted');
   });
 
+  await test('15. Participant Rejection Authorization / BOLA: Non-participating participant rejection fails closed', async () => {
+    const sc = await setupScenario();
+    const intruderId = generateId();
+    const intruderAuthId = generateId();
+    await seedKycParticipant(intruderId, intruderAuthId, 'LENDER');
+
+    // 1. Intruder attempting to reject as BORROWER
+    await assert.rejects(
+      async () => {
+        await LoanAgreementService.recordParticipantRejection(
+          sc.agreementId,
+          intruderId,
+          'BORROWER',
+          intruderAuthId,
+          'Malicious borrower rejection by third party',
+          db
+        );
+      },
+      /UNAUTHORIZED_PARTICIPANT.*not the borrower/,
+      'Non-borrower participant must be blocked from rejecting as borrower'
+    );
+
+    // 2. Intruder attempting to reject as LENDER
+    await assert.rejects(
+      async () => {
+        await LoanAgreementService.recordParticipantRejection(
+          sc.agreementId,
+          intruderId,
+          'LENDER',
+          intruderAuthId,
+          'Malicious lender rejection by third party',
+          db
+        );
+      },
+      /UNAUTHORIZED_PARTICIPANT.*not a participating lender/,
+      'Non-participating lender must be blocked from rejecting agreement'
+    );
+  });
+
+  await test('16. Authorized Participant Rejection: Legitimate rejection terminates agreement and revokes readiness', async () => {
+    const sc = await setupScenario();
+
+    // Borrower rejects agreement
+    const rejectedAgreement = await LoanAgreementService.recordParticipantRejection(
+      sc.agreementId,
+      sc.borrowerId,
+      'BORROWER',
+      sc.borrowerAuthId,
+      'Borrower disputes repayment schedule terms',
+      db
+    );
+
+    assert.strictEqual(rejectedAgreement.status, 'REJECTED');
+    assert.strictEqual(rejectedAgreement.is_pre_disbursement_ready, false);
+    assert.ok(rejectedAgreement.cancellation_reason?.includes('Borrower disputes repayment schedule terms'));
+
+    // Attempting subsequent lender acceptance must fail closed
+    await assert.rejects(
+      async () => {
+        await LoanAgreementService.recordLenderAcceptance(
+          sc.agreementId,
+          sc.lender1Id,
+          sc.lender1AuthId,
+          sc.commitment1Id,
+          sc.contentHash,
+          '127.0.0.1',
+          'Test-Agent',
+          db
+        );
+      },
+      /(?:INVALID_STATE_FOR_ACCEPTANCE|AGREEMENT_NOT_ACTIVE)/,
+      'Acceptance on rejected agreement must fail closed'
+    );
+
+    // Readiness evaluation Gate 1 must fail
+    const readinessReport = await PreDisbursementReadinessService.evaluateReadiness(
+      sc.agreementId,
+      9999n,
+      db
+    );
+    assert.strictEqual(readinessReport.isPreDisbursementReady, false);
+    const gate1 = readinessReport.gateResults.find((g: any) => g.gateId === 'GATE_PRE_01_LIFECYCLE');
+    assert.strictEqual(gate1?.status, 'FAIL');
+  });
+
+  await test('17. Dual Control Defense-in-Depth: Unauthorized actor role drafting or revising agreements is rejected', async () => {
+    const sc = await setupScenario();
+
+    // Attempt to revise with unauthorized role
+    await assert.rejects(
+      async () => {
+        await LoanAgreementService.invalidateAndReviseAgreement(
+          sc.agreementId,
+          { interestRateBps: 1650 },
+          sc.borrowerAuthId,
+          'BORROWER', // Unauthorized role for revision
+          'Borrower trying to revise terms directly',
+          db
+        );
+      },
+      /UNAUTHORIZED_ACTOR_ROLE/,
+      'Non-operations actor role must be blocked from revising agreement terms'
+    );
+  });
+
   // ===========================================================================
   // SECTION 5: Total Financial Isolation & Concurrency Verification Status
   // ===========================================================================
   console.log('--- Section 5: Total Financial Isolation & Concurrency Verification Status ---');
 
-  await test('15. Total Financial Isolation: Exactly zero mutations across all financial tables', async () => {
+  await test('18. Total Financial Isolation: Exactly zero mutations across all financial tables', async () => {
     const currentCounts = {
       loans: (await db.query(`SELECT COUNT(*) as count FROM loans;`)).rows[0].count,
       allocations: (await db.query(`SELECT COUNT(*) as count FROM loan_allocations;`)).rows[0].count,
@@ -851,7 +956,7 @@ export async function runPhase25_1AgreementLifecycleConcurrencyClosureTests(): P
     assert.strictEqual(currentCounts.journalLines, initialCounts.journalLines, 'Zero journal lines created');
   });
 
-  await test('16. Standalone PostgreSQL multi-connection concurrency status declaration', async () => {
+  await test('19. Standalone PostgreSQL multi-connection concurrency status declaration', async () => {
     // Explicit truthful declaration as required by Bankscart Phase 25.1 prompt:
     const concurrencyStatus = 'NOT VERIFIED — STANDALONE POSTGRESQL MULTI-CONNECTION CONCURRENCY';
     const executionEngine = 'PostgreSQL 16 WebAssembly (PGlite embedded in-memory)';
