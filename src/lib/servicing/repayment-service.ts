@@ -190,13 +190,36 @@ export class RepaymentService {
         `SELECT * FROM p2p_repayment_schedules WHERE id = $1 FOR UPDATE;`,
         [installmentRow.schedule_id.toString()]
       );
+      if (schedRes.rows.length === 0) {
+        throw new Error(`SCHEDULE_NOT_FOUND: Schedule ID ${installmentRow.schedule_id} does not exist.`);
+      }
       const scheduleRow = schedRes.rows[0];
 
+      if (scheduleRow.status === 'CANCELLED') {
+        throw new Error(
+          `SCHEDULE_CANCELLED: Cannot record simulated payment on cancelled repayment schedule ID ${scheduleRow.id}.`
+        );
+      }
+      if (installmentRow.status === 'CANCELLED') {
+        throw new Error(
+          `INSTALLMENT_CANCELLED: Cannot record simulated payment on cancelled installment ID ${installmentRow.id}.`
+        );
+      }
+
       const agreementRes = await client.query<any>(
-        `SELECT borrower_id FROM p2p_loan_agreements WHERE id = $1;`,
+        `SELECT borrower_id, status FROM p2p_loan_agreements WHERE id = $1;`,
         [params.agreementId.toString()]
       );
-      const borrowerId = BigInt(agreementRes.rows[0].borrower_id);
+      if (agreementRes.rows.length === 0) {
+        throw new Error(`AGREEMENT_NOT_FOUND: Loan agreement ID ${params.agreementId} does not exist.`);
+      }
+      const agreementRow = agreementRes.rows[0];
+      if (['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED'].includes(agreementRow.status)) {
+        throw new Error(
+          `AGREEMENT_TERMINAL: Cannot record simulated payment for agreement ${params.agreementId} in terminal state '${agreementRow.status}'.`
+        );
+      }
+      const borrowerId = BigInt(agreementRow.borrower_id);
 
       // 6. Insert p2p_simulated_payment_events row
       const insertEventRes = await client.query<any>(
@@ -314,38 +337,21 @@ export class RepaymentService {
 
       const updatedSchedule = RepaymentScheduleService.mapScheduleRow(updateSchedRes.rows[0]);
 
-      // 9. Model A Fractional Attribution to Participating Lenders
+      // 9. Model A Fractional Attribution via Largest Remainder (Hamilton-Hare) Method
       const participationsRes = await client.query<any>(
         `SELECT * FROM p2p_loan_agreement_lender_participations 
          WHERE agreement_id = $1 ORDER BY id ASC;`,
         [params.agreementId.toString()]
       );
 
+      const computedAttributions = this.calculateLargestRemainderAttribution(
+        participationsRes.rows,
+        principalPaid,
+        interestPaid
+      );
+
       const attributions: P2pLenderRepaymentAttributionRecord[] = [];
-      const parts = participationsRes.rows;
-      let allocatedPrincipal = 0n;
-      let allocatedInterest = 0n;
-
-      for (let i = 0; i < parts.length; i++) {
-        const part = parts[i];
-        const isLast = i === parts.length - 1;
-        const shareBps = Number(part.share_bps);
-
-        let lenderPrinShare: bigint;
-        let lenderIntShare: bigint;
-
-        if (isLast) {
-          lenderPrinShare = principalPaid - allocatedPrincipal;
-          lenderIntShare = interestPaid - allocatedInterest;
-        } else {
-          lenderPrinShare = (principalPaid * BigInt(shareBps)) / 10000n;
-          lenderIntShare = (interestPaid * BigInt(shareBps)) / 10000n;
-          allocatedPrincipal += lenderPrinShare;
-          allocatedInterest += lenderIntShare;
-        }
-
-        const totalAttributed = lenderPrinShare + lenderIntShare;
-
+      for (const attr of computedAttributions) {
         const insertAttrRes = await client.query<any>(
           `INSERT INTO p2p_lender_repayment_attributions (
             payment_event_id, agreement_id, installment_id,
@@ -359,12 +365,12 @@ export class RepaymentService {
             paymentEvent.id.toString(),
             params.agreementId.toString(),
             params.installmentId.toString(),
-            part.lender_id.toString(),
-            part.commitment_id.toString(),
-            shareBps,
-            lenderPrinShare.toString(),
-            lenderIntShare.toString(),
-            totalAttributed.toString(),
+            attr.lenderId.toString(),
+            attr.commitmentId.toString(),
+            attr.shareBps,
+            attr.principalSharePaise.toString(),
+            attr.interestSharePaise.toString(),
+            attr.totalAttributedPaise.toString(),
             SIMULATED_ATTRIBUTION_MARKER,
           ]
         );
@@ -468,6 +474,18 @@ export class RepaymentService {
       const paymentEvent = this.mapPaymentEventRow(eventRes.rows[0]);
       if (paymentEvent.status === 'REVERSED') {
         throw new Error(`PAYMENT_ALREADY_REVERSED: Payment event ID ${params.paymentEventId} has already been reversed.`);
+      }
+
+      // LIFO Reversal Sequence: Ensure no subsequent active payments exist on the same installment
+      const laterActiveRes = await client.query<any>(
+        `SELECT id FROM p2p_simulated_payment_events 
+         WHERE installment_id = $1 AND id > $2 AND status = 'RECORDED' LIMIT 1;`,
+        [paymentEvent.installment_id.toString(), paymentEvent.id.toString()]
+      );
+      if (laterActiveRes.rows.length > 0) {
+        throw new Error(
+          `NON_LIFO_REVERSAL_REJECTED: Payment event ${paymentEvent.id} cannot be reversed because subsequent active payment event ${laterActiveRes.rows[0].id} exists on the same installment. Payments must be reversed in reverse-chronological (LIFO) order.`
+        );
       }
 
       // Four-eyes check: Reversal cannot be executed by the user who recorded the payment
@@ -649,6 +667,129 @@ export class RepaymentService {
     }, externalClient);
   }
 
+  /**
+   * Method B: Largest Remainder (Hamilton-Hare) Proportional Attribution
+   * 
+   * Computes deterministic integer-paise allocation across participating lenders:
+   * 1. Calculate integer floor share: floor_i = (amount * shareBps_i) / 10000
+   * 2. Calculate fractional remainder: rem_i = (amount * shareBps_i) % 10000
+   * 3. Compute residual: residual = amount - sum(floor_i)
+   * 4. Rank lenders by largest remainder DESC, tie-breaking deterministically by lender_id ASC, commitment_id ASC
+   * 5. Allocate +1 paisa to top 'residual' lenders
+   * 
+   * Invariants:
+   *   - Sum of principal attributions === principalPaid
+   *   - Sum of interest attributions === interestPaid
+   *   - Sum of total attributions === totalPaid
+   *   - Zero residual drift (0 paise unaccounted)
+   *   - Non-negative (alloc_i >= 0)
+   *   - Deterministic and independent of client-specified order
+   */
+  public static calculateLargestRemainderAttribution(
+    participations: Array<{ lender_id: string | bigint; commitment_id: string | bigint; share_bps: number | string }>,
+    principalPaid: bigint,
+    interestPaid: bigint
+  ): Array<{
+    lenderId: bigint;
+    commitmentId: bigint;
+    shareBps: number;
+    principalSharePaise: bigint;
+    interestSharePaise: bigint;
+    totalAttributedPaise: bigint;
+  }> {
+    if (participations.length === 0) {
+      return [];
+    }
+
+    // Sort deterministically: lender_id ASC, commitment_id ASC
+    const sorted = [...participations].sort((a, b) => {
+      const lA = BigInt(a.lender_id);
+      const lB = BigInt(b.lender_id);
+      if (lA !== lB) return lA < lB ? -1 : 1;
+      const cA = BigInt(a.commitment_id);
+      const cB = BigInt(b.commitment_id);
+      return cA < cB ? -1 : 1;
+    });
+
+    const distributeComponent = (amount: bigint): bigint[] => {
+      if (amount === 0n) {
+        return sorted.map(() => 0n);
+      }
+
+      const floors: bigint[] = [];
+      const remainders: Array<{ index: number; remainder: bigint; lenderId: bigint; commitmentId: bigint }> = [];
+      let sumFloors = 0n;
+
+      for (let i = 0; i < sorted.length; i++) {
+        const shareBps = BigInt(sorted[i].share_bps);
+        const product = amount * shareBps;
+        const floorVal = product / 10000n;
+        const remVal = product % 10000n;
+
+        floors.push(floorVal);
+        sumFloors += floorVal;
+        remainders.push({
+          index: i,
+          remainder: remVal,
+          lenderId: BigInt(sorted[i].lender_id),
+          commitmentId: BigInt(sorted[i].commitment_id),
+        });
+      }
+
+      const residual = amount - sumFloors;
+      const residualCount = Number(residual);
+
+      // Sort remainders: largest remainder DESC, tie-break by lenderId ASC, commitmentId ASC
+      remainders.sort((a, b) => {
+        if (a.remainder !== b.remainder) {
+          return a.remainder > b.remainder ? -1 : 1;
+        }
+        if (a.lenderId !== b.lenderId) {
+          return a.lenderId < b.lenderId ? -1 : 1;
+        }
+        return a.commitmentId < b.commitmentId ? -1 : 1;
+      });
+
+      const allocated = [...floors];
+      for (let k = 0; k < residualCount && k < remainders.length; k++) {
+        allocated[remainders[k].index] += 1n;
+      }
+
+      return allocated;
+    };
+
+    const prinAllocations = distributeComponent(principalPaid);
+    const intAllocations = distributeComponent(interestPaid);
+
+    return sorted.map((part, idx) => ({
+      lenderId: BigInt(part.lender_id),
+      commitmentId: BigInt(part.commitment_id),
+      shareBps: Number(part.share_bps),
+      principalSharePaise: prinAllocations[idx],
+      interestSharePaise: intAllocations[idx],
+      totalAttributedPaise: prinAllocations[idx] + intAllocations[idx],
+    }));
+  }
+
+  /**
+   * Attempting to waive an installment.
+   * Fails closed: Prohibited without Board-approved waiver & haircut policy under RBI directions.
+   */
+  public static async waiveInstallment(
+    _params: {
+      agreementId: bigint;
+      installmentId: bigint;
+      actorUserId: bigint;
+      actorRole: string;
+      reason: string;
+    },
+    _externalClient?: DatabaseClient
+  ): Promise<never> {
+    throw new Error(
+      'POLICY_NOT_APPROVED: Installment waiver is disabled in sandbox. Unrestricted waivers violate regulatory servicing standards; requires formal Board-approved waiver and haircut policy under RBI NBFC-P2P Directions.'
+    );
+  }
+
   public static mapPaymentEventRow(row: any): P2pSimulatedPaymentEventRecord {
     return {
       id: BigInt(row.id),
@@ -704,5 +845,33 @@ export class RepaymentService {
       simulation_marker: row.simulation_marker,
       created_at: new Date(row.created_at),
     };
+  }
+}
+
+/**
+ * Universal helper for Largest Remainder (Hamilton-Hare) attribution.
+ * Supports both:
+ *   1. (amountPaise: bigint, participants: Array) -> Map<string, bigint>
+ *   2. (participations: Array, principalPaid: bigint, interestPaid: bigint) -> Array<P2pLenderRepaymentAttributionRecord>
+ */
+export function calculateLargestRemainderAttribution(
+  arg1: any,
+  arg2: any,
+  arg3?: any
+): any {
+  if (typeof arg1 === 'bigint' || typeof arg1 === 'number') {
+    const amount = BigInt(arg1);
+    const participants = Array.isArray(arg2) ? arg2 : [];
+    const results = RepaymentService.calculateLargestRemainderAttribution(participants, amount, 0n);
+    const map = new Map<string, bigint>();
+    for (const r of results) {
+      map.set(r.lenderId.toString(), r.principalSharePaise);
+    }
+    return map;
+  } else {
+    const participations = Array.isArray(arg1) ? arg1 : [];
+    const principalPaid = typeof arg2 === 'bigint' ? arg2 : BigInt(arg2 || 0);
+    const interestPaid = typeof arg3 === 'bigint' ? arg3 : BigInt(arg3 || 0);
+    return RepaymentService.calculateLargestRemainderAttribution(participations, principalPaid, interestPaid);
   }
 }

@@ -82,12 +82,15 @@ export class DelinquencyService {
     const evaluationDate = asOfDate || new Date().toISOString().split('T')[0];
 
     return this.withTransaction(async (client) => {
-      // 1. Fetch all installments from active or in-default schedules
+      // 1. Fetch all installments from active or in-default schedules of non-terminal agreements
       const instRes = await client.query<any>(
         `SELECT i.*, s.status as schedule_status
          FROM p2p_repayment_installments i
          JOIN p2p_repayment_schedules s ON i.schedule_id = s.id
+         JOIN p2p_loan_agreements a ON i.agreement_id = a.id
          WHERE s.status IN ('ACTIVE', 'IN_DEFAULT')
+           AND a.status NOT IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
+           AND i.status NOT IN ('CANCELLED')
          ORDER BY i.agreement_id, i.installment_number;`
       );
 
@@ -260,6 +263,20 @@ export class DelinquencyService {
     }
 
     const client = externalClient || (await PostgresConnectionManager.getClient());
+
+    // Validate that servicing case exists and belongs to agreementId
+    const caseCheck = await client.query<any>(
+      `SELECT id, agreement_id FROM p2p_servicing_cases WHERE id = $1;`,
+      [params.caseId.toString()]
+    );
+    if (caseCheck.rows.length === 0) {
+      throw new Error(`SERVICING_CASE_NOT_FOUND: Servicing case ${params.caseId} does not exist.`);
+    }
+    if (BigInt(caseCheck.rows[0].agreement_id) !== params.agreementId) {
+      throw new Error(
+        `SERVICING_CASE_MISMATCH: Servicing case ${params.caseId} belongs to agreement ${caseCheck.rows[0].agreement_id}, not ${params.agreementId}.`
+      );
+    }
 
     const insertRes = await client.query<any>(
       `INSERT INTO p2p_servicing_notes (

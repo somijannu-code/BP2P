@@ -453,6 +453,23 @@ export class LoanAgreementService {
       );
       const updatedAgreement = updateRes.rows[0];
 
+      // Cancel active repayment schedule and all unpaid installments for this agreement
+      await client.query(
+        `UPDATE p2p_repayment_schedules
+         SET status = 'CANCELLED',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1 AND status = 'ACTIVE';`,
+        [agreementId.toString()]
+      );
+
+      await client.query(
+        `UPDATE p2p_repayment_installments
+         SET status = 'CANCELLED',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1 AND status NOT IN ('PAID', 'CANCELLED');`,
+        [agreementId.toString()]
+      );
+
       await client.query(
         `INSERT INTO p2p_loan_agreement_audit_events (
             agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
@@ -863,6 +880,23 @@ export class LoanAgreementService {
       );
       const updatedAgreement = updateRes.rows[0];
 
+      // Cancel active repayment schedule and all unpaid installments for this agreement
+      await client.query(
+        `UPDATE p2p_repayment_schedules
+         SET status = 'CANCELLED',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1 AND status = 'ACTIVE';`,
+        [agreementId.toString()]
+      );
+
+      await client.query(
+        `UPDATE p2p_repayment_installments
+         SET status = 'CANCELLED',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1 AND status NOT IN ('PAID', 'CANCELLED');`,
+        [agreementId.toString()]
+      );
+
       await client.query(
         `INSERT INTO p2p_loan_agreement_audit_events (
             agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
@@ -1136,6 +1170,23 @@ export class LoanAgreementService {
       );
       const updatedAgreement = updateRes.rows[0];
 
+      // Cancel active repayment schedule and all unpaid installments for this agreement
+      await client.query(
+        `UPDATE p2p_repayment_schedules
+         SET status = 'CANCELLED',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1 AND status = 'ACTIVE';`,
+        [agreementId.toString()]
+      );
+
+      await client.query(
+        `UPDATE p2p_repayment_installments
+         SET status = 'CANCELLED',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1 AND status NOT IN ('PAID', 'CANCELLED');`,
+        [agreementId.toString()]
+      );
+
       await client.query(
         `INSERT INTO p2p_loan_agreement_audit_events (
             agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
@@ -1218,6 +1269,31 @@ export class LoanAgreementService {
            WHERE agreement_id = $1
            ORDER BY id DESC LIMIT 1
          );`,
+        [agreementId.toString()]
+      );
+
+      // Cancel active repayment schedule and all unpaid installments for this agreement
+      await client.query(
+        `UPDATE p2p_repayment_schedules
+         SET status = 'CANCELLED',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1 AND status = 'ACTIVE';`,
+        [agreementId.toString()]
+      );
+
+      await client.query(
+        `UPDATE p2p_repayment_installments
+         SET status = 'CANCELLED',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1 AND status NOT IN ('PAID', 'CANCELLED');`,
+        [agreementId.toString()]
+      );
+
+      await client.query(
+        `UPDATE p2p_servicing_cases
+         SET case_status = 'CLOSED',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1;`,
         [agreementId.toString()]
       );
 

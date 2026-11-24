@@ -37,16 +37,18 @@ Phase 26 implements an end-to-end, mathematically conservative, and auditable re
 
 ## 2. STATUTORY & REGULATORY COMPLIANCE MAPPING
 
-The implementation strictly reflects the authoritative RBI Master Directions and statutory statutes:
+The implementation strictly reflects the authoritative RBI Master Directions, 2025 (RBI Master Direction id=12934), corporate governance standards, and statutory enactments, strictly categorizing requirements across statutory mandates, provisional Board policies, internal operational controls, product architecture choices, and technical safeguards:
 
-| Regulatory Provision | Statutory Requirement | Platform Implementation & Defense Mechanism |
-| :--- | :--- | :--- |
-| **RBI Directions Para 6(1)(v)** | Assistance in loan recovery & servicing | The platform tracks schedules, records simulated borrower repayments, evaluates operational delinquency, and provides internal servicing notes without giving credit guarantees. |
-| **RBI Directions Para 7(2)** | Fair Practices Code (FPC) compliance | Delinquency servicing is restricted to internal case management, call/visit logs, and follow-up tracking. External harassment, threats, automated calls/SMS, and fabricated legal notices are architecturally prohibited. |
-| **RBI Directions Para 29** | Loan tenure cap (max 36 months) | Migration 032 enforces `CHECK (total_installments <= 36 AND total_installments >= 1)` on `p2p_repayment_schedules` and `p2p_repayment_installments`. |
-| **RBI Directions Para 32(1)** | Direct Model A execution without pooling | Each installment payment is directly and fractionally attributed to the specific individual lenders holding approved commitments, strictly proportional to `share_bps`. |
-| **Model A Core Invariant** | Explicit lender consent & zero auto-allocation | Overpayments are strictly rejected. The platform does not automatically allocate surplus funds to subsequent installments or roll over balances without explicit instructions. |
-| **Information Technology Act 2000** | Audit log integrity & non-repudiation | Migration 032 implements PostgreSQL triggers `trg_p2p_repayment_audit_events_immutability` and `trg_p2p_repayment_audit_events_truncate` preventing UPDATE, DELETE, or TRUNCATE. |
+| Regulatory Instrument & Provision | Legal Classification | Statutory / Policy Requirement | Platform Implementation & Defense Mechanism |
+| :--- | :--- | :--- | :--- |
+| **RBI Directions Para 23(5)** | **Statutory Mandate** | Assistance in disbursement and repayments of loan amount | The platform maintains deterministic repayment schedules, tracks installment due dates, and records simulated repayments with exact component waterfall (interest then principal). |
+| **RBI Directions Para 23(6)** | **Statutory Mandate** | Services for recovery of loans originated on the platform | The platform provides operational delinquency tracking across 8 DPD buckets and internal servicing case notes without extending credit enhancements or recovery guarantees. |
+| **RBI Directions Para 29** | **Statutory Mandate** | Maximum loan maturity / tenure cap (max 36 months) | Migration 032 enforces `CHECK (total_installments <= 36 AND total_installments >= 1)` on `p2p_repayment_schedules` and `p2p_repayment_installments`. |
+| **RBI Directions Paras 45–50 & Para 46** | **Statutory Mandate & Operational Safeguard** | Fair Practices Code (FPC) & recovery conduct / harassment prohibition | Delinquency servicing is restricted to internal operational notes and contact logging. Outbound communications (SMS, IVR, calls, emails, field debt collection) are strictly absent in sandbox. Internal notes adhere to Para 46 non-coercive conduct principles but do not alone constitute complete statutory FPC certification. |
+| **RBI Directions Para 32(1)** | **Board Policy (Provisional in Sandbox)** | Board-Approved Participant Eligibility Policy | Evaluated via `ParticipantEligibilityService`; enforces provisional borrower and lender eligibility thresholds without claiming fictitious Board approval. |
+| **RBI Directions Para 32(3) & Para 34** | **Board Policy & Statutory Mandate** | Transparent matching/mapping policy (Para 32(3)) and explicit individual lender approval before disbursement (Para 34) | Fulfilled via **Model A** product architecture choice: direct manual selection of borrower listings by lenders, 100% individual consent, zero algorithmic pooling, and exact proportional fractional attribution with zero residual drift. Model A is Bankscart's architecture design pattern, not an RBI statutory term. |
+| **RBI Directions Para 40** | **Statutory Mandate** | Mandatory disclosures regarding loan servicing | Dashboards surface exact principal, interest, overdue balances, and installment schedules while enforcing co-lender privacy and borrower pseudonymization. |
+| **Information Technology Act 2000 §43A/§65B & PMLA 2002 §12** | **Statutory Mandate** | Audit log integrity, non-repudiation & 5-year retention | Migration 032 implements PostgreSQL triggers `trg_p2p_repayment_audit_events_immutability` and `trg_p2p_repayment_audit_events_truncate` preventing UPDATE, DELETE, or TRUNCATE. Provides application-level tamper resistance, not statutory IT Act electronic signatures. |
 
 ---
 

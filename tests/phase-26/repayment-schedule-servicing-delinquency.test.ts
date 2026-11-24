@@ -4,18 +4,23 @@
 //
 // Operating Model: Model A — Manual Marketplace & Explicit Individual Lender Selection
 // Regulatory Baseline:
-//   - RBI Master Direction – NBFC-P2P Directions, 2025:
-//       Paragraph 23: Participant Due Diligence & Servicing Obligations
+//   - RBI Master Direction – NBFC-P2P Directions, 2025 (id=12934):
+//       Paragraph 23(5): Assistance in Disbursement and Repayments
+//       Paragraph 23(6): Services for Recovery of Loans Originated on Platform
 //       Paragraph 26: Lender Aggregate Cap (₹50,00,000 across all P2P platforms)
 //       Paragraph 27: Borrower Aggregate Cap (₹10,00,000 across all P2P platforms)
-//       Paragraph 28: Single Lender-to-Borrower Exposure Cap
+//       Paragraph 28: Single Lender-to-Borrower Exposure Cap (₹50,000)
 //       Paragraph 29: 36 Months Maximum Loan Tenure Cap
-//       Paragraph 32: Board-Approved Policy Compliance (Provisional in Sandbox)
-//       Paragraph 34: Individual Lender Visibility (Direct fractional attribution)
+//       Paragraph 32(1)-(3): Board-Approved Policies (Provisional in Sandbox)
+//       Paragraph 34: Individual Lender Recipient Approval (Model A Fractional Attribution)
 //       Paragraph 40: Mandatory Disclosures (Principal, interest, overdue tracking)
-//       Paragraph 46: Risk Warning (Default risk; no platform guarantee)
-//   - Fair Practices Code (FPC) Invariant:
-//       Zero coercive collections, zero third-party harassment, zero external communications.
+//       Paragraphs 45–50: Fair Practices Code (FPC) Governance Framework
+//       Paragraph 46: Recovery Conduct Norms & Lender Risk Declaration
+//
+// Governance Invariant:
+//   - Model A is a product architecture choice fulfilling Para 32(3) & Para 34, not an RBI statutory term.
+//   - Fair Practices Code: Servicing notes provide internal operational contact tracking adhering
+//     to Para 46 non-coercive conduct; zero external communications exist in sandbox.
 //
 // Invariants Tested:
 //   1. Canonical Schedule Generation: Derivation directly from accepted agreement terms
@@ -49,7 +54,9 @@ import {
   SIMULATED_PAYMENT_MARKER,
   SIMULATED_REVERSAL_MARKER,
   SIMULATED_ATTRIBUTION_MARKER,
+  SERVICING_REGULATORY_MAPPINGS,
 } from '../../src/lib/servicing/types';
+import { calculateLargestRemainderAttribution } from '../../src/lib/servicing/repayment-service';
 
 export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
   passed: number;
@@ -65,11 +72,12 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
   let failed = 0;
   const errors: any[] = [];
 
-  // Record initial financial state counts to verify Total Financial Isolation
+  // Record initial financial state counts to verify Total Financial Isolation (Six Protected Tables/Views)
   const initialCounts = {
     loans: (await db.query(`SELECT COUNT(*) as count FROM loans;`)).rows[0].count,
     allocations: (await db.query(`SELECT COUNT(*) as count FROM loan_allocations;`)).rows[0].count,
     escrow: (await db.query(`SELECT COUNT(*) as count FROM escrow_provider_accounts;`)).rows[0].count,
+    escrowTransactions: (await db.query(`SELECT COUNT(*) as count FROM escrow_transactions;`)).rows[0].count,
     journalEntries: (await db.query(`SELECT COUNT(*) as count FROM journal_entries;`)).rows[0].count,
     journalLines: (await db.query(`SELECT COUNT(*) as count FROM journal_lines;`)).rows[0].count,
   };
@@ -885,6 +893,7 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
       loans: (await db.query(`SELECT COUNT(*) as count FROM loans;`)).rows[0].count,
       allocations: (await db.query(`SELECT COUNT(*) as count FROM loan_allocations;`)).rows[0].count,
       escrow: (await db.query(`SELECT COUNT(*) as count FROM escrow_provider_accounts;`)).rows[0].count,
+      escrowTransactions: (await db.query(`SELECT COUNT(*) as count FROM escrow_transactions;`)).rows[0].count,
       journalEntries: (await db.query(`SELECT COUNT(*) as count FROM journal_entries;`)).rows[0].count,
       journalLines: (await db.query(`SELECT COUNT(*) as count FROM journal_lines;`)).rows[0].count,
     };
@@ -903,6 +912,11 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
       finalCounts.escrow,
       initialCounts.escrow,
       `Escrow accounts mutated: ${Number(finalCounts.escrow) - Number(initialCounts.escrow)} (MUST BE 0)`
+    );
+    assert.strictEqual(
+      finalCounts.escrowTransactions,
+      initialCounts.escrowTransactions,
+      `Escrow transactions created: ${Number(finalCounts.escrowTransactions) - Number(initialCounts.escrowTransactions)} (MUST BE 0)`
     );
     assert.strictEqual(
       finalCounts.journalEntries,
@@ -980,6 +994,345 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
       concurrencyDeclaration.status,
       'NOT VERIFIED — STANDALONE POSTGRESQL MULTI-CONNECTION CONCURRENCY'
     );
+  });
+
+  // ===========================================================================
+  // Phase 26.1: Hardening, Regulatory Mapping & Mathematical Evidence Closure
+  // ===========================================================================
+
+  await test('REGULATORY-MAPPING: Validate authoritative 2025 RBI NBFC-P2P Directions paragraph mappings across all 5 tiers', async () => {
+    assert(SERVICING_REGULATORY_MAPPINGS, 'SERVICING_REGULATORY_MAPPINGS must be defined');
+
+    // Tier 1: Statutory Obligations
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.ASSISTANCE_DISBURSEMENT_REPAYMENTS.paragraph, '23(5)');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.ASSISTANCE_DISBURSEMENT_REPAYMENTS.tier, 'STATUTORY_MANDATE');
+
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.RECOVERY_SERVICES.paragraph, '23(6)');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.RECOVERY_SERVICES.tier, 'STATUTORY_MANDATE');
+
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.TENURE_LIMIT_36_MONTHS.paragraph, '29');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.TENURE_LIMIT_36_MONTHS.tier, 'STATUTORY_MANDATE');
+
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.INDIVIDUAL_LENDER_APPROVAL.paragraph, '34');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.INDIVIDUAL_LENDER_APPROVAL.tier, 'STATUTORY_MANDATE');
+
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.MANDATORY_DISCLOSURES.paragraph, '40');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.MANDATORY_DISCLOSURES.tier, 'STATUTORY_MANDATE');
+
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.FAIR_PRACTICES_CODE.paragraph, '45-50');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.FAIR_PRACTICES_CODE.tier, 'STATUTORY_MANDATE');
+
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.RECOVERY_CONDUCT_HARASSMENT_PROHIBITION.paragraph, '46');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.RECOVERY_CONDUCT_HARASSMENT_PROHIBITION.tier, 'STATUTORY_MANDATE');
+
+    // Tier 2: Board-Approved Policies (Provisional in Sandbox)
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.PARTICIPANT_ELIGIBILITY_POLICY.paragraph, '32(1)');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.PARTICIPANT_ELIGIBILITY_POLICY.tier, 'BOARD_APPROVED_POLICY');
+
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.PRICING_POLICY.paragraph, '32(2)');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.PRICING_POLICY.tier, 'BOARD_APPROVED_POLICY');
+
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.MATCHING_MAPPING_POLICY.paragraph, '32(3)');
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.MATCHING_MAPPING_POLICY.tier, 'BOARD_APPROVED_POLICY');
+
+    // Tier 4: Product Architecture Choice
+    assert.strictEqual(SERVICING_REGULATORY_MAPPINGS.MODEL_A_ARCHITECTURE.tier, 'PRODUCT_ARCHITECTURE_CHOICE');
+  });
+
+  await test('ATTRIBUTION-FAIRNESS-1: Largest Remainder (Hamilton-Hare) attribution preserves exact integer-paise conservation and quota bounds', async () => {
+    // 2 Lenders: 60/40 split (6000 bps / 4000 bps)
+    const twoLenders = [
+      { lender_id: '1', commitment_id: '101', share_bps: 6000 },
+      { lender_id: '2', commitment_id: '102', share_bps: 4000 },
+    ];
+
+    // For 1 paisa, 60% holder MUST receive 1 paisa, 40% holder gets 0 paise
+    const attr1 = calculateLargestRemainderAttribution(1n, twoLenders);
+    assert.strictEqual(attr1.get('1'), 1n, '60% lender gets 1 paisa');
+    assert.strictEqual(attr1.get('2'), 0n, '40% lender gets 0 paise');
+
+    // For 3 paise, 60% holder gets 2 paise, 40% holder gets 1 paisa
+    const attr3 = calculateLargestRemainderAttribution(3n, twoLenders);
+    assert.strictEqual(attr3.get('1'), 2n, '60% lender gets 2 paise');
+    assert.strictEqual(attr3.get('2'), 1n, '40% lender gets 1 paisa');
+    assert.strictEqual(attr3.get('1')! + attr3.get('2')!, 3n, 'Conservation of 3 paise');
+
+    // 3 Lenders: 33.33 / 33.33 / 33.34 split
+    const threeLenders = [
+      { lender_id: '1', commitment_id: '101', share_bps: 3333 },
+      { lender_id: '2', commitment_id: '102', share_bps: 3333 },
+      { lender_id: '3', commitment_id: '103', share_bps: 3334 },
+    ];
+
+    const amounts = [1n, 2n, 3n, 7n, 13n, 99n, 10005n, 448936n];
+    for (const amt of amounts) {
+      const res = calculateLargestRemainderAttribution(amt, threeLenders);
+      let sum = 0n;
+      for (const [_, val] of res) {
+        assert(val >= 0n, `Non-negativity holds for amount ${amt}`);
+        sum += val;
+      }
+      assert.strictEqual(sum, amt, `Exact integer-paise conservation holds for amount ${amt}`);
+    }
+  });
+
+  await test('ATTRIBUTION-FAIRNESS-2: Multi-lender (10 lenders) attribution eliminates remainder skew and bounds individual error < 1 paisa', async () => {
+    const tenLenders = Array.from({ length: 10 }, (_, i) => ({
+      lender_id: (i + 1).toString(),
+      commitment_id: (200 + i).toString(),
+      share_bps: 1000,
+    }));
+
+    // For 7 paise payment, exactly 7 lenders receive 1 paisa and 3 receive 0 paise
+    const attr7 = calculateLargestRemainderAttribution(7n, tenLenders);
+    let countOne = 0;
+    let countZero = 0;
+    let sum7 = 0n;
+    for (const [_, val] of attr7) {
+      if (val === 1n) countOne++;
+      if (val === 0n) countZero++;
+      sum7 += val;
+    }
+    assert.strictEqual(sum7, 7n, 'Total attributed is exactly 7 paise');
+    assert.strictEqual(countOne, 7, 'Exactly 7 lenders receive 1 paisa');
+    assert.strictEqual(countZero, 3, 'Exactly 3 lenders receive 0 paise');
+
+    // Error bounding: individual error is strictly < 1 paisa from ideal continuous entitlement
+    for (let amt = 1n; amt <= 100n; amt++) {
+      const res = calculateLargestRemainderAttribution(amt, tenLenders);
+      const ideal = Number(amt) * 0.1;
+      for (const [_, val] of res) {
+        const error = Math.abs(Number(val) - ideal);
+        assert(error < 1.0, `Error (${error}) must be strictly < 1.0 paisa for amount ${amt}`);
+      }
+    }
+  });
+
+  await test('LIFECYCLE-HARDENING-1: Agreement invalidation automatically cancels active repayment schedules and unpaid installments', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+    assert.strictEqual(genRes.schedule.status, 'ACTIVE');
+
+    // Invalidate the agreement
+    await LoanAgreementService.invalidateAgreement(
+      sc.agreementId,
+      'Test lifecycle invalidation propagation',
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+
+    // Verify schedule transitioned to CANCELLED
+    const checkSched = await db.query(
+      `SELECT status FROM p2p_repayment_schedules WHERE agreement_id = $1;`,
+      [sc.agreementId.toString()]
+    );
+    assert.strictEqual(checkSched.rows[0].status, 'CANCELLED', 'Schedule must transition to CANCELLED');
+
+    // Verify unpaid installments transitioned to CANCELLED
+    const checkInst = await db.query(
+      `SELECT status FROM p2p_repayment_installments WHERE agreement_id = $1;`,
+      [sc.agreementId.toString()]
+    );
+    for (const row of checkInst.rows) {
+      assert.strictEqual(row.status, 'CANCELLED', 'Unpaid installment must transition to CANCELLED');
+    }
+
+    // Verify servicing case transitioned to CLOSED
+    const checkCase = await db.query(
+      `SELECT case_status FROM p2p_servicing_cases WHERE agreement_id = $1;`,
+      [sc.agreementId.toString()]
+    );
+    assert.strictEqual(checkCase.rows[0].case_status, 'CLOSED', 'Servicing case must transition to CLOSED');
+  });
+
+  await test('LIFECYCLE-HARDENING-2: Payment recording on cancelled schedule or terminal agreement fails closed', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+
+    // Cancel the agreement
+    await LoanAgreementService.cancelAgreement(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      'Test cancel payment block',
+      db
+    );
+
+    const inst1 = genRes.installments[0];
+
+    // Attempt simulated payment recording
+    let threw = false;
+    try {
+      await RepaymentService.recordSimulatedPayment(
+        {
+          agreementId: sc.agreementId,
+          installmentId: inst1.id,
+          amountPaise: inst1.total_installment_paise,
+          paymentDate: inst1.due_date,
+          paymentReference: 'TEST-TERMINAL-PAY',
+          idempotencyKey: 'IDEM-TERMINAL-001',
+          actorUserId: 9999n,
+          actorRole: 'OPERATIONS_MAKER',
+        },
+        db
+      );
+    } catch (err: any) {
+      threw = true;
+      assert(
+        err.message.includes('AGREEMENT_TERMINAL') ||
+        err.message.includes('SCHEDULE_CANCELLED') ||
+        err.message.includes('INSTALLMENT_CANCELLED'),
+        `Expected terminal/cancelled error, got: ${err.message}`
+      );
+    }
+    assert(threw, 'Payment on cancelled agreement must fail closed');
+  });
+
+  await test('POLICY-DEFENSE: waiveInstallment fails closed with POLICY_NOT_APPROVED in absence of Board approval', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+
+    let threw = false;
+    try {
+      await RepaymentService.waiveInstallment(
+        {
+          agreementId: sc.agreementId,
+          installmentId: genRes.installments[0].id,
+          reason: 'Discretionary waiver attempt',
+          actorUserId: 9999n,
+          actorRole: 'OPERATIONS_MAKER',
+        },
+        db
+      );
+    } catch (err: any) {
+      threw = true;
+      assert(err.message.includes('POLICY_NOT_APPROVED'), `Expected POLICY_NOT_APPROVED, got: ${err.message}`);
+    }
+    assert(threw, 'Installment waiver without Board policy must throw POLICY_NOT_APPROVED');
+  });
+
+  await test('REVERSAL-LIFO: Non-LIFO payment reversal is rejected with NON_LIFO_REVERSAL_REJECTED', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+
+    const inst1 = genRes.installments[0];
+    const halfAmt = inst1.total_installment_paise / 2n;
+
+    // Record Payment 1
+    const pay1 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst1.id,
+        amountPaise: halfAmt,
+        paymentDate: inst1.due_date,
+        paymentReference: 'PAY-LIFO-1',
+        idempotencyKey: 'IDEM-LIFO-001',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+      },
+      db
+    );
+
+    // Record Payment 2
+    const pay2 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst1.id,
+        amountPaise: inst1.total_installment_paise - halfAmt,
+        paymentDate: inst1.due_date,
+        paymentReference: 'PAY-LIFO-2',
+        idempotencyKey: 'IDEM-LIFO-002',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+      },
+      db
+    );
+
+    // Attempt to reverse Payment 1 first (non-LIFO): MUST FAIL
+    let threwNonLifo = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal(
+        {
+          paymentEventId: pay1.paymentEvent.id,
+          reason: 'Attempting non-LIFO reversal of earlier payment',
+          actorUserId: 9998n,
+          actorRole: 'OPERATIONS_CHECKER',
+        },
+        db
+      );
+    } catch (err: any) {
+      threwNonLifo = true;
+      assert(
+        err.message.includes('NON_LIFO_REVERSAL_REJECTED'),
+        `Expected NON_LIFO_REVERSAL_REJECTED, got: ${err.message}`
+      );
+    }
+    assert(threwNonLifo, 'Non-LIFO reversal must be rejected');
+
+    // Reverse Payment 2 first (LIFO order): MUST SUCCEED
+    const rev2 = await RepaymentService.recordSimulatedPaymentReversal(
+      {
+        paymentEventId: pay2.paymentEvent.id,
+        reason: 'LIFO reversal of latest payment',
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+      },
+      db
+    );
+    assert(rev2.reversal, 'Reversal record must be created for pay2');
+
+    // Now reverse Payment 1: MUST SUCCEED
+    const rev1 = await RepaymentService.recordSimulatedPaymentReversal(
+      {
+        paymentEventId: pay1.paymentEvent.id,
+        reason: 'LIFO reversal of first payment after second reversed',
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+      },
+      db
+    );
+    assert(rev1.reversal, 'Reversal record must be created for pay1');
+
+    const p1Check = await db.query(
+      `SELECT status FROM p2p_simulated_payment_events WHERE id = $1;`,
+      [pay1.paymentEvent.id.toString()]
+    );
+    assert.strictEqual(p1Check.rows[0].status, 'REVERSED');
+
+    const p2Check = await db.query(
+      `SELECT status FROM p2p_simulated_payment_events WHERE id = $1;`,
+      [pay2.paymentEvent.id.toString()]
+    );
+    assert.strictEqual(p2Check.rows[0].status, 'REVERSED');
+
+    // Verify installment is fully restored to 0 paid
+    const checkInst = await db.query(
+      `SELECT paid_total_paise, outstanding_total_paise, status FROM p2p_repayment_installments WHERE id = $1;`,
+      [inst1.id.toString()]
+    );
+    assert.strictEqual(BigInt(checkInst.rows[0].paid_total_paise), 0n);
+    assert.strictEqual(BigInt(checkInst.rows[0].outstanding_total_paise), inst1.total_installment_paise);
   });
 
   return { passed, failed, errors };

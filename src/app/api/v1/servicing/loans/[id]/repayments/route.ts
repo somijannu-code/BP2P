@@ -15,6 +15,7 @@ export async function POST(
     }
 
     const auth = RBACGuard.extractAuth(request);
+    RBACGuard.requireCsrfForCookieMutation(request, auth);
     RBACGuard.requireAuthenticated(auth);
     // Strict RBAC Separation: Collections officers and Lenders cannot alter allocations or mutate ledger balances
     RBACGuard.assertFinancialMutationAllowed(auth);

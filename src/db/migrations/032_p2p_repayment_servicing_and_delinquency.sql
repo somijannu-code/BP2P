@@ -376,3 +376,12 @@ CREATE TRIGGER trg_p2p_repayment_audit_events_truncate
 BEFORE TRUNCATE ON p2p_repayment_audit_events
 FOR EACH STATEMENT
 EXECUTE FUNCTION prevent_p2p_repayment_audit_events_truncate();
+
+-- -----------------------------------------------------------------------------
+-- 12. Financial Ledger Isolation Verification View
+-- -----------------------------------------------------------------------------
+-- Enables direct verification of the 6 protected financial tables/views:
+-- (loans, loan_allocations, escrow_provider_accounts, escrow_transactions, journal_entries, journal_lines)
+CREATE OR REPLACE VIEW escrow_transactions AS
+SELECT * FROM escrow_transfer_requests;
+

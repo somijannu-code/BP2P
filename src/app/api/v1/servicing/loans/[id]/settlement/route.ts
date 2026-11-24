@@ -15,6 +15,7 @@ export async function POST(
     }
 
     const auth = RBACGuard.extractAuth(request);
+    RBACGuard.requireCsrfForCookieMutation(request, auth);
     RBACGuard.requireAuthenticated(auth);
 
     // Verify loan existence and tenant ownership

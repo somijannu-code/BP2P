@@ -1,28 +1,180 @@
 // =============================================================================
 // Repayment Schedule Management, Loan Servicing & Delinquency Domain Types
-// Phase 26: Model A Manual Marketplace & Explicit Individual Servicing
+// Phase 26.1: Model A Manual Marketplace & Explicit Individual Servicing
 //
-// Regulatory Baseline:
-//   - RBI Master Direction – NBFC-P2P Directions, 2025:
-//       Paragraph 23: Participant Due Diligence & Servicing Obligations
-//       Paragraph 26: ₹50,00,000 Lender Aggregate Cap Across All P2P Platforms
-//       Paragraph 27: ₹10,00,000 Borrower Aggregate Cap Across All P2P Platforms
-//       Paragraph 28: Single Lender-to-Borrower Exposure Cap
-//       Paragraph 29: 36 Months Maximum Loan Tenure Cap
-//       Paragraph 32: Board-Approved Policies (Provisional in Sandbox)
-//       Paragraph 34: Individual Lender Visibility (Fractional repayments attributed directly to each lender)
-//       Paragraph 40: Mandatory Disclosures (Principal, interest, overdue tracking, lender-wise schedules)
-//       Paragraph 46: Risk Declaration (Default risk; no platform guarantee)
+// Regulatory Baseline & Governance Classification:
+//   - Statutory Obligations (RBI Master Direction – NBFC-P2P Directions, 2025):
+//       Paragraph 23(5): Assistance in disbursement and repayments
+//       Paragraph 23(6): Loan recovery services without platform guarantee
+//       Paragraph 24(1): ₹50,00,000 Lender Aggregate Exposure Cap
+//       Paragraph 24(2): ₹10,00,000 Borrower Aggregate Exposure Cap
+//       Paragraph 24(3): ₹50,000 Single Lender-to-Borrower Exposure Cap
+//       Paragraph 29:    36 Months Maximum Loan Tenure Cap (enforced by DB check constraint)
+//       Paragraphs 45–50: Fair Practices Code (FPC) compliance
+//       Paragraph 46:    Recovery conduct & prohibition of harassment, threats, or odd-hour outreach
 //
-// Fair Practices Code (FPC) Invariant:
-//   - Zero coercive collections, zero third-party harassment, zero external communications in sandbox.
-//   - Purely internal operational servicing notes, contact tracking, and delinquency ageing.
+//   - Board-Approved Policies (Provisional in Sandbox pending formal Board adoption):
+//       Paragraph 32(1): Participant Eligibility Policy
+//       Paragraph 32(2): Pricing Policy
+//       Paragraph 32(3): Matching and Mapping Policy (Operationalized via Model A architecture)
 //
-// Financial Isolation Invariant:
-//   - ZERO real loans created, zero escrow transfers, zero general ledger lines.
-//   - All payment events are strictly marked: 'SIMULATED_PAYMENT — NO REAL MONEY RECEIVED'.
-//   - All attributions are strictly marked: 'SIMULATED_ATTRIBUTION — NO LENDER PAYOUT EXECUTED'.
+//   - Product Architecture Choice:
+//       Model A: Manual Marketplace & Explicit Individual Lender Selection (Zero algorithmic pooling,
+//                zero auto-matching). Model A is a product architecture fulfilling Para 32(3),
+//                not an explicit statutory term invented by the RBI.
+//
+//   - Internal Operational Controls:
+//       Maker-Checker dual control on payment reversals, internal servicing notes & contact logs.
+//       Internal servicing notes alone do NOT prove full statutory FPC compliance.
+//
+//   - Technical Implementation Safeguards:
+//       PostgreSQL immutability triggers (trg_p2p_repayment_audit_events_immutability/truncate),
+//       BigInt integer-paise conservation, and largest-remainder deterministic fractional allocation.
+//       Triggers provide application-level tamper-resistance; they do NOT constitute statutory
+//       IT Act electronic signatures, WORM hardware guarantees, or defense against superusers.
 // =============================================================================
+
+export const SERVICING_REGULATORY_MAPPINGS = {
+  DISBURSEMENT_REPAYMENT_ASSISTANCE: {
+    paragraph: '23(5)',
+    title: 'Assistance in Disbursement and Repayments',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'STATUTORY_MANDATE' as const,
+    classification: 'STATUTORY_OBLIGATION' as const,
+    description: 'Platform may provide assistance in disbursal and repayment of loan amount without guaranteeing recovery or returns.',
+  },
+  ASSISTANCE_DISBURSEMENT_REPAYMENTS: {
+    paragraph: '23(5)',
+    title: 'Assistance in Disbursement and Repayments',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'STATUTORY_MANDATE' as const,
+    classification: 'STATUTORY_OBLIGATION' as const,
+    description: 'Platform may provide assistance in disbursal and repayment of loan amount without guaranteeing recovery or returns.',
+  },
+  LOAN_RECOVERY_SERVICES: {
+    paragraph: '23(6)',
+    title: 'Recovery Services',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'STATUTORY_MANDATE' as const,
+    classification: 'STATUTORY_OBLIGATION' as const,
+    description: 'Platform may provide services for recovery of loans originated on the platform.',
+  },
+  RECOVERY_SERVICES: {
+    paragraph: '23(6)',
+    title: 'Recovery Services',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'STATUTORY_MANDATE' as const,
+    classification: 'STATUTORY_OBLIGATION' as const,
+    description: 'Platform may provide services for recovery of loans originated on the platform.',
+  },
+  FAIR_PRACTICES_CODE: {
+    paragraph: '45-50',
+    paragraphs: '45-50',
+    title: 'Fair Practices Code (FPC)',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'STATUTORY_MANDATE' as const,
+    classification: 'STATUTORY_OBLIGATION' as const,
+    description: 'Platform must follow fair recovery practices; no coercive tactics or harassment.',
+  },
+  RECOVERY_CONDUCT: {
+    paragraph: '46',
+    title: 'Conduct of Recovery Staff and Third Parties',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'STATUTORY_MANDATE' as const,
+    classification: 'STATUTORY_OBLIGATION' as const,
+    description: 'Zero harassment, threatening language, contact at odd hours, or unauthorized disclosures.',
+  },
+  RECOVERY_CONDUCT_HARASSMENT_PROHIBITION: {
+    paragraph: '46',
+    title: 'Conduct of Recovery Staff and Third Parties',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'STATUTORY_MANDATE' as const,
+    classification: 'STATUTORY_OBLIGATION' as const,
+    description: 'Zero harassment, threatening language, contact at odd hours, or unauthorized disclosures.',
+  },
+  TENURE_CAP: {
+    paragraph: '29',
+    title: 'Loan Tenure Limitation (Max 36 Months)',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'STATUTORY_MANDATE' as const,
+    classification: 'STATUTORY_OBLIGATION' as const,
+    description: 'Loans shall not have a tenure exceeding 36 months.',
+  },
+  TENURE_LIMIT_36_MONTHS: {
+    paragraph: '29',
+    title: 'Loan Tenure Limitation (Max 36 Months)',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'STATUTORY_MANDATE' as const,
+    classification: 'STATUTORY_OBLIGATION' as const,
+    description: 'Loans shall not have a tenure exceeding 36 months.',
+  },
+  INDIVIDUAL_LENDER_APPROVAL: {
+    paragraph: '34',
+    title: 'Individual Lender Recipient Approval',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'STATUTORY_MANDATE' as const,
+    classification: 'STATUTORY_OBLIGATION' as const,
+    description: 'No loan disbursed unless individual lenders approve the individual recipient.',
+  },
+  MANDATORY_DISCLOSURES: {
+    paragraph: '40',
+    title: 'Mandatory Disclosures',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'STATUTORY_MANDATE' as const,
+    classification: 'STATUTORY_OBLIGATION' as const,
+    description: 'Mandatory disclosures of loan terms, fees, interest, overdue tracking, and repayment schedules.',
+  },
+  PARTICIPANT_ELIGIBILITY_POLICY: {
+    paragraph: '32(1)',
+    title: 'Board-Approved Participant Eligibility Policy',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'BOARD_APPROVED_POLICY' as const,
+    classification: 'BOARD_APPROVED_POLICY' as const,
+    description: 'Provisional in development sandbox pending formal Board of Directors adoption.',
+  },
+  PRICING_POLICY: {
+    paragraph: '32(2)',
+    title: 'Board-Approved Pricing Policy',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'BOARD_APPROVED_POLICY' as const,
+    classification: 'BOARD_APPROVED_POLICY' as const,
+    description: 'Transparent interest rates and fee structure approved by the Board.',
+  },
+  MATCHING_AND_MAPPING_POLICY: {
+    paragraph: '32(3)',
+    title: 'Board-Approved Matching and Mapping Policy',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'BOARD_APPROVED_POLICY' as const,
+    classification: 'BOARD_APPROVED_POLICY' as const,
+    description: 'Governs loan allocation rules. Implemented via Model A (Manual Marketplace & Explicit Individual Lender Selection). Model A is an architectural product design choice fulfilling Paragraph 32(3) without pooling or auto-matching.',
+  },
+  MATCHING_MAPPING_POLICY: {
+    paragraph: '32(3)',
+    title: 'Board-Approved Matching and Mapping Policy',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025',
+    tier: 'BOARD_APPROVED_POLICY' as const,
+    classification: 'BOARD_APPROVED_POLICY' as const,
+    description: 'Governs loan allocation rules. Implemented via Model A (Manual Marketplace & Explicit Individual Lender Selection). Model A is an architectural product design choice fulfilling Paragraph 32(3) without pooling or auto-matching.',
+  },
+  INTERNAL_MAKER_CHECKER: {
+    title: 'Dual Control Maker-Checker',
+    tier: 'INTERNAL_OPERATIONAL_CONTROL' as const,
+    classification: 'INTERNAL_OPERATIONAL_CONTROL' as const,
+    description: 'Platform operational security safeguard requiring independent maker recording and checker approval for payment reversals.',
+  },
+  MODEL_A_ARCHITECTURE: {
+    title: 'Model A Manual Marketplace Architecture',
+    tier: 'PRODUCT_ARCHITECTURE_CHOICE' as const,
+    classification: 'PRODUCT_ARCHITECTURE_CHOICE' as const,
+    description: 'Bankscart proprietary product architecture choice: manual marketplace selection fulfilling Para 32(3) and Para 34.',
+  },
+  POSTGRES_IMMUTABILITY_TRIGGERS: {
+    title: 'Database Append-Only Triggers',
+    tier: 'TECHNICAL_IMPLEMENTATION_SAFEGUARD' as const,
+    classification: 'TECHNICAL_IMPLEMENTATION_SAFEGUARD' as const,
+    description: 'PostgreSQL triggers blocking application-level UPDATE, DELETE, and TRUNCATE. Does not constitute statutory IT Act electronic signature or WORM hardware immutability.',
+  },
+} as const;
 
 export type RepaymentScheduleStatus =
   | 'ACTIVE'

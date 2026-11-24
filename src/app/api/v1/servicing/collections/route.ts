@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const auth = RBACGuard.extractAuth(request);
+    RBACGuard.requireCsrfForCookieMutation(request, auth);
     RBACGuard.requireRole(auth, ['OPERATIONS', 'ADMIN', 'COLLECTIONS', 'SYSTEM']);
 
     const body = await request.json();

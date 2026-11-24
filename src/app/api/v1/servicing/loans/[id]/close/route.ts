@@ -13,6 +13,7 @@ export async function POST(
     }
 
     const auth = RBACGuard.extractAuth(request);
+    RBACGuard.requireCsrfForCookieMutation(request, auth);
     // Loan closure and formal NOC issuance strictly restricted to Operations and Admin
     RBACGuard.requireRole(auth, ['OPERATIONS', 'ADMIN', 'SYSTEM']);
 

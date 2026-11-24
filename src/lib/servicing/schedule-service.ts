@@ -76,23 +76,7 @@ export class RepaymentScheduleService {
         );
       }
 
-      // 2. Check if schedule already exists
-      const existingScheduleRes = await client.query<any>(
-        `SELECT * FROM p2p_repayment_schedules WHERE agreement_id = $1;`,
-        [agreementId.toString()]
-      );
-
-      if (existingScheduleRes.rows.length > 0) {
-        const schedule = this.mapScheduleRow(existingScheduleRes.rows[0]);
-        const installmentsRes = await client.query<any>(
-          `SELECT * FROM p2p_repayment_installments WHERE schedule_id = $1 ORDER BY installment_number ASC;`,
-          [schedule.id.toString()]
-        );
-        const installments = installmentsRes.rows.map((row: any) => this.mapInstallmentRow(row));
-        return { schedule, installments, isExisting: true };
-      }
-
-      // 3. Load active agreement version and terms
+      // 2. Load active agreement version and terms
       const versionRes = await client.query<any>(
         `SELECT * FROM p2p_loan_agreement_versions 
          WHERE agreement_id = $1 AND status = 'ACTIVE' 
@@ -105,6 +89,27 @@ export class RepaymentScheduleService {
       }
 
       const version = versionRes.rows[0];
+
+      // 3. Check if schedule already exists
+      const existingScheduleRes = await client.query<any>(
+        `SELECT * FROM p2p_repayment_schedules WHERE agreement_id = $1;`,
+        [agreementId.toString()]
+      );
+
+      if (existingScheduleRes.rows.length > 0) {
+        const schedule = this.mapScheduleRow(existingScheduleRes.rows[0]);
+        if (schedule.agreement_version_id !== BigInt(version.id)) {
+          throw new Error(
+            `VERSION_MISMATCH: Repayment schedule ${schedule.id} was generated for agreement version ${schedule.agreement_version_id}, but current active agreement version is ${version.id}. Historical schedule terms cannot be silently rewritten.`
+          );
+        }
+        const installmentsRes = await client.query<any>(
+          `SELECT * FROM p2p_repayment_installments WHERE schedule_id = $1 ORDER BY installment_number ASC;`,
+          [schedule.id.toString()]
+        );
+        const installments = installmentsRes.rows.map((row: any) => this.mapInstallmentRow(row));
+        return { schedule, installments, isExisting: true };
+      }
       const agreementTerms: CanonicalAgreementTerms =
         typeof version.agreement_terms === 'string'
           ? JSON.parse(version.agreement_terms)
