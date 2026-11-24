@@ -221,21 +221,31 @@ export class RepaymentService {
       }
       const borrowerId = BigInt(agreementRow.borrower_id);
 
+      // Compute next payment sequence number for this installment (monotonic LIFO ordering)
+      const seqRes = await client.query<{ next_seq: string }>(
+        `SELECT COALESCE(MAX(payment_sequence_number), 0) + 1 AS next_seq 
+         FROM p2p_simulated_payment_events 
+         WHERE installment_id = $1;`,
+        [params.installmentId.toString()]
+      );
+      const nextSequenceNumber = parseInt(seqRes.rows[0].next_seq, 10);
+
       // 6. Insert p2p_simulated_payment_events row
       const insertEventRes = await client.query<any>(
         `INSERT INTO p2p_simulated_payment_events (
-          agreement_id, installment_id, borrower_id,
+          agreement_id, installment_id, borrower_id, payment_sequence_number,
           amount_paise, principal_component_paise, interest_component_paise,
           payment_date, payment_reference, simulation_marker,
           recorded_by_user_id, recorded_by_role, status,
           idempotency_key, notes
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'RECORDED', $12, $13
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'RECORDED', $13, $14
         ) RETURNING *;`,
         [
           params.agreementId.toString(),
           params.installmentId.toString(),
           borrowerId.toString(),
+          nextSequenceNumber,
           params.amountPaise.toString(),
           principalPaid.toString(),
           interestPaid.toString(),
@@ -476,18 +486,6 @@ export class RepaymentService {
         throw new Error(`PAYMENT_ALREADY_REVERSED: Payment event ID ${params.paymentEventId} has already been reversed.`);
       }
 
-      // LIFO Reversal Sequence: Ensure no subsequent active payments exist on the same installment
-      const laterActiveRes = await client.query<any>(
-        `SELECT id FROM p2p_simulated_payment_events 
-         WHERE installment_id = $1 AND id > $2 AND status = 'RECORDED' LIMIT 1;`,
-        [paymentEvent.installment_id.toString(), paymentEvent.id.toString()]
-      );
-      if (laterActiveRes.rows.length > 0) {
-        throw new Error(
-          `NON_LIFO_REVERSAL_REJECTED: Payment event ${paymentEvent.id} cannot be reversed because subsequent active payment event ${laterActiveRes.rows[0].id} exists on the same installment. Payments must be reversed in reverse-chronological (LIFO) order.`
-        );
-      }
-
       // Four-eyes check: Reversal cannot be executed by the user who recorded the payment
       if (paymentEvent.recorded_by_user_id === params.actorUserId) {
         throw new Error(
@@ -495,18 +493,39 @@ export class RepaymentService {
         );
       }
 
-      // 2. Lock installment and schedule
+      // 2. Lock installment and schedule FIRST (serializes against concurrent payments on this installment)
       const instRes = await client.query<any>(
         `SELECT * FROM p2p_repayment_installments WHERE id = $1 FOR UPDATE;`,
         [paymentEvent.installment_id.toString()]
       );
+      if (instRes.rows.length === 0) {
+        throw new Error(`INSTALLMENT_NOT_FOUND: Installment ID ${paymentEvent.installment_id} does not exist.`);
+      }
       const installmentRow = instRes.rows[0];
 
       const schedRes = await client.query<any>(
         `SELECT * FROM p2p_repayment_schedules WHERE id = $1 FOR UPDATE;`,
         [installmentRow.schedule_id.toString()]
       );
+      if (schedRes.rows.length === 0) {
+        throw new Error(`SCHEDULE_NOT_FOUND: Schedule ID ${installmentRow.schedule_id} does not exist.`);
+      }
       const scheduleRow = schedRes.rows[0];
+
+      // 3. LIFO Reversal Sequence: Ensure no subsequent active payments exist on the same installment
+      // Monotonically ordered by payment_sequence_number scoped per installment
+      const laterActiveRes = await client.query<any>(
+        `SELECT id, payment_sequence_number FROM p2p_simulated_payment_events 
+         WHERE installment_id = $1 AND payment_sequence_number > $2 AND status = 'RECORDED'
+         ORDER BY payment_sequence_number DESC LIMIT 1;`,
+        [paymentEvent.installment_id.toString(), paymentEvent.payment_sequence_number]
+      );
+      if (laterActiveRes.rows.length > 0) {
+        const later = laterActiveRes.rows[0];
+        throw new Error(
+          `NON_LIFO_REVERSAL_REJECTED: Payment event ${paymentEvent.id} (sequence #${paymentEvent.payment_sequence_number}) cannot be reversed because subsequent active payment event ${later.id} (sequence #${later.payment_sequence_number}) exists on the same installment. Payments must be reversed in reverse-chronological (LIFO) order.`
+        );
+      }
 
       // 3. Mark payment event as REVERSED
       await client.query(
@@ -797,6 +816,7 @@ export class RepaymentService {
       agreement_id: BigInt(row.agreement_id),
       installment_id: BigInt(row.installment_id),
       borrower_id: BigInt(row.borrower_id),
+      payment_sequence_number: Number(row.payment_sequence_number),
       amount_paise: BigInt(row.amount_paise),
       principal_component_paise: BigInt(row.principal_component_paise),
       interest_component_paise: BigInt(row.interest_component_paise),

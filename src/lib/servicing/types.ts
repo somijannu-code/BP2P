@@ -174,14 +174,44 @@ export const SERVICING_REGULATORY_MAPPINGS = {
     classification: 'TECHNICAL_IMPLEMENTATION_SAFEGUARD' as const,
     description: 'PostgreSQL triggers blocking application-level UPDATE, DELETE, and TRUNCATE. Does not constitute statutory IT Act electronic signature or WORM hardware immutability.',
   },
+  STATUTORY_NPA_CLASSIFICATION: {
+    paragraph: '32',
+    title: 'Statutory Default / Non-Performing Asset (NPA) Classification',
+    statutoryBasis: 'RBI Master Direction - NBFC-P2P Directions, 2025 (Paragraph 32) & IRACP Prudential Norms',
+    tier: 'BOARD_APPROVED_POLICY' as const,
+    classification: 'BOARD_APPROVED_POLICY' as const,
+    implementationStatus: 'UNIMPLEMENTED_IN_SANDBOX' as const,
+    productionGate: 'PRODUCTION_BLOCKER' as const,
+    description: 'Platform maintains zero balance-sheet loan assets. Statutory default declaration and NPA asset classification require formal Board-approved Delinquency & Recovery Policy and individual legal determination. Automated default declaration is strictly unautomated and blocked from production deployment pending Board adoption and legal counsel sign-off.',
+  },
 } as const;
 
+/**
+ * Repayment Schedule Status
+ *
+ * Operational lifecycle states for repayment schedules.
+ * NOTE ON STATUTORY NPA / DEFAULT:
+ * In Model A P2P platforms, loans are bilateral contracts between individual lenders and borrowers (RBI Para 24(1)).
+ * Operational DPD ageing (including OVERDUE_90_PLUS_DAYS) is tracked internally for servicing cases and FPC compliance.
+ * Statutory Non-Performing Asset (NPA) classification and statutory default under RBI IRACP / NBFC-SBR
+ * prudential norms require formal Board-approved Prudential Norms and Credit Information Company (CIC) reporting.
+ * Statutory NPA classification is NOT IMPLEMENTED in the sandbox and is a formal production launch blocker.
+ * The schedule status 'IN_DEFAULT' is preserved in the schema for future statutory workflows, but operational
+ * delinquency does NOT mutate the schedule status away from 'ACTIVE'.
+ */
 export type RepaymentScheduleStatus =
   | 'ACTIVE'
   | 'COMPLETED'
   | 'SETTLED'
   | 'CANCELLED'
   | 'IN_DEFAULT';
+
+export const STATUTORY_NPA_CLASSIFICATION_STATUS = {
+  isImplemented: false,
+  status: 'UNIMPLEMENTED' as const,
+  reason: 'Statutory Non-Performing Asset (NPA) classification under RBI IRACP / NBFC-SBR prudential norms requires formal Board-approved Prudential Norms policy and CIC bureau reporting integration.',
+  productionBlocker: true,
+} as const;
 
 export type RepaymentInstallmentStatus =
   | 'SCHEDULED'
@@ -295,6 +325,7 @@ export interface P2pSimulatedPaymentEventRecord {
   agreement_id: bigint;
   installment_id: bigint;
   borrower_id: bigint;
+  payment_sequence_number: number;
   amount_paise: bigint;
   principal_component_paise: bigint;
   interest_component_paise: bigint;

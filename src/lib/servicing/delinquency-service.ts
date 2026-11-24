@@ -82,13 +82,28 @@ export class DelinquencyService {
     const evaluationDate = asOfDate || new Date().toISOString().split('T')[0];
 
     return this.withTransaction(async (client) => {
-      // 1. Fetch all installments from active or in-default schedules of non-terminal agreements
+      // 0. Neutralize servicing cases for all terminal agreements (prevent ghost delinquency)
+      await client.query(
+        `UPDATE p2p_servicing_cases sc
+         SET current_dpd = 0,
+             dpd_bucket = 'NOT_DUE',
+             total_overdue_paise = 0,
+             oldest_unpaid_due_date = NULL,
+             case_status = 'CLOSED',
+             updated_at = CURRENT_TIMESTAMP
+         FROM p2p_loan_agreements a
+         WHERE sc.agreement_id = a.id
+           AND a.status IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
+           AND (sc.current_dpd > 0 OR sc.total_overdue_paise > 0 OR sc.case_status != 'CLOSED');`
+      );
+
+      // 1. Fetch all installments from active schedules of non-terminal agreements
       const instRes = await client.query<any>(
         `SELECT i.*, s.status as schedule_status
          FROM p2p_repayment_installments i
          JOIN p2p_repayment_schedules s ON i.schedule_id = s.id
          JOIN p2p_loan_agreements a ON i.agreement_id = a.id
-         WHERE s.status IN ('ACTIVE', 'IN_DEFAULT')
+         WHERE s.status = 'ACTIVE'
            AND a.status NOT IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
            AND i.status NOT IN ('CANCELLED')
          ORDER BY i.agreement_id, i.installment_number;`
@@ -222,14 +237,11 @@ export class DelinquencyService {
           ]
         );
 
-        if (tracker.maxDpd > 90) {
-          // Update schedule status to IN_DEFAULT if > 90 DPD
-          await client.query(
-            `UPDATE p2p_repayment_schedules SET status = 'IN_DEFAULT', updated_at = CURRENT_TIMESTAMP 
-             WHERE agreement_id = $1 AND status = 'ACTIVE';`,
-            [agreementId.toString()]
-          );
-        }
+        // Operational overdue > 90 DPD is strictly an operational ageing bucket (OVERDUE_90_PLUS_DAYS)
+        // and internal servicing escalation (case_status = 'ESCALATED').
+        // Schedule status strictly remains 'ACTIVE' while contractually in servicing.
+        // Statutory Non-Performing Asset (NPA) classification and default under RBI IRACP / NBFC-SBR
+        // norms require formal Board policy and CIC reporting, which is UNIMPLEMENTED in sandbox.
 
         totalCasesUpdated++;
       }

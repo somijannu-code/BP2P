@@ -21,6 +21,7 @@ import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
 import { Money } from '../financial/money';
 import { hashCanonicalTerms, canonicalizeTerms } from './canonical-hasher';
 import { AgreementTemplateRenderer } from './template-renderer';
+import { addCalendarMonths } from '../servicing/date-utils';
 import {
   CanonicalAgreementTerms,
   LoanAgreementStatus,
@@ -257,14 +258,14 @@ export class LoanAgreementService {
         };
       });
 
-      // Format Amortization Schedule with dates
+      // Format Amortization Schedule with dates (strict calendar month arithmetic with month-end clamping)
       const baseDate = new Date();
+      const baseDateStr = baseDate.toISOString().split('T')[0];
       const amortizationSchedule = rawAmortization.map((leg) => {
-        const dueDate = new Date(baseDate);
-        dueDate.setMonth(dueDate.getMonth() + leg.installmentNumber);
+        const dueDateStr = addCalendarMonths(baseDateStr, leg.installmentNumber);
         return {
           installmentNumber: leg.installmentNumber,
-          dueDate: dueDate.toISOString().split('T')[0],
+          dueDate: dueDateStr,
           emiAmountPaise: leg.totalInstallmentPaise,
           principalComponentPaise: leg.principalDuePaise,
           interestComponentPaise: leg.interestDuePaise,
@@ -453,20 +454,34 @@ export class LoanAgreementService {
       );
       const updatedAgreement = updateRes.rows[0];
 
-      // Cancel active repayment schedule and all unpaid installments for this agreement
+      // Cancel active repayment schedule and all unpaid installments for this agreement (neutralize delinquency metrics)
       await client.query(
         `UPDATE p2p_repayment_schedules
          SET status = 'CANCELLED',
              updated_at = CURRENT_TIMESTAMP
-         WHERE agreement_id = $1 AND status = 'ACTIVE';`,
+         WHERE agreement_id = $1 AND status NOT IN ('CANCELLED', 'COMPLETED', 'SETTLED');`,
         [agreementId.toString()]
       );
 
       await client.query(
         `UPDATE p2p_repayment_installments
          SET status = 'CANCELLED',
+             dpd = 0,
+             dpd_bucket = 'NOT_DUE',
              updated_at = CURRENT_TIMESTAMP
          WHERE agreement_id = $1 AND status NOT IN ('PAID', 'CANCELLED');`,
+        [agreementId.toString()]
+      );
+
+      await client.query(
+        `UPDATE p2p_servicing_cases
+         SET case_status = 'CLOSED',
+             current_dpd = 0,
+             dpd_bucket = 'NOT_DUE',
+             total_overdue_paise = 0,
+             oldest_unpaid_due_date = NULL,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1;`,
         [agreementId.toString()]
       );
 
@@ -880,20 +895,34 @@ export class LoanAgreementService {
       );
       const updatedAgreement = updateRes.rows[0];
 
-      // Cancel active repayment schedule and all unpaid installments for this agreement
+      // Cancel active repayment schedule and all unpaid installments for this agreement (neutralize delinquency metrics)
       await client.query(
         `UPDATE p2p_repayment_schedules
          SET status = 'CANCELLED',
              updated_at = CURRENT_TIMESTAMP
-         WHERE agreement_id = $1 AND status = 'ACTIVE';`,
+         WHERE agreement_id = $1 AND status NOT IN ('CANCELLED', 'COMPLETED', 'SETTLED');`,
         [agreementId.toString()]
       );
 
       await client.query(
         `UPDATE p2p_repayment_installments
          SET status = 'CANCELLED',
+             dpd = 0,
+             dpd_bucket = 'NOT_DUE',
              updated_at = CURRENT_TIMESTAMP
          WHERE agreement_id = $1 AND status NOT IN ('PAID', 'CANCELLED');`,
+        [agreementId.toString()]
+      );
+
+      await client.query(
+        `UPDATE p2p_servicing_cases
+         SET case_status = 'CLOSED',
+             current_dpd = 0,
+             dpd_bucket = 'NOT_DUE',
+             total_overdue_paise = 0,
+             oldest_unpaid_due_date = NULL,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1;`,
         [agreementId.toString()]
       );
 
@@ -1010,12 +1039,13 @@ export class LoanAgreementService {
         };
       });
 
+      const baseDate = new Date();
+      const baseDateStr = baseDate.toISOString().split('T')[0];
       const newAmortizationSchedule = newRawAmortization.map((leg) => {
-        const dueDate = new Date();
-        dueDate.setMonth(dueDate.getMonth() + leg.installmentNumber);
+        const dueDateStr = addCalendarMonths(baseDateStr, leg.installmentNumber);
         return {
           installmentNumber: leg.installmentNumber,
-          dueDate: dueDate.toISOString().split('T')[0],
+          dueDate: dueDateStr,
           emiAmountPaise: leg.totalInstallmentPaise,
           principalComponentPaise: leg.principalDuePaise,
           interestComponentPaise: leg.interestDuePaise,
@@ -1170,20 +1200,34 @@ export class LoanAgreementService {
       );
       const updatedAgreement = updateRes.rows[0];
 
-      // Cancel active repayment schedule and all unpaid installments for this agreement
+      // Cancel active repayment schedule and all unpaid installments for this agreement (neutralize delinquency metrics)
       await client.query(
         `UPDATE p2p_repayment_schedules
          SET status = 'CANCELLED',
              updated_at = CURRENT_TIMESTAMP
-         WHERE agreement_id = $1 AND status = 'ACTIVE';`,
+         WHERE agreement_id = $1 AND status NOT IN ('CANCELLED', 'COMPLETED', 'SETTLED');`,
         [agreementId.toString()]
       );
 
       await client.query(
         `UPDATE p2p_repayment_installments
          SET status = 'CANCELLED',
+             dpd = 0,
+             dpd_bucket = 'NOT_DUE',
              updated_at = CURRENT_TIMESTAMP
          WHERE agreement_id = $1 AND status NOT IN ('PAID', 'CANCELLED');`,
+        [agreementId.toString()]
+      );
+
+      await client.query(
+        `UPDATE p2p_servicing_cases
+         SET case_status = 'CLOSED',
+             current_dpd = 0,
+             dpd_bucket = 'NOT_DUE',
+             total_overdue_paise = 0,
+             oldest_unpaid_due_date = NULL,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1;`,
         [agreementId.toString()]
       );
 
@@ -1272,20 +1316,34 @@ export class LoanAgreementService {
         [agreementId.toString()]
       );
 
-      // Cancel active repayment schedule and all unpaid installments for this agreement
+      // Cancel active repayment schedule and all unpaid installments for this agreement (neutralize delinquency metrics)
       await client.query(
         `UPDATE p2p_repayment_schedules
          SET status = 'CANCELLED',
              updated_at = CURRENT_TIMESTAMP
-         WHERE agreement_id = $1 AND status = 'ACTIVE';`,
+         WHERE agreement_id = $1 AND status NOT IN ('CANCELLED', 'COMPLETED', 'SETTLED');`,
         [agreementId.toString()]
       );
 
       await client.query(
         `UPDATE p2p_repayment_installments
          SET status = 'CANCELLED',
+             dpd = 0,
+             dpd_bucket = 'NOT_DUE',
              updated_at = CURRENT_TIMESTAMP
          WHERE agreement_id = $1 AND status NOT IN ('PAID', 'CANCELLED');`,
+        [agreementId.toString()]
+      );
+
+      await client.query(
+        `UPDATE p2p_servicing_cases
+         SET case_status = 'CLOSED',
+             current_dpd = 0,
+             dpd_bucket = 'NOT_DUE',
+             total_overdue_paise = 0,
+             oldest_unpaid_due_date = NULL,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE agreement_id = $1;`,
         [agreementId.toString()]
       );
 

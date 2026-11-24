@@ -18,6 +18,7 @@ import {
   DpdBucket,
 } from './types';
 import { CanonicalAgreementTerms } from '../agreements/types';
+import { validateContractualMaturity } from './date-utils';
 
 export class RepaymentScheduleService {
   /**
@@ -121,6 +122,25 @@ export class RepaymentScheduleService {
           `AMORTIZATION_SCHEDULE_MISSING: Agreement terms for version ${version.id} contain no amortization schedule legs.`
         );
       }
+
+      // Contractual maturity & calendar due date validation
+      const executionDate = agreementTerms.createdAt
+        ? agreementTerms.createdAt.split('T')[0]
+        : (agreement.created_at instanceof Date
+            ? agreement.created_at.toISOString().split('T')[0]
+            : String(agreement.created_at).split('T')[0]);
+
+      const tenureMonths = agreementTerms.tenureMonths || agreement.tenure_months;
+
+      validateContractualMaturity({
+        executionDate,
+        tenureMonths,
+        frequency: 'MONTHLY',
+        scheduleLegs: scheduleLegs.map((l) => ({
+          installmentNumber: l.installmentNumber,
+          dueDate: l.dueDate,
+        })),
+      });
 
       const totalPrincipalPaise = BigInt(agreement.principal_amount_paise);
       const totalRepayablePaise = BigInt(agreement.total_repayment_paise);

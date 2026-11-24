@@ -55,8 +55,10 @@ import {
   SIMULATED_REVERSAL_MARKER,
   SIMULATED_ATTRIBUTION_MARKER,
   SERVICING_REGULATORY_MAPPINGS,
+  STATUTORY_NPA_CLASSIFICATION_STATUS,
 } from '../../src/lib/servicing/types';
 import { calculateLargestRemainderAttribution } from '../../src/lib/servicing/repayment-service';
+import { addCalendarMonths, validateContractualMaturity } from '../../src/lib/servicing/date-utils';
 
 export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
   passed: number;
@@ -72,12 +74,13 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
   let failed = 0;
   const errors: any[] = [];
 
-  // Record initial financial state counts to verify Total Financial Isolation (Six Protected Tables/Views)
+  // Record initial financial state counts to verify Total Financial Isolation (Seven Protected Entities)
   const initialCounts = {
     loans: (await db.query(`SELECT COUNT(*) as count FROM loans;`)).rows[0].count,
     allocations: (await db.query(`SELECT COUNT(*) as count FROM loan_allocations;`)).rows[0].count,
     escrow: (await db.query(`SELECT COUNT(*) as count FROM escrow_provider_accounts;`)).rows[0].count,
     escrowTransactions: (await db.query(`SELECT COUNT(*) as count FROM escrow_transactions;`)).rows[0].count,
+    escrowTransferRequests: (await db.query(`SELECT COUNT(*) as count FROM escrow_transfer_requests;`)).rows[0].count,
     journalEntries: (await db.query(`SELECT COUNT(*) as count FROM journal_entries;`)).rows[0].count,
     journalLines: (await db.query(`SELECT COUNT(*) as count FROM journal_lines;`)).rows[0].count,
   };
@@ -894,6 +897,7 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
       allocations: (await db.query(`SELECT COUNT(*) as count FROM loan_allocations;`)).rows[0].count,
       escrow: (await db.query(`SELECT COUNT(*) as count FROM escrow_provider_accounts;`)).rows[0].count,
       escrowTransactions: (await db.query(`SELECT COUNT(*) as count FROM escrow_transactions;`)).rows[0].count,
+      escrowTransferRequests: (await db.query(`SELECT COUNT(*) as count FROM escrow_transfer_requests;`)).rows[0].count,
       journalEntries: (await db.query(`SELECT COUNT(*) as count FROM journal_entries;`)).rows[0].count,
       journalLines: (await db.query(`SELECT COUNT(*) as count FROM journal_lines;`)).rows[0].count,
     };
@@ -917,6 +921,11 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
       finalCounts.escrowTransactions,
       initialCounts.escrowTransactions,
       `Escrow transactions created: ${Number(finalCounts.escrowTransactions) - Number(initialCounts.escrowTransactions)} (MUST BE 0)`
+    );
+    assert.strictEqual(
+      finalCounts.escrowTransferRequests,
+      initialCounts.escrowTransferRequests,
+      `Direct escrow_transfer_requests created: ${Number(finalCounts.escrowTransferRequests) - Number(initialCounts.escrowTransferRequests)} (MUST BE 0)`
     );
     assert.strictEqual(
       finalCounts.journalEntries,
@@ -1333,6 +1342,297 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     );
     assert.strictEqual(BigInt(checkInst.rows[0].paid_total_paise), 0n);
     assert.strictEqual(BigInt(checkInst.rows[0].outstanding_total_paise), inst1.total_installment_paise);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 17. Phase 26.1.1 Integrity Hardening Tests
+  // ---------------------------------------------------------------------------
+  await test('CHRONOLOGY-1: Scoped payment_sequence_number guarantees LIFO reversal independent of primary key IDs', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+
+    const inst1 = genRes.installments[0];
+    const halfAmt = inst1.total_installment_paise / 3n;
+
+    // Record Payment 1
+    const pay1 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst1.id,
+        amountPaise: halfAmt,
+        paymentDate: inst1.due_date,
+        paymentReference: 'PAY-SEQ-1',
+        idempotencyKey: 'IDEM-SEQ-001',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+      },
+      db
+    );
+    assert.strictEqual(pay1.paymentEvent.payment_sequence_number, 1, 'Payment 1 receives sequence #1');
+
+    // Record Payment 2
+    const pay2 = await RepaymentService.recordSimulatedPayment(
+      {
+        agreementId: sc.agreementId,
+        installmentId: inst1.id,
+        amountPaise: halfAmt,
+        paymentDate: inst1.due_date,
+        paymentReference: 'PAY-SEQ-2',
+        idempotencyKey: 'IDEM-SEQ-002',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+      },
+      db
+    );
+    assert.strictEqual(pay2.paymentEvent.payment_sequence_number, 2, 'Payment 2 receives sequence #2');
+
+    // Attempt to reverse Payment 1 while Payment 2 is active: MUST FAIL
+    let threw = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal(
+        {
+          paymentEventId: pay1.paymentEvent.id,
+          reason: 'Attempting reversal of seq 1 while seq 2 active',
+          actorUserId: 9998n,
+          actorRole: 'OPERATIONS_CHECKER',
+        },
+        db
+      );
+    } catch (err: any) {
+      threw = true;
+      assert(err.message.includes('NON_LIFO_REVERSAL_REJECTED'), `Expected NON_LIFO_REVERSAL_REJECTED, got: ${err.message}`);
+    }
+    assert(threw, 'Reversal of earlier sequence number must be blocked while later sequence is active');
+
+    // Reverse Payment 2 first: MUST SUCCEED
+    const rev2 = await RepaymentService.recordSimulatedPaymentReversal(
+      {
+        paymentEventId: pay2.paymentEvent.id,
+        reason: 'Reversing seq 2 in valid LIFO order',
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+      },
+      db
+    );
+    assert(rev2.reversal, 'Reversal of latest sequence must succeed');
+
+    // Now reverse Payment 1: MUST SUCCEED
+    const rev1 = await RepaymentService.recordSimulatedPaymentReversal(
+      {
+        paymentEventId: pay1.paymentEvent.id,
+        reason: 'Reversing seq 1 after seq 2 is reversed',
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+      },
+      db
+    );
+    assert(rev1.reversal, 'Reversal of seq 1 must succeed once seq 2 is reversed');
+  });
+
+  await test('DELINQUENCY-90PLUS: Operational DPD > 90 days sets OVERDUE_90_PLUS_DAYS and ESCALATED, schedule remains ACTIVE', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+
+    const inst1 = genRes.installments[0];
+    const inst1DueDate = inst1.due_date;
+    const asOfDate = new Date(new Date(inst1DueDate).getTime() + 95 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .split('T')[0];
+
+    const evalResult = await DelinquencyService.evaluateDelinquency(asOfDate, db);
+    assert(evalResult.totalInstallmentsUpdated >= 1);
+
+    // Installment check
+    const instCheck = await db.query(
+      `SELECT dpd, dpd_bucket, status FROM p2p_repayment_installments WHERE id = $1;`,
+      [inst1.id.toString()]
+    );
+    assert.strictEqual(instCheck.rows[0].dpd, 95);
+    assert.strictEqual(instCheck.rows[0].dpd_bucket, 'OVERDUE_90_PLUS_DAYS');
+    assert.strictEqual(instCheck.rows[0].status, 'OVERDUE');
+
+    // Servicing case check
+    const caseRes = await DelinquencyService.getServicingCase(sc.agreementId, db);
+    assert(caseRes.caseRecord !== null);
+    assert.strictEqual(caseRes.caseRecord!.current_dpd, 95);
+    assert.strictEqual(caseRes.caseRecord!.dpd_bucket, 'OVERDUE_90_PLUS_DAYS');
+    assert.strictEqual(caseRes.caseRecord!.case_status, 'ESCALATED');
+
+    // CRITICAL INVARIANT: Schedule status strictly remains 'ACTIVE' (NOT mutated to statutory IN_DEFAULT)
+    const schedCheck = await db.query(
+      `SELECT status FROM p2p_repayment_schedules WHERE id = $1;`,
+      [genRes.schedule.id.toString()]
+    );
+    assert.strictEqual(
+      schedCheck.rows[0].status,
+      'ACTIVE',
+      'Schedule status must strictly remain ACTIVE under operational DPD > 90 days'
+    );
+
+    // Verify statutory NPA classification status declaration
+    assert.strictEqual(STATUTORY_NPA_CLASSIFICATION_STATUS.status, 'UNIMPLEMENTED');
+    assert.strictEqual(STATUTORY_NPA_CLASSIFICATION_STATUS.productionBlocker, true);
+    assert(
+      SERVICING_REGULATORY_MAPPINGS.STATUTORY_NPA_CLASSIFICATION.implementationStatus === 'UNIMPLEMENTED_IN_SANDBOX'
+    );
+    assert(
+      SERVICING_REGULATORY_MAPPINGS.STATUTORY_NPA_CLASSIFICATION.productionGate === 'PRODUCTION_BLOCKER'
+    );
+  });
+
+  await test('MATURITY-ENFORCEMENT: Calendar-month arithmetic, month-end clamping and statutory 36-month ceiling', async () => {
+    // 1. Calendar math tests
+    assert.strictEqual(addCalendarMonths('2026-01-31', 1), '2026-02-28', 'Jan 31 non-leap year clamps to Feb 28');
+    assert.strictEqual(addCalendarMonths('2024-01-31', 1), '2024-02-29', 'Jan 31 leap year clamps to Feb 29');
+    assert.strictEqual(addCalendarMonths('2026-08-31', 6), '2027-02-28', 'Aug 31 + 6 months clamps to Feb 28');
+    assert.strictEqual(addCalendarMonths('2024-02-29', 12), '2025-02-28', 'Leap day + 12 months clamps to Feb 28');
+    assert.strictEqual(addCalendarMonths('2026-03-31', 1), '2026-04-30', 'Mar 31 clamps to Apr 30');
+    assert.strictEqual(addCalendarMonths('2026-01-15', 36), '2029-01-15', '36 months statutory maturity anchor');
+
+    // 2. validateContractualMaturity checks
+    const execDate = '2026-01-15';
+
+    // 12 months valid schedule
+    const valid12Legs = Array.from({ length: 12 }, (_, i) => ({
+      installmentNumber: i + 1,
+      dueDate: addCalendarMonths(execDate, i + 1),
+    }));
+    const valResult = validateContractualMaturity({
+      executionDate: execDate,
+      tenureMonths: 12,
+      frequency: 'MONTHLY',
+      scheduleLegs: valid12Legs,
+    });
+    assert.strictEqual(valResult.contractualMaturityDate, '2027-01-15');
+
+    // 37 months exceeds statutory ceiling
+    let threwTenure = false;
+    try {
+      validateContractualMaturity({
+        executionDate: execDate,
+        tenureMonths: 37,
+        frequency: 'MONTHLY',
+        scheduleLegs: Array.from({ length: 37 }, (_, i) => ({
+          installmentNumber: i + 1,
+          dueDate: addCalendarMonths(execDate, i + 1),
+        })),
+      });
+    } catch (err: any) {
+      threwTenure = true;
+      assert(err.message.includes('STATUTORY_TENURE_EXCEEDED'), `Expected STATUTORY_TENURE_EXCEEDED, got: ${err.message}`);
+    }
+    assert(threwTenure, 'Tenure of 37 months must be rejected');
+
+    // Non-monthly frequency rejected
+    let threwFreq = false;
+    try {
+      validateContractualMaturity({
+        executionDate: execDate,
+        tenureMonths: 12,
+        frequency: 'QUARTERLY',
+        scheduleLegs: valid12Legs,
+      });
+    } catch (err: any) {
+      threwFreq = true;
+      assert(err.message.includes('UNSUPPORTED_REPAYMENT_FREQUENCY'), `Expected UNSUPPORTED_REPAYMENT_FREQUENCY, got: ${err.message}`);
+    }
+    assert(threwFreq, 'Non-monthly frequency must be rejected');
+
+    // Final due date exceeds maturity
+    let threwMat = false;
+    try {
+      const skewedLegs = [...valid12Legs];
+      skewedLegs[11] = {
+        installmentNumber: 12,
+        dueDate: '2027-02-15', // 13 months later instead of 12
+      };
+      validateContractualMaturity({
+        executionDate: execDate,
+        tenureMonths: 12,
+        frequency: 'MONTHLY',
+        scheduleLegs: skewedLegs,
+      });
+    } catch (err: any) {
+      threwMat = true;
+      assert(err.message.includes('MATURITY_DATE_EXCEEDED'), `Expected MATURITY_DATE_EXCEEDED, got: ${err.message}`);
+    }
+    assert(threwMat, 'Final due date exceeding contractual maturity must be rejected');
+  });
+
+  await test('GHOST-DELINQUENCY-PURGE: Agreement cancellation neutralizes delinquency metrics across schedules and cases', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      db
+    );
+
+    // Make it delinquent
+    const inst1 = genRes.installments[0];
+    const asOfDate = new Date(new Date(inst1.due_date).getTime() + 45 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .split('T')[0];
+    await DelinquencyService.evaluateDelinquency(asOfDate, db);
+
+    const caseBefore = await DelinquencyService.getServicingCase(sc.agreementId, db);
+    assert.strictEqual(caseBefore.caseRecord!.case_status, 'DELINQUENT_ACTIVE');
+    assert(caseBefore.caseRecord!.total_overdue_paise > 0n);
+
+    // Cancel agreement
+    await LoanAgreementService.cancelAgreement(
+      sc.agreementId,
+      9999n,
+      'OPERATIONS_MAKER',
+      'Test cancellation of delinquent agreement',
+      db
+    );
+
+    // Schedule should be CANCELLED
+    const schedAfter = await db.query(
+      `SELECT status FROM p2p_repayment_schedules WHERE id = $1;`,
+      [genRes.schedule.id.toString()]
+    );
+    assert.strictEqual(schedAfter.rows[0].status, 'CANCELLED');
+
+    // Installments should be CANCELLED and DPD neutralized to 0
+    const instAfter = await db.query(
+      `SELECT status, dpd, dpd_bucket FROM p2p_repayment_installments WHERE schedule_id = $1;`,
+      [genRes.schedule.id.toString()]
+    );
+    for (const row of instAfter.rows) {
+      assert.strictEqual(row.status, 'CANCELLED');
+      assert.strictEqual(row.dpd, 0);
+      assert.strictEqual(row.dpd_bucket, 'NOT_DUE');
+    }
+
+    // Servicing case should be CLOSED and overdue zeroed
+    const caseAfter = await DelinquencyService.getServicingCase(sc.agreementId, db);
+    assert.strictEqual(caseAfter.caseRecord!.case_status, 'CLOSED');
+    assert.strictEqual(caseAfter.caseRecord!.current_dpd, 0);
+    assert.strictEqual(caseAfter.caseRecord!.dpd_bucket, 'NOT_DUE');
+    assert.strictEqual(caseAfter.caseRecord!.total_overdue_paise, 0n);
+
+    // Re-evaluate delinquency: terminal agreement must NOT produce ghost delinquency
+    await DelinquencyService.evaluateDelinquency(asOfDate, db);
+    const caseRecheck = await DelinquencyService.getServicingCase(sc.agreementId, db);
+    assert.strictEqual(caseRecheck.caseRecord!.case_status, 'CLOSED');
+    assert.strictEqual(caseRecheck.caseRecord!.total_overdue_paise, 0n);
+
+    // Operations dashboard should not include cancelled cases
+    const opsDash = await DashboardService.getOperationsDashboard(db);
+    const hasCancelled = opsDash.overdueCases.some((c) => c.agreement_id === sc.agreementId);
+    assert.strictEqual(hasCancelled, false, 'Operations dashboard must not leak cancelled agreement delinquency');
   });
 
   return { passed, failed, errors };

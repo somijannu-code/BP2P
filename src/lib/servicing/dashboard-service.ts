@@ -29,12 +29,14 @@ export class DashboardService {
   ): Promise<BorrowerServicingDashboardView> {
     const client = externalClient || (await PostgresConnectionManager.getClient());
 
-    // 1. Fetch schedules for borrower
+    // 1. Fetch schedules for borrower (exclude cancelled/terminal agreements)
     const schedRes = await client.query<any>(
       `SELECT s.*, a.agreement_number 
        FROM p2p_repayment_schedules s
        JOIN p2p_loan_agreements a ON s.agreement_id = a.id
        WHERE s.borrower_id = $1
+         AND s.status NOT IN ('CANCELLED')
+         AND a.status NOT IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
        ORDER BY s.created_at DESC;`,
       [borrowerId.toString()]
     );
@@ -213,16 +215,20 @@ export class DashboardService {
         COUNT(*) as total_schedules,
         COALESCE(SUM(total_repayable_paise), 0) as total_active_amount,
         COALESCE(SUM(paid_total_paise), 0) as total_paid
-       FROM p2p_repayment_schedules WHERE status IN ('ACTIVE', 'IN_DEFAULT');`
+       FROM p2p_repayment_schedules WHERE status = 'ACTIVE';`
     );
 
     const stats = statsRes.rows[0];
 
-    // 2. Overdue cases
+    // 2. Overdue cases (exclude closed/terminal agreements)
     const casesRes = await client.query<any>(
-      `SELECT * FROM p2p_servicing_cases 
-       WHERE current_dpd > 0 OR case_status != 'STANDARD_SERVICING'
-       ORDER BY current_dpd DESC LIMIT 50;`
+      `SELECT sc.* 
+       FROM p2p_servicing_cases sc
+       JOIN p2p_loan_agreements a ON sc.agreement_id = a.id
+       WHERE a.status NOT IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
+         AND sc.case_status NOT IN ('CLOSED', 'RESOLVED')
+         AND (sc.current_dpd > 0 OR sc.case_status != 'STANDARD_SERVICING')
+       ORDER BY sc.current_dpd DESC LIMIT 50;`
     );
 
     let totalOverdue = 0n;
