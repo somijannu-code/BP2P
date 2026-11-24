@@ -20,6 +20,8 @@
 // =============================================================================
 
 import { DatabaseClient, getDb } from '../../../db/client';
+import { isProduction } from '../../../config/environment';
+import { RegulatoryExecutionGate } from '../../safety/regulatory-gate';
 import { EligibilityPolicyEngine } from './policy-engine';
 import {
   EligibilityActionContext,
@@ -60,11 +62,12 @@ export class ParticipantEligibilityService {
     const blockers: string[] = [];
     const auditCorrelationId = crypto.randomUUID();
 
-    // 1. Fetch Participant Base Record
+    // 1. Fetch Participant Base Record (Acquires row lock to serialize concurrent evaluations and invalidations)
     const partRes = await db.query(
       `SELECT id, participant_type, status, mobile_number, email
        FROM participants
-       WHERE id = $1::bigint;`,
+       WHERE id = $1::bigint
+       FOR UPDATE;`,
       [borrowerId.toString()]
     );
 
@@ -165,7 +168,7 @@ export class ParticipantEligibilityService {
 
     // 3. Fetch Verification Cases (PAN, Bank, CKYC)
     const casesRes = await db.query(
-      `SELECT id, verification_type, status, review_status, input_identifier_masked, updated_at
+      `SELECT id, verification_type, status, review_status, input_identifier_masked, is_simulated, provider_name, updated_at
        FROM verification_cases
        WHERE participant_id = $1::bigint
           OR (participant_id IS NULL AND auth_user_id IN (SELECT id FROM auth_users WHERE participant_id = $1::bigint))
@@ -179,6 +182,22 @@ export class ParticipantEligibilityService {
     const isPanVerified = panCase && panCase.status === 'VERIFIED';
     const isPanExpired = panCase && panCase.status === 'EXPIRED';
     const isPanRejected = panCase && panCase.status === 'REJECTED';
+
+    const isSimulatedKyc = Boolean(panCase?.is_simulated || bankCase?.is_simulated || ckycCase?.is_simulated);
+    const isProdMode = isProduction() || RegulatoryExecutionGate.getEnvironment() === 'production';
+
+    if (isSimulatedKyc && isProdMode) {
+      ruleEvaluations.push({
+        ruleId: 'RULE-KYC-NON-SIMULATED',
+        name: 'Live Non-Simulated KYC Provider Verification',
+        category: 'STATUTORY_REQUIREMENT',
+        statutoryCitation: 'RBI KYC Master Direction 2016 & Information Technology Act 2000',
+        passed: false,
+        reason: 'Simulated KYC verification records detected in production execution mode. Live provider required.',
+      });
+      reasonCodes.push('SIMULATED_KYC_PROHIBITED_IN_PRODUCTION');
+      blockers.push('Simulated KYC verification records are strictly prohibited in production.');
+    }
 
     ruleEvaluations.push({
       ruleId: 'RULE-PAN-VERIFIED',
@@ -274,7 +293,8 @@ export class ParticipantEligibilityService {
           onboardingStatus: onboardingApp?.status,
           hasVerifiedPan: isPanVerified,
           hasVerifiedBank: isBankVerified,
-        }
+        },
+        activePolicy
       );
       policyEnginePassed = policyEval.passed;
       ruleEvaluations.push(...policyEval.evaluations);
@@ -302,14 +322,26 @@ export class ParticipantEligibilityService {
       panCaseId: panCase?.id,
       panStatus: panCase?.status,
       panMasked: identityRecord?.pan_masked || panCase?.input_identifier_masked,
+      panIsSimulated: panCase?.is_simulated ?? false,
+      panProviderName: panCase?.provider_name,
       bankCaseId: bankCase?.id,
       bankStatus: bankCase?.status,
       bankAccountId: bankAccount ? Number(bankAccount.id) : undefined,
       isPennyDropVerified: bankAccount?.is_penny_drop_verified,
+      bankIsSimulated: bankCase?.is_simulated ?? false,
+      bankProviderName: bankCase?.provider_name,
       identityRecordId: identityRecord ? Number(identityRecord.id) : undefined,
       hasIdentityRecord: !!identityRecord,
       ckycCaseId: ckycCase?.id,
       ckycStatus: ckycCase?.status,
+      ckycIsSimulated: ckycCase?.is_simulated ?? false,
+      ckycProviderName: ckycCase?.provider_name,
+      isSimulatedVerification: isSimulatedKyc,
+      verificationMode: isProdMode ? 'LIVE_PRODUCTION' : 'SANDBOX_SIMULATED',
+      policyApprovalStatus: activePolicy?.approvalStatus,
+      isBoardApprovedPolicy: activePolicy?.isBoardApproved,
+      isProductionAuthorizedPolicy: activePolicy?.isProductionAuthorized,
+      provisionalNotice: activePolicy?.provisionalNotice,
     };
 
     // 8. Determine Final Decision Outcome (Fail-Closed Hierarchy)
@@ -319,6 +351,8 @@ export class ParticipantEligibilityService {
       decisionOutcome = 'INELIGIBLE';
     } else if (isStatusRestricted) {
       decisionOutcome = 'RESTRICTED';
+    } else if (isSimulatedKyc && isProdMode) {
+      decisionOutcome = 'INSUFFICIENT_EVIDENCE';
     } else if (isPanExpired) {
       decisionOutcome = 'VERIFICATION_EXPIRED';
     } else if (isPanRejected || isOnboardingRejected) {
@@ -453,11 +487,12 @@ export class ParticipantEligibilityService {
     const blockers: string[] = [];
     const auditCorrelationId = crypto.randomUUID();
 
-    // 1. Fetch Participant Base Record
+    // 1. Fetch Participant Base Record (Acquires row lock to serialize concurrent evaluations and invalidations)
     const partRes = await db.query(
       `SELECT id, participant_type, status, mobile_number, email
        FROM participants
-       WHERE id = $1::bigint;`,
+       WHERE id = $1::bigint
+       FOR UPDATE;`,
       [lenderId.toString()]
     );
 
@@ -560,7 +595,7 @@ export class ParticipantEligibilityService {
 
     // 3. Fetch Verification Cases (PAN, Bank)
     const casesRes = await db.query(
-      `SELECT id, verification_type, status, review_status, input_identifier_masked, updated_at
+      `SELECT id, verification_type, status, review_status, input_identifier_masked, is_simulated, provider_name, updated_at
        FROM verification_cases
        WHERE participant_id = $1::bigint
           OR (participant_id IS NULL AND auth_user_id IN (SELECT id FROM auth_users WHERE participant_id = $1::bigint))
@@ -573,6 +608,22 @@ export class ParticipantEligibilityService {
     const isPanVerified = panCase && panCase.status === 'VERIFIED';
     const isPanExpired = panCase && panCase.status === 'EXPIRED';
     const isPanRejected = panCase && panCase.status === 'REJECTED';
+
+    const isSimulatedKyc = Boolean(panCase?.is_simulated || bankCase?.is_simulated);
+    const isProdMode = isProduction() || RegulatoryExecutionGate.getEnvironment() === 'production';
+
+    if (isSimulatedKyc && isProdMode) {
+      ruleEvaluations.push({
+        ruleId: 'RULE-KYC-NON-SIMULATED',
+        name: 'Live Non-Simulated KYC Provider Verification',
+        category: 'STATUTORY_REQUIREMENT',
+        statutoryCitation: 'RBI KYC Master Direction 2016 & Information Technology Act 2000',
+        passed: false,
+        reason: 'Simulated KYC verification records detected in production execution mode. Live provider required.',
+      });
+      reasonCodes.push('SIMULATED_KYC_PROHIBITED_IN_PRODUCTION');
+      blockers.push('Simulated KYC verification records are strictly prohibited in production.');
+    }
 
     ruleEvaluations.push({
       ruleId: 'RULE-PAN-VERIFIED',
@@ -690,14 +741,18 @@ export class ParticipantEligibilityService {
         EligibilityPolicyEngine.DEFAULT_POLICY_VERSION,
         db
       );
-      const policyEval = EligibilityPolicyEngine.evaluateLenderRules(activePolicy.lenderRules, {
-        ageYears,
-        onboardingStatus: onboardingApp?.status,
-        hasVerifiedPan: isPanVerified,
-        hasVerifiedBank: isBankVerified,
-        projectedP2pExposurePaise: totalProjectedExposurePaise,
-        hasValidCaNetWorthCert: hasValidCaCert,
-      });
+      const policyEval = EligibilityPolicyEngine.evaluateLenderRules(
+        activePolicy.lenderRules,
+        {
+          ageYears,
+          onboardingStatus: onboardingApp?.status,
+          hasVerifiedPan: isPanVerified,
+          hasVerifiedBank: isBankVerified,
+          projectedP2pExposurePaise: totalProjectedExposurePaise,
+          hasValidCaNetWorthCert: hasValidCaCert,
+        },
+        activePolicy
+      );
       policyEnginePassed = policyEval.passed;
       ruleEvaluations.push(...policyEval.evaluations);
       policyBlockers = policyEval.blockers;
@@ -724,10 +779,14 @@ export class ParticipantEligibilityService {
       panCaseId: panCase?.id,
       panStatus: panCase?.status,
       panMasked: identityRecord?.pan_masked || panCase?.input_identifier_masked,
+      panIsSimulated: panCase?.is_simulated ?? false,
+      panProviderName: panCase?.provider_name,
       bankCaseId: bankCase?.id,
       bankStatus: bankCase?.status,
       bankAccountId: bankAccount ? Number(bankAccount.id) : undefined,
       isPennyDropVerified: bankAccount?.is_penny_drop_verified,
+      bankIsSimulated: bankCase?.is_simulated ?? false,
+      bankProviderName: bankCase?.provider_name,
       identityRecordId: identityRecord ? Number(identityRecord.id) : undefined,
       hasIdentityRecord: !!identityRecord,
       caCertificationCaseId: caCase ? Number(caCase.id) : undefined,
@@ -735,6 +794,12 @@ export class ParticipantEligibilityService {
       caCertifiedNetWorthPaise: caCase?.ca_certified_net_worth_paise
         ? caCase.ca_certified_net_worth_paise.toString()
         : undefined,
+      isSimulatedVerification: isSimulatedKyc,
+      verificationMode: isProdMode ? 'LIVE_PRODUCTION' : 'SANDBOX_SIMULATED',
+      policyApprovalStatus: activePolicy?.approvalStatus,
+      isBoardApprovedPolicy: activePolicy?.isBoardApproved,
+      isProductionAuthorizedPolicy: activePolicy?.isProductionAuthorized,
+      provisionalNotice: activePolicy?.provisionalNotice,
     };
 
     // 8. Outcome Determination
@@ -744,6 +809,8 @@ export class ParticipantEligibilityService {
       decisionOutcome = 'INELIGIBLE';
     } else if (isStatusRestricted) {
       decisionOutcome = 'RESTRICTED';
+    } else if (isSimulatedKyc && isProdMode) {
+      decisionOutcome = 'INSUFFICIENT_EVIDENCE';
     } else if (isPanExpired || (caCase && isCaCertExpired && totalProjectedExposurePaise > 100000000n)) {
       decisionOutcome = 'VERIFICATION_EXPIRED';
     } else if (isPanRejected || isOnboardingRejected) {

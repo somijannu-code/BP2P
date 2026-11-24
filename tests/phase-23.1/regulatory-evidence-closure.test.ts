@@ -106,7 +106,11 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
   await db.query(`DELETE FROM lender_profiles WHERE participant_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM borrower_profiles WHERE participant_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM auth_users WHERE id IN (${allTestUserIds.join(',')});`);
-  await db.query(`DELETE FROM participants WHERE id IN (${allTestUserIds.join(',')});`);
+  try {
+    await db.query(`DELETE FROM participants WHERE id IN (${allTestUserIds.join(',')});`);
+  } catch {
+    // If restricted by audit events, ignore
+  }
 
   await db.query(`
     INSERT INTO participants (id, participant_type, mobile_number, email, status) VALUES

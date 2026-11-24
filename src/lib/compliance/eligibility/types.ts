@@ -32,9 +32,17 @@ export type EligibilityActionContext =
   | 'LOAN_FORMATION_READINESS'
   | 'GENERAL_ELIGIBILITY';
 
+export type PolicyApprovalStatus =
+  | 'DRAFT'
+  | 'PROVISIONAL'
+  | 'BOARD_APPROVED'
+  | 'REJECTED'
+  | 'SUPERSEDED';
+
 export type RuleCategory =
   | 'STATUTORY_REQUIREMENT'
   | 'BOARD_APPROVED_POLICY'
+  | 'PROVISIONAL_INTERNAL_POLICY'
   | 'OPERATIONAL_CONTROL'
   | 'TECHNICAL_SECURITY';
 
@@ -55,21 +63,34 @@ export interface EligibilityEvidenceSnapshot {
   panCaseId?: string;
   panStatus?: string;
   panMasked?: string;
+  panIsSimulated?: boolean;
+  panProviderName?: string;
   bankCaseId?: string;
   bankStatus?: string;
   bankAccountId?: number;
   isPennyDropVerified?: boolean;
+  bankIsSimulated?: boolean;
+  bankProviderName?: string;
   identityRecordId?: number;
   hasIdentityRecord?: boolean;
   ckycCaseId?: string;
   ckycStatus?: string;
+  ckycIsSimulated?: boolean;
+  ckycProviderName?: string;
   underwritingAssessmentId?: number;
   underwritingRecommendation?: string;
   caCertificationCaseId?: number;
   caCertStatus?: string;
   caCertifiedNetWorthPaise?: string;
+  caCertIsSimulated?: boolean;
   complianceCaseId?: number;
   complianceReviewStatus?: string;
+  isSimulatedVerification?: boolean;
+  verificationMode?: 'SANDBOX_SIMULATED' | 'LIVE_PRODUCTION';
+  policyApprovalStatus?: PolicyApprovalStatus;
+  isBoardApprovedPolicy?: boolean;
+  isProductionAuthorizedPolicy?: boolean;
+  provisionalNotice?: string;
 }
 
 export interface ParticipantEligibilityResult {
@@ -116,10 +137,15 @@ export interface BoardApprovedPolicyRecord {
   policyUuid: string;
   policyVersion: string;
   policyName: string;
+  approvalStatus: PolicyApprovalStatus;
+  isBoardApproved: boolean;
+  isProductionAuthorized: boolean;
+  provisionalNotice?: string;
+  approvalEvidenceUri?: string;
   borrowerRules: BorrowerPolicyRules;
   lenderRules: LenderPolicyRules;
-  boardApprovalReference: string;
-  boardApprovalDate: string;
+  boardApprovalReference?: string;
+  boardApprovalDate?: string;
   effectiveFrom: string;
   effectiveTo?: string;
   isActive: boolean;

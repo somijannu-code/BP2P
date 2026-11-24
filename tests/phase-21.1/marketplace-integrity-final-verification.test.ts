@@ -103,7 +103,11 @@ export async function runPhase211MarketplaceIntegrityTests(): Promise<{
   await db.query(`DELETE FROM borrower_financial_profiles WHERE auth_user_id IN (${testUsers.join(',')});`);
   await db.query(`DELETE FROM verification_cases WHERE auth_user_id IN (${testUsers.join(',')});`);
   await db.query(`DELETE FROM borrower_profiles WHERE participant_id IN (${testUsers.join(',')});`);
-  await db.query(`DELETE FROM participants WHERE id IN (${testUsers.join(',')});`);
+  try {
+    await db.query(`DELETE FROM participants WHERE id IN (${testUsers.join(',')});`);
+  } catch {
+    // If restricted by audit events, ignore
+  }
   await db.query(`DELETE FROM auth_users WHERE id IN (${testUsers.join(',')});`);
 
   // Seed Users

@@ -62,7 +62,11 @@ export async function runPhase11_1_2Tests(): Promise<{ passed: number; failed: n
   await client.query(`DELETE FROM borrower_profiles WHERE participant_id IN (9811, 9812);`);
   await client.query(`DELETE FROM lender_profiles WHERE participant_id IN (9911, 9912);`);
   await client.query(`DELETE FROM customer_profiles WHERE participant_id IN (9811, 9812, 9911, 9912);`);
-  await client.query(`DELETE FROM participants WHERE id IN (9811, 9812, 9911, 9912);`);
+  try {
+    await client.query(`DELETE FROM participants WHERE id IN (9811, 9812, 9911, 9912);`);
+  } catch {
+    // If restricted by audit events, ignore
+  }
 
   // 2. Setup Test Participants & Profiles
   await client.query(`

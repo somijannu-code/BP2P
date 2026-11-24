@@ -33,11 +33,11 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 29, `MigrationRunner applied exactly 29 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 30, `MigrationRunner applied exactly 30 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 29, 'schema_migrations contains 29 rows');
+    assert(migRecords.rows.length === 30, 'schema_migrations contains 30 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
@@ -67,6 +67,7 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(migRecords.rows[26].version === '027', 'Twenty-seventh migration is version 027');
     assert(migRecords.rows[27].version === '028', 'Twenty-eighth migration is version 028');
     assert(migRecords.rows[28].version === '029', 'Twenty-ninth migration is version 029');
+    assert(migRecords.rows[29].version === '030', 'Thirtieth migration is version 030');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);
@@ -143,6 +144,16 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(tableNames.has('participant_eligibility_policies'), "Table 'participant_eligibility_policies' exists (Migration 029)");
     assert(tableNames.has('participant_eligibility_decisions'), "Table 'participant_eligibility_decisions' exists (Migration 029)");
     assert(tableNames.has('participant_eligibility_audit_events'), "Table 'participant_eligibility_audit_events' exists (Migration 029)");
+
+    // Verify Migration 030 columns on participant_eligibility_policies
+    const polCols = await db.query<any>(
+      "SELECT column_name FROM information_schema.columns WHERE table_name = 'participant_eligibility_policies';"
+    );
+    const polColNames = new Set(polCols.rows.map((r: any) => r.column_name));
+    assert(polColNames.has('approval_status'), "participant_eligibility_policies has 'approval_status' (Migration 030)");
+    assert(polColNames.has('is_board_approved'), "participant_eligibility_policies has 'is_board_approved' (Migration 030)");
+    assert(polColNames.has('is_production_authorized'), "participant_eligibility_policies has 'is_production_authorized' (Migration 030)");
+    assert(polColNames.has('provisional_notice'), "participant_eligibility_policies has 'provisional_notice' (Migration 030)");
 
     // Verify Sec_6_4_6 exists in dpdp_commencement_register
     const regRes = await db.query<any>(
@@ -225,4 +236,12 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
 
   await db.close();
   return { passed, failed, errors };
+}
+
+if (require.main === module) {
+  runSchemaTests().then((res) => {
+    console.log(`Schema Tests: ${res.passed} passed, ${res.failed} failed`);
+    if (res.errors.length) console.error(res.errors);
+    process.exit(res.failed > 0 ? 1 : 0);
+  });
 }

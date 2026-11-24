@@ -81,6 +81,7 @@ import { runPhase23CommitmentAggregationReadinessTests } from './phase-23/commit
 import { runPhase23_1RegulatoryEvidenceClosureTests } from './phase-23.1/regulatory-evidence-closure.test';
 import { runPhase23_1_1FinalRegulatoryClassificationClosureTests } from './phase-23.1.1/final-regulatory-classification-closure.test';
 import { runPhase24ParticipantDueDiligenceTests } from './phase-24/participant-due-diligence-eligibility.test';
+import { runPhase24_1AuditImmutabilityPolicyProvenanceTests } from './phase-24.1/audit-immutability-policy-provenance.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -172,6 +173,7 @@ async function main() {
     { name: 'Phase 23.1 Regulatory Correction, Independent Verification & Evidence Closure', fn: runPhase23_1RegulatoryEvidenceClosureTests },
     { name: 'Phase 23.1.1 Final Regulatory Classification & Evidence Closure', fn: runPhase23_1_1FinalRegulatoryClassificationClosureTests },
     { name: 'Phase 24 Participant Due Diligence, KYC & Eligibility Enforcement', fn: runPhase24ParticipantDueDiligenceTests },
+    { name: 'Phase 24.1 Eligibility Audit Immutability & Board Policy Provenance', fn: runPhase24_1AuditImmutabilityPolicyProvenanceTests },
   ];
 
   for (const suite of suites) {

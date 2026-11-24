@@ -82,8 +82,12 @@ export async function runPhase22_1CommitmentIntegrityAuditTests(): Promise<{
   await db.query(`DELETE FROM borrower_loan_requests WHERE auth_user_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM lender_profiles WHERE participant_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM borrower_profiles WHERE participant_id IN (${allTestUserIds.join(',')});`);
-  await db.query(`DELETE FROM auth_users WHERE id IN (${allTestUserIds.join(',')});`);
-  await db.query(`DELETE FROM participants WHERE id IN (${allTestUserIds.join(',')});`);
+  try {
+    await db.query(`DELETE FROM auth_users WHERE id IN (${allTestUserIds.join(',')});`);
+    await db.query(`DELETE FROM participants WHERE id IN (${allTestUserIds.join(',')});`);
+  } catch (_e) {
+    // ON DELETE RESTRICT: participants with immutable eligibility audit events cannot be deleted
+  }
 
   // Seed Participants & Auth Users
   for (const uid of testLenderIds) {
@@ -866,8 +870,12 @@ export async function runPhase22_1CommitmentIntegrityAuditTests(): Promise<{
   await db.query(`DELETE FROM borrower_loan_requests WHERE auth_user_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM borrower_profiles WHERE participant_id IN (${allTestUserIds.join(',')});`);
   await db.query(`DELETE FROM lender_profiles WHERE participant_id IN (${allTestUserIds.join(',')});`);
-  await db.query(`DELETE FROM auth_users WHERE id IN (${allTestUserIds.join(',')});`);
-  await db.query(`DELETE FROM participants WHERE id IN (${allTestUserIds.join(',')});`);
+  try {
+    await db.query(`DELETE FROM auth_users WHERE id IN (${allTestUserIds.join(',')});`);
+    await db.query(`DELETE FROM participants WHERE id IN (${allTestUserIds.join(',')});`);
+  } catch (_e) {
+    // ON DELETE RESTRICT: participants with immutable eligibility audit events cannot be deleted
+  }
 
   console.log(`\nPhase 22.1 Tests Completed: ${passed} passed, ${failed} failed.\n`);
   return { passed, failed, errors };
