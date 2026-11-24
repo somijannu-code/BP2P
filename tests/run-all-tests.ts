@@ -84,6 +84,7 @@ import { runPhase24ParticipantDueDiligenceTests } from './phase-24/participant-d
 import { runPhase24_1AuditImmutabilityPolicyProvenanceTests } from './phase-24.1/audit-immutability-policy-provenance.test';
 import { runPhase25LoanAgreementPreDisbursementTests } from './phase-25/loan-agreement-pre-disbursement.test';
 import { runPhase25_1AgreementLifecycleConcurrencyClosureTests } from './phase-25.1/agreement-lifecycle-concurrency-closure.test';
+import { runPhase26RepaymentServicingDelinquencyTests } from './phase-26/repayment-schedule-servicing-delinquency.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -178,6 +179,7 @@ async function main() {
     { name: 'Phase 24.1 Eligibility Audit Immutability & Board Policy Provenance', fn: runPhase24_1AuditImmutabilityPolicyProvenanceTests },
     { name: 'Phase 25 Loan Agreement Generation & Pre-Disbursement Readiness', fn: runPhase25LoanAgreementPreDisbursementTests },
     { name: 'Phase 25.1 Agreement Lifecycle, Acceptance Integrity & Concurrency Closure', fn: runPhase25_1AgreementLifecycleConcurrencyClosureTests },
+    { name: 'Phase 26 Repayment Schedule Management, Loan Servicing & Delinquency Tracking', fn: runPhase26RepaymentServicingDelinquencyTests },
   ];
 
   for (const suite of suites) {
