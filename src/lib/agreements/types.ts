@@ -38,10 +38,19 @@ export type AgreementAcceptanceStatus = 'ACCEPTED' | 'REJECTED' | 'INVALIDATED';
 
 export type AgreementParticipantRole = 'BORROWER' | 'LENDER';
 
+/**
+ * Authenticated Electronic Acceptance Method.
+ * 
+ * Statutory & Regulatory Boundary:
+ * An authenticated electronic acceptance record binding participant identity to a SHA-256
+ * agreement content digest does NOT constitute a statutory digital/electronic signature
+ * under Section 3 or Section 3A of the Information Technology Act, 2000 (such as Aadhaar eSign or DSC).
+ * A full e-Signature integration (e.g. C-DAC / NSDL eSign ESP) is an explicit future production requirement.
+ */
 export type AgreementAcceptanceMethod =
   | 'EXPLICIT_AFFIRMATIVE_CLICK'
   | 'OTP_AUTHENTICATED_CLICK'
-  | 'DIGITAL_SIGNATURE';
+  | 'DIGITAL_SIGNATURE'; // Note: Reserved for future eSign ESP integration
 
 export type AgreementReadinessStatus =
   | 'EVALUATING'

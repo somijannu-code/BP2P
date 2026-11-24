@@ -446,27 +446,32 @@ export function LoanAgreementManagementConsole({
           </div>
 
           {/* Quick Simulation Buttons for QA */}
-          <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg flex flex-wrap items-center gap-3">
-            <span className="text-xs font-semibold text-blue-900">Sandbox Simulation Actions:</span>
-            {!agreement.borrower_accepted && (
-              <button
-                onClick={() => handleAccept('BORROWER')}
-                disabled={actionLoading}
-                className="px-3 py-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs rounded transition"
-              >
-                Sign as Borrower ({agreement.borrower_id})
-              </button>
-            )}
-            {participations.map((p, idx) => (
-              <button
-                key={p.id}
-                onClick={() => handleAccept('LENDER', p.commitment_id)}
-                disabled={actionLoading}
-                className="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs rounded transition"
-              >
-                Sign as Lender #{idx + 1} ({p.lender_id})
-              </button>
-            ))}
+          <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs font-semibold text-blue-900">Sandbox Acceptance Actions:</span>
+              {!agreement.borrower_accepted && (
+                <button
+                  onClick={() => handleAccept('BORROWER')}
+                  disabled={actionLoading}
+                  className="px-3 py-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs rounded transition"
+                >
+                  Record Electronic Acceptance as Borrower ({agreement.borrower_id})
+                </button>
+              )}
+              {participations.map((p, idx) => (
+                <button
+                  key={p.id}
+                  onClick={() => handleAccept('LENDER', p.commitment_id)}
+                  disabled={actionLoading}
+                  className="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs rounded transition"
+                >
+                  Record Electronic Acceptance as Lender #{idx + 1} ({p.lender_id})
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-blue-800 leading-relaxed">
+              <strong>Statutory Boundary Notice:</strong> This action creates an <em>authenticated electronic acceptance record</em> binding the participant identity to the SHA-256 agreement terms digest. It does not constitute a statutory digital/electronic signature under Section 3 or 3A of the Information Technology Act, 2000 (such as Aadhaar eSign or DSC), which is a future production requirement.
+            </p>
           </div>
 
           <div className="overflow-x-auto">

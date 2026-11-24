@@ -43,22 +43,28 @@ export class PreDisbursementReadinessService {
     dbClient?: DatabaseClient
   ): Promise<LoanAgreementReadinessReport> {
     const client = dbClient || (await PostgresConnectionManager.getClient());
+    await client.query('BEGIN;');
 
-    // 1. Lock and load the agreement
-    const agreementRes = await client.query(
-      `SELECT a.*, r.requested_amount_paise, r.requested_tenure_months,
-              COALESCE(l.indicative_interest_rate_bps, 1400) as interest_rate_bps
-       FROM p2p_loan_agreements a
-       JOIN borrower_loan_requests r ON a.loan_request_id = r.id
-       LEFT JOIN marketplace_listings l ON a.marketplace_listing_id = l.id
-       WHERE a.id = $1;`,
-      [agreementId.toString()]
-    );
+    try {
+      // 1. Lock and load the agreement
+      const lockRes = await client.query(
+        `SELECT id FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`,
+        [agreementId.toString()]
+      );
+      if (lockRes.rows.length === 0) {
+        throw new Error(`AGREEMENT_NOT_FOUND: No agreement found with ID ${agreementId}`);
+      }
 
-    if (agreementRes.rows.length === 0) {
-      throw new Error(`AGREEMENT_NOT_FOUND: No agreement found with ID ${agreementId}`);
-    }
-    const agreement: P2pLoanAgreementRecord = agreementRes.rows[0];
+      const agreementRes = await client.query(
+        `SELECT a.*, r.requested_amount_paise, r.requested_tenure_months,
+                COALESCE(l.indicative_interest_rate_bps, 1400) as interest_rate_bps
+         FROM p2p_loan_agreements a
+         JOIN borrower_loan_requests r ON a.loan_request_id = r.id
+         LEFT JOIN marketplace_listings l ON a.marketplace_listing_id = l.id
+         WHERE a.id = $1;`,
+        [agreementId.toString()]
+      );
+      const agreement: P2pLoanAgreementRecord = agreementRes.rows[0];
 
     // 2. Load active version
     const versionRes = await client.query(
@@ -424,10 +430,53 @@ export class PreDisbursementReadinessService {
           actorUserId ? actorUserId.toString() : null,
           agreement.status,
           'All 10 pre-disbursement readiness gates passed. Agreement is PRE-DISBURSEMENT READY (Sandbox only).',
-          JSON.stringify({ snapshotHash, gatesCount: gateResults.length }),
+          safeJsonStringify({ snapshotHash, gatesCount: gateResults.length }),
+        ]
+      );
+    } else if (!isPreDisbursementReady && agreement.is_pre_disbursement_ready) {
+      const demotedStatus = !isNotExpired
+        ? 'EXPIRED'
+        : agreement.status === 'PRE_DISBURSEMENT_READY'
+        ? 'ALL_PARTIES_ACCEPTED'
+        : agreement.status;
+
+      await client.query(
+        `UPDATE p2p_loan_agreements
+         SET is_pre_disbursement_ready = FALSE,
+             status = $1,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2;`,
+        [demotedStatus, agreement.id]
+      );
+
+      await client.query(
+        `INSERT INTO p2p_loan_agreement_audit_events (
+            agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
+            from_status, to_status, notes, payload
+         ) VALUES ($1, $2, 'PRE_DISBURSEMENT_READINESS_REVOKED', $3, 'COMPLIANCE', $4, $5, $6, $7);`,
+        [
+          agreement.id,
+          agreement.agreement_uuid,
+          actorUserId ? actorUserId.toString() : null,
+          agreement.status,
+          demotedStatus,
+          `Pre-disbursement readiness revoked due to gate failures: ${blockers.join('; ')}`,
+          safeJsonStringify({ snapshotHash, blockers, gatesCount: gateResults.length }),
         ]
       );
     }
+
+    await client.query('COMMIT;');
+
+    const effectiveStatus = isPreDisbursementReady
+      ? 'PRE_DISBURSEMENT_READY'
+      : agreement.is_pre_disbursement_ready && !isPreDisbursementReady
+      ? !isNotExpired
+        ? 'EXPIRED'
+        : agreement.status === 'PRE_DISBURSEMENT_READY'
+        ? 'ALL_PARTIES_ACCEPTED'
+        : agreement.status
+      : agreement.status;
 
     return {
       agreementId: BigInt(agreement.id),
@@ -436,12 +485,179 @@ export class PreDisbursementReadinessService {
       versionNumber: activeVersion.version_number,
       contentHash: activeVersion.content_hash,
       isPreDisbursementReady,
-      status: isPreDisbursementReady ? 'PRE_DISBURSEMENT_READY' : agreement.status,
+      status: effectiveStatus,
       evaluatedAt,
       gateResults,
       blockers,
       evidenceSnapshot,
       snapshotHash,
     };
+  } catch (err) {
+    await client.query('ROLLBACK;');
+    throw err;
+  }
+}
+
+  /**
+   * Invalidates pre-disbursement readiness for any active agreements involving a participant
+   * whose eligibility has been revoked or suspended.
+   */
+  public static async invalidateReadinessForParticipant(
+    participantId: bigint,
+    reason: string,
+    actorUserId?: bigint,
+    dbClient?: DatabaseClient
+  ): Promise<number> {
+    const client = dbClient || (await PostgresConnectionManager.getClient());
+    await client.query('BEGIN;');
+    try {
+      const res = await client.query(
+        `SELECT a.id, a.agreement_uuid, a.status
+         FROM p2p_loan_agreements a
+         WHERE (a.is_pre_disbursement_ready = TRUE OR a.status = 'PRE_DISBURSEMENT_READY')
+           AND (
+             a.borrower_id = $1
+             OR a.id IN (
+               SELECT v.agreement_id
+               FROM p2p_loan_agreement_versions v
+               JOIN p2p_loan_agreement_lender_participations p ON v.id = p.agreement_version_id
+               WHERE v.status = 'ACTIVE' AND p.lender_id = $1
+             )
+           )
+         FOR UPDATE;`,
+        [participantId.toString()]
+      );
+
+      let revokedCount = 0;
+      for (const row of res.rows) {
+        const fromStatus = row.status;
+        const toStatus = fromStatus === 'PRE_DISBURSEMENT_READY' ? 'ALL_PARTIES_ACCEPTED' : fromStatus;
+
+        await client.query(
+          `UPDATE p2p_loan_agreements
+           SET is_pre_disbursement_ready = FALSE,
+               status = $1,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $2;`,
+          [toStatus, row.id]
+        );
+
+        // Update latest readiness evaluation to REVOKED
+        await client.query(
+          `UPDATE p2p_loan_agreement_readiness_evaluations
+           SET evaluation_status = 'REVOKED',
+               is_ready = FALSE
+           WHERE id = (
+             SELECT id FROM p2p_loan_agreement_readiness_evaluations
+             WHERE agreement_id = $1
+             ORDER BY id DESC LIMIT 1
+           );`,
+          [row.id]
+        );
+
+        await client.query(
+          `INSERT INTO p2p_loan_agreement_audit_events (
+              agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
+              from_status, to_status, notes, payload
+           ) VALUES ($1, $2, 'PRE_DISBURSEMENT_READINESS_REVOKED', $3, 'COMPLIANCE', $4, $5, $6, $7);`,
+          [
+            row.id,
+            row.agreement_uuid,
+            actorUserId ? actorUserId.toString() : null,
+            fromStatus,
+            toStatus,
+            `Pre-disbursement readiness revoked: Participant ${participantId} eligibility invalidated (${reason})`,
+            safeJsonStringify({ participantId: participantId.toString(), reason }),
+          ]
+        );
+        revokedCount++;
+      }
+
+      await client.query('COMMIT;');
+      return revokedCount;
+    } catch (err) {
+      await client.query('ROLLBACK;');
+      throw err;
+    }
+  }
+
+  /**
+   * Invalidates pre-disbursement readiness for any active agreements involving a commitment
+   * that was withdrawn or cancelled.
+   */
+  public static async invalidateReadinessForCommitment(
+    commitmentId: bigint,
+    reason: string,
+    actorUserId?: bigint,
+    dbClient?: DatabaseClient
+  ): Promise<number> {
+    const client = dbClient || (await PostgresConnectionManager.getClient());
+    await client.query('BEGIN;');
+    try {
+      const res = await client.query(
+        `SELECT a.id, a.agreement_uuid, a.status
+         FROM p2p_loan_agreements a
+         WHERE (a.is_pre_disbursement_ready = TRUE OR a.status = 'PRE_DISBURSEMENT_READY')
+           AND a.id IN (
+             SELECT v.agreement_id
+             FROM p2p_loan_agreement_versions v
+             JOIN p2p_loan_agreement_lender_participations p ON v.id = p.agreement_version_id
+             WHERE v.status = 'ACTIVE' AND p.commitment_id = $1
+           )
+         FOR UPDATE;`,
+        [commitmentId.toString()]
+      );
+
+      let revokedCount = 0;
+      for (const row of res.rows) {
+        const fromStatus = row.status;
+        const toStatus = fromStatus === 'PRE_DISBURSEMENT_READY' ? 'ALL_PARTIES_ACCEPTED' : fromStatus;
+
+        await client.query(
+          `UPDATE p2p_loan_agreements
+           SET is_pre_disbursement_ready = FALSE,
+               status = $1,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $2;`,
+          [toStatus, row.id]
+        );
+
+        // Update latest readiness evaluation to REVOKED
+        await client.query(
+          `UPDATE p2p_loan_agreement_readiness_evaluations
+           SET evaluation_status = 'REVOKED',
+               is_ready = FALSE
+           WHERE id = (
+             SELECT id FROM p2p_loan_agreement_readiness_evaluations
+             WHERE agreement_id = $1
+             ORDER BY id DESC LIMIT 1
+           );`,
+          [row.id]
+        );
+
+        await client.query(
+          `INSERT INTO p2p_loan_agreement_audit_events (
+              agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
+              from_status, to_status, notes, payload
+           ) VALUES ($1, $2, 'PRE_DISBURSEMENT_READINESS_REVOKED', $3, 'COMPLIANCE', $4, $5, $6, $7);`,
+          [
+            row.id,
+            row.agreement_uuid,
+            actorUserId ? actorUserId.toString() : null,
+            fromStatus,
+            toStatus,
+            `Pre-disbursement readiness revoked: Commitment ${commitmentId} invalidated (${reason})`,
+            safeJsonStringify({ commitmentId: commitmentId.toString(), reason }),
+          ]
+        );
+        revokedCount++;
+      }
+
+      await client.query('COMMIT;');
+      return revokedCount;
+    } catch (err) {
+      await client.query('ROLLBACK;');
+      throw err;
+    }
   }
 }

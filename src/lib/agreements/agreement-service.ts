@@ -46,6 +46,72 @@ export class LoanAgreementService {
   }
 
   /**
+   * Helper to execute within a database transaction (BEGIN ... COMMIT/ROLLBACK)
+   */
+  private static async withTransaction<T>(
+    operation: (client: DatabaseClient) => Promise<T>,
+    externalClient?: DatabaseClient
+  ): Promise<T> {
+    const client = externalClient || (await PostgresConnectionManager.getClient());
+    if (client.withTransaction) {
+      return client.withTransaction(operation);
+    }
+    await client.query('BEGIN;');
+    try {
+      const result = await operation(client);
+      await client.query('COMMIT;');
+      return result;
+    } catch (err) {
+      try {
+        await client.query('ROLLBACK;');
+      } catch {}
+      throw err;
+    }
+  }
+
+  /**
+   * Helper to inspect and expire a lapsed agreement in an independent transaction
+   */
+  private static async checkAndExpireIfLapsed(
+    agreementId: bigint,
+    actorUserId: bigint,
+    actorRole: string,
+    dbClient?: DatabaseClient
+  ): Promise<void> {
+    const client = dbClient || (await PostgresConnectionManager.getClient());
+    const res = await client.query(
+      `SELECT id, agreement_uuid, status, expires_at FROM p2p_loan_agreements WHERE id = $1;`,
+      [agreementId.toString()]
+    );
+    if (res.rows.length === 0) return;
+    const ag = res.rows[0];
+    if (new Date(ag.expires_at) <= new Date() && !['CANCELLED', 'EXPIRED', 'REJECTED'].includes(ag.status)) {
+      await client.query(
+        `UPDATE p2p_loan_agreements
+         SET status = 'EXPIRED', is_pre_disbursement_ready = FALSE, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1;`,
+        [ag.id]
+      );
+      await client.query(
+        `INSERT INTO p2p_loan_agreement_audit_events (
+            agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
+            from_status, to_status, notes, payload
+         ) VALUES ($1, $2, 'AGREEMENT_EXPIRED', $3, $4, $5, 'EXPIRED', $6, $7);`,
+        [
+          ag.id,
+          ag.agreement_uuid,
+          actorUserId.toString(),
+          actorRole,
+          ag.status,
+          `Agreement ${ag.id} automatically marked EXPIRED due to passing expires_at deadline (${ag.expires_at}).`,
+          JSON.stringify({ agreementId: ag.id, previousStatus: ag.status }),
+        ]
+      );
+      throw new Error(`AGREEMENT_EXPIRED: Agreement expired on ${ag.expires_at}`);
+    }
+  }
+
+  /**
    * Generates a new P2P Loan Agreement Draft from an approved Loan Formation Readiness Evaluation
    */
   public static async createAgreementDraft(
@@ -54,8 +120,16 @@ export class LoanAgreementService {
     actorRole: string = 'OPERATIONS_MAKER',
     dbClient?: DatabaseClient
   ): Promise<{ agreement: P2pLoanAgreementRecord; version: P2pLoanAgreementVersionRecord }> {
-    return this.withClient(async (client) => {
+    return this.withTransaction(async (client) => {
       // 1. Verify and lock the readiness evaluation
+      const lockRes = await client.query(
+        `SELECT id FROM loan_formation_readiness_evaluations WHERE id = $1 FOR UPDATE;`,
+        [readinessEvaluationId.toString()]
+      );
+      if (lockRes.rows.length === 0) {
+        throw new Error(`READINESS_EVALUATION_NOT_FOUND: No evaluation found with ID ${readinessEvaluationId}`);
+      }
+
       const evalRes = await client.query(
         `SELECT e.*, r.id as req_id, r.borrower_id as req_borrower_id, r.requested_amount_paise,
                 r.requested_tenure_months, r.loan_purpose,
@@ -66,10 +140,6 @@ export class LoanAgreementService {
          WHERE e.id = $1;`,
         [readinessEvaluationId.toString()]
       );
-
-      if (evalRes.rows.length === 0) {
-        throw new Error(`READINESS_EVALUATION_NOT_FOUND: No evaluation found with ID ${readinessEvaluationId}`);
-      }
 
       const evaluation = evalRes.rows[0];
       if (!evaluation.is_formation_ready || evaluation.readiness_status !== 'FORMATION_READY') {
@@ -327,9 +397,10 @@ export class LoanAgreementService {
     actorRole: string = 'OPERATIONS_MAKER',
     dbClient?: DatabaseClient
   ): Promise<P2pLoanAgreementRecord> {
-    return this.withClient(async (client) => {
+    await this.checkAndExpireIfLapsed(agreementId, actorUserId, actorRole, dbClient);
+    return this.withTransaction(async (client) => {
       const res = await client.query(
-        `SELECT * FROM p2p_loan_agreements WHERE id = $1;`,
+        `SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`,
         [agreementId.toString()]
       );
       if (res.rows.length === 0) {
@@ -342,6 +413,27 @@ export class LoanAgreementService {
       }
 
       if (new Date(agreement.expires_at) <= new Date()) {
+        await client.query(
+          `UPDATE p2p_loan_agreements
+           SET status = 'EXPIRED', is_pre_disbursement_ready = FALSE, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1;`,
+          [agreement.id]
+        );
+        await client.query(
+          `INSERT INTO p2p_loan_agreement_audit_events (
+              agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
+              from_status, to_status, notes, payload
+           ) VALUES ($1, $2, 'AGREEMENT_EXPIRED', $3, $4, $5, 'EXPIRED', $6, $7);`,
+          [
+            agreement.id,
+            agreement.agreement_uuid,
+            actorUserId.toString(),
+            actorRole,
+            agreement.status,
+            `Agreement ${agreement.id} expired on ${agreement.expires_at}.`,
+            JSON.stringify({ agreementId: agreement.id }),
+          ]
+        );
         throw new Error(`AGREEMENT_EXPIRED: Agreement expired on ${agreement.expires_at}`);
       }
 
@@ -385,9 +477,10 @@ export class LoanAgreementService {
     userAgent: string = 'Bankscart-Browser/1.0',
     dbClient?: DatabaseClient
   ): Promise<{ agreement: P2pLoanAgreementRecord; acceptance: P2pLoanAgreementAcceptanceRecord }> {
-    return this.withClient(async (client) => {
+    await this.checkAndExpireIfLapsed(agreementId, borrowerUserId, 'BORROWER', dbClient);
+    return this.withTransaction(async (client) => {
       const agreementRes = await client.query(
-        `SELECT * FROM p2p_loan_agreements WHERE id = $1;`,
+        `SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`,
         [agreementId.toString()]
       );
       if (agreementRes.rows.length === 0) {
@@ -403,6 +496,26 @@ export class LoanAgreementService {
       }
 
       if (new Date(agreement.expires_at) <= new Date()) {
+        await client.query(
+          `UPDATE p2p_loan_agreements
+           SET status = 'EXPIRED', is_pre_disbursement_ready = FALSE, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1;`,
+          [agreement.id]
+        );
+        await client.query(
+          `INSERT INTO p2p_loan_agreement_audit_events (
+              agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
+              from_status, to_status, notes, payload
+           ) VALUES ($1, $2, 'AGREEMENT_EXPIRED', $3, 'BORROWER', $4, 'EXPIRED', $5, $6);`,
+          [
+            agreement.id,
+            agreement.agreement_uuid,
+            borrowerUserId.toString(),
+            agreement.status,
+            `Agreement ${agreement.id} expired on ${agreement.expires_at}.`,
+            JSON.stringify({ agreementId: agreement.id }),
+          ]
+        );
         throw new Error(`AGREEMENT_EXPIRED: Agreement expired on ${agreement.expires_at}`);
       }
 
@@ -512,9 +625,10 @@ export class LoanAgreementService {
     userAgent: string = 'Bankscart-Browser/1.0',
     dbClient?: DatabaseClient
   ): Promise<{ agreement: P2pLoanAgreementRecord; acceptance: P2pLoanAgreementAcceptanceRecord }> {
-    return this.withClient(async (client) => {
+    await this.checkAndExpireIfLapsed(agreementId, lenderUserId, 'LENDER', dbClient);
+    return this.withTransaction(async (client) => {
       const agreementRes = await client.query(
-        `SELECT * FROM p2p_loan_agreements WHERE id = $1;`,
+        `SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`,
         [agreementId.toString()]
       );
       if (agreementRes.rows.length === 0) {
@@ -529,6 +643,26 @@ export class LoanAgreementService {
       }
 
       if (new Date(agreement.expires_at) <= new Date()) {
+        await client.query(
+          `UPDATE p2p_loan_agreements
+           SET status = 'EXPIRED', is_pre_disbursement_ready = FALSE, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1;`,
+          [agreement.id]
+        );
+        await client.query(
+          `INSERT INTO p2p_loan_agreement_audit_events (
+              agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
+              from_status, to_status, notes, payload
+           ) VALUES ($1, $2, 'AGREEMENT_EXPIRED', $3, 'LENDER', $4, 'EXPIRED', $5, $6);`,
+          [
+            agreement.id,
+            agreement.agreement_uuid,
+            lenderUserId.toString(),
+            agreement.status,
+            `Agreement ${agreement.id} expired on ${agreement.expires_at}.`,
+            JSON.stringify({ agreementId: agreement.id }),
+          ]
+        );
         throw new Error(`AGREEMENT_EXPIRED: Agreement expired on ${agreement.expires_at}`);
       }
 
@@ -645,9 +779,9 @@ export class LoanAgreementService {
     rejectionReason: string,
     dbClient?: DatabaseClient
   ): Promise<P2pLoanAgreementRecord> {
-    return this.withClient(async (client) => {
+    return this.withTransaction(async (client) => {
       const res = await client.query(
-        `SELECT * FROM p2p_loan_agreements WHERE id = $1;`,
+        `SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`,
         [agreementId.toString()]
       );
       if (res.rows.length === 0) {
@@ -662,6 +796,7 @@ export class LoanAgreementService {
       const updateRes = await client.query(
         `UPDATE p2p_loan_agreements
          SET status = 'REJECTED',
+             is_pre_disbursement_ready = FALSE,
              cancellation_reason = $1,
              cancelled_at = CURRENT_TIMESTAMP,
              updated_at = CURRENT_TIMESTAMP
@@ -707,9 +842,9 @@ export class LoanAgreementService {
     invalidationReason: string = 'Material terms modified',
     dbClient?: DatabaseClient
   ): Promise<{ agreement: P2pLoanAgreementRecord; newVersion: P2pLoanAgreementVersionRecord }> {
-    return this.withClient(async (client) => {
+    return this.withTransaction(async (client) => {
       const res = await client.query(
-        `SELECT * FROM p2p_loan_agreements WHERE id = $1;`,
+        `SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`,
         [agreementId.toString()]
       );
       if (res.rows.length === 0) {
@@ -724,7 +859,8 @@ export class LoanAgreementService {
       // 1. Invalidate current active version
       const oldVersionRes = await client.query(
         `SELECT * FROM p2p_loan_agreement_versions
-         WHERE agreement_id = $1 AND version_number = $2;`,
+         WHERE agreement_id = $1 AND version_number = $2
+         FOR UPDATE;`,
         [agreementId.toString(), agreement.current_version_number]
       );
       if (oldVersionRes.rows.length === 0) {
@@ -912,9 +1048,9 @@ export class LoanAgreementService {
     cancellationReason: string,
     dbClient?: DatabaseClient
   ): Promise<P2pLoanAgreementRecord> {
-    return this.withClient(async (client) => {
+    return this.withTransaction(async (client) => {
       const res = await client.query(
-        `SELECT * FROM p2p_loan_agreements WHERE id = $1;`,
+        `SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`,
         [agreementId.toString()]
       );
       if (res.rows.length === 0) {
@@ -929,6 +1065,7 @@ export class LoanAgreementService {
       const updateRes = await client.query(
         `UPDATE p2p_loan_agreements
          SET status = 'CANCELLED',
+             is_pre_disbursement_ready = FALSE,
              cancellation_reason = $1,
              cancelled_at = CURRENT_TIMESTAMP,
              updated_at = CURRENT_TIMESTAMP
@@ -955,6 +1092,52 @@ export class LoanAgreementService {
       );
 
       return updatedAgreement;
+    }, dbClient);
+  }
+
+  /**
+   * Identifies and transitions lapsed agreements to EXPIRED
+   */
+  public static async expireLapsedAgreements(
+    actorUserId?: bigint,
+    dbClient?: DatabaseClient
+  ): Promise<number> {
+    return this.withTransaction(async (client) => {
+      const lapsedRes = await client.query(
+        `SELECT id, agreement_uuid, status, current_version_number
+         FROM p2p_loan_agreements
+         WHERE expires_at <= CURRENT_TIMESTAMP
+           AND status NOT IN ('CANCELLED', 'EXPIRED', 'REJECTED')
+         FOR UPDATE;`
+      );
+
+      for (const row of lapsedRes.rows) {
+        await client.query(
+          `UPDATE p2p_loan_agreements
+           SET status = 'EXPIRED',
+               is_pre_disbursement_ready = FALSE,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1;`,
+          [row.id]
+        );
+
+        await client.query(
+          `INSERT INTO p2p_loan_agreement_audit_events (
+              agreement_id, agreement_uuid, event_type, actor_user_id, actor_role,
+              from_status, to_status, notes, payload
+           ) VALUES ($1, $2, 'AGREEMENT_EXPIRED', $3, 'SYSTEM', $4, 'EXPIRED', $5, $6);`,
+          [
+            row.id,
+            row.agreement_uuid,
+            actorUserId ? actorUserId.toString() : null,
+            row.status,
+            `Agreement ${row.id} automatically marked EXPIRED due to passing expires_at deadline.`,
+            JSON.stringify({ agreementId: row.id, previousStatus: row.status }),
+          ]
+        );
+      }
+
+      return lapsedRes.rows.length;
     }, dbClient);
   }
 }
