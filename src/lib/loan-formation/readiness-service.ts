@@ -4,14 +4,21 @@
 // Model A: Manual Marketplace & Explicit Individual Lender Affirmative Selection
 //
 // Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025
-//   Paragraph 26: ₹50,00,000 Lender Aggregate Limit across all P2P platforms
+//   Paragraph 4(11): Applicability of Master Direction - Know Your Customer (KYC) Direction, 2016
+//   Paragraph 23(1): Participant Due Diligence
+//   Paragraph 26: ₹50,00,000 Lender Aggregate Exposure Limit across all P2P platforms
 //                 (CA Net-Worth Certificate mandatory beyond ₹10,00,000)
-//   Paragraph 27: ₹10,00,000 Borrower Aggregate Borrowing Limit
-//   Paragraph 28: ₹50,000 Single Lender-to-Same-Borrower Cap
+//   Paragraph 27: ₹10,00,000 Borrower Aggregate Borrowing Limit across all P2P platforms
+//   Paragraph 28: ₹50,000 Single Lender-to-Same-Borrower Exposure Limit
 //   Paragraph 29: 36 Months Maximum Loan Tenure Cap
-//   Paragraph 32: Board-approved operational governance, risk management & Maker-Checker dual control
-//   Paragraph 34: Explicit individual lender affirmative selection & contract execution (Model A)
+//   Paragraph 30: Exposure-limit certificate / declaration from participants
+//   Paragraph 32(1): Board-Approved Participant Eligibility Criteria
+//   Paragraph 32(3): Board-Approved Policy concerning equitable, non-discriminatory matching/mapping
+//   Paragraph 34: Matching/mapping, individual lender approval and loan formation/disbursement prerequisites (Model A)
+//   Paragraph 40: Transparency and platform disclosures
+//   Paragraph 46: Lender risk declaration; no assurance or guarantee of recovery
 //
+// Internal Governance Controls: Maker-Checker Dual-Control Desk & 3-Way Anti-Collision Matrix under Board-Approved Policies
 // Total Financial Isolation: Zero Real Loans, Zero Escrow Movements, Zero Ledger Entries
 // =============================================================================
 
@@ -105,7 +112,7 @@ export class LoanFormationReadinessService {
       name: '100% Funding Target Match',
       passed: isFundingMatched,
       reason: fundingReason,
-      statutoryReference: 'Bankscart Model A Marketplace Architecture & Paragraph 32(3) Board Matching Policy (100% full manual funding match)',
+      statutoryReference: 'Bankscart Model A Architecture (Category C) & Board-Approved Matching Policy under Paragraph 32(3) (Category B Internal Governance: 100% full manual funding match prerequisite)',
       details: {
         requestedPaise: aggregation.requestedPrincipalPaise.toString(),
         committedPaise: aggregation.eligibleCommittedPaise.toString(),
@@ -255,7 +262,7 @@ export class LoanFormationReadinessService {
       name: 'Borrower Account & Identity Verification',
       passed: Boolean(isBorrowerActive),
       reason: borrowerStatusReason,
-      statutoryReference: 'RBI NBFC-P2P Directions 2025 Paragraph 32 (Customer Due Diligence & KYC)',
+      statutoryReference: 'RBI NBFC-P2P Directions 2025 Paragraph 23(1) (Participant Due Diligence), Paragraph 4(11) (Applicability of RBI KYC Directions) & Paragraph 32(1) (Board-Approved Participant Eligibility Criteria)',
     });
     if (!isBorrowerActive) {
       blockers.push(`BORROWER_STATUS_ACTIVE: ${borrowerStatusReason}`);
@@ -533,7 +540,7 @@ export class LoanFormationReadinessService {
         (snapshotObj?.borrowerId && snapshotObj.borrowerId.toString() === makerUserId.toString())
       ) {
         throw new Error(
-          `MAKER_IDENTITY_CONFLICT: Maker cannot be the borrower of the loan request (Paragraph 32 operational governance dual control).`
+          `MAKER_IDENTITY_CONFLICT: Maker cannot be the borrower of the loan request (Internal Governance Policy: Board-approved operational risk dual control).`
         );
       }
 
@@ -548,7 +555,7 @@ export class LoanFormationReadinessService {
         )
       ) {
         throw new Error(
-          `LENDER_CONFLICT_OF_INTEREST: Maker cannot be an active lender participant in this opportunity (Paragraph 32 operational governance dual control).`
+          `LENDER_CONFLICT_OF_INTEREST: Maker cannot be an active lender participant in this opportunity (Internal Governance Policy: Board-approved operational risk dual control).`
         );
       }
 
@@ -643,7 +650,7 @@ export class LoanFormationReadinessService {
       // 3. Strict Anti-Collision Check: Maker and Checker cannot be the same individual
       if (record.maker_user_id && record.maker_user_id.toString() === checkerUserId.toString()) {
         throw new Error(
-          `MAKER_CHECKER_COLLISION: Maker and Checker cannot be the same individual (Paragraph 32 operational governance dual-control segregation of duties).`
+          `MAKER_CHECKER_COLLISION: Maker and Checker cannot be the same individual (Internal Governance Policy: Board-approved operational dual-control segregation of duties).`
         );
       }
 
@@ -661,7 +668,7 @@ export class LoanFormationReadinessService {
         const makerParticipantId = makerUserRes.rows[0]?.participant_id?.toString();
         if (makerParticipantId && checkerParticipantId && makerParticipantId === checkerParticipantId) {
           throw new Error(
-            `MAKER_CHECKER_COLLISION: Maker and Checker cannot be the same individual or share the same participant identity (Paragraph 32 operational governance dual-control segregation of duties).`
+            `MAKER_CHECKER_COLLISION: Maker and Checker cannot be the same individual or share the same participant identity (Internal Governance Policy: Board-approved operational dual-control segregation of duties).`
           );
         }
       }
@@ -686,7 +693,7 @@ export class LoanFormationReadinessService {
         (checkerSnapshotObj?.borrowerId && checkerSnapshotObj.borrowerId.toString() === checkerUserId.toString())
       ) {
         throw new Error(
-          `CHECKER_IDENTITY_CONFLICT: Checker cannot be the borrower of the loan request (Paragraph 32 operational governance dual control).`
+          `CHECKER_IDENTITY_CONFLICT: Checker cannot be the borrower of the loan request (Internal Governance Policy: Board-approved operational risk dual control).`
         );
       }
 
@@ -701,7 +708,7 @@ export class LoanFormationReadinessService {
         )
       ) {
         throw new Error(
-          `LENDER_CONFLICT_OF_INTEREST: Checker cannot be an active lender participant in this opportunity (Paragraph 32 operational governance dual control).`
+          `LENDER_CONFLICT_OF_INTEREST: Checker cannot be an active lender participant in this opportunity (Internal Governance Policy: Board-approved operational risk dual control).`
         );
       }
 

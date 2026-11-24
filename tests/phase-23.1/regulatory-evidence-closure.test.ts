@@ -7,17 +7,20 @@
 //
 // Four-Tier Classification Architecture:
 //   - Category A: Statutory Requirement (Mandated by RBI NBFC-P2P Directions)
+//       * Para 4(11): Applicability of RBI KYC Directions
+//       * Para 23(1): Participant Due Diligence
 //       * Para 26: ₹10L / ₹50L Lender Aggregate Exposure Cap (CA cert required above ₹10L)
 //       * Para 27: ₹10L Aggregate Borrower Exposure Cap across all P2P platforms
-//       * Para 28: ₹50,000 Single Lender-to-Same-Borrower Exposure Cap
+//       * Para 28: ₹50,00,000 Single Lender-to-Same-Borrower Exposure Cap
 //       * Para 29: 36 Months Maximum Loan Tenure Cap
-//       * Para 30: Limit Adherence Certification
-//       * Para 32(1): Mandatory Customer Due Diligence (KYC/AML)
-//       * Para 34: Explicit Individual Lender Affirmative Selection & Disbursement Prerequisites
+//       * Para 30: Exposure-limit certificate / declaration
+//       * Para 32(1): Board-Approved Participant Eligibility Criteria
+//       * Para 32(3): Board-Approved Policy concerning equitable, non-discriminatory matching/mapping
+//       * Para 34: Explicit Individual Lender Affirmative Selection & Disbursement Prerequisites (Model A)
 //       * Para 40: Platform Transparency & Mandatory Borrower Disclosures
 //       * Para 46: Mandatory Statutory Risk Disclosures & No Assured Returns
 //   - Category B: Internal Governance Policy (Bankscart Board-Approved Rules)
-//       * Para 32: Operational Governance, Maker-Checker Dual Control Desk, 3-Way Anti-Collision Matrix, 100% full funding match
+//       * Internal Governance: Maker-Checker Dual Control Desk, 3-Way Anti-Collision Matrix, 100% full funding match under Board-Approved Policies
 //   - Category C: Product / Architecture Decision
 //       * Model A: Manual marketplace selection, non-alteration invariant (no trimming or haircutting of commitments)
 //   - Category D: Technical Security Control
@@ -423,6 +426,24 @@ export async function runPhase23_1RegulatoryEvidenceClosureTests(): Promise<{
     assert(
       gate6.statutoryReference?.includes('Paragraph 34') && gate6.statutoryReference?.includes('Paragraph 46'),
       `Gate 6 must cite Paragraph 34 and Paragraph 46, got: ${gate6.statutoryReference}`
+    );
+  });
+
+  await test('1.5 Statutory Category A & Internal Policy: Gate 7 verifies Paragraph 23(1), Paragraph 4(11) and Paragraph 32(1)', async () => {
+    const { loanRequestId, listingId } = await createCleanLoanRequestAndListing('P23_GATE7', 5000000n, 12);
+    const evalRes = await LoanFormationReadinessService.evaluateLoanFormationReadiness({
+      loanRequestId,
+      marketplaceListingId: listingId,
+    });
+
+    const gate7 = evalRes.gateResults.find((g) => g.gateId === 'BORROWER_STATUS_ACTIVE');
+    assert(gate7, 'Gate BORROWER_STATUS_ACTIVE must exist');
+    assert.strictEqual(gate7.passed, true);
+    assert(
+      gate7.statutoryReference?.includes('Paragraph 23(1)') &&
+      gate7.statutoryReference?.includes('Paragraph 4(11)') &&
+      gate7.statutoryReference?.includes('Paragraph 32(1)'),
+      `Gate 7 must cite Paragraph 23(1), 4(11), and 32(1), got: ${gate7.statutoryReference}`
     );
   });
 

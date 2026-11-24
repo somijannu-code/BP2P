@@ -4,14 +4,21 @@
 // Model A: Manual Marketplace & Explicit Individual Lender Affirmative Selection
 //
 // Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025
-//   Paragraph 26: ₹50,00,000 Lender Aggregate Limit across all P2P platforms
+//   Paragraph 4(11): Applicability of RBI KYC Directions
+//   Paragraph 23(1): Participant Due Diligence
+//   Paragraph 26: ₹50,00,000 Lender Aggregate Exposure Limit across all P2P platforms
 //                 (CA Net-Worth Certificate mandatory beyond ₹10,00,000)
-//   Paragraph 27: ₹10,00,000 Borrower Aggregate Borrowing Limit
-//   Paragraph 28: ₹50,000 Single Lender-to-Same-Borrower Cap
+//   Paragraph 27: ₹10,00,000 Borrower Aggregate Exposure Limit across all P2P platforms
+//   Paragraph 28: ₹50,000 Single Lender-to-Same-Borrower Exposure Limit
 //   Paragraph 29: 36 Months Maximum Loan Tenure Cap
-//   Paragraph 32: Board-approved Operational Governance & CDD
-//   Paragraph 34: Explicit Individual Lender Affirmative Selection (No Auto-Invest / No Pooling)
+//   Paragraph 30: Exposure-limit certificate / declaration from participants
+//   Paragraph 32(1): Board-Approved Participant Eligibility Criteria
+//   Paragraph 32(3): Board-Approved Policy concerning equitable, non-discriminatory matching/mapping
+//   Paragraph 34: Matching/mapping, individual lender approval and loan formation prerequisites (Model A)
+//   Paragraph 40: Transparency and platform disclosures
+//   Paragraph 46: Lender risk declaration; no assurance or guarantee of recovery
 //
+// Internal Governance Controls: 100% full funding match prerequisite under Board-Approved Policies
 // Total Financial Isolation: Zero Real Loans, Zero Escrow Movements, Zero Ledger Entries
 // =============================================================================
 

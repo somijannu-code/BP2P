@@ -63,7 +63,7 @@ The following table details the 5 regulatory misattributions corrected in Phase 
 | **Paragraph 24** (Erroneously cited for single borrower cap) | **Paragraph 28** | **Category A: Statutory Requirement** | Single lender exposure to same borrower shall not exceed ₹50,000 across all P2P platforms. | Corrected in `readiness-service.ts` (Gate 3), `LoanFormationReadinessQueue.tsx`, `service.ts`, test suites, and report. Note: Paragraph 24 actually governs permissible activities and prohibits credit guarantees/lending on own account. |
 | **Paragraph 28** (Erroneously cited for aggregate borrower cap) | **Paragraph 27** | **Category A: Statutory Requirement** | Aggregate exposure of a borrower shall not exceed ₹10,00,000 across all P2P platforms. | Corrected in `readiness-service.ts` (Gate 2), report tables, and validation error messages. |
 | **Paragraph 28** (Erroneously cited for maximum loan tenure) | **Paragraph 29** | **Category A: Statutory Requirement** | Maximum loan tenure shall not exceed 36 months. | Separated from Gate 2 borrower cap and explicitly cited as Paragraph 29 in `readiness-service.ts` and test assertions. |
-| **Paragraph 34** (Erroneously claimed to mandate Maker-Checker) | **Paragraph 32** (Internal Governance Policy) | **Category B: Internal Governance Policy** | Maker-Checker Dual-Control Desk, 3-Way Anti-Collision Matrix, and 100% full funding match. | Removed claim that RBI explicitly mandates Maker-Checker in Para 34. Correctly attributed to Board-Approved Operational Risk & Governance Policies under Paragraph 32. Note: Paragraph 34 actually mandates explicit individual lender selection (Model A) and disbursement prerequisites. |
+| **Paragraph 34** (Erroneously claimed to mandate Maker-Checker) | **Internal Governance Policy** (Informed by Para 32(3) non-discriminatory matching) | **Category B: Internal Governance Policy** | Maker-Checker Dual-Control Desk, 3-Way Anti-Collision Matrix, and 100% full funding match. | Removed claim that RBI explicitly mandates Maker-Checker in Para 34 or Para 32. Clarified that RBI Directions do not mention Maker-Checker; it is an internal operational risk governance policy adopted by Bankscart under its Board-approved risk framework. |
 | **Paragraph 46** (Erroneously claimed to mandate SHA-256 snapshot hashing) | **Paragraph 46** (Disclosures) + **Security Architecture** (Snapshot Hashing) | **Category A (Para 46)** + **Category D (Technical Security)** | Para 46: Mandatory risk disclosure & no assured returns.<br>Snapshot Hashing: Cryptographic data integrity. | Disentangled statutory mandate from technical implementation: Para 46 verified via lender risk declarations in Gate 6, while SHA-256 canonical hashing is explicitly categorized as Category D Technical Security Control. |
 
 ---
@@ -77,18 +77,20 @@ To prevent legal boundary conflations, all platform controls are strictly classi
 │                       BANKSCART PLATFORM GOVERNANCE                         │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  CATEGORY A: STATUTORY REQUIREMENTS (RBI NBFC-P2P Master Directions 2025)   │
+│  - Para 23(1) & Para 4(11): Participant Due Diligence (RBI KYC Master Direction)│
 │  - Para 26: Lender Aggregate Cap (₹10L without CA cert, ₹50L with CA cert) │
 │  - Para 27: Borrower Aggregate Cap (₹10L across all P2P platforms)          │
 │  - Para 28: Single Lender-to-Same-Borrower Cap (₹50,000 across platforms)   │
 │  - Para 29: Loan Tenure Cap (Maximum 36 months)                             │
 │  - Para 30: Limit Adherence Certification                                   │
-│  - Para 32(1): Customer Due Diligence (KYC/AML) of all participants         │
+│  - Para 32(1): Board-Approved Participant Eligibility Criteria (not CDD)    │
+│  - Para 32(3): Board-Approved Matching & Mapping Policy (Equitable matching)│
 │  - Para 34: Explicit Individual Lender Affirmative Selection & Prerequisites│
 │  - Para 40: Platform Transparency & Mandatory Borrower Disclosures          │
 │  - Para 46: Mandatory Risk Disclosures (No Assured Returns, Non-Guaranteed) │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  CATEGORY B: INTERNAL GOVERNANCE POLICIES (Board-Approved Rules)             │
-│  - Operational Governance & Dual-Control Desk (Paragraph 32)                │
+│  - Operational Governance & Dual-Control Desk (Board-Approved Risk Policy)  │
 │  - Maker-Checker Segregation (maker_user_id !== checker_user_id)            │
 │  - 3-Way Anti-Collision Matrix (Anti-Borrower & Anti-Lender Self-Approval)  │
 │  - 100% Full Funding Match Prerequisite for Loan Formation Readiness        │

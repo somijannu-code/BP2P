@@ -6,8 +6,9 @@
 // Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025
 //   - Paragraph 26: ₹50,00,000 Lender Aggregate Exposure Cap across all P2P platforms
 //                   (Mandatory CA Net-Worth Certificate certifying net worth >= ₹50,00,000)
-//   - Paragraph 32: Board-approved operational governance
-//   - Paragraph 34: Maker-Checker Dual-Control segregation of duties
+//   - Paragraph 30: Limit adherence certification
+//   - Paragraph 32(1): Board-approved participant eligibility criteria
+//   - Internal Governance: Maker-Checker Dual-Control segregation of duties under Board-approved policies
 //
 // Fail-Safe Invariant:
 //   A database boolean alone must NOT be considered proof of certification.

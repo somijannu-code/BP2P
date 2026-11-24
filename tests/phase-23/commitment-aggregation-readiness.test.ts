@@ -4,14 +4,20 @@
 //
 // Operating Model: Model A — Manual Marketplace & Explicit Individual Lender Selection
 // Regulatory Baseline: RBI Master Direction – NBFC-P2P Directions, 2025
+//   - Paragraph 4(11): Applicability of RBI KYC Directions
+//   - Paragraph 23(1): Participant Due Diligence
 //   - Paragraph 26: ₹50,00,000 Lender Aggregate Cap (CA cert required beyond ₹10,00,000)
 //   - Paragraph 27: ₹10,00,000 Borrower Aggregate Borrowing Cap
 //   - Paragraph 28: ₹50,000 Single Lender-to-Same-Borrower Exposure Cap
 //   - Paragraph 29: 36 Months Maximum Loan Tenure Cap
-//   - Paragraph 32: Board-approved Operational Governance, CDD & Maker-Checker Dual Control
-//   - Paragraph 34: Explicit Individual Lender Affirmative Selection (Model A)
-//   - Paragraph 46: Mandatory Statutory Risk Disclosures & No Assured Returns
+//   - Paragraph 30: Exposure-limit certificate / declaration from participants
+//   - Paragraph 32(1): Board-Approved Participant Eligibility Criteria
+//   - Paragraph 32(3): Board-Approved Policy concerning equitable, non-discriminatory matching/mapping
+//   - Paragraph 34: Matching/mapping, individual lender approval and loan formation prerequisites (Model A)
+//   - Paragraph 40: Transparency and platform disclosures
+//   - Paragraph 46: Lender risk declaration; no assurance or guarantee of recovery
 //
+// Internal Governance Controls: Maker-Checker Dual Control Desk & 3-Way Anti-Collision Matrix under Board-Approved Policies
 // Total Financial Isolation: Zero Real Loans, Zero Escrow Movements, Zero Ledger Entries
 // =============================================================================
 
