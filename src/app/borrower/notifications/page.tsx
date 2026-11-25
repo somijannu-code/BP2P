@@ -1,0 +1,224 @@
+'use client';
+
+// =============================================================================
+// Bankscart Borrower Notifications Center
+// Phase 19: Complete Borrower Portal Modernization
+// Real-time in-app regulatory notices, repayment reminders & status updates
+// =============================================================================
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import {
+  BorrowerPageHeader,
+  ErrorState,
+} from '@/components/borrower/BorrowerComponents';
+import {
+  Bell,
+  CheckCheck,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  Info,
+  Calendar,
+  CreditCard,
+  RefreshCw,
+  ExternalLink,
+} from 'lucide-react';
+
+interface NotificationItem {
+  id: string;
+  recipientId: string;
+  title: string;
+  message: string;
+  category: string;
+  actionUrl?: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export default function BorrowerNotificationsPage() {
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filterCategory, setFilterCategory] = useState<string>('ALL');
+
+  const fetchNotifications = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/v1/notifications', { credentials: 'same-origin' });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to load notifications.');
+      }
+      setNotifications(data.notifications || []);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchNotifications();
+  }, []);
+
+  const handleMarkAsRead = async (id?: string) => {
+    try {
+      if (id) {
+        await fetch('/api/v1/notifications', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id }),
+        });
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+        );
+      } else {
+        // Mark all as read
+        await fetch('/api/v1/notifications', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ all: true }),
+        });
+        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      }
+    } catch {
+      // Non-critical error
+    }
+  };
+
+  const filteredNotifs = notifications.filter(
+    (n) => filterCategory === 'ALL' || n.category === filterCategory
+  );
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6">
+      <BorrowerPageHeader
+        title="Notifications & Regulatory Disclosures"
+        description="Statutory account communications, servicing alerts, repayment reminders, and loan status updates."
+        breadcrumbs={[{ label: 'Notifications' }]}
+        actions={
+          <div className="flex items-center gap-2">
+            {unreadCount > 0 && (
+              <button
+                onClick={() => handleMarkAsRead()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                <CheckCheck className="w-3.5 h-3.5 text-blue-600" />
+                <span>Mark All Read</span>
+              </button>
+            )}
+            <button
+              onClick={fetchNotifications}
+              disabled={loading}
+              className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-600' : ''}`} />
+            </button>
+          </div>
+        }
+      />
+
+      {error && <ErrorState title="Failed to load notifications" message={error} onRetry={fetchNotifications} />}
+
+      {/* Filter Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+        {['ALL', 'SERVICING', 'LOAN_APPLICATION', 'COMPLIANCE', 'SYSTEM'].map((cat) => (
+          <button
+            key={cat}
+            onClick={() => setFilterCategory(cat)}
+            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors shrink-0 ${
+              filterCategory === cat
+                ? 'bg-blue-600 text-white'
+                : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+            }`}
+          >
+            {cat === 'ALL' ? 'All Alerts' : cat.replace(/_/g, ' ')}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
+          <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
+          <p className="text-xs font-semibold">Checking notifications...</p>
+        </div>
+      ) : filteredNotifs.length === 0 ? (
+        <div className="p-12 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
+          <Bell className="w-10 h-10 text-slate-400 mx-auto mb-3 opacity-60" />
+          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No notifications</h4>
+          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+            You&apos;re all caught up! New status updates, servicing reminders, or notices will appear here.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {filteredNotifs.map((notif) => (
+            <div
+              key={notif.id}
+              className={`p-4 rounded-xl border transition-all flex items-start justify-between gap-4 ${
+                notif.isRead
+                  ? 'bg-white border-slate-200 dark:bg-[#111827] dark:border-slate-800 opacity-80'
+                  : 'bg-blue-50/50 border-blue-200 dark:bg-blue-950/20 dark:border-blue-900/40 shadow-xs'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className={`p-2 rounded-lg mt-0.5 ${
+                    notif.isRead
+                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                      : 'bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400'
+                  }`}
+                >
+                  <Bell className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-white">{notif.title}</h4>
+                    {!notif.isRead && (
+                      <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                    {notif.message}
+                  </p>
+                  <span className="text-[10px] text-slate-400 block mt-2">
+                    {new Date(notif.createdAt).toLocaleDateString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {notif.actionUrl && (
+                  <Link
+                    href={notif.actionUrl}
+                    className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    title="View action"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                  </Link>
+                )}
+                {!notif.isRead && (
+                  <button
+                    onClick={() => handleMarkAsRead(notif.id)}
+                    className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline px-2 py-1"
+                  >
+                    Read
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

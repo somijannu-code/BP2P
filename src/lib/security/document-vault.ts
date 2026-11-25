@@ -359,3 +359,6 @@ export class DocumentVaultService {
     return { isValid: true };
   }
 }
+
+export { DocumentVaultService as DocumentVault };
+

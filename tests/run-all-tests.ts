@@ -65,6 +65,7 @@ import { runPhase18KycBankVerificationFoundationTests } from './phase-18/kyc-ban
 import { runPhase18_1IndependentSecurityAuditTests } from './phase-18.1/independent-security-privacy-verification-audit.test';
 import { runPhase18_2FinalVerificationTests } from './phase-18.2/final-security-migration-postgresql-verification.test';
 import { runPhase19UnderwritingRuleEngineTests } from './phase-19/borrower-underwriting-rule-engine.test';
+import { runPhase19BorrowerPortalModernizationTests } from './phase-19/borrower-portal-modernization.test';
 import { runPhase191UnderwritingIntegrityAuditTests } from './phase-19.1/underwriting-integrity-audit-remediation.test';
 import { runPhase192FinalVerificationTests } from './phase-19.2/final-underwriting-verification.test';
 import { runPhase1921StatutoryCapClosureTests } from './phase-19.2.1/statutory-cap-failsafe-closure.test';
@@ -160,6 +161,7 @@ async function main() {
     { name: 'Phase 18.1 Independent Security, Privacy & Verification Integrity Audit', fn: runPhase18_1IndependentSecurityAuditTests },
     { name: 'Phase 18.2 Final Security Evidence, Migration & PostgreSQL Verification', fn: runPhase18_2FinalVerificationTests },
     { name: 'Phase 19 Borrower Underwriting, Credit Assessment & Rule Engine Foundation', fn: runPhase19UnderwritingRuleEngineTests },
+    { name: 'Phase 19 Complete Borrower Portal Modernization & Implementation', fn: runPhase19BorrowerPortalModernizationTests },
     { name: 'Phase 19.1 Underwriting Integrity, Regulatory Boundary & Fairness Audit', fn: runPhase191UnderwritingIntegrityAuditTests },
     { name: 'Phase 19.2 Final Independent Verification & Underwriting Release Gate', fn: runPhase192FinalVerificationTests },
     { name: 'Phase 19.2.1 Statutory Cap Fail-Safe, Missing-Data Integrity & Closure Gate', fn: runPhase1921StatutoryCapClosureTests },

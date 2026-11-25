@@ -1,0 +1,274 @@
+'use client';
+
+// =============================================================================
+// Bankscart Borrower Applications List Page
+// Phase 19: Complete Borrower Portal Modernization
+// =============================================================================
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import {
+  BorrowerPageHeader,
+  BorrowerStatCard,
+  ApplicationStatusBadge,
+  ErrorState,
+} from '@/components/borrower/BorrowerComponents';
+import {
+  FileText,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  PlusCircle,
+  ChevronRight,
+  Filter,
+  Search,
+  ArrowUpRight,
+  RefreshCw,
+} from 'lucide-react';
+
+interface LoanRequestItem {
+  id: string | number;
+  referenceNumber?: string;
+  requestedAmountPaise: string;
+  requestedTenureMonths: number;
+  purpose: string;
+  status: string;
+  createdAt: string;
+  riskGrade?: string;
+}
+
+export default function BorrowerApplicationsPage() {
+  const [applications, setApplications] = useState<LoanRequestItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const fetchApplications = async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch('/api/v1/loan-requests?limit=50', {
+        credentials: 'same-origin',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to fetch loan applications.');
+      }
+      setApplications(data.loanRequests || []);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchApplications();
+  }, []);
+
+  // Filter & Search
+  const filteredApps = applications.filter((app) => {
+    const matchesStatus = filterStatus === 'ALL' || app.status === filterStatus;
+    const matchesSearch =
+      searchQuery === '' ||
+      app.purpose?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(app.id).includes(searchQuery) ||
+      (app.referenceNumber && app.referenceNumber.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesStatus && matchesSearch;
+  });
+
+  // Aggregated Stats
+  const totalCount = applications.length;
+  const inReviewCount = applications.filter((a) =>
+    ['SUBMITTED', 'UNDERWRITING_REVIEW', 'INFO_REQUESTED'].includes(a.status)
+  ).length;
+  const listedCount = applications.filter((a) =>
+    ['APPROVED_FOR_NEXT_STAGE', 'LISTED', 'FUNDED'].includes(a.status)
+  ).length;
+  const draftCount = applications.filter((a) => a.status === 'DRAFT').length;
+
+  return (
+    <div className="space-y-6">
+      <BorrowerPageHeader
+        title="My Loan Applications"
+        description="Track all submitted and historical loan requests under institutional underwriting and marketplace listing."
+        breadcrumbs={[{ label: 'Applications' }]}
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => fetchApplications(true)}
+              disabled={refreshing || loading}
+              className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
+              title="Refresh applications"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-600' : ''}`} />
+            </button>
+            <Link
+              href="/borrower/apply"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>New Loan Application</span>
+            </Link>
+          </div>
+        }
+      />
+
+      {/* Metrics Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <BorrowerStatCard
+          label="Total Applications"
+          value={totalCount.toString()}
+          subtext="Lifetime requests"
+          icon={<FileText className="w-5 h-5 text-blue-600" />}
+        />
+        <BorrowerStatCard
+          label="In Underwriting"
+          value={inReviewCount.toString()}
+          subtext="Under evaluation"
+          icon={<Clock className="w-5 h-5 text-amber-600" />}
+        />
+        <BorrowerStatCard
+          label="Marketplace Listed"
+          value={listedCount.toString()}
+          subtext="Investor funding stage"
+          icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
+          highlight={listedCount > 0}
+        />
+        <BorrowerStatCard
+          label="Drafts"
+          value={draftCount.toString()}
+          subtext="Unsubmitted drafts"
+          icon={<FileText className="w-5 h-5 text-slate-500" />}
+        />
+      </div>
+
+      {/* Search and Filters Bar */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Search by ID, purpose..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 text-xs">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 mr-1">
+            <Filter className="w-3 h-3" /> Status:
+          </span>
+          {['ALL', 'DRAFT', 'SUBMITTED', 'UNDERWRITING_REVIEW', 'APPROVED_FOR_NEXT_STAGE', 'WITHDRAWN'].map(
+            (status) => (
+              <button
+                key={status}
+                onClick={() => setFilterStatus(status)}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-colors shrink-0 text-xs ${
+                  filterStatus === status
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                {status === 'ALL' ? 'All' : status.replace(/_/g, ' ')}
+              </button>
+            )
+          )}
+        </div>
+      </div>
+
+      {/* Error State */}
+      {error && <ErrorState title="Failed to load applications" message={error} onRetry={fetchApplications} />}
+
+      {/* Applications List */}
+      {loading ? (
+        <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
+          <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
+          <p className="text-xs font-semibold">Loading applications from secure registry...</p>
+        </div>
+      ) : filteredApps.length === 0 ? (
+        <div className="p-12 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
+          <FileText className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No applications found</h4>
+          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+            {filterStatus !== 'ALL' || searchQuery
+              ? 'No applications match your active search or filter criteria.'
+              : 'You do not have any active or past loan applications.'}
+          </p>
+          <div className="mt-4">
+            <Link
+              href="/borrower/apply"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>Start an Application</span>
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredApps.map((app) => {
+            const principalRupees = Number(app.requestedAmountPaise) / 100;
+            const refNumber = app.referenceNumber || `LR-${app.id}`;
+            const formattedDate = new Date(app.createdAt).toLocaleDateString('en-IN', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            });
+
+            return (
+              <div
+                key={app.id}
+                className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl hover:border-blue-400 dark:hover:border-blue-800 transition-all shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-mono text-xs font-bold text-slate-500">#{refNumber}</span>
+                    <ApplicationStatusBadge status={app.status} />
+                    {app.riskGrade && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
+                        Grade {app.riskGrade}
+                      </span>
+                    )}
+                  </div>
+                  <h4 className="text-base font-bold text-slate-900 dark:text-white">{app.purpose}</h4>
+                  <p className="text-xs text-slate-500">Created on {formattedDate}</p>
+                </div>
+
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-6 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-800">
+                  <div className="text-left sm:text-right">
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">Requested Principal</span>
+                    <span className="text-base font-bold text-slate-900 dark:text-white">
+                      ₹{principalRupees.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+
+                  <div className="text-left sm:text-right">
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">Tenure</span>
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      {app.requestedTenureMonths} Months
+                    </span>
+                  </div>
+
+                  <Link
+                    href={`/borrower/applications/${app.id}`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-800 dark:text-slate-200 transition-colors ml-auto sm:ml-0"
+                  >
+                    <span>Track Status</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

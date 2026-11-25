@@ -1,0 +1,207 @@
+'use client';
+
+// =============================================================================
+// Bankscart Borrower Single Loan Account Details Page
+// Phase 19: Complete Borrower Portal Modernization
+// =============================================================================
+
+import React, { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
+import Link from 'next/link';
+import {
+  BorrowerPageHeader,
+  BorrowerStatCard,
+  ErrorState,
+} from '@/components/borrower/BorrowerComponents';
+import {
+  CreditCard,
+  DollarSign,
+  Calendar,
+  Clock,
+  CheckCircle2,
+  ChevronRight,
+  TrendingUp,
+  Percent,
+  RefreshCw,
+  ArrowRight,
+  ShieldCheck,
+} from 'lucide-react';
+
+export default function BorrowerLoanDetailPage() {
+  const params = useParams();
+  const loanId = params?.loanId as string;
+
+  const [loanData, setLoanData] = useState<any | null>(null);
+  const [schedules, setSchedules] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchLoanDetails = async () => {
+    if (!loanId) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch(`/api/v1/servicing/loans/${loanId}`, { credentials: 'same-origin' });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to load loan details.');
+      }
+      setLoanData(data);
+      setSchedules(data.repaymentSchedules || []);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLoanDetails();
+  }, [loanId]);
+
+  if (loading) {
+    return (
+      <div className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
+        <RefreshCw className="w-8 h-8 animate-spin mx-auto text-blue-600 mb-2" />
+        <p className="text-xs font-semibold">Loading loan account #{loanId}...</p>
+      </div>
+    );
+  }
+
+  if (error || !loanData) {
+    return (
+      <div className="space-y-4">
+        <BorrowerPageHeader
+          title="Loan Account"
+          breadcrumbs={[{ label: 'Loans', href: '/borrower/loans' }, { label: `#${loanId}` }]}
+        />
+        <ErrorState
+          title="Could not find loan"
+          message={error || 'Loan record not found or inaccessible.'}
+          onRetry={fetchLoanDetails}
+        />
+      </div>
+    );
+  }
+
+  const servicing = loanData.servicingAccount || {};
+  const outstandingRupees = Number(servicing.principal_outstanding_paise || '0') / 100;
+  const paidRupees = Number(servicing.total_principal_paid_paise || '0') / 100;
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-6">
+      <BorrowerPageHeader
+        title={`Loan Account #${loanId}`}
+        description="Amortization schedule, payment history, and servicing status for this facility."
+        breadcrumbs={[{ label: 'Loans', href: '/borrower/loans' }, { label: `#${loanId}` }]}
+        actions={
+          <Link
+            href="/borrower/repayments"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Pay EMI / Repayments</span>
+          </Link>
+        }
+      />
+
+      {/* Metrics Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <BorrowerStatCard
+          label="Principal Outstanding"
+          value={`₹${outstandingRupees.toLocaleString('en-IN')}`}
+          subtext="Remaining principal"
+          icon={<DollarSign className="w-5 h-5 text-blue-600" />}
+        />
+        <BorrowerStatCard
+          label="Total Principal Paid"
+          value={`₹${paidRupees.toLocaleString('en-IN')}`}
+          subtext="Amortized so far"
+          icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
+        />
+        <BorrowerStatCard
+          label="Servicing Status"
+          value={servicing.account_status || 'ACTIVE'}
+          subtext={`Bucket: ${servicing.dpd_bucket || 'CURRENT'}`}
+          icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />}
+          highlight={true}
+        />
+        <BorrowerStatCard
+          label="Total Installments"
+          value={schedules.length.toString()}
+          subtext="Scheduled installments"
+          icon={<Calendar className="w-5 h-5 text-slate-600" />}
+        />
+      </div>
+
+      {/* Amortization Schedule Table */}
+      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
+        <div className="flex items-center justify-between">
+          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            Reducing Balance Repayment Schedule
+          </h4>
+          <span className="text-xs text-slate-400">Strict Model A Individual Lender Attribution</span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead>
+              <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase text-[10px] tracking-wider font-semibold">
+                <th className="py-2.5 px-3">#</th>
+                <th className="py-2.5 px-3">Due Date</th>
+                <th className="py-2.5 px-3">Principal</th>
+                <th className="py-2.5 px-3">Interest</th>
+                <th className="py-2.5 px-3">Total EMI</th>
+                <th className="py-2.5 px-3">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {schedules.map((row: any) => {
+                const isPaid = row.status === 'PAID';
+                const pRupees = Number(row.principal_amount_paise || '0') / 100;
+                const iRupees = Number(row.interest_amount_paise || '0') / 100;
+                const tRupees = Number(row.total_installment_paise || '0') / 100;
+
+                return (
+                  <tr key={row.installment_number} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/40">
+                    <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
+                      #{row.installment_number}
+                    </td>
+                    <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
+                      {new Date(row.due_date).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </td>
+                    <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
+                      ₹{pRupees.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
+                      ₹{iRupees.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
+                      ₹{tRupees.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3 px-3">
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          isPaid
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                        }`}
+                      >
+                        {row.status}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

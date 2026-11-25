@@ -1,0 +1,469 @@
+'use client';
+
+// =============================================================================
+// Bankscart Borrower Application Detail & Progress Tracking Page
+// Phase 19: Complete Borrower Portal Modernization
+// =============================================================================
+
+import React, { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import {
+  BorrowerPageHeader,
+  ApplicationStatusBadge,
+  LoanSummaryCard,
+  ErrorState,
+} from '@/components/borrower/BorrowerComponents';
+import {
+  FileText,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  ShieldCheck,
+  ChevronRight,
+  TrendingUp,
+  Percent,
+  Calendar,
+  AlertCircle,
+  ArrowRight,
+  Send,
+  X,
+  RefreshCw,
+  Award,
+} from 'lucide-react';
+
+interface AuditEvent {
+  id: string | number;
+  eventType: string;
+  payload: any;
+  createdAt: string;
+}
+
+interface ApplicationDetail {
+  id: string | number;
+  referenceNumber?: string;
+  requestedAmountPaise: string;
+  requestedTenureMonths: number;
+  purpose: string;
+  status: string;
+  riskGrade?: string;
+  cibilScore?: number;
+  createdAt: string;
+  submittedAt?: string;
+}
+
+const LIFECYCLE_STAGES = [
+  { key: 'DRAFT', label: 'Draft Created' },
+  { key: 'SUBMITTED', label: 'Submitted' },
+  { key: 'UNDERWRITING_REVIEW', label: 'Underwriting Review' },
+  { key: 'APPROVED_FOR_NEXT_STAGE', label: 'Marketplace Listed' },
+  { key: 'FUNDED', label: 'Investor Funded' },
+  { key: 'AGREEMENT_EXECUTED', label: 'Agreement Signed' },
+  { key: 'DISBURSED', label: 'Disbursed' },
+];
+
+export default function ApplicationDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const applicationId = params?.applicationId as string;
+
+  const [application, setApplication] = useState<ApplicationDetail | null>(null);
+  const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [actionInProgress, setActionInProgress] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showWithdrawModal, setShowWithdrawModal] = useState(false);
+  const [withdrawReason, setWithdrawReason] = useState('Change of financial plans');
+
+  const fetchApplicationDetails = async () => {
+    if (!applicationId) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      // 1. Fetch Loan Request details
+      const res = await fetch(`/api/v1/loan-requests/${applicationId}`, {
+        credentials: 'same-origin',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to load application details.');
+      }
+      setApplication(data.loanRequest);
+
+      // 2. Fetch Lifecycle Audit Events
+      try {
+        const eventsRes = await fetch(`/api/v1/loan-requests/${applicationId}/events`, {
+          credentials: 'same-origin',
+        });
+        const eventsData = await eventsRes.json();
+        if (eventsRes.ok && eventsData.success) {
+          setEvents(eventsData.events || []);
+        }
+      } catch {
+        // Events call non-critical
+      }
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchApplicationDetails();
+  }, [applicationId]);
+
+  const handleSubmitDraft = async () => {
+    setActionInProgress(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/loan-requests/${applicationId}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to submit loan application.');
+      }
+      await fetchApplicationDetails();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setActionInProgress(false);
+    }
+  };
+
+  const handleWithdraw = async () => {
+    setActionInProgress(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/loan-requests/${applicationId}/withdraw`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: withdrawReason }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to withdraw application.');
+      }
+      setShowWithdrawModal(false);
+      await fetchApplicationDetails();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setActionInProgress(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
+        <RefreshCw className="w-8 h-8 animate-spin mx-auto text-blue-600 mb-3" />
+        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+          Retrieving Application Record...
+        </h3>
+        <p className="text-xs text-slate-400 mt-1">Checking real-time institutional status & events</p>
+      </div>
+    );
+  }
+
+  if (error || !application) {
+    return (
+      <div className="space-y-4">
+        <BorrowerPageHeader
+          title="Application Tracking"
+          breadcrumbs={[
+            { label: 'Applications', href: '/borrower/applications' },
+            { label: 'Tracking' },
+          ]}
+        />
+        <ErrorState
+          title="Could not find application"
+          message={error || 'The requested application record could not be found or you do not have permission to view it.'}
+          onRetry={fetchApplicationDetails}
+        />
+      </div>
+    );
+  }
+
+  const principalRupees = Number(application.requestedAmountPaise) / 100;
+  const refNumber = application.referenceNumber || `LR-${application.id}`;
+
+  // Determine active stage index
+  const getStageIndex = (status: string) => {
+    switch (status) {
+      case 'DRAFT': return 0;
+      case 'SUBMITTED': return 1;
+      case 'UNDERWRITING_REVIEW':
+      case 'INFO_REQUESTED': return 2;
+      case 'APPROVED_FOR_NEXT_STAGE': return 3;
+      case 'FUNDED': return 4;
+      case 'AGREEMENT_EXECUTED': return 5;
+      case 'DISBURSED': return 6;
+      default: return 1;
+    }
+  };
+
+  const currentStageIndex = getStageIndex(application.status);
+  const isTerminal = ['REJECTED', 'WITHDRAWN'].includes(application.status);
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-6">
+      <BorrowerPageHeader
+        title={`Application #${refNumber}`}
+        description={`Created on ${new Date(application.createdAt).toLocaleDateString('en-IN', {
+          day: '2-digit',
+          month: 'long',
+          year: 'numeric',
+        })}`}
+        badge={<ApplicationStatusBadge status={application.status} />}
+        breadcrumbs={[
+          { label: 'Applications', href: '/borrower/applications' },
+          { label: `#${refNumber}` },
+        ]}
+        actions={
+          <div className="flex items-center gap-2">
+            {application.status === 'DRAFT' && (
+              <button
+                onClick={handleSubmitDraft}
+                disabled={actionInProgress}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-xs"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{actionInProgress ? 'Submitting...' : 'Submit for Review'}</span>
+              </button>
+            )}
+
+            {!isTerminal && (
+              <button
+                onClick={() => setShowWithdrawModal(true)}
+                disabled={actionInProgress}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 border border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Withdraw</span>
+              </button>
+            )}
+          </div>
+        }
+      />
+
+      {/* Visual Timeline Progress Tracker */}
+      {!isTerminal ? (
+        <div className="p-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
+          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-6">
+            Institutional Lifecycle Progress
+          </h4>
+          <div className="relative">
+            <div className="overflow-x-auto pb-4">
+              <div className="min-w-[650px] flex items-center justify-between relative">
+                {/* Connecting bar */}
+                <div className="absolute top-4 left-6 right-6 h-0.5 bg-slate-200 dark:bg-slate-800 -z-0" />
+                <div
+                  className="absolute top-4 left-6 h-0.5 bg-blue-600 transition-all duration-500 -z-0"
+                  style={{
+                    width: `${Math.min(
+                      (currentStageIndex / (LIFECYCLE_STAGES.length - 1)) * 100,
+                      100
+                    )}%`,
+                  }}
+                />
+
+                {LIFECYCLE_STAGES.map((stage, idx) => {
+                  const isDone = idx < currentStageIndex;
+                  const isCurrent = idx === currentStageIndex;
+
+                  return (
+                    <div key={stage.key} className="flex flex-col items-center text-center relative z-10 w-24">
+                      <div
+                        className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                          isDone
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : isCurrent
+                            ? 'bg-blue-600 text-white ring-4 ring-blue-100 dark:ring-blue-950/60'
+                            : 'bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 text-slate-400'
+                        }`}
+                      >
+                        {isDone ? <CheckCircle2 className="w-4 h-4" /> : idx + 1}
+                      </div>
+                      <span
+                        className={`text-[11px] font-bold mt-2 leading-tight ${
+                          isCurrent
+                            ? 'text-blue-600 dark:text-blue-400'
+                            : isDone
+                            ? 'text-slate-900 dark:text-white'
+                            : 'text-slate-400'
+                        }`}
+                      >
+                        {stage.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-slate-500 shrink-0" />
+          <span>
+            This application is in a terminal state (<strong>{application.status}</strong>). No further lifecycle transitions can occur.
+          </span>
+        </div>
+      )}
+
+      {/* Main Details Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left Column: Loan Summary & Risk Assessment */}
+        <div className="lg:col-span-2 space-y-6">
+          <LoanSummaryCard
+            amountPaise={application.requestedAmountPaise}
+            tenureMonths={application.requestedTenureMonths}
+            purpose={application.purpose}
+            status={application.status}
+            referenceNumber={refNumber}
+          />
+
+          {/* Institutional Underwriting Status */}
+          <div className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs space-y-4">
+            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              Institutional Assessment & Risk Grading
+            </h4>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
+                <span className="text-[10px] text-slate-400 uppercase font-semibold block">Risk Category</span>
+                <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
+                  <Award className="w-4 h-4 text-purple-600" />
+                  {application.riskGrade ? `Tier ${application.riskGrade}` : 'Under Review'}
+                </span>
+              </div>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
+                <span className="text-[10px] text-slate-400 uppercase font-semibold block">Credit Score Check</span>
+                <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  {application.cibilScore ? `${application.cibilScore} (Approved)` : 'Verified / CIBIL'}
+                </span>
+              </div>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
+                <span className="text-[10px] text-slate-400 uppercase font-semibold block">Marketplace Status</span>
+                <span className="text-sm font-bold text-blue-600 dark:text-blue-400 mt-0.5 block">
+                  {application.status === 'APPROVED_FOR_NEXT_STAGE' ? 'Open for Funding' : 'Pre-Listing'}
+                </span>
+              </div>
+            </div>
+
+            {application.status === 'APPROVED_FOR_NEXT_STAGE' && (
+              <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
+                <div>
+                  <span className="font-bold block">Application is listed on P2P Marketplace!</span>
+                  <span className="text-[11px] opacity-90">Individual lenders are currently reviewing and committing funds.</span>
+                </div>
+                <Link
+                  href="/borrower/offers"
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold text-xs hover:bg-emerald-700 transition-colors shrink-0"
+                >
+                  View Marketplace Offers
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Column: Audit Event Timeline */}
+        <div className="space-y-6">
+          <div className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
+            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-blue-600" />
+              <span>Audit Trail & Activity Log</span>
+            </h4>
+
+            {events.length === 0 ? (
+              <div className="text-center py-6 text-xs text-slate-400">
+                <span>No audit events recorded yet.</span>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {events.map((event, idx) => (
+                  <div key={event.id || idx} className="flex gap-3 text-xs">
+                    <div className="w-2 h-2 rounded-full bg-blue-600 mt-1.5 shrink-0" />
+                    <div>
+                      <span className="font-bold text-slate-900 dark:text-white block">
+                        {event.eventType.replace(/_/g, ' ')}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {new Date(event.createdAt).toLocaleTimeString('en-IN', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          day: '2-digit',
+                          month: 'short',
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Withdraw Modal */}
+      {showWithdrawModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 max-w-md w-full shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Withdraw Application</h3>
+              <button
+                onClick={() => setShowWithdrawModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              Are you sure you wish to withdraw application #{refNumber}? This action is irreversible. The listing will be immediately removed from the marketplace.
+            </p>
+            <div>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                Reason for Withdrawal
+              </label>
+              <select
+                value={withdrawReason}
+                onChange={(e) => setWithdrawReason(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+              >
+                <option value="Change of financial plans">Change of financial plans</option>
+                <option value="Secured alternate financing">Secured alternate financing</option>
+                <option value="Requested amount no longer needed">Requested amount no longer needed</option>
+                <option value="Terms not acceptable">Terms not acceptable</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                onClick={() => setShowWithdrawModal(false)}
+                className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleWithdraw}
+                disabled={actionInProgress}
+                className="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700"
+              >
+                {actionInProgress ? 'Withdrawing...' : 'Confirm Withdrawal'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
