@@ -31,7 +31,21 @@ export async function POST(
     const actorRole = auth.role || 'OPERATIONS_CHECKER';
 
     const body = await req.json().catch(() => ({}));
-    const { reason, settlementProofReference, manualReconciliationRef } = body;
+
+    // Workstream A Security Hardening: Reject inline settlement proof bypass
+    if (body.settlementProofReference !== undefined || body.manualReconciliationRef !== undefined) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'ERR_INLINE_SETTLEMENT_REF_DEPRECATED',
+          error:
+            'Inline settlement reference bypass is prohibited. An approved reconciliation case ID must be provided via reconciliationCaseId.',
+        },
+        { status: 422 }
+      );
+    }
+
+    const { reason, reconciliationCaseId } = body;
 
     if (!reason || reason.trim().length < 5) {
       return NextResponse.json(
@@ -51,8 +65,7 @@ export async function POST(
       reason,
       actorUserId: BigInt(authUserId),
       actorRole,
-      settlementProofReference,
-      manualReconciliationRef,
+      reconciliationCaseId: reconciliationCaseId ? BigInt(reconciliationCaseId) : undefined,
     });
 
     return NextResponse.json(

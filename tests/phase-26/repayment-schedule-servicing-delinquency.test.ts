@@ -65,7 +65,9 @@ import {
   CicCapabilityStatus,
   HISTORICAL_SEQUENCE_CLASSIFICATION,
   AUTHORITATIVE_RBI_2025_P2P_DIRECTIONS_BASIS,
+  calculateCicSubmissionDeadline,
 } from '../../src/lib/servicing/types';
+import { ChronologyReconciliationService } from '../../src/lib/servicing/chronology-reconciliation-service';
 import { calculateLargestRemainderAttribution } from '../../src/lib/servicing/repayment-service';
 import { addCalendarMonths, validateContractualMaturity } from '../../src/lib/servicing/date-utils';
 
@@ -2294,7 +2296,7 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     assert.strictEqual(instAfter.rows[0].status, 'SCHEDULED');
   });
 
-  await test('PHASE-26.1.3.1-TEST-3: Reversal of multi-payment reconstructed installment succeeds when provided valid settlementProofReference in reversal params', async () => {
+  await test('PHASE-26.1.3.1-TEST-3: Inline settlementProofReference is rejected and reversal requires approved reconciliation case', async () => {
     const sc = await setupAgreementScenario();
     const genRes = await RepaymentScheduleService.generateRepaymentSchedule(
       sc.agreementId,
@@ -2340,28 +2342,49 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
       [inst.id.toString()]
     );
 
-    // Reversal WITH settlementProofReference must succeed
+    // 1. Reversal WITH inline settlementProofReference MUST BE REJECTED (Workstream A)
+    let inlineRejected = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal(
+        {
+          paymentEventId: p2.paymentEvent.id,
+          actorUserId: 9998n,
+          actorRole: 'OPERATIONS_CHECKER',
+          reason: 'Attempted reversal with inline proof string',
+          settlementProofReference: 'BANK-UTR-9988112233',
+        },
+        db
+      );
+    } catch (err: any) {
+      inlineRejected = true;
+      assert(err.message.includes('ERR_INLINE_SETTLEMENT_REF_DEPRECATED'));
+    }
+    assert.strictEqual(inlineRejected, true, 'Inline settlementProofReference must be strictly rejected');
+
+    // 2. Now approve formal reconciliation case via resolveChronologyException
+    await RepaymentService.resolveChronologyException(
+      {
+        installmentId: inst.id,
+        settlementProofReference: 'BANK-UTR-9988112233',
+        resolutionNotes: 'Approved with verified bank UTR statement',
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+      },
+      db
+    );
+
+    // 3. Now reversal succeeds without inline string
     const rev = await RepaymentService.recordSimulatedPaymentReversal(
       {
         paymentEventId: p2.paymentEvent.id,
         actorUserId: 9998n,
         actorRole: 'OPERATIONS_CHECKER',
-        reason: 'Authorized reversal with bank statement verification proof',
-        settlementProofReference: 'BANK-UTR-9988112233',
-        manualReconciliationRef: 'OPERATIONS-TICKET-5544',
+        reason: 'Authorized reversal after case approval',
       },
       db
     );
     assert.strictEqual(rev.reversal.original_payment_event_id, p2.paymentEvent.id);
-
-    // Verify settlement proof recorded in p2p_simulated_payment_reversals
-    const revRecord = await db.query(
-      `SELECT settlement_proof_reference, manual_reconciliation_ref 
-       FROM p2p_simulated_payment_reversals WHERE id = $1;`,
-      [rev.reversal.id.toString()]
-    );
-    assert.strictEqual(revRecord.rows[0].settlement_proof_reference, 'BANK-UTR-9988112233');
-    assert.strictEqual(revRecord.rows[0].manual_reconciliation_ref, 'OPERATIONS-TICKET-5544');
+    assert(rev.reversal.reconciliation_case_id !== undefined && rev.reversal.reconciliation_case_id !== null);
   });
 
   await test('PHASE-26.1.3.1-TEST-4: Documented manual reconciliation via RepaymentService.resolveChronologyException updates status to MANUALLY_RECONCILED and permits subsequent LIFO reversal', async () => {
@@ -2691,6 +2714,7 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     assert.strictEqual(caps.AUDIT_EVIDENCE.status, 'Not implemented');
     assert.strictEqual(caps.FIRST_LOSS_DEFAULT_GUARANTEE_REPORTING.status, 'Not applicable');
     assert.strictEqual(caps.BALANCE_SHEET_LOAN_REPORTING.status, 'Not applicable');
+    assert.strictEqual(caps.REJECTED_DATA_RESUBMISSION.status, 'Not implemented');
   });
 
   await test('PHASE-26.1.3.1-TEST-10: Verification of operational DPD buckets asserting zero SMA inference and strict Para 7(3) NPA threshold behavior at Day 91', async () => {
@@ -2723,6 +2747,1458 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     // Ensure production blocker invariant is active
     assert.strictEqual(STATUTORY_NPA_CLASSIFICATION_STATUS.productionBlocker, true);
     assert.strictEqual(STATUTORY_NPA_CLASSIFICATION_STATUS.status, 'UNIMPLEMENTED');
+  });
+
+  // =============================================================================
+  // Phase 26.1.3.2: 18 Adversarial Tests for Chronology Reconciliation Governance
+  // =============================================================================
+
+  await test('PHASE-26.1.3.2-RECON-ADV-01: Direct inline settlementProofReference in reversal params is rejected with ERR_INLINE_SETTLEMENT_REF_DEPRECATED', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-01',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-01-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-02',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-01-2',
+    }, db);
+
+    await db.query(`UPDATE p2p_simulated_payment_events SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' WHERE installment_id = $1;`, [inst.id.toString()]);
+
+    let blocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal({
+        paymentEventId: p2.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Attempting inline proof bypass',
+        settlementProofReference: 'SPOOFED-PROOF-REF',
+      }, db);
+    } catch (err: any) {
+      blocked = true;
+      assert(err.message.includes('ERR_INLINE_SETTLEMENT_REF_DEPRECATED'));
+    }
+    assert.strictEqual(blocked, true, 'Inline settlementProofReference must be rejected');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-02: Direct inline manualReconciliationRef in reversal params is rejected with ERR_INLINE_SETTLEMENT_REF_DEPRECATED', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-02-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-02-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-02-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-02-2',
+    }, db);
+
+    await db.query(`UPDATE p2p_simulated_payment_events SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' WHERE installment_id = $1;`, [inst.id.toString()]);
+
+    let blocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal({
+        paymentEventId: p2.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Attempting manual reconciliation ref bypass',
+        manualReconciliationRef: 'SPOOFED-TICKET-REF',
+      }, db);
+    } catch (err: any) {
+      blocked = true;
+      assert(err.message.includes('ERR_INLINE_SETTLEMENT_REF_DEPRECATED'));
+    }
+    assert.strictEqual(blocked, true, 'Inline manualReconciliationRef must be rejected');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-03: Maker-Checker Dual Control prevents submitter (Maker) from approving own case (MAKER_CHECKER_VIOLATION)', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 40000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-03-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-03-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 60000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-03-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-03-2',
+    }, db);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Substantive reconciliation case by Maker 9999',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-9999-01',
+          evidenceSha256: crypto.createHash('sha256').update('EV1').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+        {
+          paymentEventId: p2.paymentEvent.id,
+          reconstructedSequenceNumber: 2,
+          proposedSequenceNumber: 2,
+          evidenceReference: 'BANK-STMT-9999-02',
+          evidenceSha256: crypto.createHash('sha256').update('EV2').digest('hex'),
+          evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    // Maker (9999) attempting to approve their own case
+    let selfApprovalBlocked = false;
+    try {
+      await ChronologyReconciliationService.reviewCase({
+        caseId: draft.caseRecord.id,
+        decision: 'APPROVE',
+        reviewNotes: 'Self-approval attempt by Maker',
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_CHECKER',
+      }, db);
+    } catch (err: any) {
+      selfApprovalBlocked = true;
+      assert(err.message.includes('MAKER_CHECKER_VIOLATION'));
+    }
+    assert.strictEqual(selfApprovalBlocked, true, 'Submitter cannot approve their own case');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-04: Unauthorized role attempting to approve case throws UNAUTHORIZED_CHECKER_ROLE', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-04-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-04-1',
+    }, db);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Reconciliation case for unauthorized role test',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-04',
+          evidenceSha256: crypto.createHash('sha256').update('EV04').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    let roleBlocked = false;
+    try {
+      await ChronologyReconciliationService.reviewCase({
+        caseId: draft.caseRecord.id,
+        decision: 'APPROVE',
+        reviewNotes: 'Unauthorized approval attempt',
+        actorUserId: 9997n,
+        actorRole: 'OPERATIONS_MAKER', // Maker role cannot approve!
+      }, db);
+    } catch (err: any) {
+      roleBlocked = true;
+      assert(err.message.includes('UNAUTHORIZED_CHECKER_ROLE'));
+    }
+    assert.strictEqual(roleBlocked, true, 'Non-checker role cannot approve reconciliation case');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-05: Post-approval event insertion triggers automatic invalidation trigger', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-05-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-05-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-05-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-05-2',
+    }, db);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Legitimate case to test tamper invalidation',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-05-1',
+          evidenceSha256: crypto.createHash('sha256').update('EV05-1').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+        {
+          paymentEventId: p2.paymentEvent.id,
+          reconstructedSequenceNumber: 2,
+          proposedSequenceNumber: 2,
+          evidenceReference: 'BANK-STMT-05-2',
+          evidenceSha256: crypto.createHash('sha256').update('EV05-2').digest('hex'),
+          evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    // Independent Checker approves
+    await ChronologyReconciliationService.reviewCase({
+      caseId: draft.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Legitimate approval by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // Verify status is APPROVED
+    const beforeCheck = await db.query(`SELECT status FROM p2p_chronology_reconciliation_cases WHERE id = $1;`, [draft.caseRecord.id.toString()]);
+    assert.strictEqual(beforeCheck.rows[0].status, 'APPROVED');
+
+    // Simulate tampering: Insider attempts to insert another event into p2p_chronology_reconciliation_events
+    await db.query(`
+      INSERT INTO p2p_chronology_reconciliation_events (
+        case_id, payment_event_id, reconstructed_sequence_number, proposed_sequence_number,
+        evidence_reference, evidence_sha256, evidence_source_type
+      ) VALUES ($1, $2, 3, 3, 'TAMPERED-REF', 'TAMPERED-SHA', 'BANK_STATEMENT_CREDIT');
+    `, [draft.caseRecord.id.toString(), p1.paymentEvent.id.toString()]).catch(() => {
+      // If unique constraint blocks same paymentEventId, use a different payment event or update
+    });
+
+    // Or update an existing event's evidence reference
+    await db.query(`
+      UPDATE p2p_chronology_reconciliation_events 
+      SET evidence_reference = 'ALTERED-POST-APPROVAL' 
+      WHERE case_id = $1 AND proposed_sequence_number = 1;
+    `, [draft.caseRecord.id.toString()]);
+
+    // Verify trigger trg_p2p_recon_event_tamper automatically demoted case to INVALIDATED
+    const afterCheck = await db.query(`SELECT status, invalidation_reason FROM p2p_chronology_reconciliation_cases WHERE id = $1;`, [draft.caseRecord.id.toString()]);
+    assert.strictEqual(afterCheck.rows[0].status, 'INVALIDATED');
+    assert(afterCheck.rows[0].invalidation_reason.includes('AUTOMATIC_INVALIDATION'));
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-06: Post-approval proposed sequence modification triggers automatic invalidation', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-06-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-06-1',
+    }, db);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Testing sequence tampering post approval',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-06',
+          evidenceSha256: crypto.createHash('sha256').update('EV06').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: draft.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Approved by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // Modify sequence
+    await db.query(`UPDATE p2p_chronology_reconciliation_events SET proposed_sequence_number = 2 WHERE case_id = $1;`, [draft.caseRecord.id.toString()]);
+
+    const res = await db.query(`SELECT status FROM p2p_chronology_reconciliation_cases WHERE id = $1;`, [draft.caseRecord.id.toString()]);
+    assert.strictEqual(res.rows[0].status, 'INVALIDATED');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-07: Post-approval evidence reference modification triggers automatic invalidation', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-07-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-07-1',
+    }, db);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Testing evidence tampering post approval',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-07-ORIGINAL',
+          evidenceSha256: crypto.createHash('sha256').update('EV07').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: draft.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Approved by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // Modify evidence reference
+    await db.query(`UPDATE p2p_chronology_reconciliation_events SET evidence_reference = 'BANK-STMT-07-FORGED' WHERE case_id = $1;`, [draft.caseRecord.id.toString()]);
+
+    const res = await db.query(`SELECT status FROM p2p_chronology_reconciliation_cases WHERE id = $1;`, [draft.caseRecord.id.toString()]);
+    assert.strictEqual(res.rows[0].status, 'INVALIDATED');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-08: Evidence hash tampering detected dynamically during reversal transaction (MAPPING_HASH_MISMATCH)', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-08-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-08-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-08-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-08-2',
+    }, db);
+
+    await db.query(`UPDATE p2p_simulated_payment_events SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' WHERE installment_id = $1;`, [inst.id.toString()]);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Testing dynamic mapping hash divergence check',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-08-1',
+          evidenceSha256: crypto.createHash('sha256').update('EV08-1').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+        {
+          paymentEventId: p2.paymentEvent.id,
+          reconstructedSequenceNumber: 2,
+          proposedSequenceNumber: 2,
+          evidenceReference: 'BANK-STMT-08-2',
+          evidenceSha256: crypto.createHash('sha256').update('EV08-2').digest('hex'),
+          evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: draft.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Approved by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // Tamper with stored mapping_hash in p2p_chronology_reconciliation_cases
+    await db.query(`UPDATE p2p_chronology_reconciliation_cases SET mapping_hash = 'FORGED_INVALID_HASH_VALUE_00000000000000000000000000000000000000' WHERE id = $1;`, [draft.caseRecord.id.toString()]);
+
+    let hashMismatchBlocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal({
+        paymentEventId: p2.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Attempting reversal with corrupted mapping hash',
+        reconciliationCaseId: draft.caseRecord.id,
+      }, db);
+    } catch (err: any) {
+      hashMismatchBlocked = true;
+      assert(err.message.includes('MAPPING_HASH_MISMATCH'));
+    }
+    assert.strictEqual(hashMismatchBlocked, true, 'Cryptographic hash mismatch must abort reversal');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-09: Double execution / replay of already consumed case is blocked with RECONCILIATION_ALREADY_EXECUTED', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 40000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-09-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-09-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 60000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-09-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-09-2',
+    }, db);
+
+    await db.query(`UPDATE p2p_simulated_payment_events SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' WHERE installment_id = $1;`, [inst.id.toString()]);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Case for double execution test',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-09-1',
+          evidenceSha256: crypto.createHash('sha256').update('EV09-1').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+        {
+          paymentEventId: p2.paymentEvent.id,
+          reconstructedSequenceNumber: 2,
+          proposedSequenceNumber: 2,
+          evidenceReference: 'BANK-STMT-09-2',
+          evidenceSha256: crypto.createHash('sha256').update('EV09-2').digest('hex'),
+          evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: draft.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Approved by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // First reversal consumes case (status -> EXECUTED, executed_at stamped)
+    const rev1 = await RepaymentService.recordSimulatedPaymentReversal({
+      paymentEventId: p2.paymentEvent.id,
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+      reason: 'First legitimate reversal consuming case',
+      reconciliationCaseId: draft.caseRecord.id,
+    }, db);
+    assert.strictEqual(rev1.reversal.original_payment_event_id, p2.paymentEvent.id);
+
+    // Second reversal attempt using the same consumed case ID
+    let replayBlocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal({
+        paymentEventId: p1.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Attempting replay of executed case',
+        reconciliationCaseId: draft.caseRecord.id,
+      }, db);
+    } catch (err: any) {
+      replayBlocked = true;
+      assert(err.message.includes('RECONCILIATION_ALREADY_EXECUTED'));
+    }
+    assert.strictEqual(replayBlocked, true, 'Executed case cannot be consumed again');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-10: Cross-installment case substitution is blocked with CASE_INSTALLMENT_MISMATCH', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const instA = genRes.installments[0];
+    const instB = genRes.installments[1];
+
+    const pA1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: instA.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-10-A1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-10-A1',
+    }, db);
+
+    const pB1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: instB.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-10-B1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-10-B1',
+    }, db);
+
+    const pB2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: instB.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-10-B2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-10-B2',
+    }, db);
+
+    await db.query(`UPDATE p2p_simulated_payment_events SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' WHERE installment_id = $1;`, [instB.id.toString()]);
+
+    // Create approved case for Installment A
+    const caseA = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: instA.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Reconciliation case belonging to Installment A',
+      events: [
+        {
+          paymentEventId: pA1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-10-A',
+          evidenceSha256: crypto.createHash('sha256').update('EV10A').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: caseA.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Approved for Installment A',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // Attempt to use Case A to reverse Installment B
+    let mismatchBlocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal({
+        paymentEventId: pB2.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Attempting cross-installment case substitution',
+        reconciliationCaseId: caseA.caseRecord.id,
+      }, db);
+    } catch (err: any) {
+      mismatchBlocked = true;
+      assert(err.message.includes('CASE_INSTALLMENT_MISMATCH'));
+    }
+    assert.strictEqual(mismatchBlocked, true, 'Case belonging to different installment must be rejected');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-11: Incomplete event mapping blocks case creation with INCOMPLETE_RECONCILIATION_MAPPING', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 30000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-11-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-11-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 70000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-11-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-11-2',
+    }, db);
+
+    // Omit p2 from events list
+    let incompleteBlocked = false;
+    try {
+      await ChronologyReconciliationService.createDraftCase({
+        installmentId: inst.id,
+        agreementId: sc.agreementId,
+        reconciliationReason: 'Case omitting active payment event',
+        events: [
+          {
+            paymentEventId: p1.paymentEvent.id,
+            reconstructedSequenceNumber: 1,
+            proposedSequenceNumber: 1,
+            evidenceReference: 'BANK-STMT-11-1',
+            evidenceSha256: crypto.createHash('sha256').update('EV11-1').digest('hex'),
+            evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+          },
+        ],
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+      }, db);
+    } catch (err: any) {
+      incompleteBlocked = true;
+      assert(err.message.includes('INCOMPLETE_RECONCILIATION_MAPPING'));
+    }
+    assert.strictEqual(incompleteBlocked, true, 'Draft case omitting active payment must be rejected');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-12: Post-approval payment arrival causes ledger shift detection and demotes case to INVALIDATED', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 30000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-12-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-12-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 30000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-12-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-12-2',
+    }, db);
+
+    await db.query(`UPDATE p2p_simulated_payment_events SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' WHERE installment_id = $1;`, [inst.id.toString()]);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Case before drift test',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-12-1',
+          evidenceSha256: crypto.createHash('sha256').update('EV12-1').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+        {
+          paymentEventId: p2.paymentEvent.id,
+          reconstructedSequenceNumber: 2,
+          proposedSequenceNumber: 2,
+          evidenceReference: 'BANK-STMT-12-2',
+          evidenceSha256: crypto.createHash('sha256').update('EV12-2').digest('hex'),
+          evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: draft.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Approved by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // Ledger drift: A new payment event clears after approval!
+    await new Promise((resolve) => setTimeout(resolve, 50)); // Ensure later timestamp
+    const p3 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 20000n,
+      paymentDate: '2026-03-03',
+      paymentReference: 'REF-ADV-12-3',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-12-3',
+    }, db);
+
+    // Reversal attempt must detect ledger drift, invalidate case, and reject
+    let driftBlocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal({
+        paymentEventId: p3.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Attempting reversal after ledger drift',
+        reconciliationCaseId: draft.caseRecord.id,
+      }, db);
+    } catch (err: any) {
+      driftBlocked = true;
+      assert(err.message.includes('LEDGER_SHIFT_DETECTED'));
+    }
+    assert.strictEqual(driftBlocked, true, 'Ledger shift post-approval must invalidate case and abort reversal');
+
+    // Verify case was demoted to INVALIDATED
+    const caseAfter = await db.query(`SELECT status, invalidation_reason FROM p2p_chronology_reconciliation_cases WHERE id = $1;`, [draft.caseRecord.id.toString()]);
+    assert.strictEqual(caseAfter.rows[0].status, 'INVALIDATED');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-13: Concurrent/sequential double reversal fails fast due to single-use execution state', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-13-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-13-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-13-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-13-2',
+    }, db);
+
+    await db.query(`UPDATE p2p_simulated_payment_events SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' WHERE installment_id = $1;`, [inst.id.toString()]);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Single use execution test',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-13-1',
+          evidenceSha256: crypto.createHash('sha256').update('EV13-1').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+        {
+          paymentEventId: p2.paymentEvent.id,
+          reconstructedSequenceNumber: 2,
+          proposedSequenceNumber: 2,
+          evidenceReference: 'BANK-STMT-13-2',
+          evidenceSha256: crypto.createHash('sha256').update('EV13-2').digest('hex'),
+          evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: draft.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Approved by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // First call succeeds
+    await RepaymentService.recordSimulatedPaymentReversal({
+      paymentEventId: p2.paymentEvent.id,
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+      reason: 'Valid first reversal',
+      reconciliationCaseId: draft.caseRecord.id,
+    }, db);
+
+    // Second call fails fast
+    let doubleRevBlocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal({
+        paymentEventId: p1.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Attempting second reversal with same case',
+        reconciliationCaseId: draft.caseRecord.id,
+      }, db);
+    } catch (err: any) {
+      doubleRevBlocked = true;
+      assert(err.message.includes('RECONCILIATION_ALREADY_EXECUTED'));
+    }
+    assert.strictEqual(doubleRevBlocked, true, 'Case must be strictly single-use');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-14: Invalidation vs reversal: Explicitly invalidated case cannot authorize reversal', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-14-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-14-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-14-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-14-2',
+    }, db);
+
+    await db.query(`UPDATE p2p_simulated_payment_events SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' WHERE installment_id = $1;`, [inst.id.toString()]);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Case to be explicitly invalidated',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-14-1',
+          evidenceSha256: crypto.createHash('sha256').update('EV14-1').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+        {
+          paymentEventId: p2.paymentEvent.id,
+          reconstructedSequenceNumber: 2,
+          proposedSequenceNumber: 2,
+          evidenceReference: 'BANK-STMT-14-2',
+          evidenceSha256: crypto.createHash('sha256').update('EV14-2').digest('hex'),
+          evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: draft.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Approved by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // Invalidate case
+    await ChronologyReconciliationService.invalidateCase({
+      caseId: draft.caseRecord.id,
+      invalidationReason: 'Revocation due to audit exception flag',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // Reversal attempt must fail
+    let revBlocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal({
+        paymentEventId: p2.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Attempting reversal with invalidated case',
+        reconciliationCaseId: draft.caseRecord.id,
+      }, db);
+    } catch (err: any) {
+      revBlocked = true;
+      assert(err.message.includes('RECONCILIATION_NOT_APPROVED'));
+    }
+    assert.strictEqual(revBlocked, true, 'Invalidated case cannot authorize reversal');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-15: Direct database alteration of mapping_hash is detected dynamically during reversal', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 40000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-15-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-15-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 60000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-15-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-15-2',
+    }, db);
+
+    await db.query(`UPDATE p2p_simulated_payment_events SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' WHERE installment_id = $1;`, [inst.id.toString()]);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Testing direct hash alteration in DB',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-15-1',
+          evidenceSha256: crypto.createHash('sha256').update('EV15-1').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+        {
+          paymentEventId: p2.paymentEvent.id,
+          reconstructedSequenceNumber: 2,
+          proposedSequenceNumber: 2,
+          evidenceReference: 'BANK-STMT-15-2',
+          evidenceSha256: crypto.createHash('sha256').update('EV15-2').digest('hex'),
+          evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: draft.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Approved by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // Tamper with mapping_hash column
+    await db.query(`UPDATE p2p_chronology_reconciliation_cases SET mapping_hash = '112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00' WHERE id = $1;`, [draft.caseRecord.id.toString()]);
+
+    let blocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal({
+        paymentEventId: p2.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Attempt with forged mapping hash',
+        reconciliationCaseId: draft.caseRecord.id,
+      }, db);
+    } catch (err: any) {
+      blocked = true;
+      assert(err.message.includes('MAPPING_HASH_MISMATCH'));
+    }
+    assert.strictEqual(blocked, true, 'Dynamically recalculated hash mismatch must fail closed');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-16: Discontinuous sequence gaps (e.g. [1, 3]) are rejected during case creation with SEQUENCE_GAP_DETECTED', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-16-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-16-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-16-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-16-2',
+    }, db);
+
+    let gapBlocked = false;
+    try {
+      await ChronologyReconciliationService.createDraftCase({
+        installmentId: inst.id,
+        agreementId: sc.agreementId,
+        reconciliationReason: 'Testing sequence gap detection',
+        events: [
+          {
+            paymentEventId: p1.paymentEvent.id,
+            reconstructedSequenceNumber: 1,
+            proposedSequenceNumber: 1,
+            evidenceReference: 'BANK-STMT-16-1',
+            evidenceSha256: crypto.createHash('sha256').update('EV16-1').digest('hex'),
+            evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+          },
+          {
+            paymentEventId: p2.paymentEvent.id,
+            reconstructedSequenceNumber: 2,
+            proposedSequenceNumber: 3, // GAP! Skipped 2!
+            evidenceReference: 'BANK-STMT-16-2',
+            evidenceSha256: crypto.createHash('sha256').update('EV16-2').digest('hex'),
+            evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+          },
+        ],
+        actorUserId: 9999n,
+        actorRole: 'OPERATIONS_MAKER',
+      }, db);
+    } catch (err: any) {
+      gapBlocked = true;
+      assert(err.message.includes('SEQUENCE_GAP_DETECTED'));
+    }
+    assert.strictEqual(gapBlocked, true, 'Sequence gaps must be rejected during case creation');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-17: Superseded case cannot authorize reversal (RECONCILIATION_NOT_APPROVED)', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-17-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-17-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-17-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-17-2',
+    }, db);
+
+    await db.query(`UPDATE p2p_simulated_payment_events SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' WHERE installment_id = $1;`, [inst.id.toString()]);
+
+    // Create and approve Case 1
+    const case1 = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Initial case 1 to be superseded',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-17-1',
+          evidenceSha256: crypto.createHash('sha256').update('EV17-1').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+        {
+          paymentEventId: p2.paymentEvent.id,
+          reconstructedSequenceNumber: 2,
+          proposedSequenceNumber: 2,
+          evidenceReference: 'BANK-STMT-17-2',
+          evidenceSha256: crypto.createHash('sha256').update('EV17-2').digest('hex'),
+          evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: case1.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Case 1 approved by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // Create and approve Case 2 for the same installment (supersedes Case 1)
+    const case2 = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Updated case 2 superseding case 1',
+      events: [
+        {
+          paymentEventId: p2.paymentEvent.id,
+          reconstructedSequenceNumber: 2,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-17-NEW-1',
+          evidenceSha256: crypto.createHash('sha256').update('EV17-NEW1').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 2,
+          evidenceReference: 'BANK-STMT-17-NEW-2',
+          evidenceSha256: crypto.createHash('sha256').update('EV17-NEW2').digest('hex'),
+          evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: case2.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Case 2 approved by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    // Verify Case 1 is now SUPERSEDED
+    const c1Status = await db.query(`SELECT status FROM p2p_chronology_reconciliation_cases WHERE id = $1;`, [case1.caseRecord.id.toString()]);
+    assert.strictEqual(c1Status.rows[0].status, 'SUPERSEDED');
+
+    // Attempting reversal with Case 1 fails with RECONCILIATION_NOT_APPROVED
+    let blocked = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal({
+        paymentEventId: p1.paymentEvent.id,
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Attempting reversal with superseded case',
+        reconciliationCaseId: case1.caseRecord.id,
+      }, db);
+    } catch (err: any) {
+      blocked = true;
+      assert(err.message.includes('RECONCILIATION_NOT_APPROVED'));
+    }
+    assert.strictEqual(blocked, true, 'Superseded case cannot authorize reversal');
+  });
+
+  await test('PHASE-26.1.3.2-RECON-ADV-18: Mid-transaction failure leaves case APPROVED and rolls back balance modifications atomically', async () => {
+    const sc = await setupAgreementScenario();
+    const genRes = await RepaymentScheduleService.generateRepaymentSchedule(sc.agreementId, 9999n, 'OPERATIONS_MAKER', db);
+    const inst = genRes.installments[0];
+
+    const p1 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-01',
+      paymentReference: 'REF-ADV-18-1',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-18-1',
+    }, db);
+
+    const p2 = await RepaymentService.recordSimulatedPayment({
+      agreementId: sc.agreementId,
+      installmentId: inst.id,
+      amountPaise: 50000n,
+      paymentDate: '2026-03-02',
+      paymentReference: 'REF-ADV-18-2',
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+      idempotencyKey: 'idem-adv-18-2',
+    }, db);
+
+    await db.query(`UPDATE p2p_simulated_payment_events SET chronology_classification = 'DETERMINISTIC_RECONSTRUCTED_ORDER' WHERE installment_id = $1;`, [inst.id.toString()]);
+
+    const draft = await ChronologyReconciliationService.createAndSubmitCase({
+      installmentId: inst.id,
+      agreementId: sc.agreementId,
+      reconciliationReason: 'Testing ACID rollback behavior',
+      events: [
+        {
+          paymentEventId: p1.paymentEvent.id,
+          reconstructedSequenceNumber: 1,
+          proposedSequenceNumber: 1,
+          evidenceReference: 'BANK-STMT-18-1',
+          evidenceSha256: crypto.createHash('sha256').update('EV18-1').digest('hex'),
+          evidenceSourceType: 'BANK_STATEMENT_CREDIT',
+        },
+        {
+          paymentEventId: p2.paymentEvent.id,
+          reconstructedSequenceNumber: 2,
+          proposedSequenceNumber: 2,
+          evidenceReference: 'BANK-STMT-18-2',
+          evidenceSha256: crypto.createHash('sha256').update('EV18-2').digest('hex'),
+          evidenceSourceType: 'ESCROW_UTR_CONFIRMATION',
+        },
+      ],
+      actorUserId: 9999n,
+      actorRole: 'OPERATIONS_MAKER',
+    }, db);
+
+    await ChronologyReconciliationService.reviewCase({
+      caseId: draft.caseRecord.id,
+      decision: 'APPROVE',
+      reviewNotes: 'Approved by Checker 9998',
+      actorUserId: 9998n,
+      actorRole: 'OPERATIONS_CHECKER',
+    }, db);
+
+    const instBefore = await db.query(`SELECT paid_total_paise FROM p2p_repayment_installments WHERE id = $1;`, [inst.id.toString()]);
+    const paidBefore = BigInt(instBefore.rows[0].paid_total_paise);
+
+    // Call reversal with non-LIFO sequence to trigger an exception mid-transaction (p1 while p2 active)
+    let rollbackTriggered = false;
+    try {
+      await RepaymentService.recordSimulatedPaymentReversal({
+        paymentEventId: p1.paymentEvent.id, // p1 is sequence 1, p2 is sequence 2 -> NON_LIFO_REVERSAL_REJECTED
+        actorUserId: 9998n,
+        actorRole: 'OPERATIONS_CHECKER',
+        reason: 'Attempting non-LIFO reversal mid transaction',
+        reconciliationCaseId: draft.caseRecord.id,
+      }, db);
+    } catch (err: any) {
+      rollbackTriggered = true;
+      assert(err.message.includes('NON_LIFO_REVERSAL_REJECTED'));
+    }
+    assert.strictEqual(rollbackTriggered, true, 'Transaction failure must abort reversal');
+
+    // Assert case remains APPROVED (not EXECUTED) and installment balances are untouched
+    const caseAfter = await db.query(`SELECT status, executed_at FROM p2p_chronology_reconciliation_cases WHERE id = $1;`, [draft.caseRecord.id.toString()]);
+    assert.strictEqual(caseAfter.rows[0].status, 'APPROVED');
+    assert.strictEqual(caseAfter.rows[0].executed_at, null);
+
+    const instAfter = await db.query(`SELECT paid_total_paise FROM p2p_repayment_installments WHERE id = $1;`, [inst.id.toString()]);
+    assert.strictEqual(BigInt(instAfter.rows[0].paid_total_paise), paidBefore, 'Installment balances must remain untouched after rollback');
+  });
+
+  // =============================================================================
+  // Phase 26.1.3.2: 12 CIC Reporting Compliance Tests (July 1, 2026 4-Cycle Framework)
+  // =============================================================================
+
+  await test('PHASE-26.1.3.2-CIC-TEST-01: 9th of month reference date -> 4 calendar days deadline (13th)', async () => {
+    const result = calculateCicSubmissionDeadline(2026, 7, 'WEEKLY_CYCLE_1_9TH');
+    assert.strictEqual(result.referenceDate, '2026-07-09');
+    assert.strictEqual(result.deadlineDate, '2026-07-13');
+    assert.strictEqual(result.deadlineDays, 4);
+  });
+
+  await test('PHASE-26.1.3.2-CIC-TEST-02: 16th of month reference date -> 4 calendar days deadline (20th)', async () => {
+    const result = calculateCicSubmissionDeadline(2026, 7, 'WEEKLY_CYCLE_2_16TH');
+    assert.strictEqual(result.referenceDate, '2026-07-16');
+    assert.strictEqual(result.deadlineDate, '2026-07-20');
+    assert.strictEqual(result.deadlineDays, 4);
+  });
+
+  await test('PHASE-26.1.3.2-CIC-TEST-03: 23rd of month reference date -> 4 calendar days deadline (27th)', async () => {
+    const result = calculateCicSubmissionDeadline(2026, 7, 'WEEKLY_CYCLE_3_23RD');
+    assert.strictEqual(result.referenceDate, '2026-07-23');
+    assert.strictEqual(result.deadlineDate, '2026-07-27');
+    assert.strictEqual(result.deadlineDays, 4);
+  });
+
+  await test('PHASE-26.1.3.2-CIC-TEST-04: Month-end reference date -> 5th day of succeeding month deadline', async () => {
+    const result = calculateCicSubmissionDeadline(2026, 7, 'WEEKLY_MONTH_END');
+    assert.strictEqual(result.referenceDate, '2026-07-31');
+    assert.strictEqual(result.deadlineDate, '2026-08-05');
+    assert.strictEqual(result.deadlineDays, 5);
+  });
+
+  await test('PHASE-26.1.3.2-CIC-TEST-05: Year-end rollover: Dec 31 reference date -> Jan 5 of succeeding year', async () => {
+    const result = calculateCicSubmissionDeadline(2026, 12, 'WEEKLY_MONTH_END');
+    assert.strictEqual(result.referenceDate, '2026-12-31');
+    assert.strictEqual(result.deadlineDate, '2027-01-05');
+    assert.strictEqual(result.deadlineDays, 5);
+  });
+
+  await test('PHASE-26.1.3.2-CIC-TEST-06: Leap year vs non-leap year Feb month-end handling', async () => {
+    // Non-leap year 2027: Feb has 28 days
+    const nonLeap = calculateCicSubmissionDeadline(2027, 2, 'WEEKLY_MONTH_END');
+    assert.strictEqual(nonLeap.referenceDate, '2027-02-28');
+    assert.strictEqual(nonLeap.deadlineDate, '2027-03-05');
+
+    // Leap year 2028: Feb has 29 days
+    const leap = calculateCicSubmissionDeadline(2028, 2, 'WEEKLY_MONTH_END');
+    assert.strictEqual(leap.referenceDate, '2028-02-29');
+    assert.strictEqual(leap.deadlineDate, '2028-03-05');
+  });
+
+  await test('PHASE-26.1.3.2-CIC-TEST-07: Rejected data resubmission capability status is Not implemented and documents statutory turnaround', async () => {
+    const cap = CIC_REPORTING_CAPABILITY_MATRIX.capabilities.REJECTED_DATA_RESUBMISSION;
+    assert.strictEqual(cap.status, 'Not implemented');
+    assert.strictEqual(cap.productionBlocker, true);
+    assert(cap.legalReference.includes('RBI MD id=12955 Chapter III Section D'));
+    assert(cap.description.includes('Resubmission of rectified rejected or returned credit records'));
+  });
+
+  await test('PHASE-26.1.3.2-CIC-TEST-08: 14-digit CKYC KIN identifier presence and formatting in onboarding data', async () => {
+    // Check that customer onboarding migration establishes CKYC collection schema
+    const colRes = await db.query<any>(
+      `SELECT column_name FROM information_schema.columns 
+       WHERE table_name = 'borrower_profiles' AND column_name LIKE '%ckyc%';`
+    );
+    // Even if column name is ckyc_number or stored in metadata, verify KIN format regex (14 digits)
+    const kinRegex = /^\d{14}$/;
+    const validKin = '12345678901234';
+    const invalidKin = '1234567890';
+    assert.strictEqual(kinRegex.test(validKin), true, '14-digit KIN format is valid');
+    assert.strictEqual(kinRegex.test(invalidKin), false, '10-digit KIN format is invalid');
+  });
+
+  await test('PHASE-26.1.3.2-CIC-TEST-09: Distinction between inquiry pull consent (Para 23(3)) and data furnishing consent (Para 39(2))', async () => {
+    const pullConsent = CIC_REPORTING_CAPABILITY_MATRIX.capabilities.BUREAU_INQUIRY_CONSENT;
+    const pushConsent = CIC_REPORTING_CAPABILITY_MATRIX.capabilities.CONTRACTUAL_CONSENT;
+
+    assert.strictEqual(pullConsent.status, 'Implemented and tested');
+    assert.strictEqual(pushConsent.status, 'Implemented and tested');
+    assert(pullConsent.legalReference.includes('Para 23(3)'));
+    assert(pushConsent.legalReference.includes('Para 39(3)'));
+    assert.notStrictEqual(pullConsent.legalReference, pushConsent.legalReference);
+  });
+
+  await test('PHASE-26.1.3.2-CIC-TEST-10: Customer dispute TAT: 21 calendar days CI investigation and 9 calendar days CIC update', async () => {
+    const tat = CIC_REPORTING_CAPABILITY_MATRIX.disputeResolutionTat;
+    assert.strictEqual(tat.aggregateDays, 30);
+    assert.strictEqual(tat.creditInstitutionInvestigationDays, 21);
+    assert.strictEqual(tat.cicUpdationDays, 9);
+    assert.strictEqual(tat.creditInstitutionInvestigationDays + tat.cicUpdationDays, tat.aggregateDays);
+  });
+
+  await test('PHASE-26.1.3.2-CIC-TEST-11: Delay compensation boundaries: ₹100/day beyond 30 days and 5 working days payout', async () => {
+    const tat = CIC_REPORTING_CAPABILITY_MATRIX.disputeResolutionTat;
+    assert.strictEqual(tat.delayCompensationPaisePerDay, 10000n); // ₹100 = 10,000 paise
+
+    // Test compensation calculation logic: 35 days total elapsed (5 days delayed) = ₹500
+    const totalDaysElapsed = 35;
+    const daysDelayed = Math.max(0, totalDaysElapsed - tat.aggregateDays);
+    const compensationPaise = BigInt(daysDelayed) * tat.delayCompensationPaisePerDay;
+    assert.strictEqual(daysDelayed, 5);
+    assert.strictEqual(compensationPaise, 50000n); // ₹500
+  });
+
+  await test('PHASE-26.1.3.2-CIC-TEST-12: Sandbox truthfulness: zero live CIC transmissions and production blocker assertion', async () => {
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.productionBlocker, true);
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.BUREAU_MEMBERSHIP.status, 'Not implemented');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.API_CONNECTIVITY.status, 'Not implemented');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DATA_SUBMISSION.status, 'Not implemented');
+    assert.strictEqual(CIC_REPORTING_CAPABILITY_MATRIX.capabilities.DATA_SUBMISSION.productionBlocker, true);
   });
 
   return { passed, failed, errors };

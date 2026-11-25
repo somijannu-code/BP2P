@@ -330,7 +330,7 @@ export type CicCapabilityStatus =
  */
 export const CIC_REPORTING_CAPABILITY_MATRIX = {
   governingInstrument:
-    'RBI Master Direction – Credit Information Reporting Directions, 2025 (Master Direction id=12955), RBI NBFC-P2P Directions 2025 (Paragraph 39), & Circular RBI/2024-25/60 (DoR.FIN.REC.No.32/20.16.056/2024-25)',
+    'RBI Master Direction – Credit Information Reporting Directions, 2025 (Master Direction id=12955), Reserve Bank of India Credit Information Reporting Amendment Directions, 2025 (Notification RBI/DOR/2025-26/119 & RBI/DOR/2025-26/118, dated December 4, 2025, effective July 1, 2026), RBI NBFC-P2P Directions 2025 (Paragraph 39), & Circular RBI/2024-25/60 (DoR.FIN.REC.No.32/20.16.056/2024-25)',
   productionBlocker: true,
   reportingCadence: {
     frequency: 'FORTNIGHTLY',
@@ -338,6 +338,16 @@ export const CIC_REPORTING_CAPABILITY_MATRIX = {
     submissionDeadlineDays: 7, // within 7 calendar days of close of fortnight (by 22nd / 7th)
     effectiveMandateDate: '2025-01-01',
     multiCycleWeeklyTransition: 'Effective 2026-07-01 (9th, 16th, 23rd, last day)',
+    weeklyReportingSchedule2026: {
+      effectiveDate: '2026-07-01',
+      governingNotification: 'RBI/DOR/2025-26/119 & RBI/DOR/2025-26/118 (December 4, 2025)',
+      cycles: [
+        { cycleNumber: 1, referenceDay: 9, submissionDeadlineCalendarDays: 4, deadlineDay: 13 },
+        { cycleNumber: 2, referenceDay: 16, submissionDeadlineCalendarDays: 4, deadlineDay: 20 },
+        { cycleNumber: 3, referenceDay: 23, submissionDeadlineCalendarDays: 4, deadlineDay: 27 },
+        { cycleNumber: 4, referenceDay: 'LAST_DAY_OF_MONTH', submissionDeadline: '5th day of succeeding month' },
+      ],
+    },
   },
   disputeResolutionTat: {
     aggregateDays: 30,
@@ -452,8 +462,99 @@ export const CIC_REPORTING_CAPABILITY_MATRIX = {
         'NBFC-P2P platforms are strictly prohibited from lending on their own balance sheet; all loans are bilateral participant agreements.',
       productionBlocker: false,
     },
+    REJECTED_DATA_RESUBMISSION: {
+      status: 'Not implemented' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'RBI MD id=12955 Chapter III Section D & Notification RBI/DOR/2025-26/119',
+      description:
+        'Resubmission of rectified rejected or returned credit records to CICs before the subsequent weekly cycle reporting date (or within 7 days).',
+      productionBlocker: true,
+    },
   },
 } as const;
+
+/**
+ * Helper to calculate CIC reporting submission deadlines under both:
+ * 1. The transitional fortnightly framework (Circular RBI/2024-25/60, effective Jan 1, 2025 to June 30, 2026):
+ *    - 15th of the month -> deadline is 22nd (within 7 calendar days).
+ *    - Last day of the month -> deadline is 7th of the succeeding month (within 7 calendar days).
+ * 2. The weekly 4-cycle framework (Notifications RBI/DOR/2025-26/119 & 118, effective July 1, 2026):
+ *    - 9th of each month -> submission within 4 calendar days (by 13th).
+ *    - 16th of each month -> submission within 4 calendar days (by 20th).
+ *    - 23rd of each month -> submission within 4 calendar days (by 27th).
+ *    - Last day of each month -> full month-end file submission by 5th of the succeeding month.
+ *
+ * Handles month boundaries, year-end transitions (Dec 31 -> Jan 5/7), and leap years.
+ */
+export function calculateCicSubmissionDeadline(
+  year: number,
+  month: number, // 1-12
+  cycle:
+    | 'WEEKLY_CYCLE_1_9TH'
+    | 'WEEKLY_CYCLE_2_16TH'
+    | 'WEEKLY_CYCLE_3_23RD'
+    | 'WEEKLY_MONTH_END'
+    | 'FORTNIGHTLY_1_15TH'
+    | 'FORTNIGHTLY_2_MONTH_END'
+): { referenceDate: string; deadlineDate: string; deadlineDays: number } {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+  const lastDay = daysInMonth(year, month);
+
+  switch (cycle) {
+    case 'WEEKLY_CYCLE_1_9TH':
+      return {
+        referenceDate: `${year}-${pad(month)}-09`,
+        deadlineDate: `${year}-${pad(month)}-13`,
+        deadlineDays: 4,
+      };
+    case 'WEEKLY_CYCLE_2_16TH':
+      return {
+        referenceDate: `${year}-${pad(month)}-16`,
+        deadlineDate: `${year}-${pad(month)}-20`,
+        deadlineDays: 4,
+      };
+    case 'WEEKLY_CYCLE_3_23RD':
+      return {
+        referenceDate: `${year}-${pad(month)}-23`,
+        deadlineDate: `${year}-${pad(month)}-27`,
+        deadlineDays: 4,
+      };
+    case 'WEEKLY_MONTH_END': {
+      let nextYear = year;
+      let nextMonth = month + 1;
+      if (nextMonth > 12) {
+        nextMonth = 1;
+        nextYear = year + 1;
+      }
+      return {
+        referenceDate: `${year}-${pad(month)}-${pad(lastDay)}`,
+        deadlineDate: `${nextYear}-${pad(nextMonth)}-05`,
+        deadlineDays: 5,
+      };
+    }
+    case 'FORTNIGHTLY_1_15TH':
+      return {
+        referenceDate: `${year}-${pad(month)}-15`,
+        deadlineDate: `${year}-${pad(month)}-22`,
+        deadlineDays: 7,
+      };
+    case 'FORTNIGHTLY_2_MONTH_END': {
+      let nextYear = year;
+      let nextMonth = month + 1;
+      if (nextMonth > 12) {
+        nextMonth = 1;
+        nextYear = year + 1;
+      }
+      return {
+        referenceDate: `${year}-${pad(month)}-${pad(lastDay)}`,
+        deadlineDate: `${nextYear}-${pad(nextMonth)}-07`,
+        deadlineDays: 7,
+      };
+    }
+  }
+}
 
 /**
  * Historical Payment Sequence Ordering Classification
@@ -623,7 +724,73 @@ export interface P2pSimulatedPaymentReversalRecord {
   simulation_marker: typeof SIMULATED_REVERSAL_MARKER;
   settlement_proof_reference?: string | null;
   manual_reconciliation_ref?: string | null;
+  reconciliation_case_id?: bigint | null;
   created_at: Date;
+}
+
+export type ChronologyReconciliationCaseStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'INVALIDATED'
+  | 'SUPERSEDED'
+  | 'EXECUTED';
+
+export type ChronologyEvidenceSourceType =
+  | 'BANK_STATEMENT_CREDIT'
+  | 'ESCROW_UTR_CONFIRMATION'
+  | 'TREASURY_SWIFT_ADVICE'
+  | 'PAYMENT_GATEWAY_SETTLEMENT_RECORD';
+
+export interface ProposedEventMapping {
+  paymentEventId: bigint;
+  reconstructedSequenceNumber: number;
+  proposedSequenceNumber: number;
+  evidenceReference: string;
+  evidenceSha256: string;
+  evidenceSourceType: ChronologyEvidenceSourceType;
+  evidenceNotes?: string;
+}
+
+export interface ChronologyReconciliationCaseRecord {
+  id: bigint;
+  case_uuid: string;
+  installment_id: bigint;
+  agreement_id: bigint;
+  status: ChronologyReconciliationCaseStatus;
+  reconciliation_reason: string;
+  mapping_hash: string;
+  case_version: number;
+  submitted_by_user_id: bigint;
+  submitted_by_role: string;
+  submitted_at?: Date | null;
+  reviewed_by_user_id?: bigint | null;
+  reviewed_by_role?: string | null;
+  reviewed_at?: Date | null;
+  review_notes?: string | null;
+  rejection_reason?: string | null;
+  executed_at?: Date | null;
+  reversal_execution_id?: bigint | null;
+  invalidated_at?: Date | null;
+  invalidation_reason?: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface ChronologyReconciliationEventRecord {
+  id: bigint;
+  case_id: bigint;
+  payment_event_id: bigint;
+  reconstructed_sequence_number: number;
+  proposed_sequence_number: number;
+  evidence_reference: string;
+  evidence_sha256: string;
+  evidence_source_type: ChronologyEvidenceSourceType;
+  evidence_submission_timestamp: Date;
+  evidence_notes?: string | null;
+  created_at: Date;
+  updated_at: Date;
 }
 
 export interface P2pLenderRepaymentAttributionRecord {

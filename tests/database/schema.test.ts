@@ -33,11 +33,11 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 34, `MigrationRunner applied exactly 34 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 35, `MigrationRunner applied exactly 35 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 34, 'schema_migrations contains 34 rows');
+    assert(migRecords.rows.length === 35, 'schema_migrations contains 35 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
@@ -72,6 +72,7 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(migRecords.rows[31].version === '032', 'Thirty-second migration is version 032');
     assert(migRecords.rows[32].version === '033', 'Thirty-third migration is version 033');
     assert(migRecords.rows[33].version === '034', 'Thirty-fourth migration is version 034');
+    assert(migRecords.rows[34].version === '035', 'Thirty-fifth migration is version 035');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);
@@ -242,6 +243,28 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
        WHERE table_name = 'p2p_simulated_payment_events' AND constraint_name = 'chk_p2p_chronology_classification';`
     );
     assert(chronChkRes.rows.length === 1, "Check constraint 'chk_p2p_chronology_classification' exists (Migration 034)");
+
+    // Migration 035: p2p_chronology_reconciliation_cases & events, reconciliation_case_id
+    assert(tableNames.has('p2p_chronology_reconciliation_cases'), "Table 'p2p_chronology_reconciliation_cases' exists (Migration 035)");
+    assert(tableNames.has('p2p_chronology_reconciliation_events'), "Table 'p2p_chronology_reconciliation_events' exists (Migration 035)");
+
+    const revCaseIdCol = await db.query<any>(
+      `SELECT column_name FROM information_schema.columns 
+       WHERE table_name = 'p2p_simulated_payment_reversals' AND column_name = 'reconciliation_case_id';`
+    );
+    assert(revCaseIdCol.rows.length === 1, "p2p_simulated_payment_reversals has 'reconciliation_case_id' column (Migration 035)");
+
+    const reconCasesChk = await db.query<any>(
+      `SELECT constraint_name FROM information_schema.table_constraints 
+       WHERE table_name = 'p2p_chronology_reconciliation_cases' AND constraint_name = 'chk_maker_checker_distinct';`
+    );
+    assert(reconCasesChk.rows.length === 1, "Constraint 'chk_maker_checker_distinct' exists on cases (Migration 035)");
+
+    const reconEventsUnq = await db.query<any>(
+      `SELECT constraint_name FROM information_schema.table_constraints 
+       WHERE table_name = 'p2p_chronology_reconciliation_events' AND constraint_name = 'uq_p2p_recon_event_case_seq';`
+    );
+    assert(reconEventsUnq.rows.length === 1, "Unique constraint 'uq_p2p_recon_event_case_seq' exists on events (Migration 035)");
   } catch (err: any) {
     failed++;
     errors.push(err.message);
