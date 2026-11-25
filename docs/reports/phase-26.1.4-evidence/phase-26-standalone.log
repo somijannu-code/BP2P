@@ -1,0 +1,232 @@
+
+=============================================================================
+ Phase 26: Repayment Schedule Management, Loan Servicing & Delinquency Tracking
+=============================================================================
+
+Applying migration 001_core_schema.sql...
+Successfully applied 001_core_schema.sql.
+Applying migration 002_financial_ledger.sql...
+Successfully applied 002_financial_ledger.sql.
+Applying migration 003_p2p_subledger_and_outbox.sql...
+Successfully applied 003_p2p_subledger_and_outbox.sql.
+Applying migration 004_marketplace_and_underwriting.sql...
+Successfully applied 004_marketplace_and_underwriting.sql.
+Applying migration 005_institutional_integrations_and_escrow.sql...
+Successfully applied 005_institutional_integrations_and_escrow.sql.
+Applying migration 006_loan_servicing_delinquency_and_collections.sql...
+Successfully applied 006_loan_servicing_delinquency_and_collections.sql.
+Applying migration 007_customer_onboarding_kyc_aml_and_compliance.sql...
+Successfully applied 007_customer_onboarding_kyc_aml_and_compliance.sql.
+Applying migration 008_regulatory_accuracy_and_compliance_remediation.sql...
+Successfully applied 008_regulatory_accuracy_and_compliance_remediation.sql.
+Applying migration 009_rbi_registration_and_regulatory_governance.sql...
+Successfully applied 009_rbi_registration_and_regulatory_governance.sql.
+Applying migration 010_dpdp_consent_legal_correction.sql...
+Successfully applied 010_dpdp_consent_legal_correction.sql.
+Applying migration 011_consent_legal_basis_and_erasure_accuracy.sql...
+Successfully applied 011_consent_legal_basis_and_erasure_accuracy.sql.
+Applying migration 012_rbi_cicra_incometax_legal_reference_corrections.sql...
+Successfully applied 012_rbi_cicra_incometax_legal_reference_corrections.sql.
+Applying migration 013_exposure_consent_and_regulatory_remediation.sql...
+Successfully applied 013_exposure_consent_and_regulatory_remediation.sql.
+Applying migration 014_consent_defaults_and_audit_remediation.sql...
+Successfully applied 014_consent_defaults_and_audit_remediation.sql.
+Applying migration 015_staging_auth_and_sessions.sql...
+Successfully applied 015_staging_auth_and_sessions.sql.
+Applying migration 016_notification_delivery_and_reconciliation.sql...
+Successfully applied 016_notification_delivery_and_reconciliation.sql.
+Applying migration 017_external_providers_and_telemetry.sql...
+Successfully applied 017_external_providers_and_telemetry.sql.
+Applying migration 018_audit_events_immutability.sql...
+Successfully applied 018_audit_events_immutability.sql.
+Applying migration 019_customer_identity_and_onboarding_foundation.sql...
+Successfully applied 019_customer_identity_and_onboarding_foundation.sql.
+Applying migration 020_kyc_and_bank_verification_foundation.sql...
+Successfully applied 020_kyc_and_bank_verification_foundation.sql.
+Applying migration 021_borrower_underwriting_and_credit_assessment.sql...
+Successfully applied 021_borrower_underwriting_and_credit_assessment.sql.
+Applying migration 022_cross_platform_p2p_aggregate_cap_and_audit_hardening.sql...
+Successfully applied 022_cross_platform_p2p_aggregate_cap_and_audit_hardening.sql.
+Applying migration 023_borrower_loan_request_lifecycle.sql...
+Successfully applied 023_borrower_loan_request_lifecycle.sql.
+Applying migration 024_borrower_loan_request_aggregate_exposure_hardening.sql...
+Successfully applied 024_borrower_loan_request_aggregate_exposure_hardening.sql.
+Applying migration 025_marketplace_listing_and_opportunity_discovery.sql...
+Successfully applied 025_marketplace_listing_and_opportunity_discovery.sql.
+Applying migration 026_lender_commitment_workflow.sql...
+Successfully applied 026_lender_commitment_workflow.sql.
+Applying migration 027_ca_net_worth_certification_audit_and_hardening.sql...
+Successfully applied 027_ca_net_worth_certification_audit_and_hardening.sql.
+Applying migration 028_loan_formation_readiness.sql...
+Successfully applied 028_loan_formation_readiness.sql.
+Applying migration 029_participant_due_diligence_and_eligibility.sql...
+Successfully applied 029_participant_due_diligence_and_eligibility.sql.
+Applying migration 030_eligibility_audit_immutability_and_policy_provenance.sql...
+Successfully applied 030_eligibility_audit_immutability_and_policy_provenance.sql.
+Applying migration 031_loan_agreements_and_pre_disbursement_readiness.sql...
+Successfully applied 031_loan_agreements_and_pre_disbursement_readiness.sql.
+Applying migration 032_p2p_repayment_servicing_and_delinquency.sql...
+Successfully applied 032_p2p_repayment_servicing_and_delinquency.sql.
+Applying migration 033_p2p_repayment_chronology_and_maturity_hardening.sql...
+Successfully applied 033_p2p_repayment_chronology_and_maturity_hardening.sql.
+Applying migration 034_p2p_repayment_historical_chronology_guard.sql...
+Successfully applied 034_p2p_repayment_historical_chronology_guard.sql.
+Applying migration 035_p2p_chronology_reconciliation_governance.sql...
+Successfully applied 035_p2p_chronology_reconciliation_governance.sql.
+Applying migration 036_p2p_evidence_authenticity_and_transactional_safety.sql...
+Successfully applied 036_p2p_evidence_authenticity_and_transactional_safety.sql.
+Initial demo marketplace listings seeded successfully.
+PostgreSQL 16 engine initialized via embedded WebAssembly (PGlite).
+  [PASS] SETUP: Complete Model A accepted loan agreement with 2 lenders
+  [PASS] SCHEDULE-1: Generate immutable repayment schedule from accepted agreement terms
+  [PASS] SCHEDULE-2: Idempotent re-generation returns existing schedule without duplicates
+  [PASS] SCHEDULE-3: Reject schedule generation if agreement is not in accepted/ready state
+  [PASS] REPAYMENT-1: Record full exact simulated payment on Installment 1
+  [PASS] REPAYMENT-2: Idempotent payment replay returns existing record without duplicate balance deduction
+  [PASS] REPAYMENT-3: Conflict error when reusing idempotency key with different amount
+  [PASS] REPAYMENT-3B: Reject reusing idempotency key across different installment with identical amount
+  [PASS] REPAYMENT-4: Record partial payment (50% of installment 2) -> PARTIALLY_PAID
+  [PASS] REPAYMENT-5: Record second partial payment settling installment 2 -> PAID
+  [PASS] OVERPAYMENT: Attempting to overpay installment 3 is rejected and flagged as exception
+  [PASS] REVERSAL-1: Maker cannot reverse payment (Maker-Checker enforcement)
+  [PASS] REVERSAL-2: Operations Checker reverses simulated payment and recalculates balances
+  [PASS] REVERSAL-3: Dual-control identity check rejects same user reversing their own payment (even as ADMIN)
+  [PASS] DELINQUENCY-1: Evaluate DPD and classification across 8 operational ageing buckets
+  [PASS] DELINQUENCY-2: Fair Practices Code internal servicing notes without external communications
+  [PASS] RECONCILIATION-1: Run reconciliation across schedules, installments and attributions
+  [PASS] PRIVACY-1: Borrower dashboard displays schedule and masks co-lender identities
+  [PASS] PRIVACY-2: Lender dashboard displays individual attribution with borrower pseudonymization
+  [PASS] OPERATIONS-1: Operations dashboard aggregates queue, exceptions and DPD distribution
+  [PASS] IMMUTABILITY-1: Database triggers reject direct UPDATE on p2p_repayment_audit_events
+  [PASS] IMMUTABILITY-2: Database triggers reject direct DELETE on p2p_repayment_audit_events
+  [PASS] IMMUTABILITY-3: Database triggers reject TRUNCATE on p2p_repayment_audit_events
+  [PASS] IMMUTABILITY-4: ON DELETE RESTRICT prevents deleting agreement with active schedule
+  [PASS] FINANCIAL-ISOLATION: Verify exactly ZERO real loans, allocations, escrow transfers or GL entries created
+  [PASS] CONCURRENCY-1: Asynchronous Promise.all simulated payment attempts resolve deterministically
+  [PASS] CONCURRENCY-STATUS: Truthful standalone PostgreSQL concurrency status declaration
+  [PASS] REGULATORY-MAPPING: Validate authoritative 2025 RBI NBFC-P2P Directions paragraph mappings across all 5 tiers
+  [PASS] ATTRIBUTION-FAIRNESS-1: Largest Remainder (Hamilton-Hare) attribution preserves exact integer-paise conservation and quota bounds
+  [PASS] ATTRIBUTION-FAIRNESS-2: Multi-lender (10 lenders) attribution eliminates remainder skew and bounds individual error < 1 paisa
+  [PASS] LIFECYCLE-HARDENING-1: Agreement invalidation automatically cancels active repayment schedules and unpaid installments
+  [PASS] LIFECYCLE-HARDENING-2: Payment recording on cancelled schedule or terminal agreement fails closed
+  [PASS] POLICY-DEFENSE: waiveInstallment fails closed with POLICY_NOT_APPROVED in absence of Board approval
+  [PASS] REVERSAL-LIFO: Non-LIFO payment reversal is rejected with NON_LIFO_REVERSAL_REJECTED
+  [PASS] CHRONOLOGY-1: Scoped payment_sequence_number guarantees LIFO reversal independent of primary key IDs
+  [PASS] DELINQUENCY-90PLUS: Operational DPD > 90 days sets OVERDUE_90_PLUS_DAYS and ESCALATED, schedule remains ACTIVE
+  [PASS] MATURITY-ENFORCEMENT: Calendar-month arithmetic, month-end clamping and statutory 36-month ceiling
+  [PASS] GHOST-DELINQUENCY-PURGE: Agreement cancellation neutralizes delinquency metrics across schedules and cases
+  [PASS] MIGRATION-033-RECONCILIATION: Migration 033 deterministic sequence backfill and unique constraint
+  [PASS] REVISION-LIFECYCLE-SYNC: Invalidation and revision cancels active schedule and unpaid installments
+  [PASS] CONTRACTUAL-MATURITY-TAMPER-PROOF: validateContractualMaturity rejects invalid tenures, mismatched counts and non-monotonic due dates
+  [PASS] MIGRATION-033-TEN-CONDITIONS: Exhaustive validation of 10 migration execution & uniqueness conditions
+  [PASS] CHRONOLOGY-AMBIGUITY-FAIL-CLOSED: Payment reversal fails closed on ambiguous historical orders or missing sequence
+  [PASS] AGREEMENT-MATURITY-ADVERSARIAL-AUTHORITY: Sourcing terms strictly from accepted agreement and date clamping
+  [PASS] PHASE-26.1.3.1-TEST-1: Multi-payment pre-033 installment with DETERMINISTIC_RECONSTRUCTED_ORDER fails automatic LIFO reversal with RECONSTRUCTED_CHRONOLOGY_REVERSAL_BLOCKED
+  [PASS] PHASE-26.1.3.1-TEST-2: Single-payment (N=1) pre-033 installment allows reversal unconditionally (unambiguous order)
+  [PASS] PHASE-26.1.3.1-TEST-3: Inline settlementProofReference is rejected and reversal requires approved reconciliation case
+  [PASS] PHASE-26.1.3.1-TEST-4: Documented manual reconciliation via RepaymentService.resolveChronologyException updates status to MANUALLY_RECONCILED and permits subsequent LIFO reversal
+  [PASS] PHASE-26.1.3.1-TEST-5: Maker-Checker dual control enforcement on historical reversal
+  [PASS] PHASE-26.1.3.1-TEST-6: Reversal reason validation rejects reasons under 5 characters
+  [PASS] PHASE-26.1.3.1-TEST-7: LIFO enforcement on post-reconciliation events blocks non-LIFO sequence reversal
+  [PASS] PHASE-26.1.3.1-TEST-8: Idempotent re-execution of Migration 034 without constraint or uniqueness collisions
+  [PASS] PHASE-26.1.3.1-TEST-9: Verification of CIC capability matrix asserting 4-cycle monthly cadence details
+  [PASS] PHASE-26.1.3.1-TEST-10: Verification of operational DPD buckets asserting zero SMA inference and strict Para 7(3) NPA threshold behavior at Day 91
+  [PASS] PHASE-26.1.3.2-RECON-ADV-01: Direct inline settlementProofReference in reversal params is rejected with ERR_INLINE_SETTLEMENT_REF_DEPRECATED
+  [PASS] PHASE-26.1.3.2-RECON-ADV-02: Direct inline manualReconciliationRef in reversal params is rejected with ERR_INLINE_SETTLEMENT_REF_DEPRECATED
+  [PASS] PHASE-26.1.3.2-RECON-ADV-03: Maker-Checker Dual Control prevents submitter (Maker) from approving own case (MAKER_CHECKER_VIOLATION)
+  [PASS] PHASE-26.1.3.2-RECON-ADV-04: Unauthorized role attempting to approve case throws UNAUTHORIZED_CHECKER_ROLE
+  [PASS] PHASE-26.1.3.2-RECON-ADV-05: Post-approval event insertion triggers automatic invalidation trigger
+  [PASS] PHASE-26.1.3.2-RECON-ADV-06: Post-approval proposed sequence modification triggers automatic invalidation
+  [PASS] PHASE-26.1.3.2-RECON-ADV-07: Post-approval evidence reference modification triggers automatic invalidation
+  [PASS] PHASE-26.1.3.2-RECON-ADV-08: Evidence hash tampering detected dynamically during reversal transaction (MAPPING_HASH_MISMATCH)
+  [PASS] PHASE-26.1.3.2-RECON-ADV-09: Double execution / replay of already consumed case is blocked with RECONCILIATION_ALREADY_EXECUTED
+  [PASS] PHASE-26.1.3.2-RECON-ADV-10: Cross-installment case substitution is blocked with CASE_INSTALLMENT_MISMATCH
+  [PASS] PHASE-26.1.3.2-RECON-ADV-11: Incomplete event mapping blocks case creation with INCOMPLETE_RECONCILIATION_MAPPING
+  [PASS] PHASE-26.1.3.2-RECON-ADV-12: Post-approval payment arrival causes ledger shift detection and demotes case to INVALIDATED
+  [PASS] PHASE-26.1.3.2-RECON-ADV-13: Concurrent/sequential double reversal fails fast due to single-use execution state
+  [PASS] PHASE-26.1.3.2-RECON-ADV-14: Invalidation vs reversal: Explicitly invalidated case cannot authorize reversal
+  [PASS] PHASE-26.1.3.2-RECON-ADV-15: Direct database alteration of mapping_hash is detected dynamically during reversal
+  [PASS] PHASE-26.1.3.2-RECON-ADV-16: Discontinuous sequence gaps (e.g. [1, 3]) are rejected during case creation with SEQUENCE_GAP_DETECTED
+  [PASS] PHASE-26.1.3.2-RECON-ADV-17: Superseded case cannot authorize reversal (RECONCILIATION_NOT_APPROVED)
+  [PASS] PHASE-26.1.3.2-RECON-ADV-18: Mid-transaction failure leaves case APPROVED and rolls back balance modifications atomically
+  [PASS] PHASE-26.1.3.2-CIC-TEST-01: 9th of month reference date -> 4 calendar days deadline (13th)
+  [PASS] PHASE-26.1.3.2-CIC-TEST-02: 16th of month reference date -> 4 calendar days deadline (20th)
+  [PASS] PHASE-26.1.3.2-CIC-TEST-03: 23rd of month reference date -> 4 calendar days deadline (27th)
+  [PASS] PHASE-26.1.3.2-CIC-TEST-04: Month-end reference date -> 5th day of succeeding month deadline
+  [PASS] PHASE-26.1.3.2-CIC-TEST-05: Year-end rollover: Dec 31 reference date -> Jan 5 of succeeding year
+  [PASS] PHASE-26.1.3.2-CIC-TEST-06: Leap year vs non-leap year Feb month-end handling
+  [PASS] PHASE-26.1.3.2-CIC-TEST-07: Rejected data resubmission capability status is Not implemented and documents statutory turnaround
+  [PASS] PHASE-26.1.3.2-CIC-TEST-08: 14-digit CKYC KIN identifier presence and formatting in onboarding data
+  [PASS] PHASE-26.1.3.2-CIC-TEST-09: Distinction between inquiry pull consent (Para 23(3)) and data furnishing consent (Para 39(3))
+  [PASS] PHASE-26.1.3.2-CIC-TEST-10: Customer dispute TAT: 21 calendar days CI investigation and 9 calendar days CIC update
+  [PASS] PHASE-26.1.3.2-CIC-TEST-11: Delay compensation boundaries: ₹100/day beyond 30 days and 5 working days payout
+  [PASS] PHASE-26.1.3.2-CIC-TEST-12: Sandbox truthfulness: zero live CIC transmissions and production blocker assertion
+  [PASS] PHASE-26.1.3.3-A-01: Draft case creation with isReferenceOnly: true sets REFERENCE_ONLY status
+  [PASS] PHASE-26.1.3.3-A-02: Maker submitter self-verification rejected with MAKER_CHECKER_VIOLATION
+  [PASS] PHASE-26.1.3.3-A-03: Attempting to verify reference-only evidence throws ERR_CANNOT_VERIFY_REFERENCE_ONLY
+  [PASS] PHASE-26.1.3.3-A-04: Non-operations checker role attempting to verify evidence throws UNAUTHORIZED_CHECKER_ROLE
+  [PASS] PHASE-26.1.3.3-A-05: Case review rejects approval if any event has status PENDING_VERIFICATION (ERR_UNVERIFIED_EVIDENCE)
+  [PASS] PHASE-26.1.3.3-A-06: Case review rejects approval if any event has is_reference_only = true
+  [PASS] PHASE-26.1.3.3-A-07: Checker successfully verifies event evidence with valid document URI and raw bytes SHA-256
+  [PASS] PHASE-26.1.3.3-A-08: Case review approves after all events verified, capturing approved_installment_version and approved_event_set_hash
+  [PASS] PHASE-26.1.3.3-A-09: Rejection of event evidence sets status to REJECTED, blocking case approval
+  [PASS] PHASE-26.1.3.3-B-01: Monotonic ledger_version on installment starts at 1 and increments on payment
+  [PASS] PHASE-26.1.3.3-B-02: Monotonic ledger_version on installment increments on payment reversal
+  [PASS] PHASE-26.1.3.3-B-03: Post-approval payment increments installment.ledger_version, causing immediate LEDGER_SHIFT_DETECTED during reversal without sleep
+  [PASS] PHASE-26.1.3.3-B-04: Active event set divergence from approved_event_set_hash prevents reversal execution
+  [PASS] PHASE-26.1.3.3-B-05: Reversal transaction strictly rejects case containing reference-only evidence (ERR_REFERENCE_ONLY_CANNOT_AUTHORIZE_REVERSAL)
+  [PASS] PHASE-26.1.3.3-C-DECL: Truthful concurrency status declaration asserts STANDALONE_POSTGRESQL_MULTI_CONNECTION_CONCURRENCY === NOT VERIFIED
+  [PASS] PHASE-26.1.3.3-C-01: Scenario C-01: Concurrent Payment Arrival During Case Creation (version bump detected)
+  [PASS] PHASE-26.1.3.3-C-02: Scenario C-02: Payment arrival during Checker Review serialized by Tier 1 installment lock
+  [PASS] PHASE-26.1.3.3-C-03: Scenario C-03: Payment arrival between Review Approval and Reversal Execution catches version shift
+  [PASS] PHASE-26.1.3.3-C-04: Scenario C-04: Payment arrival during Reversal Execution serialized by Tier 1 installment lock
+  [PASS] PHASE-26.1.3.3-C-05: Scenario C-05: Concurrent Case Submissions for same Installment handled safely
+  [PASS] PHASE-26.1.3.3-C-06: Scenario C-06: Concurrent Approvals for same Case: second approval sees already approved status
+  [PASS] PHASE-26.1.3.3-C-07: Scenario C-07: Concurrent Reversals referencing same Case: second reversal fails fast with RECONCILIATION_ALREADY_EXECUTED
+  [PASS] PHASE-26.1.3.3-C-08: Scenario C-08: Concurrent Reversals for Different Events of same Installment serialized by Tier 1 lock
+  [PASS] PHASE-26.1.3.3-C-09: Scenario C-09: Case Invalidation Trigger Firing during Reversal: case invalidated, reversal fails
+  [PASS] PHASE-26.1.3.3-C-10: Scenario C-10: Case Invalidation concurrently with Checker Review: Checker fails if invalidated
+  [PASS] PHASE-26.1.3.3-C-11: Scenario C-11: Partial Payment Arrival during Settlement Proof Attachment / Verification
+  [PASS] PHASE-26.1.3.3-C-12: Scenario C-12: Repayment Schedule Recalibration / Invalidation during Reversal: schedule lock in Tier 2 prevents dirty reads
+  [PASS] PHASE-26.1.3.3-D-01: RBI MD ID 12934 references verified (Para 39 for CIC data furnishing, Para 23(3) for inquiry consent)
+  [PASS] PHASE-26.1.3.3-D-02: RBI MD ID 12955 (Chapter III Section D) references verified
+  [PASS] PHASE-26.1.3.3-D-03: Dec 4, 2025 Amendments: RBI/DOR/2025-26/117 for NBFCs, RBI/DOR/2025-26/119 for CICs
+  [PASS] PHASE-26.1.3.3-D-04: Notification RBI/DOR/2025-26/118 confirmed excluded and documented as strictly applicable only to ARCs
+  [PASS] PHASE-26.1.3.3-E-01: Bureau membership is Not implemented and confirmed PRODUCTION_BLOCKER
+  [PASS] PHASE-26.1.3.3-E-02: Rectification and resubmission of rejected data must occur before or along with next scheduled reporting reference date
+  [PASS] PHASE-26.1.3.3-E-03: DQI tracking: 3 calendar days for file-level DQI, monthly by 10th for CI-level DQI (CIC obligations, platform records and reads)
+  [PASS] PHASE-26.1.3.3-F-01: Exactly 8 operational ageing buckets defined with strictly mutually exclusive boundaries
+  [PASS] PHASE-26.1.3.3-F-02: Mutual exclusivity boundary at 729 vs 730: 729 is DPD_366_729, 730 is DPD_730_PLUS, zero overlap
+  [PASS] PHASE-26.1.3.3-F-03: Comprehensive boundary classification across all 8 operational buckets
+  [PASS] PHASE-26.1.3.3-F-04: Separation of operational delinquency ageing from statutory NPA / IRACP prudential classification
+  [PASS] PHASE-26.1.3.4-A-01: Cycle 1 incremental reference date is 9th and deadline is 13th (within 4 days)
+  [PASS] PHASE-26.1.3.4-A-02: Cycle 2 incremental reference date is 16th and deadline is 20th (within 4 days)
+  [PASS] PHASE-26.1.3.4-A-03: Cycle 3 incremental reference date is 23rd and deadline is 27th (within 4 days)
+  [PASS] PHASE-26.1.3.4-A-04: Cycle 4 full month-end reference date is last calendar day and deadline is 5th of next month (January)
+  [PASS] PHASE-26.1.3.4-A-05: February non-leap year (2025/2026) month-end is 28th and deadline is March 5th
+  [PASS] PHASE-26.1.3.4-A-06: February leap year (2024/2028) month-end is 29th and deadline is March 5th
+  [PASS] PHASE-26.1.3.4-A-07: December month-end handles year rollover to January 5th of next year
+  [PASS] PHASE-26.1.3.4-A-08: Obsolete 7th, 14th, 21st dates are strictly rejected
+  [PASS] PHASE-26.1.3.4-A-09: Non-reference date is rejected by validateCicReportingReferenceDate
+  [PASS] PHASE-26.1.3.4-A-10: Next reporting deadline calculation handles mid-month progression and month-end rollover
+  [PASS] PHASE-26.1.3.4-B-01: Authentic PDF document upload to ServicingEvidenceStorage succeeds and computes raw SHA-256
+  [PASS] PHASE-26.1.3.4-B-02: Document retrieval decrypts original bytes and verifies matching SHA-256 digest
+  [PASS] PHASE-26.1.3.4-B-03: Tampered document bytes in storage fail integrity verification with TAMPERED_EVIDENCE_DIGEST_MISMATCH
+  [PASS] PHASE-26.1.3.4-B-04: Non-existent document URI fails integrity check with ERR_EVIDENCE_FILE_NOT_FOUND
+  [PASS] PHASE-26.1.3.4-B-05: Unauthorized user attempting to retrieve document is rejected with UNAUTHORIZED_EVIDENCE_ACCESS
+  [PASS] PHASE-26.1.3.4-B-06: MIME spoofing (text payload declared as PDF) is rejected by storage validator
+  [PASS] PHASE-26.1.3.4-B-07: Path traversal in document filename is strictly rejected
+  [PASS] PHASE-26.1.3.4-B-08: Evidence replacement increments version, calculates new hash, and invalidates old digest
+  [PASS] PHASE-26.1.3.4-B-09: Storage architecture honestly discloses Cloud S3 WORM and KMS as NOT_INTEGRATED in sandbox
+  [PASS] PHASE-26.1.3.4-C-01: Canonical event-set hash covers material financial state: id, sequence, amount, status, date
+  [PASS] PHASE-26.1.3.4-C-02: Delinquency service updates increment installment ledger_version on state change
+  [PASS] PHASE-26.1.3.4-D-01: Reconcile inquiry consent (Para 23(3)) vs statutory CIC furnishing (CICRA §15 & Para 39(1)) and contractual clause (Para 39(3))
+  [PASS] PHASE-26.1.3.5-AUDIT-01: Storage classification: ServicingEvidenceStorage is EPHEMERAL_IN_MEMORY_STORAGE and does not persist across restarts
+  [PASS] PHASE-26.1.3.5-AUDIT-02: Event-set hash canonical representation: invariant under array reordering, sensitive to all material fields
+  [PASS] PHASE-26.1.3.5-AUDIT-03: Stale approval snapshot invalidation: multi-mutation path coverage
+  [PASS] PHASE-26.1.3.5-AUDIT-04: Database trigger trg_p2p_recon_event_tamper enforces immutability of EXECUTED cases
+  [PASS] PHASE-26.1.3.5-AUDIT-05: 5-Tier lock hierarchy total ordering verified across servicing write paths
+  [PASS] PHASE-26.1.3.5-AUDIT-06: Seven protected financial core tables zero mutation verification (Delta === 0 and byte-for-byte row snapshot identity)
+  [PASS] PHASE-26.1.3.5-AUDIT-07: Full 36 migrations inventory audit (001 to 036 verified)
+
+Phase 26 Test Result: 151 passed, 0 failed.

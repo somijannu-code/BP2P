@@ -1,0 +1,189 @@
+
+> lendenclub-p2p-platform@1.0.0 build
+> next build
+
+  ▲ Next.js 14.2.15
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+
+./src/components/admin/LoanRequestOperationsQueue.tsx
+87:6  Warning: React Hook useEffect has a missing dependency: 'loadRequests'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/admin/OperationsServicingConsole.tsx
+68:6  Warning: React Hook useEffect has a missing dependency: 'fetchData'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/admin/UnderwriterReviewDashboard.tsx
+67:6  Warning: React Hook useEffect has a missing dependency: 'fetchApplications'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/agreements/LoanAgreementManagementConsole.tsx
+105:6  Warning: React Hook useEffect has a missing dependency: 'fetchAgreementDetails'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/borrower/BorrowerRepaymentPortal.tsx
+77:6  Warning: React Hook useEffect has a missing dependency: 'fetchLoanDetails'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/borrower/UnderwritingAssessmentView.tsx
+44:6  Warning: React Hook useEffect has a missing dependency: 'fetchAssessment'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/onboarding/BorrowerOnboardingWizard.tsx
+78:6  Warning: React Hook useEffect has a missing dependency: 'result'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/onboarding/CustomerOnboardingFlow.tsx
+93:6  Warning: React Hook useEffect has a missing dependency: 'handleExecuteVerification'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/onboarding/VerificationDashboard.tsx
+110:6  Warning: React Hook useEffect has a missing dependency: 'fetchOverview'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/basic-features/eslint#disabling-rules
+   Collecting page data ...
+   Generating static pages (0/41) ...
+   Generating static pages (10/41) 
+   Generating static pages (20/41) 
+   Generating static pages (30/41) 
+ ✓ Generating static pages (41/41)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                                              Size     First Load JS
+┌ ○ /                                                                    137 kB          224 kB
+├ ○ /_not-found                                                          873 B            88 kB
+├ ƒ /agreements/[id]                                                     5.44 kB        92.6 kB
+├ ƒ /api/borrower/apply                                                  0 B                0 B
+├ ƒ /api/escrow/deposit                                                  0 B                0 B
+├ ƒ /api/escrow/withdraw                                                 0 B                0 B
+├ ƒ /api/fmpp/invest                                                     0 B                0 B
+├ ƒ /api/health                                                          0 B                0 B
+├ ƒ /api/kyc/verify                                                      0 B                0 B
+├ ƒ /api/marketplace/fund                                                0 B                0 B
+├ ƒ /api/pin                                                             0 B                0 B
+├ ƒ /api/ready                                                           0 B                0 B
+├ ƒ /api/role/switch                                                     0 B                0 B
+├ ƒ /api/simulate/monthly-cycle                                          0 B                0 B
+├ ƒ /api/state                                                           0 B                0 B
+├ ƒ /api/v1/admin/analytics                                              0 B                0 B
+├ ƒ /api/v1/admin/compliance/cases                                       0 B                0 B
+├ ƒ /api/v1/admin/compliance/cases/[id]/decision                         0 B                0 B
+├ ƒ /api/v1/admin/compliance/metrics                                     0 B                0 B
+├ ƒ /api/v1/admin/integrations                                           0 B                0 B
+├ ƒ /api/v1/admin/marketplace                                            0 B                0 B
+├ ƒ /api/v1/admin/marketplace/[id]                                       0 B                0 B
+├ ƒ /api/v1/admin/marketplace/listings/[id]/review                       0 B                0 B
+├ ƒ /api/v1/admin/marketplace/listings/pending                           0 B                0 B
+├ ƒ /api/v1/admin/operations/stats                                       0 B                0 B
+├ ƒ /api/v1/admin/tasks                                                  0 B                0 B
+├ ƒ /api/v1/admin/tasks/[id]                                             0 B                0 B
+├ ƒ /api/v1/agreements                                                   0 B                0 B
+├ ƒ /api/v1/agreements/[id]                                              0 B                0 B
+├ ƒ /api/v1/agreements/[id]/accept                                       0 B                0 B
+├ ƒ /api/v1/agreements/[id]/publish                                      0 B                0 B
+├ ƒ /api/v1/agreements/[id]/readiness                                    0 B                0 B
+├ ƒ /api/v1/agreements/[id]/reject                                       0 B                0 B
+├ ƒ /api/v1/agreements/[id]/revise                                       0 B                0 B
+├ ƒ /api/v1/auth/admin/assign-role                                       0 B                0 B
+├ ƒ /api/v1/auth/login                                                   0 B                0 B
+├ ƒ /api/v1/auth/logout                                                  0 B                0 B
+├ ƒ /api/v1/auth/oidc/callback                                           0 B                0 B
+├ ƒ /api/v1/auth/oidc/login                                              0 B                0 B
+├ ƒ /api/v1/auth/oidc/logout                                             0 B                0 B
+├ ƒ /api/v1/auth/recovery                                                0 B                0 B
+├ ƒ /api/v1/auth/register                                                0 B                0 B
+├ ƒ /api/v1/auth/revoke                                                  0 B                0 B
+├ ƒ /api/v1/auth/session                                                 0 B                0 B
+├ ƒ /api/v1/borrower/applications                                        0 B                0 B
+├ ƒ /api/v1/borrower/applications/[id]                                   0 B                0 B
+├ ƒ /api/v1/borrower/applications/[id]/submit                            0 B                0 B
+├ ƒ /api/v1/compliance/grievances                                        0 B                0 B
+├ ƒ /api/v1/lender/commitments                                           0 B                0 B
+├ ƒ /api/v1/lender/commitments/[id]                                      0 B                0 B
+├ ƒ /api/v1/lender/commitments/[id]/confirm                              0 B                0 B
+├ ƒ /api/v1/lender/commitments/[id]/withdraw                             0 B                0 B
+├ ƒ /api/v1/lender/commitments/exposure                                  0 B                0 B
+├ ƒ /api/v1/lender/commitments/preview                                   0 B                0 B
+├ ƒ /api/v1/lender/investments/commit                                    0 B                0 B
+├ ƒ /api/v1/lender/investments/preview                                   0 B                0 B
+├ ƒ /api/v1/loan-formation/readiness/[id]                                0 B                0 B
+├ ƒ /api/v1/loan-requests                                                0 B                0 B
+├ ƒ /api/v1/loan-requests/[id]                                           0 B                0 B
+├ ƒ /api/v1/loan-requests/[id]/events                                    0 B                0 B
+├ ƒ /api/v1/loan-requests/[id]/readiness                                 0 B                0 B
+├ ƒ /api/v1/loan-requests/[id]/respond-info                              0 B                0 B
+├ ƒ /api/v1/loan-requests/[id]/resubmit                                  0 B                0 B
+├ ƒ /api/v1/loan-requests/[id]/review                                    0 B                0 B
+├ ƒ /api/v1/loan-requests/[id]/submit                                    0 B                0 B
+├ ƒ /api/v1/loan-requests/[id]/withdraw                                  0 B                0 B
+├ ƒ /api/v1/loan-requests/eligibility                                    0 B                0 B
+├ ƒ /api/v1/marketplace/auto-invest                                      0 B                0 B
+├ ƒ /api/v1/marketplace/listings                                         0 B                0 B
+├ ƒ /api/v1/marketplace/listings/[id]                                    0 B                0 B
+├ ƒ /api/v1/marketplace/listings/[id]/borrower-identity                  0 B                0 B
+├ ƒ /api/v1/marketplace/listings/[id]/pause                              0 B                0 B
+├ ƒ /api/v1/marketplace/listings/[id]/resume                             0 B                0 B
+├ ƒ /api/v1/marketplace/listings/[id]/withdraw                           0 B                0 B
+├ ƒ /api/v1/marketplace/listings/eligibility                             0 B                0 B
+├ ƒ /api/v1/marketplace/pools                                            0 B                0 B
+├ ƒ /api/v1/notifications                                                0 B                0 B
+├ ƒ /api/v1/notifications/webhook                                        0 B                0 B
+├ ƒ /api/v1/onboarding/applications                                      0 B                0 B
+├ ƒ /api/v1/onboarding/borrower                                          0 B                0 B
+├ ƒ /api/v1/onboarding/consents                                          0 B                0 B
+├ ƒ /api/v1/onboarding/kyc/verify                                        0 B                0 B
+├ ƒ /api/v1/onboarding/lender                                            0 B                0 B
+├ ƒ /api/v1/onboarding/profile                                           0 B                0 B
+├ ƒ /api/v1/onboarding/progress                                          0 B                0 B
+├ ƒ /api/v1/onboarding/register                                          0 B                0 B
+├ ƒ /api/v1/onboarding/resend-verification                               0 B                0 B
+├ ƒ /api/v1/onboarding/verification/bank                                 0 B                0 B
+├ ƒ /api/v1/onboarding/verification/ckyc                                 0 B                0 B
+├ ƒ /api/v1/onboarding/verification/consent                              0 B                0 B
+├ ƒ /api/v1/onboarding/verification/overview                             0 B                0 B
+├ ƒ /api/v1/onboarding/verification/pan                                  0 B                0 B
+├ ƒ /api/v1/onboarding/verification/retry                                0 B                0 B
+├ ƒ /api/v1/onboarding/verification/review                               0 B                0 B
+├ ƒ /api/v1/onboarding/verify-email                                      0 B                0 B
+├ ƒ /api/v1/operations/ca-certifications                                 0 B                0 B
+├ ƒ /api/v1/operations/ca-certifications/[id]/checker-decision           0 B                0 B
+├ ƒ /api/v1/operations/ca-certifications/[id]/maker-review               0 B                0 B
+├ ƒ /api/v1/operations/ca-certifications/[id]/revoke                     0 B                0 B
+├ ƒ /api/v1/operations/loan-formation/evaluations                        0 B                0 B
+├ ƒ /api/v1/operations/loan-formation/evaluations/[id]                   0 B                0 B
+├ ƒ /api/v1/operations/loan-formation/evaluations/[id]/checker-decision  0 B                0 B
+├ ƒ /api/v1/operations/loan-formation/evaluations/[id]/maker-review      0 B                0 B
+├ ƒ /api/v1/operations/loan-formation/evaluations/[id]/revoke            0 B                0 B
+├ ƒ /api/v1/servicing/borrower/dashboard                                 0 B                0 B
+├ ƒ /api/v1/servicing/collections                                        0 B                0 B
+├ ƒ /api/v1/servicing/delinquency/evaluate                               0 B                0 B
+├ ƒ /api/v1/servicing/lender/dashboard                                   0 B                0 B
+├ ƒ /api/v1/servicing/loans                                              0 B                0 B
+├ ƒ /api/v1/servicing/loans/[id]                                         0 B                0 B
+├ ƒ /api/v1/servicing/loans/[id]/close                                   0 B                0 B
+├ ƒ /api/v1/servicing/loans/[id]/repayments                              0 B                0 B
+├ ƒ /api/v1/servicing/loans/[id]/settlement                              0 B                0 B
+├ ƒ /api/v1/servicing/notes                                              0 B                0 B
+├ ƒ /api/v1/servicing/operations/dashboard                               0 B                0 B
+├ ƒ /api/v1/servicing/payments/[id]/reverse                              0 B                0 B
+├ ƒ /api/v1/servicing/payments/simulate                                  0 B                0 B
+├ ƒ /api/v1/servicing/reconciliation                                     0 B                0 B
+├ ƒ /api/v1/servicing/reconciliation/cases                               0 B                0 B
+├ ƒ /api/v1/servicing/reconciliation/cases/[id]/review                   0 B                0 B
+├ ƒ /api/v1/servicing/reconciliation/cases/[id]/verify-evidence          0 B                0 B
+├ ƒ /api/v1/servicing/reconciliation/chronology-resolve                  0 B                0 B
+├ ƒ /api/v1/servicing/reconciliation/run                                 0 B                0 B
+├ ƒ /api/v1/servicing/schedules/[id]                                     0 B                0 B
+├ ƒ /api/v1/servicing/schedules/generate                                 0 B                0 B
+├ ƒ /api/v1/underwriting/applications                                    0 B                0 B
+├ ƒ /api/v1/underwriting/assess                                          0 B                0 B
+├ ƒ /api/v1/underwriting/evaluate/[id]                                   0 B                0 B
+├ ƒ /api/v1/underwriting/profile                                         0 B                0 B
+└ ƒ /api/v1/underwriting/review                                          0 B                0 B
++ First Load JS shared by all                                            87.1 kB
+  ├ chunks/117-92c81231c132b198.js                                       31.6 kB
+  ├ chunks/fd9d1056-e4b1aac4a9a4b1b2.js                                  53.6 kB
+  └ other shared chunks (total)                                          1.89 kB
+
+
+ƒ Middleware                                                             28.1 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
