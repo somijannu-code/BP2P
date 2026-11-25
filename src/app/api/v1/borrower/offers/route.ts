@@ -22,26 +22,22 @@ export async function GET(req: NextRequest) {
     const ctx = await BorrowerAuthHelper.resolveBorrower(req);
     const db = await PostgresConnectionManager.getClient();
 
-    // 1. Fetch loan requests that are approved or listed on marketplace
+    // 1. Fetch loan requests and readiness evaluations
     const requestsRes = await db.query<any>(
       `SELECT r.id, r.reference_number, r.requested_amount_paise, r.requested_tenure_months,
               r.loan_purpose, r.status, r.created_at, r.updated_at,
-              l.id as listing_id, l.listing_reference, l.funded_amount_paise, l.status as listing_status,
-              l.min_interest_rate_bps, l.max_interest_rate_bps,
-              e.readiness_status, e.is_formation_ready, e.eligible_committed_paise,
+              e.aggregation_state, e.eligible_committed_paise,
               e.commitment_progress_bps, e.eligible_lender_count
        FROM borrower_loan_requests r
-       LEFT JOIN marketplace_listings l ON l.loan_request_id = r.id
        LEFT JOIN loan_formation_readiness_evaluations e ON e.loan_request_id = r.id
-       WHERE r.borrower_id = $1
-         AND r.status IN ('APPROVED_FOR_NEXT_STAGE', 'SUBMITTED', 'UNDERWRITING_REVIEW')
+       WHERE (r.borrower_id = $1 OR r.auth_user_id = $2)
        ORDER BY r.created_at DESC;`,
-      [ctx.borrowerId.toString()]
+      [ctx.borrowerId.toString(), ctx.authUserId.toString()]
     );
 
     // 2. Fetch published or draft agreements
     const agRes = await db.query<any>(
-      `SELECT a.id, a.agreement_number, a.status, a.contractual_maturity_date, a.created_at,
+      `SELECT a.id, a.agreement_number, a.status, a.created_at,
               a.loan_request_id, r.reference_number as loan_request_ref
        FROM p2p_loan_agreements a
        JOIN borrower_loan_requests r ON a.loan_request_id = r.id
@@ -62,18 +58,17 @@ export async function GET(req: NextRequest) {
         requestedTenureMonths: r.requested_tenure_months,
         purpose: r.loan_purpose,
         requestStatus: r.status,
-        listingReference: r.listing_reference || null,
+        listingReference: null,
         fundingProgressPercent: progressPercent,
         committedAmountPaise: r.eligible_committed_paise ? r.eligible_committed_paise.toString() : '0',
         lenderCount: r.eligible_lender_count || 0,
-        formationReady: Boolean(r.is_formation_ready),
-        readinessStatus: r.readiness_status || 'COLLECTING_COMMITMENTS',
+        formationReady: r.aggregation_state === 'ALL_COMMITMENTS_SATISFIED' || r.aggregation_state === 'FORMATION_READY',
+        readinessStatus: r.aggregation_state || 'COLLECTING_COMMITMENTS',
         agreement: matchingAgreement
           ? {
               id: matchingAgreement.id.toString(),
               agreementNumber: matchingAgreement.agreement_number,
               status: matchingAgreement.status,
-              contractualMaturityDate: matchingAgreement.contractual_maturity_date,
             }
           : null,
       };
@@ -83,6 +78,9 @@ export async function GET(req: NextRequest) {
       serializeWithBigInt({
         success: true,
         offers,
+        modelAEnforced: true,
+        regulatoryNotice:
+          'Model A Manual Marketplace Enforced: Explicit individual lender commitments with zero automated lender matching, zero fund pooling, and zero balance-sheet guarantees.',
       })
     );
   } catch (err: any) {

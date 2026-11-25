@@ -98,27 +98,58 @@ export default function LoanApplyPage() {
     agreeLenderSelection: false,
   });
 
-  // Load existing draft from localStorage on mount
+  // Pre-load non-sensitive parameters from URL or server-side drafts on mount;
+  // Strictly purge any legacy localStorage data to prevent client-side PII exposure (DPDP Act §8)
   useEffect(() => {
+    // 1. Purge legacy browser-side draft if present
     try {
-      const saved = localStorage.getItem('bankscart_borrower_loan_draft');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setFormData((prev) => ({ ...prev, ...parsed }));
+      if (typeof window !== 'undefined' && window.localStorage) {
+        localStorage.removeItem('bankscart_borrower_loan_draft');
       }
     } catch {
-      // Ignore localStorage errors
+      // Ignore storage access errors
     }
+
+    // 2. Read non-sensitive parameters from query string (if navigated from calculator/dashboard)
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const urlAmount = params.get('amount');
+      const urlTenure = params.get('tenure');
+      const urlPurpose = params.get('purpose');
+
+      if (urlAmount || urlTenure || urlPurpose) {
+        setFormData((prev) => ({
+          ...prev,
+          amount: urlAmount || prev.amount,
+          tenureMonths: urlTenure || prev.tenureMonths,
+          purpose: urlPurpose || prev.purpose,
+        }));
+      }
+    }
+
+    // 3. Fetch any existing server-side draft for authenticated borrower
+    fetch('/api/v1/loan-requests?status=DRAFT&limit=1', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.success && data.loanRequests && data.loanRequests.length > 0) {
+          const draft = data.loanRequests[0];
+          setFormData((prev) => ({
+            ...prev,
+            amount: draft.requestedAmountPaise ? (Number(draft.requestedAmountPaise) / 100).toString() : prev.amount,
+            tenureMonths: draft.requestedTenureMonths ? draft.requestedTenureMonths.toString() : prev.tenureMonths,
+            purpose: draft.loanPurpose || prev.purpose,
+          }));
+        }
+      })
+      .catch(() => {
+        // Fallback silently if draft fetch fails
+      });
   }, []);
 
   const handleChange = (field: string, value: any) => {
-    setFormData((prev) => {
-      const updated = { ...prev, [field]: value };
-      try {
-        localStorage.setItem('bankscart_borrower_loan_draft', JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
+    // State is maintained strictly in-memory during wizard flow and persisted to server via API.
+    // Zero raw PAN, Aadhaar, bank account numbers, or PII are written to browser localStorage.
+    setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
   // Financial calculations
@@ -263,8 +294,12 @@ export default function LoanApplyPage() {
         throw new Error(submitData.error || 'Failed to submit loan application for review.');
       }
 
-      // Clear draft storage
-      localStorage.removeItem('bankscart_borrower_loan_draft');
+      // Defensive cleanup of any legacy draft storage
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          localStorage.removeItem('bankscart_borrower_loan_draft');
+        }
+      } catch {}
 
       // Navigate to application details
       router.push(`/borrower/applications/${loanRequestId}`);

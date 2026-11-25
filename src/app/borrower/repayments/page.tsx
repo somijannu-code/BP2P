@@ -351,9 +351,10 @@ export default function BorrowerRepaymentsPage() {
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-              *Sandbox Development Mode: You may click the button below to simulate immediate settlement and verification of reducing balance allocation.
-            </p>
+            <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
+              <span className="font-bold shrink-0">Sandbox Notice:</span>
+              <span><strong>Sandbox Payment Simulator:</strong> Payments in this sandbox mode simulate immediate settlement and reducing-balance amortization ledger allocation without moving actual money or initiating real banking transactions.</span>
+            </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <button

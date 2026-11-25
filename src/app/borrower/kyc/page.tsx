@@ -65,13 +65,13 @@ export default function BorrowerKycPage() {
     setVerifyingStep(step);
     setMessage(null);
     try {
-      // Simulated instant verification for pre-registration development
+      // Simulated instant verification for pre-registration development sandbox
       await new Promise((resolve) => setTimeout(resolve, 800));
       if (step === 'PAN') setPanVerified(true);
       if (step === 'AADHAAR') setAadhaarVerified(true);
       if (step === 'BANK') setBankVerified(true);
       if (step === 'CKYC') setCkycVerified(true);
-      setMessage(`Successfully verified ${step} credentials against institutional registry.`);
+      setMessage(`[SANDBOX SIMULATION] Completed simulated verification for ${step}. Live institutional gateway calls are disabled in development mode.`);
     } finally {
       setVerifyingStep(null);
     }
@@ -96,19 +96,19 @@ export default function BorrowerKycPage() {
       )}
 
       {/* KYC Progress Banner */}
-      <div className="p-5 bg-gradient-to-r from-blue-900 to-indigo-900 text-white rounded-xl shadow-md">
+      <div className="p-5 bg-gradient-to-r from-blue-900 to-indigo-900 text-white rounded-xl shadow-md space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-emerald-400" />
               <h3 className="text-base font-bold">
-                {allVerified ? 'Customer Due Diligence Fully Completed' : 'KYC Verification in Progress'}
+                {allVerified ? 'Customer Due Diligence Completed (Sandbox Simulation)' : 'KYC Verification in Progress (Sandbox Simulation)'}
               </h3>
             </div>
             <p className="mt-1 text-xs text-blue-200 max-w-xl leading-relaxed">
               {allVerified
-                ? 'Your identity, address, bank penny-drop, and CKYC records are officially verified.'
-                : 'Complete the four institutional checks below to unlock borrowing eligibility on the marketplace.'}
+                ? 'All four institutional verification pillars have completed successfully in this sandbox test environment.'
+                : 'Complete the four institutional checks below to simulate borrowing eligibility in the sandbox.'}
             </p>
           </div>
           <div className="text-right shrink-0">
@@ -117,6 +117,11 @@ export default function BorrowerKycPage() {
             </span>
             <span className="text-xs text-blue-200 block uppercase font-medium">Checks Complete</span>
           </div>
+        </div>
+
+        <div className="text-[11px] text-amber-200/90 border-t border-blue-800/80 pt-2 flex items-center gap-1.5">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+          <span><strong>Pre-Registration Notice:</strong> External production gateways (NSDL, UIDAI, banking partner IMPS, CERSAI CKYCR) are simulated in this sandbox environment. Production credential integration is a tracked release blocker.</span>
         </div>
       </div>
 
@@ -141,12 +146,12 @@ export default function BorrowerKycPage() {
                 </h4>
                 {panVerified && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    Verified
+                    Simulated (Sandbox)
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Verifies permanent account number format, name matching, and active tax status.
+                Verifies permanent account number format, name matching, and active tax status (Sandbox Simulation).
               </p>
             </div>
           </div>
@@ -155,7 +160,7 @@ export default function BorrowerKycPage() {
             {panVerified ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
                 <Check className="w-4 h-4" />
-                Validated
+                Validated (Sandbox)
               </span>
             ) : (
               <button
@@ -188,12 +193,12 @@ export default function BorrowerKycPage() {
                 </h4>
                 {aadhaarVerified && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    Verified
+                    Simulated (Sandbox)
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Paperless digital verification of residential address via UIDAI / DigiLocker ecosystem.
+                Paperless digital verification of residential address via UIDAI / DigiLocker XML (Sandbox Simulation).
               </p>
             </div>
           </div>
@@ -202,7 +207,7 @@ export default function BorrowerKycPage() {
             {aadhaarVerified ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
                 <Check className="w-4 h-4" />
-                Validated
+                Validated (Sandbox)
               </span>
             ) : (
               <button
@@ -235,12 +240,12 @@ export default function BorrowerKycPage() {
                 </h4>
                 {bankVerified && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    Verified
+                    Simulated (Sandbox)
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Automated ₹1 IMPS credit to authenticate registered account holder name match.
+                Simulated ₹1 IMPS credit to authenticate registered account holder name match (Sandbox Simulation).
               </p>
             </div>
           </div>
@@ -249,7 +254,7 @@ export default function BorrowerKycPage() {
             {bankVerified ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
                 <Check className="w-4 h-4" />
-                Validated
+                Validated (Sandbox)
               </span>
             ) : (
               <button
@@ -282,12 +287,12 @@ export default function BorrowerKycPage() {
                 </h4>
                 {ckycVerified && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    Verified
+                    Simulated (Sandbox)
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                CERSAI database search for 14-digit CKYC Identifier to verify unified compliance history.
+                CERSAI database search for 14-digit CKYC Identifier to verify unified compliance history (Sandbox Simulation).
               </p>
             </div>
           </div>
@@ -296,7 +301,7 @@ export default function BorrowerKycPage() {
             {ckycVerified ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
                 <Check className="w-4 h-4" />
-                Validated
+                Validated (Sandbox)
               </span>
             ) : (
               <button

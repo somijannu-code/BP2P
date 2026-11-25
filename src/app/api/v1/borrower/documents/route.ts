@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     const docRes = await db.query<any>(
       `SELECT id, participant_id, document_type, file_name, mime_type, file_size_bytes,
               file_hash_sha256, is_encrypted, encryption_algorithm, malware_scan_status,
-              verification_status, created_at, verified_at, rejection_reason
+              verification_status, created_at, verified_at
        FROM kyc_documents
        WHERE participant_id = $1
        ORDER BY created_at DESC;`,
@@ -36,8 +36,8 @@ export async function GET(req: NextRequest) {
 
     // 2. Fetch Signed Loan Agreement Documents
     const agRes = await db.query<any>(
-      `SELECT a.id, a.agreement_number, a.status, a.contractual_maturity_date, a.created_at,
-              a.agreement_document_uri, r.reference_number as loan_request_ref
+      `SELECT a.id, a.agreement_number, a.status, a.created_at, a.expires_at,
+              r.reference_number as loan_request_ref
        FROM p2p_loan_agreements a
        JOIN borrower_loan_requests r ON a.loan_request_id = r.id
        WHERE a.borrower_id = $1
@@ -57,6 +57,7 @@ export async function GET(req: NextRequest) {
           ...a,
           category: 'CONTRACTUAL_AGREEMENT',
           displayTitle: `Loan Agreement #${a.agreement_number}`,
+          agreement_document_uri: `/api/v1/agreements/${a.id}`,
         })),
       })
     );

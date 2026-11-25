@@ -23,18 +23,16 @@ export async function GET(req: NextRequest) {
     const db = await PostgresConnectionManager.getClient();
 
     const profileRes = await db.query<any>(
-      `SELECT p.id, p.full_name, p.kyc_status, p.status, p.phone, p.pan, p.aadhaar_last_four,
-              p.created_at, p.updated_at,
-              u.email,
-              fp.monthly_income_paise, fp.employment_type, fp.employer_name, fp.city_tier,
-              fp.existing_p2p_outstanding_paise, fp.declared_other_p2p_outstanding_paise,
-              fp.total_projected_p2p_exposure_paise, fp.p2p_cross_platform_verified,
-              fp.p2p_declaration_status
+      `SELECT p.id as participant_id, p.status as account_status, p.mobile_number, p.email,
+              p.registered_at, p.updated_at,
+              i.full_legal_name, i.pan_masked, i.aadhaar_masked,
+              bp.employment_type, bp.employer_name, bp.verified_monthly_income_paise,
+              bp.residential_status, bp.bureau_score, bp.calculated_foir_bps
        FROM participants p
-       JOIN auth_users u ON u.id = $1
-       LEFT JOIN borrower_financial_profiles fp ON fp.participant_id = p.id
-       WHERE p.id = $2;`,
-      [ctx.authUserId.toString(), ctx.borrowerId.toString()]
+       LEFT JOIN identity_records i ON i.participant_id = p.id
+       LEFT JOIN borrower_profiles bp ON bp.participant_id = p.id
+       WHERE p.id = $1;`,
+      [ctx.borrowerId.toString()]
     );
 
     const profile = profileRes.rows[0] || {};
@@ -43,26 +41,22 @@ export async function GET(req: NextRequest) {
       serializeWithBigInt({
         success: true,
         profile: {
+          participantId: ctx.borrowerId.toString(),
           borrowerId: ctx.borrowerId.toString(),
-          fullName: profile.full_name || ctx.fullName,
+          fullName: profile.full_legal_name || ctx.fullName,
           email: profile.email || ctx.email,
-          phone: profile.phone || '',
-          panMasked: profile.pan ? `${profile.pan.slice(0, 5)}XXXX${profile.pan.slice(-1)}` : 'ABCDE****F',
-          aadhaarLast4: profile.aadhaar_last_four || '****',
-          kycStatus: profile.kyc_status || 'NOT_STARTED',
-          accountStatus: profile.status || 'ACTIVE',
+          phone: profile.mobile_number || '',
+          panMasked: profile.pan_masked || 'ABCDE****F',
+          aadhaarLast4: profile.aadhaar_masked ? profile.aadhaar_masked.slice(-4) : '****',
+          kycStatus: ctx.kycStatus,
+          accountStatus: profile.account_status || 'ACTIVE',
           employment: {
             employmentType: profile.employment_type || 'SALARIED',
             employerName: profile.employer_name || '',
-            monthlyIncomePaise: profile.monthly_income_paise?.toString() || '0',
-            cityTier: profile.city_tier || 'TIER_1',
-          },
-          exposure: {
-            existingP2pOutstandingPaise: profile.existing_p2p_outstanding_paise?.toString() || '0',
-            declaredOtherP2pOutstandingPaise: profile.declared_other_p2p_outstanding_paise?.toString() || '0',
-            totalProjectedExposurePaise: profile.total_projected_p2p_exposure_paise?.toString() || '0',
-            crossPlatformVerified: Boolean(profile.p2p_cross_platform_verified),
-            declarationStatus: profile.p2p_declaration_status || 'NOT_DECLARED',
+            monthlyIncomePaise: profile.verified_monthly_income_paise?.toString() || '0',
+            residentialStatus: profile.residential_status || 'RENTED',
+            bureauScore: profile.bureau_score || 750,
+            calculatedFoirBps: profile.calculated_foir_bps || 2800,
           },
         },
       })
@@ -84,39 +78,47 @@ export async function PUT(req: NextRequest) {
       employmentType,
       employerName,
       monthlyIncomePaise,
-      cityTier,
+      residentialStatus,
     } = body;
 
     // 1. Update Participant Details
-    if (fullName || phone) {
+    if (phone) {
       await db.query(
         `UPDATE participants
-         SET full_name = COALESCE($1, full_name),
-             phone = COALESCE($2, phone),
+         SET mobile_number = COALESCE($1, mobile_number),
              updated_at = CURRENT_TIMESTAMP
-         WHERE id = $3;`,
-        [fullName || null, phone || null, ctx.borrowerId.toString()]
+         WHERE id = $2;`,
+        [phone, ctx.borrowerId.toString()]
       );
     }
 
-    // 2. Upsert Borrower Financial Profile
-    if (employmentType || employerName || monthlyIncomePaise || cityTier) {
+    // 2. Update Identity Record Legal Name
+    if (fullName) {
       await db.query(
-        `INSERT INTO borrower_financial_profiles (
-          participant_id, employment_type, employer_name, monthly_income_paise, city_tier, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
+        `UPDATE identity_records
+         SET full_legal_name = $1
+         WHERE participant_id = $2;`,
+        [fullName, ctx.borrowerId.toString()]
+      );
+    }
+
+    // 3. Upsert Borrower Profile
+    if (employmentType || employerName || monthlyIncomePaise || residentialStatus) {
+      await db.query(
+        `INSERT INTO borrower_profiles (
+          participant_id, employment_type, employer_name, verified_monthly_income_paise, residential_status
+        ) VALUES ($1, $2, $3, $4, $5)
         ON CONFLICT (participant_id) DO UPDATE SET
-          employment_type = COALESCE(EXCLUDED.employment_type, borrower_financial_profiles.employment_type),
-          employer_name = COALESCE(EXCLUDED.employer_name, borrower_financial_profiles.employer_name),
-          monthly_income_paise = COALESCE(EXCLUDED.monthly_income_paise, borrower_financial_profiles.monthly_income_paise),
-          city_tier = COALESCE(EXCLUDED.city_tier, borrower_financial_profiles.city_tier),
-          updated_at = CURRENT_TIMESTAMP;`,
+          employment_type = COALESCE(EXCLUDED.employment_type, borrower_profiles.employment_type),
+          employer_name = COALESCE(EXCLUDED.employer_name, borrower_profiles.employer_name),
+          verified_monthly_income_paise = COALESCE(EXCLUDED.verified_monthly_income_paise, borrower_profiles.verified_monthly_income_paise),
+          residential_status = COALESCE(EXCLUDED.residential_status, borrower_profiles.residential_status);`,
         [
           ctx.borrowerId.toString(),
           employmentType || 'SALARIED',
           employerName || 'Organization',
           monthlyIncomePaise ? BigInt(monthlyIncomePaise).toString() : '5000000',
-          cityTier || 'TIER_1',
+          residentialStatus || 'RENTED',
         ]
       );
     }

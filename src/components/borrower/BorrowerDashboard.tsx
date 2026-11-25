@@ -60,17 +60,7 @@ export default function BorrowerDashboard({ onNavigateTab, onResumeDraft, openGr
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
     if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(
-          'bankscart_borrower_loan_draft',
-          JSON.stringify({
-            amount: loanAmount.toString(),
-            tenureMonths: tenureMonths.toString(),
-            purpose,
-          })
-        );
-      } catch {}
-      window.location.href = '/borrower/apply';
+      window.location.href = `/borrower/apply?amount=${loanAmount}&tenure=${tenureMonths}&purpose=${encodeURIComponent(purpose)}`;
     } else {
       onNavigateTab('apply_loan');
     }

@@ -129,7 +129,7 @@ export default function BorrowerSupportPage() {
     },
     {
       q: 'What is the escalation matrix if my grievance is not resolved?',
-      a: 'Our Grievance Redressal Officer resolves all complaints within 14 working days. If you do not receive a satisfactory response within 30 days, you may escalate to the Reserve Bank of India Ombudsman Scheme at https://cms.rbi.org.in.',
+      a: 'Per RBI NBFC-P2P Master Directions 2025 Paragraph 51, the statutory maximum disposal deadline for customer grievances is 30 calendar days (1 month). Bankscart maintains an internal target acknowledgment within 48 hours. If unresolved after 30 days, escalation to the Reserve Bank - Integrated Ombudsman Scheme, 2021 (RB-IOS 2021) at https://cms.rbi.org.in applies upon formal entity Certificate of Registration (CoR) grant under Paragraph 53.',
     },
   ];
 
@@ -150,23 +150,28 @@ export default function BorrowerSupportPage() {
 
       {error && <ErrorState title="Submission Error" message={error} />}
 
-      {/* Statutory GRO Contact Card */}
+      {/* Statutory GRO Governance Card */}
       <div className="p-5 bg-gradient-to-r from-slate-900 to-blue-950 text-white rounded-xl shadow-md space-y-4">
-        <div className="flex items-center gap-2.5">
-          <ShieldCheck className="w-5 h-5 text-emerald-400" />
-          <h3 className="text-base font-bold">Designated Grievance Redressal Officer (GRO)</h3>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="w-5 h-5 text-emerald-400" />
+            <h3 className="text-base font-bold">Principal Grievance Redressal Officer (GRO)</h3>
+          </div>
+          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            Pending Board Appointment upon CoR Grant
+          </span>
         </div>
         <p className="text-xs text-slate-300 leading-relaxed">
-          Pursuant to RBI Master Directions for NBFC-P2P platforms, customers have the right to transparent and time-bound grievance resolution.
+          Pursuant to Paragraphs 51–53 of RBI Master Directions for NBFC-P2P platforms, participants have the statutory right to transparent and time-bound grievance resolution. Official personal designations and dedicated helpline infrastructure will be formally notified upon Certificate of Registration (CoR) issuance.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs border-t border-slate-800">
           <div className="flex items-center gap-2">
             <Mail className="w-4 h-4 text-blue-400 shrink-0" />
             <div>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold block">Email</span>
-              <a href="mailto:grievance@bankscart.com" className="font-semibold hover:underline">
-                grievance@bankscart.com
+              <span className="text-[10px] text-slate-400 uppercase font-semibold block">Official Mailbox</span>
+              <a href="mailto:grievance.designate@bankscart.internal" className="font-semibold hover:underline">
+                grievance.designate@bankscart.internal
               </a>
             </div>
           </div>
@@ -175,17 +180,22 @@ export default function BorrowerSupportPage() {
             <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
             <div>
               <span className="text-[10px] text-slate-400 uppercase font-semibold block">Telephone</span>
-              <span className="font-semibold">+91 22 6900 4500</span>
+              <span className="font-semibold">Pending Telecom Allocation (Sandbox)</span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-amber-400 shrink-0" />
             <div>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold block">Resolution SLA</span>
-              <span className="font-semibold">Max 14 Working Days</span>
+              <span className="text-[10px] text-slate-400 uppercase font-semibold block">Statutory Resolution SLA</span>
+              <span className="font-semibold">Max 30 Days (RBI Para 51)</span>
             </div>
           </div>
+        </div>
+
+        <div className="text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 flex flex-col sm:flex-row justify-between gap-2">
+          <span><strong>Internal Policy Acknowledgment:</strong> 48 Hours (Board Target, Non-Statutory)</span>
+          <span><strong>Ombudsman Scheme (RB-IOS):</strong> Contingent on CoR Grant & RBI Notification (Para 53)</span>
         </div>
       </div>
 

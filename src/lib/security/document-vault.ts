@@ -167,6 +167,9 @@ export class DocumentVaultService {
     }
 
     // 1b. Reject raw 12-digit Aadhaar number embedded in document filename (UIDAI §29 Compliance)
+    if (/[2-9]\d{11}/.test(fileName.replace(/[\s-]/g, ''))) {
+      throw new Error(`AADHAAR_STORAGE_PROHIBITED: Raw 12-digit Aadhaar number detected in fileName. Storage or transmission of unmasked Aadhaar is strictly prohibited under Aadhaar Act §29 and UIDAI Regulations.`);
+    }
     SecurityCrypto.assertNoRawAadhaar(fileName, 'fileName');
 
     // 2. Reject active script / HTML execution signatures in uploads

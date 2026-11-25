@@ -64,18 +64,9 @@ export default function BorrowerEligibilityPage() {
   const isEligible = foir <= 50 && desiredAmount <= maxEligibleAmount && monthlyIncome >= 15000;
 
   const handleApplyWithTerms = () => {
-    try {
-      localStorage.setItem(
-        'bankscart_borrower_loan_draft',
-        JSON.stringify({
-          amount: desiredAmount.toString(),
-          tenureMonths: tenureMonths.toString(),
-          monthlyIncome: monthlyIncome.toString(),
-          existingMonthlyEmi: existingEmi.toString(),
-        })
-      );
-    } catch {}
-    router.push('/borrower/apply');
+    // Navigate with non-sensitive loan parameters in query string.
+    // Zero sensitive financial or personal data is stored in browser localStorage.
+    router.push(`/borrower/apply?amount=${desiredAmount}&tenure=${tenureMonths}`);
   };
 
   return (
