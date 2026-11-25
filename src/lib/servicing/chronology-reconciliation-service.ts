@@ -12,6 +12,7 @@ import {
   ChronologyReconciliationCaseStatus,
   computeEventSetHash,
 } from './types';
+import { ServicingEvidenceStorage } from './evidence-storage';
 
 export function computeReconciliationMappingHash(
   caseId: bigint,
@@ -435,6 +436,14 @@ export class ChronologyReconciliationService {
           );
         }
 
+        const effectiveUri = params.evidenceDocumentUri || eventRow.evidence_document_uri;
+        if (effectiveUri && effectiveUri.startsWith('vault://')) {
+          const integrity = await ServicingEvidenceStorage.verifyEvidenceIntegrity(effectiveUri, effectiveSha);
+          if (!integrity.isValid) {
+            throw new Error(`ERR_EVIDENCE_INTEGRITY_FAILED: ${integrity.error || 'Document bytes failed integrity check'}`);
+          }
+        }
+
         const updRes = await client.query<any>(
           `UPDATE p2p_chronology_reconciliation_events
            SET evidence_verification_status = 'VERIFIED',
@@ -677,6 +686,19 @@ export class ChronologyReconciliationService {
             `ERR_UNVERIFIED_EVIDENCE: Event ${ev.paymentEventId} has verification status '${ev.evidenceVerificationStatus}'. All events must be in status 'VERIFIED' before case approval.`
           );
         }
+        const docUri = (ev as any).evidenceDocumentUri || ev.evidenceReference;
+        const rawSha256 = (ev as any).evidenceRawBytesSha256 || ev.evidenceSha256;
+        if (docUri && docUri.startsWith('vault://')) {
+          const integrity = await ServicingEvidenceStorage.verifyEvidenceIntegrity(
+            docUri,
+            rawSha256
+          );
+          if (!integrity.isValid) {
+            throw new Error(
+              `ERR_EVIDENCE_INTEGRITY_FAILED: Event ${ev.paymentEventId} evidence failed integrity verification: ${integrity.error}`
+            );
+          }
+        }
       }
 
       // 6. Increment installment ledger_version to stamp snapshot
@@ -689,12 +711,30 @@ export class ChronologyReconciliationService {
       );
       const approvedInstallmentVersion = Number(instVerRes.rows[0].ledger_version);
 
-      // Compute canonical approved event set hash
+      // Compute canonical approved event set hash covering all material state
+      const eventIds = events.map((e) => e.paymentEventId.toString());
+      const pmtEventsRes = await client.query<any>(
+        `SELECT id, amount_paise, status, payment_date, installment_id, payment_sequence_number
+         FROM p2p_simulated_payment_events
+         WHERE id = ANY($1::bigint[]);`,
+        [eventIds]
+      );
+      const eventDetailsMap = new Map<string, any>(
+        pmtEventsRes.rows.map((r: any) => [r.id.toString(), r])
+      );
+
       const approvedEventSetHash = computeEventSetHash(
-        events.map((e) => ({
-          id: e.paymentEventId,
-          payment_sequence_number: e.proposedSequenceNumber,
-        }))
+        events.map((e) => {
+          const detail = eventDetailsMap.get(e.paymentEventId.toString());
+          return {
+            id: e.paymentEventId,
+            payment_sequence_number: e.proposedSequenceNumber,
+            amount_paise: detail ? BigInt(detail.amount_paise || 0) : 0n,
+            status: detail?.status || 'RECORDED',
+            payment_date: detail?.payment_date,
+            installment_id: detail ? BigInt(detail.installment_id) : caseRow.installment_id,
+          };
+        })
       );
 
       const verificationSummary = {

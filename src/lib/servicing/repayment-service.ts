@@ -39,6 +39,7 @@ import {
   ChronologyReconciliationService,
   computeReconciliationMappingHash,
 } from './chronology-reconciliation-service';
+import { ServicingEvidenceStorage } from './evidence-storage';
 
 export interface RecordPaymentParams {
   agreementId: bigint;
@@ -540,7 +541,7 @@ export class RepaymentService {
 
       // 5. Query complete event history on this installment (Tier 3 Lock: ORDER BY id ASC FOR UPDATE)
       const historyRes = await client.query<any>(
-        `SELECT id, payment_sequence_number, chronology_classification, status, payment_reference, created_at, notes, amount_paise
+        `SELECT id, payment_sequence_number, chronology_classification, status, payment_reference, created_at, notes, amount_paise, installment_id, payment_date
          FROM p2p_simulated_payment_events
          WHERE installment_id = $1
          ORDER BY id ASC
@@ -727,6 +728,10 @@ export class RepaymentService {
             currentActiveEvents.map((e: any) => ({
               id: BigInt(e.id),
               payment_sequence_number: Number(e.payment_sequence_number),
+              amount_paise: BigInt(e.amount_paise || 0),
+              status: e.status,
+              payment_date: e.payment_date || e.created_at,
+              installment_id: e.installment_id ? BigInt(e.installment_id) : paymentEvent.installment_id,
             }))
           );
           if (approvedCase.approved_event_set_hash && currentEventSetHash !== approvedCase.approved_event_set_hash) {
@@ -758,6 +763,17 @@ export class RepaymentService {
               throw new Error(
                 `UNVERIFIED_EVIDENCE_REVERSAL_BLOCKED: Event ${ev.payment_event_id} has unverified evidence. Reversals require verified evidence documents.`
               );
+            }
+            if (ev.evidence_document_uri && ev.evidence_document_uri.startsWith('vault://')) {
+              const integrity = await ServicingEvidenceStorage.verifyEvidenceIntegrity(
+                ev.evidence_document_uri,
+                ev.evidence_raw_bytes_sha256
+              );
+              if (!integrity.isValid) {
+                throw new Error(
+                  `ERR_EVIDENCE_INTEGRITY_FAILED: Event ${ev.payment_event_id} evidence failed integrity verification: ${integrity.error}`
+                );
+              }
             }
           }
 
@@ -1374,12 +1390,30 @@ export class RepaymentService {
       );
       const approvedInstallmentVersion = Number(instVerRes.rows[0].ledger_version);
 
-      // Compute canonical approved event set hash
+      // Compute canonical approved event set hash covering all material state
+      const eventIds = proposedEvents.map((e) => e.paymentEventId.toString());
+      const pmtEventsRes = await client.query<any>(
+        `SELECT id, amount_paise, status, payment_date, installment_id, payment_sequence_number
+         FROM p2p_simulated_payment_events
+         WHERE id = ANY($1::bigint[]);`,
+        [eventIds]
+      );
+      const eventDetailsMap = new Map<string, any>(
+        pmtEventsRes.rows.map((r: any) => [r.id.toString(), r])
+      );
+
       const approvedEventSetHash = computeEventSetHash(
-        proposedEvents.map((e) => ({
-          id: e.paymentEventId,
-          payment_sequence_number: e.proposedSequenceNumber,
-        }))
+        proposedEvents.map((e) => {
+          const detail = eventDetailsMap.get(e.paymentEventId.toString());
+          return {
+            id: e.paymentEventId,
+            payment_sequence_number: e.proposedSequenceNumber,
+            amount_paise: detail ? BigInt(detail.amount_paise || 0) : 0n,
+            status: detail?.status || 'RECORDED',
+            payment_date: detail?.payment_date,
+            installment_id: detail ? BigInt(detail.installment_id) : params.installmentId,
+          };
+        })
       );
 
       const verificationSummary = {

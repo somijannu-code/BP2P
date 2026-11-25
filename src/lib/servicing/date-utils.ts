@@ -161,3 +161,219 @@ export function validateContractualMaturity(params: {
     maxStatutoryMaturityDate,
   };
 }
+
+// =============================================================================
+// CIC Reporting Calendar & Deadline Arithmetic
+// Phase 26.1.3.4: Four-Cycle Monthly Reporting Cadence per RBI/DOR/2025-26/117 & 119
+// Effective Date: July 1, 2026
+// Reference Dates: 9th, 16th, 23rd, and Last Calendar Day of Month
+// Deadlines:
+//   - Cycles 1-3: Within 4 calendar days from reference date (13th, 20th, 27th)
+//   - Cycle 4: By 5th calendar day of succeeding month (Full Month-End file)
+// =============================================================================
+
+export interface CicReportingCycle {
+  cycleNumber: 1 | 2 | 3 | 4;
+  referenceDate: string; // YYYY-MM-DD
+  submissionDeadline: string; // YYYY-MM-DD
+  submissionType: 'INCREMENTAL' | 'FULL_MONTH_END';
+  description: string;
+  daysToSubmit: number;
+}
+
+export interface CicReportingMonthSchedule {
+  year: number;
+  month: number;
+  timezone: 'Asia/Kolkata';
+  governingInstrument: string;
+  effectiveDate: '2026-07-01';
+  lastCalendarDay: number;
+  cycles: [CicReportingCycle, CicReportingCycle, CicReportingCycle, CicReportingCycle];
+}
+
+/**
+ * Obsolete reference dates (e.g. 7th, 14th, 21st from legacy / other regimes).
+ * Strictly rejected under RBI/DOR/2025-26/117.
+ */
+export const OBSOLETE_CIC_REFERENCE_DAYS = [7, 14, 21] as const;
+
+/**
+ * Compute the complete 4-cycle CIC reporting schedule for a given year and month.
+ */
+export function getCicReportingScheduleForMonth(year: number, month: number): CicReportingMonthSchedule {
+  if (month < 1 || month > 12) {
+    throw new Error(`INVALID_MONTH: Month must be between 1 and 12. Provided: ${month}`);
+  }
+  if (year < 2000 || year > 2100) {
+    throw new Error(`INVALID_YEAR: Year must be between 2000 and 2100. Provided: ${year}`);
+  }
+
+  const yyyy = year.toString().padStart(4, '0');
+  const mm = month.toString().padStart(2, '0');
+  const lastDay = getDaysInMonth(year, month);
+  const lastDayStr = lastDay.toString().padStart(2, '0');
+
+  // Month-end successor month calculation for Cycle 4 deadline (5th of next month)
+  let nextMonth = month + 1;
+  let nextYear = year;
+  if (nextMonth > 12) {
+    nextMonth = 1;
+    nextYear = year + 1;
+  }
+  const nextYyyy = nextYear.toString().padStart(4, '0');
+  const nextMm = nextMonth.toString().padStart(2, '0');
+  const cycle4Deadline = `${nextYyyy}-${nextMm}-05`;
+
+  const cycles: [CicReportingCycle, CicReportingCycle, CicReportingCycle, CicReportingCycle] = [
+    {
+      cycleNumber: 1,
+      referenceDate: `${yyyy}-${mm}-09`,
+      submissionDeadline: `${yyyy}-${mm}-13`,
+      submissionType: 'INCREMENTAL',
+      description: 'Cycle 1: 1st to 9th (Reference: 9th, Submission deadline: 13th)',
+      daysToSubmit: 4,
+    },
+    {
+      cycleNumber: 2,
+      referenceDate: `${yyyy}-${mm}-16`,
+      submissionDeadline: `${yyyy}-${mm}-20`,
+      submissionType: 'INCREMENTAL',
+      description: 'Cycle 2: 10th to 16th (Reference: 16th, Submission deadline: 20th)',
+      daysToSubmit: 4,
+    },
+    {
+      cycleNumber: 3,
+      referenceDate: `${yyyy}-${mm}-23`,
+      submissionDeadline: `${yyyy}-${mm}-27`,
+      submissionType: 'INCREMENTAL',
+      description: 'Cycle 3: 17th to 23rd (Reference: 23rd, Submission deadline: 27th)',
+      daysToSubmit: 4,
+    },
+    {
+      cycleNumber: 4,
+      referenceDate: `${yyyy}-${mm}-${lastDayStr}`,
+      submissionDeadline: cycle4Deadline,
+      submissionType: 'FULL_MONTH_END',
+      description: `Cycle 4: 24th to Month-End (Reference: ${lastDayStr}th, Full File Submission deadline: 5th of next month)`,
+      daysToSubmit: 5,
+    },
+  ];
+
+  return {
+    year,
+    month,
+    timezone: 'Asia/Kolkata',
+    governingInstrument: 'RBI/DOR/2025-26/117 & RBI/DOR/2025-26/119 (Dec 4, 2025) amending MD 12955',
+    effectiveDate: '2026-07-01',
+    lastCalendarDay: lastDay,
+    cycles,
+  };
+}
+
+/**
+ * Validates whether a given ISO date string (YYYY-MM-DD) is an authoritative CIC reporting reference date.
+ * Strictly rejects obsolete 7th, 14th, 21st dates with an explicit descriptive error.
+ */
+export function validateCicReportingReferenceDate(dateStr: string): {
+  isValid: boolean;
+  cycle?: CicReportingCycle;
+  rejectionReason?: string;
+} {
+  const parts = dateStr.split('T')[0].split('-').map((p) => parseInt(p, 10));
+  if (parts.length !== 3 || isNaN(parts[0]) || isNaN(parts[1]) || isNaN(parts[2])) {
+    return { isValid: false, rejectionReason: `INVALID_DATE_FORMAT: '${dateStr}' is not a valid YYYY-MM-DD date.` };
+  }
+
+  const [year, month, day] = parts;
+  if (month < 1 || month > 12) {
+    return { isValid: false, rejectionReason: `INVALID_MONTH: Month ${month} out of range 1-12.` };
+  }
+
+  // Reject obsolete 7th, 14th, 21st dates explicitly
+  if (OBSOLETE_CIC_REFERENCE_DAYS.includes(day as any)) {
+    return {
+      isValid: false,
+      rejectionReason: `OBSOLETE_CIC_REFERENCE_DATE: Day ${day} is an obsolete reference date. Authoritative reference dates under RBI/DOR/2025-26/117 are the 9th, 16th, 23rd, and last calendar day of the month.`,
+    };
+  }
+
+  const schedule = getCicReportingScheduleForMonth(year, month);
+  const matchingCycle = schedule.cycles.find((c) => c.referenceDate === dateStr.split('T')[0]);
+  if (!matchingCycle) {
+    return {
+      isValid: false,
+      rejectionReason: `NOT_A_CIC_REFERENCE_DATE: Date '${dateStr}' is not a valid CIC reporting reference date for ${year}-${month.toString().padStart(2, '0')}. Valid dates are: ${schedule.cycles.map((c) => c.referenceDate).join(', ')}.`,
+    };
+  }
+
+  return { isValid: true, cycle: matchingCycle };
+}
+
+/**
+ * Calculates next upcoming CIC reporting reference date and deadline as of a given date.
+ */
+export function getNextCicReportingDeadline(asOfDateStr: string): {
+  asOfDate: string;
+  nextReferenceDate: string;
+  submissionDeadline: string;
+  cycleNumber: 1 | 2 | 3 | 4;
+  submissionType: 'INCREMENTAL' | 'FULL_MONTH_END';
+  daysUntilReferenceDate: number;
+  daysUntilSubmissionDeadline: number;
+} {
+  const dateOnly = asOfDateStr.split('T')[0];
+  const parts = dateOnly.split('-').map((p) => parseInt(p, 10));
+  if (parts.length !== 3 || isNaN(parts[0]) || isNaN(parts[1]) || isNaN(parts[2])) {
+    throw new Error(`INVALID_DATE_FORMAT: Date '${asOfDateStr}' must be YYYY-MM-DD.`);
+  }
+
+  const [year, month, day] = parts;
+  const currentMonthSchedule = getCicReportingScheduleForMonth(year, month);
+
+  // Look for first cycle whose deadline is on or after asOfDate
+  for (const cycle of currentMonthSchedule.cycles) {
+    if (cycle.submissionDeadline >= dateOnly) {
+      const refTime = new Date(`${cycle.referenceDate}T00:00:00+05:30`).getTime();
+      const deadTime = new Date(`${cycle.submissionDeadline}T00:00:00+05:30`).getTime();
+      const asOfTime = new Date(`${dateOnly}T00:00:00+05:30`).getTime();
+      const daysUntilRef = Math.ceil((refTime - asOfTime) / (1000 * 60 * 60 * 24));
+      const daysUntilDead = Math.ceil((deadTime - asOfTime) / (1000 * 60 * 60 * 24));
+
+      return {
+        asOfDate: dateOnly,
+        nextReferenceDate: cycle.referenceDate,
+        submissionDeadline: cycle.submissionDeadline,
+        cycleNumber: cycle.cycleNumber,
+        submissionType: cycle.submissionType,
+        daysUntilReferenceDate: daysUntilRef,
+        daysUntilSubmissionDeadline: daysUntilDead,
+      };
+    }
+  }
+
+  // If past month-end deadline, move to next month cycle 1
+  let nextMonth = month + 1;
+  let nextYear = year;
+  if (nextMonth > 12) {
+    nextMonth = 1;
+    nextYear = year + 1;
+  }
+  const nextMonthSchedule = getCicReportingScheduleForMonth(nextYear, nextMonth);
+  const cycle1 = nextMonthSchedule.cycles[0];
+
+  const refTime = new Date(`${cycle1.referenceDate}T00:00:00+05:30`).getTime();
+  const deadTime = new Date(`${cycle1.submissionDeadline}T00:00:00+05:30`).getTime();
+  const asOfTime = new Date(`${dateOnly}T00:00:00+05:30`).getTime();
+  const daysUntilRef = Math.ceil((refTime - asOfTime) / (1000 * 60 * 60 * 24));
+  const daysUntilDead = Math.ceil((deadTime - asOfTime) / (1000 * 60 * 60 * 24));
+
+  return {
+    asOfDate: dateOnly,
+    nextReferenceDate: cycle1.referenceDate,
+    submissionDeadline: cycle1.submissionDeadline,
+    cycleNumber: cycle1.cycleNumber,
+    submissionType: cycle1.submissionType,
+    daysUntilReferenceDate: daysUntilRef,
+    daysUntilSubmissionDeadline: daysUntilDead,
+  };
+}

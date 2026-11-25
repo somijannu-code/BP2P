@@ -347,21 +347,23 @@ export const CIC_REPORTING_CAPABILITY_MATRIX = {
     'RBI Master Direction – Credit Information Reporting Directions, 2025 (Master Direction id=12955), Reserve Bank of India Credit Information Reporting Amendment Directions, 2025 (Notification RBI/DOR/2025-26/117 for NBFCs & RBI/DOR/2025-26/119 for CICs, dated December 4, 2025, effective July 1, 2026; Note: RBI/DOR/2025-26/118 applies to Asset Reconstruction Companies and is NOT applicable to NBFC-P2P platforms), RBI NBFC-P2P Directions 2025 (Paragraph 39), & Circular RBI/2024-25/60 (DoR.FIN.REC.No.32/20.16.056/2024-25)',
   productionBlocker: true,
   reportingCadence: {
-    frequency: 'FORTNIGHTLY',
-    referenceDates: ['15th day of each month', 'Last day of each month'],
-    submissionDeadlineDays: 7, // within 7 calendar days of close of fortnight (by 22nd / 7th)
-    effectiveMandateDate: '2025-01-01',
-    multiCycleWeeklyTransition: 'Effective 2026-07-01 (9th, 16th, 23rd, last day)',
-    weeklyReportingSchedule2026: {
-      effectiveDate: '2026-07-01',
-      governingNotification: 'RBI/DOR/2025-26/117 & RBI/DOR/2025-26/119 (December 4, 2025)',
-      cycles: [
-        { cycleNumber: 1, referenceDay: 9, submissionDeadlineCalendarDays: 4, deadlineDay: 13 },
-        { cycleNumber: 2, referenceDay: 16, submissionDeadlineCalendarDays: 4, deadlineDay: 20 },
-        { cycleNumber: 3, referenceDay: 23, submissionDeadlineCalendarDays: 4, deadlineDay: 27 },
-        { cycleNumber: 4, referenceDay: 'LAST_DAY_OF_MONTH', submissionDeadline: '5th day of succeeding month' },
-      ],
-    },
+    frequency: 'FOUR_CYCLE_MONTHLY',
+    referenceDates: [
+      '9th day of each month',
+      '16th day of each month',
+      '23rd day of each month',
+      'Last calendar day of each month',
+    ],
+    incrementalSubmissionDeadlineCalendarDays: 4,
+    monthEndSubmissionDeadline: '5th day of succeeding month',
+    effectiveMandateDate: '2026-07-01',
+    governingNotification: 'RBI/DOR/2025-26/117 & RBI/DOR/2025-26/119 (December 4, 2025)',
+    cycles: [
+      { cycleNumber: 1, referenceDay: 9, submissionDeadlineCalendarDays: 4, deadlineDay: 13, type: 'INCREMENTAL' },
+      { cycleNumber: 2, referenceDay: 16, submissionDeadlineCalendarDays: 4, deadlineDay: 20, type: 'INCREMENTAL' },
+      { cycleNumber: 3, referenceDay: 23, submissionDeadlineCalendarDays: 4, deadlineDay: 27, type: 'INCREMENTAL' },
+      { cycleNumber: 4, referenceDay: 'LAST_DAY_OF_MONTH', submissionDeadline: '5th day of succeeding month', type: 'FULL_MONTH_END' },
+    ],
   },
   disputeResolutionTat: {
     aggregateDays: 30,
@@ -901,15 +903,57 @@ export interface ChronologyReconciliationEventRecord {
   updated_at: Date;
 }
 
+export interface CanonicalEventSetItem {
+  id: bigint | string;
+  payment_sequence_number: number;
+  amount_paise?: bigint | string | number;
+  status?: string;
+  payment_date?: string | Date;
+  installment_id?: bigint | string | number;
+}
+
 /**
- * Deterministically compute the SHA-256 hash of active payment events on an installment.
+ * Deterministically compute canonical SHA-256 hash of active payment events on an installment.
  * Used for event-set drift detection and snapshot verification during reversal.
+ * Covers all material financial state: id, sequence, amount, status, payment_date, and installment.
  */
 export function computeEventSetHash(
-  events: Array<{ id: bigint | string; payment_sequence_number: number }>
+  events: CanonicalEventSetItem[]
 ): string {
-  const sorted = [...events].sort((a, b) => a.payment_sequence_number - b.payment_sequence_number);
-  const representation = sorted.map((e) => `${e.id.toString()}:${e.payment_sequence_number}`).join('|');
+  // Sort deterministically: primary by payment_sequence_number ASC, secondary by id ASC
+  const sorted = [...events].sort((a, b) => {
+    if (a.payment_sequence_number !== b.payment_sequence_number) {
+      return a.payment_sequence_number - b.payment_sequence_number;
+    }
+    const idA = BigInt(a.id);
+    const idB = BigInt(b.id);
+    return idA < idB ? -1 : idA > idB ? 1 : 0;
+  });
+
+  const canonicalItems = sorted.map((e) => {
+    const idStr = e.id.toString();
+    const seqStr = e.payment_sequence_number.toString();
+    const amtStr = e.amount_paise !== undefined ? e.amount_paise.toString() : '0';
+    const statusStr = e.status || 'RECORDED';
+    let dateStr = '';
+    if (e.payment_date) {
+      dateStr = typeof e.payment_date === 'string'
+        ? e.payment_date.split('T')[0]
+        : e.payment_date.toISOString().split('T')[0];
+    }
+    const instStr = e.installment_id ? e.installment_id.toString() : '';
+
+    return [
+      `id=${idStr}`,
+      `seq=${seqStr}`,
+      `amt=${amtStr}`,
+      `status=${statusStr}`,
+      `date=${dateStr}`,
+      `inst=${instStr}`,
+    ].join(';');
+  });
+
+  const representation = canonicalItems.join('|');
   return crypto.createHash('sha256').update(representation, 'utf8').digest('hex');
 }
 

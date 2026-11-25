@@ -213,6 +213,7 @@ export class DelinquencyService {
               dpd = $1,
               dpd_bucket = $2,
               status = $3,
+              ledger_version = ledger_version + 1,
               updated_at = CURRENT_TIMESTAMP
              WHERE id = $4;`,
             [dpd, bucket, newStatus, instId.toString()]
