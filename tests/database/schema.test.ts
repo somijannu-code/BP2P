@@ -33,11 +33,11 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     const migrationsDir = path.join(__dirname, '../../src/db/migrations');
     const runner = new MigrationRunner(db, migrationsDir);
     const applied = await runner.migrate();
-    assert(applied.length === 35, `MigrationRunner applied exactly 35 migrations: ${applied.join(', ')}`);
+    assert(applied.length === 36, `MigrationRunner applied exactly 36 migrations: ${applied.join(', ')}`);
 
     // Verify migration records in schema_migrations table
     const migRecords = await db.query<any>('SELECT version, name, checksum FROM schema_migrations ORDER BY version ASC;');
-    assert(migRecords.rows.length === 35, 'schema_migrations contains 35 rows');
+    assert(migRecords.rows.length === 36, 'schema_migrations contains 36 rows');
     assert(migRecords.rows[0].version === '001', 'First migration is version 001');
     assert(migRecords.rows[1].version === '002', 'Second migration is version 002');
     assert(migRecords.rows[2].version === '003', 'Third migration is version 003');
@@ -73,6 +73,7 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
     assert(migRecords.rows[32].version === '033', 'Thirty-third migration is version 033');
     assert(migRecords.rows[33].version === '034', 'Thirty-fourth migration is version 034');
     assert(migRecords.rows[34].version === '035', 'Thirty-fifth migration is version 035');
+    assert(migRecords.rows[35].version === '036', 'Thirty-sixth migration is version 036');
   } catch (err: any) {
     failed++;
     errors.push(`MigrationRunner error: ${err.message}`);
@@ -265,6 +266,48 @@ export async function runSchemaTests(): Promise<{ passed: number; failed: number
        WHERE table_name = 'p2p_chronology_reconciliation_events' AND constraint_name = 'uq_p2p_recon_event_case_seq';`
     );
     assert(reconEventsUnq.rows.length === 1, "Unique constraint 'uq_p2p_recon_event_case_seq' exists on events (Migration 035)");
+
+    // Migration 036: Evidence Authenticity & Transactional Safety Columns & Constraints
+    const instLedgerVerCol = await db.query<any>(
+      `SELECT column_name, data_type, column_default FROM information_schema.columns 
+       WHERE table_name = 'p2p_repayment_installments' AND column_name = 'ledger_version';`
+    );
+    assert(instLedgerVerCol.rows.length === 1, "p2p_repayment_installments has 'ledger_version' column (Migration 036)");
+
+    const caseSnapCols = await db.query<any>(
+      `SELECT column_name FROM information_schema.columns 
+       WHERE table_name = 'p2p_chronology_reconciliation_cases' 
+         AND column_name IN ('approved_installment_version', 'approved_event_set_hash', 'evidence_verification_summary');`
+    );
+    const caseSnapColNames = new Set(caseSnapCols.rows.map((r: any) => r.column_name));
+    assert(caseSnapColNames.has('approved_installment_version'), "cases has 'approved_installment_version' (Migration 036)");
+    assert(caseSnapColNames.has('approved_event_set_hash'), "cases has 'approved_event_set_hash' (Migration 036)");
+    assert(caseSnapColNames.has('evidence_verification_summary'), "cases has 'evidence_verification_summary' (Migration 036)");
+
+    const eventVerifCols = await db.query<any>(
+      `SELECT column_name FROM information_schema.columns 
+       WHERE table_name = 'p2p_chronology_reconciliation_events' 
+         AND column_name IN ('evidence_verification_status', 'evidence_document_uri', 'evidence_raw_bytes_sha256', 
+                             'verified_by_user_id', 'verified_at', 'verification_reason', 'is_reference_only', 'evidence_version');`
+    );
+    const eventVerifColNames = new Set(eventVerifCols.rows.map((r: any) => r.column_name));
+    assert(eventVerifColNames.has('evidence_verification_status'), "events has 'evidence_verification_status' (Migration 036)");
+    assert(eventVerifColNames.has('evidence_document_uri'), "events has 'evidence_document_uri' (Migration 036)");
+    assert(eventVerifColNames.has('evidence_raw_bytes_sha256'), "events has 'evidence_raw_bytes_sha256' (Migration 036)");
+    assert(eventVerifColNames.has('verified_by_user_id'), "events has 'verified_by_user_id' (Migration 036)");
+    assert(eventVerifColNames.has('verified_at'), "events has 'verified_at' (Migration 036)");
+    assert(eventVerifColNames.has('verification_reason'), "events has 'verification_reason' (Migration 036)");
+    assert(eventVerifColNames.has('is_reference_only'), "events has 'is_reference_only' (Migration 036)");
+    assert(eventVerifColNames.has('evidence_version'), "events has 'evidence_version' (Migration 036)");
+
+    const eventVerifChk = await db.query<any>(
+      `SELECT constraint_name FROM information_schema.table_constraints 
+       WHERE table_name = 'p2p_chronology_reconciliation_events' 
+         AND constraint_name IN ('chk_p2p_recon_event_verif_status', 'chk_event_verified_attribution');`
+    );
+    const eventVerifChkNames = new Set(eventVerifChk.rows.map((r: any) => r.constraint_name));
+    assert(eventVerifChkNames.has('chk_p2p_recon_event_verif_status'), "Constraint 'chk_p2p_recon_event_verif_status' exists (Migration 036)");
+    assert(eventVerifChkNames.has('chk_event_verified_attribution'), "Constraint 'chk_event_verified_attribution' exists (Migration 036)");
   } catch (err: any) {
     failed++;
     errors.push(err.message);

@@ -10,6 +10,7 @@ import {
   ChronologyReconciliationEventRecord,
   ProposedEventMapping,
   ChronologyReconciliationCaseStatus,
+  computeEventSetHash,
 } from './types';
 
 export function computeReconciliationMappingHash(
@@ -19,14 +20,15 @@ export function computeReconciliationMappingHash(
     paymentEventId: bigint;
     proposedSequenceNumber: number;
     evidenceReference: string;
-    evidenceSha256: string;
+    evidenceSha256?: string;
     evidenceSourceType: string;
   }>
 ): string {
   const sorted = [...events].sort((a, b) => a.proposedSequenceNumber - b.proposedSequenceNumber);
   let payload = `${caseId}:${installmentId}|`;
   for (const ev of sorted) {
-    payload += `${ev.paymentEventId}#${ev.proposedSequenceNumber}#${ev.evidenceReference}#${ev.evidenceSha256}#${ev.evidenceSourceType};`;
+    const sha = ev.evidenceSha256 || '0000000000000000000000000000000000000000000000000000000000000000';
+    payload += `${ev.paymentEventId}#${ev.proposedSequenceNumber}#${ev.evidenceReference}#${sha}#${ev.evidenceSourceType};`;
   }
   return crypto.createHash('sha256').update(payload, 'utf8').digest('hex');
 }
@@ -143,7 +145,7 @@ export class ChronologyReconciliationService {
             `INVALID_EVIDENCE_REFERENCE: Payment event ${item.paymentEventId} requires an external evidence reference of at least 5 characters.`
           );
         }
-        if (!item.evidenceSha256 || item.evidenceSha256.trim().length < 16) {
+        if (!item.isReferenceOnly && (!item.evidenceSha256 || item.evidenceSha256.trim().length < 16)) {
           throw new Error(
             `INVALID_EVIDENCE_SHA256: Payment event ${item.paymentEventId} requires a valid evidence SHA-256 digest.`
           );
@@ -167,15 +169,22 @@ export class ChronologyReconciliationService {
       );
       const caseId = BigInt(caseRes.rows[0].id);
 
-      // 4. Insert reconciliation events
+      // 4. Insert reconciliation events with authentic evidence tracking
       const insertedEvents: ChronologyReconciliationEventRecord[] = [];
       for (const ev of sortedEvents) {
+        const isRefOnly = Boolean(ev.isReferenceOnly);
+        const verifStatus = isRefOnly ? 'REFERENCE_ONLY' : 'PENDING_VERIFICATION';
+        const docUri = ev.evidenceDocumentUri || null;
+        const rawSha = ev.evidenceRawBytesSha256 || (isRefOnly ? null : ev.evidenceSha256);
+
         const evRes = await client.query<any>(
           `INSERT INTO p2p_chronology_reconciliation_events (
             case_id, payment_event_id, reconstructed_sequence_number,
             proposed_sequence_number, evidence_reference, evidence_sha256,
-            evidence_source_type, evidence_notes
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            evidence_source_type, evidence_notes, evidence_verification_status,
+            evidence_document_uri, evidence_raw_bytes_sha256, is_reference_only,
+            evidence_version
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 1)
           RETURNING *;`,
           [
             caseId.toString(),
@@ -183,9 +192,13 @@ export class ChronologyReconciliationService {
             ev.reconstructedSequenceNumber,
             ev.proposedSequenceNumber,
             ev.evidenceReference,
-            ev.evidenceSha256,
+            ev.evidenceSha256 || '0000000000000000000000000000000000000000000000000000000000000000',
             ev.evidenceSourceType,
             ev.evidenceNotes || null,
+            verifStatus,
+            docUri,
+            rawSha,
+            isRefOnly,
           ]
         );
         insertedEvents.push(this.mapEventRow(evRes.rows[0]));
@@ -347,6 +360,164 @@ export class ChronologyReconciliationService {
   }
 
   /**
+   * Checker: Verify or reject event-specific evidence under Maker-Checker dual control.
+   */
+  public static async verifyEventEvidence(
+    params: {
+      caseId: bigint;
+      eventId: bigint;
+      decision: 'VERIFY' | 'REJECT';
+      verificationReason: string;
+      evidenceDocumentUri?: string;
+      evidenceRawBytesSha256?: string;
+      actorUserId: bigint;
+      actorRole: string;
+    },
+    externalClient?: DatabaseClient
+  ): Promise<ChronologyReconciliationEventRecord> {
+    const checkerRoles = ['OPERATIONS_CHECKER', 'ADMIN', 'SERVICING_CHECKER'];
+    if (!checkerRoles.includes(params.actorRole)) {
+      throw new Error(
+        `UNAUTHORIZED_CHECKER_ROLE: Role '${params.actorRole}' is not authorized to verify event evidence. Checker role required.`
+      );
+    }
+
+    if (!params.verificationReason || params.verificationReason.trim().length < 5) {
+      throw new Error(
+        'INVALID_VERIFICATION_REASON: Substantive verification reason of at least 5 characters is required.'
+      );
+    }
+
+    return await this.withTransaction(async (client) => {
+      // 1. Lock case FOR UPDATE
+      const caseRes = await client.query<any>(
+        `SELECT * FROM p2p_chronology_reconciliation_cases WHERE id = $1 FOR UPDATE;`,
+        [params.caseId.toString()]
+      );
+      if (caseRes.rows.length === 0) {
+        throw new Error(`CASE_NOT_FOUND: Reconciliation case ${params.caseId} does not exist.`);
+      }
+      const caseRow = caseRes.rows[0];
+
+      if (caseRow.status !== 'DRAFT' && caseRow.status !== 'SUBMITTED') {
+        throw new Error(
+          `INVALID_CASE_STATUS: Cannot verify evidence for case in status '${caseRow.status}'. Expected DRAFT or SUBMITTED.`
+        );
+      }
+
+      // Maker-Checker dual control: Submitter cannot verify evidence on their own case!
+      if (BigInt(caseRow.submitted_by_user_id) === params.actorUserId) {
+        throw new Error(
+          `MAKER_CHECKER_VIOLATION: Submitter (user ${caseRow.submitted_by_user_id}) cannot verify event evidence for their own reconciliation case. Independent Checker verification required.`
+        );
+      }
+
+      // 2. Lock event row FOR UPDATE
+      const eventRes = await client.query<any>(
+        `SELECT * FROM p2p_chronology_reconciliation_events WHERE id = $1 AND case_id = $2 FOR UPDATE;`,
+        [params.eventId.toString(), params.caseId.toString()]
+      );
+      if (eventRes.rows.length === 0) {
+        throw new Error(`EVENT_NOT_FOUND: Event ${params.eventId} not found in case ${params.caseId}.`);
+      }
+      const eventRow = eventRes.rows[0];
+
+      if (params.decision === 'VERIFY') {
+        if (eventRow.is_reference_only || eventRow.evidence_verification_status === 'REFERENCE_ONLY') {
+          throw new Error(
+            'ERR_CANNOT_VERIFY_REFERENCE_ONLY: Reference-only evidence cannot be verified as authoritative evidence. Substantive inspectable evidence bytes and document URI required.'
+          );
+        }
+        const effectiveSha = params.evidenceRawBytesSha256 || eventRow.evidence_raw_bytes_sha256;
+        if (!effectiveSha || effectiveSha.length < 16) {
+          throw new Error(
+            'ERR_INVALID_EVIDENCE_SHA256: Authoritative evidence requires a valid raw bytes SHA-256 digest.'
+          );
+        }
+
+        const updRes = await client.query<any>(
+          `UPDATE p2p_chronology_reconciliation_events
+           SET evidence_verification_status = 'VERIFIED',
+               verified_by_user_id = $1,
+               verified_at = CURRENT_TIMESTAMP,
+               verification_reason = $2,
+               evidence_document_uri = COALESCE($3, evidence_document_uri),
+               evidence_raw_bytes_sha256 = COALESCE($4, evidence_raw_bytes_sha256),
+               evidence_version = evidence_version + 1,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $5
+           RETURNING *;`,
+          [
+            params.actorUserId.toString(),
+            params.verificationReason,
+            params.evidenceDocumentUri || null,
+            params.evidenceRawBytesSha256 || null,
+            params.eventId.toString(),
+          ]
+        );
+
+        await client.query(
+          `INSERT INTO p2p_repayment_audit_events (
+            agreement_id, installment_id, event_type, actor_user_id, actor_role,
+            from_status, to_status, notes, payload
+          ) VALUES ($1, $2, 'CHRONOLOGY_RECONCILIATION_EVENT_EVIDENCE_VERIFIED', $3, $4, $5, 'VERIFIED', $6, $7);`,
+          [
+            caseRow.agreement_id.toString(),
+            caseRow.installment_id.toString(),
+            params.actorUserId.toString(),
+            params.actorRole,
+            eventRow.evidence_verification_status,
+            `Event ${params.eventId} evidence verified: ${params.verificationReason}`,
+            JSON.stringify({
+              caseId: params.caseId.toString(),
+              eventId: params.eventId.toString(),
+              evidenceReference: eventRow.evidence_reference,
+              evidenceRawBytesSha256: eventRow.evidence_raw_bytes_sha256,
+            }),
+          ]
+        );
+
+        return this.mapEventRow(updRes.rows[0]);
+      } else {
+        const updRes = await client.query<any>(
+          `UPDATE p2p_chronology_reconciliation_events
+           SET evidence_verification_status = 'REJECTED',
+               verified_by_user_id = $1,
+               verified_at = CURRENT_TIMESTAMP,
+               verification_reason = $2,
+               evidence_version = evidence_version + 1,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $3
+           RETURNING *;`,
+          [params.actorUserId.toString(), params.verificationReason, params.eventId.toString()]
+        );
+
+        await client.query(
+          `INSERT INTO p2p_repayment_audit_events (
+            agreement_id, installment_id, event_type, actor_user_id, actor_role,
+            from_status, to_status, notes, payload
+          ) VALUES ($1, $2, 'CHRONOLOGY_RECONCILIATION_EVENT_EVIDENCE_REJECTED', $3, $4, $5, 'REJECTED', $6, $7);`,
+          [
+            caseRow.agreement_id.toString(),
+            caseRow.installment_id.toString(),
+            params.actorUserId.toString(),
+            params.actorRole,
+            eventRow.evidence_verification_status,
+            `Event ${params.eventId} evidence rejected: ${params.verificationReason}`,
+            JSON.stringify({
+              caseId: params.caseId.toString(),
+              eventId: params.eventId.toString(),
+              reason: params.verificationReason,
+            }),
+          ]
+        );
+
+        return this.mapEventRow(updRes.rows[0]);
+      }
+    }, externalClient);
+  }
+
+  /**
    * Checker: Review and approve/reject reconciliation case.
    */
   public static async reviewCase(
@@ -380,14 +551,31 @@ export class ChronologyReconciliationService {
     }
 
     return await this.withTransaction(async (client) => {
-      // 1. Lock case FOR UPDATE
+      // 1. Initial lookup to get installment_id
+      const preCaseRes = await client.query<any>(
+        `SELECT id, installment_id, submitted_by_user_id, status FROM p2p_chronology_reconciliation_cases WHERE id = $1;`,
+        [params.caseId.toString()]
+      );
+      if (preCaseRes.rows.length === 0) {
+        throw new Error(`CASE_NOT_FOUND: Reconciliation case ${params.caseId} does not exist.`);
+      }
+      const preCase = preCaseRes.rows[0];
+
+      // 2. Lock installment FIRST (Tier 1 Lock - serializes against concurrent payments/reversals)
+      const instRes = await client.query<any>(
+        `SELECT * FROM p2p_repayment_installments WHERE id = $1 FOR UPDATE;`,
+        [preCase.installment_id.toString()]
+      );
+      if (instRes.rows.length === 0) {
+        throw new Error(`INSTALLMENT_NOT_FOUND: Installment ID ${preCase.installment_id} does not exist.`);
+      }
+      const installmentRow = instRes.rows[0];
+
+      // 3. Lock case FOR UPDATE (Tier 4 Lock)
       const caseRes = await client.query<any>(
         `SELECT * FROM p2p_chronology_reconciliation_cases WHERE id = $1 FOR UPDATE;`,
         [params.caseId.toString()]
       );
-      if (caseRes.rows.length === 0) {
-        throw new Error(`CASE_NOT_FOUND: Reconciliation case ${params.caseId} does not exist.`);
-      }
       const caseRow = caseRes.rows[0];
 
       if (caseRow.status !== 'SUBMITTED') {
@@ -402,9 +590,10 @@ export class ChronologyReconciliationService {
         );
       }
 
-      // 2. Fetch event mappings and verify hash integrity
+      // 4. Fetch event mappings and verify hash integrity
       const eventsRes = await client.query<any>(
-        `SELECT payment_event_id, proposed_sequence_number, evidence_reference, evidence_sha256, evidence_source_type
+        `SELECT payment_event_id, proposed_sequence_number, evidence_reference, evidence_sha256, evidence_source_type,
+                evidence_verification_status, is_reference_only
          FROM p2p_chronology_reconciliation_events
          WHERE case_id = $1
          ORDER BY proposed_sequence_number ASC;`,
@@ -417,6 +606,8 @@ export class ChronologyReconciliationService {
         evidenceReference: r.evidence_reference,
         evidenceSha256: r.evidence_sha256,
         evidenceSourceType: r.evidence_source_type,
+        evidenceVerificationStatus: r.evidence_verification_status,
+        isReferenceOnly: Boolean(r.is_reference_only),
       }));
 
       const computedHash = computeReconciliationMappingHash(
@@ -473,7 +664,48 @@ export class ChronologyReconciliationService {
       }
 
       // APPROVAL FLOW:
-      // 3. Mark any prior active APPROVED case for the same installment as SUPERSEDED
+      // 5. Genuine Evidence Verification Invariant:
+      // ALL events in the case MUST be VERIFIED and must NOT be REFERENCE_ONLY!
+      for (const ev of events) {
+        if (ev.isReferenceOnly || ev.evidenceVerificationStatus === 'REFERENCE_ONLY') {
+          throw new Error(
+            'ERR_REFERENCE_ONLY_CANNOT_AUTHORIZE_RECONCILIATION: Reference-only evidence cannot authorize historical reconciliation approval.'
+          );
+        }
+        if (ev.evidenceVerificationStatus !== 'VERIFIED') {
+          throw new Error(
+            `ERR_UNVERIFIED_EVIDENCE: Event ${ev.paymentEventId} has verification status '${ev.evidenceVerificationStatus}'. All events must be in status 'VERIFIED' before case approval.`
+          );
+        }
+      }
+
+      // 6. Increment installment ledger_version to stamp snapshot
+      const instVerRes = await client.query<any>(
+        `UPDATE p2p_repayment_installments
+         SET ledger_version = ledger_version + 1, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1
+         RETURNING ledger_version;`,
+        [caseRow.installment_id.toString()]
+      );
+      const approvedInstallmentVersion = Number(instVerRes.rows[0].ledger_version);
+
+      // Compute canonical approved event set hash
+      const approvedEventSetHash = computeEventSetHash(
+        events.map((e) => ({
+          id: e.paymentEventId,
+          payment_sequence_number: e.proposedSequenceNumber,
+        }))
+      );
+
+      const verificationSummary = {
+        totalEventsCount: events.length,
+        verifiedEventsCount: events.length,
+        approvedByUserId: params.actorUserId.toString(),
+        approvedAt: new Date().toISOString(),
+        installmentLedgerVersion: approvedInstallmentVersion,
+      };
+
+      // 7. Mark any prior active APPROVED case for the same installment as SUPERSEDED
       await client.query(
         `UPDATE p2p_chronology_reconciliation_cases
          SET status = 'SUPERSEDED',
@@ -483,7 +715,7 @@ export class ChronologyReconciliationService {
         [caseRow.installment_id.toString(), params.caseId.toString()]
       );
 
-      // 4. Update case status to APPROVED
+      // 8. Update case status to APPROVED with snapshot hashes
       const updRes = await client.query<any>(
         `UPDATE p2p_chronology_reconciliation_cases
          SET status = 'APPROVED',
@@ -491,19 +723,25 @@ export class ChronologyReconciliationService {
              reviewed_by_role = $2,
              reviewed_at = CURRENT_TIMESTAMP,
              review_notes = $3,
+             approved_installment_version = $4,
+             approved_event_set_hash = $5,
+             evidence_verification_summary = $6,
              updated_at = CURRENT_TIMESTAMP,
              case_version = case_version + 1
-         WHERE id = $4
+         WHERE id = $7
          RETURNING *;`,
         [
           params.actorUserId.toString(),
           params.actorRole,
           params.reviewNotes,
+          approvedInstallmentVersion,
+          approvedEventSetHash,
+          JSON.stringify(verificationSummary),
           params.caseId.toString(),
         ]
       );
 
-      // 5. Apply approved sequence and evidence to p2p_simulated_payment_events
+      // 9. Apply approved sequence and evidence to p2p_simulated_payment_events
       // Temporarily offset sequence numbers by 1000000 to avoid unique constraint collisions
       // during renumbering/swapping (uq_p2p_installment_payment_seq: installment_id, payment_sequence_number)
       await client.query(
@@ -529,7 +767,7 @@ export class ChronologyReconciliationService {
         );
       }
 
-      // 6. Mark open reconciliation exception as RESOLVED
+      // 10. Mark open reconciliation exception as RESOLVED
       await client.query(
         `UPDATE p2p_reconciliation_exceptions
          SET status = 'RESOLVED',
@@ -544,7 +782,7 @@ export class ChronologyReconciliationService {
         ]
       );
 
-      // 7. Emit audit event
+      // 11. Emit audit event
       await client.query(
         `INSERT INTO p2p_repayment_audit_events (
           agreement_id, installment_id, event_type, actor_user_id, actor_role,
@@ -560,6 +798,8 @@ export class ChronologyReconciliationService {
             caseId: params.caseId.toString(),
             mappingHash: computedHash,
             approvedEventsCount: events.length,
+            approvedInstallmentVersion,
+            approvedEventSetHash,
           }),
         ]
       );
@@ -704,6 +944,15 @@ export class ChronologyReconciliationService {
       reversal_execution_id: row.reversal_execution_id ? BigInt(row.reversal_execution_id) : null,
       invalidated_at: row.invalidated_at ? new Date(row.invalidated_at) : null,
       invalidation_reason: row.invalidation_reason || null,
+      approved_installment_version:
+        row.approved_installment_version !== null && row.approved_installment_version !== undefined
+          ? Number(row.approved_installment_version)
+          : null,
+      approved_event_set_hash: row.approved_event_set_hash || null,
+      evidence_verification_summary:
+        typeof row.evidence_verification_summary === 'string'
+          ? JSON.parse(row.evidence_verification_summary)
+          : row.evidence_verification_summary || null,
       created_at: new Date(row.created_at),
       updated_at: new Date(row.updated_at),
     };
@@ -721,6 +970,14 @@ export class ChronologyReconciliationService {
       evidence_source_type: row.evidence_source_type,
       evidence_submission_timestamp: new Date(row.evidence_submission_timestamp),
       evidence_notes: row.evidence_notes || null,
+      evidence_verification_status: row.evidence_verification_status || 'PENDING_VERIFICATION',
+      evidence_document_uri: row.evidence_document_uri || null,
+      evidence_raw_bytes_sha256: row.evidence_raw_bytes_sha256 || null,
+      verified_by_user_id: row.verified_by_user_id ? BigInt(row.verified_by_user_id) : null,
+      verified_at: row.verified_at ? new Date(row.verified_at) : null,
+      verification_reason: row.verification_reason || null,
+      is_reference_only: Boolean(row.is_reference_only),
+      evidence_version: Number(row.evidence_version || 1),
       created_at: new Date(row.created_at),
       updated_at: new Date(row.updated_at),
     };

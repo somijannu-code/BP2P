@@ -31,6 +31,7 @@ import {
   AttributionStatus,
   HISTORICAL_SEQUENCE_CLASSIFICATION,
   ChronologyClassification,
+  computeEventSetHash,
 } from './types';
 import { RepaymentScheduleService } from './schedule-service';
 import { DelinquencyService } from './delinquency-service';
@@ -300,6 +301,7 @@ export class RepaymentService {
           dpd = $8,
           dpd_bucket = $9,
           last_payment_date = $10,
+          ledger_version = ledger_version + 1,
           updated_at = CURRENT_TIMESTAMP
         WHERE id = $11 RETURNING *;`,
         [
@@ -536,15 +538,21 @@ export class RepaymentService {
         );
       }
 
-      // 5. Query complete event history on this installment
+      // 5. Query complete event history on this installment (Tier 3 Lock: ORDER BY id ASC FOR UPDATE)
       const historyRes = await client.query<any>(
-        `SELECT id, payment_sequence_number, chronology_classification, status, payment_reference, created_at, notes
+        `SELECT id, payment_sequence_number, chronology_classification, status, payment_reference, created_at, notes, amount_paise
          FROM p2p_simulated_payment_events
          WHERE installment_id = $1
-         ORDER BY payment_sequence_number ASC, id ASC;`,
+         ORDER BY id ASC
+         FOR UPDATE;`,
         [paymentEvent.installment_id.toString()]
       );
-      const allEvents = historyRes.rows;
+      // Sort in-memory deterministically by payment_sequence_number ASC, id ASC
+      const allEvents = [...historyRes.rows].sort((a, b) => {
+        const seqDiff = Number(a.payment_sequence_number) - Number(b.payment_sequence_number);
+        if (seqDiff !== 0) return seqDiff;
+        return BigInt(a.id) < BigInt(b.id) ? -1 : 1;
+      });
       const totalEventsCount = allEvents.length;
 
       // 5a. Positive Sequence Validation
@@ -594,7 +602,7 @@ export class RepaymentService {
       if (requiresReconciliationGovernance) {
         if (params.reconciliationCaseId) {
           const specificCaseRes = await client.query<any>(
-            `SELECT * FROM p2p_chronology_reconciliation_cases WHERE id = $1;`,
+            `SELECT * FROM p2p_chronology_reconciliation_cases WHERE id = $1 FOR UPDATE;`,
             [params.reconciliationCaseId.toString()]
           );
           if (specificCaseRes.rows.length === 0) {
@@ -612,11 +620,11 @@ export class RepaymentService {
           }
           approvedCase = spRow;
         } else {
-          // Look up active APPROVED reconciliation case for this installment
+          // Look up active APPROVED reconciliation case for this installment (Tier 4 Lock)
           const caseRes = await client.query<any>(
             `SELECT * FROM p2p_chronology_reconciliation_cases 
              WHERE installment_id = $1 AND status = 'APPROVED'
-             ORDER BY id DESC LIMIT 1;`,
+             ORDER BY id DESC LIMIT 1 FOR UPDATE;`,
             [paymentEvent.installment_id.toString()]
           );
           if (caseRes.rows.length > 0) {
@@ -694,24 +702,63 @@ export class RepaymentService {
             throw new Error('MAKER_CHECKER_VIOLATION: Unverified or self-approved reconciliation case rejected.');
           }
 
-          // Ledger Freshness / Payment Drift Check
-          const freshnessRes = await client.query<any>(
-            `SELECT COUNT(*) AS new_cnt FROM p2p_simulated_payment_events
-             WHERE installment_id = $1 AND created_at > $2;`,
-            [paymentEvent.installment_id.toString(), approvedCase.reviewed_at]
-          );
-          if (parseInt(freshnessRes.rows[0].new_cnt, 10) > 0) {
+          // Transactional Freshness: Check 1 - Monotonic ledger version check
+          if (
+            approvedCase.approved_installment_version !== null &&
+            approvedCase.approved_installment_version !== undefined &&
+            Number(installmentRow.ledger_version) !== approvedCase.approved_installment_version
+          ) {
             invalidatedCaseId = approvedCase.id.toString();
             await client.query(
               `UPDATE p2p_chronology_reconciliation_cases
                SET status = 'INVALIDATED',
-                   invalidation_reason = 'Ledger shift: Payment events posted after Checker approval.',
+                   invalidation_reason = 'Ledger shift: Installment ledger_version mutated after approval.',
                    invalidated_at = CURRENT_TIMESTAMP,
                    case_version = case_version + 1
                WHERE id = $1;`,
               [approvedCase.id.toString()]
             );
-            throw new Error('LEDGER_SHIFT_DETECTED: Payment events posted after case approval. Case invalidated.');
+            throw new Error('LEDGER_SHIFT_DETECTED: Installment version mismatch. Payment events modified after case approval. Case invalidated.');
+          }
+
+          // Transactional Freshness: Check 2 - Cryptographic active event set hash
+          const currentActiveEvents = allEvents.filter((e: any) => e.status === 'RECORDED');
+          const currentEventSetHash = computeEventSetHash(
+            currentActiveEvents.map((e: any) => ({
+              id: BigInt(e.id),
+              payment_sequence_number: Number(e.payment_sequence_number),
+            }))
+          );
+          if (approvedCase.approved_event_set_hash && currentEventSetHash !== approvedCase.approved_event_set_hash) {
+            invalidatedCaseId = approvedCase.id.toString();
+            await client.query(
+              `UPDATE p2p_chronology_reconciliation_cases
+               SET status = 'INVALIDATED',
+                   invalidation_reason = 'Ledger shift: Active payment event set digest diverged from approved event set.',
+                   invalidated_at = CURRENT_TIMESTAMP,
+                   case_version = case_version + 1
+               WHERE id = $1;`,
+              [approvedCase.id.toString()]
+            );
+            throw new Error('EVENT_SET_DRIFT_DETECTED: Active event set digest diverged from approved event set. Case invalidated.');
+          }
+
+          // Evidence Authenticity Check: All events in approved case must be VERIFIED and NOT reference-only
+          const caseEventsFullRes = await client.query<any>(
+            `SELECT * FROM p2p_chronology_reconciliation_events WHERE case_id = $1;`,
+            [approvedCase.id.toString()]
+          );
+          for (const ev of caseEventsFullRes.rows) {
+            if (ev.is_reference_only || ev.evidence_verification_status === 'REFERENCE_ONLY') {
+              throw new Error(
+                `ERR_REFERENCE_ONLY_CANNOT_AUTHORIZE_REVERSAL: Event ${ev.payment_event_id} has reference-only evidence and cannot authorize payment reversal.`
+              );
+            }
+            if (ev.evidence_verification_status !== 'VERIFIED') {
+              throw new Error(
+                `UNVERIFIED_EVIDENCE_REVERSAL_BLOCKED: Event ${ev.payment_event_id} has unverified evidence. Reversals require verified evidence documents.`
+              );
+            }
           }
 
           // Re-verify Mapping Hash dynamically
@@ -856,6 +903,7 @@ export class RepaymentService {
           status = $7,
           dpd = $8,
           dpd_bucket = $9,
+          ledger_version = ledger_version + 1,
           updated_at = CURRENT_TIMESTAMP
         WHERE id = $10 RETURNING *;`,
         [
@@ -1289,14 +1337,16 @@ export class RepaymentService {
       );
       const caseId = BigInt(caseRes.rows[0].id);
 
-      // Insert events
+      // Insert events with verified authoritative evidence
       for (const ev of proposedEvents) {
         await client.query(
           `INSERT INTO p2p_chronology_reconciliation_events (
             case_id, payment_event_id, reconstructed_sequence_number,
             proposed_sequence_number, evidence_reference, evidence_sha256,
-            evidence_source_type, evidence_notes
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8);`,
+            evidence_source_type, evidence_notes, evidence_verification_status,
+            evidence_document_uri, evidence_raw_bytes_sha256, verified_by_user_id,
+            verified_at, verification_reason, is_reference_only, evidence_version
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'VERIFIED', $9, $10, $11, CURRENT_TIMESTAMP, $12, FALSE, 1);`,
           [
             caseId.toString(),
             ev.paymentEventId.toString(),
@@ -1306,9 +1356,39 @@ export class RepaymentService {
             ev.evidenceSha256,
             ev.evidenceSourceType,
             ev.evidenceNotes,
+            `doc://bank-statement/${params.settlementProofReference}`,
+            ev.evidenceSha256,
+            params.actorUserId.toString(),
+            params.resolutionNotes,
           ]
         );
       }
+
+      // Advance installment ledger_version
+      const instVerRes = await client.query<any>(
+        `UPDATE p2p_repayment_installments
+         SET ledger_version = ledger_version + 1, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1
+         RETURNING ledger_version;`,
+        [params.installmentId.toString()]
+      );
+      const approvedInstallmentVersion = Number(instVerRes.rows[0].ledger_version);
+
+      // Compute canonical approved event set hash
+      const approvedEventSetHash = computeEventSetHash(
+        proposedEvents.map((e) => ({
+          id: e.paymentEventId,
+          payment_sequence_number: e.proposedSequenceNumber,
+        }))
+      );
+
+      const verificationSummary = {
+        totalEventsCount: proposedEvents.length,
+        verifiedEventsCount: proposedEvents.length,
+        approvedByUserId: params.actorUserId.toString(),
+        approvedAt: new Date().toISOString(),
+        installmentLedgerVersion: approvedInstallmentVersion,
+      };
 
       // Compute and update mapping hash, and set status to APPROVED
       const mappingHash = computeReconciliationMappingHash(
@@ -1319,9 +1399,19 @@ export class RepaymentService {
 
       await client.query(
         `UPDATE p2p_chronology_reconciliation_cases 
-         SET mapping_hash = $1, status = 'APPROVED' 
+         SET mapping_hash = $1, status = 'APPROVED',
+             approved_installment_version = $3,
+             approved_event_set_hash = $4,
+             evidence_verification_summary = $5,
+             updated_at = CURRENT_TIMESTAMP
          WHERE id = $2;`,
-        [mappingHash, caseId.toString()]
+        [
+          mappingHash,
+          caseId.toString(),
+          approvedInstallmentVersion,
+          approvedEventSetHash,
+          JSON.stringify(verificationSummary),
+        ]
       );
 
       // Supersede any older approved case

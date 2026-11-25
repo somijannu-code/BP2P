@@ -49,6 +49,9 @@ export async function POST(req: NextRequest) {
       evidenceSha256: String(e.evidenceSha256),
       evidenceSourceType: e.evidenceSourceType,
       evidenceNotes: e.evidenceNotes,
+      isReferenceOnly: Boolean(e.isReferenceOnly),
+      evidenceDocumentUri: e.evidenceDocumentUri ? String(e.evidenceDocumentUri) : undefined,
+      evidenceRawBytesSha256: e.evidenceRawBytesSha256 ? String(e.evidenceRawBytesSha256) : undefined,
     }));
 
     let result;

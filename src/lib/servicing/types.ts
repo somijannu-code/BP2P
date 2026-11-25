@@ -1,3 +1,5 @@
+import crypto from 'crypto';
+
 // =============================================================================
 // Repayment Schedule Management, Loan Servicing & Delinquency Domain Types
 // Phase 26.1: Model A Manual Marketplace & Explicit Individual Servicing
@@ -293,6 +295,18 @@ export const STATUTORY_NPA_CLASSIFICATION_STATUS = {
   productionBlocker: true,
 } as const;
 
+export const STANDALONE_POSTGRESQL_MULTI_CONNECTION_CONCURRENCY = 'NOT VERIFIED' as const;
+
+export const CONCURRENCY_VERIFICATION_STATUS = {
+  status: 'NOT VERIFIED — STANDALONE POSTGRESQL MULTI-CONNECTION CONCURRENCY' as const,
+  architecture: 'EMBEDDED_PGLITE_WASM_SINGLE_CONNECTION' as const,
+  port5432Listening: false,
+  multiConnectionVerified: false,
+  rowLockingVerified: 'SERIALIZED_TRANSACTION_EMULATION' as const,
+  limitationNotice:
+    'Under embedded PGlite WebAssembly single-connection execution, concurrent multi-client connection contention and true kernel-level lock contention cannot be physically executed. True multi-connection concurrency and row locking under independent PostgreSQL server processes remains NOT VERIFIED in sandbox.',
+} as const;
+
 /**
  * Helper to determine whether an overdue duration exceeds the statutory NPA threshold
  * pursuant to RBI Master Direction – Non-Banking Financial Company – Peer to Peer Lending
@@ -330,7 +344,7 @@ export type CicCapabilityStatus =
  */
 export const CIC_REPORTING_CAPABILITY_MATRIX = {
   governingInstrument:
-    'RBI Master Direction – Credit Information Reporting Directions, 2025 (Master Direction id=12955), Reserve Bank of India Credit Information Reporting Amendment Directions, 2025 (Notification RBI/DOR/2025-26/119 & RBI/DOR/2025-26/118, dated December 4, 2025, effective July 1, 2026), RBI NBFC-P2P Directions 2025 (Paragraph 39), & Circular RBI/2024-25/60 (DoR.FIN.REC.No.32/20.16.056/2024-25)',
+    'RBI Master Direction – Credit Information Reporting Directions, 2025 (Master Direction id=12955), Reserve Bank of India Credit Information Reporting Amendment Directions, 2025 (Notification RBI/DOR/2025-26/117 for NBFCs & RBI/DOR/2025-26/119 for CICs, dated December 4, 2025, effective July 1, 2026; Note: RBI/DOR/2025-26/118 applies to Asset Reconstruction Companies and is NOT applicable to NBFC-P2P platforms), RBI NBFC-P2P Directions 2025 (Paragraph 39), & Circular RBI/2024-25/60 (DoR.FIN.REC.No.32/20.16.056/2024-25)',
   productionBlocker: true,
   reportingCadence: {
     frequency: 'FORTNIGHTLY',
@@ -340,7 +354,7 @@ export const CIC_REPORTING_CAPABILITY_MATRIX = {
     multiCycleWeeklyTransition: 'Effective 2026-07-01 (9th, 16th, 23rd, last day)',
     weeklyReportingSchedule2026: {
       effectiveDate: '2026-07-01',
-      governingNotification: 'RBI/DOR/2025-26/119 & RBI/DOR/2025-26/118 (December 4, 2025)',
+      governingNotification: 'RBI/DOR/2025-26/117 & RBI/DOR/2025-26/119 (December 4, 2025)',
       cycles: [
         { cycleNumber: 1, referenceDay: 9, submissionDeadlineCalendarDays: 4, deadlineDay: 13 },
         { cycleNumber: 2, referenceDay: 16, submissionDeadlineCalendarDays: 4, deadlineDay: 20 },
@@ -361,6 +375,13 @@ export const CIC_REPORTING_CAPABILITY_MATRIX = {
     'Experian Credit Information Company of India Private Limited',
     'CRIF High Mark Credit Information Services Private Limited',
   ],
+  dataQualityIndexTracking: {
+    fileLevelDqiCicTurnaroundDays: 3,
+    ciLevelDqiMonthlyDeadlineDayOfMonth: 10,
+    platformRole: 'CONSUME_AND_STORE_ONLY' as const,
+    generationResponsibleParty: 'CREDIT_INFORMATION_COMPANY' as const,
+    governingNotification: 'RBI/DOR/2025-26/119 (CIC Amendment Directions, Dec 4, 2025)',
+  },
   capabilities: {
     CONTRACTUAL_CONSENT: {
       status: 'Implemented and tested' as CicCapabilityStatus,
@@ -465,9 +486,18 @@ export const CIC_REPORTING_CAPABILITY_MATRIX = {
     REJECTED_DATA_RESUBMISSION: {
       status: 'Not implemented' as CicCapabilityStatus,
       rawStatus: 'UNIMPLEMENTED' as const,
-      legalReference: 'RBI MD id=12955 Chapter III Section D & Notification RBI/DOR/2025-26/119',
+      legalReference: 'RBI MD id=12955 Chapter III Section D & Notification RBI/DOR/2025-26/117',
+      statutoryTurnaround: 'Before or along with the next scheduled data submission window / reference date',
       description:
-        'Resubmission of rectified rejected or returned credit records to CICs before the subsequent weekly cycle reporting date (or within 7 days).',
+        'Resubmission of rectified rejected or returned credit records to CICs before or along with next scheduled reporting reference date (not generic 7 days; pursuant to Notification RBI/DOR/2025-26/117).',
+      productionBlocker: true,
+    },
+    DATA_QUALITY_INDEX_TRACKING: {
+      status: 'Not implemented' as CicCapabilityStatus,
+      rawStatus: 'UNIMPLEMENTED' as const,
+      legalReference: 'RBI MD id=12955 Chapter III Section D & Notification RBI/DOR/2025-26/117 / 119',
+      description:
+        'File-level DQI within 3 calendar days (CIC obligation); CI-level DQI monthly by 10th of next month (CIC obligation). Platform records and reads DQI, does not generate it.',
       productionBlocker: true,
     },
   },
@@ -478,7 +508,7 @@ export const CIC_REPORTING_CAPABILITY_MATRIX = {
  * 1. The transitional fortnightly framework (Circular RBI/2024-25/60, effective Jan 1, 2025 to June 30, 2026):
  *    - 15th of the month -> deadline is 22nd (within 7 calendar days).
  *    - Last day of the month -> deadline is 7th of the succeeding month (within 7 calendar days).
- * 2. The weekly 4-cycle framework (Notifications RBI/DOR/2025-26/119 & 118, effective July 1, 2026):
+ * 2. The weekly 4-cycle framework (Notifications RBI/DOR/2025-26/117 for NBFCs & RBI/DOR/2025-26/119 for CICs, effective July 1, 2026; note: Notification 118 applies to ARCs):
  *    - 9th of each month -> submission within 4 calendar days (by 13th).
  *    - 16th of each month -> submission within 4 calendar days (by 20th).
  *    - 23rd of each month -> submission within 4 calendar days (by 27th).
@@ -600,6 +630,63 @@ export type DpdBucket =
   | 'OVERDUE_90_PLUS_DAYS'
   | 'SETTLED';
 
+/**
+ * Operational Delinquency Ageing Buckets (Workstream F)
+ *
+ * Strictly mutually exclusive operational delinquency ageing buckets, resolving the historical
+ * boundary overlap at 730 DPD (366–729 DPD vs 730+ DPD).
+ *
+ * Separation of Concerns:
+ *   - Operational ageing tracks days past due for servicing workflows and collections conduct (RBI Para 46).
+ *   - Statutory NPA (> 90 DPD pursuant to RBI NBFC-P2P Directions 2025 Para 7(3)) is an asset classification
+ *     threshold that remains UNIMPLEMENTED in the pre-registration development sandbox.
+ */
+export type OperationalAgeingBucket =
+  | 'DPD_0'
+  | 'DPD_1_30'
+  | 'DPD_31_60'
+  | 'DPD_61_90'
+  | 'DPD_91_180'
+  | 'DPD_181_365'
+  | 'DPD_366_729'
+  | 'DPD_730_PLUS';
+
+export interface OperationalAgeingDefinition {
+  bucket: OperationalAgeingBucket;
+  label: string;
+  minDpd: number;
+  maxDpd: number | null; // null for open-ended 730+
+  isStatutoryNpa: boolean;
+}
+
+export const OPERATIONAL_AGEING_BUCKETS: Record<OperationalAgeingBucket, OperationalAgeingDefinition> = {
+  DPD_0: { bucket: 'DPD_0', label: '0 DPD', minDpd: 0, maxDpd: 0, isStatutoryNpa: false },
+  DPD_1_30: { bucket: 'DPD_1_30', label: '1–30 DPD', minDpd: 1, maxDpd: 30, isStatutoryNpa: false },
+  DPD_31_60: { bucket: 'DPD_31_60', label: '31–60 DPD', minDpd: 31, maxDpd: 60, isStatutoryNpa: false },
+  DPD_61_90: { bucket: 'DPD_61_90', label: '61–90 DPD', minDpd: 61, maxDpd: 90, isStatutoryNpa: false },
+  DPD_91_180: { bucket: 'DPD_91_180', label: '91–180 DPD', minDpd: 91, maxDpd: 180, isStatutoryNpa: true },
+  DPD_181_365: { bucket: 'DPD_181_365', label: '181–365 DPD', minDpd: 181, maxDpd: 365, isStatutoryNpa: true },
+  DPD_366_729: { bucket: 'DPD_366_729', label: '366–729 DPD', minDpd: 366, maxDpd: 729, isStatutoryNpa: true },
+  DPD_730_PLUS: { bucket: 'DPD_730_PLUS', label: '730+ DPD', minDpd: 730, maxDpd: null, isStatutoryNpa: true },
+};
+
+export const OPERATIONAL_AGEING_BUCKETS_LIST = Object.values(OPERATIONAL_AGEING_BUCKETS);
+
+/**
+ * Classify overdue duration into strictly mutually exclusive operational ageing buckets.
+ * Guaranteed no overlap at 730 (<= 729 falls into DPD_366_729; >= 730 falls into DPD_730_PLUS).
+ */
+export function classifyOperationalAgeingBucket(dpd: number): OperationalAgeingBucket {
+  if (dpd <= 0) return 'DPD_0';
+  if (dpd <= 30) return 'DPD_1_30';
+  if (dpd <= 60) return 'DPD_31_60';
+  if (dpd <= 90) return 'DPD_61_90';
+  if (dpd <= 180) return 'DPD_91_180';
+  if (dpd <= 365) return 'DPD_181_365';
+  if (dpd <= 729) return 'DPD_366_729';
+  return 'DPD_730_PLUS';
+}
+
 export type PaymentEventStatus = 'RECORDED' | 'REVERSED';
 
 export type AttributionStatus = 'ATTRIBUTED' | 'REVERSED';
@@ -684,6 +771,7 @@ export interface P2pRepaymentInstallmentRecord {
   dpd: number;
   dpd_bucket: DpdBucket;
   last_payment_date?: string;
+  ledger_version: number;
   created_at: Date;
   updated_at: Date;
 }
@@ -743,14 +831,23 @@ export type ChronologyEvidenceSourceType =
   | 'TREASURY_SWIFT_ADVICE'
   | 'PAYMENT_GATEWAY_SETTLEMENT_RECORD';
 
+export type EvidenceVerificationStatus =
+  | 'PENDING_VERIFICATION'
+  | 'VERIFIED'
+  | 'REJECTED'
+  | 'REFERENCE_ONLY';
+
 export interface ProposedEventMapping {
   paymentEventId: bigint;
   reconstructedSequenceNumber: number;
   proposedSequenceNumber: number;
   evidenceReference: string;
-  evidenceSha256: string;
+  evidenceSha256?: string;
   evidenceSourceType: ChronologyEvidenceSourceType;
   evidenceNotes?: string;
+  isReferenceOnly?: boolean;
+  evidenceDocumentUri?: string;
+  evidenceRawBytesSha256?: string;
 }
 
 export interface ChronologyReconciliationCaseRecord {
@@ -774,6 +871,9 @@ export interface ChronologyReconciliationCaseRecord {
   reversal_execution_id?: bigint | null;
   invalidated_at?: Date | null;
   invalidation_reason?: string | null;
+  approved_installment_version?: number | null;
+  approved_event_set_hash?: string | null;
+  evidence_verification_summary?: Record<string, any> | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -789,8 +889,28 @@ export interface ChronologyReconciliationEventRecord {
   evidence_source_type: ChronologyEvidenceSourceType;
   evidence_submission_timestamp: Date;
   evidence_notes?: string | null;
+  evidence_verification_status: EvidenceVerificationStatus;
+  evidence_document_uri?: string | null;
+  evidence_raw_bytes_sha256?: string | null;
+  verified_by_user_id?: bigint | null;
+  verified_at?: Date | null;
+  verification_reason?: string | null;
+  is_reference_only: boolean;
+  evidence_version: number;
   created_at: Date;
   updated_at: Date;
+}
+
+/**
+ * Deterministically compute the SHA-256 hash of active payment events on an installment.
+ * Used for event-set drift detection and snapshot verification during reversal.
+ */
+export function computeEventSetHash(
+  events: Array<{ id: bigint | string; payment_sequence_number: number }>
+): string {
+  const sorted = [...events].sort((a, b) => a.payment_sequence_number - b.payment_sequence_number);
+  const representation = sorted.map((e) => `${e.id.toString()}:${e.payment_sequence_number}`).join('|');
+  return crypto.createHash('sha256').update(representation, 'utf8').digest('hex');
 }
 
 export interface P2pLenderRepaymentAttributionRecord {

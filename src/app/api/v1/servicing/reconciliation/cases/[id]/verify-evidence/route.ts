@@ -1,0 +1,97 @@
+// =============================================================================
+// Chronology Reconciliation Case Verify Evidence API Route
+// POST /api/v1/servicing/reconciliation/cases/[id]/verify-evidence
+// Phase 26.1.3.3: Checker Evidence Authenticity Dual Control
+// =============================================================================
+
+import { NextRequest, NextResponse } from 'next/server';
+import { RBACGuard } from '@/lib/auth/rbac';
+import { ChronologyReconciliationService } from '@/lib/servicing/chronology-reconciliation-service';
+
+export const dynamic = 'force-dynamic';
+
+function serializeWithBigInt(data: any): any {
+  return JSON.parse(
+    JSON.stringify(data, (_, value) => (typeof value === 'bigint' ? value.toString() : value))
+  );
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const auth = RBACGuard.extractAuth(req);
+    RBACGuard.requireCsrfForCookieMutation(req, auth);
+    RBACGuard.requireRole(auth, ['OPERATIONS_CHECKER', 'ADMIN', 'COMPLIANCE']);
+
+    const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : 1);
+    const actorRole = auth.role || 'OPERATIONS_CHECKER';
+
+    const body = await req.json();
+    const { eventId, decision, verificationReason } = body;
+
+    if (!eventId) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'MISSING_EVENT_ID',
+          error: 'eventId is required to verify evidence.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!decision || (decision !== 'VERIFY' && decision !== 'REJECT')) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'INVALID_DECISION',
+          error: "Decision must be either 'VERIFY' or 'REJECT'.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!verificationReason || verificationReason.trim().length < 5) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'INVALID_VERIFICATION_REASON',
+          error: 'Substantive verification reason of at least 5 characters is required.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const caseId = BigInt(params.id);
+    const parsedEventId = BigInt(eventId);
+
+    const verifiedEvent = await ChronologyReconciliationService.verifyEventEvidence({
+      caseId,
+      eventId: parsedEventId,
+      decision,
+      verificationReason,
+      actorUserId: BigInt(authUserId),
+      actorRole,
+    });
+
+    return NextResponse.json(
+      serializeWithBigInt({
+        success: true,
+        message: `Event evidence for event ${eventId} in case ${caseId} successfully ${decision === 'VERIFY' ? 'verified' : 'rejected'}.`,
+        data: verifiedEvent,
+      }),
+      { status: 200 }
+    );
+  } catch (err: any) {
+    return NextResponse.json(
+      {
+        success: false,
+        code: err.message.includes(':') ? err.message.split(':')[0] : 'EVIDENCE_VERIFICATION_FAILED',
+        error: err.message,
+      },
+      { status: 400 }
+    );
+  }
+}

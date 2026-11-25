@@ -39,12 +39,13 @@ export class SecurityCrypto {
     if (typeof data === 'string') {
       const trimmed = data.trim();
 
-      // Do not treat legitimate bank account numbers or phone numbers as Aadhaar
+      // Do not treat legitimate bank account numbers, phone numbers, or UUIDs as Aadhaar
       if (
         fieldPath.toLowerCase().includes('accountnumber') ||
         fieldPath.toLowerCase().includes('phone') ||
         fieldPath.toLowerCase().includes('mobile') ||
-        trimmed.startsWith('+')
+        trimmed.startsWith('+') ||
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)
       ) {
         return;
       }

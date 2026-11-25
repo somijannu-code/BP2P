@@ -327,6 +327,7 @@ export class RepaymentScheduleService {
           ? row.last_payment_date
           : row.last_payment_date.toISOString().split('T')[0]
         : undefined,
+      ledger_version: Number(row.ledger_version || 1),
       created_at: new Date(row.created_at),
       updated_at: new Date(row.updated_at),
     };
