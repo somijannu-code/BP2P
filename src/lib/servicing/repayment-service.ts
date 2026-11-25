@@ -521,7 +521,21 @@ export class RepaymentService {
       }
       const scheduleRow = schedRes.rows[0];
 
-      // 4. Lock payment event THIRD
+      // 3b. Uniform Lock Hierarchy: Lock loan agreement THIRD and verify active lifecycle
+      const agreementRes = await client.query<any>(
+        `SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`,
+        [preEvent.agreement_id.toString()]
+      );
+      if (agreementRes.rows.length > 0) {
+        const agreementRow = agreementRes.rows[0];
+        if (['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED'].includes(agreementRow.status)) {
+          throw new Error(
+            `AGREEMENT_TERMINAL: Cannot reverse payment for agreement ${preEvent.agreement_id} in terminal state '${agreementRow.status}'.`
+          );
+        }
+      }
+
+      // 4. Lock payment event FOURTH
       const eventRes = await client.query<any>(
         `SELECT * FROM p2p_simulated_payment_events WHERE id = $1 FOR UPDATE;`,
         [params.paymentEventId.toString()]

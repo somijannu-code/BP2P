@@ -907,6 +907,8 @@ export interface CanonicalEventSetItem {
   id: bigint | string;
   payment_sequence_number: number;
   amount_paise?: bigint | string | number;
+  principal_component_paise?: bigint | string | number;
+  interest_component_paise?: bigint | string | number;
   status?: string;
   payment_date?: string | Date;
   installment_id?: bigint | string | number;
@@ -915,7 +917,8 @@ export interface CanonicalEventSetItem {
 /**
  * Deterministically compute canonical SHA-256 hash of active payment events on an installment.
  * Used for event-set drift detection and snapshot verification during reversal.
- * Covers all material financial state: id, sequence, amount, status, payment_date, and installment.
+ * Covers all material financial state: id, sequence, amount, principal/interest components,
+ * status, payment_date, and installment.
  */
 export function computeEventSetHash(
   events: CanonicalEventSetItem[]
@@ -943,14 +946,22 @@ export function computeEventSetHash(
     }
     const instStr = e.installment_id ? e.installment_id.toString() : '';
 
-    return [
+    const parts = [
       `id=${idStr}`,
       `seq=${seqStr}`,
       `amt=${amtStr}`,
-      `status=${statusStr}`,
-      `date=${dateStr}`,
-      `inst=${instStr}`,
-    ].join(';');
+    ];
+    if (e.principal_component_paise !== undefined) {
+      parts.push(`prin=${e.principal_component_paise.toString()}`);
+    }
+    if (e.interest_component_paise !== undefined) {
+      parts.push(`int=${e.interest_component_paise.toString()}`);
+    }
+    parts.push(`status=${statusStr}`);
+    parts.push(`date=${dateStr}`);
+    parts.push(`inst=${instStr}`);
+
+    return parts.join(';');
   });
 
   const representation = canonicalItems.join('|');
