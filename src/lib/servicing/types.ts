@@ -308,6 +308,34 @@ export const CONCURRENCY_VERIFICATION_STATUS = {
 } as const;
 
 /**
+ * Authoritative 5-Tier Total Ordering Lock Hierarchy for Servicing Mutations
+ *
+ * Designed to guarantee deadlock freedom across all payment recording, reconciliation review,
+ * and payment reversal flows. Every transactional mutation acquiring multiple locks MUST acquire
+ * row locks in strictly ascending tier order:
+ *
+ * Tier 1: Installment Row Lock (`p2p_repayment_installments FOR UPDATE`)
+ * Tier 2: Schedule Row Lock (`p2p_repayment_schedules FOR UPDATE`)
+ * Tier 3: Loan Agreement Row Lock (`p2p_loan_agreements FOR UPDATE`)
+ * Tier 4: Payment Events Row Lock (`p2p_simulated_payment_events FOR UPDATE` / INSERT)
+ * Tier 5: Reconciliation Case Row Lock (`p2p_chronology_reconciliation_cases FOR UPDATE`, acquired conditionally)
+ *
+ * Deadlock Invariance:
+ * Reversals acquire Tiers 1 -> 2 -> 3 -> 4 -> 5.
+ * Checker Review does a non-locking pre-lookup of the case to resolve `installment_id`, then
+ * acquires Tier 1 (Installment), then acquires Tier 5 (Reconciliation Case), strictly observing
+ * non-descending tier order (1 < 5) and preventing lock inversion deadlocks.
+ */
+export const SERVICING_LOCK_HIERARCHY = {
+  tier1: 'p2p_repayment_installments',
+  tier2: 'p2p_repayment_schedules',
+  tier3: 'p2p_loan_agreements',
+  tier4: 'p2p_simulated_payment_events',
+  tier5: 'p2p_chronology_reconciliation_cases',
+  description: '5-Tier Total Ordering Hierarchy strictly preventing lock inversion deadlocks across servicing transactions',
+} as const;
+
+/**
  * Helper to determine whether an overdue duration exceeds the statutory NPA threshold
  * pursuant to RBI Master Direction – Non-Banking Financial Company – Peer to Peer Lending
  * Platform (Reserve Bank) Directions, 2025, Chapter I, Paragraph 7(3).
@@ -912,13 +940,15 @@ export interface CanonicalEventSetItem {
   status?: string;
   payment_date?: string | Date;
   installment_id?: bigint | string | number;
+  reversal_reference?: string | bigint;
+  event_version?: number;
 }
 
 /**
  * Deterministically compute canonical SHA-256 hash of active payment events on an installment.
  * Used for event-set drift detection and snapshot verification during reversal.
  * Covers all material financial state: id, sequence, amount, principal/interest components,
- * status, payment_date, and installment.
+ * status, payment_date, installment, reversal_reference, and event_version.
  */
 export function computeEventSetHash(
   events: CanonicalEventSetItem[]
@@ -960,6 +990,12 @@ export function computeEventSetHash(
     parts.push(`status=${statusStr}`);
     parts.push(`date=${dateStr}`);
     parts.push(`inst=${instStr}`);
+    if (e.reversal_reference !== undefined && e.reversal_reference !== null) {
+      parts.push(`rev=${e.reversal_reference.toString()}`);
+    }
+    if (e.event_version !== undefined && e.event_version !== null) {
+      parts.push(`ver=${e.event_version.toString()}`);
+    }
 
     return parts.join(';');
   });

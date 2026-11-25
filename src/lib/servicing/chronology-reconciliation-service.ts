@@ -580,7 +580,7 @@ export class ChronologyReconciliationService {
       }
       const installmentRow = instRes.rows[0];
 
-      // 3. Lock case FOR UPDATE (Tier 4 Lock)
+      // 3. Lock case FOR UPDATE (Tier 5 Lock - conditionally acquired for reconciliation governance; preserves non-descending tier order Tier 1 < Tier 5)
       const caseRes = await client.query<any>(
         `SELECT * FROM p2p_chronology_reconciliation_cases WHERE id = $1 FOR UPDATE;`,
         [params.caseId.toString()]

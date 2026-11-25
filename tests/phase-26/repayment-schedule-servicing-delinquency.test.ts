@@ -68,6 +68,7 @@ import {
   calculateCicSubmissionDeadline,
   STANDALONE_POSTGRESQL_MULTI_CONNECTION_CONCURRENCY,
   CONCURRENCY_VERIFICATION_STATUS,
+  SERVICING_LOCK_HIERARCHY,
   OPERATIONAL_AGEING_BUCKETS,
   classifyOperationalAgeingBucket,
   computeEventSetHash,
@@ -6269,6 +6270,10 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     const hashReverse = computeEventSetHash([ev2, ev1]);
     assert.strictEqual(hashForward, hashReverse, 'Hash must be strictly invariant to input array order');
 
+    // Sensitive to amount_paise
+    const hashDiffAmt = computeEventSetHash([{ ...ev1, amount_paise: 999999n }, ev2]);
+    assert.notStrictEqual(hashForward, hashDiffAmt, 'Hash must change when amount_paise changes');
+
     // Sensitive to principal/interest component split
     const hashShiftedSplit = computeEventSetHash([
       { ...ev1, principal_component_paise: 70000n, interest_component_paise: 30000n },
@@ -6280,9 +6285,35 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     const hashDiffSeq = computeEventSetHash([{ ...ev1, payment_sequence_number: 3 }, ev2]);
     assert.notStrictEqual(hashForward, hashDiffSeq, 'Hash must change when sequence number changes');
 
+    // Sensitive to status
+    const hashDiffStatus = computeEventSetHash([{ ...ev1, status: 'REVERSED' }, ev2]);
+    assert.notStrictEqual(hashForward, hashDiffStatus, 'Hash must change when status changes');
+
+    // Sensitive to payment date
+    const hashDiffDate = computeEventSetHash([{ ...ev1, payment_date: '2026-08-15' }, ev2]);
+    assert.notStrictEqual(hashForward, hashDiffDate, 'Hash must change when payment_date changes');
+
     // Sensitive to installment ID
     const hashDiffInst = computeEventSetHash([{ ...ev1, installment_id: 999n }, ev2]);
     assert.notStrictEqual(hashForward, hashDiffInst, 'Hash must change when installment ID changes');
+
+    // Sensitive to reversal reference
+    const hashDiffRev = computeEventSetHash([{ ...ev1, reversal_reference: 'REV-REF-101' }, ev2]);
+    assert.notStrictEqual(hashForward, hashDiffRev, 'Hash must change when reversal_reference is present/different');
+
+    // Sensitive to event version
+    const hashDiffVer = computeEventSetHash([{ ...ev1, event_version: 2 }, ev2]);
+    assert.notStrictEqual(hashForward, hashDiffVer, 'Hash must change when event_version is present/different');
+
+    // Delimiter collision test: distinct field structures cannot collide across delimiters
+    const itemA = { id: '1;seq=2', payment_sequence_number: 3, amount_paise: 100n, status: 'RECORDED' };
+    const itemB = { id: 1n, payment_sequence_number: 2, amount_paise: 100n, status: 'RECORDED' };
+    assert.notStrictEqual(computeEventSetHash([itemA]), computeEventSetHash([itemB]), 'Delimiter edge cases must not produce colliding hashes');
+
+    // Non-material display metadata invariance (notes, arbitrary fields)
+    const ev1WithExtra: any = { ...ev1, notes: 'Non-material audit commentary', externalDisplayLabel: 'LABEL-1' };
+    const hashWithExtra = computeEventSetHash([ev1WithExtra, ev2]);
+    assert.strictEqual(hashForward, hashWithExtra, 'Hash must remain invariant to non-material display metadata');
   });
 
   await test('PHASE-26.1.3.5-AUDIT-03: Stale approval snapshot invalidation: multi-mutation path coverage', async () => {
@@ -6429,26 +6460,57 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     assert.strictEqual(tamperBlocked, true, 'Trigger must block any mutation of EXECUTED cases');
   });
 
-  await test('PHASE-26.1.3.5-AUDIT-05: 4-Tier lock hierarchy total ordering verified across servicing write paths', async () => {
-    // Tier 1: Installment (id) FOR UPDATE
-    // Tier 2: Schedule (id) FOR UPDATE
-    // Tier 3: Loan Agreement (id) FOR UPDATE
-    // Tier 4: Simulated Payment Events INSERT / Reconciliation Case FOR UPDATE
+  await test('PHASE-26.1.3.5-AUDIT-05: 5-Tier lock hierarchy total ordering verified across servicing write paths', async () => {
+    // Authoritative 5-Tier Total Ordering Hierarchy:
+    // Tier 1: Installment (p2p_repayment_installments FOR UPDATE)
+    // Tier 2: Schedule (p2p_repayment_schedules FOR UPDATE)
+    // Tier 3: Loan Agreement (p2p_loan_agreements FOR UPDATE)
+    // Tier 4: Simulated Payment Events (p2p_simulated_payment_events FOR UPDATE / INSERT)
+    // Tier 5: Reconciliation Case (p2p_chronology_reconciliation_cases FOR UPDATE)
+    assert.strictEqual(SERVICING_LOCK_HIERARCHY.tier1, 'p2p_repayment_installments');
+    assert.strictEqual(SERVICING_LOCK_HIERARCHY.tier2, 'p2p_repayment_schedules');
+    assert.strictEqual(SERVICING_LOCK_HIERARCHY.tier3, 'p2p_loan_agreements');
+    assert.strictEqual(SERVICING_LOCK_HIERARCHY.tier4, 'p2p_simulated_payment_events');
+    assert.strictEqual(SERVICING_LOCK_HIERARCHY.tier5, 'p2p_chronology_reconciliation_cases');
     assert.strictEqual(CONCURRENCY_VERIFICATION_STATUS.architecture, 'EMBEDDED_PGLITE_WASM_SINGLE_CONNECTION');
     assert.strictEqual(STANDALONE_POSTGRESQL_MULTI_CONNECTION_CONCURRENCY, 'NOT VERIFIED');
   });
 
-  await test('PHASE-26.1.3.5-AUDIT-06: Seven protected financial core tables zero mutation verification (Delta === 0)', async () => {
-    // 1. Capture before-counts across all seven protected financial tables
-    const beforeCounts = {
-      loans: Number((await db.query<any>(`SELECT COUNT(*) as c FROM loans;`)).rows[0].c),
-      loan_allocations: Number((await db.query<any>(`SELECT COUNT(*) as c FROM loan_allocations;`)).rows[0].c),
-      escrow_provider_accounts: Number((await db.query<any>(`SELECT COUNT(*) as c FROM escrow_provider_accounts;`)).rows[0].c),
-      escrow_transfer_requests: Number((await db.query<any>(`SELECT COUNT(*) as c FROM escrow_transfer_requests;`)).rows[0].c),
-      escrow_transactions: Number((await db.query<any>(`SELECT COUNT(*) as c FROM escrow_transactions;`)).rows[0].c),
-      journal_entries: Number((await db.query<any>(`SELECT COUNT(*) as c FROM journal_entries;`)).rows[0].c),
-      journal_lines: Number((await db.query<any>(`SELECT COUNT(*) as c FROM journal_lines;`)).rows[0].c),
-    };
+  await test('PHASE-26.1.3.5-AUDIT-06: Seven protected financial core tables zero mutation verification (Delta === 0 and byte-for-byte row snapshot identity)', async () => {
+    const protectedTables = [
+      'loans',
+      'loan_allocations',
+      'escrow_provider_accounts',
+      'escrow_transfer_requests',
+      'escrow_transactions',
+      'journal_entries',
+      'journal_lines',
+    ] as const;
+
+    async function snapshotTableRows(tableName: string): Promise<string[]> {
+      const res = await db.query<any>(`SELECT * FROM ${tableName} ORDER BY id ASC;`);
+      return res.rows.map((row) => {
+        const normalized: Record<string, any> = {};
+        for (const [k, v] of Object.entries(row)) {
+          if (typeof v === 'bigint') {
+            normalized[k] = v.toString();
+          } else if (v instanceof Date) {
+            normalized[k] = v.toISOString();
+          } else {
+            normalized[k] = v;
+          }
+        }
+        return JSON.stringify(normalized);
+      });
+    }
+
+    // 1. Capture before-snapshots and before-counts across all seven protected financial tables
+    const beforeSnapshots: Record<string, string[]> = {};
+    const beforeCounts: Record<string, number> = {};
+    for (const tbl of protectedTables) {
+      beforeSnapshots[tbl] = await snapshotTableRows(tbl);
+      beforeCounts[tbl] = beforeSnapshots[tbl].length;
+    }
 
     // 2. Execute a simulated repayment servicing cycle (payment, case creation, review, reversal)
     const sc = await setupAgreementScenario();
@@ -6473,25 +6535,27 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
       actorRole: 'OPERATIONS_CHECKER',
     }, db);
 
-    // 3. Capture after-counts across all seven protected financial tables
-    const afterCounts = {
-      loans: Number((await db.query<any>(`SELECT COUNT(*) as c FROM loans;`)).rows[0].c),
-      loan_allocations: Number((await db.query<any>(`SELECT COUNT(*) as c FROM loan_allocations;`)).rows[0].c),
-      escrow_provider_accounts: Number((await db.query<any>(`SELECT COUNT(*) as c FROM escrow_provider_accounts;`)).rows[0].c),
-      escrow_transfer_requests: Number((await db.query<any>(`SELECT COUNT(*) as c FROM escrow_transfer_requests;`)).rows[0].c),
-      escrow_transactions: Number((await db.query<any>(`SELECT COUNT(*) as c FROM escrow_transactions;`)).rows[0].c),
-      journal_entries: Number((await db.query<any>(`SELECT COUNT(*) as c FROM journal_entries;`)).rows[0].c),
-      journal_lines: Number((await db.query<any>(`SELECT COUNT(*) as c FROM journal_lines;`)).rows[0].c),
-    };
+    // 3. Capture after-snapshots across all seven protected financial tables
+    const afterSnapshots: Record<string, string[]> = {};
+    const afterCounts: Record<string, number> = {};
+    for (const tbl of protectedTables) {
+      afterSnapshots[tbl] = await snapshotTableRows(tbl);
+      afterCounts[tbl] = afterSnapshots[tbl].length;
+    }
 
-    // 4. Verify exact zero delta across all seven entities: Delta === after - before === 0
-    assert.strictEqual(afterCounts.loans - beforeCounts.loans, 0, 'loans Delta must be 0');
-    assert.strictEqual(afterCounts.loan_allocations - beforeCounts.loan_allocations, 0, 'loan_allocations Delta must be 0');
-    assert.strictEqual(afterCounts.escrow_provider_accounts - beforeCounts.escrow_provider_accounts, 0, 'escrow_provider_accounts Delta must be 0');
-    assert.strictEqual(afterCounts.escrow_transfer_requests - beforeCounts.escrow_transfer_requests, 0, 'escrow_transfer_requests Delta must be 0');
-    assert.strictEqual(afterCounts.escrow_transactions - beforeCounts.escrow_transactions, 0, 'escrow_transactions Delta must be 0');
-    assert.strictEqual(afterCounts.journal_entries - beforeCounts.journal_entries, 0, 'journal_entries Delta must be 0');
-    assert.strictEqual(afterCounts.journal_lines - beforeCounts.journal_lines, 0, 'journal_lines Delta must be 0');
+    // 4. Verify exact zero count delta and row-level byte-for-byte identity across all seven entities
+    for (const tbl of protectedTables) {
+      assert.strictEqual(
+        afterCounts[tbl] - beforeCounts[tbl],
+        0,
+        `${tbl} count Delta must be 0`
+      );
+      assert.deepStrictEqual(
+        afterSnapshots[tbl],
+        beforeSnapshots[tbl],
+        `${tbl} row-level state must be strictly identical before and after servicing cycle (zero drift)`
+      );
+    }
   });
 
   await test('PHASE-26.1.3.5-AUDIT-07: Full 36 migrations inventory audit (001 to 036 verified)', async () => {

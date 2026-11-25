@@ -553,7 +553,7 @@ export class RepaymentService {
         );
       }
 
-      // 5. Query complete event history on this installment (Tier 3 Lock: ORDER BY id ASC FOR UPDATE)
+      // 5. Query complete event history on this installment (Tier 4 Lock: ORDER BY id ASC FOR UPDATE)
       const historyRes = await client.query<any>(
         `SELECT id, payment_sequence_number, chronology_classification, status, payment_reference, created_at, notes, amount_paise, installment_id, payment_date
          FROM p2p_simulated_payment_events
@@ -635,7 +635,7 @@ export class RepaymentService {
           }
           approvedCase = spRow;
         } else {
-          // Look up active APPROVED reconciliation case for this installment (Tier 4 Lock)
+          // Look up active APPROVED reconciliation case for this installment (Tier 5 Lock)
           const caseRes = await client.query<any>(
             `SELECT * FROM p2p_chronology_reconciliation_cases 
              WHERE installment_id = $1 AND status = 'APPROVED'
