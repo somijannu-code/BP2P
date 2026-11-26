@@ -98,6 +98,12 @@ export async function GET(req: NextRequest) {
             caNetWorthRequirement:
               'Practicing CA Net Worth Certificate with valid UDIN certifying minimum net worth of ₹50,00,000 is mandatory for aggregate exposure above ₹10,00,000, subject to Operations Maker-Checker approval.',
           },
+          regulatoryApprovalBoundary: {
+            configSource: 'STATUTORY_LIMITS (canonical RBI NBFC-P2P policy configuration)',
+            formalComplianceApprovalStatus: 'PENDING_FORMAL_LEGAL_AND_RBI_COR_APPROVAL',
+            notice:
+              'Exposure limits reflect canonical platform configuration pending formal Legal/Compliance sign-off and live RBI NBFC-P2P Certificate of Registration (CoR). Software verification confirms rule enforcement of configured constants and does not establish legal or regulatory approval.',
+          },
         },
       })
     );

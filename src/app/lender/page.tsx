@@ -92,9 +92,11 @@ export default function LenderDashboardPage() {
 
   const { lender, metrics, limits, recentCommitments, activeInvestments, marketplaceSummary, pendingActions } = data;
 
-  const totalCommittedRupees = Number(metrics.totalCommittedPaise) / 100;
-  const principalRecoveredRupees = Number(metrics.totalPrincipalRecoveredPaise) / 100;
-  const interestEarnedRupees = Number(metrics.totalInterestEarnedPaise) / 100;
+  const totalCommittedRupees = Number(metrics.confirmedCommitmentsPaise || metrics.totalCommittedPaise) / 100;
+  const pendingCommitmentsRupees = Number(metrics.pendingCommitmentsPaise || 0) / 100;
+  const principalRecoveredRupees = Number(metrics.simulatedPrincipalRepaidPaise || metrics.totalPrincipalRecoveredPaise) / 100;
+  const interestEarnedRupees = Number(metrics.simulatedInterestCreditedPaise || metrics.totalInterestEarnedPaise) / 100;
+  const interestScheduledRupees = Number(metrics.interestScheduledPaise || 0) / 100;
   const outstandingRupees = Number(metrics.outstandingPrincipalPaise) / 100;
   const upcomingRepaymentsRupees = Number(metrics.upcomingRepaymentsPaise) / 100;
 
@@ -155,30 +157,30 @@ export default function LenderDashboardPage() {
       {/* Core Financial Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <LenderStatCard
-          label="Total Committed Capital"
+          label="Confirmed Commitments"
           value={formatRupees(totalCommittedRupees)}
-          subtext={`${metrics.activeInvestmentsCount} active participations`}
+          subtext={`Pending: ${formatRupees(pendingCommitmentsRupees)} • ${metrics.activeInvestmentsCount} active loans`}
           icon={<Coins className="w-5 h-5" />}
           highlight={true}
         />
         <LenderStatCard
           label="Outstanding Principal"
           value={formatRupees(outstandingRupees)}
-          subtext="Net invested principal outstanding"
+          subtext={`Disbursed: ${formatRupees(Number(metrics.disbursedPrincipalPaise || 0) / 100)} (excluding pending)`}
           icon={<Wallet className="w-5 h-5" />}
         />
         <LenderStatCard
-          label="Principal Recovered"
+          label="Principal Repaid (Simulated)"
           value={formatRupees(principalRecoveredRupees)}
-          subtext="Reducing-balance recoveries"
+          subtext="₹0 actual bank settlement (Sandbox)"
           icon={<Receipt className="w-5 h-5" />}
         />
         <LenderStatCard
-          label="Interest Earned"
+          label="Interest Credited (Simulated)"
           value={formatRupees(interestEarnedRupees)}
-          subtext="Realized interest income"
+          subtext={`Scheduled (not received): ${formatRupees(interestScheduledRupees)}`}
           icon={<TrendingUp className="w-5 h-5" />}
-          trend={{ value: 'Realized', positive: true }}
+          trend={{ value: 'Simulated', positive: true }}
         />
       </div>
 

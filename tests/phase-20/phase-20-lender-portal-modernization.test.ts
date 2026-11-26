@@ -930,6 +930,319 @@ export async function runPhase20LenderPortalTests(): Promise<{
     assert.strictEqual(fldgRes.rows[0].cnt, 0, 'Platform credit guarantee tables prohibited under Model A');
   });
 
+  // =========================================================================
+  // WORKSTREAM N: PHASE 20 CLOSURE — CONCURRENCY, ANALYTICS & REGULATORY BOUNDARY
+  // =========================================================================
+
+  await test('CONC-N-01: Concurrent commitments exceeding listing remaining capacity never over-allocate and leave zero partial records', async () => {
+    const concListingId = 920101;
+    await db.query(
+      `INSERT INTO marketplace_listings (
+         id, listing_uuid, anonymized_borrower_code, risk_grade, purpose_category,
+         credit_score, target_principal_paise, funded_principal_paise, remaining_principal_paise,
+         interest_rate_bps, apr_bps, tenure_months, min_investment_slice_paise, max_investment_slice_paise,
+         status, expires_at
+       ) VALUES (
+         $1, gen_random_uuid(), $2, 'GRADE_A', 'Working Capital',
+         770, 5000000, 0, 5000000,
+         1350, 1450, 12, 50000, 5000000,
+         'ACTIVE', NOW() + INTERVAL '14 days'
+       )
+       ON CONFLICT (id) DO UPDATE SET
+         funded_principal_paise = 0, remaining_principal_paise = 5000000, status = 'ACTIVE';`,
+      [concListingId, `CONC-${runSuffix}`]
+    );
+
+    try {
+      // Both Lender A and Lender B prepare drafts of ₹35,000 each (combined ₹70,000 > ₹50,000 remaining)
+      const draftReqA = await createReq('/api/v1/lender/commitments', 'POST', lenderA_AuthUserId, 'LENDER', undefined, {
+        marketplaceListingId: concListingId.toString(),
+        commitmentAmountPaise: 3500000,
+        idempotencyKey: `conc-draft-a-${runSuffix}`,
+      });
+      const draftReqB = await createReq('/api/v1/lender/commitments', 'POST', lenderB_AuthUserId, 'LENDER', undefined, {
+        marketplaceListingId: concListingId.toString(),
+        commitmentAmountPaise: 3500000,
+        idempotencyKey: `conc-draft-b-${runSuffix}`,
+      });
+
+      const [draftResA, draftResB] = await Promise.all([
+        postCommitmentDraftRoute(draftReqA),
+        postCommitmentDraftRoute(draftReqB),
+      ]);
+      assert.strictEqual(draftResA.status, 201);
+      assert.strictEqual(draftResB.status, 201);
+      const draftJsonA = await draftResA.json();
+      const draftJsonB = await draftResB.json();
+
+      // Confirm both concurrently via Promise.all
+      const confirmReqA = await createReq(`/api/v1/lender/commitments/${draftJsonA.commitment.id}/confirm`, 'POST', lenderA_AuthUserId, 'LENDER', undefined, {
+        affirmativeBorrowerSelectionConsent: true,
+        statutoryRiskDisclosureAcknowledged: true,
+        singleBorrowerCapAcknowledged: true,
+        aggregateExposureCapAcknowledged: true,
+      });
+      const confirmReqB = await createReq(`/api/v1/lender/commitments/${draftJsonB.commitment.id}/confirm`, 'POST', lenderB_AuthUserId, 'LENDER', undefined, {
+        affirmativeBorrowerSelectionConsent: true,
+        statutoryRiskDisclosureAcknowledged: true,
+        singleBorrowerCapAcknowledged: true,
+        aggregateExposureCapAcknowledged: true,
+      });
+
+      const [confirmResA, confirmResB] = await Promise.all([
+        confirmCommitmentRoute(confirmReqA, { params: { id: draftJsonA.commitment.id } }),
+        confirmCommitmentRoute(confirmReqB, { params: { id: draftJsonB.commitment.id } }),
+      ]);
+
+      const statuses = [confirmResA.status, confirmResB.status].sort((a, b) => a - b);
+      assert.deepStrictEqual(statuses, [200, 400], `Expected exactly one 200 and one 400 rejection, got ${statuses.join(',')}`);
+
+      // Verify persisted listing totals and zero partial records
+      const listingCheck = await db.query(
+        `SELECT funded_principal_paise, remaining_principal_paise, target_principal_paise
+         FROM marketplace_listings WHERE id = $1;`,
+        [concListingId]
+      );
+      assert.strictEqual(BigInt(listingCheck.rows[0].funded_principal_paise), 3500000n);
+      assert.strictEqual(BigInt(listingCheck.rows[0].remaining_principal_paise), 1500000n);
+
+      const sumCommitRes = await db.query(
+        `SELECT COALESCE(SUM(commitment_amount_paise), 0) as total_committed, COUNT(*)::int as cnt
+         FROM lender_commitments WHERE marketplace_listing_id = $1 AND status = 'COMMITTED';`,
+        [concListingId]
+      );
+      assert.strictEqual(sumCommitRes.rows[0].cnt, 1, 'Exactly one commitment may reach COMMITTED');
+      assert.strictEqual(BigInt(sumCommitRes.rows[0].total_committed), 3500000n, 'Combined committed amount must not exceed remaining capacity');
+
+      const eventsRes = await db.query(
+        `SELECT COUNT(*)::int as cnt
+         FROM lender_commitment_lifecycle_events e
+         JOIN lender_commitments c ON e.commitment_id = c.id
+         WHERE c.marketplace_listing_id = $1 AND e.to_status = 'COMMITTED';`,
+        [concListingId]
+      );
+      assert.strictEqual(eventsRes.rows[0].cnt, 1, 'Rejected rollback must not leave COMMITTED lifecycle events');
+    } finally {
+      await db.query(`DELETE FROM lender_commitment_lifecycle_events WHERE commitment_id IN (SELECT id FROM lender_commitments WHERE marketplace_listing_id = $1);`, [concListingId]);
+      await db.query(`DELETE FROM lender_commitments WHERE marketplace_listing_id = $1;`, [concListingId]);
+      await db.query(`DELETE FROM marketplace_listings WHERE id = $1;`, [concListingId]);
+    }
+  });
+
+  await test('CONC-N-02: Concurrent idempotent draft and confirmation retries never duplicate commitments or double-count listing funding', async () => {
+    const retryListingId = 920102;
+    await db.query(
+      `INSERT INTO marketplace_listings (
+         id, listing_uuid, anonymized_borrower_code, risk_grade, purpose_category,
+         credit_score, target_principal_paise, funded_principal_paise, remaining_principal_paise,
+         interest_rate_bps, apr_bps, tenure_months, min_investment_slice_paise, max_investment_slice_paise,
+         status, expires_at
+       ) VALUES (
+         $1, gen_random_uuid(), $2, 'GRADE_B', 'Inventory Finance',
+         750, 10000000, 0, 10000000,
+         1400, 1500, 12, 50000, 5000000,
+         'ACTIVE', NOW() + INTERVAL '14 days'
+       )
+       ON CONFLICT (id) DO UPDATE SET
+         funded_principal_paise = 0, remaining_principal_paise = 10000000, status = 'ACTIVE';`,
+      [retryListingId, `RETRY-${runSuffix}`]
+    );
+
+    try {
+      const idemKey = `conc-idem-${runSuffix}`;
+      const r1 = await createReq('/api/v1/lender/commitments', 'POST', lenderA_AuthUserId, 'LENDER', undefined, {
+        marketplaceListingId: retryListingId.toString(),
+        commitmentAmountPaise: 3000000, // ₹30,000 (listing has ₹1,00,000 target so naive double confirm would fit without row lock guard)
+        idempotencyKey: idemKey,
+      });
+      const r2 = await createReq('/api/v1/lender/commitments', 'POST', lenderA_AuthUserId, 'LENDER', undefined, {
+        marketplaceListingId: retryListingId.toString(),
+        commitmentAmountPaise: 3000000,
+        idempotencyKey: idemKey,
+      });
+
+      const [res1, res2] = await Promise.all([postCommitmentDraftRoute(r1), postCommitmentDraftRoute(r2)]);
+      assert.strictEqual(res1.status, 201);
+      assert.strictEqual(res2.status, 201);
+      const j1 = await res1.json();
+      const j2 = await res2.json();
+      assert.strictEqual(j1.commitment.id, j2.commitment.id, 'Concurrent idempotent retries must return identical commitment ID');
+
+      // Concurrent duplicate confirmation of the SAME commitment ID
+      const c1 = await createReq(`/api/v1/lender/commitments/${j1.commitment.id}/confirm`, 'POST', lenderA_AuthUserId, 'LENDER', undefined, {
+        affirmativeBorrowerSelectionConsent: true,
+        statutoryRiskDisclosureAcknowledged: true,
+        singleBorrowerCapAcknowledged: true,
+        aggregateExposureCapAcknowledged: true,
+      });
+      const c2 = await createReq(`/api/v1/lender/commitments/${j1.commitment.id}/confirm`, 'POST', lenderA_AuthUserId, 'LENDER', undefined, {
+        affirmativeBorrowerSelectionConsent: true,
+        statutoryRiskDisclosureAcknowledged: true,
+        singleBorrowerCapAcknowledged: true,
+        aggregateExposureCapAcknowledged: true,
+      });
+
+      const [cr1, cr2] = await Promise.all([
+        confirmCommitmentRoute(c1, { params: { id: j1.commitment.id } }),
+        confirmCommitmentRoute(c2, { params: { id: j1.commitment.id } }),
+      ]);
+      assert.strictEqual(cr1.status, 200);
+      assert.strictEqual(cr2.status, 200);
+
+      const listingCheck = await db.query(
+        `SELECT funded_principal_paise, remaining_principal_paise FROM marketplace_listings WHERE id = $1;`,
+        [retryListingId]
+      );
+      assert.strictEqual(BigInt(listingCheck.rows[0].funded_principal_paise), 3000000n, 'Listing funded principal must be incremented exactly once');
+      assert.strictEqual(BigInt(listingCheck.rows[0].remaining_principal_paise), 7000000n);
+    } finally {
+      await db.query(`DELETE FROM lender_commitment_lifecycle_events WHERE commitment_id IN (SELECT id FROM lender_commitments WHERE marketplace_listing_id = $1);`, [retryListingId]);
+      await db.query(`DELETE FROM lender_commitments WHERE marketplace_listing_id = $1;`, [retryListingId]);
+      await db.query(`DELETE FROM marketplace_listings WHERE id = $1;`, [retryListingId]);
+    }
+  });
+
+  await test('ANL-J-04: Analytics truthfully separates pending, confirmed, disbursed, scheduled, simulated, and actual bank settlement metrics', async () => {
+    const anlListingId = 920103;
+    const draftAgrId = 920104;
+    let insertedLoanReqId: string | null = null;
+    await db.query(
+      `INSERT INTO marketplace_listings (
+         id, listing_uuid, anonymized_borrower_code, risk_grade, purpose_category,
+         credit_score, target_principal_paise, funded_principal_paise, remaining_principal_paise,
+         interest_rate_bps, apr_bps, tenure_months, status, expires_at
+       ) VALUES (
+         $1, gen_random_uuid(), $2, 'GRADE_B', 'Education',
+         740, 5000000, 0, 5000000,
+         1400, 1500, 12, 'ACTIVE', NOW() + INTERVAL '14 days'
+       )
+       ON CONFLICT (id) DO NOTHING;`,
+      [anlListingId, `ANL-${runSuffix}`]
+    );
+
+    const draftReq = await createReq('/api/v1/lender/commitments', 'POST', lenderA_AuthUserId, 'LENDER', undefined, {
+      marketplaceListingId: anlListingId.toString(),
+      commitmentAmountPaise: 500000, // ₹5,000 pending (NOT realized)
+      idempotencyKey: `anl-pending-${runSuffix}`,
+    });
+    const draftRes = await postCommitmentDraftRoute(draftReq);
+    assert.strictEqual(draftRes.status, 201);
+    const draftCommitmentId = (await draftRes.json()).commitment.id;
+
+    try {
+      const dashReq = await createReq('/api/v1/lender/dashboard', 'GET', lenderA_AuthUserId);
+      const dashRes = await getLenderDashboardRoute(dashReq);
+      assert.strictEqual(dashRes.status, 200);
+      const dashJson = await dashRes.json();
+      const { metrics, analyticsTruthfulness } = dashJson.data;
+
+      assert(BigInt(metrics.pendingCommitmentsPaise) >= 500000n, 'Pending commitments must be surfaced separately');
+      assert.strictEqual(metrics.disbursedPrincipalPaise, '0', 'Sandbox must report 0 real disbursed principal (escrow NOT_INTEGRATED)');
+      assert.strictEqual(metrics.actualBankSettlementPrincipalPaise, '0', 'Actual bank settlement must be 0 in sandbox');
+      assert.strictEqual(metrics.actualBankSettlementInterestPaise, '0', 'Actual settlement interest must be 0 in sandbox');
+      assert.strictEqual(analyticsTruthfulness.simulationMode, true);
+      assert.strictEqual(analyticsTruthfulness.actualSettlementIntegrated, false);
+      assert.strictEqual(analyticsTruthfulness.returnsGuaranteed, false);
+      assert.strictEqual(analyticsTruthfulness.pendingExcludedFromRealized, true);
+      assert.strictEqual(analyticsTruthfulness.scheduledSeparatedFromReceived, true);
+      assert.strictEqual(analyticsTruthfulness.precisionUnit, 'INTEGER_PAISE');
+
+      // Insert an un-disbursed AGREEMENT_DRAFT participation and verify outstandingPrincipalPaise does NOT inflate
+      const lrRes = await db.query(
+        `INSERT INTO borrower_loan_requests (
+           reference_number, auth_user_id, borrower_id, requested_amount_paise,
+           requested_tenure_months, loan_purpose, status
+         ) VALUES ($1, $2, $3, 500000, 12, 'Draft Test', 'APPROVED_FOR_NEXT_STAGE')
+         RETURNING id;`,
+        [`LR-ANL-${runSuffix}`, borrowerAuthUserId, pBorrowerId]
+      );
+      insertedLoanReqId = lrRes.rows[0].id;
+
+      await db.query(
+        `INSERT INTO p2p_loan_agreements (
+           id, agreement_number, loan_request_id, marketplace_listing_id, borrower_id,
+           status, principal_amount_paise, interest_rate_bps, tenure_months,
+           monthly_emi_paise, total_repayment_paise, participating_lenders_count,
+           accepted_lenders_count, borrower_accepted, all_parties_accepted, is_pre_disbursement_ready, expires_at
+         ) VALUES ($1, $2, $3, $4, $5, 'AGREEMENT_DRAFT', 500000, 1400, 12, 44894, 538728, 1, 0, false, false, false, NOW() + INTERVAL '7 days');`,
+        [draftAgrId, `AGR-DRAFT-${runSuffix}`, insertedLoanReqId, anlListingId, pBorrowerId]
+      );
+      await db.query(
+        `INSERT INTO p2p_loan_agreement_versions (id, agreement_id, version_number, content_hash, agreement_terms, rendered_agreement_text)
+         VALUES ($1, $2, 1, $3, '{}'::jsonb, 'Draft Agreement Text');`,
+        [draftAgrId, draftAgrId, `hash_anl_${runSuffix}`]
+      );
+      await db.query(
+        `INSERT INTO p2p_loan_agreement_lender_participations (
+           id, agreement_id, agreement_version_id, commitment_id, lender_id,
+           committed_amount_paise, share_bps, monthly_emi_share_paise
+         ) VALUES ($1, $2, $3, $4, $5, 500000, 10000, 44894);`,
+        [draftAgrId, draftAgrId, draftAgrId, draftCommitmentId, pAId]
+      );
+
+      const dashRes2 = await getLenderDashboardRoute(await createReq('/api/v1/lender/dashboard', 'GET', lenderA_AuthUserId));
+      const dashJson2 = await dashRes2.json();
+      assert.strictEqual(
+        dashJson2.data.metrics.outstandingPrincipalPaise,
+        metrics.outstandingPrincipalPaise,
+        'Un-disbursed AGREEMENT_DRAFT participation must NOT count in outstandingPrincipalPaise'
+      );
+      assert.strictEqual(dashJson2.data.metrics.disbursedPrincipalPaise, '0');
+
+      // Upgrade participation to PRE_DISBURSEMENT_READY with scheduled installment interest & verify scheduled != received
+      await db.query(`UPDATE p2p_loan_agreements SET status = 'PRE_DISBURSEMENT_READY' WHERE id = $1;`, [draftAgrId]);
+      await db.query(
+        `INSERT INTO p2p_repayment_schedules (
+           id, agreement_id, agreement_version_id, borrower_id,
+           total_principal_paise, total_interest_paise, total_repayable_paise, total_installments,
+           paid_principal_paise, paid_interest_paise, paid_total_paise,
+           outstanding_principal_paise, outstanding_interest_paise, outstanding_total_paise
+         ) VALUES ($1, $2, $3, $4, 500000, 38728, 538728, 12, 0, 0, 0, 500000, 38728, 538728);`,
+        [draftAgrId, draftAgrId, draftAgrId, pBorrowerId]
+      );
+      await db.query(
+        `INSERT INTO p2p_repayment_installments (
+           id, schedule_id, agreement_id, installment_number, due_date,
+           opening_principal_paise, scheduled_principal_paise, scheduled_interest_paise, total_installment_paise, closing_principal_paise,
+           paid_principal_paise, paid_interest_paise, paid_total_paise,
+           outstanding_principal_paise, outstanding_interest_paise, outstanding_total_paise, status
+         ) VALUES ($1, $2, $3, 1, CURRENT_DATE + INTERVAL '30 days', 500000, 39000, 5894, 44894, 461000, 0, 0, 0, 39000, 5894, 44894, 'SCHEDULED');`,
+        [draftAgrId, draftAgrId, draftAgrId]
+      );
+
+      const dashRes3 = await getLenderDashboardRoute(await createReq('/api/v1/lender/dashboard', 'GET', lenderA_AuthUserId));
+      const dashJson3 = await dashRes3.json();
+      assert.strictEqual(dashJson3.data.metrics.interestScheduledPaise, '5894', 'Scheduled interest must be computed in integer paise');
+      assert.strictEqual(dashJson3.data.metrics.interestReceivedPaise, '0', 'Scheduled interest must NOT be counted as received interest');
+      assert.strictEqual(dashJson3.data.metrics.disbursedPrincipalPaise, '0', 'Pre-disbursement readiness is still 0 real bank disbursement');
+    } finally {
+      await db.query(`DELETE FROM p2p_repayment_installments WHERE id = $1;`, [draftAgrId]);
+      await db.query(`DELETE FROM p2p_repayment_schedules WHERE id = $1;`, [draftAgrId]);
+      await db.query(`DELETE FROM p2p_loan_agreement_lender_participations WHERE id = $1;`, [draftAgrId]);
+      await db.query(`DELETE FROM p2p_loan_agreement_versions WHERE id = $1;`, [draftAgrId]);
+      await db.query(`DELETE FROM p2p_loan_agreements WHERE id = $1;`, [draftAgrId]);
+      if (insertedLoanReqId) {
+        await db.query(`DELETE FROM borrower_loan_requests WHERE id = $1;`, [insertedLoanReqId]);
+      }
+      await db.query(`DELETE FROM lender_commitment_lifecycle_events WHERE commitment_id IN (SELECT id FROM lender_commitments WHERE marketplace_listing_id = $1);`, [anlListingId]);
+      await db.query(`DELETE FROM lender_commitments WHERE marketplace_listing_id = $1;`, [anlListingId]);
+      await db.query(`DELETE FROM marketplace_listings WHERE id = $1;`, [anlListingId]);
+    }
+  });
+
+  await test('REG-O-01: Regulatory limit disclosures explicitly state formal compliance and RBI CoR approval dependency', async () => {
+    const req = await createReq('/api/v1/lender/limits', 'GET', lenderA_AuthUserId);
+    const res = await getLenderLimitsRoute(req);
+    assert.strictEqual(res.status, 200);
+    const json = await res.json();
+
+    assert.strictEqual(
+      json.limits.regulatoryApprovalBoundary.formalComplianceApprovalStatus,
+      'PENDING_FORMAL_LEGAL_AND_RBI_COR_APPROVAL'
+    );
+    assert(json.limits.regulatoryApprovalBoundary.configSource.includes('STATUTORY_LIMITS'));
+  });
+
   console.log('\n-----------------------------------------------------------------------------');
   console.log(`Phase 20 Lender Portal Test Results: ${passed} passed, ${failed} failed`);
   console.log('-----------------------------------------------------------------------------\n');

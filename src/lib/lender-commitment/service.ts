@@ -293,44 +293,48 @@ export class LenderCommitmentService {
 
     const client = await PostgresConnectionManager.getClient();
 
-    // Check existing idempotency key outside transaction for fast duplicate return
-    if (idempotencyKey) {
-      const existingRes = await client.query(
-        `SELECT id FROM lender_commitments WHERE idempotency_key = $1;`,
-        [idempotencyKey]
-      );
-      if (existingRes.rows.length > 0) {
-        return (await this.getLenderCommitmentDetails(BigInt(existingRes.rows[0].id), lenderId))
-          .commitment;
-      }
-    }
-
-    // Check if an active commitment already exists for this lender and listing
-    const existingActiveRes = await client.query(
-      `SELECT id, status FROM lender_commitments 
-       WHERE lender_id = $1 AND marketplace_listing_id = $2 
-         AND status IN ('PENDING_CONFIRMATION', 'COMMITTED');`,
-      [lenderId.toString(), marketplaceListingId.toString()]
-    );
-    if (existingActiveRes.rows.length > 0) {
-      throw new Error(
-        `An active investment commitment already exists for this opportunity (Status: ${existingActiveRes.rows[0].status}). Multiple active commitments to the same listing are not permitted.`
-      );
-    }
-
-    // Atomic transaction to validate caps and create draft
+    // Atomic transaction to validate caps, enforce idempotency under lock, and create draft
     if (!client.withTransaction) {
       throw new Error('Database client does not support transaction management.');
     }
 
     return await client.withTransaction(async (tx) => {
-      // 1. Acquire advisory locks and serialize lender profile row
+      // 1. Acquire advisory locks and serialize lender profile row FIRST to prevent TOCTOU races
       await LenderExposureService.acquireListingLock(marketplaceListingId, tx);
       await LenderExposureService.acquireLenderLock(lenderId, tx);
       await tx.query(
         `SELECT participant_id FROM lender_profiles WHERE participant_id = $1 FOR UPDATE;`,
         [lenderId.toString()]
       );
+
+      // 1b. Check idempotency key under lock so concurrent retries cannot collide or duplicate
+      if (idempotencyKey) {
+        const existingIdemRes = await tx.query(
+          `SELECT * FROM lender_commitments WHERE idempotency_key = $1 FOR UPDATE;`,
+          [idempotencyKey]
+        );
+        if (existingIdemRes.rows.length > 0) {
+          const existingRow = existingIdemRes.rows[0];
+          if (BigInt(existingRow.lender_id) !== lenderId && BigInt(existingRow.auth_user_id) !== authUserId) {
+            throw new Error('Unauthorized: Idempotency key belongs to a different lender.');
+          }
+          return this.mapCommitmentRow(existingRow);
+        }
+      }
+
+      // 1c. Check active commitment uniqueness under lock
+      const existingActiveRes = await tx.query(
+        `SELECT id, status FROM lender_commitments 
+         WHERE lender_id = $1 AND marketplace_listing_id = $2 
+           AND status IN ('PENDING_CONFIRMATION', 'COMMITTED')
+         FOR UPDATE;`,
+        [lenderId.toString(), marketplaceListingId.toString()]
+      );
+      if (existingActiveRes.rows.length > 0) {
+        throw new Error(
+          `An active investment commitment already exists for this opportunity (Status: ${existingActiveRes.rows[0].status}). Multiple active commitments to the same listing are not permitted.`
+        );
+      }
 
       // 2. Fetch and lock listing row
       const listingRes = await tx.query(
@@ -656,12 +660,22 @@ export class LenderCommitmentService {
         );
       }
 
-      // Level 5: lender_commitments
+      // Level 5: lender_commitments (re-check status strictly AFTER acquiring row lock to prevent double commit)
       const commitRes = await tx.query(
         `SELECT * FROM lender_commitments WHERE id = $1 FOR UPDATE;`,
         [commitmentId.toString()]
       );
       const commitment = commitRes.rows[0];
+
+      if (commitment.status === 'COMMITTED') {
+        return this.mapCommitmentRow(commitment);
+      }
+
+      if (commitment.status !== 'PENDING_CONFIRMATION' && commitment.status !== 'DRAFT') {
+        throw new Error(
+          `Commitment cannot be confirmed in its current status (${commitment.status}).`
+        );
+      }
 
       // Phase 24: Comprehensive Lender Due Diligence & KYC Verification Check under lock
       const lenderEligibility = await ParticipantEligibilityService.evaluateLenderEligibility(

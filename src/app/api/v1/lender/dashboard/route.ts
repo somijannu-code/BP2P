@@ -40,7 +40,37 @@ export async function GET(req: NextRequest) {
     const prof = profRes.rows[0] || {};
     const hasCaNetWorthCert = Boolean(prof.has_valid_ca_net_worth_cert);
 
-    // 2. Query Commitments Summary & Recent Commitments
+    // 2. Query Complete Commitment Totals (never truncated by LIMIT) & Top 10 Recent Commitments
+    const comTotalsRes = await db.query<any>(
+      `SELECT status, COALESCE(SUM(commitment_amount_paise), 0) as total_paise, COUNT(*)::int as cnt
+       FROM lender_commitments
+       WHERE lender_id = $1
+       GROUP BY status;`,
+      [ctx.lenderId.toString()]
+    );
+
+    let draftCommitmentsPaise = 0n;
+    let pendingCommitmentsPaise = 0n;
+    let confirmedCommitmentsPaise = 0n;
+    let pendingConfirmationsCount = 0;
+
+    for (const row of comTotalsRes.rows) {
+      const amt = BigInt(row.total_paise || 0);
+      const cnt = Number(row.cnt || 0);
+      if (row.status === 'DRAFT') {
+        draftCommitmentsPaise += amt;
+        pendingConfirmationsCount += cnt;
+      } else if (row.status === 'PENDING_CONFIRMATION') {
+        pendingCommitmentsPaise += amt;
+        pendingConfirmationsCount += cnt;
+      } else if (row.status === 'COMMITTED') {
+        confirmedCommitmentsPaise += amt;
+      }
+    }
+
+    const requestedCommitmentsPaise = draftCommitmentsPaise + pendingCommitmentsPaise + confirmedCommitmentsPaise;
+    const totalCommittedPaise = confirmedCommitmentsPaise;
+
     const comRes = await db.query<any>(
       `SELECT c.id, c.commitment_uuid as reference_number, c.marketplace_listing_id,
               c.commitment_amount_paise, c.status, c.created_at,
@@ -56,24 +86,7 @@ export async function GET(req: NextRequest) {
       [ctx.lenderId.toString()]
     );
 
-    let totalCommittedPaise = 0n;
-    let inFlightPaise = 0n;
-    let pendingConfirmationsCount = 0;
-
-    for (const c of comRes.rows) {
-      const amt = BigInt(c.commitment_amount_paise || 0);
-      if (['COMMITTED', 'CONFIRMED_PENDING_MATCH', 'ACCEPTED_ALLOCATED', 'AGREEMENT_DRAFTED', 'EXECUTED_SETTLED'].includes(c.status)) {
-        totalCommittedPaise += amt;
-      }
-      if (['DRAFT', 'PENDING_CONFIRMATION', 'DRAFT_PENDING_CONFIRMATION', 'CONFIRMED_PENDING_MATCH'].includes(c.status)) {
-        inFlightPaise += amt;
-      }
-      if (['DRAFT', 'PENDING_CONFIRMATION', 'DRAFT_PENDING_CONFIRMATION'].includes(c.status)) {
-        pendingConfirmationsCount++;
-      }
-    }
-
-    // 3. Query Active Loan Participations & Recovery Attributions
+    // 3. Query Loan Participations & Distinguish Disbursed vs Draft, Scheduled vs Simulated Received
     const partsRes = await db.query<any>(
       `SELECT lp.id, lp.agreement_id, lp.committed_amount_paise, lp.share_bps,
               lp.monthly_emi_share_paise, lp.created_at,
@@ -84,23 +97,49 @@ export async function GET(req: NextRequest) {
        JOIN p2p_loan_agreements a ON lp.agreement_id = a.id
        LEFT JOIN p2p_servicing_cases sc ON sc.agreement_id = a.id
        WHERE lp.lender_id = $1
+         AND a.status NOT IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
        ORDER BY lp.created_at DESC;`,
       [ctx.lenderId.toString()]
     );
 
+    let totalDisbursedPrincipalPaise = 0n; // Escrow disbursement is NOT_INTEGRATED in pre-registration sandbox
+    let readyParticipationsPrincipalPaise = 0n;
     let totalPrincipalRecoveredPaise = 0n;
     let totalInterestEarnedPaise = 0n;
+    let totalInterestScheduledPaise = 0n;
     let totalOutstandingPrincipalPaise = 0n;
     let upcomingRepaymentsPaise = 0n;
     let overdueRepaymentsPaise = 0n;
+    let simulatedRepaymentEventsCount = 0;
 
     const recentInvestments = [];
     for (const pRow of partsRes.rows) {
       const committed = BigInt(pRow.committed_amount_paise);
-      
+      const loanPrincipal = BigInt(pRow.principal_amount_paise || 0);
+      const isFormedParticipation = ['ALL_PARTIES_ACCEPTED', 'PRE_DISBURSEMENT_READY'].includes(pRow.agreement_status);
+      if (isFormedParticipation) {
+        readyParticipationsPrincipalPaise += committed;
+      }
+
+      const schedIntRes = await db.query<any>(
+        `SELECT COALESCE(SUM(scheduled_interest_paise), 0) as total_sched_interest
+         FROM p2p_repayment_installments
+         WHERE agreement_id = $1;`,
+        [pRow.agreement_id.toString()]
+      );
+      const agreementSchedInt = BigInt(schedIntRes.rows[0]?.total_sched_interest || 0);
+      const lenderScheduledInterest =
+        loanPrincipal > 0n
+          ? (agreementSchedInt * committed) / loanPrincipal
+          : (agreementSchedInt * BigInt(pRow.share_bps || 0)) / 10000n;
+      if (isFormedParticipation) {
+        totalInterestScheduledPaise += lenderScheduledInterest;
+      }
+
       const attrRes = await db.query<any>(
         `SELECT COALESCE(SUM(principal_share_paise), 0) as recovered_prin,
-                COALESCE(SUM(interest_share_paise), 0) as earned_int
+                COALESCE(SUM(interest_share_paise), 0) as earned_int,
+                COUNT(*)::int as evt_count
          FROM p2p_lender_repayment_attributions
          WHERE agreement_id = $1 AND lender_id = $2 AND attribution_status = 'ATTRIBUTED';`,
         [pRow.agreement_id.toString(), ctx.lenderId.toString()]
@@ -108,16 +147,22 @@ export async function GET(req: NextRequest) {
 
       const recoveredPrin = BigInt(attrRes.rows[0]?.recovered_prin || 0);
       const earnedInt = BigInt(attrRes.rows[0]?.earned_int || 0);
-      const outstanding = committed > recoveredPrin ? committed - recoveredPrin : 0n;
+      simulatedRepaymentEventsCount += Number(attrRes.rows[0]?.evt_count || 0);
+
+      const outstanding = isFormedParticipation
+        ? (committed > recoveredPrin ? committed - recoveredPrin : 0n)
+        : 0n;
 
       totalPrincipalRecoveredPaise += recoveredPrin;
       totalInterestEarnedPaise += earnedInt;
       totalOutstandingPrincipalPaise += outstanding;
 
-      if (['SMA_0', 'SMA_1', 'SMA_2', 'DUE_TODAY', 'OVERDUE_1_7_DAYS', 'OVERDUE_8_30_DAYS', 'OVERDUE_31_60_DAYS', 'OVERDUE_61_90_DAYS', 'NPA_PROXY', 'OVERDUE_90_PLUS_DAYS'].includes(pRow.dpd_bucket)) {
-        overdueRepaymentsPaise += BigInt(pRow.monthly_emi_share_paise || 0);
-      } else {
-        upcomingRepaymentsPaise += BigInt(pRow.monthly_emi_share_paise || 0);
+      if (isFormedParticipation) {
+        if (['SMA_0', 'SMA_1', 'SMA_2', 'DUE_TODAY', 'OVERDUE_1_7_DAYS', 'OVERDUE_8_30_DAYS', 'OVERDUE_31_60_DAYS', 'OVERDUE_61_90_DAYS', 'NPA_PROXY', 'OVERDUE_90_PLUS_DAYS'].includes(pRow.dpd_bucket)) {
+          overdueRepaymentsPaise += BigInt(pRow.monthly_emi_share_paise || 0);
+        } else {
+          upcomingRepaymentsPaise += BigInt(pRow.monthly_emi_share_paise || 0);
+        }
       }
 
       recentInvestments.push({
@@ -125,11 +170,13 @@ export async function GET(req: NextRequest) {
         agreementNumber: pRow.agreement_number,
         borrowerCode: `Borrower #B-${pRow.borrower_id.toString().slice(-4).padStart(4, '0')}`,
         committedAmountPaise: committed.toString(),
+        disbursedAmountPaise: '0',
         shareBps: pRow.share_bps,
         interestRateBps: pRow.interest_rate_bps,
         tenureMonths: pRow.tenure_months,
         monthlyEmiSharePaise: pRow.monthly_emi_share_paise.toString(),
         principalRecoveredPaise: recoveredPrin.toString(),
+        interestScheduledPaise: lenderScheduledInterest.toString(),
         interestEarnedPaise: earnedInt.toString(),
         outstandingPrincipalPaise: outstanding.toString(),
         agreementStatus: pRow.agreement_status,
@@ -150,16 +197,16 @@ export async function GET(req: NextRequest) {
     );
     const pendingAgreementSignaturesCount = pendingAgrRes.rows[0]?.pending_count || 0;
 
-    // 5. Active Marketplace Stats
+    // 5. Active Marketplace Stats (never fabricate default rate when 0 active listings)
     const mktRes = await db.query<any>(
       `SELECT COUNT(*)::int as total_available,
-              COALESCE(AVG(interest_rate_bps), 1350)::int as avg_rate_bps
+              COALESCE(AVG(interest_rate_bps), 0)::int as avg_rate_bps
        FROM marketplace_listings
        WHERE status = 'ACTIVE' AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP);`
     );
     const marketplaceSummary = {
       totalOpportunitiesAvailable: mktRes.rows[0]?.total_available || 0,
-      averageInterestRateBps: mktRes.rows[0]?.avg_rate_bps || 1350,
+      averageInterestRateBps: mktRes.rows[0]?.avg_rate_bps || 0,
     };
 
     // 6. Canonical Statutory Cap & Headroom Calculations (via LenderExposureService — Phase 22.1 Fail-Safe)
@@ -194,14 +241,39 @@ export async function GET(req: NextRequest) {
             hasCaNetWorthCert: verifiedCaCert,
           },
           metrics: {
+            requestedCommitmentsPaise: requestedCommitmentsPaise.toString(),
+            draftCommitmentsPaise: draftCommitmentsPaise.toString(),
+            pendingCommitmentsPaise: pendingCommitmentsPaise.toString(),
+            confirmedCommitmentsPaise: confirmedCommitmentsPaise.toString(),
             totalCommittedPaise: totalCommittedPaise.toString(),
-            activeInvestmentsCount: partsRes.rows.length,
-            totalDisbursedPaise: totalCommittedPaise.toString(),
+            activeInvestmentsCount: partsRes.rows.filter((r: any) =>
+              ['ALL_PARTIES_ACCEPTED', 'PRE_DISBURSEMENT_READY'].includes(r.agreement_status)
+            ).length,
+            formedParticipationsPrincipalPaise: readyParticipationsPrincipalPaise.toString(),
+            disbursedPrincipalPaise: totalDisbursedPrincipalPaise.toString(),
+            totalDisbursedPaise: totalDisbursedPrincipalPaise.toString(),
+            principalRepaidPaise: totalPrincipalRecoveredPaise.toString(),
             totalPrincipalRecoveredPaise: totalPrincipalRecoveredPaise.toString(),
+            interestScheduledPaise: totalInterestScheduledPaise.toString(),
+            interestReceivedPaise: totalInterestEarnedPaise.toString(),
             totalInterestEarnedPaise: totalInterestEarnedPaise.toString(),
+            simulatedPrincipalRepaidPaise: totalPrincipalRecoveredPaise.toString(),
+            simulatedInterestCreditedPaise: totalInterestEarnedPaise.toString(),
+            actualBankSettlementPrincipalPaise: '0',
+            actualBankSettlementInterestPaise: '0',
             outstandingPrincipalPaise: totalOutstandingPrincipalPaise.toString(),
             upcomingRepaymentsPaise: upcomingRepaymentsPaise.toString(),
             overdueRepaymentsPaise: overdueRepaymentsPaise.toString(),
+          },
+          analyticsTruthfulness: {
+            simulationMode: true,
+            simulatedRepaymentEventsCount,
+            actualSettlementEventsCount: 0,
+            actualSettlementIntegrated: false,
+            returnsGuaranteed: false,
+            pendingExcludedFromRealized: true,
+            scheduledSeparatedFromReceived: true,
+            precisionUnit: 'INTEGER_PAISE',
           },
           limits: {
             singleBorrowerCapPaise: STATUTORY_LIMITS.MAX_SINGLE_BORROWER_PAISE.toString(), // ₹50,000 (Para 28)

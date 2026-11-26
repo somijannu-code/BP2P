@@ -244,6 +244,15 @@ export default function InvestmentLimitsPage() {
                 The total exposure of an individual lender to the same borrower across all NBFC-P2P platforms must never exceed <strong>₹50,000</strong>.
               </p>
             </div>
+
+            <div className="p-3 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 space-y-1 text-amber-900 dark:text-amber-200">
+              <span className="font-bold block">
+                Regulatory Approval &amp; Pre-Registration Boundary
+              </span>
+              <p>
+                Displayed thresholds use canonical platform configuration ({data.regulatoryApprovalBoundary?.configSource || 'STATUTORY_LIMITS'}). Production activation and external regulatory disclosures remain subject to formal Legal/Compliance sign-off and RBI Certificate of Registration (CoR).
+              </p>
+            </div>
           </div>
         </div>
       </div>

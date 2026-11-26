@@ -82,17 +82,25 @@ export default function PortfolioAnalyticsPage() {
     );
   }
 
-  const { metrics, limits } = dashboardData;
-  const totalCommitted = Number(metrics.totalCommittedPaise) / 100;
-  const principalRecovered = Number(metrics.totalPrincipalRecoveredPaise) / 100;
-  const interestEarned = Number(metrics.totalInterestEarnedPaise) / 100;
-  const outstanding = Number(metrics.outstandingPrincipalPaise) / 100;
+  const { metrics, analyticsTruthfulness } = dashboardData;
+  const requestedCommitments = BigInt(metrics.requestedCommitmentsPaise || metrics.confirmedCommitmentsPaise || metrics.totalCommittedPaise || 0);
+  const pendingCommitments = BigInt(metrics.pendingCommitmentsPaise || 0);
+  const confirmedCommitments = BigInt(metrics.confirmedCommitmentsPaise || metrics.totalCommittedPaise || 0);
+  const disbursedPrincipal = BigInt(metrics.disbursedPrincipalPaise || metrics.totalDisbursedPaise || 0);
+  const principalRecovered = BigInt(metrics.principalRepaidPaise || metrics.totalPrincipalRecoveredPaise || 0);
+  const interestScheduled = BigInt(metrics.interestScheduledPaise || 0);
+  const interestEarned = BigInt(metrics.interestReceivedPaise || metrics.totalInterestEarnedPaise || 0);
+  const outstanding = BigInt(metrics.outstandingPrincipalPaise || 0);
+  const actualBankSettlementInterest = BigInt(metrics.actualBankSettlementInterestPaise || 0);
 
-  // Breakdown by tenure
-  const tenureMap: Record<number, number> = {};
+  // Breakdown by tenure using strict integer-paise BigInt arithmetic (never floating point accumulation)
+  const tenureMapPaise: Record<number, bigint> = {};
+  let totalTenurePrincipalPaise = 0n;
   investments.forEach((inv) => {
-    const t = inv.tenureMonths || 24;
-    tenureMap[t] = (tenureMap[t] || 0) + (Number(inv.committedAmountPaise) / 100);
+    const t = Number(inv.tenureMonths || 24);
+    const amt = BigInt(inv.committedAmountPaise || 0);
+    tenureMapPaise[t] = (tenureMapPaise[t] || 0n) + amt;
+    totalTenurePrincipalPaise += amt;
   });
 
   return (
@@ -114,33 +122,41 @@ export default function PortfolioAnalyticsPage() {
 
       <ModelABanner />
 
-      {/* Primary Metrics */}
+      {/* Sandbox & Truthfulness Notice */}
+      <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50/70 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200">
+        <span className="font-bold block mb-0.5">
+          Sandbox Financial Truthfulness &amp; Classification Notice ({analyticsTruthfulness?.simulatedRepaymentEventsCount || 0} Simulated Repayment Events / {analyticsTruthfulness?.actualSettlementEventsCount || 0} Actual Bank Settlements)
+        </span>
+        Pending commitments (DRAFT / PENDING_CONFIRMATION) are never counted as confirmed commitments or realized investments. Confirmed commitments are separated from Disbursed Principal (ACTIVE agreements). Contractual Scheduled Interest is not Interest Received, and sandbox simulated repayments reflect zero real bank money movement.
+      </div>
+
+      {/* Primary Metrics: Pipeline vs Disbursed vs Simulated Cashflows */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <LenderStatCard
-          label="Committed Capital"
-          value={formatRupees(totalCommitted)}
-          subtext="Total principal allocated"
+          label="Confirmed Commitments"
+          value={formatRupees(Number(confirmedCommitments) / 100)}
+          subtext={`Pending review: ${formatRupees(Number(pendingCommitments) / 100)} (not realized)`}
           icon={<Wallet className="w-5 h-5" />}
           highlight={true}
         />
         <LenderStatCard
-          label="Outstanding Principal"
-          value={formatRupees(outstanding)}
-          subtext="Active credit exposure"
+          label="Disbursed &amp; Outstanding"
+          value={formatRupees(Number(outstanding) / 100)}
+          subtext={`Disbursed: ${formatRupees(Number(disbursedPrincipal) / 100)} • Repaid (Sim): ${formatRupees(Number(principalRecovered) / 100)}`}
           icon={<Coins className="w-5 h-5" />}
         />
         <LenderStatCard
-          label="Principal Amortized"
-          value={formatRupees(principalRecovered)}
-          subtext="Returned to lender account"
+          label="Scheduled Interest (Illustrative)"
+          value={formatRupees(Number(interestScheduled) / 100)}
+          subtext="Contractual schedule (not yet received)"
           icon={<Receipt className="w-5 h-5" />}
         />
         <LenderStatCard
-          label="Realized Interest"
-          value={formatRupees(interestEarned)}
-          subtext="Cumulative earned income"
+          label="Simulated Interest Credited"
+          value={formatRupees(Number(interestEarned) / 100)}
+          subtext={`Actual bank settlement: ${formatRupees(Number(actualBankSettlementInterest) / 100)} • Pipeline: ${formatRupees(Number(requestedCommitments) / 100)}`}
           icon={<TrendingUp className="w-5 h-5" />}
-          trend={{ value: 'Realized', positive: true }}
+          trend={{ value: 'Simulated', positive: true }}
         />
       </div>
 
@@ -154,22 +170,25 @@ export default function PortfolioAnalyticsPage() {
                 <BarChart3 className="w-4 h-4 text-indigo-600" />
                 Tenure Concentration
               </h3>
-              <p className="text-xs text-slate-500">Distribution of committed principal across repayment terms</p>
+              <p className="text-xs text-slate-500">Distribution of loan participations across repayment terms (paise-exact)</p>
             </div>
           </div>
 
-          {Object.keys(tenureMap).length === 0 ? (
+          {Object.keys(tenureMapPaise).length === 0 ? (
             <LenderEmptyState
               title="No active investments to analyze"
-              description="Tenure breakdown will be generated automatically as you commit to loan opportunities."
+              description="Tenure breakdown will be generated automatically as participations are formed."
               actionText="Browse Marketplace"
               actionHref="/lender/marketplace"
               icon={<PieChart className="w-6 h-6" />}
             />
           ) : (
             <div className="space-y-3">
-              {Object.entries(tenureMap).map(([months, amt]) => {
-                const pct = totalCommitted > 0 ? (amt / totalCommitted) * 100 : 0;
+              {Object.entries(tenureMapPaise).map(([months, amtPaise]) => {
+                const pct =
+                  totalTenurePrincipalPaise > 0n
+                    ? Number((amtPaise * 1000n) / totalTenurePrincipalPaise) / 10
+                    : 0;
                 return (
                   <div key={months} className="space-y-1">
                     <div className="flex justify-between text-xs">
@@ -177,7 +196,7 @@ export default function PortfolioAnalyticsPage() {
                         {months} Months Term
                       </span>
                       <span className="font-bold text-slate-900 dark:text-white">
-                        {formatRupees(amt)} ({pct.toFixed(1)}%)
+                        {formatRupees(Number(amtPaise) / 100)} ({pct.toFixed(1)}%)
                       </span>
                     </div>
                     <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
