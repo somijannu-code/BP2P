@@ -1,0 +1,239 @@
+'use client';
+
+// =============================================================================
+// Bankscart Lender Document Vault Portal
+// Route: /lender/documents
+// Phase 20: Complete Lender Portal Modernization
+// Ingests & stores lender documents using AES-256-GCM envelope encryption
+// =============================================================================
+
+import React, { useState, useEffect } from 'react';
+import {
+  LenderPageHeader,
+  LenderEmptyState,
+  ModelABanner,
+  getLenderCsrfHeaders,
+} from '@/components/lender/LenderComponents';
+import {
+  FolderLock,
+  UploadCloud,
+  FileCheck2,
+  FileText,
+  ShieldCheck,
+  CheckCircle2,
+  Clock,
+  Download,
+  AlertTriangle,
+  RefreshCw,
+  Lock,
+} from 'lucide-react';
+
+export default function LenderDocumentsPage() {
+  const [loading, setLoading] = useState<boolean>(true);
+  const [documents, setDocuments] = useState<any[]>([]);
+  const [agreements, setAgreements] = useState<any[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  // Upload state
+  const [uploading, setUploading] = useState<boolean>(false);
+  const [documentType, setDocumentType] = useState<string>('CA_NETWORTH_CERTIFICATE');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const fetchDocuments = () => {
+    setLoading(true);
+    setError(null);
+    fetch('/api/v1/lender/documents', { credentials: 'same-origin' })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch documents.`);
+        return res.json();
+      })
+      .then((data) => {
+        if (!data.success) throw new Error(data.error || 'Failed to load documents');
+        setDocuments(data.documents || []);
+        setAgreements(data.agreements || []);
+      })
+      .catch((err) => {
+        setError(err.message);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    fetchDocuments();
+  }, []);
+
+  const handleUploadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFile) return;
+
+    setUploading(true);
+    setUploadSuccess(null);
+    setUploadError(null);
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    formData.append('documentType', documentType);
+
+    try {
+      const res = await fetch('/api/v1/lender/documents', {
+        method: 'POST',
+        headers: { ...getLenderCsrfHeaders() },
+        credentials: 'same-origin',
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Document upload failed.');
+      }
+
+      setUploadSuccess(data.message || `Document '${selectedFile.name}' successfully encrypted and ingested into secure vault.`);
+      setSelectedFile(null);
+      fetchDocuments();
+    } catch (err: any) {
+      setUploadError(err.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <LenderPageHeader
+        title="Encrypted Document Vault"
+        description="Securely upload and view identity verifications, CA Net Worth certificates, financial statements, and executed multi-party loan contracts."
+        badge={
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
+            <Lock className="w-3 h-3" /> AES-256-GCM Encrypted
+          </span>
+        }
+        actions={
+          <button
+            onClick={fetchDocuments}
+            className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            title="Refresh Vault"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        }
+        breadcrumbs={[{ label: 'Document Vault' }]}
+      />
+
+      <ModelABanner />
+
+      {/* Upload Box */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <UploadCloud className="w-4 h-4 text-indigo-600" />
+          Upload Verified Document to Cryptographic Vault
+        </h2>
+        <p className="text-xs text-slate-500">
+          Uploaded files are authenticated via NIST SP 800-38D AES-256-GCM envelope encryption with 12-byte IVs, 16-byte authentication tags, and participant identity AAD binding.
+        </p>
+
+        {uploadSuccess && (
+          <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{uploadSuccess}</span>
+          </div>
+        )}
+
+        {uploadError && (
+          <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{uploadError}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleUploadSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Document Category</label>
+            <select
+              value={documentType}
+              onChange={(e) => setDocumentType(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="CA_NETWORTH_CERTIFICATE">CA Net Worth Certificate (RBI Para 26)</option>
+              <option value="PAN_CARD">PAN Card Copy</option>
+              <option value="BANK_STATEMENT">Bank Statement / Cancelled Cheque</option>
+              <option value="ITR_V">Income Tax Return (ITR-V)</option>
+              <option value="PASSPORT">Passport / Identity Proof</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Select File (PDF or Image)</label>
+            <input
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg"
+              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+              className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+            />
+          </div>
+
+          <div className="flex items-end">
+            <button
+              type="submit"
+              disabled={!selectedFile || uploading}
+              className="w-full py-2 px-4 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs disabled:opacity-50 flex items-center justify-center gap-1.5"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              {uploading ? 'Encrypting & Storing...' : 'Encrypt & Upload'}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Vault Ingested Documents List */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs space-y-4 p-5">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <FolderLock className="w-4 h-4 text-indigo-600" />
+          Vaulted Identity & Financial Documents
+        </h2>
+
+        {loading ? (
+          <div className="space-y-3 animate-pulse">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+            ))}
+          </div>
+        ) : documents.length === 0 ? (
+          <LenderEmptyState
+            title="No documents vaulted yet"
+            description="Upload your practicing CA Net Worth Certificate or identity verifications to increase statutory investment headroom."
+            icon={<FolderLock className="w-6 h-6" />}
+          />
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {documents.map((d) => (
+              <div key={d.id} className="py-3.5 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200">{d.file_name}</h3>
+                    <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+                      <span>{d.displayTitle}</span> • <span>{(d.file_size_bytes / 1024).toFixed(1)} KB</span> •{' '}
+                      <span>{new Date(d.created_at).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+                    <Lock className="w-3 h-3" /> AES-256-GCM
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

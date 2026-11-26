@@ -1,0 +1,331 @@
+'use client';
+
+// =============================================================================
+// Bankscart Lender Loan Agreements Center
+// Route: /lender/agreements
+// Phase 20: Complete Lender Portal Modernization
+// Supports inspection of canonical versions & explicit Model A lender acceptance
+// =============================================================================
+
+import React, { useState, useEffect } from 'react';
+import {
+  LenderPageHeader,
+  LenderEmptyState,
+  LenderErrorState,
+  ModelABanner,
+  getLenderCsrfHeaders,
+} from '@/components/lender/LenderComponents';
+import {
+  FileCheck2,
+  CheckCircle2,
+  Clock,
+  RefreshCw,
+  Eye,
+  X,
+  Lock,
+  AlertTriangle,
+} from 'lucide-react';
+import { formatRupees } from '@/lib/utils';
+
+export default function LenderAgreementsPage() {
+  const [loading, setLoading] = useState<boolean>(true);
+  const [agreements, setAgreements] = useState<any[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  // Inspection & Acceptance Modal state
+  const [inspectLoading, setInspectLoading] = useState<boolean>(false);
+  const [detailModal, setDetailModal] = useState<any | null>(null);
+  const [consentChecked, setConsentChecked] = useState<boolean>(false);
+  const [accepting, setAccepting] = useState<boolean>(false);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const fetchAgreements = () => {
+    setLoading(true);
+    setError(null);
+    fetch('/api/v1/agreements', { credentials: 'same-origin' })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch agreements.`);
+        return res.json();
+      })
+      .then((data) => {
+        if (!data.success) throw new Error(data.error || 'Failed to load agreements');
+        setAgreements(data.agreements || []);
+      })
+      .catch((err) => {
+        setError(err.message);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    fetchAgreements();
+  }, []);
+
+  const handleInspect = async (agreementId: string) => {
+    setInspectLoading(true);
+    setActionError(null);
+    setConsentChecked(false);
+    try {
+      const res = await fetch(`/api/v1/agreements/${agreementId}`, { credentials: 'same-origin' });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to load agreement contract details.');
+      }
+      setDetailModal(data);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setInspectLoading(false);
+    }
+  };
+
+  const handleExecuteAcceptance = async () => {
+    if (!detailModal?.agreement || !detailModal?.activeVersion || !consentChecked) return;
+    const ownParticipation = (detailModal.participations || []).find(
+      (p: any) => p.lender_id && p.lender_id !== 'MASKED_COUNTERPARTY'
+    );
+    if (!ownParticipation?.commitment_id) {
+      setActionError('Unable to resolve your linked commitment ID for this agreement.');
+      return;
+    }
+
+    setAccepting(true);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/v1/agreements/${detailModal.agreement.id}/accept`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getLenderCsrfHeaders(),
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          expectedContentHash: detailModal.activeVersion.content_hash,
+          commitmentId: ownParticipation.commitment_id,
+          acceptanceMethod: 'EXPLICIT_AFFIRMATIVE_CLICK',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to execute agreement acceptance.');
+      }
+
+      setActionMessage(`Agreement #${detailModal.agreement.agreement_number} accepted affirmatively.`);
+      setDetailModal(null);
+      fetchAgreements();
+    } catch (err: any) {
+      setActionError(err.message);
+    } finally {
+      setAccepting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <LenderPageHeader
+        title="Loan Agreements & Execution Center"
+        description="Review legally binding digital loan agreements between participating lenders and verified borrowers under RBI NBFC-P2P Directions 2025."
+        badge={
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+            {agreements.length} Contracts
+          </span>
+        }
+        actions={
+          <button
+            onClick={fetchAgreements}
+            className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            title="Refresh Agreements"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        }
+        breadcrumbs={[{ label: 'Loan Agreements' }]}
+      />
+
+      <ModelABanner />
+
+      {actionMessage && (
+        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{actionMessage}</span>
+        </div>
+      )}
+
+      {error && <LenderErrorState title="Failed to load agreements" message={error} onRetry={fetchAgreements} />}
+
+      {loading && !error && (
+        <div className="space-y-4 animate-pulse">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+          ))}
+        </div>
+      )}
+
+      {!loading && !error && agreements.length === 0 && (
+        <LenderEmptyState
+          title="No loan agreements drafted yet"
+          description="When marketplace commitments reach 100% funding and loan formation is approved by Operations, agreements will be drafted here for individual inspection and execution."
+          actionText="Browse Marketplace"
+          actionHref="/lender/marketplace"
+          icon={<FileCheck2 className="w-6 h-6" />}
+        />
+      )}
+
+      {!loading && !error && agreements.length > 0 && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase font-bold text-slate-500">
+                <tr>
+                  <th className="px-5 py-3.5">Agreement #</th>
+                  <th className="px-5 py-3.5">Loan Purpose</th>
+                  <th className="px-5 py-3.5">Total Principal</th>
+                  <th className="px-5 py-3.5">Terms</th>
+                  <th className="px-5 py-3.5">Monthly EMI</th>
+                  <th className="px-5 py-3.5">Status</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {agreements.map((a) => {
+                  const principal = Number(a.principal_amount_paise) / 100;
+                  const emi = Number(a.monthly_emi_paise) / 100;
+                  const rate = (a.interest_rate_bps || 1400) / 100;
+                  const isAccepted = ['ALL_PARTIES_ACCEPTED', 'PRE_DISBURSEMENT_READY', 'EXECUTED_SETTLED'].includes(a.status);
+
+                  return (
+                    <tr key={a.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                      <td className="px-5 py-4 font-bold text-slate-900 dark:text-white">
+                        <div className="flex items-center gap-2">
+                          <FileCheck2 className="w-4 h-4 text-indigo-600" />
+                          <span>{a.agreement_number}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">
+                          Created: {new Date(a.created_at).toLocaleDateString()}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 font-semibold text-slate-700 dark:text-slate-300">
+                        {a.loan_purpose || 'Personal Loan'}
+                      </td>
+                      <td className="px-5 py-4 font-bold text-slate-900 dark:text-white">
+                        {formatRupees(principal)}
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                          {rate.toFixed(2)}% p.a.
+                        </div>
+                        <div className="text-[11px] text-slate-500">{a.tenure_months} Months</div>
+                      </td>
+                      <td className="px-5 py-4 font-semibold text-slate-800 dark:text-slate-200">
+                        {formatRupees(emi)}
+                      </td>
+                      <td className="px-5 py-4">
+                        {isAccepted ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+                            <CheckCircle2 className="w-3 h-3" /> Fully Executed
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+                            <Clock className="w-3 h-3" /> {a.status.replace(/_/g, ' ')}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-4 text-right">
+                        <button
+                          onClick={() => handleInspect(a.id)}
+                          disabled={inspectLoading}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors inline-flex items-center gap-1"
+                        >
+                          <Eye className="w-3.5 h-3.5" /> Inspect & Execute
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Agreement Inspection & Affirmative Acceptance Modal */}
+      {detailModal?.agreement && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 max-w-2xl w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Agreement #{detailModal.agreement.agreement_number} (v{detailModal.agreement.current_version_number})
+                </h3>
+                <span className="text-[11px] font-mono text-slate-400">
+                  SHA-256: {detailModal.activeVersion?.content_hash || 'Pending'}
+                </span>
+              </div>
+              <button onClick={() => setDetailModal(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {actionError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{actionError}</span>
+              </div>
+            )}
+
+            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs whitespace-pre-wrap max-h-64 overflow-y-auto text-slate-700 dark:text-slate-300 leading-relaxed">
+              {detailModal.activeVersion?.rendered_agreement_text || 'Agreement version text unavailable.'}
+            </div>
+
+            {['AGREEMENT_PENDING_ACCEPTANCE', 'PARTIAL_ACCEPTANCE'].includes(detailModal.agreement.status) ? (
+              <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={consentChecked}
+                    onChange={(e) => setConsentChecked(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 text-indigo-600 rounded"
+                  />
+                  <span className="text-slate-700 dark:text-slate-300">
+                    I affirmatively review and accept this multi-party agreement version (Hash:{' '}
+                    <span className="font-mono">{detailModal.activeVersion?.content_hash?.slice(0, 12)}...</span>) via explicit click in pre-registration sandbox mode. No real disbursement occurs.
+                  </span>
+                </label>
+                <div className="flex justify-end gap-2">
+                  <button
+                    onClick={() => setDetailModal(null)}
+                    className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                  >
+                    Close
+                  </button>
+                  <button
+                    onClick={handleExecuteAcceptance}
+                    disabled={!consentChecked || accepting}
+                    className="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    {accepting ? 'Recording Acceptance...' : 'Confirm & Accept Agreement'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between pt-2 text-xs text-slate-500">
+                <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
+                  <Lock className="w-3.5 h-3.5" /> Agreement Status: {detailModal.agreement.status}
+                </span>
+                <button
+                  onClick={() => setDetailModal(null)}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                >
+                  Close
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

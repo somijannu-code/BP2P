@@ -35,16 +35,16 @@ export async function GET(req: NextRequest) {
 
     if (auth.role === 'LENDER') {
       const partRes = await db.query(
-        `SELECT id FROM participants WHERE auth_user_id = $1 AND role = 'LENDER';`,
-        [authUserId?.toString()]
+        `SELECT participant_id FROM auth_users WHERE id = $1 AND role = 'LENDER';`,
+        [authUserId]
       );
-      if (partRes.rows.length === 0) {
+      if (partRes.rows.length === 0 || !partRes.rows[0].participant_id) {
         return NextResponse.json(
           { success: false, code: 'LENDER_NOT_FOUND', error: 'No lender profile found for authenticated user.' },
           { status: 404 }
         );
       }
-      lenderId = BigInt(partRes.rows[0].id);
+      lenderId = BigInt(partRes.rows[0].participant_id);
     } else if (['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER'].includes(auth.role || '')) {
       const queryLenderId = req.nextUrl.searchParams.get('lenderId');
       if (queryLenderId) {
