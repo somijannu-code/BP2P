@@ -1,0 +1,170 @@
+// =============================================================================
+// Phase 21 Workstream F: KYC Operations Centre Admin API
+// GET  /api/v1/admin/kyc -> Paginated KYC verification cases queue (simulated vs manual clearly marked)
+// POST /api/v1/admin/kyc -> Controlled Assign / Maker Recommend / Checker Decide via VerificationService
+// =============================================================================
+
+import { NextRequest, NextResponse } from 'next/server';
+import { PostgresConnectionManager } from '@/db/client';
+import { AdminRbacService } from '@/lib/admin/admin-rbac';
+import { VerificationService } from '@/lib/kyc/verification-service';
+import { SecurityCrypto } from '@/lib/security/crypto';
+import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: NextRequest) {
+  try {
+    await AdminRbacService.authorize(req, 'VIEW_KYC_QUEUE');
+    const db = await PostgresConnectionManager.getClient();
+
+    const sp = req.nextUrl.searchParams;
+    const status = sp.get('status')?.trim();
+    const verificationType = sp.get('verificationType')?.trim();
+    const page = Math.max(1, parseInt(sp.get('page') || '1', 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(sp.get('limit') || '25', 10) || 25));
+    const offset = (page - 1) * limit;
+
+    const conditions: string[] = ['1=1'];
+    const params: any[] = [];
+    if (status) {
+      params.push(status);
+      conditions.push(`vc.status = $${params.length}`);
+    }
+    if (verificationType) {
+      params.push(verificationType);
+      conditions.push(`vc.verification_type = $${params.length}`);
+    }
+    const whereClause = conditions.join(' AND ');
+
+    const [countRes, casesRes] = await Promise.all([
+      db.query<any>(`SELECT COUNT(*)::int AS total FROM verification_cases vc WHERE ${whereClause};`, params),
+      db.query<any>(
+        `SELECT vc.id, vc.participant_id, vc.auth_user_id, vc.verification_type, vc.provider_name,
+                vc.status, vc.input_identifier_masked, vc.is_simulated, vc.maker_user_id, vc.maker_notes,
+                vc.checker_user_id, vc.checker_notes, vc.decision_reason, vc.created_at, vc.updated_at,
+                p.participant_type, p.email, coa.status AS onboarding_status, coa.kyc_risk_category
+         FROM verification_cases vc
+         JOIN participants p ON p.id = vc.participant_id
+         LEFT JOIN customer_onboarding_applications coa ON coa.participant_id = vc.participant_id
+         WHERE ${whereClause}
+         ORDER BY CASE WHEN vc.status IN ('MANUAL_REVIEW', 'FAILED', 'PENDING') THEN 1 ELSE 2 END, vc.created_at DESC
+         LIMIT $${params.length + 1} OFFSET $${params.length + 2};`,
+        [...params, limit, offset]
+      ),
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      providerNotice:
+        'Live external KYC APIs (UIDAI/NSDL/CKYCR/Bank Penny-Drop) are NOT_INTEGRATED in local sandbox. Automated cases execute via simulated adapters.',
+      pagination: { page, limit, total: Number(countRes.rows[0]?.total || 0) },
+      cases: casesRes.rows.map((r: any) => ({
+        ...r,
+        verificationMode: r.is_simulated ? 'SIMULATED_SANDBOX_PROVIDER' : 'MANUAL_OPERATIONS_REVIEW',
+      })),
+    });
+  } catch (err: any) {
+    return AdminRbacService.handleError(err);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    SecurityCrypto.assertNoRawAadhaar(body);
+
+    const action = String(body.action || '').toUpperCase();
+    const caseId = String(body.caseId || '').trim();
+    const notes = String(body.notes || '').trim();
+
+    if (!caseId) {
+      return NextResponse.json({ success: false, error: 'INVALID_INPUT: caseId is required.' }, { status: 400 });
+    }
+
+    if (action === 'ASSIGN') {
+      const auth = await AdminRbacService.authorize(req, 'ASSIGN_KYC_CASE');
+      const db = await PostgresConnectionManager.getClient();
+      const actorId = auth.authUserId || Number(auth.userId);
+      const upd = await db.query<any>(
+        `UPDATE verification_cases
+         SET status = CASE WHEN status IN ('PENDING', 'FAILED') THEN 'MANUAL_REVIEW' ELSE status END,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1
+         RETURNING *;`,
+        [caseId]
+      );
+      if (upd.rows.length === 0) {
+        return NextResponse.json({ success: false, error: 'NOT_FOUND: Verification case not found.' }, { status: 404 });
+      }
+      await recordAdminAuditEvent({
+        auth,
+        actionType: 'KYC_CASE_ASSIGNED',
+        targetEntityType: 'VERIFICATION_CASE',
+        targetEntityId: caseId,
+        details: { assignedOfficerId: actorId },
+        client: db,
+      });
+      return NextResponse.json({ success: true, case: upd.rows[0] });
+    }
+
+    if (action === 'MAKER_RECOMMEND') {
+      const auth = await AdminRbacService.authorize(req, 'RECOMMEND_KYC_CASE');
+      const actorId = auth.authUserId || Number(auth.userId);
+      const recommendation = String(body.recommendation || '').toUpperCase();
+      if (!['APPROVE', 'REJECT', 'ESCALATE'].includes(recommendation)) {
+        return NextResponse.json(
+          { success: false, error: 'INVALID_INPUT: recommendation must be APPROVE, REJECT, or ESCALATE.' },
+          { status: 400 }
+        );
+      }
+      const res = await VerificationService.submitMakerReview({
+        caseId,
+        makerUserId: actorId,
+        recommendation: recommendation as 'APPROVE' | 'REJECT' | 'ESCALATE',
+        notes: notes || 'KYC Officer maker recommendation submitted.',
+      });
+      await recordAdminAuditEvent({
+        auth,
+        actionType: 'KYC_MAKER_RECOMMENDATION',
+        targetEntityType: 'VERIFICATION_CASE',
+        targetEntityId: caseId,
+        details: { recommendation },
+      });
+      return NextResponse.json({ success: true, case: res.case });
+    }
+
+    if (action === 'CHECKER_DECIDE') {
+      const auth = await AdminRbacService.authorize(req, 'DECIDE_KYC_CASE');
+      const actorId = auth.authUserId || Number(auth.userId);
+      const decision = String(body.decision || '').toUpperCase();
+      if (!['APPROVED', 'REJECTED'].includes(decision)) {
+        return NextResponse.json(
+          { success: false, error: 'INVALID_INPUT: decision must be APPROVED or REJECTED.' },
+          { status: 400 }
+        );
+      }
+      const res = await VerificationService.submitCheckerDecision({
+        caseId,
+        checkerUserId: actorId,
+        decision: decision as 'APPROVED' | 'REJECTED',
+        notes: notes || `Checker final decision: ${decision}.`,
+      });
+      await recordAdminAuditEvent({
+        auth,
+        actionType: 'KYC_CHECKER_DECISION',
+        targetEntityType: 'VERIFICATION_CASE',
+        targetEntityId: caseId,
+        details: { decision },
+      });
+      return NextResponse.json({ success: true, case: res.case });
+    }
+
+    return NextResponse.json(
+      { success: false, error: 'INVALID_ACTION: Must be ASSIGN, MAKER_RECOMMEND, or CHECKER_DECIDE.' },
+      { status: 400 }
+    );
+  } catch (err: any) {
+    return AdminRbacService.handleError(err);
+  }
+}

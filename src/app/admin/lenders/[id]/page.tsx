@@ -1,0 +1,171 @@
+'use client';
+
+import React, { useEffect, useState, useCallback } from 'react';
+import { useParams } from 'next/navigation';
+import {
+  AdminPageHeader,
+  AdminStatusBadge,
+  AdminErrorState,
+  AdminLoadingSkeleton,
+  getAdminCsrfHeaders,
+} from '@/components/admin/AdminComponents';
+import { formatRupees } from '@/lib/utils';
+
+export default function AdminLenderDetailPage() {
+  const params = useParams();
+  const id = String(params?.id || '');
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
+  const [noteText, setNoteText] = useState('');
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    fetch(`/api/v1/admin/lenders/${id}`, { credentials: 'same-origin' })
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok || !j.success) throw { message: j.error || `HTTP ${r.status}`, forbidden: r.status === 403 || r.status === 401 };
+        setData(j);
+      })
+      .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  useEffect(() => {
+    if (id) load();
+  }, [id, load]);
+
+  const handleCaAction = async (caseId: string, step: 'MAKER' | 'APPROVE' | 'REJECT') => {
+    setActionMsg(null);
+    const endpoint =
+      step === 'MAKER'
+        ? `/api/v1/operations/ca-certifications/${caseId}/maker-review`
+        : `/api/v1/operations/ca-certifications/${caseId}/checker-decision`;
+    const body =
+      step === 'MAKER'
+        ? { recommendation: 'RECOMMEND_APPROVAL', notes: 'Maker verified UDIN & CA PDF in Admin Portal.' }
+        : { decision: step === 'APPROVE' ? 'APPROVE' : 'REJECT', decisionReason: `Checker ${step} via Admin Portal.` };
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAdminCsrfHeaders() },
+      credentials: 'same-origin',
+      body: JSON.stringify(body),
+    });
+    const j = await res.json();
+    setActionMsg(res.ok && j.success ? `CA Certification updated (${step}).` : `Blocked: ${j.error}`);
+    load();
+  };
+
+  const handleAddNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch(`/api/v1/admin/lenders/${id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAdminCsrfHeaders() },
+      credentials: 'same-origin',
+      body: JSON.stringify({ noteText }),
+    });
+    const j = await res.json();
+    if (res.ok && j.success) {
+      setNoteText('');
+      setActionMsg('Operational note saved.');
+      load();
+    } else {
+      setActionMsg(`Note error: ${j.error}`);
+    }
+  };
+
+  if (loading) return <AdminLoadingSkeleton />;
+  if (error || !data) {
+    return <AdminErrorState title="Lender Profile Unavailable" message={error?.msg || 'Not found'} forbidden={error?.forbidden} onRetry={load} />;
+  }
+
+  const l = data.lender;
+  const exp = data.exposure;
+
+  return (
+    <div className="space-y-6">
+      <AdminPageHeader
+        title={`${l.fullName} (#${l.participantId})`}
+        description="Lender statutory exposure, CA Net-Worth Maker-Checker queue (strict segregation of duties enforced server-side), commitments & notes."
+        badge={<AdminStatusBadge status={l.caCertVerificationStatus} />}
+        breadcrumbs={[{ label: 'Lenders', href: '/admin/lenders' }, { label: `#${l.participantId}` }]}
+      />
+
+      {actionMsg && (
+        <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900 dark:bg-indigo-950/40 dark:border-indigo-800 dark:text-indigo-200">
+          {actionMsg}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-1.5">
+          <h3 className="font-bold text-slate-900 dark:text-white">RBI Para 26 Exposure Headroom</h3>
+          <div>Applicable Cap: <strong>{formatRupees(Number(exp.applicableCapPaise) / 100)}</strong></div>
+          <div>Current Total Exposure: {formatRupees(Number(exp.totalCurrentP2pExposurePaise) / 100)}</div>
+          <div>Remaining Headroom: <strong className="text-emerald-600">{formatRupees(Number(exp.remainingExposureHeadroomPaise) / 100)}</strong></div>
+          <div>CA Net-Worth Valid: {String(exp.hasValidCaNetWorthCert)}</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-1.5">
+          <h3 className="font-bold text-slate-900 dark:text-white">Commitments &amp; Participations</h3>
+          <div>Commitments recorded: {(data.commitments || []).length}</div>
+          <div>Active participations: {(data.activeInvestments || []).length}</div>
+          <div>Repayment attributions (Simulated): {(data.repaymentHistory || []).length}</div>
+          <div>Bank accounts verified: {(data.bankAccounts || []).filter((b: any) => b.is_penny_drop_verified).length}</div>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 text-xs">
+        <h3 className="font-bold text-slate-900 dark:text-white">CA Net-Worth Certification Cases (Maker-Checker Protected)</h3>
+        {(data.caCertificationCases || []).length === 0 ? (
+          <p className="text-slate-500">No CA Net-Worth verification cases submitted.</p>
+        ) : (
+          <div className="space-y-2">
+            {data.caCertificationCases.map((c: any) => (
+              <div key={c.id} className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-mono font-bold">UDIN: {c.ca_udin} • Net Worth: {formatRupees(Number(c.ca_certified_net_worth_paise) / 100)}</div>
+                  <div className="text-[11px] text-slate-500">Status: <AdminStatusBadge status={c.status} /> • Submitter/Maker User #{c.submitted_by_user_id || c.maker_user_id || '-'}</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => handleCaAction(String(c.id), 'MAKER')} className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 font-semibold">
+                    Maker Review
+                  </button>
+                  <button onClick={() => handleCaAction(String(c.id), 'APPROVE')} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">
+                    Checker Approve
+                  </button>
+                  <button onClick={() => handleCaAction(String(c.id), 'REJECT')} className="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold">
+                    Checker Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 text-xs">
+        <h3 className="font-bold text-slate-900 dark:text-white">Append-Only Lender Notes</h3>
+        <form onSubmit={handleAddNote} className="flex gap-2">
+          <input
+            type="text"
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+            placeholder="Add operational note..."
+            className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800"
+            required
+          />
+          <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold">Save</button>
+        </form>
+        {(data.notes || []).map((n: any) => (
+          <div key={n.id} className="p-2 rounded bg-slate-50 dark:bg-slate-800/50">
+            <span className="text-[11px] text-slate-500">{n.author_role} • {String(n.created_at).slice(0, 19)}: </span>
+            {n.note_text}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

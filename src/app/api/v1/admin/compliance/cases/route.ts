@@ -53,7 +53,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
+    RBACGuard.requireAuthenticated(auth);
+    RBACGuard.requireCsrfForCookieMutation(req, auth);
     if (!auth.isOperations && !auth.isCompliance) {
       throw new Error("Access Denied: Compliance actions restricted to compliance personnel.");
     }
@@ -61,20 +63,25 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const action = body.action; // 'ASSIGN' | 'RECOMMEND'
     const caseId = body.caseId;
-    const makerUserId = Number(body.makerUserId) || Number(auth.userId) || 101;
+    // Security: Always derive acting staff identity from verified session, never trust body.makerUserId
+    const sessionActorId = auth.authUserId || Number(auth.userId);
+    if (!sessionActorId || isNaN(sessionActorId)) {
+      throw new Error('Authentication Required: Verified staff identity missing.');
+    }
+    const assigneeUserId = action === 'ASSIGN' && body.assigneeUserId ? Number(body.assigneeUserId) : sessionActorId;
 
     if (action === 'ASSIGN') {
-      await MakerCheckerEngine.assignCase(caseId, makerUserId);
+      await MakerCheckerEngine.assignCase(caseId, assigneeUserId);
       return NextResponse.json({
         success: true,
-        message: `Case ${caseId} assigned to Maker user ${makerUserId}.`,
+        message: `Case ${caseId} assigned to staff user ${assigneeUserId}.`,
       });
     }
 
     if (action === 'RECOMMEND') {
       const recommendation = body.recommendation; // 'APPROVE' | 'REJECT' | 'REQUEST_MORE_DOCS'
       const notes = body.notes || 'Maker evaluation completed.';
-      await MakerCheckerEngine.submitMakerRecommendation(caseId, makerUserId, recommendation, notes);
+      await MakerCheckerEngine.submitMakerRecommendation(caseId, sessionActorId, recommendation, notes);
       return NextResponse.json({
         success: true,
         message: `Maker recommendation '${recommendation}' submitted for case ${caseId}.`,

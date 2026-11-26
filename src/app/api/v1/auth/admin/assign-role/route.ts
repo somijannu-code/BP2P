@@ -9,7 +9,7 @@ import { StagingAuthService } from '@/lib/auth/staging-auth-service';
  */
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     RBACGuard.requireAuthenticated(auth);
     RBACGuard.requireCsrfForCookieMutation(req, auth);
 

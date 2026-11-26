@@ -18,11 +18,15 @@ export type UserRole =
   | 'OPERATIONS'
   | 'OPERATIONS_MAKER'
   | 'OPERATIONS_CHECKER'
+  | 'KYC_OFFICER'
+  | 'UNDERWRITER'
+  | 'FINANCE_OPERATOR'
   | 'COLLECTIONS'
   | 'ADMIN'
   | 'SYSTEM'
   | 'COMPLIANCE'
-  | 'GRO';
+  | 'GRO'
+  | 'AUDITOR';
 
 export interface AuthContext {
   role: UserRole;

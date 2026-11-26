@@ -20,9 +20,13 @@ const PRIVILEGED_ROLES: ReadonlySet<UserRole> = new Set([
   'OPERATIONS',
   'OPERATIONS_MAKER',
   'OPERATIONS_CHECKER',
+  'KYC_OFFICER',
+  'UNDERWRITER',
+  'FINANCE_OPERATOR',
   'COMPLIANCE',
   'GRO',
   'COLLECTIONS',
+  'AUDITOR',
 ]);
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -781,6 +785,16 @@ export class StagingAuthService {
         details: { targetAuthUserId: params.targetAuthUserId, attemptedRole: params.newRole },
       });
       throw new Error('UNAUTHORIZED_ROLE_ASSIGNMENT: Only an authenticated ADMIN may assign roles.');
+    }
+
+    if (params.actorAuth.authUserId && Number(params.actorAuth.authUserId) === Number(params.targetAuthUserId)) {
+      await this.logAudit('SELF_ROLE_MODIFICATION_BLOCKED', 'DENIED', {
+        authUserId: params.actorAuth.authUserId,
+        actorRole: params.actorAuth.role,
+        ipAddress: params.ipAddress,
+        details: { attemptedRole: params.newRole },
+      });
+      throw new Error('SELF_ROLE_MODIFICATION_FORBIDDEN: Administrators cannot modify their own role or privileges.');
     }
 
     const res = await this.db.query<any>(
