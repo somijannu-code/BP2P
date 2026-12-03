@@ -41,11 +41,13 @@ export class FinancialExecutionGate {
   /**
    * Evaluates the current runtime environment safely.
    * If unset or unrecognized, defaults strictly to 'sandbox'.
+   * NOTE: Infrastructure deployment mode (APP_ENV=production) NEVER implies
+   * FINANCIAL_ENVIRONMENT=production.
    */
-  public static getEnvironment(): 'sandbox' | 'production' | 'unknown' {
-    const env = (process.env.FINANCIAL_ENVIRONMENT || '').trim().toLowerCase();
+  public static getEnvironment(envMap: NodeJS.ProcessEnv = process.env): 'sandbox' | 'production' | 'unknown' {
+    const env = (envMap.FINANCIAL_ENVIRONMENT || '').trim().toLowerCase();
     if (env === 'production') return 'production';
-    if (env === 'sandbox' || env === '' || !process.env.FINANCIAL_ENVIRONMENT) return 'sandbox';
+    if (env === 'sandbox' || env === '' || !envMap.FINANCIAL_ENVIRONMENT) return 'sandbox';
     return 'unknown';
   }
 

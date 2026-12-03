@@ -22,10 +22,10 @@ export interface EnvValidationResult {
 export class EnvironmentSecurityValidator {
   private static readonly REQUIRED_ENV_VARS_PROD = [
     'NODE_ENV',
+    'APP_ENV',
     'DATABASE_URL',
-    'POSTGRES_USER',
-    'POSTGRES_PASSWORD',
-    'JWT_SECRET',
+    'SESSION_SECRET',
+    'CSRF_SECRET',
     'ENCRYPTION_MASTER_KEY',
     'BLIND_INDEX_SALT',
     'DOCUMENT_VAULT_MASTER_KEY',
@@ -131,6 +131,15 @@ export class EnvironmentSecurityValidator {
     const strictProfile = isProd || isStaging;
     const isValid = missingRequired.length === 0 && (strictProfile ? weakKeys.length === 0 : true);
 
+    const rbiGrantedEnv = (env.RBI_REGISTRATION_STATUS || '').trim().toUpperCase() === 'GRANTED';
+    const nofCompliantEnv = (env.RBI_NOF_STATUS || '').trim().toUpperCase() === 'COMPLIANT';
+    const liveBankingAllowed =
+      financialEnv === 'production' &&
+      isRbiRegistrationGranted &&
+      rbiGrantedEnv &&
+      nofCompliantEnv &&
+      false; // Anti-bypass: static env check never authorizes live banking without DB dual-control verification
+
     return {
       isValid,
       environment,
@@ -141,8 +150,8 @@ export class EnvironmentSecurityValidator {
       isProductionReady: false, // Permanently false until CoR + NOF + Trustee Bank + External Audit
       executionGateStatus: {
         isRbiRegistrationGranted: false,
-        financialEnvironment: 'sandbox',
-        liveBankingAllowed: false,
+        financialEnvironment: financialEnv === 'production' ? 'production' : 'sandbox',
+        liveBankingAllowed,
       },
     };
   }
