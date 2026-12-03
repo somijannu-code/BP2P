@@ -12,6 +12,7 @@
 import crypto from 'crypto';
 import Redis from 'ioredis';
 import RedisMock from 'ioredis-mock';
+import { StructuredLogger } from './structured-logger';
 
 export type RedisMode = 'REAL_REDIS' | 'DEGRADED_DISCONNECTED' | 'MOCK_DEV_ONLY';
 
@@ -19,10 +20,62 @@ export interface RedisHealthReport {
   mode: RedisMode;
   connected: boolean;
   latencyMs?: number;
+  endpointRedacted?: string;
   notes: string;
 }
 
+export interface DistributedCoordinationAdapter {
+  isLiveRedisConfigured(): boolean;
+  checkHealth(): Promise<RedisHealthReport>;
+  markSessionRevoked(sessionId: string, ttlSeconds?: number): Promise<{ storedInRedis: boolean }>;
+  checkSessionRevoked(sessionId: string): Promise<{ revoked: boolean; source: 'redis' | 'mock' | 'degraded_unavailable' }>;
+  checkDistributedRateLimit(
+    identifier: string,
+    maxAttempts: number,
+    windowSeconds: number
+  ): Promise<{ allowed: boolean; remaining: number; isLocked: boolean; mode: RedisMode }>;
+  recordDistributedFailure(
+    identifier: string,
+    maxAttempts: number,
+    windowSeconds: number,
+    lockoutSeconds: number
+  ): Promise<{ attempts: number; isLocked: boolean; mode: RedisMode }>;
+  resetDistributedRateLimit(identifier: string): Promise<void>;
+  acquireLock(resource: string, ttlMs?: number): Promise<string | null>;
+  releaseLock(resource: string, token: string): Promise<boolean>;
+  claimIdempotencySlot(idempotencyKey: string, ttlSeconds?: number): Promise<{ claimed: boolean; mode: RedisMode }>;
+  disconnect(): Promise<void>;
+}
+
+export function redactRedisUrl(rawUrl?: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return 'UNSET';
+  try {
+    const parsed = new URL(trimmed);
+    const portPart = parsed.port ? `:${parsed.port}` : '';
+    const tls = parsed.protocol === 'rediss:' ? 'rediss' : parsed.protocol.replace(':', '');
+    return `${tls}://[REDACTED]@${parsed.hostname}${portPart}`;
+  } catch {
+    return '[REDACTED_INVALID_REDIS_URL]';
+  }
+}
+
+async function withBoundedTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`REDIS_TIMEOUT_${label}`)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export class RedisService {
+  private static readonly DEFAULT_COMMAND_TIMEOUT_MS = 1500;
   private static client: Redis | null = null;
   private static isRealRedis = false;
   private static lastKnownConnected = false;
@@ -40,6 +93,7 @@ export class RedisService {
         const client = new Redis(redisUrl, {
           maxRetriesPerRequest: 1,
           connectTimeout: 2000,
+          commandTimeout: this.DEFAULT_COMMAND_TIMEOUT_MS,
           enableOfflineQueue: false,
           retryStrategy: (times) => Math.min(times * 250, 2000),
         });
@@ -49,8 +103,12 @@ export class RedisService {
         client.on('close', () => {
           this.lastKnownConnected = false;
         });
-        client.on('error', () => {
+        client.on('error', (err) => {
           this.lastKnownConnected = false;
+          StructuredLogger.warn('REDIS_CLIENT_ERROR', {
+            endpoint: redactRedisUrl(redisUrl),
+            errorCode: (err as any)?.code || 'REDIS_ERROR',
+          });
         });
         this.client = client;
       } else {
@@ -63,10 +121,12 @@ export class RedisService {
   }
 
   public static async checkHealth(): Promise<RedisHealthReport> {
+    const rawUrl = (process.env.REDIS_URL || '').trim();
     if (!this.isLiveRedisConfigured()) {
       return {
         mode: 'MOCK_DEV_ONLY',
         connected: false,
+        endpointRedacted: 'UNSET',
         notes: 'REDIS_URL not configured; using process-local mock (NOT suitable for multi-instance staging).',
       };
     }
@@ -91,13 +151,14 @@ export class RedisService {
           });
         });
       }
-      const pong = await client.ping();
+      const pong = await withBoundedTimeout(client.ping(), this.DEFAULT_COMMAND_TIMEOUT_MS, 'PING');
       const ok = pong === 'PONG';
       this.lastKnownConnected = ok;
       return {
         mode: ok ? 'REAL_REDIS' : 'DEGRADED_DISCONNECTED',
         connected: ok,
         latencyMs: Date.now() - start,
+        endpointRedacted: redactRedisUrl(rawUrl),
         notes: ok
           ? 'Live Redis TCP server connected (shared session revocation, distributed rate limits & locks active).'
           : 'Redis ping returned unexpected response; falling back safely to PostgreSQL for authoritative checks.',
@@ -108,6 +169,7 @@ export class RedisService {
         mode: 'DEGRADED_DISCONNECTED',
         connected: false,
         latencyMs: Date.now() - start,
+        endpointRedacted: redactRedisUrl(rawUrl),
         notes: 'Redis disconnected/unreachable; authoritative session revocation and financial locks remain enforced via PostgreSQL.',
       };
     }
@@ -352,6 +414,24 @@ export class RedisService {
       this.lastKnownConnected = false;
       return false;
     }
+  }
+
+  public static getAdapter(): DistributedCoordinationAdapter {
+    return {
+      isLiveRedisConfigured: () => this.isLiveRedisConfigured(),
+      checkHealth: () => this.checkHealth(),
+      markSessionRevoked: (sessionId, ttlSeconds) => this.markSessionRevoked(sessionId, ttlSeconds),
+      checkSessionRevoked: (sessionId) => this.checkSessionRevoked(sessionId),
+      checkDistributedRateLimit: (identifier, maxAttempts, windowSeconds) =>
+        this.checkDistributedRateLimit(identifier, maxAttempts, windowSeconds),
+      recordDistributedFailure: (identifier, maxAttempts, windowSeconds, lockoutSeconds) =>
+        this.recordDistributedFailure(identifier, maxAttempts, windowSeconds, lockoutSeconds),
+      resetDistributedRateLimit: (identifier) => this.resetDistributedRateLimit(identifier),
+      acquireLock: (resource, ttlMs) => this.acquireLock(resource, ttlMs),
+      releaseLock: (resource, token) => this.releaseLock(resource, token),
+      claimIdempotencySlot: (idempotencyKey, ttlSeconds) => this.claimIdempotencySlot(idempotencyKey, ttlSeconds),
+      disconnect: () => this.disconnect(),
+    };
   }
 
   public static async disconnect(): Promise<void> {

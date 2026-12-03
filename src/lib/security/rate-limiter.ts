@@ -4,6 +4,8 @@
 // Prevents: Credential stuffing, PIN brute-forcing, API flooding
 // =============================================================================
 
+import { RedisService, RedisMode } from '../infra/redis';
+
 interface RateLimitRecord {
   attempts: number;
   firstAttemptTime: number;
@@ -94,6 +96,51 @@ export class SecurityRateLimiter {
    */
   public static reset(key: string): void {
     inMemoryStore.delete(key);
+  }
+
+  /**
+   * Distributed rate limit check backed by Redis when REDIS_URL is configured;
+   * safely falls back to local in-memory tracking when Redis is unconfigured or degraded.
+   */
+  public static async checkLimitDistributed(
+    key: string,
+    options: RateLimitOptions = {}
+  ): Promise<{ allowed: boolean; remaining: number; isLocked: boolean; mode: RedisMode }> {
+    const maxAttempts = options.maxAttempts || 5;
+    const windowSeconds = Math.ceil((options.windowMs || 15 * 60 * 1000) / 1000);
+
+    if (RedisService.isLiveRedisConfigured()) {
+      const dist = await RedisService.checkDistributedRateLimit(key, maxAttempts, windowSeconds);
+      if (dist.mode === 'REAL_REDIS') {
+        return dist;
+      }
+      const local = this.checkLimit(key, options);
+      return { allowed: local.allowed, remaining: local.remaining, isLocked: local.isLocked, mode: dist.mode };
+    }
+
+    const local = this.checkLimit(key, options);
+    return { allowed: local.allowed, remaining: local.remaining, isLocked: local.isLocked, mode: 'MOCK_DEV_ONLY' };
+  }
+
+  public static async recordFailureDistributed(
+    key: string,
+    options: RateLimitOptions = {}
+  ): Promise<{ isLocked: boolean; mode: RedisMode }> {
+    const maxAttempts = options.maxAttempts || 5;
+    const windowSeconds = Math.ceil((options.windowMs || 15 * 60 * 1000) / 1000);
+    const lockoutSeconds = Math.ceil((options.lockoutMs || 15 * 60 * 1000) / 1000);
+
+    if (RedisService.isLiveRedisConfigured()) {
+      const dist = await RedisService.recordDistributedFailure(key, maxAttempts, windowSeconds, lockoutSeconds);
+      if (dist.mode === 'REAL_REDIS') {
+        return { isLocked: dist.isLocked, mode: dist.mode };
+      }
+      const local = this.recordFailure(key, options);
+      return { isLocked: local.isLocked, mode: dist.mode };
+    }
+
+    const local = this.recordFailure(key, options);
+    return { isLocked: local.isLocked, mode: 'MOCK_DEV_ONLY' };
   }
 
   /**

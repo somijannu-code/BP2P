@@ -93,6 +93,7 @@ import { runPhase24PrivacyGovernanceTests } from './phase-24-privacy/dpdp-privac
 import { runPhase25DurableEvidenceTests } from './phase-25-evidence/durable-servicing-evidence.test';
 import { runPhase26InfraHardeningTests } from './phase-26-infra/infra-hardening-and-https.test';
 import { runPhase27CutoverReadinessTests } from './phase-27-cutover/cutover-and-rotation.test';
+import { runPhase28RedisAndBackupTests } from './phase-28-redis-backup/redis-and-backup-hardening.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -196,6 +197,7 @@ async function main() {
     { name: 'Phase 25 Durable Encrypted Servicing Evidence Storage', fn: runPhase25DurableEvidenceTests },
     { name: 'Phase 26 Infrastructure Hardening & HTTPS Readiness', fn: runPhase26InfraHardeningTests },
     { name: 'Phase 27 Domain Cutover & Credential Rotation Readiness', fn: runPhase27CutoverReadinessTests },
+    { name: 'Phase 28 Redis Coordination & Encrypted Backup/Restore Hardening', fn: runPhase28RedisAndBackupTests },
   ];
 
   for (const suite of suites) {

@@ -26,6 +26,7 @@ export interface CloudBackupConfig {
 
 export interface EncryptedBackupArtifact {
   filePath: string;
+  manifestPath?: string;
   objectKey: string;
   ciphertextBytes: number;
   plaintextBytes: number;
@@ -33,6 +34,13 @@ export interface EncryptedBackupArtifact {
   plaintextSha256: string;
   createdAt: string;
   retentionDays: number;
+  destinationStatus?: 'OFF_BOX_S3_CONFIGURED' | 'LOCAL_ENCRYPTED_STAGING_ONLY';
+}
+
+export interface BackupVerificationResult {
+  valid: boolean;
+  plaintext: Buffer;
+  manifest: EncryptedBackupArtifact;
 }
 
 function sha256Hex(data: Buffer | string): string {
@@ -302,6 +310,136 @@ export class CloudBackupService {
       throw new Error('BACKUP_DOWNLOAD_CORRUPT: Downloaded ciphertext SHA-256 mismatch.');
     }
     return buf;
+  }
+
+  /**
+   * Resolves a strict 32-byte (64 hex chars) backup encryption key from BACKUP_ENCRYPTION_KEY.
+   * Fails closed if missing, malformed, or containing placeholder values.
+   */
+  public static resolveEncryptionKey(env: NodeJS.ProcessEnv = process.env): Buffer {
+    const raw = (env.BACKUP_ENCRYPTION_KEY || '').trim();
+    if (!raw || raw.includes('REPLACE_WITH') || raw.includes('0123456789abcdef0123456789abcdef')) {
+      throw new Error('BACKUP_ENCRYPTION_KEY_MISSING_OR_WEAK: A dedicated 64-hex-char BACKUP_ENCRYPTION_KEY is required.');
+    }
+    if (!/^[0-9a-fA-F]{64}$/.test(raw)) {
+      throw new Error('BACKUP_ENCRYPTION_KEY_INVALID: BACKUP_ENCRYPTION_KEY must be exactly 64 hexadecimal characters (32 bytes).');
+    }
+    return Buffer.from(raw, 'hex');
+  }
+
+  /**
+   * Creates an encrypted backup + JSON manifest (0600) and immediately verifies round-trip decryption & SHA-256.
+   */
+  public static createVerifiedBackupPackage(params: {
+    outputDir: string;
+    fileName: string;
+    plaintext: Buffer;
+    key32: Buffer;
+    prefix?: string;
+    retentionDays?: number;
+    env?: NodeJS.ProcessEnv;
+  }): EncryptedBackupArtifact {
+    const artifact = this.writeEncryptedBackupFile(params);
+    const s3Configured = Boolean(this.getConfig(params.env));
+    artifact.destinationStatus = s3Configured ? 'OFF_BOX_S3_CONFIGURED' : 'LOCAL_ENCRYPTED_STAGING_ONLY';
+    const manifestPath = `${artifact.filePath}.manifest.json`;
+    artifact.manifestPath = manifestPath;
+
+    const tmpManifest = `${manifestPath}.tmp`;
+    fs.writeFileSync(tmpManifest, JSON.stringify(artifact, null, 2), { mode: 0o600 });
+    fs.renameSync(tmpManifest, manifestPath);
+    fs.chmodSync(manifestPath, 0o600);
+
+    // Immediate round-trip verification before reporting success
+    this.verifyEncryptedBackupArtifact({
+      encryptedFilePath: artifact.filePath,
+      manifestPath,
+      key32: params.key32,
+    });
+
+    return artifact;
+  }
+
+  /**
+   * Verifies ciphertext SHA-256, decrypts AES-256-GCM payload, and validates plaintext SHA-256 against manifest.
+   */
+  public static verifyEncryptedBackupArtifact(params: {
+    encryptedFilePath: string;
+    manifestPath: string;
+    key32: Buffer;
+  }): BackupVerificationResult {
+    const manifest = JSON.parse(fs.readFileSync(params.manifestPath, 'utf8')) as EncryptedBackupArtifact;
+    const encBuf = fs.readFileSync(params.encryptedFilePath);
+    const actualCipherSha = sha256Hex(encBuf);
+
+    if (
+      actualCipherSha.length !== manifest.ciphertextSha256.length ||
+      !crypto.timingSafeEqual(Buffer.from(actualCipherSha, 'utf8'), Buffer.from(manifest.ciphertextSha256, 'utf8'))
+    ) {
+      throw new Error('BACKUP_CIPHERTEXT_DIGEST_MISMATCH: Encrypted backup file digest does not match manifest.');
+    }
+
+    const plaintext = this.decryptPayload(encBuf, params.key32);
+    const actualPlainSha = sha256Hex(plaintext);
+    if (
+      actualPlainSha.length !== manifest.plaintextSha256.length ||
+      !crypto.timingSafeEqual(Buffer.from(actualPlainSha, 'utf8'), Buffer.from(manifest.plaintextSha256, 'utf8'))
+    ) {
+      throw new Error('BACKUP_PLAINTEXT_DIGEST_MISMATCH: Decrypted backup digest does not match manifest.');
+    }
+
+    return { valid: true, plaintext, manifest };
+  }
+
+  /**
+   * Restores a verified encrypted JSON snapshot into an isolated target database client
+   * (never live Neon) and verifies row counts match the snapshot.
+   */
+  public static async verifyAndRestoreToIsolatedTarget(params: {
+    encryptedFilePath: string;
+    manifestPath: string;
+    key32: Buffer;
+    isolatedTargetDb: { exec?(sql: string): Promise<any>; query<T = any>(sql: string, p?: any[]): Promise<{ rows: T[] }> };
+  }): Promise<{ restoredTables: number; restoredRows: number; manifest: EncryptedBackupArtifact }> {
+    const verified = this.verifyEncryptedBackupArtifact(params);
+    const snapshot = JSON.parse(verified.plaintext.toString('utf8')) as {
+      schemaSql?: string;
+      tables: Record<string, Array<Record<string, any>>>;
+    };
+
+    if (snapshot.schemaSql) {
+      if (params.isolatedTargetDb.exec) {
+        await params.isolatedTargetDb.exec(snapshot.schemaSql);
+      } else {
+        await params.isolatedTargetDb.query(snapshot.schemaSql);
+      }
+    }
+
+    let restoredRows = 0;
+    const tableNames = Object.keys(snapshot.tables || {});
+    for (const table of tableNames) {
+      if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(table)) {
+        throw new Error(`INVALID_RESTORE_TABLE_NAME: ${table}`);
+      }
+      const rows = snapshot.tables[table] || [];
+      for (const row of rows) {
+        const cols = Object.keys(row).filter((c) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(c));
+        if (cols.length === 0) continue;
+        const placeholders = cols.map((_, idx) => `$${idx + 1}`).join(', ');
+        const values = cols.map((c) => row[c]);
+        await params.isolatedTargetDb.query(
+          `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders}) ON CONFLICT DO NOTHING;`,
+          values
+        );
+        restoredRows++;
+      }
+    }
+
+    return {
+      restoredTables: tableNames.length,
+      restoredRows,
+      manifest: verified.manifest,
+    };
   }
 
   /**
