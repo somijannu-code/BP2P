@@ -10,6 +10,7 @@
 //   - Ombudsman Applicability: Explicit eligibility check per Paragraph 53
 // =============================================================================
 
+import crypto from 'crypto';
 import { PostgresConnectionManager } from '../../db/client';
 
 export type GrievanceCategory =
@@ -126,9 +127,9 @@ export class GrievanceRedressalService {
   ): Promise<GrievanceTicket> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
 
-    // Generate unique human-readable ticket number: GRV-YYYYMMDD-XXXX
+    // Generate unique human-readable ticket number: GRV-YYYYMMDD-XXXXXXXX
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const randomHex = Math.floor(1000 + Math.random() * 9000).toString();
+    const randomHex = crypto.randomBytes(4).toString('hex').toUpperCase();
     const ticketNumber = `GRV-${dateStr}-${randomHex}`;
 
     const now = new Date();

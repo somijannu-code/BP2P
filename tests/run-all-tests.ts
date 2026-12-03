@@ -97,6 +97,7 @@ import { runPhase28RedisAndBackupTests } from './phase-28-redis-backup/redis-and
 import { runPhase29ActivationRecoveryTests } from './phase-29-activation-recovery/activation-and-recovery.test';
 import { runPhase32ReadinessLatencyTests } from './phase-32-readiness/readiness-latency-and-gates.test';
 import { runPhase33ProdInfraTests } from './phase-33-prod-migration/prod-infra-separation.test';
+import { runPhase34ReadinessTests } from './phase-34-readiness/grievance-ticket-uniqueness.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -204,6 +205,7 @@ async function main() {
     { name: 'Phase 29 Operational Recovery & Dependency Activation Readiness', fn: runPhase29ActivationRecoveryTests },
     { name: 'Phase 32 Readiness Bounded Retry & Fail-Closed Diagnostics', fn: runPhase32ReadinessLatencyTests },
     { name: 'Phase 33 Production Infrastructure Separation & Financial Gate', fn: runPhase33ProdInfraTests },
+    { name: 'Phase 34 Grievance Ticket Uniqueness & Env Secret-Safety', fn: runPhase34ReadinessTests },
   ];
 
   for (const suite of suites) {
