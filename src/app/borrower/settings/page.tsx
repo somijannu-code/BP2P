@@ -7,6 +7,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import DpdpPrivacyPanel from '@/components/privacy/DpdpPrivacyPanel';
 import {
   BorrowerPageHeader,
   FormSection,
@@ -162,6 +163,9 @@ export default function BorrowerSettingsPage() {
           </div>
         </form>
       </FormSection>
+
+      {/* DPDP Data Rights & PMLA Retention */}
+      <DpdpPrivacyPanel />
 
       {/* Security & Sessions */}
       <FormSection

@@ -58,6 +58,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Delinquency & Collections', href: '/admin/delinquency', permission: 'VIEW_DELINQUENCY_COLLECTIONS', icon: <AlertTriangle className="w-4 h-4" /> },
   { label: 'Grievance Management', href: '/admin/grievances', permission: 'VIEW_GRIEVANCES', icon: <MessageSquareWarning className="w-4 h-4" /> },
   { label: 'Compliance Centre', href: '/admin/compliance', permission: 'VIEW_COMPLIANCE_CENTRE', icon: <Scale className="w-4 h-4" /> },
+  { label: 'Privacy & Retention', href: '/admin/privacy', permission: 'VIEW_PRIVACY_GOVERNANCE', icon: <Lock className="w-4 h-4" /> },
   { label: 'Audit Logs', href: '/admin/audit-logs', permission: 'VIEW_AUDIT_LOGS', icon: <History className="w-4 h-4" /> },
   { label: 'Document Management', href: '/admin/documents', permission: 'VIEW_DOCUMENT_VAULT', icon: <FolderLock className="w-4 h-4" /> },
   { label: 'Reports & Analytics', href: '/admin/analytics', permission: 'VIEW_REPORTS_ANALYTICS', icon: <BarChart3 className="w-4 h-4" /> },

@@ -10,6 +10,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import DpdpPrivacyPanel from '@/components/privacy/DpdpPrivacyPanel';
 import {
   LenderPageHeader,
   ModelABanner,
@@ -318,6 +319,9 @@ export default function LenderSettingsPage() {
           </div>
         </div>
       </div>
+
+      {/* DPDP Data Rights & PMLA 5-Year Retention */}
+      <DpdpPrivacyPanel />
     </div>
   );
 }

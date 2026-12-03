@@ -89,6 +89,7 @@ import { runPhase25LoanAgreementPreDisbursementTests } from './phase-25/loan-agr
 import { runPhase25_1AgreementLifecycleConcurrencyClosureTests } from './phase-25.1/agreement-lifecycle-concurrency-closure.test';
 import { runPhase26RepaymentServicingDelinquencyTests } from './phase-26/repayment-schedule-servicing-delinquency.test';
 import { runPhase21AdminPortalTests } from './phase-21-admin-portal/phase-21-admin-portal.test';
+import { runPhase24PrivacyGovernanceTests } from './phase-24-privacy/dpdp-privacy-and-retention.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -188,6 +189,7 @@ async function main() {
     { name: 'Phase 25.1 Agreement Lifecycle, Acceptance Integrity & Concurrency Closure', fn: runPhase25_1AgreementLifecycleConcurrencyClosureTests },
     { name: 'Phase 26 Repayment Schedule Management, Loan Servicing & Delinquency Tracking', fn: runPhase26RepaymentServicingDelinquencyTests },
     { name: 'Phase 21 Admin, Operations & Compliance Portal Security & RBAC', fn: runPhase21AdminPortalTests },
+    { name: 'Phase 24 DPDP Privacy, DSAR & PMLA Retention Governance', fn: runPhase24PrivacyGovernanceTests },
   ];
 
   for (const suite of suites) {

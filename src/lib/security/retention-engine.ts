@@ -528,7 +528,7 @@ export class StatutoryRetentionEngine {
       `UPDATE record_retention_entries
        SET is_legal_hold = FALSE,
            retention_status = $1,
-           audit_metadata = audit_metadata || jsonb_build_object('legal_hold_released_at', CURRENT_TIMESTAMP, 'released_by', $2, 'note', $3)
+           audit_metadata = audit_metadata || jsonb_build_object('legal_hold_released_at', CURRENT_TIMESTAMP, 'released_by', $2::bigint, 'note', $3::text)
        WHERE id = $4;`,
       [newStatus, releasedByUserId, releaseNote, entryId]
     );
