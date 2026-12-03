@@ -6009,7 +6009,7 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     });
 
     // Simulate tampering
-    ServicingEvidenceStorage.simulateTampering(upload.evidenceDocumentUri);
+    await ServicingEvidenceStorage.simulateTampering(upload.evidenceDocumentUri);
 
     const check = await ServicingEvidenceStorage.verifyEvidenceIntegrity(
       upload.evidenceDocumentUri,
@@ -6212,7 +6212,7 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
   // ===========================================================================
   // PHASE 26.1.3.5: INDEPENDENT EVIDENCE AUDIT & INTEGRITY VERIFICATION SUITE
   // ===========================================================================
-  await test('PHASE-26.1.3.5-AUDIT-01: Storage classification: ServicingEvidenceStorage is EPHEMERAL_IN_MEMORY_STORAGE and does not persist across restarts', async () => {
+  await test('PHASE-26.1.3.5-AUDIT-01: Storage classification: ServicingEvidenceStorage persists in durable PostgreSQL across adapter recreation while Cloud KMS/WORM remain NOT_INTEGRATED', async () => {
     // 1. Upload valid test document
     const pdfBytes = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.from('Audit evidence payload for 26.1.3.5')]);
     const uploadRes = await ServicingEvidenceStorage.uploadEvidenceDocument({
@@ -6229,15 +6229,15 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     const verified = await ServicingEvidenceStorage.verifyEvidenceIntegrity(uploadRes.evidenceDocumentUri, uploadRes.fileHashSha256);
     assert.strictEqual(verified.isValid, true);
 
-    // 3. Reset store (simulating process exit or memory restart)
+    // 3. Recreate adapter via resetStore() (simulating process restart without deleting durable DB storage)
     ServicingEvidenceStorage.resetStore();
 
-    // 4. In a clean process / reset store, retrieval fails fail-closed
-    const checkAfterReset = await ServicingEvidenceStorage.verifyEvidenceIntegrity(uploadRes.evidenceDocumentUri);
-    assert.strictEqual(checkAfterReset.isValid, false);
-    assert(checkAfterReset.error?.includes('ERR_EVIDENCE_FILE_NOT_FOUND'));
+    // 4. Durable PostgreSQL adapter still verifies and retrieves persisted evidence
+    const checkAfterReset = await ServicingEvidenceStorage.verifyEvidenceIntegrity(uploadRes.evidenceDocumentUri, uploadRes.fileHashSha256);
+    assert.strictEqual(checkAfterReset.isValid, true);
+    assert.strictEqual(SERVICING_EVIDENCE_STORAGE_ARCHITECTURE.storageEngine, 'POSTGRESQL_ENCRYPTED_BYTE_VAULT_STAGING');
 
-    // 5. Architecture disclosure honestly reports EPHEMERAL_IN_MEMORY_STORAGE and cloud KMS/WORM as NOT_INTEGRATED
+    // 5. Architecture disclosure honestly reports Cloud KMS/WORM as NOT_INTEGRATED
     assert.strictEqual(SERVICING_EVIDENCE_STORAGE_ARCHITECTURE.cloudS3WormStorageStatus, 'NOT_INTEGRATED');
     assert.strictEqual(SERVICING_EVIDENCE_STORAGE_ARCHITECTURE.cloudKmsHsmStatus, 'NOT_INTEGRATED');
     assert.strictEqual(SERVICING_EVIDENCE_STORAGE_ARCHITECTURE.productionBlocker, true);
@@ -6558,13 +6558,14 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     }
   });
 
-  await test('PHASE-26.1.3.5-AUDIT-07: Full 38 migrations inventory audit (001 to 038 verified)', async () => {
+  await test('PHASE-26.1.3.5-AUDIT-07: Full 39 migrations inventory audit (001 to 039 verified)', async () => {
     const migRes = await db.query<any>(`SELECT version FROM schema_migrations ORDER BY version ASC;`);
-    assert.strictEqual(migRes.rows.length, 38, 'Exact migration count is 38 (001 through 038)');
+    assert.strictEqual(migRes.rows.length, 39, 'Exact migration count is 39 (001 through 039)');
     assert.strictEqual(migRes.rows[0].version, '001');
     assert.strictEqual(migRes.rows[35].version, '036');
     assert.strictEqual(migRes.rows[36].version, '037');
     assert.strictEqual(migRes.rows[37].version, '038');
+    assert.strictEqual(migRes.rows[38].version, '039');
   });
 
   return { passed, failed, errors };

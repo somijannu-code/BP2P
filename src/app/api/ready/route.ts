@@ -21,6 +21,7 @@ import { FineractSyncService } from '@/lib/fineract/sync';
 import { NotificationProviderService } from '@/lib/notifications/provider';
 import { CloudBackupService } from '@/lib/infra/cloud-backup';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
+import { SERVICING_EVIDENCE_STORAGE_ARCHITECTURE } from '@/lib/servicing/evidence-storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -154,6 +155,14 @@ export async function GET(req: NextRequest) {
   checks.cloud_backup_storage = {
     status: backupStatus.configured ? 'UP' : 'NOT_CONFIGURED',
     notes: backupStatus.notes,
+  };
+
+  checks.servicing_evidence_storage = {
+    status: checks.database.status === 'UP' ? 'UP' : 'DOWN',
+    notes:
+      checks.database.status === 'UP'
+        ? `${SERVICING_EVIDENCE_STORAGE_ARCHITECTURE.storageEngine} active (AES-256-GCM BYTEA); Cloud KMS=${SERVICING_EVIDENCE_STORAGE_ARCHITECTURE.cloudKmsHsmStatus}, S3 WORM=${SERVICING_EVIDENCE_STORAGE_ARCHITECTURE.cloudS3WormStorageStatus}`
+        : 'Durable PostgreSQL servicing evidence vault unavailable while database is down',
   };
 
   // 5. Financial Execution Gate Status (Independently Blocked from Live Money Movement)

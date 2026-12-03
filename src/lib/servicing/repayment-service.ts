@@ -781,7 +781,8 @@ export class RepaymentService {
             if (ev.evidence_document_uri && ev.evidence_document_uri.startsWith('vault://')) {
               const integrity = await ServicingEvidenceStorage.verifyEvidenceIntegrity(
                 ev.evidence_document_uri,
-                ev.evidence_raw_bytes_sha256
+                ev.evidence_raw_bytes_sha256,
+                client
               );
               if (!integrity.isValid) {
                 throw new Error(

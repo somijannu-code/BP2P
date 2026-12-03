@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { DocumentVaultService } from '@/lib/security/document-vault';
+import { SERVICING_EVIDENCE_STORAGE_ARCHITECTURE } from '@/lib/servicing/evidence-storage';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
 
 export const dynamic = 'force-dynamic';
@@ -63,6 +64,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       keyManagementStatus: DocumentVaultService.getKeyManagementStatus(),
+      servicingEvidenceArchitecture: SERVICING_EVIDENCE_STORAGE_ARCHITECTURE,
       pagination: { page, limit, total: Number(countRes.rows[0]?.total || 0) },
       documents: rowsRes.rows,
     });

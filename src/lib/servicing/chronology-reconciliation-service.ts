@@ -438,7 +438,7 @@ export class ChronologyReconciliationService {
 
         const effectiveUri = params.evidenceDocumentUri || eventRow.evidence_document_uri;
         if (effectiveUri && effectiveUri.startsWith('vault://')) {
-          const integrity = await ServicingEvidenceStorage.verifyEvidenceIntegrity(effectiveUri, effectiveSha);
+          const integrity = await ServicingEvidenceStorage.verifyEvidenceIntegrity(effectiveUri, effectiveSha, client);
           if (!integrity.isValid) {
             throw new Error(`ERR_EVIDENCE_INTEGRITY_FAILED: ${integrity.error || 'Document bytes failed integrity check'}`);
           }
@@ -691,7 +691,8 @@ export class ChronologyReconciliationService {
         if (docUri && docUri.startsWith('vault://')) {
           const integrity = await ServicingEvidenceStorage.verifyEvidenceIntegrity(
             docUri,
-            rawSha256
+            rawSha256,
+            client
           );
           if (!integrity.isValid) {
             throw new Error(
