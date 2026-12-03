@@ -45,16 +45,28 @@ export async function GET(req: NextRequest) {
     }
 
     const client = await PostgresConnectionManager.getClient(false);
-    await client.query('SELECT 1;');
+    let dbAttempts = 1;
+    try {
+      await client.query('SELECT 1;');
+    } catch {
+      dbAttempts = 2;
+      StructuredLogger.warn('READINESS_DB_TRANSIENT_RETRY', {
+        correlationId,
+        latencyMs: Date.now() - dbStart,
+      });
+      await new Promise((r) => setTimeout(r, 200));
+      await client.query('SELECT 1;');
+    }
     const engineType = client.engineType || PostgresConnectionManager.getActiveEngineType() || 'unknown';
 
     checks.database = {
       status: 'UP',
       latencyMs: Date.now() - dbStart,
       notes:
-        engineType === 'standalone_postgresql'
+        (engineType === 'standalone_postgresql'
           ? 'Standalone PostgreSQL 16 connection pool active'
-          : 'Embedded PGlite (WASM) connection active (non-standalone)',
+          : 'Embedded PGlite (WASM) connection active (non-standalone)') +
+        (dbAttempts > 1 ? ` (recovered on retry ${dbAttempts}/2)` : ''),
     };
 
     try {
@@ -79,6 +91,10 @@ export async function GET(req: NextRequest) {
     }
   } catch {
     isReady = false;
+    StructuredLogger.error('READINESS_DB_CHECK_FAILED', {
+      correlationId,
+      latencyMs: Date.now() - dbStart,
+    });
     checks.database = {
       status: 'DOWN',
       latencyMs: Date.now() - dbStart,

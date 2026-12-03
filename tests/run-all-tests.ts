@@ -95,6 +95,7 @@ import { runPhase26InfraHardeningTests } from './phase-26-infra/infra-hardening-
 import { runPhase27CutoverReadinessTests } from './phase-27-cutover/cutover-and-rotation.test';
 import { runPhase28RedisAndBackupTests } from './phase-28-redis-backup/redis-and-backup-hardening.test';
 import { runPhase29ActivationRecoveryTests } from './phase-29-activation-recovery/activation-and-recovery.test';
+import { runPhase32ReadinessLatencyTests } from './phase-32-readiness/readiness-latency-and-gates.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -200,6 +201,7 @@ async function main() {
     { name: 'Phase 27 Domain Cutover & Credential Rotation Readiness', fn: runPhase27CutoverReadinessTests },
     { name: 'Phase 28 Redis Coordination & Encrypted Backup/Restore Hardening', fn: runPhase28RedisAndBackupTests },
     { name: 'Phase 29 Operational Recovery & Dependency Activation Readiness', fn: runPhase29ActivationRecoveryTests },
+    { name: 'Phase 32 Readiness Bounded Retry & Fail-Closed Diagnostics', fn: runPhase32ReadinessLatencyTests },
   ];
 
   for (const suite of suites) {
