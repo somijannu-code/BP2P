@@ -92,6 +92,7 @@ import { runPhase21AdminPortalTests } from './phase-21-admin-portal/phase-21-adm
 import { runPhase24PrivacyGovernanceTests } from './phase-24-privacy/dpdp-privacy-and-retention.test';
 import { runPhase25DurableEvidenceTests } from './phase-25-evidence/durable-servicing-evidence.test';
 import { runPhase26InfraHardeningTests } from './phase-26-infra/infra-hardening-and-https.test';
+import { runPhase27CutoverReadinessTests } from './phase-27-cutover/cutover-and-rotation.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -194,6 +195,7 @@ async function main() {
     { name: 'Phase 24 DPDP Privacy, DSAR & PMLA Retention Governance', fn: runPhase24PrivacyGovernanceTests },
     { name: 'Phase 25 Durable Encrypted Servicing Evidence Storage', fn: runPhase25DurableEvidenceTests },
     { name: 'Phase 26 Infrastructure Hardening & HTTPS Readiness', fn: runPhase26InfraHardeningTests },
+    { name: 'Phase 27 Domain Cutover & Credential Rotation Readiness', fn: runPhase27CutoverReadinessTests },
   ];
 
   for (const suite of suites) {
