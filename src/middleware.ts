@@ -238,7 +238,19 @@ export function middleware(req: NextRequest) {
     res.headers.set('Vary', 'Origin');
   }
 
-  if (process.env.APP_ENV === 'staging' || process.env.APP_ENV === 'production') {
+  const effectiveProto = (
+    req.headers.get('x-forwarded-proto') ||
+    req.nextUrl.protocol.replace(':', '') ||
+    'http'
+  )
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+
+  if (
+    effectiveProto === 'https' &&
+    (process.env.APP_ENV === 'staging' || process.env.APP_ENV === 'production')
+  ) {
     res.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
 

@@ -91,6 +91,7 @@ import { runPhase26RepaymentServicingDelinquencyTests } from './phase-26/repayme
 import { runPhase21AdminPortalTests } from './phase-21-admin-portal/phase-21-admin-portal.test';
 import { runPhase24PrivacyGovernanceTests } from './phase-24-privacy/dpdp-privacy-and-retention.test';
 import { runPhase25DurableEvidenceTests } from './phase-25-evidence/durable-servicing-evidence.test';
+import { runPhase26InfraHardeningTests } from './phase-26-infra/infra-hardening-and-https.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -192,6 +193,7 @@ async function main() {
     { name: 'Phase 21 Admin, Operations & Compliance Portal Security & RBAC', fn: runPhase21AdminPortalTests },
     { name: 'Phase 24 DPDP Privacy, DSAR & PMLA Retention Governance', fn: runPhase24PrivacyGovernanceTests },
     { name: 'Phase 25 Durable Encrypted Servicing Evidence Storage', fn: runPhase25DurableEvidenceTests },
+    { name: 'Phase 26 Infrastructure Hardening & HTTPS Readiness', fn: runPhase26InfraHardeningTests },
   ];
 
   for (const suite of suites) {
