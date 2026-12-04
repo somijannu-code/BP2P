@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars locally (never commit secrets or real OCIDs if restricted)
+tenancy_ocid              = "ocid1.tenancy.oc1..example"
+region                    = "ap-hyderabad-1"
+availability_domain       = "rBvc:AP-HYDERABAD-1-AD-1"
+oracle_linux_9_image_ocid = "ocid1.image.oc1.ap-hyderabad-1.example"
+object_storage_namespace  = "example_namespace"
+app_ocpus                 = 2
+app_memory_gb             = 4
+admin_ssh_cidr            = "203.0.113.10/32"
+admin_ssh_public_key      = "ssh-ed25519 AAAA_REPLACE_WITH_PUBLIC_KEY admin@bankscart"
+main_domain               = "app.bankscart.in"

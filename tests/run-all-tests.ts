@@ -99,6 +99,7 @@ import { runPhase32ReadinessLatencyTests } from './phase-32-readiness/readiness-
 import { runPhase33ProdInfraTests } from './phase-33-prod-migration/prod-infra-separation.test';
 import { runPhase34ReadinessTests } from './phase-34-readiness/grievance-ticket-uniqueness.test';
 import { runPhase37HandoffTests } from './phase-37-handoff/owner-input-preflight.test';
+import { runPhase56ProductionFoundationTests } from './phase56/production-foundation.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -208,6 +209,7 @@ async function main() {
     { name: 'Phase 33 Production Infrastructure Separation & Financial Gate', fn: runPhase33ProdInfraTests },
     { name: 'Phase 34 Grievance Ticket Uniqueness & Env Secret-Safety', fn: runPhase34ReadinessTests },
     { name: 'Phase 37 Secure Owner-Input Handoff Preflight', fn: runPhase37HandoffTests },
+    { name: 'Phase 56 Production Foundation (DR, Redaction, SLO, Evidence, UAT Tiers)', fn: runPhase56ProductionFoundationTests },
   ];
 
   for (const suite of suites) {

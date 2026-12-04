@@ -1,0 +1,19 @@
+{
+  "service": "bankscart-p2p-platform",
+  "syntheticProbes": [
+    { "name": "liveness", "path": "/api/health", "expectedStatus": 200, "intervalSeconds": 60 },
+    { "name": "readiness", "path": "/api/ready", "expectedStatus": 200, "intervalSeconds": 60 }
+  ],
+  "alerts": [
+    { "id": "APP_AVAILABILITY_DEGRADED", "severity": "P1", "condition": "health != 200 || ready != 200" },
+    { "id": "POSTGRES_HIGH_LATENCY", "severity": "P2", "condition": "dbLatencyMs > 1500" },
+    { "id": "REDIS_HIGH_LATENCY", "severity": "P2", "condition": "redisLatencyMs > 250" },
+    { "id": "HTTP_5XX_SPIKE", "severity": "P1", "condition": "http5xxCount5m >= 5" },
+    { "id": "AUTH_ANOMALY_BURST", "severity": "P2", "condition": "authFailureCount5m >= 50" },
+    { "id": "BACKUP_SLO_BREACH", "severity": "P1", "condition": "backupFailed || lastBackupAgeHours > 26" }
+  ],
+  "logForwarding": {
+    "sources": ["systemd:bankscart.service", "nginx:access", "nginx:error", "sshd:auth"],
+    "sink": "OCI_LOGGING_UNCONFIGURED_PENDING_PROD_APPROVAL"
+  }
+}
