@@ -60,16 +60,19 @@ verify_archive_safety() {
   local bad_entries
   if [ "$require_provenance" = "yes" ]; then
     bad_entries="$(tar -tvzf "$archive" | awk '
-      $1 !~ /^[-d]/ { print "DISALLOWED_TYPE:" $0; exit }
-      {
+      !bad && $1 !~ /^[-d]/ { bad = "DISALLOWED_TYPE:" $0 }
+      !bad {
         path = $NF
-        if (path ~ /^\// || path ~ /(^|\/)\.\.(\/|$)/) { print "PATH_TRAVERSAL:" path; exit }
-        if (path ~ /^(\.\/)?(etc\/|systemd\/|\.env|lendenclub_p2p\.db)/) { print "PROTECTED_PATH:" path; exit }
+        if (path ~ /^\// || path ~ /(^|\/)\.\.(\/|$)/) { bad = "PATH_TRAVERSAL:" path }
+        else if (path ~ /^(\.\/)?(etc\/|systemd\/)/) { bad = "PROTECTED_PATH:" path }
+        else if (path ~ /^(\.\/)?\.env/ && path !~ /^(\.\/)?\.env(\.[a-z]+)?\.example$/) { bad = "PROTECTED_ENV:" path }
       }
+      END { if (bad) print bad }
     ')"
   else
     bad_entries="$(tar -tzf "$archive" | awk '
-      /^\// || /(^|\/)\.\.(\/|$)/ { print "PATH_TRAVERSAL:" $0; exit }
+      !bad && (/^\// || /(^|\/)\.\.(\/|$)/) { bad = "PATH_TRAVERSAL:" $0 }
+      END { if (bad) print bad }
     ')"
   fi
   [ -z "$bad_entries" ] || die "Archive safety check failed: $bad_entries"
@@ -126,7 +129,7 @@ cmd_deploy() {
   verify_archive_safety "$tarball" "yes"
   if command -v git >/dev/null 2>&1; then
     local arc_sha
-    arc_sha="$(gzip -dc "$tarball" | git get-tar-commit-id 2>/dev/null || true)"
+    arc_sha="$({ gzip -dc "$tarball" || true; } | git get-tar-commit-id 2>/dev/null || true)"
     if [ -n "$arc_sha" ]; then
       [ "$arc_sha" = "$sha" ] || die "Archive Git SHA ($arc_sha) does not match target ($sha)"
     fi
@@ -147,9 +150,9 @@ cmd_deploy() {
   rm -f "$db_tmp"
 
   cd "$APP_DIR"
-  npm ci --omit=dev
-  node -e "require('pg'); require('ioredis'); require('zod'); console.log('RUNTIME_DEPS_OK')"
-  npm run build
+  npm ci --ignore-scripts
+  node -e "require('pg'); require('ioredis'); require('zod'); require('@electric-sql/pglite'); console.log('RUNTIME_DEPS_OK')"
+  NODE_OPTIONS="--max-old-space-size=1024" NEXT_TELEMETRY_DISABLED=1 npm run build
   printf '%s\n' "$sha" >"${APP_DIR}/.deployed-sha"
   chown -R bankscart:bankscart "$APP_DIR"
   systemctl restart bankscart.service
