@@ -102,7 +102,10 @@ export async function runPhase24_1AuditImmutabilityPolicyProvenanceTests(): Prom
     const age = overrides?.age ?? 28;
     const dob = new Date(Date.now() - age * 365.25 * 24 * 3600 * 1000).toISOString().split('T')[0];
     const pan = `ABCDE${Math.floor(1000 + Math.random() * 9000)}F`;
-    const blindIndex = crypto.createHash('sha256').update(pan).digest('hex');
+    const blindIndex = crypto
+      .createHash('sha256')
+      .update(`${pan}:${pId.toString()}:${crypto.randomBytes(8).toString('hex')}`)
+      .digest('hex');
 
     await db.query(
       `INSERT INTO customer_onboarding_applications (
@@ -155,7 +158,10 @@ export async function runPhase24_1AuditImmutabilityPolicyProvenanceTests(): Prom
     const age = overrides?.age ?? 35;
     const dob = new Date(Date.now() - age * 365.25 * 24 * 3600 * 1000).toISOString().split('T')[0];
     const pan = `XYZAB${Math.floor(1000 + Math.random() * 9000)}Z`;
-    const blindIndex = crypto.createHash('sha256').update(pan).digest('hex');
+    const blindIndex = crypto
+      .createHash('sha256')
+      .update(`${pan}:${pId.toString()}:${crypto.randomBytes(8).toString('hex')}`)
+      .digest('hex');
 
     await db.query(
       `INSERT INTO customer_onboarding_applications (
