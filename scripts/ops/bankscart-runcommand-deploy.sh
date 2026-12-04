@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Bankscart Scoped Run Command Helper (Installed root:root 0750 at
+# /usr/local/sbin/bankscart-runcommand-deploy if owner enables Run Command ops)
+# Accepts ONLY fixed operations and strictly validated parameters.
+# Never prints /etc/bankscart/bankscart.env values or grants arbitrary shell.
+# =============================================================================
+set -euo pipefail
+IFS=$'\n\t'
+export PATH="/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+APP_DIR="/var/www/bankscart"
+ENV_FILE="/etc/bankscart/bankscart.env"
+BACKUP_DIR="/var/backups/bankscart-predeploy"
+ROLLBACK_ARCHIVE="${BACKUP_DIR}/pre-phase46-3e9f608.tar.gz"
+
+die() {
+  echo "[ERROR] $*" >&2
+  exit 1
+}
+
+validate_ipv4() {
+  local ip="$1"
+  [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "Invalid IPv4: $ip"
+  IFS='.' read -r o1 o2 o3 o4 <<<"$ip"
+  for o in "$o1" "$o2" "$o3" "$o4"; do
+    [ "$o" -le 255 ] || die "Invalid IPv4 octet: $ip"
+  done
+}
+
+validate_sha() {
+  local sha="$1"
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "Invalid 40-char lowercase Git SHA"
+}
+
+cmd_diag() {
+  echo "=== SSH & FIREWALL ==="
+  systemctl is-active sshd || true
+  sshd -T | grep -iE "persource|maxstartups|maxauthtries|allowusers|port " || true
+  fail2ban-client status sshd 2>/dev/null || echo "fail2ban_sshd=inactive"
+  firewall-cmd --list-all 2>/dev/null || true
+  tail -n 30 /var/log/secure 2>/dev/null || true
+  echo "=== APP & BACKUP ==="
+  echo "DEPLOYED_SHA=$(cat "${APP_DIR}/.deployed-sha" 2>/dev/null || echo MISSING)"
+  ls -lh "${ROLLBACK_ARCHIVE}"
+  sha256sum "${ROLLBACK_ARCHIVE}"
+  tar -tzf "${ROLLBACK_ARCHIVE}" >/dev/null && echo "ROLLBACK_ARCHIVE_OK"
+  systemctl is-active bankscart.service nginx || true
+}
+
+cmd_unban_ip() {
+  [ $# -eq 1 ] || die "Usage: unban-ip <IPV4>"
+  local ip="$1"
+  validate_ipv4 "$ip"
+  if command -v fail2ban-client >/dev/null 2>&1 && systemctl is-active --quiet fail2ban; then
+    fail2ban-client set sshd unbanip "$ip" || true
+  fi
+  local dropin="/etc/ssh/sshd_config.d/99-bankscart-admin-exempt.conf"
+  printf 'PerSourcePenaltyExemptList %s/32\n' "$ip" >"$dropin"
+  chmod 0644 "$dropin"
+  sshd -t
+  systemctl reload sshd
+  echo "[OK] Verified admin IP ${ip} unbanned/exempted and sshd reloaded."
+}
+
+cmd_deploy() {
+  [ $# -eq 2 ] || die "Usage: deploy <40-hex-sha> <archive-tgz-path>"
+  local sha="$1"
+  local tarball="$2"
+  validate_sha "$sha"
+  [ -f "$tarball" ] || die "Release archive not found: $tarball"
+  [[ "$tarball" == /tmp/* || "$tarball" == /var/backups/bankscart-predeploy/* ]] || die "Archive path outside allowed directories"
+  [ -f "$ENV_FILE" ] || die "Protected env file missing: $ENV_FILE"
+  [ -f "$ROLLBACK_ARCHIVE" ] || die "Rollback archive missing: $ROLLBACK_ARCHIVE"
+  tar -tzf "$ROLLBACK_ARCHIVE" >/dev/null || die "Rollback archive integrity check failed"
+
+  local ts pre_backup db_tmp
+  ts="$(date -u '+%Y%m%dT%H%M%SZ')"
+  pre_backup="${BACKUP_DIR}/pre-phase51-${ts}.tar.gz"
+  tar --exclude=node_modules --exclude=.next/cache --exclude=.git -czf "$pre_backup" -C "$APP_DIR" .
+  tar -tzf "$pre_backup" >/dev/null || die "Fresh backup verification failed"
+  echo "[OK] Fresh backup created: $pre_backup"
+
+  db_tmp="$(mktemp /tmp/bankscart-db-XXXXXX.db)"
+  cp -a "${APP_DIR}/lendenclub_p2p.db" "$db_tmp"
+
+  tar -xzf "$tarball" -C "$APP_DIR" --exclude='lendenclub_p2p.db' --exclude='.env*'
+  cp -a "$db_tmp" "${APP_DIR}/lendenclub_p2p.db"
+  rm -f "$db_tmp"
+
+  cd "$APP_DIR"
+  npm ci --omit=dev
+  node -e "require('pg'); require('ioredis'); require('zod'); console.log('RUNTIME_DEPS_OK')"
+  npm run build
+  printf '%s\n' "$sha" >"${APP_DIR}/.deployed-sha"
+  chown -R bankscart:bankscart "$APP_DIR"
+  systemctl restart bankscart.service
+  sleep 4
+  "${APP_DIR}/scripts/ops/bankscart-ops-check.sh" "http://127.0.0.1:3000"
+  local admin_code
+  admin_code="$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000/api/v1/admin/analytics" || echo "000")"
+  echo "[INFO] /api/v1/admin/analytics HTTP ${admin_code}"
+  [ "$admin_code" = "401" ] || die "Expected HTTP 401 from unauthenticated /api/v1/admin/analytics, got ${admin_code}"
+}
+
+cmd_rollback() {
+  [ -f "$ROLLBACK_ARCHIVE" ] || die "Rollback archive missing"
+  tar -tzf "$ROLLBACK_ARCHIVE" >/dev/null || die "Rollback archive integrity check failed"
+  local db_tmp
+  db_tmp="$(mktemp /tmp/bankscart-db-XXXXXX.db)"
+  cp -a "${APP_DIR}/lendenclub_p2p.db" "$db_tmp"
+  tar -xzf "$ROLLBACK_ARCHIVE" -C "$APP_DIR" --exclude='lendenclub_p2p.db' --exclude='.env*'
+  cp -a "$db_tmp" "${APP_DIR}/lendenclub_p2p.db"
+  rm -f "$db_tmp"
+  chown -R bankscart:bankscart "$APP_DIR"
+  systemctl restart bankscart.service
+  sleep 4
+  "${APP_DIR}/scripts/ops/bankscart-ops-check.sh" "http://127.0.0.1:3000"
+}
+
+[ $# -ge 1 ] || die "Usage: $0 {diag|unban-ip <IPV4>|deploy <SHA> <TARBALL>|rollback}"
+op="$1"
+shift
+case "$op" in
+  diag) cmd_diag "$@" ;;
+  unban-ip) cmd_unban_ip "$@" ;;
+  deploy) cmd_deploy "$@" ;;
+  rollback) cmd_rollback "$@" ;;
+  *) die "Unsupported operation: $op" ;;
+esac
