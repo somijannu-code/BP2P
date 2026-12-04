@@ -203,7 +203,7 @@ export async function runPhase15_2_1SettlementVerificationTests(): Promise<{ pas
       },
     });
 
-    const res = await postSettlement(req, { params: { id: '9401' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9401' }) });
     assert.strictEqual(res.status, 200);
     const json = await res.json();
     assert.strictEqual(json.success, true);
@@ -237,7 +237,7 @@ export async function runPhase15_2_1SettlementVerificationTests(): Promise<{ pas
       },
     });
 
-    const res = await postSettlement(req, { params: { id: '9402' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9402' }) });
     assert.strictEqual(res.status, 200);
     const json = await res.json();
     assert.strictEqual(json.data.proposal.maker_user_id, '501', 'Maker must be derived from token (501), not spoofed body');
@@ -264,7 +264,7 @@ export async function runPhase15_2_1SettlementVerificationTests(): Promise<{ pas
       },
     });
 
-    const res = await postSettlement(req, { params: { id: '9403' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9403' }) });
     assert.strictEqual(res.status, 403);
     const json = await res.json();
     assert(json.error.includes('MAKER_CHECKER_SELF_APPROVAL_PROHIBITED'));
@@ -290,7 +290,7 @@ export async function runPhase15_2_1SettlementVerificationTests(): Promise<{ pas
       },
     });
 
-    const res = await postSettlement(req, { params: { id: '9404' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9404' }) });
     assert.strictEqual(res.status, 200);
     const json = await res.json();
     assert.strictEqual(json.data.status, 'CHECKER_APPROVED');
@@ -317,7 +317,7 @@ export async function runPhase15_2_1SettlementVerificationTests(): Promise<{ pas
       },
     });
 
-    const rejectRes = await postSettlement(rejectReq, { params: { id: '9405' } });
+    const rejectRes = await postSettlement(rejectReq, { params: Promise.resolve({ id: '9405' }) });
     assert.strictEqual(rejectRes.status, 200);
     const rejectJson = await rejectRes.json();
     assert.strictEqual(rejectJson.data.status, 'CHECKER_REJECTED');
@@ -332,7 +332,7 @@ export async function runPhase15_2_1SettlementVerificationTests(): Promise<{ pas
       },
     });
 
-    const execRes = await postSettlement(execReq, { params: { id: '9405' } });
+    const execRes = await postSettlement(execReq, { params: Promise.resolve({ id: '9405' }) });
     assert.strictEqual(execRes.status, 403);
     const execJson = await execRes.json();
     assert(execJson.error.includes('UNAUTHORIZED_WAIVER_EXECUTION'));
@@ -843,7 +843,7 @@ export async function runPhase15_2_1SettlementVerificationTests(): Promise<{ pas
         waiverReason: 'Fair Practices Code relief',
       },
     });
-    const propRes = await postSettlement(propReq, { params: { id: '9470' } });
+    const propRes = await postSettlement(propReq, { params: Promise.resolve({ id: '9470' }) });
     const propJson = await propRes.json();
     const proposalUuid = propJson.data.proposal.proposal_uuid;
     const quoteUuid = propJson.data.quote.quote_uuid;
@@ -866,7 +866,7 @@ export async function runPhase15_2_1SettlementVerificationTests(): Promise<{ pas
         decisionNotes: 'Approved after verification of borrower documentation',
       },
     });
-    const appRes = await postSettlement(appReq, { params: { id: '9470' } });
+    const appRes = await postSettlement(appReq, { params: Promise.resolve({ id: '9470' }) });
     assert.strictEqual(appRes.status, 200);
 
     // Verify audit event for approval
@@ -887,7 +887,7 @@ export async function runPhase15_2_1SettlementVerificationTests(): Promise<{ pas
         paymentAmountPaise: Number(propJson.data.quote.total_settlement_paise),
       },
     });
-    const execRes = await postSettlement(execReq, { params: { id: '9470' } });
+    const execRes = await postSettlement(execReq, { params: Promise.resolve({ id: '9470' }) });
     assert.strictEqual(execRes.status, 200);
 
     // Verify audit event for execution

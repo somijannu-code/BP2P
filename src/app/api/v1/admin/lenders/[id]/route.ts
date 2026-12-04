@@ -20,8 +20,8 @@ function serializeBigInt(obj: any): any {
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+  context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const auth = await AdminRbacService.authorize(req, 'VIEW_LENDERS');
     const db = await PostgresConnectionManager.getClient();
@@ -153,8 +153,8 @@ export async function GET(
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+  context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const auth = await AdminRbacService.authorize(req, 'ADD_LENDER_NOTE');
     const db = await PostgresConnectionManager.getClient();

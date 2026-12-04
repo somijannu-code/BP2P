@@ -276,7 +276,7 @@ export async function runPhase25DurableEvidenceTests(): Promise<{
     // 1. Unauthenticated rejected (401)
     const unauthRes = await getEvidenceDetail(
       new NextRequest(`http://localhost:3000/api/v1/servicing/evidence/${persistedUuid}`),
-      { params: { uuid: persistedUuid } }
+      { params: Promise.resolve({ uuid: persistedUuid }) }
     );
     assert.strictEqual(unauthRes.status, 401);
 
@@ -286,7 +286,7 @@ export async function runPhase25DurableEvidenceTests(): Promise<{
       new NextRequest(`http://localhost:3000/api/v1/servicing/evidence/${persistedUuid}?download=true`, {
         headers: otherBwHeaders.headers,
       }),
-      { params: { uuid: persistedUuid } }
+      { params: Promise.resolve({ uuid: persistedUuid }) }
     );
     assert.strictEqual(crossTenantRes.status, 403);
 
@@ -296,7 +296,7 @@ export async function runPhase25DurableEvidenceTests(): Promise<{
       new NextRequest(`http://localhost:3000/api/v1/servicing/evidence/${persistedUuid}?download=true`, {
         headers: ownerHeaders.headers,
       }),
-      { params: { uuid: persistedUuid } }
+      { params: Promise.resolve({ uuid: persistedUuid }) }
     );
     assert.strictEqual(ownerDownload.status, 200);
     const downloadedBuf = Buffer.from(await ownerDownload.arrayBuffer());
@@ -310,7 +310,7 @@ export async function runPhase25DurableEvidenceTests(): Promise<{
         headers: noCsrf.headers,
         body: JSON.stringify({ action: 'PLACE_LEGAL_HOLD', reason: 'Missing CSRF test' }),
       }),
-      { params: { uuid: persistedUuid } }
+      { params: Promise.resolve({ uuid: persistedUuid }) }
     );
     assert.strictEqual(csrfFailRes.status, 403);
 
@@ -326,7 +326,7 @@ export async function runPhase25DurableEvidenceTests(): Promise<{
         headers: auditorHeaders.headers,
         body: JSON.stringify({ action: 'PLACE_LEGAL_HOLD', reason: 'Auditor mutation attempt' }),
       }),
-      { params: { uuid: persistedUuid } }
+      { params: Promise.resolve({ uuid: persistedUuid }) }
     );
     assert.strictEqual(auditorPatch.status, 403);
   });
@@ -341,7 +341,7 @@ export async function runPhase25DurableEvidenceTests(): Promise<{
         headers: complianceHeaders.headers,
         body: JSON.stringify({ action: 'PLACE_LEGAL_HOLD', reason: 'Regulatory dispute hold' }),
       }),
-      { params: { uuid: persistedUuid } }
+      { params: Promise.resolve({ uuid: persistedUuid }) }
     );
     assert.strictEqual(holdRes.status, 200);
 
@@ -369,7 +369,7 @@ export async function runPhase25DurableEvidenceTests(): Promise<{
         headers: complianceHeaders.headers,
         body: JSON.stringify({ reason: 'Attempt while under legal hold' }),
       }),
-      { params: { uuid: persistedUuid } }
+      { params: Promise.resolve({ uuid: persistedUuid }) }
     );
     assert.strictEqual(delRes.status, 409);
     const delJson = await delRes.json();
@@ -408,7 +408,7 @@ export async function runPhase25DurableEvidenceTests(): Promise<{
         headers: complianceHeaders.headers,
         body: JSON.stringify({ reason: 'Premature purge attempt' }),
       }),
-      { params: { uuid: obj.objectUuid } }
+      { params: Promise.resolve({ uuid: obj.objectUuid }) }
     );
     assert.strictEqual(earlyDelRes.status, 409);
     const earlyJson = await earlyDelRes.json();
@@ -440,7 +440,7 @@ export async function runPhase25DurableEvidenceTests(): Promise<{
 
     const missingRes = await getEvidenceDetail(
       new NextRequest(`http://localhost:3000/api/v1/servicing/evidence/${missingUuid}`, { headers: adminHeaders.headers }),
-      { params: { uuid: missingUuid } }
+      { params: Promise.resolve({ uuid: missingUuid }) }
     );
     assert.strictEqual(missingRes.status, 404);
 
@@ -465,7 +465,7 @@ export async function runPhase25DurableEvidenceTests(): Promise<{
       new NextRequest(`http://localhost:3000/api/v1/servicing/evidence/${corruptTarget.objectUuid}?download=true`, {
         headers: adminHeaders.headers,
       }),
-      { params: { uuid: corruptTarget.objectUuid } }
+      { params: Promise.resolve({ uuid: corruptTarget.objectUuid }) }
     );
     assert.strictEqual(corruptDownloadRes.status, 422);
 

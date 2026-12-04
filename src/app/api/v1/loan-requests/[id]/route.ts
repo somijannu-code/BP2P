@@ -21,8 +21,8 @@ function serializeWithBigInt(data: any): any {
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+  context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const auth = RBACGuard.extractAuth(req);
     const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);
@@ -64,8 +64,8 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+  context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const auth = RBACGuard.extractAuth(req);
     const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);

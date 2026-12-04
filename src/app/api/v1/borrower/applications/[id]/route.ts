@@ -6,8 +6,8 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+  context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const auth = RBACGuard.extractAuth(req);
     RBACGuard.requireAuthenticated(auth);
@@ -44,8 +44,8 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+  context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const auth = RBACGuard.extractAuth(req);
     RBACGuard.requireAuthenticated(auth);

@@ -12,8 +12,8 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+  context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const auth = RBACGuard.extractAuth(req);
     const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);

@@ -465,7 +465,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
 
   await test('MKT-E-02: Single marketplace opportunity details redacts borrower identity', async () => {
     const req = await createReq(`/api/v1/marketplace/listings/${testListingId}`, 'GET', lenderA_AuthUserId);
-    const res = await getSingleMarketplaceListingRoute(req, { params: { id: testListingId.toString() } });
+    const res = await getSingleMarketplaceListingRoute(req, { params: Promise.resolve({ id: testListingId.toString() }) });
     assert.strictEqual(res.status, 200);
 
     const json = await res.json();
@@ -510,7 +510,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
       singleBorrowerCapAcknowledged: true,
       aggregateExposureCapAcknowledged: true,
     });
-    const res = await confirmCommitmentRoute(req, { params: { id: createdCommitmentId } });
+    const res = await confirmCommitmentRoute(req, { params: Promise.resolve({ id: createdCommitmentId }) });
     assert.strictEqual(res.status, 400, 'Confirmation without affirmative selection consent must fail');
   });
 
@@ -521,7 +521,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
       singleBorrowerCapAcknowledged: true,
       aggregateExposureCapAcknowledged: true,
     });
-    const res = await confirmCommitmentRoute(req, { params: { id: createdCommitmentId } });
+    const res = await confirmCommitmentRoute(req, { params: Promise.resolve({ id: createdCommitmentId }) });
     assert.strictEqual(res.status, 200);
 
     const json = await res.json();
@@ -536,7 +536,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
 
   await test('MGT-G-01: Lender B cannot read or inspect Lender A commitment (BOLA/IDOR)', async () => {
     const req = await createReq(`/api/v1/lender/commitments/${createdCommitmentId}`, 'GET', lenderB_AuthUserId);
-    const res = await getSingleCommitmentRoute(req, { params: { id: createdCommitmentId } });
+    const res = await getSingleCommitmentRoute(req, { params: Promise.resolve({ id: createdCommitmentId }) });
     assert.strictEqual(res.status, 403, 'Cross-tenant commitment read must return 403');
   });
 
@@ -544,7 +544,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
     const req = await createReq(`/api/v1/lender/commitments/${createdCommitmentId}/withdraw`, 'POST', lenderB_AuthUserId, 'LENDER', undefined, {
       reason: 'Malicious cross-tenant attempt',
     });
-    const res = await withdrawCommitmentRoute(req, { params: { id: createdCommitmentId } });
+    const res = await withdrawCommitmentRoute(req, { params: Promise.resolve({ id: createdCommitmentId }) });
     assert.strictEqual(res.status, 403, 'Cross-tenant commitment withdrawal must be rejected with 403');
   });
 
@@ -552,7 +552,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
     const req = await createReq(`/api/v1/lender/commitments/${createdCommitmentId}/withdraw`, 'POST', lenderA_AuthUserId, 'LENDER', undefined, {
       reason: 'Rebalancing liquid portfolio',
     });
-    const res = await withdrawCommitmentRoute(req, { params: { id: createdCommitmentId } });
+    const res = await withdrawCommitmentRoute(req, { params: Promise.resolve({ id: createdCommitmentId }) });
     assert.strictEqual(res.status, 200);
 
     const json = await res.json();
@@ -709,7 +709,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
 
       // 2. Fetch Lender A investment detail & schedule (verifies actual schema columns)
       const detailReq = await createReq(`/api/v1/lender/investments/${participationId}`, 'GET', lenderA_AuthUserId);
-      const detailRes = await getSingleInvestmentRoute(detailReq, { params: { id: participationId.toString() } });
+      const detailRes = await getSingleInvestmentRoute(detailReq, { params: Promise.resolve({ id: participationId.toString() }) });
       assert.strictEqual(detailRes.status, 200, 'Single investment detail route must succeed');
       const detailJson = await detailRes.json();
       assert.strictEqual(detailJson.investment.schedule.length, 1);
@@ -720,15 +720,15 @@ export async function runPhase20LenderPortalTests(): Promise<{
 
       // 3. Cross-tenant isolation on investment detail (Lender B -> 404) & agreement detail (Lender B -> 403)
       const idorInvReq = await createReq(`/api/v1/lender/investments/${participationId}`, 'GET', lenderB_AuthUserId);
-      const idorInvRes = await getSingleInvestmentRoute(idorInvReq, { params: { id: participationId.toString() } });
+      const idorInvRes = await getSingleInvestmentRoute(idorInvReq, { params: Promise.resolve({ id: participationId.toString() }) });
       assert.strictEqual(idorInvRes.status, 404, 'Lender B must not read Lender A investment detail');
 
       const ownAgrReq = await createReq(`/api/v1/agreements/${agreementId}`, 'GET', lenderA_AuthUserId);
-      const ownAgrRes = await getSingleAgreementRoute(ownAgrReq, { params: { id: agreementId.toString() } });
+      const ownAgrRes = await getSingleAgreementRoute(ownAgrReq, { params: Promise.resolve({ id: agreementId.toString() }) });
       assert.strictEqual(ownAgrRes.status, 200, 'Participant Lender A can inspect own agreement');
 
       const idorAgrReq = await createReq(`/api/v1/agreements/${agreementId}`, 'GET', lenderB_AuthUserId);
-      const idorAgrRes = await getSingleAgreementRoute(idorAgrReq, { params: { id: agreementId.toString() } });
+      const idorAgrRes = await getSingleAgreementRoute(idorAgrReq, { params: Promise.resolve({ id: agreementId.toString() }) });
       assert.strictEqual(idorAgrRes.status, 403, 'Non-participating Lender B cannot inspect agreement');
     } finally {
       // Clean up synthetic repayment/agreement test rows so downstream shared-DB suites start cleanly
@@ -990,8 +990,8 @@ export async function runPhase20LenderPortalTests(): Promise<{
       });
 
       const [confirmResA, confirmResB] = await Promise.all([
-        confirmCommitmentRoute(confirmReqA, { params: { id: draftJsonA.commitment.id } }),
-        confirmCommitmentRoute(confirmReqB, { params: { id: draftJsonB.commitment.id } }),
+        confirmCommitmentRoute(confirmReqA, { params: Promise.resolve({ id: draftJsonA.commitment.id }) }),
+        confirmCommitmentRoute(confirmReqB, { params: Promise.resolve({ id: draftJsonB.commitment.id }) }),
       ]);
 
       const statuses = [confirmResA.status, confirmResB.status].sort((a, b) => a - b);
@@ -1083,8 +1083,8 @@ export async function runPhase20LenderPortalTests(): Promise<{
       });
 
       const [cr1, cr2] = await Promise.all([
-        confirmCommitmentRoute(c1, { params: { id: j1.commitment.id } }),
-        confirmCommitmentRoute(c2, { params: { id: j1.commitment.id } }),
+        confirmCommitmentRoute(c1, { params: Promise.resolve({ id: j1.commitment.id }) }),
+        confirmCommitmentRoute(c2, { params: Promise.resolve({ id: j1.commitment.id }) }),
       ]);
       assert.strictEqual(cr1.status, 200);
       assert.strictEqual(cr2.status, 200);

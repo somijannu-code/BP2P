@@ -635,7 +635,7 @@ export async function runPhase15_2_2FinancialClosureGateTests(): Promise<{
       },
     });
 
-    const res = await postSettlement(req, { params: { id: '9520' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9520' }) });
     assert.strictEqual(res.status, 200);
 
     const auditRes = await db.query(

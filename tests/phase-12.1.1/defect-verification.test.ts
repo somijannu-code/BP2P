@@ -155,7 +155,7 @@ export async function runPhase12_1_1DefectTests(): Promise<{
       // 2. Resume saved draft by ID as Borrower 101
       const resumeRes = await getApplicationById(
         makeSignedRequest(`/api/v1/borrower/applications/${draftId}`, 'GET', borrower101Token),
-        { params: { id: draftId } }
+        { params: Promise.resolve({ id: draftId }) }
       );
       assert.strictEqual(resumeRes.status, 200, 'Owner must be able to resume saved draft');
       const resumeJson = await resumeRes.json();
@@ -167,14 +167,14 @@ export async function runPhase12_1_1DefectTests(): Promise<{
       // 3. Verify another borrower (Borrower 102) CANNOT load Borrower 101's draft
       const crossRes = await getApplicationById(
         makeSignedRequest(`/api/v1/borrower/applications/${draftId}`, 'GET', borrower102Token),
-        { params: { id: draftId } }
+        { params: Promise.resolve({ id: draftId }) }
       );
       assert.strictEqual(crossRes.status, 403, 'Another borrower loading draft must be rejected with 403 Forbidden');
 
       // 4. Verify unauthenticated request CANNOT load draft
       const unauthRes = await getApplicationById(
         makeSignedRequest(`/api/v1/borrower/applications/${draftId}`, 'GET'),
-        { params: { id: draftId } }
+        { params: Promise.resolve({ id: draftId }) }
       );
       assert.strictEqual(unauthRes.status, 401, 'Unauthenticated draft load must return 401 Unauthorized');
 

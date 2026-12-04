@@ -11,14 +11,14 @@
     "test:phase5": "ts-node -O '{\"target\":\"ES2022\",\"module\":\"commonjs\"}' tests/run-all-tests.ts",
     "test:phase6": "npx tsx tests/run-all-tests.ts",
     "test": "npx tsx tests/run-all-tests.ts",
-    "lint": "next lint"
+    "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "lucide-react": "^1.73.0",
-    "next": "^14.2.15",
+    "next": "^16.5.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^3.7.0"

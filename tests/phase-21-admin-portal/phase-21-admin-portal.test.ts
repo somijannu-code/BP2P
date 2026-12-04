@@ -255,7 +255,7 @@ export async function runPhase21AdminPortalTests(): Promise<{
         omitCsrf: true,
         body: { noteText: 'Attempted CSRF note' },
       });
-      const res = await postBorrowerNote(noCsrf, { params: { id: String(borrowerParticipantId) } });
+      const res = await postBorrowerNote(noCsrf, { params: Promise.resolve({ id: String(borrowerParticipantId) }) });
       assert.strictEqual(res.status, 403);
       const j = await res.json();
       assert.strictEqual(j.code, 'CSRF_VALIDATION_FAILED');
@@ -369,7 +369,7 @@ export async function runPhase21AdminPortalTests(): Promise<{
       const noteReq = await createStaffReq(`/api/v1/admin/borrowers/${borrowerParticipantId}`, 'POST', staffIds.opsMaker, 'OPERATIONS_MAKER', {
         body: { noteText: `Verified borrower income doc ${runSuffix}` },
       });
-      const noteRes = await postBorrowerNote(noteReq, { params: { id: String(borrowerParticipantId) } });
+      const noteRes = await postBorrowerNote(noteReq, { params: Promise.resolve({ id: String(borrowerParticipantId) }) });
       assert.strictEqual(noteRes.status, 201);
       const noteId = (await noteRes.json()).note.id;
 
@@ -380,7 +380,7 @@ export async function runPhase21AdminPortalTests(): Promise<{
 
       // Verify VIEW_BORROWER_DOCUMENTS isolation: OPERATIONS_MAKER sees restricted flag, ADMIN sees record
       const makerView = await createStaffReq(`/api/v1/admin/borrowers/${borrowerParticipantId}`, 'GET', staffIds.opsMaker, 'OPERATIONS_MAKER');
-      const mvJson = await (await getSingleBorrower(makerView, { params: { id: String(borrowerParticipantId) } })).json();
+      const mvJson = await (await getSingleBorrower(makerView, { params: Promise.resolve({ id: String(borrowerParticipantId) }) })).json();
       assert.strictEqual(mvJson.documentsAccessRestricted, true);
       assert.strictEqual(mvJson.borrower.panMasked, 'BWRAA1234Z');
     });

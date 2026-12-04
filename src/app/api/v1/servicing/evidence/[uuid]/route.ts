@@ -53,7 +53,7 @@ async function resolveActorParticipantId(db: DatabaseClient, authUserId: number)
 
 export async function GET(
   req: NextRequest,
-  context: { params: { uuid: string } }
+  context: { params: Promise<{ uuid: string }> }
 ) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);
@@ -61,7 +61,8 @@ export async function GET(
       return NextResponse.json({ success: false, code: 'AUTH_REQUIRED', error: 'Authentication required.' }, { status: 401 });
     }
 
-    const objectUuid = (context.params?.uuid || '').trim();
+    const resolvedParams = await context.params;
+    const objectUuid = (resolvedParams?.uuid || '').trim();
     if (!UUID_REGEX.test(objectUuid)) {
       return NextResponse.json({ success: false, code: 'INVALID_EVIDENCE_UUID', error: 'Invalid evidence object UUID.' }, { status: 400 });
     }
@@ -147,7 +148,7 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  context: { params: { uuid: string } }
+  context: { params: Promise<{ uuid: string }> }
 ) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);
@@ -156,7 +157,8 @@ export async function PATCH(
     }
     RBACGuard.requireCsrfForCookieMutation(req, auth);
 
-    const objectUuid = (context.params?.uuid || '').trim();
+    const resolvedParams = await context.params;
+    const objectUuid = (resolvedParams?.uuid || '').trim();
     if (!UUID_REGEX.test(objectUuid)) {
       return NextResponse.json({ success: false, code: 'INVALID_EVIDENCE_UUID', error: 'Invalid evidence object UUID.' }, { status: 400 });
     }
@@ -207,7 +209,7 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  context: { params: { uuid: string } }
+  context: { params: Promise<{ uuid: string }> }
 ) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);
@@ -216,7 +218,8 @@ export async function DELETE(
     }
     RBACGuard.requireCsrfForCookieMutation(req, auth);
 
-    const objectUuid = (context.params?.uuid || '').trim();
+    const resolvedParams = await context.params;
+    const objectUuid = (resolvedParams?.uuid || '').trim();
     if (!UUID_REGEX.test(objectUuid)) {
       return NextResponse.json({ success: false, code: 'INVALID_EVIDENCE_UUID', error: 'Invalid evidence object UUID.' }, { status: 400 });
     }

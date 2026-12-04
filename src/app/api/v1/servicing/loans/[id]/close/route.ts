@@ -4,8 +4,8 @@ import { RBACGuard } from '@/lib/auth/rbac';
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+  context: { params: Promise<{ id: string }> }) {
+  const params = await context.params;
   try {
     const loanId = parseInt(params.id, 10);
     if (isNaN(loanId)) {

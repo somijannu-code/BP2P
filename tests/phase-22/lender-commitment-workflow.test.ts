@@ -910,7 +910,7 @@ export async function runPhase22LenderCommitmentWorkflowTests(): Promise<{
         },
       }
     );
-    const confirmRes = await postConfirmCommitment(confirmReq, { params: { id: commitmentId } });
+    const confirmRes = await postConfirmCommitment(confirmReq, { params: Promise.resolve({ id: commitmentId }) });
     assert.strictEqual(confirmRes.status, 200);
     const confirmJson = await confirmRes.json();
     assert.strictEqual(confirmJson.success, true);
@@ -919,7 +919,7 @@ export async function runPhase22LenderCommitmentWorkflowTests(): Promise<{
 
     // 3. Get Details
     const detailsReq = createMockRequest(`http://127.0.0.1:3000/api/v1/lender/commitments/${commitmentId}`, 'GET', { token });
-    const detailsRes = await getCommitmentDetails(detailsReq, { params: { id: commitmentId } });
+    const detailsRes = await getCommitmentDetails(detailsReq, { params: Promise.resolve({ id: commitmentId }) });
     assert.strictEqual(detailsRes.status, 200);
     const detailsJson = await detailsRes.json();
     assert.strictEqual(detailsJson.commitment.id, commitmentId);
@@ -942,7 +942,7 @@ export async function runPhase22LenderCommitmentWorkflowTests(): Promise<{
         body: { reason: 'API test voluntary withdrawal' },
       }
     );
-    const withdrawRes = await postWithdrawCommitment(withdrawReq, { params: { id: commitmentId } });
+    const withdrawRes = await postWithdrawCommitment(withdrawReq, { params: Promise.resolve({ id: commitmentId }) });
     assert.strictEqual(withdrawRes.status, 200);
     const withdrawJson = await withdrawRes.json();
     assert.strictEqual(withdrawJson.commitment.status, 'WITHDRAWN');

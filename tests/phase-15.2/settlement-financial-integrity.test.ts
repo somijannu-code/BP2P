@@ -203,7 +203,7 @@ export async function runPhase15_2SettlementTests(): Promise<{ passed: number; f
       },
     });
 
-    const res = await postSettlement(req, { params: { id: '9101' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9101' }) });
     assert.strictEqual(res.status, 200, 'Maker proposing waiver must return 200');
     const json = await res.json();
     assert.strictEqual(json.success, true);
@@ -237,7 +237,7 @@ export async function runPhase15_2SettlementTests(): Promise<{ passed: number; f
       },
     });
 
-    const res = await postSettlement(req, { params: { id: '9101' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9101' }) });
     assert.strictEqual(res.status, 403, 'Self-approval must return 403');
     const json = await res.json();
     assert.strictEqual(json.code, 'MAKER_CHECKER_SELF_APPROVAL_PROHIBITED');
@@ -259,7 +259,7 @@ export async function runPhase15_2SettlementTests(): Promise<{ passed: number; f
       },
     });
 
-    const res = await postSettlement(req, { params: { id: '9101' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9101' }) });
     assert.strictEqual(res.status, 403, 'Execution without Checker approval must return 403');
     const json = await res.json();
     assert.strictEqual(json.code, 'UNAUTHORIZED_WAIVER_EXECUTION');
@@ -282,7 +282,7 @@ export async function runPhase15_2SettlementTests(): Promise<{ passed: number; f
       },
     });
 
-    const res = await postSettlement(req, { params: { id: '9101' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9101' }) });
     assert.strictEqual(res.status, 200, 'Independent Checker approval must return 200');
     const json = await res.json();
     assert.strictEqual(json.success, true);

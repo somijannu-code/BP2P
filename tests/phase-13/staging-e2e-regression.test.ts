@@ -218,7 +218,7 @@ export async function runPhase13StagingE2ERegression(existingHarness?: StagingPo
 
       const getRes = await appByIdGET(
         makeReq(`http://localhost:3000/api/v1/borrower/applications/${appId}`, { token: borrowerToken }),
-        { params: { id: String(appId) } }
+        { params: Promise.resolve({ id: String(appId) }) }
       );
       assert.strictEqual(getRes.status, 200);
 
@@ -229,7 +229,7 @@ export async function runPhase13StagingE2ERegression(existingHarness?: StagingPo
           csrf: borrowerCsrf,
           body: { requestedAmountPaise: 3000000, loanPurpose: 'Medical Procedure' },
         }),
-        { params: { id: String(appId) } }
+        { params: Promise.resolve({ id: String(appId) }) }
       );
       assert.strictEqual(patchRes.status, 200);
 
@@ -240,7 +240,7 @@ export async function runPhase13StagingE2ERegression(existingHarness?: StagingPo
           csrf: borrowerCsrf,
           body: {},
         }),
-        { params: { id: String(appId) } }
+        { params: Promise.resolve({ id: String(appId) }) }
       );
       assert.strictEqual(subRes.status, 200);
     });

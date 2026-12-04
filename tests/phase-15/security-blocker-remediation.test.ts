@@ -370,7 +370,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
     const req = createMockRequest('/api/v1/servicing/loans/9001/settlement', 'POST', {
       body: { action: 'GENERATE_QUOTE' },
     });
-    const res = await postSettlement(req, { params: { id: '9001' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9001' }) });
     assert.strictEqual(res.status, 401, 'Anonymous quote request must return 401');
   });
 
@@ -379,7 +379,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
       token: borrower101Token, // Borrower 101 trying to access Loan 9002 (owned by 102)
       body: { action: 'GENERATE_QUOTE' },
     });
-    const res = await postSettlement(req, { params: { id: '9002' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9002' }) });
     assert.strictEqual(res.status, 403, 'Cross-borrower settlement quote must return 403');
   });
 
@@ -391,7 +391,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
         waiverPaise: 5000000, // Attempting to grant ₹50,000 waiver
       },
     });
-    const res = await postSettlement(req, { params: { id: '9001' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9001' }) });
     assert.strictEqual(res.status, 403, 'Self-specified waiver must be rejected with 403');
     const json = await res.json();
     assert.strictEqual(json.code, 'UNAUTHORIZED_WAIVER');
@@ -404,7 +404,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
         action: 'GENERATE_QUOTE',
       },
     });
-    const res = await postSettlement(req, { params: { id: '9001' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9001' }) });
     assert.strictEqual(res.status, 200, 'Legitimate standard payoff quote must succeed');
     const json = await res.json();
     assert.strictEqual(json.success, true);
@@ -419,7 +419,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
         waiverPaise: 10000, // ₹100 authorized concession
       },
     });
-    const res = await postSettlement(req, { params: { id: '9001' } });
+    const res = await postSettlement(req, { params: Promise.resolve({ id: '9001' }) });
     assert.strictEqual(res.status, 200, 'Operations quote with waiver must succeed');
     const json = await res.json();
     assert.strictEqual(BigInt(json.data.prepayment_waiver_paise), 10000n);
@@ -431,7 +431,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
       token: opsToken,
       body: { action: 'GENERATE_QUOTE' },
     });
-    const opsRes = await postSettlement(opsReq, { params: { id: '9002' } });
+    const opsRes = await postSettlement(opsReq, { params: Promise.resolve({ id: '9002' }) });
     const opsJson = await opsRes.json();
     const quoteUuid = opsJson.data.quote_uuid;
     const totalPaise = opsJson.data.total_settlement_paise;
@@ -445,7 +445,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
         paymentAmountPaise: totalPaise,
       },
     });
-    const attackRes = await postSettlement(attackReq, { params: { id: '9002' } });
+    const attackRes = await postSettlement(attackReq, { params: Promise.resolve({ id: '9002' }) });
     assert.strictEqual(attackRes.status, 403, 'Cross-user settlement execution must return 403');
   });
 
@@ -459,7 +459,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
         amountPaise: 500000,
       },
     });
-    const res = await postRepayments(req, { params: { id: '9002' } });
+    const res = await postRepayments(req, { params: Promise.resolve({ id: '9002' }) });
     assert.strictEqual(res.status, 403, 'Cross-borrower repayment must return 403');
   });
 
@@ -472,7 +472,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
       },
     });
 
-    const res = await postRepayments(req, { params: { id: '9001' } });
+    const res = await postRepayments(req, { params: Promise.resolve({ id: '9001' }) });
     assert.strictEqual(res.status, 200, 'Authorized repayment must succeed');
 
     // Verify in database that allocated_by is derived from session and NOT spoofed string
