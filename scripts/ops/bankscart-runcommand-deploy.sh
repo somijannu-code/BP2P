@@ -37,6 +37,44 @@ validate_sha() {
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "Invalid 40-char lowercase Git SHA"
 }
 
+verify_archive_safety() {
+  local archive="$1"
+  local require_provenance="${2:-yes}"
+  local owner_uid mode
+  owner_uid="$(stat -c '%u' "$archive" 2>/dev/null || stat -f '%u' "$archive")"
+  [ "$owner_uid" = "0" ] || die "Archive must be owned by root (uid 0): $archive"
+  mode="$(stat -c '%a' "$archive" 2>/dev/null || stat -f '%Lp' "$archive")"
+  case "$mode" in
+    *[2367]?|*[2367]) die "Archive must not be group/world writable (mode $mode): $archive" ;;
+  esac
+
+  if [ "$require_provenance" = "yes" ]; then
+    local sha_file="${archive}.sha256"
+    [ -f "$sha_file" ] || die "Missing provenance checksum file: $sha_file"
+    local sha_owner
+    sha_owner="$(stat -c '%u' "$sha_file" 2>/dev/null || stat -f '%u' "$sha_file")"
+    [ "$sha_owner" = "0" ] || die "Checksum file must be owned by root: $sha_file"
+    (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$sha_file")" --status) || die "Archive checksum verification failed"
+  fi
+
+  local bad_entries
+  if [ "$require_provenance" = "yes" ]; then
+    bad_entries="$(tar -tvzf "$archive" | awk '
+      $1 !~ /^[-d]/ { print "DISALLOWED_TYPE:" $0; exit }
+      {
+        path = $NF
+        if (path ~ /^\// || path ~ /(^|\/)\.\.(\/|$)/) { print "PATH_TRAVERSAL:" path; exit }
+        if (path ~ /^(\.\/)?(etc\/|systemd\/|\.env|lendenclub_p2p\.db)/) { print "PROTECTED_PATH:" path; exit }
+      }
+    ')"
+  else
+    bad_entries="$(tar -tzf "$archive" | awk '
+      /^\// || /(^|\/)\.\.(\/|$)/ { print "PATH_TRAVERSAL:" $0; exit }
+    ')"
+  fi
+  [ -z "$bad_entries" ] || die "Archive safety check failed: $bad_entries"
+}
+
 cmd_diag() {
   [ $# -eq 0 ] || die "diag takes no arguments"
   echo "=== SSH & FIREWALL ==="
@@ -85,9 +123,18 @@ cmd_deploy() {
   printf '%s  %s\n' "$ROLLBACK_SHA256" "$ROLLBACK_ARCHIVE" | sha256sum -c --status || die "Rollback archive SHA-256 mismatch"
   tar -tzf "$ROLLBACK_ARCHIVE" >/dev/null || die "Rollback archive integrity check failed"
 
+  verify_archive_safety "$tarball" "yes"
+  if command -v git >/dev/null 2>&1; then
+    local arc_sha
+    arc_sha="$(gzip -dc "$tarball" | git get-tar-commit-id 2>/dev/null || true)"
+    if [ -n "$arc_sha" ]; then
+      [ "$arc_sha" = "$sha" ] || die "Archive Git SHA ($arc_sha) does not match target ($sha)"
+    fi
+  fi
+
   local ts pre_backup db_tmp
   ts="$(date -u '+%Y%m%dT%H%M%SZ')"
-  pre_backup="${BACKUP_DIR}/pre-phase52-${ts}.tar.gz"
+  pre_backup="${BACKUP_DIR}/pre-phase53-${ts}.tar.gz"
   tar --exclude=node_modules --exclude=.next/cache --exclude=.git -czf "$pre_backup" -C "$APP_DIR" .
   tar -tzf "$pre_backup" >/dev/null || die "Fresh backup verification failed"
   echo "[OK] Fresh backup created: $pre_backup"
@@ -123,6 +170,7 @@ cmd_rollback() {
   [ $# -eq 0 ] || die "rollback takes no arguments"
   [ -f "$ROLLBACK_ARCHIVE" ] || die "Rollback archive missing"
   printf '%s  %s\n' "$ROLLBACK_SHA256" "$ROLLBACK_ARCHIVE" | sha256sum -c --status || die "Rollback archive SHA-256 mismatch"
+  verify_archive_safety "$ROLLBACK_ARCHIVE" "no"
   tar -tzf "$ROLLBACK_ARCHIVE" >/dev/null || die "Rollback archive integrity check failed"
   local db_tmp
   db_tmp="$(mktemp /tmp/bankscart-db-XXXXXX.db)"
