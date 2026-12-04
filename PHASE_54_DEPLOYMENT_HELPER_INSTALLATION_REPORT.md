@@ -8,8 +8,8 @@
 
 ## 1. Installation Status
 
-- **Installed on `bankscart-staging-app-01`?** **NO** (no owner Serial Console / root session available).
-- **Local Syntax Verification (`bash -n`):** `BASH_SYNTAX_OK`.
+- **Installed on `bankscart-staging-app-01`?** **NO** (owner Cloud Shell Serial Console key `SHA256:G1tjHkSp8F9iq8N6YoeYpPUsSnnLGF1n43qvlnvwd4A` is browser-only; SSH to `opc@129.225.77.49:22` still resets).
+- **Verified Local Helper SHA-256 (`scripts/ops/bankscart-runcommand-deploy.sh`):** `57980758aed5a4cf2d894fae77ec592e64ce96ecbdb8c886fbdc8c05f2b48924` (`BASH_SYNTAX_OK`).
 - **Target Release Provenance (`bc2e259ef40428626ca1799b6c0676624db522df`):**
   - `git archive --format=tar.gz` SHA-256: `5a7eb4cdaaee96a9651da0cfe43af63b54d10e514ea202b71ef5114b37986a7e` (`51,194,052` bytes).
 

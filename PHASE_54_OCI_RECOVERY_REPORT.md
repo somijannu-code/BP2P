@@ -10,8 +10,8 @@
 
 ## 1. Owner Serial Console & Privileged Session Check
 
-- **OCI Console Connections (`oci compute instance-console-connection list`):** `0` active console connections on `bankscart-staging-app-01`.
-- **Privileged Session Status:** No owner OCI Serial Console session or `opc` SSH session is available (`SUDO_NOPASSWD=NO` on `ocarun`; `opc@129.225.77.49:22` previously reset at `kex_exchange_identification` due to external `MaxStartups` saturation).
+- **OCI Console Connections (`oci compute instance-console-connection list`):** `1` `ACTIVE` Cloud Shell Serial Console connection exists (`ocid1.instanceconsoleconnection.oc1.ap-hyderabad-1.anuhsljry3sqn4qcnajx2kjic4t5cfng7gtx3ovw7uenkcyfyz6cxkgriejq`, created `2026-12-04T10:21:10.984Z`, key fingerprint `SHA256:G1tjHkSp8F9iq8N6YoeYpPUsSnnLGF1n43qvlnvwd4A`). That temporary key resides in the owner's browser OCI Cloud Shell, not in the local Mac `~/.ssh/` (`SHA256:PPQ3YPHUTFaRA6O2N+xdhsa01dZF2aolov6DyVkNoQ0`).
+- **Privileged Session Status:** Local agent cannot type into the owner's browser Cloud Shell Serial Console, `SUDO_NOPASSWD=NO` on `ocarun`, and `opc@129.225.77.49:22` still resets at `kex_exchange_identification` (`Connection reset by peer`).
 - **Authentication & Isolation Compliance:** No authentication bypass or repeated SSH retries were attempted; `crm-server` and `subnet-crm-server` were not modified; OCI Run Command (`bankscart-staging-runcommand-dg`, `bankscart-staging-runcommand-policy`) was preserved.
 
 ---
