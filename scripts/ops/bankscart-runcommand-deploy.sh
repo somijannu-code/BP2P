@@ -12,7 +12,11 @@ export PATH="/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 APP_DIR="/var/www/bankscart"
 ENV_FILE="/etc/bankscart/bankscart.env"
 BACKUP_DIR="/var/backups/bankscart-predeploy"
+RELEASES_DIR="/var/www/bankscart-releases"
 ROLLBACK_ARCHIVE="${BACKUP_DIR}/pre-phase46-3e9f608.tar.gz"
+ROLLBACK_SHA256="6525cbcb4f192753fc1e0f3adc5d7e4705a9db5dc85cd3dd09d0c0c9e0e7c8cd"
+TARGET_SHA="bc2e259ef40428626ca1799b6c0676624db522df"
+TARGET_ARCHIVE="${RELEASES_DIR}/bankscart-bc2e259.tar.gz"
 
 die() {
   echo "[ERROR] $*" >&2
@@ -34,6 +38,7 @@ validate_sha() {
 }
 
 cmd_diag() {
+  [ $# -eq 0 ] || die "diag takes no arguments"
   echo "=== SSH & FIREWALL ==="
   systemctl is-active sshd || true
   sshd -T | grep -iE "persource|maxstartups|maxauthtries|allowusers|port " || true
@@ -66,17 +71,23 @@ cmd_unban_ip() {
 cmd_deploy() {
   [ $# -eq 2 ] || die "Usage: deploy <40-hex-sha> <archive-tgz-path>"
   local sha="$1"
-  local tarball="$2"
+  local raw_tarball="$2"
   validate_sha "$sha"
-  [ -f "$tarball" ] || die "Release archive not found: $tarball"
-  [[ "$tarball" == /tmp/* || "$tarball" == /var/backups/bankscart-predeploy/* ]] || die "Archive path outside allowed directories"
+  local base_name
+  base_name="$(basename "$raw_tarball")"
+  [[ "$base_name" =~ ^[a-zA-Z0-9._-]+\.(tar\.gz|tgz)$ ]] || die "Invalid archive filename"
+  local tarball
+  tarball="$(realpath -e "$raw_tarball" 2>/dev/null || true)"
+  [ -f "$tarball" ] || die "Release archive not found: $raw_tarball"
+  [[ "$tarball" == "${RELEASES_DIR}/"* || "$tarball" == "${BACKUP_DIR}/"* ]] || die "Archive path outside approved directories"
   [ -f "$ENV_FILE" ] || die "Protected env file missing: $ENV_FILE"
   [ -f "$ROLLBACK_ARCHIVE" ] || die "Rollback archive missing: $ROLLBACK_ARCHIVE"
+  printf '%s  %s\n' "$ROLLBACK_SHA256" "$ROLLBACK_ARCHIVE" | sha256sum -c --status || die "Rollback archive SHA-256 mismatch"
   tar -tzf "$ROLLBACK_ARCHIVE" >/dev/null || die "Rollback archive integrity check failed"
 
   local ts pre_backup db_tmp
   ts="$(date -u '+%Y%m%dT%H%M%SZ')"
-  pre_backup="${BACKUP_DIR}/pre-phase51-${ts}.tar.gz"
+  pre_backup="${BACKUP_DIR}/pre-phase52-${ts}.tar.gz"
   tar --exclude=node_modules --exclude=.next/cache --exclude=.git -czf "$pre_backup" -C "$APP_DIR" .
   tar -tzf "$pre_backup" >/dev/null || die "Fresh backup verification failed"
   echo "[OK] Fresh backup created: $pre_backup"
@@ -103,8 +114,15 @@ cmd_deploy() {
   [ "$admin_code" = "401" ] || die "Expected HTTP 401 from unauthenticated /api/v1/admin/analytics, got ${admin_code}"
 }
 
+cmd_deploy_target() {
+  [ $# -eq 0 ] || die "deploy-target takes no arguments"
+  cmd_deploy "$TARGET_SHA" "$TARGET_ARCHIVE"
+}
+
 cmd_rollback() {
+  [ $# -eq 0 ] || die "rollback takes no arguments"
   [ -f "$ROLLBACK_ARCHIVE" ] || die "Rollback archive missing"
+  printf '%s  %s\n' "$ROLLBACK_SHA256" "$ROLLBACK_ARCHIVE" | sha256sum -c --status || die "Rollback archive SHA-256 mismatch"
   tar -tzf "$ROLLBACK_ARCHIVE" >/dev/null || die "Rollback archive integrity check failed"
   local db_tmp
   db_tmp="$(mktemp /tmp/bankscart-db-XXXXXX.db)"
@@ -118,13 +136,14 @@ cmd_rollback() {
   "${APP_DIR}/scripts/ops/bankscart-ops-check.sh" "http://127.0.0.1:3000"
 }
 
-[ $# -ge 1 ] || die "Usage: $0 {diag|unban-ip <IPV4>|deploy <SHA> <TARBALL>|rollback}"
+[ $# -ge 1 ] || die "Usage: $0 {diag|unban-ip <IPV4>|deploy <SHA> <TARBALL>|deploy-target|rollback}"
 op="$1"
 shift
 case "$op" in
   diag) cmd_diag "$@" ;;
   unban-ip) cmd_unban_ip "$@" ;;
   deploy) cmd_deploy "$@" ;;
+  deploy-target) cmd_deploy_target "$@" ;;
   rollback) cmd_rollback "$@" ;;
   *) die "Unsupported operation: $op" ;;
 esac
