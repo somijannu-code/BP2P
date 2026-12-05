@@ -1,44 +1,68 @@
+// =============================================================================
+// POST /api/v1/admin/compliance/cases/[id]/decision: checker decision on a compliance case.
+// Phase 59 security fix: the checker identity is derived ONLY from the verified session.
+// (Previously `body.checkerUserId` was trusted, letting a maker approve their own case by
+// supplying another user id, which bypassed maker-checker segregation of duties.)
+// =============================================================================
+
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { MakerCheckerEngine } from '@/lib/compliance/maker-checker';
 
-export async function POST(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }) {
+const DECISIONS = new Set(['APPROVED', 'OVERRULED_REJECT', 'RETURNED_TO_MAKER']);
+
+export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   const params = await context.params;
-  try {
-    const auth = RBACGuard.extractAuth(req);
-    if (!auth.isOperations && !auth.isCompliance) {
-      throw new Error("Access Denied: Compliance decision restricted to compliance checkers.");
-    }
+  // Session is verified against the revocation store (a revoked checker session cannot decide).
+  const auth = await RBACGuard.extractAuthVerified(req);
 
-    const caseId = params.id;
-    const body = await req.json();
-
-    const checkerUserId = Number(body.checkerUserId) || Number(auth.userId) || 202;
-    const decision = body.decision; // 'APPROVED' | 'OVERRULED_REJECT' | 'RETURNED_TO_MAKER'
-    const notes = body.notes || 'Checker final evaluation.';
-
-    const result = await MakerCheckerEngine.executeCheckerDecision(
-      caseId,
-      checkerUserId,
-      decision,
-      notes
-    );
-
-    return NextResponse.json({
-      success: true,
-      message: `Checker decision '${decision}' executed successfully.`,
-      result,
-    });
-  } catch (err: any) {
+  if (!auth.isAuthenticated) {
+    return NextResponse.json({ success: false, code: 'AUTHENTICATION_REQUIRED', error: 'Sign in required.' }, { status: 401 });
+  }
+  if (!auth.isChecker && !auth.isCompliance) {
     return NextResponse.json(
-      {
-        success: false,
-        error: err.message,
-        code: err.message.includes('Segregation of Duties') ? 'MAKER_CHECKER_SELF_APPROVAL_BLOCKED' : 'COMPLIANCE_ERROR',
-      },
-      { status: 400 }
+      { success: false, code: 'CHECKER_ROLE_REQUIRED', error: 'Only a checker or compliance officer can decide a compliance case.' },
+      { status: 403 }
+    );
+  }
+
+  const checkerUserId = Number(auth.authUserId || auth.userId);
+  if (!Number.isInteger(checkerUserId) || checkerUserId <= 0) {
+    return NextResponse.json({ success: false, code: 'AUTHENTICATION_REQUIRED', error: 'Session identity could not be resolved.' }, { status: 401 });
+  }
+
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ success: false, code: 'INVALID_INPUT', error: 'Request body must be JSON.' }, { status: 400 });
+  }
+
+  if (body.checkerUserId !== undefined && Number(body.checkerUserId) !== checkerUserId) {
+    return NextResponse.json(
+      { success: false, code: 'CHECKER_IDENTITY_MISMATCH', error: 'The checker is always the signed-in user.' },
+      { status: 403 }
+    );
+  }
+
+  const decision = String(body.decision || '');
+  if (!DECISIONS.has(decision)) {
+    return NextResponse.json({ success: false, code: 'INVALID_DECISION', error: 'decision must be APPROVED, OVERRULED_REJECT or RETURNED_TO_MAKER.' }, { status: 400 });
+  }
+  const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 2000) : '';
+  if (decision === 'OVERRULED_REJECT' && notes.length < 10) {
+    return NextResponse.json({ success: false, code: 'REASON_REQUIRED', error: 'A rejection must include the reason (at least 10 characters).' }, { status: 400 });
+  }
+
+  try {
+    const result = await MakerCheckerEngine.executeCheckerDecision(params.id, checkerUserId, decision as any, notes || 'Checker final evaluation.');
+    return NextResponse.json({ success: true, message: `Checker decision '${decision}' executed successfully.`, result });
+  } catch (err: any) {
+    const msg = String(err?.message || 'Compliance decision failed.');
+    const selfApproval = msg.includes('Segregation of Duties');
+    return NextResponse.json(
+      { success: false, error: msg, code: selfApproval ? 'MAKER_CHECKER_SELF_APPROVAL_BLOCKED' : 'COMPLIANCE_ERROR' },
+      { status: selfApproval ? 403 : 400 }
     );
   }
 }

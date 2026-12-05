@@ -13,12 +13,23 @@ There are three tracks. Only Track 1 is engineering. Go-live needs all three.
 |---|---|---|---|
 | **57: Integrity closure** | Make CI real, remove the unsafe legacy prototype surface | `ci.yml` parses; `tsx` declared; 7 legacy mutating routes + `/api/state` + `/api/pin` return 410; new tests green; first GitHub Actions run with real jobs | Approval to push the branch |
 | **58: KYC from PAN + Aadhaar (ADR-001)** | Verified identity (DigiLocker Aadhaar e-document / CKYC + PAN verification + face match) for borrowers and lenders; straight-through when clean, maker-checker for exceptions; makes Model A commitment reachable | `identity_records` written from verified sources; exceptions create compliance cases; maker≠checker → `KYC_VERIFIED`; single onboarding status; tests | Decided 2026-12-05 (ADR-001). **58.1–58.7 done 2026-12-05 (2,501/0); migration 040 applied to Neon sandbox (owner-run, backed up)**; UI browser walkthrough pending a sandbox test account; live providers need contracts |
-| **59: Commitment → loan formation E2E (sandbox)** | Prove commitment, confirm, withdraw, funding threshold, loan formation readiness | Synthetic sandbox UAT passes with cleanup; NOT_TESTED items closed | Approval to write synthetic rows to the Neon sandbox |
+| **59: Commitment → loan formation E2E (sandbox)** | Prove commitment, confirm, withdraw, funding threshold, loan formation readiness | **Done 2026-12-05 in-process (both KYC paths, 2,544/0)**; maker-checker bypass fixed; Neon run = owner command | Owner runs `npx tsx scripts/ops/sandbox-uat-phase59.ts` |
 | **60: Agreements → pre-disbursement E2E (sandbox)** | Agreement publish / accept / reject; readiness gates | Sandbox UAT; eSign stays simulated | — |
 | **61: Servicing E2E (sandbox)** | Schedules, simulated repayments, delinquency, reconciliation, closure | Sandbox UAT | — |
 | **62: UI consolidation** | Remove `P2PContext` / `lib/db.ts` legacy UI dependencies; all portals on `/api/v1` | 89+ pages build; browser smoke tests; legacy SQLite layer deleted (DB file left on disk) | — |
 | **63: Security hardening** | Nonce-based CSP; ESLint / eslint-config-next major upgrade (clears the dev vulnerabilities); authorization matrix test for all 158 routes; rate-limit review | 0 high dev vulnerabilities; route-auth matrix test | — |
 | **64: Staging release** | Deploy to OCI staging from green CI; full UAT; DR drill | Staging UAT report | Approval for the staging deploy |
+
+### Go-live phases (live APIs, sandbox removed)
+
+| Phase | Goal | Exit criteria | Owner input needed |
+|---|---|---|---|
+| **65: Live provider integration** | Replace each sandbox adapter with the contracted live provider, tested in the provider's UAT environment: PAN, DigiLocker / KYC aggregator, CKYC, face match, AML screening, credit bureaus, eSign, eNACH, trustee escrow bank, payment, SMS / email | Each adapter passes contract tests in provider UAT; LIVE flags still **off** | Signed contracts + UAT credentials per provider |
+| **66: Production readiness** | Production infrastructure (owner-authorised `terraform apply`), production database + DR drill, independent penetration test and IS audit, Board-approved policy loaded, RBI registration and NOF recorded in the evidence registry | All 21 evidence categories VERIFIED; pen-test findings closed; go / no-go sign-off | Track 2 complete; management authorisation |
+| **67: Controlled pilot (FIRST LIVE)** | `FINANCIAL_ENVIRONMENT=production`; LIVE flags switched on one at a time with written approval; limited invited lenders / borrowers, low caps; daily reconciliation | Clean reconciliation for the pilot period; no Sev-1 incidents | Per-flag written approval |
+| **68: Public launch** | Open registration; caps to policy limits; monitoring and on-call | Pilot review signed off | Management go-live decision |
+
+The code already enforces this order: live operations stay blocked until the RBI registration and NOF records are present and maker-checker approved, whatever the environment variables say.
 
 ## Track 2: Regulatory and business prerequisites (owner / legal / compliance)
 

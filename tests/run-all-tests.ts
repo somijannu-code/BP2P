@@ -105,6 +105,7 @@ import { runPhase57CiAndLegacyDecommissionTests } from './phase-57/ci-and-legacy
 import { runPhase57PortalRoutingAndLoginTests } from './phase-57/portal-routing-and-login.test';
 import { runPhase58IdentityVerificationTests } from './phase-58/identity-verification.test';
 import { runPhase58KycUiAndPanConsolidationTests } from './phase-58/kyc-ui-and-pan-consolidation.test';
+import { runPhase59CommitmentUatTests } from './phase-59/commitment-uat.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -220,6 +221,7 @@ async function main() {
     { name: 'Phase 57.3 Session-Aware Routing, Sign-In & Open-Redirect Protection', fn: runPhase57PortalRoutingAndLoginTests },
     { name: 'Phase 58 KYC Identity from PAN + Aadhaar, STP & Exception Review', fn: runPhase58IdentityVerificationTests },
     { name: 'Phase 58.6 KYC UI, DPDP Consent Gate, Tipping-off Safety & PAN Consolidation', fn: runPhase58KycUiAndPanConsolidationTests },
+    { name: 'Phase 59 Model A Lender Commitment End-to-End (straight-through + officer review)', fn: runPhase59CommitmentUatTests },
   ];
 
   for (const suite of suites) {
