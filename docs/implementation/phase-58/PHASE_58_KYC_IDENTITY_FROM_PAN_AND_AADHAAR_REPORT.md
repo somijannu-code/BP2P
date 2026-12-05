@@ -54,6 +54,23 @@ Updated existing tests (behaviour change, not weakening):
 
 ## Open items
 
-1. **Migration 040 is not applied to the Neon sandbox.** Until it is, the lender and borrower onboarding APIs on localhost (which use Neon) will fail when writing the new identity columns. Applying it is a database write and needs owner approval.
+1. ~~Migration 040 is not applied to the Neon sandbox.~~ **Done 2026-12-05 (owner-approved, owner-run)**. See the section below.
 2. **Two parallel PAN checks exist.** `VerificationService` (`/onboarding/verification/pan`, writes `verification_cases`, read by eligibility) and the new identity service. In unit isolation, eligibility still reports "PAN verification MISSING" and "penny-drop missing" because those come from the separate verification routes, which the live UAT performs. Next step (58.6): make the identity decision also produce the PAN verification case, or have eligibility accept the verified identity record, and add the DigiLocker consent + selfie UI.
 3. Live providers (DigiLocker requester / KYC aggregator, PAN verification, CKYC, face match) need owner contracts and legal approval before any live flag is enabled.
+
+## Neon sandbox migration 040 (owner-approved, executed on the owner's Mac)
+
+Command: `npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=040`. Evidence: `neon-migration-040-evidence.json` (no credentials; scanned).
+
+| Step | Result |
+|---|---|
+| Environment gates | PASS: `FINANCIAL_ENVIRONMENT=sandbox`, 11/11 `LIVE_*_ENABLED=false`, `APP_ENV=staging` |
+| Target | Neon direct (unpooled) endpoint, database `neondb`, PostgreSQL 18.7 (`180007`) |
+| Pre-state | 39 migrations applied, only `040` pending; 1 participant / 1 auth user present (not created by this phase) |
+| Backup (before any change) | PASS: `pg_dump -Fc` 713,194 B, 1,350 TOC entries, 61.7 s; AES-256-GCM → `.staging-backups/neon/neondb-pre-040-2026-12-05T10-39-37-987Z.dump.enc` (ciphertext SHA-256 `8a90d025…9029`, plaintext SHA-256 `377ea65d…8a22`); decrypt round-trip verified; key stored outside the repo in `~/.bankscart-backup-keys/` |
+| Apply | PASS: `040_identity_verification_and_kyc_cases.sql` via `MigrationRunner` (single transaction) |
+| Post-verify | PASS: 40 migrations (latest `040`), `identity_verification_decisions` present, 2 new unique indexes, 2 immutability triggers, `identity_records.aadhaar_masked` nullable |
+| App readiness (`GET localhost:3000/api/ready`, 10:40 UTC) | `READY`; migrations "40/40 forward-only migrations applied"; database and Redis `UP`; financial execution gates `LOCKED` |
+
+Rollback: the migration is additive. If ever needed, restore the encrypted pre-040 backup into a **new** Neon branch, verify, then repoint `DATABASE_URL` (owner-approved).
+Note: the OCI staging server (if running older code) is unaffected. `MigrationRunner` ignores applied versions it has no file for, and old code never writes the new columns.
