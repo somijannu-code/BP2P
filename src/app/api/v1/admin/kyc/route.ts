@@ -41,12 +41,31 @@ export async function GET(req: NextRequest) {
       db.query<any>(`SELECT COUNT(*)::int AS total FROM verification_cases vc WHERE ${whereClause};`, params),
       db.query<any>(
         `SELECT vc.id, vc.participant_id, vc.auth_user_id, vc.verification_type, vc.provider_name,
-                vc.status, vc.input_identifier_masked, vc.is_simulated, vc.maker_user_id, vc.maker_notes,
-                vc.checker_user_id, vc.checker_notes, vc.decision_reason, vc.created_at, vc.updated_at,
+                vc.status, vc.review_status, vc.input_identifier_masked, vc.is_simulated,
+                COALESCE(maker_evt.actor_user_id, vc.reviewer_user_id) AS maker_user_id,
+                maker_evt.reason AS maker_notes,
+                checker_evt.actor_user_id AS checker_user_id,
+                COALESCE(checker_evt.reason, vc.reviewer_notes) AS checker_notes,
+                COALESCE(vc.reviewer_decision, vc.error_message) AS decision_reason,
+                vc.created_at, vc.updated_at,
                 p.participant_type, p.email, coa.status AS onboarding_status, coa.kyc_risk_category
          FROM verification_cases vc
          JOIN participants p ON p.id = vc.participant_id
          LEFT JOIN customer_onboarding_applications coa ON coa.participant_id = vc.participant_id
+         LEFT JOIN LATERAL (
+           SELECT vre.actor_user_id, vre.reason
+           FROM verification_review_events vre
+           WHERE vre.case_id = vc.id AND vre.action_type = 'MAKER_RECOMMENDED'
+           ORDER BY vre.created_at DESC
+           LIMIT 1
+         ) maker_evt ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT vre.actor_user_id, vre.reason
+           FROM verification_review_events vre
+           WHERE vre.case_id = vc.id AND vre.action_type IN ('CHECKER_APPROVED', 'CHECKER_REJECTED')
+           ORDER BY vre.created_at DESC
+           LIMIT 1
+         ) checker_evt ON TRUE
          WHERE ${whereClause}
          ORDER BY CASE WHEN vc.status IN ('MANUAL_REVIEW', 'FAILED', 'PENDING') THEN 1 ELSE 2 END, vc.created_at DESC
          LIMIT $${params.length + 1} OFFSET $${params.length + 2};`,
