@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { isProtectedPagePath, isSafeNextPath, SESSION_COOKIE_NAMES } from '@/lib/auth/portal-routing';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -71,6 +72,24 @@ export function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
   const origin = req.headers.get('origin')?.trim().replace(/\/$/, '') || null;
   const clientIp = extractTrustedClientIp(req);
+
+  // 0. Phase 57.3: Signed-out visitors to portal pages are redirected to /login.
+  //    This is a UX guard only (cookie presence); every portal API still verifies the
+  //    session signature and server-side revocation store.
+  if ((method === 'GET' || method === 'HEAD') && !pathname.startsWith('/api/') && isProtectedPagePath(pathname)) {
+    const hasSessionCookieForPage = SESSION_COOKIE_NAMES.some((name) => Boolean(req.cookies.get(name)?.value));
+    if (!hasSessionCookieForPage) {
+      const loginUrl = req.nextUrl.clone();
+      loginUrl.pathname = '/login';
+      loginUrl.search = '';
+      const next = `${pathname}${req.nextUrl.search}`;
+      if (isSafeNextPath(next)) loginUrl.searchParams.set('next', next);
+      const redirect = NextResponse.redirect(loginUrl, 307);
+      redirect.headers.set('X-Request-Id', correlationId);
+      redirect.headers.set('Cache-Control', 'no-store');
+      return redirect;
+    }
+  }
 
   // 1. Strict CORS Policy on /api/* endpoints (never allow '*' with credentials)
   if (pathname.startsWith('/api/') && origin) {

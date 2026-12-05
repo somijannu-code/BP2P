@@ -60,3 +60,20 @@ Updated: `tests/phase-13/staging-auth-and-security.test.ts` Auth 11 — `/api/st
 ## Rollback
 
 Revert the Phase 57 commit on `phase-57/integrity-closure`. No database, environment, flag or infrastructure changes were made. `FINANCIAL_ENVIRONMENT=sandbox`; all 11 `LIVE_*_ENABLED=false`.
+
+---
+
+## 57.3 — Session-aware home page, sign-in page, portal guard
+
+| Change | Detail |
+|---|---|
+| `src/lib/auth/portal-routing.ts` (new) | Role → portal (`LENDER`→`/lender`, `BORROWER`→`/borrower`, 11 staff roles→`/admin`); `?next=` allow-list; `resolvePostLoginRedirect` forbids cross-portal escalation |
+| `src/app/login/` (new) | Email + password → TOTP step on `MFA_REQUIRED`; generic credential error (no account enumeration); already-signed-in users are forwarded. Fixes the previously broken `/login` links in `AdminAppShell` and borrower settings (404 before) |
+| `src/middleware.ts` | Signed-out GET/HEAD to `/lender`, `/borrower`, `/admin`, `/agreements` → 307 `/login?next=…` (no-store). UX guard only — APIs still verify signature + revocation |
+| `src/app/page.tsx` | Signed-in users → own portal; signed-out visitors always see the PUBLIC site. Header persona buttons → `/login?next=<portal>`. `?role=` no longer switches an anonymous persona. The legacy prototype dashboard (incl. the unbacked "~12.8% IRR" figure) is no longer reachable from `/` |
+
+Browser verification (localhost:3000, owner's dev server, 2026-12-05): `/lender/marketplace` signed-out → `/login?next=%2Flender%2Fmarketplace`; `/` renders the public landing; header "Lender" → `/login?next=%2Flender`. No test sign-ins were submitted (each attempt writes an audit row to the Neon sandbox).
+
+Tests: `tests/phase-57/portal-routing-and-login.test.ts`, 65 assertions (role mapping, 15 open-redirect payloads, no cross-portal escalation, middleware 307/pass-through/API/look-alike cases, sign-in page MFA + generic error). Full regression **2,396 passed / 0 failed** (10:16 UTC); `tsc` exit 0; lint 0 errors / 13 warnings.
+
+Remaining from 57: the legacy `P2PContext` still calls `/api/state` (now 410) on page load — harmless console noise, removed with the legacy UI layer in Phase 62.

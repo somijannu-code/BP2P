@@ -32,6 +32,7 @@ import MarketplaceOperationsQueue from '@/components/admin/MarketplaceOperations
 import LoanFormationReadinessQueue from '@/components/admin/LoanFormationReadinessQueue';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
+import { portalForRole, resolvePostLoginRedirect } from '@/lib/auth/portal-routing';
 
 export default function Home() {
   const { isLocked, activeRole, loading, notification, switchUserRole } = useP2P();
@@ -76,17 +77,52 @@ export default function Home() {
       if (urlSupport === 'open' || urlSupport === 'true') setShowGrievance(true);
       const urlRole = params.get('role');
       if (urlRole && (urlRole === 'LENDER' || urlRole === 'BORROWER' || urlRole === 'ADMIN' || urlRole === 'PUBLIC')) {
-        setOverrideRole(urlRole);
-        if (urlRole !== activeRole && urlRole !== 'PUBLIC') {
-          switchUserRole(urlRole as any);
-        }
+        setOverrideRole('PUBLIC');
       }
     }
   }, [activeRole, switchUserRole]);
 
-  const effectiveRole = overrideRole || activeRole;
+  // Phase 57.3: "/" is the public site. A signed-in user is sent to their own portal;
+  // a signed-out visitor always sees the PUBLIC experience. Anonymous persona switching
+  // (which used to render the legacy prototype dashboards) is no longer offered here.
+  const [sessionChecked, setSessionChecked] = useState(false);
+
+  const redirectIfSignedIn = React.useCallback(async (): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/v1/auth/session', { credentials: 'same-origin', cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        const target = data?.authenticated ? resolvePostLoginRedirect(data?.session?.role, null) : null;
+        if (target) {
+          window.location.replace(target);
+          return true;
+        }
+      }
+    } catch {
+      // Treat network errors as signed out; portal APIs still enforce authentication.
+    }
+    return false;
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    redirectIfSignedIn().then((redirected) => {
+      if (!cancelled && !redirected) setSessionChecked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [redirectIfSignedIn]);
+
+  const effectiveRole: string = 'PUBLIC';
 
   const handleSelectRole = (role: 'LENDER' | 'BORROWER' | 'ADMIN' | 'PUBLIC') => {
+    if (role !== 'PUBLIC') {
+      // Portals require sign-in; the server decides which portal the account may use.
+      const portal = portalForRole(role === 'ADMIN' ? 'ADMIN' : role) || '/';
+      window.location.assign(`/login?next=${encodeURIComponent(portal)}`);
+      return;
+    }
     setOverrideRole(role);
     if (role === 'PUBLIC') {
       setActiveTab('public_overview');
@@ -102,7 +138,7 @@ export default function Home() {
     }
   };
 
-  if (loading) {
+  if (loading || !sessionChecked) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white">
         <div className="flex flex-col items-center gap-3">
@@ -164,7 +200,11 @@ export default function Home() {
         {effectiveRole === 'PUBLIC' ? (
           activeTab === 'onboarding_flow' ? (
             <CustomerOnboardingFlow
-              onCompleted={() => setActiveTab('public_overview')}
+              onCompleted={() => {
+                redirectIfSignedIn().then((redirected) => {
+                  if (!redirected) setActiveTab('public_overview');
+                });
+              }}
               onCancel={() => setActiveTab('public_overview')}
             />
           ) : (
