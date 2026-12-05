@@ -1,23 +1,23 @@
 # PHASE 56.5 — GITHUB & CI CLOSURE
 
-**Verification Timestamp:** `2026-12-05T11:50:57+05:30`  
+**Verification Timestamp:** `2026-12-05T12:14:45+05:30`  
 **Target Remote:** `https://github.com/somijannu-code/BP2P.git`  
-**Current Branch:** `phase-56.4/environment-enablement`  
-**Overall Classification:** `BLOCKED` / `OWNER_INPUT_REQUIRED` (Local pre-push hygiene verified: `PASS`; `gh` browser auth, remote push, and Actions CI: `BLOCKED`)
+**Current Branch:** `phase-56.4/environment-enablement` (`b92550ce67b8a33b8028f2380304476feee5f9a8` prior to this report update)  
+**Overall Classification:** **`FAIL` / `OWNER_INPUT_REQUIRED`** (Pre-push hygiene: **`PASS`**; Remote push: **`FAIL` — missing `workflow` scope on PAT**; CI run: **`BLOCKED`**)
 
 ---
 
-## 1. Pre-Push Safety & Hygiene Checks
+## 1. Pre-Push Safety, Remote Inspection & Push Attempt
 
 | Check | Classification | Command / Verified Evidence |
 | :--- | :--- | :--- |
-| Current branch & commit | **`PASS`** | `phase-56.4/environment-enablement` (HEAD prior to Phase 56.5 commit: `d9a098383132bb7382b6f6ca71fc977d856831df`) |
-| Git remote URL cleanliness | **`PASS`** | `origin` = `https://github.com/somijannu-code/BP2P.git` (zero embedded credentials) |
-| `.gitignore` protection | **`PASS`** | Excludes `.env*.local`, `.env.staging`, `.env.production`, `*.pem`, `**/.terraform/`, `*.tfstate*`, `*.tfvars` |
-| Tracked files secret pattern scan | **`PASS`** | `TRACKED_SECRET_SCAN_CLEAN` (zero real tokens/keys found) |
-| Tracked `.env` / Terraform cache check | **`PASS`** | `NO_SENSITIVE_TRACKED_FILES` (`git ls-files` confirms clean) |
-| Modified `lendenclub_p2p.db` preserved | **`PASS`** | Unstaged `M lendenclub_p2p.db`, SHA-256 `bbf34ee242919bd16c937ea74847eedea7e2329580d5ff5f052941a338f966b5` unchanged |
-| Historical phase reports preserved | **`PASS`** | `PHASE_22_*`..`PHASE_32_*` and `bankscart-phase-reports.zip` preserved untouched |
-| GitHub CLI (`gh`) installation & auth | **`OWNER_INPUT_REQUIRED`** | `command -v gh`, `/opt/homebrew/bin/gh`, `/usr/local/bin/gh` absent (`NO_GH_BINARY`) |
-| Branch push to `origin` | **`BLOCKED`** | Blocked on `gh` installation & browser login (`gh auth login --web`); never force-pushed |
-| GitHub Actions CI run ([ci.yml](file:///Users/apple/Downloads/lendenclub-p2p-platform/.github/workflows/ci.yml)) | **`BLOCKED`** | Workflow exists locally (`main`, `phase-*/**`), cannot trigger without remote push; local `npm test` is **not** called CI |
+| Git remote URL cleanliness | **`PASS`** | `origin` = `https://github.com/somijannu-code/BP2P.git` (zero credentials stored in `.git/config` or URLs; ephemeral `GIT_ASKPASS` deleted immediately after command) |
+| `.gitignore` & secret hygiene | **`PASS`** | `.env.local` ignored, `TRACKED_SECRET_SCAN_CLEAN`, `NO_SENSITIVE_TRACKED_FILES`, `lendenclub_p2p.db` preserved (`bbf34ee242919bd16c937ea74847eedea7e2329580d5ff5f052941a338f966b5`), historical reports preserved |
+| Remote ref check (`git ls-remote origin`) | **`PASS`** | Exit `0`, empty remote repository (zero conflicting history) |
+| Push `phase-56.4/environment-enablement` (no force push) | **`FAIL`** | Exit `1`: `remote rejected` — `refusing to allow a Personal Access Token to create or update workflow .github/workflows/ci.yml without workflow scope` |
+| GitHub Actions CI run ([ci.yml](file:///Users/apple/Downloads/lendenclub-p2p-platform/.github/workflows/ci.yml)) | **`BLOCKED`** | Blocked until branch push succeeds with `workflow`-scoped authorization |
+
+## 2. Exact Owner Action Required
+
+1. Authorize a credential with both `repo` and **`workflow`** scopes (recommended: rotate/revoke the token shared in chat and authenticate via `brew install gh && gh auth login --web` or a fresh `repo`+`workflow` PAT).
+2. Run `git push -u origin phase-56.4/environment-enablement` and inspect the triggered GitHub Actions workflow run for `ci.yml`.
