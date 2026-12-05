@@ -203,18 +203,18 @@ export default function BorrowerEligibilityPage() {
                 isEligible ? 'text-emerald-900 dark:text-emerald-200' : 'text-amber-900 dark:text-amber-200'
               }`}
             >
-              {isEligible ? 'High Approval Likelihood' : 'Exceeds Prudence Limits'}
+              {isEligible ? 'Within Indicative Limits' : 'Exceeds Indicative Limits'}
             </h4>
 
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 mb-4 leading-relaxed">
               {isEligible
-                ? 'Your debt obligation is within safe institutional parameters. Lenders are more likely to fund your listing.'
+                ? 'Based only on the figures you entered, your repayments fall within indicative affordability limits. This is a self-check, not a credit decision: your application is underwritten after verification, and each lender decides individually whether to fund it.'
                 : 'Your current total monthly EMIs exceed recommended prudence guidelines (>50% of income). Consider reducing the amount or extending tenure.'}
             </p>
 
             <div className="space-y-2 text-xs border-t border-slate-200/60 dark:border-slate-800/60 pt-3 text-left">
               <div className="flex justify-between">
-                <span className="text-slate-500">Max Eligible Principal:</span>
+                <span className="text-slate-500">Indicative Max Principal:</span>
                 <span className="font-bold text-slate-900 dark:text-white">
                   ₹{Math.max(0, maxEligibleAmount).toLocaleString('en-IN')}
                 </span>

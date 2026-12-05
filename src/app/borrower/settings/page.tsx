@@ -28,12 +28,11 @@ import {
 export default function BorrowerSettingsPage() {
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [smsAlerts, setSmsAlerts] = useState(true);
-  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [savedMessage] = useState<string | null>(null);
 
+  // Phase 62: there is no preferences API yet, so nothing is saved and no success is claimed.
   const handleSavePreferences = (e: React.FormEvent) => {
     e.preventDefault();
-    setSavedMessage('Notification & security preferences saved successfully.');
-    setTimeout(() => setSavedMessage(null), 4000);
   };
 
   return (
@@ -115,7 +114,11 @@ export default function BorrowerSettingsPage() {
         title="Communication & Alert Preferences"
         description="Choose how you receive repayment due dates, disbursement notices, and regulatory alerts."
       >
-        <form onSubmit={handleSavePreferences} className="space-y-4 text-xs">
+        <form onSubmit={handleSavePreferences} className="space-y-4 text-xs" aria-describedby="prefs-unavailable">
+          <p id="prefs-unavailable" role="note" className="p-3 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 leading-relaxed">
+            Changing alert preferences is not available yet. Statutory communications — repayment due-date reminders,
+            agreement copies and regulatory notices — are always sent to your verified email and mobile number.
+          </p>
           <label className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
             <div className="flex items-center gap-3">
               <Bell className="w-4 h-4 text-slate-500" />
@@ -130,7 +133,8 @@ export default function BorrowerSettingsPage() {
               type="checkbox"
               checked={emailAlerts}
               onChange={(e) => setEmailAlerts(e.target.checked)}
-              className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+              disabled
+              className="disabled:opacity-60 rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
             />
           </label>
 
@@ -148,17 +152,19 @@ export default function BorrowerSettingsPage() {
               type="checkbox"
               checked={smsAlerts}
               onChange={(e) => setSmsAlerts(e.target.checked)}
-              className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+              disabled
+              className="disabled:opacity-60 rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
             />
           </label>
 
           <div className="flex justify-end pt-2">
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
+              disabled
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>Save Preferences</span>
+              <span>Save Preferences (not available yet)</span>
             </button>
           </div>
         </form>

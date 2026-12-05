@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  serverExternalPackages: ['@electric-sql/pglite', 'better-sqlite3', 'pg'],
+  serverExternalPackages: ['@electric-sql/pglite', 'pg'],
 };
 
 module.exports = nextConfig;

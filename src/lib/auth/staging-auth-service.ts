@@ -138,8 +138,11 @@ export class StagingAuthService {
     password: string;
     role: UserRole;
     mobileNumber?: string;
+    /** Internal use only (never from a public request): bind to an existing, UNLINKED participant. */
     participantId?: number;
     enableMfa?: boolean;
+    /** Defaults to false: retail accounts must verify their email before using protected features. */
+    emailVerified?: boolean;
   }): Promise<{
     user: AuthUserRecord;
     mfaSecret?: string;
@@ -167,29 +170,40 @@ export class StagingAuthService {
 
     let participantId = params.participantId ?? null;
 
+    if (participantId !== null) {
+      // A customer record may have exactly one login. Binding a new login to a participant that
+      // already has one would hand over that customer's account (Phase 62 critical finding).
+      const linked = await this.db.query<{ n: string }>(
+        `SELECT COUNT(*)::text AS n FROM auth_users WHERE participant_id = $1;`,
+        [participantId]
+      );
+      if (Number(linked.rows[0]?.n || 0) > 0) {
+        await this.logAudit('SELF_REGISTER_PARTICIPANT_TAKEOVER_BLOCKED', 'DENIED', {
+          actorRole: params.role,
+          details: { participantId },
+        });
+        throw new Error('PARTICIPANT_ALREADY_LINKED: This customer record already has a login.');
+      }
+    }
+
     if (participantId === null) {
       const participantType = params.role === 'BORROWER' ? 'BORROWER' : 'INDIVIDUAL_LENDER';
       const syntheticMobile =
         params.mobileNumber || `99${Math.floor(10000000 + crypto.randomInt(89999999))}`;
       const pRes = await this.db.query<{ id: string }>(
         `INSERT INTO participants (participant_type, mobile_number, email, status)
-         VALUES ($1, $2, $3, 'ACTIVE')
+         VALUES ($1, $2, $3, 'PENDING_VERIFICATION')
          RETURNING id;`,
         [participantType, syntheticMobile, normalizedEmail]
       );
       participantId = Number(pRes.rows[0].id);
 
-      if (params.role === 'BORROWER') {
-        await this.db.query(
-          `INSERT INTO borrower_profiles (participant_id, employment_type, verified_monthly_income_paise, residential_status, bureau_score, calculated_foir_bps)
-           VALUES ($1, 'SALARIED', 6500000, 'RENTED', 750, 2800)
-           ON CONFLICT (participant_id) DO NOTHING;`,
-          [participantId]
-        );
-      } else {
+      // No borrower credit profile is created here: income, bureau score and FOIR come only from
+      // verified underwriting. A lender starts with zero escrow balance (no fabricated funds).
+      if (params.role === 'LENDER') {
         await this.db.query(
           `INSERT INTO lender_profiles (participant_id, active_platform_investments_paise, unallocated_escrow_float_paise, has_valid_ca_net_worth_cert)
-           VALUES ($1, 0, 10000000, false)
+           VALUES ($1, 0, 0, false)
            ON CONFLICT (participant_id) DO NOTHING;`,
           [participantId]
         );
@@ -203,9 +217,9 @@ export class StagingAuthService {
       `INSERT INTO auth_users (
         email, password_hash, password_salt, role, participant_id,
         email_verified, status, mfa_enabled, mfa_totp_secret
-      ) VALUES ($1, $2, $3, $4, $5, TRUE, 'ACTIVE', $6, $7)
+      ) VALUES ($1, $2, $3, $4, $5, $8, 'ACTIVE', $6, $7)
       RETURNING id, email, role, participant_id, email_verified, status, mfa_enabled;`,
-      [normalizedEmail, hash, salt, params.role, participantId, Boolean(params.enableMfa), mfaSecret]
+      [normalizedEmail, hash, salt, params.role, participantId, Boolean(params.enableMfa), mfaSecret, params.emailVerified === true]
     );
 
     const user: AuthUserRecord = {

@@ -31,6 +31,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
+import { signOutAndRedirect } from '@/lib/client/csrf-headers';
 
 interface NavItem {
   label: string;
@@ -59,6 +60,14 @@ export function BorrowerAppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    setMobileMenuOpen(false);
+    await signOutAndRedirect('/login');
+  };
 
   useEffect(() => {
     // Fetch unread notification count
@@ -116,6 +125,18 @@ export function BorrowerAppShell({ children }: { children: React.ReactNode }) {
             <FilePlus className="w-3.5 h-3.5" />
             Apply for Loan
           </Link>
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            aria-label="Sign out"
+            title="Sign out"
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          >
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+            {signingOut ? 'Signing out…' : 'Sign out'}
+          </button>
         </div>
       </header>
 
@@ -244,6 +265,16 @@ export function BorrowerAppShell({ children }: { children: React.ReactNode }) {
                   </Link>
                 ))}
               </div>
+
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-t border-slate-200 dark:border-slate-800 pt-4 disabled:opacity-60"
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" />
+                <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+              </button>
             </div>
           </div>
         )}

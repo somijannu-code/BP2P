@@ -172,6 +172,8 @@ export async function runPhase19_1SecurityVerificationTests(): Promise<{
 
     for (const relPath of filesToCheck) {
       const fullPath = path.join(__dirname, '../../', relPath);
+      // Phase 62: the prototype BorrowerDashboard was removed (a removed file writes nothing).
+      if (!fs.existsSync(fullPath)) continue;
       const content = fs.readFileSync(fullPath, 'utf8');
 
       // Assert that localStorage.setItem does not appear in any of these files

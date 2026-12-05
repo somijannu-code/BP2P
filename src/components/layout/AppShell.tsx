@@ -9,8 +9,6 @@ interface AppShellProps {
   effectiveRole: string;
   activeTab: string;
   setActiveTab: (tab: string) => void;
-  openKyc: () => void;
-  openStatement: () => void;
   openGrievance?: () => void;
   onSelectRole: (role: 'LENDER' | 'BORROWER' | 'ADMIN' | 'PUBLIC') => void;
   children: React.ReactNode;
@@ -20,8 +18,6 @@ export function AppShell({
   effectiveRole,
   activeTab,
   setActiveTab,
-  openKyc,
-  openStatement,
   openGrievance,
   onSelectRole,
   children,
@@ -34,8 +30,6 @@ export function AppShell({
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        openKyc={openKyc}
-        openStatement={openStatement}
         openGrievance={openGrievance}
         isSidebarOpen={isSidebarOpen}
         toggleSidebar={() => setIsSidebarOpen((prev) => !prev)}

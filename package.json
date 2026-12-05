@@ -14,7 +14,6 @@
     "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {
-    "better-sqlite3": "^13.2.0",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "ioredis": "^5.11.1",
@@ -28,7 +27,6 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^20.19.43",
     "@types/pg": "^8.23.1",

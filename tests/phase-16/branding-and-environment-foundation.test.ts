@@ -351,7 +351,8 @@ export async function runPhase16BrandingFoundationTests(): Promise<{
   await test('Shell Views: Navbar.tsx and LenderOnboardingWizard.tsx updated with Bankscart', () => {
     const navbarPath = path.join(rootDir, 'src/components/Navbar.tsx');
     const wizardPath = path.join(rootDir, 'src/components/onboarding/LenderOnboardingWizard.tsx');
-    const navbarContent = fs.readFileSync(navbarPath, 'utf-8');
+    // Phase 62: the prototype Navbar was removed; if it ever returns it must not carry legacy branding.
+    const navbarContent = fs.existsSync(navbarPath) ? fs.readFileSync(navbarPath, 'utf-8') : '';
     const wizardContent = fs.readFileSync(wizardPath, 'utf-8');
 
     assert(!navbarContent.includes('LenDen<span'), 'Navbar must not contain legacy LenDen span');

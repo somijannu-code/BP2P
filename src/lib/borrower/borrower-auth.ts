@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard, AuthContext } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
+import { resolveKycDisplayStatus } from '@/lib/onboarding/kyc-display-status';
 
 export interface VerifiedBorrowerContext {
   auth: AuthContext;
@@ -70,7 +71,7 @@ export class BorrowerAuthHelper {
             role: 'BORROWER',
             fullName: 'Borrower Participant',
             email: 'borrower@bankscart.internal',
-            kycStatus: partRes.rows[0].status === 'ACTIVE' ? 'VERIFIED' : 'PENDING',
+            kycStatus: await resolveKycDisplayStatus(db, partRes.rows[0].id),
             isOperations: true,
           };
         }
@@ -88,29 +89,23 @@ export class BorrowerAuthHelper {
 
     if (row.resolved_participant_id) {
       borrowerId = BigInt(row.resolved_participant_id);
-      kycStatus = row.participant_status === 'ACTIVE' ? 'VERIFIED' : 'PENDING';
+      kycStatus = await resolveKycDisplayStatus(db, row.resolved_participant_id);
     } else if (row.participant_id) {
       borrowerId = BigInt(row.participant_id);
-      kycStatus = 'VERIFIED';
+      kycStatus = 'PENDING';
     } else {
       // Auto-provision borrower participant record if missing in sandbox
       const syntheticMobile = `98${Math.floor(10000000 + Math.random() * 89999999)}`;
       const partInsert = await db.query<any>(
         `INSERT INTO participants (participant_type, mobile_number, email, status)
-         VALUES ('BORROWER', $1, $2, 'ACTIVE')
+         VALUES ('BORROWER', $1, $2, 'PENDING_VERIFICATION')
          RETURNING id, status;`,
         [syntheticMobile, row.email || `borrower_${authUserId}@bankscart.internal`]
       );
       borrowerId = BigInt(partInsert.rows[0].id);
-      kycStatus = 'VERIFIED';
+      kycStatus = 'PENDING';
 
-      // Create borrower_profiles entry if not exists
-      await db.query(
-        `INSERT INTO borrower_profiles (participant_id, employment_type, verified_monthly_income_paise, residential_status, bureau_score, calculated_foir_bps)
-         VALUES ($1, 'SALARIED', 6500000, 'RENTED', 750, 2800)
-         ON CONFLICT (participant_id) DO NOTHING;`,
-        [borrowerId.toString()]
-      );
+      // No credit profile is fabricated here; it is created only by verified underwriting.
 
       // Update auth_users with participant_id
       await db.query(

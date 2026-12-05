@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { P2PProvider } from '@/context/P2PContext';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_BASE_URL || 'https://app.bankscart.com'),
@@ -58,7 +57,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-slate-50 dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white">
-        <P2PProvider>{children}</P2PProvider>
+        {children}
       </body>
     </html>
   );

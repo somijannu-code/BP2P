@@ -142,7 +142,11 @@ export async function runPhase57PortalRoutingAndLoginTests(): Promise<SuiteResul
   assert(login.includes('Email or password is incorrect.'), '57.3 /login uses a generic credential error (no account enumeration)');
 
   const home = fs.readFileSync(path.join(ROOT, 'src/app/page.tsx'), 'utf8');
-  assert(home.includes("const effectiveRole: string = 'PUBLIC';"), '57.3 anonymous home page always renders the public experience');
+  // Phase 62: the home page renders only the public shell; no role-specific dashboards remain.
+  assert(
+    home.includes('effectiveRole="PUBLIC"') && !/effectiveRole === '(LENDER|BORROWER|ADMIN)'/.test(home) && !/useP2P/.test(home),
+    '57.3 anonymous home page always renders the public experience'
+  );
   assert(home.includes('/api/v1/auth/session') && home.includes('resolvePostLoginRedirect'), '57.3 signed-in users are routed to their portal from /');
   assert(!/switchUserRole\(urlRole/.test(home), '57.3 ?role= URL parameter no longer switches an anonymous persona');
 

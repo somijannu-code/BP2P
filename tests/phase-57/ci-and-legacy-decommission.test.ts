@@ -126,7 +126,7 @@ export async function runPhase57CiAndLegacyDecommissionTests(): Promise<SuiteRes
     }
   }
 
-  // Remaining SQLite-layer importers must be limited to the dev-only persona switch.
+  // Phase 62: no API route may import the SQLite prototype layer (persona switch retired).
   const apiRoot = path.join(ROOT, 'src/app/api');
   const importers: string[] = [];
   const walk = (d: string) => {
@@ -140,8 +140,8 @@ export async function runPhase57CiAndLegacyDecommissionTests(): Promise<SuiteRes
   };
   walk(apiRoot);
   assert(
-    importers.length === 1 && importers[0] === path.join('role', 'switch', 'route.ts'),
-    `57.2 only the dev-gated persona switch still imports @/lib/db (found: ${importers.join(', ') || 'none'})`
+    importers.length === 0,
+    `57.2/62 no API route imports @/lib/db (found: ${importers.join(', ') || 'none'})`
   );
 
   // Model A guards must remain intact (regression guard).

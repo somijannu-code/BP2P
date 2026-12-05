@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
       password: body.password,
       role: (body.role || 'BORROWER') as UserRole,
       mobileNumber: body.mobileNumber,
-      participantId: body.participantId ? Number(body.participantId) : undefined,
+      // participantId is never accepted from a public request (account-takeover vector).
       enableMfa: Boolean(body.enableMfa),
     });
 
@@ -38,6 +38,9 @@ export async function POST(req: NextRequest) {
     const msg = err.message || 'Registration failed';
     if (msg.includes('PRIVILEGED_SELF_REGISTRATION_FORBIDDEN')) {
       return NextResponse.json({ success: false, code: 'PRIVILEGED_SELF_REGISTRATION_FORBIDDEN', error: msg }, { status: 403 });
+    }
+    if (msg.includes('PARTICIPANT_ALREADY_LINKED')) {
+      return NextResponse.json({ success: false, code: 'PARTICIPANT_ALREADY_LINKED', error: 'Registration failed.' }, { status: 409 });
     }
     if (msg.includes('WEAK_PASSWORD') || msg.includes('INVALID_EMAIL')) {
       return NextResponse.json({ success: false, code: 'VALIDATION_ERROR', error: msg }, { status: 400 });

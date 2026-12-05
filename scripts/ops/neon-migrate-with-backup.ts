@@ -1,9 +1,9 @@
 // =============================================================================
 // Owner-run: apply pending migrations to the Neon SANDBOX database, with a verified
-// encrypted backup first. Used for migration 040 (Phase 58, ADR-001).
+// encrypted backup first. Used for migration 040 (Phase 58, ADR-001) and 041 (Phase 62).
 //
 // Run from the repo root on the owner's Mac (needs PostgreSQL 18 client tools):
-//   npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=040
+//   npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041
 //
 // Refuses to run unless: FINANCIAL_ENVIRONMENT=sandbox, all 11 LIVE_*_ENABLED=false,
 // APP_ENV != production, the target is the Neon `neondb` database, DATABASE_URL is not
@@ -24,7 +24,13 @@ const REPO = path.resolve(__dirname, '../..');
 const MIGRATIONS_DIR = path.join(REPO, 'src/db/migrations');
 const BACKUP_DIR = path.join(REPO, '.staging-backups', 'neon');
 const KEY_DIR = path.join(os.homedir(), '.bankscart-backup-keys');
-const EVIDENCE_FILE = path.join(REPO, 'docs/implementation/phase-58/neon-migration-040-evidence.json');
+function evidenceFileFor(expected: string[]): string {
+  const key = expected.join('-');
+  return key === '040'
+    ? path.join(REPO, 'docs/implementation/phase-58/neon-migration-040-evidence.json')
+    : path.join(REPO, `docs/implementation/migrations/neon-migration-${key}-evidence.json`);
+}
+let EVIDENCE_FILE = evidenceFileFor(['040']);
 const LIVE_FLAGS = [
   'LIVE_ESCROW_ENABLED', 'LIVE_DISBURSEMENT_ENABLED', 'LIVE_COLLECTIONS_ENABLED', 'LIVE_ESIGN_ENABLED',
   'LIVE_FINERACT_POSTING_ENABLED', 'LIVE_AADHAAR_KYC_ENABLED', 'LIVE_PAN_VERIFICATION_ENABLED',
@@ -65,10 +71,11 @@ async function main() {
   const apply = args.includes('--apply');
   const expected = (args.find((a) => a.startsWith('--expect=')) || '').replace('--expect=', '').split(',').filter(Boolean).sort();
   if (!apply || expected.length === 0) {
-    console.error('Usage: npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=040');
+    console.error('Usage: npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041');
     process.exit(2);
   }
   evidence.expectedMigrations = expected;
+  EVIDENCE_FILE = evidenceFileFor(expected);
 
   // 1. Environment safety gates
   require('dotenv').config({ path: path.join(REPO, '.env.local'), quiet: true });
@@ -145,7 +152,7 @@ async function main() {
     if (list.status !== 0 || tocEntries === 0) fail('pg_restore --list could not read the dump');
 
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const fileName = `neondb-pre-040-${stamp}.dump.enc`;
+    const fileName = `neondb-pre-${expected.join('-')}-${stamp}.dump.enc`;
     const key32 = crypto.randomBytes(32);
     const artifact = CloudBackupService.writeEncryptedBackupFile({ outputDir: BACKUP_DIR, fileName, plaintext: plain, key32, prefix: 'bankscart/sandbox/neon' });
     fs.mkdirSync(KEY_DIR, { recursive: true, mode: 0o700 });

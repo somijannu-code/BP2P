@@ -23,7 +23,6 @@ import { BankscartLogo } from '../brand/BankscartLogo';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
-import { useP2P } from '@/context/P2PContext';
 import VerificationDashboard from './VerificationDashboard';
 
 export type OnboardingScreen =
@@ -53,7 +52,6 @@ export function CustomerOnboardingFlow({
   onCompleted,
   onCancel,
 }: CustomerOnboardingFlowProps) {
-  const { switchUserRole } = useP2P();
 
   // Navigation & State
   const [currentScreen, setCurrentScreen] = useState<OnboardingScreen>(initialScreen);
@@ -202,10 +200,9 @@ export function CustomerOnboardingFlow({
         throw new Error(data.error || 'Invalid credentials or login failed.');
       }
 
-      // Sync active role to session
+      // The server session (cookie) is the source of truth for the role.
       if (data.user?.role) {
         setSelectedRole(data.user.role === 'BORROWER' ? 'BORROWER' : 'LENDER');
-        switchUserRole(data.user.role);
       }
 
       // Check onboarding progress

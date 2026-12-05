@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard, AuthContext } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
+import { resolveKycDisplayStatus } from '@/lib/onboarding/kyc-display-status';
 
 export interface VerifiedLenderContext {
   auth: AuthContext;
@@ -76,7 +77,7 @@ export class LenderAuthHelper {
             role: 'LENDER',
             fullName: 'Lender Participant',
             email: 'lender@bankscart.internal',
-            kycStatus: partRes.rows[0].status === 'ACTIVE' ? 'VERIFIED' : 'PENDING',
+            kycStatus: await resolveKycDisplayStatus(db, partRes.rows[0].id),
             isOperations: true,
             hasCaNetWorthCert: Boolean(partRes.rows[0].has_valid_ca_net_worth_cert),
           };
@@ -96,16 +97,16 @@ export class LenderAuthHelper {
 
     if (row.resolved_participant_id) {
       lenderId = BigInt(row.resolved_participant_id);
-      kycStatus = row.participant_status === 'ACTIVE' ? 'VERIFIED' : 'PENDING';
+      kycStatus = await resolveKycDisplayStatus(db, row.resolved_participant_id);
     } else if (row.participant_id) {
       lenderId = BigInt(row.participant_id);
-      kycStatus = 'VERIFIED';
+      kycStatus = 'PENDING';
     } else {
       // Auto-provision lender participant record if missing in sandbox
       const syntheticMobile = `99${Math.floor(10000000 + Math.random() * 89999999)}`;
       const partInsert = await db.query<any>(
         `INSERT INTO participants (participant_type, mobile_number, email, status)
-         VALUES ('INDIVIDUAL_LENDER', $1, $2, 'ACTIVE')
+         VALUES ('INDIVIDUAL_LENDER', $1, $2, 'PENDING_VERIFICATION')
          RETURNING id;`,
         [syntheticMobile, row.email || `lender_${authUserId}@bankscart.internal`]
       );
@@ -125,7 +126,7 @@ export class LenderAuthHelper {
         [lenderId.toString()]
       );
 
-      kycStatus = 'VERIFIED';
+      kycStatus = 'PENDING';
     }
 
     // Fetch identity record full name if available

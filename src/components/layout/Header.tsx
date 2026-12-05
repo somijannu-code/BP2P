@@ -1,19 +1,15 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useP2P } from '@/context/P2PContext';
-import { ShieldCheck, Lock, Wallet, Menu, X, FileText, ChevronDown, Sun, Moon, HelpCircle } from 'lucide-react';
+import { Menu, X, Sun, Moon, HelpCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { formatRupees } from '@/lib/utils';
 import { NotificationCenter } from './NotificationCenter';
 import { BankscartLogo } from '../brand/BankscartLogo';
 
 interface HeaderProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
-  openKyc: () => void;
-  openStatement: () => void;
   openGrievance?: () => void;
   isSidebarOpen: boolean;
   toggleSidebar: () => void;
@@ -24,15 +20,12 @@ interface HeaderProps {
 export function Header({
   activeTab,
   setActiveTab,
-  openKyc,
-  openStatement,
   openGrievance,
   isSidebarOpen,
   toggleSidebar,
   effectiveRole,
   onSelectRole,
 }: HeaderProps) {
-  const { user, wallet, lockSession } = useP2P();
   const [isDarkTheme, setIsDarkTheme] = useState(false);
 
   useEffect(() => {
@@ -155,7 +148,7 @@ export function Header({
             </select>
           </div>
 
-          {/* Right Actions: Escrow Float, Notifications, KYC, Statement, Help, Lock */}
+          {/* Right Actions: Get Started, Sign in, Notifications, Help, Theme */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Get Started / Sign In Button for Public visitors */}
             {effectiveRole === 'PUBLIC' && (
@@ -168,35 +161,17 @@ export function Header({
                 Get Started
               </Button>
             )}
-
-            {/* Unallocated Escrow Float (for Lenders) */}
-            {wallet && effectiveRole === 'LENDER' && (
-              <div
-                onClick={() => setActiveTab('dashboard')}
-                className="cursor-pointer hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700/80 transition-colors border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200"
-                title="Unallocated Escrow 1 Float Balance (Held at ICICI Trustee)"
+            {effectiveRole === 'PUBLIC' && (
+              <a
+                href="/login"
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
-                <Wallet className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
-                <span className="font-mono tabular-nums">₹{formatRupees(wallet.balance, false)}</span>
-              </div>
+                Sign in
+              </a>
             )}
 
             {/* In-App Notification Center */}
-            <NotificationCenter onNavigateTab={setActiveTab} effectiveRole={effectiveRole} />
-
-            {/* KYC Details Button */}
-            <button
-              type="button"
-              onClick={openKyc}
-              aria-label="View KYC and Regulatory Registration details"
-              className="p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-              title="KYC & Regulatory Verification"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              {user?.panVerified && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
-              )}
-            </button>
+            {effectiveRole !== 'PUBLIC' && <NotificationCenter onNavigateTab={setActiveTab} effectiveRole={effectiveRole} />}
 
             {/* Support / Grievance Redressal Button */}
             {openGrievance && (
@@ -211,17 +186,6 @@ export function Header({
               </button>
             )}
 
-            {/* Statement Button */}
-            <button
-              type="button"
-              onClick={openStatement}
-              aria-label="View Escrow Account Statement"
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-slate-700 dark:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Statement</span>
-            </button>
-
             {/* Theme Toggle Button (Light by Default) */}
             <button
               type="button"
@@ -233,16 +197,6 @@ export function Header({
               {isDarkTheme ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
             </button>
 
-            {/* Session Lock Button */}
-            <button
-              type="button"
-              onClick={lockSession}
-              aria-label="Lock Session (Default PIN 1234)"
-              className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-              title="Lock Session"
-            >
-              <Lock className="w-4 h-4" />
-            </button>
           </div>
         </div>
       </div>
