@@ -47,3 +47,13 @@ variable "main_domain" {
   type    = string
   default = "app.bankscart.in"
 }
+
+variable "pg_admin_username" {
+  type    = string
+  default = "bankscart_pg_admin"
+}
+
+variable "pg_admin_secret_ocid" {
+  type        = string
+  description = "OCI Vault Secret OCID for production PostgreSQL 16 admin password"
+}

@@ -12,6 +12,16 @@ terraform {
       version = ">= 5.0.0"
     }
   }
+
+  # Encrypted Remote State (OCI Object Storage S3-compatible endpoint).
+  # Populate bucket/region/endpoint via `-backend-config=backend.hcl` at `terraform init`.
+  # backend "s3" {
+  #   encrypt                     = true
+  #   skip_region_validation      = true
+  #   skip_credentials_validation = true
+  #   skip_requesting_account_id  = true
+  #   use_path_style              = true
+  # }
 }
 
 provider "oci" {
@@ -197,4 +207,95 @@ resource "oci_bastion_bastion" "prod_bastion" {
   target_subnet_id             = oci_core_subnet.private_app_subnet.id
   name                         = "bankscart-prod-bastion"
   client_cidr_block_allow_list = [var.admin_ssh_cidr]
+}
+
+resource "oci_core_subnet" "private_data_subnet" {
+  compartment_id             = oci_identity_compartment.bankscart_prod.id
+  vcn_id                     = oci_core_vcn.prod_vcn.id
+  cidr_block                 = "10.20.3.0/24"
+  display_name               = "bankscart-prod-data-subnet"
+  dns_label                  = "proddata"
+  route_table_id             = oci_core_route_table.private_rt.id
+  prohibit_public_ip_on_vnic = true
+}
+
+resource "oci_core_network_security_group" "data_nsg" {
+  compartment_id = oci_identity_compartment.bankscart_prod.id
+  vcn_id         = oci_core_vcn.prod_vcn.id
+  display_name   = "bankscart-prod-data-nsg"
+}
+
+resource "oci_core_network_security_group_security_rule" "pg16_tls_ingress_from_app" {
+  network_security_group_id = oci_core_network_security_group.data_nsg.id
+  direction                 = "INGRESS"
+  protocol                  = "6"
+  source                    = oci_core_network_security_group.app_nsg.id
+  source_type               = "NETWORK_SECURITY_GROUP"
+  tcp_options {
+    destination_port_range {
+      min = 5432
+      max = 5432
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "redis_tls_ingress_from_app" {
+  network_security_group_id = oci_core_network_security_group.data_nsg.id
+  direction                 = "INGRESS"
+  protocol                  = "6"
+  source                    = oci_core_network_security_group.app_nsg.id
+  source_type               = "NETWORK_SECURITY_GROUP"
+  tcp_options {
+    destination_port_range {
+      min = 6379
+      max = 6379
+    }
+  }
+}
+
+resource "oci_psql_db_system" "prod_pg16" {
+  compartment_id  = oci_identity_compartment.bankscart_prod.id
+  db_version      = "16"
+  display_name    = "bankscart-prod-pg16"
+  instance_count  = 1
+  shape           = "PostgreSQL.VM.Standard.E4.Flex.2.32GB"
+  system_type     = "OCI_OPTIMIZED_STORAGE"
+  instance_ocpu_count       = 2
+  instance_memory_size_in_gbs = 32
+
+  network_details {
+    subnet_id = oci_core_subnet.private_data_subnet.id
+    nsg_ids   = [oci_core_network_security_group.data_nsg.id]
+  }
+
+  storage_details {
+    is_regionally_durable = true
+    system_type           = "OCI_OPTIMIZED_STORAGE"
+  }
+
+  management_policy {
+    backup_policy {
+      backup_start     = "02:00"
+      kind             = "DAILY"
+      retention_days   = 30
+    }
+  }
+
+  credentials {
+    username = var.pg_admin_username
+    password_details {
+      password_type = "VAULT_SECRET"
+      secret_id     = var.pg_admin_secret_ocid
+    }
+  }
+}
+
+resource "oci_redis_redis_cluster" "prod_redis" {
+  compartment_id     = oci_identity_compartment.bankscart_prod.id
+  display_name       = "bankscart-prod-redis-ha"
+  node_count         = 2
+  node_memory_in_gbs = 2
+  software_version   = "REDIS_7_0"
+  subnet_id          = oci_core_subnet.private_data_subnet.id
+  nsg_ids            = [oci_core_network_security_group.data_nsg.id]
 }

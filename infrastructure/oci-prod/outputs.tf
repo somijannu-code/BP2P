@@ -21,3 +21,11 @@ output "prod_vault_id" {
 output "prod_bastion_id" {
   value = oci_bastion_bastion.prod_bastion.id
 }
+
+output "prod_pg16_id" {
+  value = oci_psql_db_system.prod_pg16.id
+}
+
+output "prod_redis_cluster_id" {
+  value = oci_redis_redis_cluster.prod_redis.id
+}
