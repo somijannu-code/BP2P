@@ -26,6 +26,8 @@ export async function POST(req: NextRequest) {
       state: body.state || 'Maharashtra',
       pincode: body.pincode || '400001',
       isPoliticallyExposed: Boolean(body.isPoliticallyExposed),
+      aadhaarConsent: body.aadhaarConsent === true,
+      livePhotoCaptureRef: typeof body.livePhotoCaptureRef === 'string' ? body.livePhotoCaptureRef.slice(0, 128) : undefined,
     };
 
     const result = await BorrowerOnboardingService.completeBorrowerOnboarding(input);

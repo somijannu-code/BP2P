@@ -11,6 +11,8 @@ import { PanVerificationAdapter } from '../kyc/adapters/pan-adapter';
 import { BankAccountVerificationAdapter } from '../kyc/adapters/bank-adapter';
 import { ConsentManagementService } from '../consent/manager';
 import { AmlComplianceEngine } from '../compliance/screening';
+import { IdentityVerificationService, VerifiedIdentitySummary } from '../kyc/identity/identity-verification-service';
+import { finalizeKycDecision } from './kyc-finalization';
 
 export interface BorrowerOnboardingInput {
   participantId: number;
@@ -29,6 +31,10 @@ export interface BorrowerOnboardingInput {
   state: string;
   pincode: string;
   isPoliticallyExposed?: boolean;
+  /** Phase 58: explicit consent to fetch the Aadhaar e-document via DigiLocker (Aadhaar is voluntary). */
+  aadhaarConsent?: boolean;
+  /** Phase 58: reference to the live selfie captured in-app for face match. */
+  livePhotoCaptureRef?: string;
 }
 
 export class BorrowerOnboardingService {
@@ -45,6 +51,13 @@ export class BorrowerOnboardingService {
     bankVerification: any;
     screeningResult: any;
     riskAssessment: any;
+    identityVerification: {
+      decision: 'AUTO_VERIFIED' | 'EXCEPTION';
+      exceptionReasons: string[];
+      reviewReasons: string[];
+      complianceCaseId?: string;
+      identity?: VerifiedIdentitySummary;
+    };
   }> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
 
@@ -185,9 +198,21 @@ export class BorrowerOnboardingService {
       );
     }
 
-    // 7. AML & Sanctions Screening
-    const sanctionsResult = await AmlComplianceEngine.screenSanctions(input.participantId, fullName, db);
-    const pepResult = await AmlComplianceEngine.screenPep(input.participantId, fullName, Boolean(input.isPoliticallyExposed), db);
+    // 7a. Phase 58 (ADR-001): Verified identity from PAN issuer + Aadhaar e-document (DigiLocker) + face match.
+    const idv = await IdentityVerificationService.verifyAndRecord(
+      {
+        participantId: input.participantId,
+        pan: input.pan,
+        aadhaarConsent: Boolean(input.aadhaarConsent),
+        livePhotoCaptureRef: input.livePhotoCaptureRef,
+      },
+      db
+    );
+    const screeningName = idv.identity?.fullLegalName || fullName;
+
+    // 7b. AML & Sanctions Screening on the VERIFIED legal name
+    const sanctionsResult = await AmlComplianceEngine.screenSanctions(input.participantId, screeningName, db);
+    const pepResult = await AmlComplianceEngine.screenPep(input.participantId, screeningName, Boolean(input.isPoliticallyExposed), db);
 
     // 8. Risk Assessment Engine
     const risk = AmlComplianceEngine.assessCustomerRisk({
@@ -200,20 +225,19 @@ export class BorrowerOnboardingService {
       sanctionsMatchStatus: sanctionsResult.matchStatus,
     });
 
-    // 9. State Progression
-    let finalStatus = 'KYC_VERIFIED';
-    if (sanctionsResult.matchStatus !== 'NO_MATCH' || pepResult.matchStatus !== 'NO_MATCH' || risk.eddRequired) {
-      finalStatus = 'KYC_REVIEW_REQUIRED';
-      await OnboardingLifecycleManager.transitionStatus(
-        app.id,
-        'KYC_REVIEW_REQUIRED' as any,
-        'Compliance review required due to risk classification / screening alert',
-        undefined,
-        db
-      );
-    } else if (app.status !== 'KYC_VERIFIED') {
-      await OnboardingLifecycleManager.transitionStatus(app.id, 'KYC_VERIFIED' as any, undefined, undefined, db);
-    }
+    // 9. Single KYC finalisation rule (straight-through when clean; maker-checker case otherwise)
+    const final = await finalizeKycDecision(
+      {
+        applicationId: app.id,
+        participantId: input.participantId,
+        identity: idv,
+        sanctions: sanctionsResult,
+        pep: pepResult,
+        eddRequired: Boolean(risk.eddRequired),
+      },
+      db
+    );
+    const finalStatus = final.status;
 
     return {
       applicationId: app.id,
@@ -222,6 +246,13 @@ export class BorrowerOnboardingService {
       bankVerification: bankResult,
       screeningResult: { sanctions: sanctionsResult, pep: pepResult },
       riskAssessment: risk,
+      identityVerification: {
+        decision: idv.decision,
+        exceptionReasons: idv.exceptionReasons,
+        reviewReasons: final.reviewReasons,
+        complianceCaseId: idv.complianceCaseId,
+        identity: idv.identity,
+      },
     };
   }
 }

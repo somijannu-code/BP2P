@@ -505,7 +505,9 @@ export async function runPhase7Tests(): Promise<{ passed: number; failed: number
       occupationType: 'SALARIED',
       sourceOfFunds: 'SALARY',
       annualIncomePaise: 90000000n, // ₹9L
-      pan: 'ABCDE9876F',
+      pan: 'ABCPE9876F', // Phase 58: individual PAN (4th char 'P'); identity fetched from verified sources
+      aadhaarConsent: true,
+      livePhotoCaptureRef: 'SBX-SELFIE-E2E-BORROWER',
       bankAccountNumber: '98765432101',
       bankIfsc: 'HDFC0000060',
       addressLine1: 'Flat 302, Palm Beach Towers',
@@ -533,7 +535,9 @@ export async function runPhase7Tests(): Promise<{ passed: number; failed: number
       dateOfBirth: '1984-06-25',
       occupationType: 'BUSINESS',
       sourceOfFunds: 'BUSINESS_PROFITS',
-      pan: 'ABCDE4321F',
+      pan: 'ABCPE4321F', // Phase 58: individual PAN (4th char 'P'); identity fetched from verified sources
+      aadhaarConsent: true,
+      livePhotoCaptureRef: 'SBX-SELFIE-E2E-LENDER',
       bankAccountNumber: '12345678909',
       bankIfsc: 'ICIC0000011',
       plannedP2pExposurePaise: 80000000n, // ₹8 Lakhs (< ₹10L, no CA cert required)

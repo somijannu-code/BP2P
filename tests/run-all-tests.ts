@@ -103,6 +103,7 @@ import { runPhase56ProductionFoundationTests } from './phase56/production-founda
 import { runPhase56_1IndependentVerificationTests } from './phase56.1/independent-verification.test';
 import { runPhase57CiAndLegacyDecommissionTests } from './phase-57/ci-and-legacy-decommission.test';
 import { runPhase57PortalRoutingAndLoginTests } from './phase-57/portal-routing-and-login.test';
+import { runPhase58IdentityVerificationTests } from './phase-58/identity-verification.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -216,6 +217,7 @@ async function main() {
     { name: 'Phase 56.1 Independent Verification (Adversarial Redaction, SLO Recovery, 21-Cat Evidence)', fn: runPhase56_1IndependentVerificationTests },
     { name: 'Phase 57 CI Workflow Integrity & Legacy Prototype Route Decommissioning', fn: runPhase57CiAndLegacyDecommissionTests },
     { name: 'Phase 57.3 Session-Aware Routing, Sign-In & Open-Redirect Protection', fn: runPhase57PortalRoutingAndLoginTests },
+    { name: 'Phase 58 KYC Identity from PAN + Aadhaar, STP & Exception Review', fn: runPhase58IdentityVerificationTests },
   ];
 
   for (const suite of suites) {

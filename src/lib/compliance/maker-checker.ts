@@ -25,7 +25,80 @@ export type CaseStatus =
   | 'ESCALATED'
   | 'CLOSED';
 
+const OPEN_CASE_STATUSES = ['OPEN', 'ASSIGNED', 'MAKER_RECOMMENDED', 'ESCALATED'];
+
+/** Actor id recorded for system-initiated case actions (no human user). */
+export const SYSTEM_ACTOR_USER_ID = 0;
+
 export class MakerCheckerEngine {
+  /**
+   * Phase 58 (ADR-001): Opens a compliance case for an automated KYC exception, or reuses the
+   * participant's existing open case of the same type (at most one open case per type is
+   * enforced by a partial unique index). New reasons are merged into case_details.
+   */
+  public static async openOrReuseCase(
+    params: {
+      participantId: number;
+      caseType: CaseType;
+      priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+      reasons: string[];
+      source: string;
+      details?: Record<string, unknown>;
+    },
+    dbClient?: any
+  ): Promise<{ caseId: string; created: boolean }> {
+    const db = dbClient || (await PostgresConnectionManager.getClient());
+    const detailsJson = JSON.stringify({
+      source: params.source,
+      reasons: params.reasons,
+      ...(params.details || {}),
+    });
+
+    const inserted = await db.query(
+      `INSERT INTO compliance_cases (participant_id, case_type, priority, status, case_details)
+       VALUES ($1, $2, $3, 'OPEN', $4::jsonb)
+       ON CONFLICT (participant_id, case_type)
+         WHERE status IN ('OPEN', 'ASSIGNED', 'MAKER_RECOMMENDED', 'ESCALATED')
+       DO NOTHING
+       RETURNING id;`,
+      [params.participantId, params.caseType, params.priority, detailsJson]
+    );
+
+    if (inserted.rows.length > 0) {
+      const caseId = String(inserted.rows[0].id);
+      await db.query(
+        `INSERT INTO compliance_case_actions (case_id, action_type, performed_by_user_id, action_payload)
+         VALUES ($1, 'CASE_CREATED', $2, $3);`,
+        [caseId, SYSTEM_ACTOR_USER_ID, JSON.stringify({ actor: `SYSTEM:${params.source}`, reasons: params.reasons })]
+      );
+      return { caseId, created: true };
+    }
+
+    const existing = await db.query(
+      `SELECT id, case_details FROM compliance_cases
+       WHERE participant_id = $1 AND case_type = $2 AND status = ANY($3::text[])
+       ORDER BY created_at DESC LIMIT 1;`,
+      [params.participantId, params.caseType, OPEN_CASE_STATUSES]
+    );
+    if (existing.rows.length === 0) {
+      throw new Error(`COMPLIANCE_CASE_RESOLUTION_FAILED: Could not open or locate a ${params.caseType} case.`);
+    }
+    const caseId = String(existing.rows[0].id);
+    const prior = existing.rows[0].case_details || {};
+    const priorReasons: string[] = Array.isArray(prior.reasons) ? prior.reasons : [];
+    const merged = Array.from(new Set([...priorReasons, ...params.reasons]));
+    await db.query(
+      `UPDATE compliance_cases
+       SET case_details = COALESCE(case_details, '{}'::jsonb) || $2::jsonb,
+           priority = CASE WHEN $3 = 'CRITICAL' OR (priority = 'LOW' AND $3 IN ('MEDIUM','HIGH'))
+                             OR (priority = 'MEDIUM' AND $3 = 'HIGH') THEN $3 ELSE priority END,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1;`,
+      [caseId, JSON.stringify({ reasons: merged, lastSource: params.source }), params.priority]
+    );
+    return { caseId, created: false };
+  }
+
   /**
    * Assigns a compliance case to a Maker for evaluation
    */
@@ -144,8 +217,28 @@ export class MakerCheckerEngine {
       ]
     );
 
+    // Phase 58: KYC is verified only when NO other compliance case for this participant remains open.
+    const otherOpen = await db.query(
+      `SELECT COUNT(*)::int AS n FROM compliance_cases
+       WHERE participant_id = $1 AND id <> $2 AND status = ANY($3::text[]);`,
+      [c.rows[0].participant_id, caseId, OPEN_CASE_STATUSES]
+    );
+    const hasOtherOpenCases = Number(otherOpen.rows[0]?.n || 0) > 0;
+
+    // Phase 58: A checker rejection is recorded on the onboarding application with its reason
+    // (RBI KYC Directions: rejections must be reasoned and recorded).
+    if (nextStatus === 'REJECTED') {
+      await db.query(
+        `UPDATE customer_onboarding_applications
+         SET status = 'KYC_REJECTED', rejection_reason_code = 'COMPLIANCE_CASE_REJECTED',
+             rejection_notes = $2, updated_at = CURRENT_TIMESTAMP
+         WHERE participant_id = $1 AND status IN ('KYC_REVIEW_REQUIRED', 'EDD_IN_PROGRESS', 'KYC_IN_PROGRESS');`,
+        [c.rows[0].participant_id, notes]
+      );
+    }
+
     // If Checker approved, update customer onboarding application status
-    if (nextStatus === 'CHECKER_APPROVED') {
+    if (nextStatus === 'CHECKER_APPROVED' && !hasOtherOpenCases) {
       await db.query(
         `UPDATE customer_onboarding_applications
          SET status = 'KYC_VERIFIED', completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP

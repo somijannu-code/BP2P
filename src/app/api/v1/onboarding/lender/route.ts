@@ -35,6 +35,8 @@ export async function POST(req: NextRequest) {
       nomineeRelationship: body.nomineeRelationship,
       nomineeContact: body.nomineeContact,
       isPoliticallyExposed: Boolean(body.isPoliticallyExposed),
+      aadhaarConsent: body.aadhaarConsent === true,
+      livePhotoCaptureRef: typeof body.livePhotoCaptureRef === 'string' ? body.livePhotoCaptureRef.slice(0, 128) : undefined,
     };
 
     const result = await LenderOnboardingService.completeLenderOnboarding(input);

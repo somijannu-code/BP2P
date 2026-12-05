@@ -8,6 +8,8 @@
 //           - Distinguishes verified on-platform exposure from unverified customer declarations.
 // =============================================================================
 
+import { IdentityVerificationService, VerifiedIdentitySummary } from '../kyc/identity/identity-verification-service';
+import { finalizeKycDecision } from './kyc-finalization';
 import { PostgresConnectionManager } from '../../db/client';
 import { OnboardingLifecycleManager } from './lifecycle';
 import { PanVerificationAdapter } from '../kyc/adapters/pan-adapter';
@@ -44,6 +46,10 @@ export interface LenderOnboardingInput {
   nomineeRelationship?: string;
   nomineeContact?: string;
   isPoliticallyExposed?: boolean;
+  /** Phase 58: explicit consent to fetch the Aadhaar e-document via DigiLocker (Aadhaar is voluntary). */
+  aadhaarConsent?: boolean;
+  /** Phase 58: reference to the live selfie captured in-app for face match. */
+  livePhotoCaptureRef?: string;
 }
 
 export interface ExposureValidationResult {
@@ -209,6 +215,13 @@ export class LenderOnboardingService {
     panVerification: any;
     bankVerification: any;
     statutoryCompliance: ExposureValidationResult;
+    identityVerification: {
+      decision: 'AUTO_VERIFIED' | 'EXCEPTION';
+      exceptionReasons: string[];
+      reviewReasons: string[];
+      complianceCaseId?: string;
+      identity?: VerifiedIdentitySummary;
+    };
   }> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
 
@@ -336,30 +349,42 @@ export class LenderOnboardingService {
       ]
     );
 
-    // 7. AML & Sanctions Screening
-    const sanctionsResult = await AmlComplianceEngine.screenSanctions(input.participantId, fullName, db);
-    const pepResult = await AmlComplianceEngine.screenPep(input.participantId, fullName, Boolean(input.isPoliticallyExposed), db);
+    // 7. Phase 58 (ADR-001): Verified identity from PAN issuer + Aadhaar e-document (DigiLocker) + face match.
+    //    Runs after consent capture. Identity attributes come from verified sources, not typed input.
+    const idv = await IdentityVerificationService.verifyAndRecord(
+      {
+        participantId: input.participantId,
+        pan: input.pan,
+        aadhaarConsent: Boolean(input.aadhaarConsent),
+        livePhotoCaptureRef: input.livePhotoCaptureRef,
+      },
+      db
+    );
+    const screeningName = idv.identity?.fullLegalName || fullName;
 
-    let finalStatus = 'KYC_VERIFIED';
-    if (sanctionsResult.matchStatus !== 'NO_MATCH' || pepResult.matchStatus !== 'NO_MATCH') {
-      finalStatus = 'KYC_REVIEW_REQUIRED';
-      await OnboardingLifecycleManager.transitionStatus(
-        app.id,
-        'KYC_REVIEW_REQUIRED' as any,
-        'Lender flagged for compliance review due to screening alert',
-        undefined,
-        db
-      );
-    } else if (app.status !== 'KYC_VERIFIED') {
-      await OnboardingLifecycleManager.transitionStatus(app.id, 'KYC_VERIFIED' as any, undefined, undefined, db);
-    }
+    // 8. AML & Sanctions Screening on the VERIFIED legal name
+    const sanctionsResult = await AmlComplianceEngine.screenSanctions(input.participantId, screeningName, db);
+    const pepResult = await AmlComplianceEngine.screenPep(input.participantId, screeningName, Boolean(input.isPoliticallyExposed), db);
+
+    // 9. Single KYC finalisation rule (straight-through when clean; maker-checker case otherwise)
+    const final = await finalizeKycDecision(
+      { applicationId: app.id, participantId: input.participantId, identity: idv, sanctions: sanctionsResult, pep: pepResult },
+      db
+    );
 
     return {
       applicationId: app.id,
-      status: finalStatus,
+      status: final.status,
       panVerification: panResult,
       bankVerification: bankResult,
       statutoryCompliance: compliance,
+      identityVerification: {
+        decision: idv.decision,
+        exceptionReasons: idv.exceptionReasons,
+        reviewReasons: final.reviewReasons,
+        complianceCaseId: idv.complianceCaseId,
+        identity: idv.identity,
+      },
     };
   }
 }
