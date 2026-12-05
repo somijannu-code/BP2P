@@ -1,18 +1,31 @@
-import { NextResponse } from 'next/server';
-import { getUser, updateKyc } from '@/lib/db';
+// =============================================================================
+// Phase 57.2: DECOMMISSIONED legacy SQLite prototype route (/api/kyc/verify).
+// Fails closed with HTTP 410 for every method. See src/lib/legacy/decommissioned-route.ts
+// and docs/implementation/phase-57/ for the governed /api/v1 replacement.
+// =============================================================================
+
+import { decommissionedLegacyRouteResponse } from '@/lib/legacy/decommissioned-route';
+
+export const dynamic = 'force-dynamic';
+
+const ROUTE_PATH = '/api/kyc/verify';
+
+export async function GET(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
 
 export async function POST(req: Request) {
-  try {
-    const data = await req.json();
-    const user = getUser();
-    const updatedUser = updateKyc(user.id, data);
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
 
-    return NextResponse.json({
-      success: true,
-      user: updatedUser,
-      message: 'KYC & nominee details updated and verified successfully.',
-    });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
-  }
+export async function PUT(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
+
+export async function PATCH(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
+
+export async function DELETE(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
 }

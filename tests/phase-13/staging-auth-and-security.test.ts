@@ -432,7 +432,7 @@ export async function runPhase13AuthSecurityTests(): Promise<{
   });
 
   // 11. Sandbox persona-switch lockdown in staging & production
-  await test('Auth 11: /api/role/switch is blocked (403) and /api/state requires auth (401) outside authorized dev flag', async () => {
+  await test('Auth 11: /api/role/switch is blocked (403) and decommissioned /api/state fails closed (410) outside authorized dev flag', async () => {
     const prevAppEnv = process.env.APP_ENV;
     const prevDevFlag = process.env.ENABLE_DEV_PERSONA_SWITCH;
     try {
@@ -451,8 +451,13 @@ export async function runPhase13AuthSecurityTests(): Promise<{
       const swJson = await switchRes.json();
       assert.strictEqual(swJson.code, 'PERSONA_SWITCH_DISABLED');
 
+      // Phase 57.2: /api/state was decommissioned and now fails closed with 410 for every caller
+      // (stricter than the original 401). It must still never serve data or issue a cookie.
       const stateRes = await stateGET(makeReq('http://localhost:3000/api/state'));
-      assert.strictEqual(stateRes.status, 401);
+      assert.strictEqual(stateRes.status, 410);
+      const stateJson = await stateRes.json();
+      assert.strictEqual(stateJson.success, false);
+      assert.strictEqual(stateJson.code, 'LEGACY_PROTOTYPE_ROUTE_DECOMMISSIONED');
       assert.strictEqual(stateRes.headers.get('set-cookie'), null, '/api/state must never auto-issue cookie in staging');
     } finally {
       if (prevAppEnv === undefined) delete process.env.APP_ENV;

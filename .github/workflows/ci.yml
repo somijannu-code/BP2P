@@ -18,29 +18,29 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Node.js Toolchain (v20)
+      - name: Setup Node.js Toolchain (v22)
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install Locked Dependencies
         run: npm ci
 
-      - name: Gate 1: TypeScript Static Type Analysis
+      - name: "Gate 1: TypeScript Static Type Analysis"
         run: npx tsc --noEmit
 
-      - name: Gate 2: ESLint Code Quality & Regulatory Checks
+      - name: "Gate 2: ESLint Code Quality & Regulatory Checks"
         run: npm run lint
 
-      - name: Gate 3: Master Automated Test Suite (Phases 3–9)
+      - name: "Gate 3: Master Automated Regression Suite"
         run: npm run test
 
-      - name: Gate 4: Database Migration Integrity & Backup/Restore Proof
+      - name: "Gate 4: Database Migration Integrity & Backup/Restore Proof"
         run: npx tsx scripts/verify-backup-restore.ts
 
-      - name: Gate 5: Production Next.js Compilation & Bundle Optimization
+      - name: "Gate 5: Production Next.js Compilation & Bundle Optimization"
         run: npm run build
 
-      - name: Gate 6: Automated Secrets & Vulnerability Audit
-        run: npm audit --audit-level=high || true
+      - name: "Gate 6: Production Dependency Vulnerability Audit (fails on high/critical)"
+        run: npm audit --omit=dev --audit-level=high

@@ -7,10 +7,10 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "test:phase3": "ts-node -O '{\"target\":\"ES2022\",\"module\":\"commonjs\"}' tests/run-all-tests.ts",
-    "test:phase5": "ts-node -O '{\"target\":\"ES2022\",\"module\":\"commonjs\"}' tests/run-all-tests.ts",
-    "test:phase6": "npx tsx tests/run-all-tests.ts",
-    "test": "npx tsx tests/run-all-tests.ts",
+    "test:phase3": "npm test",
+    "test:phase5": "npm test",
+    "test:phase6": "npm test",
+    "test": "tsx tests/run-all-tests.ts",
     "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {
@@ -43,6 +43,7 @@
     "redis-memory-server": "^0.17.2",
     "tailwindcss": "^3.4.14",
     "ts-node": "^10.9.2",
+    "tsx": "^4.23.15",
     "typescript": "^5.6.3"
   }
 }

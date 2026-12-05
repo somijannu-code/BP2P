@@ -101,6 +101,7 @@ import { runPhase34ReadinessTests } from './phase-34-readiness/grievance-ticket-
 import { runPhase37HandoffTests } from './phase-37-handoff/owner-input-preflight.test';
 import { runPhase56ProductionFoundationTests } from './phase56/production-foundation.test';
 import { runPhase56_1IndependentVerificationTests } from './phase56.1/independent-verification.test';
+import { runPhase57CiAndLegacyDecommissionTests } from './phase-57/ci-and-legacy-decommission.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -212,6 +213,7 @@ async function main() {
     { name: 'Phase 37 Secure Owner-Input Handoff Preflight', fn: runPhase37HandoffTests },
     { name: 'Phase 56 Production Foundation (DR, Redaction, SLO, Evidence, UAT Tiers)', fn: runPhase56ProductionFoundationTests },
     { name: 'Phase 56.1 Independent Verification (Adversarial Redaction, SLO Recovery, 21-Cat Evidence)', fn: runPhase56_1IndependentVerificationTests },
+    { name: 'Phase 57 CI Workflow Integrity & Legacy Prototype Route Decommissioning', fn: runPhase57CiAndLegacyDecommissionTests },
   ];
 
   for (const suite of suites) {

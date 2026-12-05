@@ -1,30 +1,31 @@
-import { NextResponse } from 'next/server';
-import { getUser, getWallet, fundLoanDirectly } from '@/lib/db';
+// =============================================================================
+// Phase 57.2: DECOMMISSIONED legacy SQLite prototype route (/api/marketplace/fund).
+// Fails closed with HTTP 410 for every method. See src/lib/legacy/decommissioned-route.ts
+// and docs/implementation/phase-57/ for the governed /api/v1 replacement.
+// =============================================================================
+
+import { decommissionedLegacyRouteResponse } from '@/lib/legacy/decommissioned-route';
+
+export const dynamic = 'force-dynamic';
+
+const ROUTE_PATH = '/api/marketplace/fund';
+
+export async function GET(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
 
 export async function POST(req: Request) {
-  try {
-    const { loanId, amount } = await req.json();
-    const numAmount = Number(amount);
-    if (!numAmount || numAmount < 100) {
-      return NextResponse.json({ success: false, error: 'Minimum funding amount is ₹100' }, { status: 400 });
-    }
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
 
-    const user = getUser();
-    const wallet = getWallet(user.id);
-    if (numAmount > wallet.balance) {
-      return NextResponse.json({ success: false, error: 'Insufficient wallet balance.' }, { status: 400 });
-    }
+export async function PUT(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
 
-    const updatedLoan = fundLoanDirectly(user.id, loanId, numAmount);
-    const updatedWallet = getWallet(user.id);
+export async function PATCH(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
 
-    return NextResponse.json({
-      success: true,
-      loan: updatedLoan,
-      wallet: updatedWallet,
-      message: `Funded ₹${numAmount.toLocaleString('en-IN')} towards ${updatedLoan.borrowerName}'s loan.`,
-    });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
-  }
+export async function DELETE(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
 }

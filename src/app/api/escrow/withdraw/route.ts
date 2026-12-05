@@ -1,40 +1,31 @@
-import { NextResponse } from 'next/server';
-import { getUser, getWallet, updateWalletBalance } from '@/lib/db';
-import Database from 'better-sqlite3';
-import path from 'path';
+// =============================================================================
+// Phase 57.2: DECOMMISSIONED legacy SQLite prototype route (/api/escrow/withdraw).
+// Fails closed with HTTP 410 for every method. See src/lib/legacy/decommissioned-route.ts
+// and docs/implementation/phase-57/ for the governed /api/v1 replacement.
+// =============================================================================
 
-const db = new Database(path.join(process.cwd(), 'lendenclub_p2p.db'));
+import { decommissionedLegacyRouteResponse } from '@/lib/legacy/decommissioned-route';
+
+export const dynamic = 'force-dynamic';
+
+const ROUTE_PATH = '/api/escrow/withdraw';
+
+export async function GET(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
 
 export async function POST(req: Request) {
-  try {
-    const { amount } = await req.json();
-    const numAmount = Number(amount);
-    if (!numAmount || numAmount <= 0) {
-      return NextResponse.json({ success: false, error: 'Invalid withdrawal amount' }, { status: 400 });
-    }
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
 
-    const user = getUser();
-    const wallet = getWallet(user.id);
-    if (numAmount > wallet.balance) {
-      return NextResponse.json({ success: false, error: 'Insufficient available escrow balance' }, { status: 400 });
-    }
+export async function PUT(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
 
-    const updatedWallet = updateWalletBalance(user.id, -numAmount);
+export async function PATCH(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
+}
 
-    db.prepare(`
-      INSERT INTO transactions (id, userId, type, amount, status, referenceId, description, timestamp)
-      VALUES (?, ?, 'WITHDRAWAL', ?, 'COMPLETED', ?, ?, ?)
-    `).run(
-      `tx_${Date.now()}`,
-      user.id,
-      numAmount,
-      `IMPS-${Math.floor(10000000 + Math.random() * 90000000)}`,
-      `Instant IMPS withdrawal to verified bank (${user.bankAccount})`,
-      new Date().toISOString().replace('T', ' ').substring(0, 19)
-    );
-
-    return NextResponse.json({ success: true, wallet: updatedWallet });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
-  }
+export async function DELETE(req: Request) {
+  return decommissionedLegacyRouteResponse(req, ROUTE_PATH);
 }
