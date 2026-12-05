@@ -7,17 +7,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { RepaymentService } from '@/lib/servicing/repayment-service';
+import { requireExactRole, resolveActorUserId, authErrorResponse } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     RBACGuard.requireCsrfForCookieMutation(req, auth);
-    RBACGuard.requireRole(auth, ['OPERATIONS_CHECKER', 'ADMIN']);
+    requireExactRole(auth, ['OPERATIONS_CHECKER', 'ADMIN']);
 
-    const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : 1);
-    const actorRole = auth.role || 'OPERATIONS_CHECKER';
+    const authUserId = resolveActorUserId(auth);
+    const actorRole = auth.role;
 
     const body = await req.json();
     const { installmentId, settlementProofReference, verifiedSequence, resolutionNotes } = body;
@@ -55,6 +56,10 @@ export async function POST(req: NextRequest) {
       { status: 200 }
     );
   } catch (err: any) {
+    {
+      const denied = authErrorResponse(err);
+      if (denied) return denied;
+    }
     return NextResponse.json(
       {
         success: false,

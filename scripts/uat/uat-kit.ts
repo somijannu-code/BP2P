@@ -75,6 +75,7 @@ export async function issueSession(db: any, authUserId: number, principalUserId:
 export async function call(handler: any, path: string, token: string | null, body?: unknown, params?: Record<string, string>) {
   const req = new NextRequest(`${BASE}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
+    // (GET when body is undefined; pass {} for a body-less POST)
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
@@ -105,7 +106,7 @@ export async function createStaff(db: any, rec: UatRecorder, role: 'OPERATIONS_M
   return { participantId: String(id), authUserId: id, token: await issueSession(db, id, String(id), role) };
 }
 
-async function createParticipantUser(db: any, rec: UatRecorder, kind: 'LENDER' | 'BORROWER', label: string): Promise<Actor> {
+export async function createParticipantUser(db: any, rec: UatRecorder, kind: 'LENDER' | 'BORROWER', label: string): Promise<Actor> {
   const p = await db.query(
     `INSERT INTO participants (id, participant_type, mobile_number, email, status)
      VALUES (${NEXT_PARTICIPANT_ID}, $1, $2, $3, 'PENDING_VERIFICATION') RETURNING id;`,
@@ -231,6 +232,16 @@ export async function disableUatData(db: any, rec: UatRecorder): Promise<Record<
     out.agreementsCancelled = ag.rows.length;
   } catch (e: any) {
     out.agreementsCancelled = `skipped: ${String(e.message).slice(0, 120)}`;
+  }
+  try {
+    const sc = await db.query(
+      `UPDATE p2p_repayment_schedules SET status = 'CANCELLED', updated_at = CURRENT_TIMESTAMP
+       WHERE borrower_id = ANY($1::bigint[]) AND status = 'ACTIVE' RETURNING id;`,
+      [pids]
+    );
+    out.schedulesCancelled = sc.rows.length;
+  } catch (e: any) {
+    out.schedulesCancelled = `skipped: ${String(e.message).slice(0, 120)}`;
   }
   if (rec.listings.length) {
     const l = await db.query(`UPDATE marketplace_listings SET status = 'WITHDRAWN', updated_at = CURRENT_TIMESTAMP WHERE id = ANY($1::bigint[]) RETURNING id;`, [rec.listings]);

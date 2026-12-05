@@ -3,6 +3,7 @@ import { PostgresConnectionManager } from '@/db/client';
 import { LoanServicingService } from '@/lib/servicing/service';
 import { LoanSettlementService } from '@/lib/servicing/settlement';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { authErrorResponse } from '@/lib/auth/route-auth';
 
 export async function GET(
   request: NextRequest,
@@ -14,7 +15,7 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Invalid loan ID' }, { status: 400 });
     }
 
-    const auth = RBACGuard.extractAuth(request);
+    const auth = await RBACGuard.extractAuthVerified(request);
     RBACGuard.requireAuthenticated(auth);
     const db = await PostgresConnectionManager.getClient();
 
@@ -91,6 +92,10 @@ export async function GET(
       data: safeData
     });
   } catch (error: any) {
+    {
+      const denied = authErrorResponse(error);
+      if (denied) return denied;
+    }
     return RBACGuard.handleAuthError(error);
   }
 }

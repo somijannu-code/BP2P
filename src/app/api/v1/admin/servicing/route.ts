@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { DashboardService } from '@/lib/servicing/dashboard-service';
+import { authErrorResponse } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +66,10 @@ export async function GET(req: NextRequest) {
       })
     );
   } catch (err: any) {
+    {
+      const denied = authErrorResponse(err);
+      if (denied) return denied;
+    }
     return AdminRbacService.handleError(err);
   }
 }

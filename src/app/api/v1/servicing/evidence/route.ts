@@ -4,6 +4,7 @@
 // POST /api/v1/servicing/evidence -> Upload & AES-256-GCM encrypt servicing evidence
 // =============================================================================
 
+import { authErrorResponse } from '@/lib/auth/route-auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -102,6 +103,10 @@ export async function GET(req: NextRequest) {
       })
     );
   } catch (err: any) {
+    {
+      const denied = authErrorResponse(err);
+      if (denied) return denied;
+    }
     const msg = err?.message || 'Unable to list servicing evidence.';
     const status = msg.includes('UNAUTHORIZED_EVIDENCE_ACCESS') ? 403 : 500;
     return NextResponse.json({ success: false, code: 'EVIDENCE_LIST_FAILED', error: msg }, { status });
@@ -249,6 +254,10 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(serializeBigInt({ success: true, evidence: stored }), { status: 201 });
   } catch (err: any) {
+    {
+      const denied = authErrorResponse(err);
+      if (denied) return denied;
+    }
     const msg = err?.message || 'Failed to store servicing evidence.';
     if (msg.includes('CSRF')) {
       return NextResponse.json({ success: false, code: 'CSRF_INVALID', error: msg }, { status: 403 });

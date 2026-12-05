@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { authErrorResponse } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(request);
+    const auth = await RBACGuard.extractAuthVerified(request);
     RBACGuard.requireAuthenticated(auth);
 
     const { searchParams } = new URL(request.url);
@@ -69,6 +70,10 @@ export async function GET(request: NextRequest) {
       data: safeRows,
     });
   } catch (error: any) {
+    {
+      const denied = authErrorResponse(error);
+      if (denied) return denied;
+    }
     if (error.message?.includes('Authentication Required') || error.message?.includes('Unauthorized')) {
       return RBACGuard.handleAuthError(error);
     }

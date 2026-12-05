@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { RepaymentService } from '@/lib/servicing/repayment-service';
+import { requireExactRole, resolveActorUserId, authErrorResponse } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,14 +22,14 @@ export async function POST(
   context: { params: Promise<{ id: string }> }) {
   const params = await context.params;
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     RBACGuard.requireCsrfForCookieMutation(req, auth);
 
     // Maker cannot reverse without Checker authority!
-    RBACGuard.requireRole(auth, ['OPERATIONS_CHECKER', 'ADMIN']);
+    requireExactRole(auth, ['OPERATIONS_CHECKER', 'ADMIN']);
 
-    const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : 1);
-    const actorRole = auth.role || 'OPERATIONS_CHECKER';
+    const authUserId = resolveActorUserId(auth);
+    const actorRole = auth.role;
 
     const body = await req.json().catch(() => ({}));
 
@@ -78,6 +79,10 @@ export async function POST(
       { status: 200 }
     );
   } catch (error: any) {
+    {
+      const denied = authErrorResponse(error);
+      if (denied) return denied;
+    }
     return NextResponse.json(
       {
         success: false,

@@ -107,6 +107,7 @@ import { runPhase58IdentityVerificationTests } from './phase-58/identity-verific
 import { runPhase58KycUiAndPanConsolidationTests } from './phase-58/kyc-ui-and-pan-consolidation.test';
 import { runPhase59CommitmentUatTests } from './phase-59/commitment-uat.test';
 import { runPhase60AgreementUatTests } from './phase-60/agreement-uat.test';
+import { runPhase61ServicingUatTests } from './phase-61/servicing-uat.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -224,6 +225,7 @@ async function main() {
     { name: 'Phase 58.6 KYC UI, DPDP Consent Gate, Tipping-off Safety & PAN Consolidation', fn: runPhase58KycUiAndPanConsolidationTests },
     { name: 'Phase 59 Model A Lender Commitment End-to-End (straight-through + officer review)', fn: runPhase59CommitmentUatTests },
     { name: 'Phase 60 Loan Formation → Agreement → Acceptances → Pre-Disbursement (all-accept + lender-rejects)', fn: runPhase60AgreementUatTests },
+    { name: 'Phase 61 Servicing: schedule, simulated EMIs, lender attribution, reversal, DPD + route auth', fn: runPhase61ServicingUatTests },
   ];
 
   // Optional sharding for constrained runners: TEST_SHARD=k/n runs the k-th contiguous slice of

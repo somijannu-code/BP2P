@@ -34,9 +34,26 @@ const CONSENTS = {
   aggregateExposureCapAcknowledged: true,
 };
 
-export async function runPhase60AgreementUat(options: { label?: string; lenderRejects?: boolean } = {}): Promise<Phase60Result> {
+export interface ReadyAgreementContext {
+  db: any;
+  rec: UatRecorder;
+  borrower: Actor;
+  lenders: Actor[];
+  maker: Actor;
+  checker: Actor;
+  agreementId: string;
+  commitmentIds: string[];
+}
+
+export async function runPhase60AgreementUat(options: {
+  label?: string;
+  lenderRejects?: boolean;
+  tagPrefix?: string;
+  /** Runs once the agreement is PRE_DISBURSEMENT_READY, before cleanup (used by later phases). */
+  onReady?: (ctx: ReadyAgreementContext) => Promise<void>;
+} = {}): Promise<Phase60Result> {
   const db = await PostgresConnectionManager.getClient();
-  const rec = new UatRecorder(newTag('p60'));
+  const rec = new UatRecorder(newTag(options.tagPrefix || 'p60'));
   try {
     if ((process.env.FINANCIAL_ENVIRONMENT || 'sandbox').toLowerCase() !== 'sandbox') throw new Error('UAT refuses to run outside sandbox');
     rec.step('SANDBOX_GUARD', true, { label: options.label || 'phase60', disbursementLive: process.env.LIVE_DISBURSEMENT_ENABLED === 'true' });
@@ -151,6 +168,9 @@ export async function runPhase60AgreementUat(options: { label?: string; lenderRe
     });
     const disbursementLocked = (process.env.LIVE_DISBURSEMENT_ENABLED || 'false').toLowerCase() !== 'true';
     rec.step('DISBURSEMENT_REMAINS_LOCKED', disbursementLocked, { LIVE_DISBURSEMENT_ENABLED: process.env.LIVE_DISBURSEMENT_ENABLED || 'unset' });
+    if (options.onReady && final?.status === 'PRE_DISBURSEMENT_READY') {
+      await options.onReady({ db, rec, borrower, lenders, maker, checker, agreementId, commitmentIds });
+    }
   } catch (err: any) {
     if (err instanceof StopFlow) return finish(db, rec);
     rec.step('UNEXPECTED_ERROR', false, String(err?.message || err).replace(/postgres(ql)?:\/\/\S+/gi, '<redacted>'));

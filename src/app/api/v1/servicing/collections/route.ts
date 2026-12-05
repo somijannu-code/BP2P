@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CollectionsService } from '@/lib/servicing/collections';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { requireExactRole, authErrorResponse } from '@/lib/auth/route-auth';
 
 export async function GET(request: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(request);
+    const auth = await RBACGuard.extractAuthVerified(request);
     // Collections cases only accessible to Collections staff, Operations, or Admin
-    RBACGuard.requireRole(auth, ['OPERATIONS', 'ADMIN', 'COLLECTIONS', 'SYSTEM']);
+    requireExactRole(auth, ['OPERATIONS', 'ADMIN', 'COLLECTIONS', 'SYSTEM']);
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status') || undefined;
@@ -36,15 +37,19 @@ export async function GET(request: NextRequest) {
       data: safeCases,
     });
   } catch (error: any) {
+    {
+      const denied = authErrorResponse(error);
+      if (denied) return denied;
+    }
     return RBACGuard.handleAuthError(error);
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(request);
+    const auth = await RBACGuard.extractAuthVerified(request);
     RBACGuard.requireCsrfForCookieMutation(request, auth);
-    RBACGuard.requireRole(auth, ['OPERATIONS', 'ADMIN', 'COLLECTIONS', 'SYSTEM']);
+    requireExactRole(auth, ['OPERATIONS', 'ADMIN', 'COLLECTIONS', 'SYSTEM']);
 
     const body = await request.json();
     const { actionType, caseId, officerId, notes, payload } = body;
@@ -103,6 +108,10 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   } catch (error: any) {
+    {
+      const denied = authErrorResponse(error);
+      if (denied) return denied;
+    }
     return RBACGuard.handleAuthError(error);
   }
 }

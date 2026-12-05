@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { DashboardService } from '@/lib/servicing/dashboard-service';
+import { requireExactRole, authErrorResponse } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,8 +19,8 @@ function serializeWithBigInt(data: any): any {
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
-    RBACGuard.requireRole(auth, ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'SYSTEM']);
+    const auth = await RBACGuard.extractAuthVerified(req);
+    requireExactRole(auth, ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'SYSTEM']);
 
     const dashboard = await DashboardService.getOperationsDashboard();
 
@@ -31,6 +32,10 @@ export async function GET(req: NextRequest) {
       { status: 200 }
     );
   } catch (error: any) {
+    {
+      const denied = authErrorResponse(error);
+      if (denied) return denied;
+    }
     return NextResponse.json(
       {
         success: false,

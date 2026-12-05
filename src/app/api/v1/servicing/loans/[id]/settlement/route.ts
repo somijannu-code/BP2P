@@ -3,6 +3,7 @@ import { LoanSettlementService } from '@/lib/servicing/settlement';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
 import crypto from 'crypto';
+import { authErrorResponse } from '@/lib/auth/route-auth';
 
 export async function POST(
   request: NextRequest,
@@ -14,7 +15,7 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Invalid loan ID' }, { status: 400 });
     }
 
-    const auth = RBACGuard.extractAuth(request);
+    const auth = await RBACGuard.extractAuthVerified(request);
     RBACGuard.requireCsrfForCookieMutation(request, auth);
     RBACGuard.requireAuthenticated(auth);
 
@@ -214,6 +215,10 @@ export async function POST(
       { status: 400 }
     );
   } catch (error: any) {
+    {
+      const denied = authErrorResponse(error);
+      if (denied) return denied;
+    }
     return RBACGuard.handleAuthError(error);
   }
 }

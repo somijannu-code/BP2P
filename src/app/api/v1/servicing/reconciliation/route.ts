@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ServicingReconciliationEngine } from '@/lib/servicing/reconciliation';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { requireExactRole, authErrorResponse } from '@/lib/auth/route-auth';
 
 export async function GET(request: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(request);
-    RBACGuard.requireRole(auth, ['OPERATIONS', 'ADMIN', 'SYSTEM']);
+    const auth = await RBACGuard.extractAuthVerified(request);
+    requireExactRole(auth, ['OPERATIONS', 'ADMIN', 'SYSTEM']);
 
     const batches = await ServicingReconciliationEngine.listBatches(20);
     const safeBatches = JSON.parse(
@@ -17,15 +18,19 @@ export async function GET(request: NextRequest) {
       data: safeBatches,
     });
   } catch (error: any) {
+    {
+      const denied = authErrorResponse(error);
+      if (denied) return denied;
+    }
     return RBACGuard.handleAuthError(error);
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(request);
+    const auth = await RBACGuard.extractAuthVerified(request);
     RBACGuard.requireCsrfForCookieMutation(request, auth);
-    RBACGuard.requireRole(auth, ['OPERATIONS', 'ADMIN', 'SYSTEM']);
+    requireExactRole(auth, ['OPERATIONS', 'ADMIN', 'SYSTEM']);
 
     const body = await request.json().catch(() => ({}));
     const reconciliationDate = body.reconciliationDate || new Date().toISOString().split('T')[0];
@@ -43,6 +48,10 @@ export async function POST(request: NextRequest) {
       data: safeResult,
     });
   } catch (error: any) {
+    {
+      const denied = authErrorResponse(error);
+      if (denied) return denied;
+    }
     return RBACGuard.handleAuthError(error);
   }
 }

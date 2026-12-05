@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
 import { RepaymentScheduleService } from '@/lib/servicing/schedule-service';
+import { authErrorResponse } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }) {
   const params = await context.params;
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);
     if (!auth.isAuthenticated || !authUserId || isNaN(authUserId)) {
       return NextResponse.json(
@@ -95,6 +96,10 @@ export async function GET(
       { status: 200 }
     );
   } catch (error: any) {
+    {
+      const denied = authErrorResponse(error);
+      if (denied) return denied;
+    }
     return NextResponse.json(
       {
         success: false,

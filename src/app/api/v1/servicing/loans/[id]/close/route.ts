@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LoanSettlementService } from '@/lib/servicing/settlement';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { requireExactRole, authErrorResponse } from '@/lib/auth/route-auth';
 
 export async function POST(
   request: NextRequest,
@@ -12,10 +13,10 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Invalid loan ID' }, { status: 400 });
     }
 
-    const auth = RBACGuard.extractAuth(request);
+    const auth = await RBACGuard.extractAuthVerified(request);
     RBACGuard.requireCsrfForCookieMutation(request, auth);
     // Loan closure and formal NOC issuance strictly restricted to Operations and Admin
-    RBACGuard.requireRole(auth, ['OPERATIONS', 'ADMIN', 'SYSTEM']);
+    requireExactRole(auth, ['OPERATIONS', 'ADMIN', 'SYSTEM']);
 
     const body = await request.json();
     const { closureType = 'EARLY_SETTLEMENT', closedByUserId } = body;
@@ -37,6 +38,10 @@ export async function POST(
       data: safeRecord,
     });
   } catch (error: any) {
+    {
+      const denied = authErrorResponse(error);
+      if (denied) return denied;
+    }
     return RBACGuard.handleAuthError(error);
   }
 }

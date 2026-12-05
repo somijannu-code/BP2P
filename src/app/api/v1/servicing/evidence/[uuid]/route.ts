@@ -12,6 +12,7 @@ import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
 import { PostgresConnectionManager, DatabaseClient } from '@/db/client';
 import { ServicingEvidenceStorage } from '@/lib/servicing/evidence-storage';
+import { authErrorResponse } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -132,6 +133,10 @@ export async function GET(
 
     return NextResponse.json(serializeBigInt({ success: true, metadata }));
   } catch (err: any) {
+    {
+      const denied = authErrorResponse(err);
+      if (denied) return denied;
+    }
     const msg = err?.message || 'Unable to retrieve servicing evidence.';
     if (msg.includes('UNAUTHORIZED_EVIDENCE_ACCESS')) {
       return NextResponse.json({ success: false, code: 'UNAUTHORIZED_EVIDENCE_ACCESS', error: msg }, { status: 403 });
@@ -199,6 +204,10 @@ export async function PATCH(
 
     return NextResponse.json(serializeBigInt({ success: true, metadata: updated }));
   } catch (err: any) {
+    {
+      const denied = authErrorResponse(err);
+      if (denied) return denied;
+    }
     const msg = err?.message || 'Unable to update Legal Hold status.';
     if (msg.includes('CSRF') || msg.includes('UNAUTHORIZED_LEGAL_HOLD_MUTATION')) {
       return NextResponse.json({ success: false, code: 'UNAUTHORIZED_LEGAL_HOLD_MUTATION', error: msg }, { status: 403 });
@@ -267,6 +276,10 @@ export async function DELETE(
 
     return NextResponse.json(serializeBigInt({ success: true, result }));
   } catch (err: any) {
+    {
+      const denied = authErrorResponse(err);
+      if (denied) return denied;
+    }
     const msg = err?.message || 'Unable to delete servicing evidence.';
     if (msg.includes('CSRF') || msg.includes('UNAUTHORIZED_EVIDENCE_DELETION')) {
       return NextResponse.json({ success: false, code: 'UNAUTHORIZED_EVIDENCE_DELETION', error: msg }, { status: 403 });

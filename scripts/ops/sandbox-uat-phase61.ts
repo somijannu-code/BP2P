@@ -1,0 +1,66 @@
+// =============================================================================
+// Owner-run: Phase 61 servicing UAT (formation → agreement → schedule → simulated EMIs → reversal → DPD) against the Neon SANDBOX.
+//   npx tsx scripts/ops/sandbox-uat-phase61.ts
+// Refuses unless FINANCIAL_ENVIRONMENT=sandbox, all 11 LIVE_*_ENABLED=false, APP_ENV is not
+// production, the database is Neon `neondb`, and migration 040 is applied.
+// Creates clearly tagged synthetic records (…@uat.bankscart.test), runs the flow through the
+// real API route handlers, then DISABLES everything it created (audit logs are immutable, so
+// nothing is deleted). Writes a secret-free evidence file. No money moves: disbursement stays locked
+// (LIVE_DISBURSEMENT_ENABLED=false); payments are SIMULATED events only.
+// =============================================================================
+
+import fs from 'fs';
+import path from 'path';
+
+const REPO = path.resolve(__dirname, '../..');
+require('dotenv').config({ path: path.join(REPO, '.env.local'), quiet: true });
+
+const LIVE_FLAGS = [
+  'LIVE_ESCROW_ENABLED', 'LIVE_DISBURSEMENT_ENABLED', 'LIVE_COLLECTIONS_ENABLED', 'LIVE_ESIGN_ENABLED',
+  'LIVE_FINERACT_POSTING_ENABLED', 'LIVE_AADHAAR_KYC_ENABLED', 'LIVE_PAN_VERIFICATION_ENABLED',
+  'LIVE_BUREAU_PULL_ENABLED', 'LIVE_SANCTIONS_SCREENING_ENABLED', 'LIVE_CKYCR_ENABLED', 'LIVE_REGULATORY_REPORTING_ENABLED',
+];
+const EVIDENCE = path.join(REPO, 'docs/implementation/phase-61/neon-uat-evidence.json');
+const redact = (s: string) => s.replace(/postgres(ql)?:\/\/\S+/gi, '<redacted-url>').replace(/rediss?:\/\/\S+/gi, '<redacted-url>');
+
+async function main() {
+  const env = process.env;
+  const refuse = (why: string) => {
+    console.error(`Refused: ${why}. Nothing was created.`);
+    process.exit(2);
+  };
+  if ((env.FINANCIAL_ENVIRONMENT || '').toLowerCase() !== 'sandbox') refuse('FINANCIAL_ENVIRONMENT is not sandbox');
+  const on = LIVE_FLAGS.filter((f) => (env[f] || '').toLowerCase() === 'true');
+  if (on.length) refuse(`LIVE flags enabled: ${on.join(', ')}`);
+  if ((env.APP_ENV || '').toLowerCase() === 'production') refuse('APP_ENV is production');
+  if (!(env.DATABASE_URL || '').includes('.neon.tech')) refuse('DATABASE_URL is not the Neon sandbox');
+
+  const { PostgresConnectionManager } = await import('../../src/db/client');
+  const db = await PostgresConnectionManager.getClient();
+  const id = (await db.query("SELECT current_database() AS db, (SELECT MAX(version) FROM schema_migrations) AS latest")).rows[0];
+  if (id.db !== 'neondb') refuse(`unexpected database ${id.db}`);
+  if (id.latest < '040') refuse(`migration 040 not applied (latest ${id.latest})`);
+
+  const { runPhase61ServicingUat } = await import('../uat/phase61-servicing-flow');
+  const startedAt = new Date().toISOString();
+  const runs = [{ mode: 'SERVICING', ...(await runPhase61ServicingUat({ label: 'neon-sandbox' })) }];
+  const outcome = runs.every((r) => r.outcome === 'PASS') ? 'PASS' : 'FAIL';
+  const evidence = {
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    target: { database: id.db, latestMigration: id.latest, financialEnvironment: 'sandbox', liveFlagsFalse: LIVE_FLAGS.length },
+    outcome,
+    runs,
+    note: 'Synthetic, tagged sandbox data (…@uat.bankscart.test). Records disabled, not deleted (immutable audit trail).',
+  };
+  fs.mkdirSync(path.dirname(EVIDENCE), { recursive: true });
+  fs.writeFileSync(EVIDENCE, redact(JSON.stringify(evidence, null, 2)) + '\n');
+  console.log(`\nPhase 61 UAT on Neon sandbox: ${outcome}. Cleanup: ${JSON.stringify(runs.map((r) => r.cleanup))}`);
+  console.log(`Evidence: ${path.relative(REPO, EVIDENCE)}`);
+  process.exit(outcome === 'PASS' ? 0 : 1);
+}
+
+main().catch((e) => {
+  console.error('UAT aborted:', redact(String(e?.message || e)));
+  process.exit(1);
+});

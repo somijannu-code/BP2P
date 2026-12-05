@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { ChronologyReconciliationService } from '@/lib/servicing/chronology-reconciliation-service';
 import { PostgresConnectionManager } from '@/db/client';
+import { requireExactRole, resolveActorUserId, authErrorResponse } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,12 +21,12 @@ function serializeWithBigInt(data: any): any {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     RBACGuard.requireCsrfForCookieMutation(req, auth);
-    RBACGuard.requireRole(auth, ['OPERATIONS_MAKER', 'OPERATIONS', 'ADMIN']);
+    requireExactRole(auth, ['OPERATIONS_MAKER', 'OPERATIONS', 'ADMIN']);
 
-    const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : 1);
-    const actorRole = auth.role || 'OPERATIONS_MAKER';
+    const authUserId = resolveActorUserId(auth);
+    const actorRole = auth.role;
 
     const body = await req.json();
     const { installmentId, agreementId, reconciliationReason, events, submitImmediately = true } = body;
@@ -84,6 +85,10 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err: any) {
+    {
+      const denied = authErrorResponse(err);
+      if (denied) return denied;
+    }
     return NextResponse.json(
       {
         success: false,
@@ -97,8 +102,8 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
-    RBACGuard.requireRole(auth, ['OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'OPERATIONS', 'ADMIN']);
+    const auth = await RBACGuard.extractAuthVerified(req);
+    requireExactRole(auth, ['OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'OPERATIONS', 'ADMIN']);
 
     const { searchParams } = new URL(req.url);
     const caseId = searchParams.get('caseId');
@@ -129,6 +134,10 @@ export async function GET(req: NextRequest) {
       { status: 400 }
     );
   } catch (err: any) {
+    {
+      const denied = authErrorResponse(err);
+      if (denied) return denied;
+    }
     return NextResponse.json(
       { success: false, error: err.message },
       { status: 400 }
