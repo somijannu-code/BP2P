@@ -5,7 +5,7 @@ import { BankAccountVerificationAdapter } from '@/lib/kyc/adapters/bank-adapter'
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const body = await req.json();
 
     const verificationType = (body.type || 'PAN').toUpperCase();

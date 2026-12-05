@@ -31,6 +31,7 @@ import { POST as postLogin } from '../../src/app/api/v1/auth/login/route';
 import { POST as postBorrowerApp } from '../../src/app/api/v1/borrower/applications/route';
 import { POST as postLenderCommit } from '../../src/app/api/v1/lender/investments/commit/route';
 import { POST as postRoleSwitch } from '../../src/app/api/role/switch/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function createMockRequest(
   url: string,
@@ -149,7 +150,7 @@ export async function runPhase17_1IndependentVerificationTests(): Promise<{
 
   await test('1.3 Unverified account direct API access to protected borrower endpoints is strictly blocked', async () => {
     // Unverified user creates an application directly
-    const sessionToken = SessionManager.createSessionToken(testParticipantId, 'BORROWER', 3600, {
+    const sessionToken = await trackedTestToken(testParticipantId, 'BORROWER', 3600, {
       authUserId: parseInt(testAuthUserId, 10),
     });
 
@@ -187,7 +188,7 @@ export async function runPhase17_1IndependentVerificationTests(): Promise<{
     const lenderAuthId = String(regBody.user.id || regBody.user.authUserId);
     const lenderPartId = String(regBody.user.participantId);
 
-    const lenderToken = SessionManager.createSessionToken(lenderPartId, 'LENDER', 3600, {
+    const lenderToken = await trackedTestToken(lenderPartId, 'LENDER', 3600, {
       authUserId: parseInt(lenderAuthId, 10),
     });
 
@@ -384,7 +385,7 @@ export async function runPhase17_1IndependentVerificationTests(): Promise<{
   // ---------------------------------------------------------------------------
   console.log('\n--- 5. State Machine Invariants ---');
 
-  const verifiedBorrowerToken = SessionManager.createSessionToken(testParticipantId, 'BORROWER', 3600, {
+  const verifiedBorrowerToken = await trackedTestToken(testParticipantId, 'BORROWER', 3600, {
     authUserId: parseInt(testAuthUserId, 10),
   });
 
@@ -405,7 +406,7 @@ export async function runPhase17_1IndependentVerificationTests(): Promise<{
     const freshAuthId = String(freshUserBody.user.id || freshUserBody.user.authUserId);
     const freshPartId = String(freshUserBody.user.participantId);
 
-    const unverifiedToken = SessionManager.createSessionToken(freshPartId, 'BORROWER', 3600, {
+    const unverifiedToken = await trackedTestToken(freshPartId, 'BORROWER', 3600, {
       authUserId: parseInt(freshAuthId, 10),
     });
 

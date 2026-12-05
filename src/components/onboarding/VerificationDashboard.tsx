@@ -105,10 +105,6 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
   };
 
   // Fetch overview on mount
-  useEffect(() => {
-    fetchOverview();
-  }, []);
-
   const fetchOverview = async () => {
     setLoading(true);
     try {
@@ -127,6 +123,10 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchOverview();
+  }, []);
 
   const handleGrantConsent = async (purposeCode: string, consentText: string) => {
     try {

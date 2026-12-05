@@ -12,7 +12,7 @@ import { isDevVerificationSimulationAllowed } from '@/config/environment';
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const body = await req.json().catch(() => ({}));
 
     // Enforce rate limiting by email or authenticated user

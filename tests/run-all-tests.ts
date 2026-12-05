@@ -109,6 +109,7 @@ import { runPhase59CommitmentUatTests } from './phase-59/commitment-uat.test';
 import { runPhase60AgreementUatTests } from './phase-60/agreement-uat.test';
 import { runPhase61ServicingUatTests } from './phase-61/servicing-uat.test';
 import { runPhase62Tests } from './phase-62/registration-and-prototype-retirement.test';
+import { runPhase63Tests } from './phase-63/security-hardening.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -228,6 +229,7 @@ async function main() {
     { name: 'Phase 60 Loan Formation → Agreement → Acceptances → Pre-Disbursement (all-accept + lender-rejects)', fn: runPhase60AgreementUatTests },
     { name: 'Phase 61 Servicing: schedule, simulated EMIs, lender attribution, reversal, DPD + route auth', fn: runPhase61ServicingUatTests },
     { name: 'Phase 62 Registration takeover fix, no fabricated data, prototype retirement', fn: runPhase62Tests },
+    { name: 'Phase 63 Security hardening: tracked sessions, exact roles, nonce CSP, dependencies', fn: runPhase63Tests },
   ];
 
   // Optional sharding for constrained runners: TEST_SHARD=k/n runs the k-th contiguous slice of

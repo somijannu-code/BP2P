@@ -49,6 +49,7 @@ import { GET as getAgreementsRoute } from '../../src/app/api/v1/agreements/route
 import { GET as getSingleAgreementRoute } from '../../src/app/api/v1/agreements/[id]/route';
 import { GET as getNotificationsRoute } from '../../src/app/api/v1/notifications/route';
 import { GET as getServicingDashboardRoute } from '../../src/app/api/v1/servicing/lender/dashboard/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 export async function runPhase20LenderPortalTests(): Promise<{
   passed: number;
@@ -258,7 +259,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
   ): Promise<NextRequest> {
     const pId = participantId || (authUserId === lenderA_AuthUserId ? pAId.toString() : pBId.toString());
     const sessionId = crypto.randomBytes(16).toString('hex');
-    const token = SessionManager.createSessionToken(pId, role as any, 3600, { authUserId, sessionId });
+    const token = await trackedTestToken(pId, role as any, 3600, { authUserId, sessionId });
 
     // Persist session row in auth_sessions for extractAuthVerified multi-instance validation
     await db.query(
@@ -383,7 +384,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
 
   await test('PROF-C-03: Lender Profile PUT enforces cookie CSRF and rejects > ₹50L exposure declarations', async () => {
     const sessionId = crypto.randomBytes(16).toString('hex');
-    const cookieToken = SessionManager.createSessionToken(pAId.toString(), 'LENDER', 3600, {
+    const cookieToken = await trackedTestToken(pAId.toString(), 'LENDER', 3600, {
       authUserId: lenderA_AuthUserId,
       sessionId,
     });
@@ -787,7 +788,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
     formData.append('file', file);
 
     const sessionId = crypto.randomBytes(16).toString('hex');
-    const token = SessionManager.createSessionToken(pAId.toString(), 'LENDER', 3600, {
+    const token = await trackedTestToken(pAId.toString(), 'LENDER', 3600, {
       authUserId: lenderA_AuthUserId,
       sessionId,
     });

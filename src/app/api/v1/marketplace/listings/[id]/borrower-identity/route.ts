@@ -16,7 +16,7 @@ export async function GET(
 
   try {
     try {
-      auth = RBACGuard.extractAuth(req);
+      auth = await RBACGuard.extractAuthVerified(req);
       actor = `${auth.role}:${auth.userId}`;
     } catch {
       actor = 'unauthenticated';

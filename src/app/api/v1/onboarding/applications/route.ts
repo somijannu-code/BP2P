@@ -5,7 +5,7 @@ import { PostgresConnectionManager } from '@/db/client';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const participantId = Number(auth.userId) || 1;
 
     const db = await PostgresConnectionManager.getClient();
@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const participantId = Number(auth.userId) || 1;
     const body = await req.json();
 

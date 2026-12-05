@@ -10,7 +10,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }) {
   const params = await context.params;
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     RBACGuard.requireAuthenticated(auth);
 
     const applicationId = BigInt(params.id);
@@ -60,6 +60,7 @@ export async function POST(
   } catch (err: any) {
     if (
       err.message?.includes('Authentication Required') ||
+      err.message?.includes('EMAIL_VERIFICATION_REQUIRED') ||
       err.message?.includes('Tenant Isolation Violation') ||
       err.message?.includes('Unauthorized')
     ) {

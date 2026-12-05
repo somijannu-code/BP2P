@@ -105,11 +105,24 @@ export class RBACGuard {
    * AND falls back to PostgreSQL `auth_sessions.revoked_at` if Redis is unavailable
    * or the session was created via StagingAuthService (`authUserId` present).
    */
+  /**
+   * Phase 63: outside the automated test environment every authenticated request must map to
+   * a live server-side session (auth_sessions row). Sessionless signed tokens — which can never
+   * be revoked — are refused. Only APP_ENV/NODE_ENV=test keeps the legacy lenient behaviour for
+   * older suites that mint tokens directly.
+   */
+  public static sessionlessTokensAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+    const app = (env.APP_ENV || '').trim().toLowerCase();
+    const node = (env.NODE_ENV || '').trim().toLowerCase();
+    return app === 'test' || node === 'test';
+  }
+
   public static async extractAuthVerified(req: NextRequest): Promise<AuthContext> {
     const base = this.extractAuth(req);
-    if (!base.isAuthenticated || !base.sessionId) {
+    if (!base.isAuthenticated) {
       return base;
     }
+    const strict = !this.sessionlessTokensAllowed();
 
     const anonymousFallback: AuthContext = {
       role: 'ANONYMOUS',
@@ -124,6 +137,10 @@ export class RBACGuard {
       isCompliance: false,
     };
 
+    if (!base.sessionId) {
+      return strict ? anonymousFallback : base;
+    }
+
     // 1. Check shared Redis revocation across instances
     const redisCheck = await RedisService.checkSessionRevoked(base.sessionId);
     if (redisCheck.revoked) {
@@ -133,7 +150,7 @@ export class RBACGuard {
 
     // 2. Always verify against authoritative PostgreSQL auth_sessions when Redis is degraded
     //    OR when session belongs to a persisted auth_user (multi-instance consistency).
-    if (base.authUserId || redisCheck.source === 'degraded_unavailable') {
+    if (strict || base.authUserId || redisCheck.source === 'degraded_unavailable') {
       try {
         const db = await PostgresConnectionManager.getClient();
         const res = await db.query<{ revoked_at: any; expires_at: any; email_verified?: boolean }>(
@@ -152,13 +169,13 @@ export class RBACGuard {
           if (row.email_verified !== undefined && row.email_verified !== null) {
             base.emailVerified = Boolean(row.email_verified);
           }
-        } else if (base.authUserId) {
-          // Persisted user token whose session row does not exist in DB -> fail closed
+        } else if (strict || base.authUserId) {
+          // Token whose server-side session does not exist -> fail closed
           return anonymousFallback;
         }
       } catch {
-        // If DB itself is unavailable, fail closed for persisted staging sessions
-        if (base.authUserId) {
+        // If the DB itself is unavailable, fail closed
+        if (strict || base.authUserId) {
           return anonymousFallback;
         }
       }

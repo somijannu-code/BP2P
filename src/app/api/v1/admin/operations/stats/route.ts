@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
+import { requireExactRole } from '@/lib/auth/route-auth';
 
 export async function GET(request: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(request);
-    RBACGuard.requireRole(auth, ['OPERATIONS', 'ADMIN', 'SYSTEM']);
+    const auth = await RBACGuard.extractAuthVerified(request);
+    requireExactRole(auth, ['OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'ADMIN', 'SYSTEM']);
 
     const db = await PostgresConnectionManager.getClient();
 

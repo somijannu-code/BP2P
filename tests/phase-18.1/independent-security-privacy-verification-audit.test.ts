@@ -30,6 +30,7 @@ import { POST as postCkyc } from '@/app/api/v1/onboarding/verification/ckyc/rout
 import { POST as postConsent, DELETE as deleteConsent } from '@/app/api/v1/onboarding/verification/consent/route';
 import { POST as postRetry } from '@/app/api/v1/onboarding/verification/retry/route';
 import { POST as postReview } from '@/app/api/v1/onboarding/verification/review/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function createMockRequest(url: string, method: string, options: { token?: string; body?: any; headers?: Record<string, string> } = {}): NextRequest {
   const headers = new Headers({
@@ -106,7 +107,7 @@ export async function runPhase18_1IndependentSecurityAuditTests(): Promise<{ pas
       [userId, participantId, role === 'LENDER' ? 'LENDER' : 'BORROWER']
     );
 
-    const sessionToken = SessionManager.createSessionToken(String(participantId), role as any, 3600, {
+    const sessionToken = await trackedTestToken(String(participantId), role as any, 3600, {
       authUserId: Number(userId),
     });
 

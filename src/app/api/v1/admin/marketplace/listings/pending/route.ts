@@ -20,7 +20,7 @@ function serializeWithBigInt(data: any): any {
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
 
     if (!auth.isAuthenticated) {
       return NextResponse.json(

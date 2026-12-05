@@ -78,10 +78,6 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
   const [loanPurpose, setLoanPurpose] = useState('Home Renovation & Appliance Purchase');
 
   // Fetch Existing Profile
-  useEffect(() => {
-    fetchProfile();
-  }, []);
-
   const fetchProfile = async () => {
     setLoading(true);
     try {
@@ -124,6 +120,10 @@ export const BorrowerFinancialProfileForm: React.FC<BorrowerFinancialProfileForm
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchProfile();
+  }, []);
 
   // Add / Remove Liability
   const addLiability = () => {

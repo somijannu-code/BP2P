@@ -9,7 +9,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }) {
   const params = await context.params;
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     RBACGuard.requireAuthenticated(auth);
 
     const applicationId = BigInt(params.id);
@@ -33,6 +33,7 @@ export async function GET(
   } catch (err: any) {
     if (
       err.message?.includes('Authentication Required') ||
+      err.message?.includes('EMAIL_VERIFICATION_REQUIRED') ||
       err.message?.includes('Tenant Isolation Violation') ||
       err.message?.includes('Unauthorized')
     ) {
@@ -47,7 +48,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }) {
   const params = await context.params;
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     RBACGuard.requireAuthenticated(auth);
 
     const applicationId = BigInt(params.id);
@@ -86,6 +87,7 @@ export async function PATCH(
   } catch (err: any) {
     if (
       err.message?.includes('Authentication Required') ||
+      err.message?.includes('EMAIL_VERIFICATION_REQUIRED') ||
       err.message?.includes('Tenant Isolation Violation') ||
       err.message?.includes('Unauthorized')
     ) {

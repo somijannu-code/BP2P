@@ -30,6 +30,7 @@ import { POST as postRetry } from '../../src/app/api/v1/onboarding/verification/
 import { POST as postReview } from '../../src/app/api/v1/onboarding/verification/review/route';
 import { POST as postRegister } from '../../src/app/api/v1/onboarding/register/route';
 import { POST as postProfile } from '../../src/app/api/v1/onboarding/profile/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function createMockRequest(
   url: string,
@@ -114,7 +115,7 @@ export async function runPhase18KycBankVerificationFoundationTests(): Promise<{
   // Mark email verified
   await db.query(`UPDATE auth_users SET email_verified = TRUE WHERE id = $1`, [parseInt(userAId, 10)]);
 
-  tokenA = SessionManager.createSessionToken(participantAId, 'BORROWER', 3600, {
+  tokenA = await trackedTestToken(participantAId, 'BORROWER', 3600, {
     authUserId: parseInt(userAId, 10),
   });
 
@@ -138,7 +139,7 @@ export async function runPhase18KycBankVerificationFoundationTests(): Promise<{
     [`maker_ops_${runId}@bankscart.local`]
   );
   const makerUserId = makerAuthRes.rows[0].id;
-  const makerToken = SessionManager.createSessionToken(String(makerUserId), 'OPERATIONS', 3600, {
+  const makerToken = await trackedTestToken(String(makerUserId), 'OPERATIONS', 3600, {
     authUserId: Number(makerUserId),
   });
 
@@ -149,7 +150,7 @@ export async function runPhase18KycBankVerificationFoundationTests(): Promise<{
     [`checker_comp_${runId}@bankscart.local`]
   );
   const checkerUserId = checkerAuthRes.rows[0].id;
-  const checkerToken = SessionManager.createSessionToken(String(checkerUserId), 'COMPLIANCE', 3600, {
+  const checkerToken = await trackedTestToken(String(checkerUserId), 'COMPLIANCE', 3600, {
     authUserId: Number(checkerUserId),
   });
 
@@ -528,7 +529,7 @@ export async function runPhase18KycBankVerificationFoundationTests(): Promise<{
   const userBPartId = userBBody.user.participantId;
   await db.query(`UPDATE auth_users SET email_verified = TRUE WHERE id = $1`, [userBAuthId]);
 
-  const tokenB = SessionManager.createSessionToken(String(userBPartId), 'LENDER', 3600, {
+  const tokenB = await trackedTestToken(String(userBPartId), 'LENDER', 3600, {
     authUserId: Number(userBAuthId),
   });
 

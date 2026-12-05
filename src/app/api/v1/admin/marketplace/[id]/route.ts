@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { MarketplaceService } from '@/lib/marketplace/service';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { requireExactRole } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,8 +10,8 @@ export async function POST(
   context: { params: Promise<{ id: string }> }) {
   const params = await context.params;
   try {
-    const auth = RBACGuard.extractAuth(req);
-    RBACGuard.requireRole(auth, ['ADMIN', 'OPERATIONS', 'OPERATIONS_CHECKER']);
+    const auth = await RBACGuard.extractAuthVerified(req);
+    requireExactRole(auth, ['ADMIN', 'OPERATIONS', 'OPERATIONS_CHECKER']);
     RBACGuard.requireCsrfForCookieMutation(req, auth);
 
     const id = BigInt(params.id);
@@ -51,7 +52,8 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Invalid action. Must be PUBLISH, PAUSE, or RESUME' }, { status: 400 });
     }
   } catch (err: any) {
-    if (err.message?.includes('Authentication Required') || err.message?.includes('Unauthorized') || err.message?.includes('CSRF_')) {
+    if (err.message?.includes('Authentication Required') ||
+      err.message?.includes('EMAIL_VERIFICATION_REQUIRED') || err.message?.includes('Unauthorized') || err.message?.includes('CSRF_')) {
       return RBACGuard.handleAuthError(err);
     }
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });

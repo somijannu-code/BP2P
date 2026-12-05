@@ -22,6 +22,7 @@ import {
 import { GET as getProfileRoute, POST as postProfileRoute } from '../../src/app/api/v1/underwriting/profile/route';
 import { GET as getAssessRoute, POST as postAssessRoute } from '../../src/app/api/v1/underwriting/assess/route';
 import { POST as postReviewRoute } from '../../src/app/api/v1/underwriting/review/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function createMockRequest(
   url: string,
@@ -89,11 +90,11 @@ export async function runPhase192FinalVerificationTests(): Promise<{ passed: num
     ON CONFLICT (id) DO NOTHING;
   `);
 
-  const tokenBorrower8001 = SessionManager.createSessionToken('8001', 'BORROWER', 3600, { authUserId: 8001 });
-  const tokenBorrower8002 = SessionManager.createSessionToken('8002', 'BORROWER', 3600, { authUserId: 8002 });
-  const tokenMaker8010 = SessionManager.createSessionToken('8010', 'OPERATIONS_MAKER', 3600, { authUserId: 8010 });
-  const tokenChecker8011 = SessionManager.createSessionToken('8011', 'OPERATIONS_CHECKER', 3600, { authUserId: 8011 });
-  const tokenAdmin8013 = SessionManager.createSessionToken('8013', 'ADMIN', 3600, { authUserId: 8013 });
+  const tokenBorrower8001 = await trackedTestToken('8001', 'BORROWER', 3600, { authUserId: 8001 });
+  const tokenBorrower8002 = await trackedTestToken('8002', 'BORROWER', 3600, { authUserId: 8002 });
+  const tokenMaker8010 = await trackedTestToken('8010', 'OPERATIONS_MAKER', 3600, { authUserId: 8010 });
+  const tokenChecker8011 = await trackedTestToken('8011', 'OPERATIONS_CHECKER', 3600, { authUserId: 8011 });
+  const tokenAdmin8013 = await trackedTestToken('8013', 'ADMIN', 3600, { authUserId: 8013 });
 
   const mockPolicy: UnderwritingPolicy = {
     id: 'UW_POL_2025_V1',

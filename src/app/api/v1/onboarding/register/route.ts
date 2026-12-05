@@ -105,18 +105,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 7. Establish Authenticated Session & Cookies
-    const { csrfToken, csrfTokenHash } = SessionManager.generateCsrfToken();
-    const sessionToken = SessionManager.createSessionToken(
-      String(participantId || authUserId),
-      role,
-      3600,
-      {
-        authUserId,
-        csrfTokenHash,
-        authMethod: 'staging_credentials',
-      }
-    );
+    // 7. Establish a server-tracked (revocable) session — same model as login (Phase 63).
+    const session = await authService.issueTrackedSession({
+      authUserId,
+      ttlSeconds: 3600,
+      ipAddress,
+      userAgent,
+      reason: 'SELF_REGISTRATION',
+    });
 
     const res = NextResponse.json(
       {
@@ -147,7 +143,7 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
 
-    SessionManager.setSessionCookies(res, sessionToken, csrfToken, 3600);
+    SessionManager.setSessionCookies(res, session.token, session.csrfToken, session.ttlSeconds);
     return res;
   } catch (err: any) {
     const msg = err.message || 'Registration failed';

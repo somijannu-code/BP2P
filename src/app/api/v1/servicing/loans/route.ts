@@ -74,7 +74,8 @@ export async function GET(request: NextRequest) {
       const denied = authErrorResponse(error);
       if (denied) return denied;
     }
-    if (error.message?.includes('Authentication Required') || error.message?.includes('Unauthorized')) {
+    if (error.message?.includes('Authentication Required') ||
+      error.message?.includes('EMAIL_VERIFICATION_REQUIRED') || error.message?.includes('Unauthorized')) {
       return RBACGuard.handleAuthError(error);
     }
     return NextResponse.json(

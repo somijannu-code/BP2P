@@ -5,7 +5,7 @@ import { RegulatoryExecutionGate } from '@/lib/safety/regulatory-gate';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     // Ensure caller is authorized operations/compliance personnel
     if (!auth.isOperations && !auth.isCompliance) {
       throw new Error("Access Denied: Only compliance or operational administrators can view compliance metrics.");

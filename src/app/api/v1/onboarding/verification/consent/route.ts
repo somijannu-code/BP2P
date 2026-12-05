@@ -13,7 +13,7 @@ import { SecurityCrypto } from '@/lib/security/crypto';
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);
     const participantId = auth.userId ? parseInt(auth.userId, 10) : authUserId;
 
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);
     const participantId = auth.userId ? parseInt(auth.userId, 10) : authUserId;
 

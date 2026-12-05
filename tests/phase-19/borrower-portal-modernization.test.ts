@@ -48,6 +48,7 @@ import { RBACGuard } from '../../src/lib/auth/rbac';
 import { BorrowerAuthHelper } from '../../src/lib/borrower/borrower-auth';
 import { BorrowerLoanRequestService } from '../../src/lib/loan-request/service';
 import { DocumentVault } from '../../src/lib/security/document-vault';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
   passed: number;
@@ -127,16 +128,16 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
   );
 
   // Helper to generate mock NextRequest with valid SessionManager token
-  function createMockRequest(
+  async function createMockRequest(
     url: string,
     method: string,
     authUserId: number,
     role = 'BORROWER',
     participantId?: string,
     body?: any
-  ): NextRequest {
+  ): Promise<NextRequest> {
     const pId = participantId || (authUserId === borrower1AuthUserId ? p1Id.toString() : p2Id.toString());
-    const token = SessionManager.createSessionToken(pId, role as any, 3600, { authUserId });
+    const token = await trackedTestToken(pId, role as any, 3600, { authUserId });
 
     const headers: Record<string, string> = {
       'content-type': 'application/json',
@@ -157,7 +158,7 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
 
   // Test 1: Borrower Authentication & Context Resolution
   await test('INV-19-01: BorrowerAuthHelper securely resolves authenticated participant from session token', async () => {
-    const req = createMockRequest('/api/v1/borrower/profile', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
+    const req = await createMockRequest('/api/v1/borrower/profile', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
     const ctx = await BorrowerAuthHelper.resolveBorrower(req);
 
     assert(ctx !== null, 'Context must be non-null');
@@ -206,7 +207,7 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
       [lenderAuthUserId, `lender_${testRunId}@testbankscart.com`, lenderPId]
     );
 
-    const lenderReq = createMockRequest('/api/v1/borrower/profile', 'GET', lenderAuthUserId, 'LENDER', lenderPId.toString());
+    const lenderReq = await createMockRequest('/api/v1/borrower/profile', 'GET', lenderAuthUserId, 'LENDER', lenderPId.toString());
     let caughtError: any = null;
     try {
       await BorrowerAuthHelper.resolveBorrower(lenderReq);
@@ -224,10 +225,10 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
 
   // Test 4: Tenant Isolation & BOLA/IDOR Prevention
   await test('INV-19-04: Tenant Isolation prevents Borrower A from querying or mutating Borrower B records', async () => {
-    const req1 = createMockRequest('/api/v1/borrower/profile', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
+    const req1 = await createMockRequest('/api/v1/borrower/profile', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
     const ctx1 = await BorrowerAuthHelper.resolveBorrower(req1);
 
-    const req2 = createMockRequest('/api/v1/borrower/profile', 'GET', borrower2AuthUserId, 'BORROWER', p2Id.toString());
+    const req2 = await createMockRequest('/api/v1/borrower/profile', 'GET', borrower2AuthUserId, 'BORROWER', p2Id.toString());
     const ctx2 = await BorrowerAuthHelper.resolveBorrower(req2);
 
     assert.notStrictEqual(ctx1.borrowerId.toString(), ctx2.borrowerId.toString(), 'Borrowers must have distinct participant IDs');
@@ -258,7 +259,7 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
 
   // Test 5: Profile Management & Masked Identity (PAN / Aadhaar)
   await test('INV-19-05: Borrower Profile API returns masked PAN and Aadhaar tokens to protect PII', async () => {
-    const req = createMockRequest('/api/v1/borrower/profile', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
+    const req = await createMockRequest('/api/v1/borrower/profile', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
     const ctx = await BorrowerAuthHelper.resolveBorrower(req);
 
     const panBlind = crypto.createHash('sha256').update(`PAN_${testRunId}`).digest('hex');
@@ -282,7 +283,7 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
 
   // Test 6: Document Vault AES-256-GCM Envelope Encryption
   await test('INV-19-06: DocumentVault stores files with AES-256-GCM authenticated encryption and SHA-256 digest', async () => {
-    const req = createMockRequest('/api/v1/borrower/documents', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
+    const req = await createMockRequest('/api/v1/borrower/documents', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
     const ctx = await BorrowerAuthHelper.resolveBorrower(req);
 
     const sampleFileBuffer = Buffer.from('%PDF-1.5 CONFIDENTIAL_SALARY_SLIP_SAMPLE_CONTENT_FOR_TESTING');
@@ -499,7 +500,7 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
 
   // Test 12: Borrower Offers & Model A Zero Co-Lender Leakage
   await test('INV-19-12: Borrower Offers discovery conceals individual co-lender identities (Model A Privacy)', async () => {
-    const req = createMockRequest('/api/v1/borrower/offers', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
+    const req = await createMockRequest('/api/v1/borrower/offers', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
     const ctx = await BorrowerAuthHelper.resolveBorrower(req);
 
     // Query offers logic
@@ -520,7 +521,7 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
 
   // Test 13: Digital Loan Agreement Acceptance & Tri-Party Integrity
   await test('INV-19-13: Digital Loan Agreement requires affirmative consent and updates status to ALL_PARTIES_ACCEPTED', async () => {
-    const req = createMockRequest('/api/v1/agreements', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
+    const req = await createMockRequest('/api/v1/agreements', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
     const ctx = await BorrowerAuthHelper.resolveBorrower(req);
 
     // Create a draft agreement for borrower
@@ -555,7 +556,7 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
 
   // Test 14: In-App Regulatory Notifications & Mark-as-Read Mutation
   await test('INV-19-14: In-App Notification Center correctly filters by recipient and tracks read state', async () => {
-    const req = createMockRequest('/api/v1/notifications', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
+    const req = await createMockRequest('/api/v1/notifications', 'GET', borrower1AuthUserId, 'BORROWER', p1Id.toString());
     const ctx = await BorrowerAuthHelper.resolveBorrower(req);
 
     // Insert a notification for borrower 1 participant
@@ -583,7 +584,7 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
 
   // Test 15: Statutory Grievance Redressal Ticket Logging (GRO Compliance)
   await test('INV-19-15: Grievance Redressal Center logs support ticket with official reference number', async () => {
-    const req = createMockRequest('/api/v1/compliance/grievances', 'POST', borrower1AuthUserId, 'BORROWER', p1Id.toString());
+    const req = await createMockRequest('/api/v1/compliance/grievances', 'POST', borrower1AuthUserId, 'BORROWER', p1Id.toString());
     const ctx = await BorrowerAuthHelper.resolveBorrower(req);
 
     const ticketNumber = `TICK-${testRunId}-01`;

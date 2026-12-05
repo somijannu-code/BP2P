@@ -80,16 +80,6 @@ export function CustomerOnboardingFlow({
   const [completedSteps, setCompletedSteps] = useState<string[]>([]);
 
   // Check URL parameters on mount (e.g., email verification callback)
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const token = params.get('token');
-      if (token) {
-        handleExecuteVerification(token);
-      }
-    }
-  }, []);
-
   // Cooldown countdown timer for email resend
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -268,6 +258,16 @@ export function CustomerOnboardingFlow({
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('token');
+      if (token) {
+        handleExecuteVerification(token);
+      }
+    }
+  }, []);
 
   const handleResendVerification = async () => {
     clearMessages();

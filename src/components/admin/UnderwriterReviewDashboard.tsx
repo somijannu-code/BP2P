@@ -62,10 +62,6 @@ export const UnderwriterReviewDashboard: React.FC = () => {
   const [overrideOutcome, setOverrideOutcome] = useState('APPROVE_RECOMMENDATION');
   const [overrideReason, setOverrideReason] = useState('');
 
-  useEffect(() => {
-    fetchApplications();
-  }, [activeTab]);
-
   const fetchApplications = async () => {
     setLoading(true);
     try {
@@ -90,6 +86,10 @@ export const UnderwriterReviewDashboard: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchApplications();
+  }, [activeTab]);
 
   const handleMakerSubmit = async () => {
     if (!selectedAppId) return;

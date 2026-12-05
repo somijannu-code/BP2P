@@ -39,10 +39,6 @@ export const UnderwritingAssessmentView: React.FC<UnderwritingAssessmentViewProp
   const [reviewHistory, setReviewHistory] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchAssessment();
-  }, [applicationId]);
-
   const fetchAssessment = async () => {
     setLoading(true);
     setError(null);
@@ -62,6 +58,10 @@ export const UnderwritingAssessmentView: React.FC<UnderwritingAssessmentViewProp
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchAssessment();
+  }, [applicationId]);
 
   const handleTriggerReassessment = async () => {
     setReassessing(true);

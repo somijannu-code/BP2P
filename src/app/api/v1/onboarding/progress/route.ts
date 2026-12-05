@@ -11,7 +11,7 @@ import { OnboardingService } from '@/lib/onboarding/onboarding-service';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);
     if (!auth.isAuthenticated || !authUserId || isNaN(authUserId)) {
       return NextResponse.json(
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);
     if (!auth.isAuthenticated || !authUserId || isNaN(authUserId)) {
       return NextResponse.json(

@@ -58,6 +58,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     if (
       err.message?.includes('Authentication Required') ||
+      err.message?.includes('EMAIL_VERIFICATION_REQUIRED') ||
       err.message?.includes('Tenant Isolation Violation') ||
       err.message?.includes('Unauthorized')
     ) {
@@ -95,6 +96,7 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     if (
       err.message?.includes('Authentication Required') ||
+      err.message?.includes('EMAIL_VERIFICATION_REQUIRED') ||
       err.message?.includes('Tenant Isolation Violation') ||
       err.message?.includes('Unauthorized')
     ) {

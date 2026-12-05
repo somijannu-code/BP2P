@@ -32,6 +32,7 @@ import { GET as getCommitmentPortfolio, POST as postCreateCommitment } from '../
 import { POST as postConfirmCommitment } from '../../src/app/api/v1/lender/commitments/[id]/confirm/route';
 import { POST as postWithdrawCommitment } from '../../src/app/api/v1/lender/commitments/[id]/withdraw/route';
 import { GET as getCommitmentDetails } from '../../src/app/api/v1/lender/commitments/[id]/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function createMockRequest(
   url: string,
@@ -849,7 +850,7 @@ export async function runPhase22LenderCommitmentWorkflowTests(): Promise<{
 
   // --- SUITE 5: API Routes Integration ---
   await test('5.1: API GET /api/v1/lender/commitments/exposure returns live exposure summary', async () => {
-    const token = SessionManager.createSessionToken('9851', 'LENDER', 3600, { authUserId: 9851 });
+    const token = await trackedTestToken('9851', 'LENDER', 3600, { authUserId: 9851 });
     const req = createMockRequest('http://127.0.0.1:3000/api/v1/lender/commitments/exposure', 'GET', { token });
 
     const res = await getLenderExposure(req);
@@ -861,7 +862,7 @@ export async function runPhase22LenderCommitmentWorkflowTests(): Promise<{
   });
 
   await test('5.2: API POST /api/v1/lender/commitments/preview returns transparent calculations', async () => {
-    const token = SessionManager.createSessionToken('9851', 'LENDER', 3600, { authUserId: 9851 });
+    const token = await trackedTestToken('9851', 'LENDER', 3600, { authUserId: 9851 });
     const req = createMockRequest('http://127.0.0.1:3000/api/v1/lender/commitments/preview', 'POST', {
       token,
       body: {
@@ -880,7 +881,7 @@ export async function runPhase22LenderCommitmentWorkflowTests(): Promise<{
   });
 
   await test('5.3: API POST /api/v1/lender/commitments and confirm endpoint workflow', async () => {
-    const token = SessionManager.createSessionToken('9851', 'LENDER', 3600, { authUserId: 9851 });
+    const token = await trackedTestToken('9851', 'LENDER', 3600, { authUserId: 9851 });
 
     // 1. Create draft
     const draftReq = createMockRequest('http://127.0.0.1:3000/api/v1/lender/commitments', 'POST', {

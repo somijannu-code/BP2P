@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const body = await req.json();
 
     const participantId = RBACGuard.assertParticipantAuthority(auth, undefined, body.participantId);
@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     if (
       err.message?.includes('Authentication Required') ||
+      err.message?.includes('EMAIL_VERIFICATION_REQUIRED') ||
       err.message?.includes('BOLA_IDOR_VIOLATION') ||
       err.message?.includes('Unauthorized')
     ) {

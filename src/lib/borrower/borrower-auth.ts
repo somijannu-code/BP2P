@@ -26,7 +26,7 @@ export class BorrowerAuthHelper {
    * Prevents IDOR/BOLA: Derived strictly from server session, never trusting client params.
    */
   public static async resolveBorrower(req: NextRequest): Promise<VerifiedBorrowerContext> {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
 
     if (!auth.isAuthenticated) {
       throw new Error('AUTH_REQUIRED: Valid authentication session token is required.');

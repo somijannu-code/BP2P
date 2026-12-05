@@ -6,6 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { isProtectedPagePath, isSafeNextPath, SESSION_COOKIE_NAMES } from '@/lib/auth/portal-routing';
+import { buildContentSecurityPolicy, generateCspNonce } from '@/lib/security/csp';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -231,9 +232,18 @@ export function middleware(req: NextRequest) {
     }
   }
 
+  // Phase 63: per-request CSP nonce. Next.js reads the request-side CSP header to put the nonce
+  // on its own scripts; the root layout reads x-nonce for its inline theme script.
+  const cspNonce = generateCspNonce();
+  const contentSecurityPolicy = buildContentSecurityPolicy(cspNonce, {
+    isDevelopment: process.env.NODE_ENV === 'development',
+  });
+
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set('x-request-id', correlationId);
   requestHeaders.set('x-client-ip', clientIp);
+  requestHeaders.set('x-nonce', cspNonce);
+  requestHeaders.set('Content-Security-Policy', contentSecurityPolicy);
 
   const res = NextResponse.next({
     request: { headers: requestHeaders },
@@ -251,10 +261,7 @@ export function middleware(req: NextRequest) {
     `camera=${cameraAllowed ? '(self)' : '()'}, microphone=(), geolocation=(), payment=()`
   );
   res.headers.set('X-XSS-Protection', '0');
-  res.headers.set(
-    'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-  );
+  res.headers.set('Content-Security-Policy', contentSecurityPolicy);
 
   if (pathname.startsWith('/api/') && origin) {
     res.headers.set('Access-Control-Allow-Origin', origin);

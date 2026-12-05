@@ -23,6 +23,7 @@ import { POST as postVerifyEmail } from '../../src/app/api/v1/onboarding/verify-
 import { POST as postResendVerification } from '../../src/app/api/v1/onboarding/resend-verification/route';
 import { GET as getProgress, POST as postProgress } from '../../src/app/api/v1/onboarding/progress/route';
 import { POST as postProfile } from '../../src/app/api/v1/onboarding/profile/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function createMockRequest(
   url: string,
@@ -413,18 +414,18 @@ export async function runPhase17OnboardingFoundationTests(): Promise<{
   // ---------------------------------------------------------------------------
   console.log('\n--- 4. Onboarding State Machine & Progress Persistence ---');
 
-  const getBorrowerToken = () =>
-    SessionManager.createSessionToken(registeredBorrowerId, 'BORROWER', 86400, {
+  const getBorrowerToken = async () =>
+    await trackedTestToken(registeredBorrowerId, 'BORROWER', 86400, {
       authUserId: parseInt(registeredBorrowerId, 10),
     });
-  const getLenderToken = () =>
-    SessionManager.createSessionToken(registeredLenderId, 'LENDER', 86400, {
+  const getLenderToken = async () =>
+    await trackedTestToken(registeredLenderId, 'LENDER', 86400, {
       authUserId: parseInt(registeredLenderId, 10),
     });
 
   await test('4.1 Server rejects client attempt to jump directly to KYC_VERIFIED or APPROVED', async () => {
     const req = createMockRequest('http://127.0.0.1:3000/api/v1/onboarding/progress', 'POST', {
-      token: getBorrowerToken(),
+      token: await getBorrowerToken(),
       body: {
         step: 'KYC_VERIFICATION',
         state: 'KYC_VERIFIED',
@@ -437,7 +438,7 @@ export async function runPhase17OnboardingFoundationTests(): Promise<{
 
   await test('4.2 Valid state transition from EMAIL_VERIFIED to ROLE_SELECTED', async () => {
     const req = createMockRequest('http://127.0.0.1:3000/api/v1/onboarding/progress', 'POST', {
-      token: getBorrowerToken(),
+      token: await getBorrowerToken(),
       body: {
         step: 'ROLE_SELECTION',
         state: 'ROLE_SELECTED',
@@ -453,7 +454,7 @@ export async function runPhase17OnboardingFoundationTests(): Promise<{
 
   await test('4.3 Authenticated user can retrieve their onboarding progress', async () => {
     const req = createMockRequest('http://127.0.0.1:3000/api/v1/onboarding/progress', 'GET', {
-      token: getBorrowerToken(),
+      token: await getBorrowerToken(),
     });
 
     const res = await getProgress(req);
@@ -481,7 +482,7 @@ export async function runPhase17OnboardingFoundationTests(): Promise<{
 
   await test('5.1 Save valid Borrower basic profile without requiring KYC or bank info', async () => {
     const req = createMockRequest('http://127.0.0.1:3000/api/v1/onboarding/profile', 'POST', {
-      token: getBorrowerToken(),
+      token: await getBorrowerToken(),
       body: {
         fullName: 'Rahul Sharma',
         mobileNumber: '9876543210',
@@ -501,7 +502,7 @@ export async function runPhase17OnboardingFoundationTests(): Promise<{
 
   await test('5.2 Rejects invalid Indian mobile number format', async () => {
     const req = createMockRequest('http://127.0.0.1:3000/api/v1/onboarding/profile', 'POST', {
-      token: getBorrowerToken(),
+      token: await getBorrowerToken(),
       body: {
         fullName: 'Rahul Sharma',
         mobileNumber: '1234567890', // Does not start with 6, 7, 8, or 9
@@ -521,7 +522,7 @@ export async function runPhase17OnboardingFoundationTests(): Promise<{
 
     // Attempt save without risk acknowledgment
     const reqNoRisk = createMockRequest('http://127.0.0.1:3000/api/v1/onboarding/profile', 'POST', {
-      token: getLenderToken(),
+      token: await getLenderToken(),
       body: {
         fullName: 'Vikram Mehta',
         mobileNumber: '9820012345',
@@ -536,7 +537,7 @@ export async function runPhase17OnboardingFoundationTests(): Promise<{
 
     // Complete with affirmative risk acknowledgement
     const reqWithRisk = createMockRequest('http://127.0.0.1:3000/api/v1/onboarding/profile', 'POST', {
-      token: getLenderToken(),
+      token: await getLenderToken(),
       body: {
         fullName: 'Vikram Mehta',
         mobileNumber: '9820012345',
@@ -554,7 +555,7 @@ export async function runPhase17OnboardingFoundationTests(): Promise<{
 
   await test('5.4 Non-premature KYC: strictly verifies PAN and Aadhaar are not accepted', async () => {
     const reqWithKyc = createMockRequest('http://127.0.0.1:3000/api/v1/onboarding/profile', 'POST', {
-      token: getBorrowerToken(),
+      token: await getBorrowerToken(),
       body: {
         fullName: 'Rahul Sharma',
         mobileNumber: '9876543210',

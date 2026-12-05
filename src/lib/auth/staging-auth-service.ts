@@ -547,6 +547,59 @@ export class StagingAuthService {
   /**
    * Validates that a signed session token is still active (not revoked or expired) in PostgreSQL.
    */
+  /**
+   * Phase 63: issues a server-tracked (revocable) session for an existing auth user — the
+   * same session model as login(). Used where a session is created outside login (sign-up).
+   */
+  public async issueTrackedSession(params: {
+    authUserId: number;
+    ttlSeconds?: number;
+    mfaVerified?: boolean;
+    ipAddress?: string;
+    userAgent?: string;
+    reason: string;
+  }): Promise<{ token: string; csrfToken: string; sessionId: string; ttlSeconds: number }> {
+    const userRes = await this.db.query<any>(
+      `SELECT id, role, participant_id, status FROM auth_users WHERE id = $1;`,
+      [params.authUserId]
+    );
+    const row = userRes.rows[0];
+    if (!row || row.status !== 'ACTIVE') {
+      throw new Error('SESSION_ISSUE_REFUSED: Account is not active.');
+    }
+    const ttl = params.ttlSeconds || DEFAULT_SESSION_TTL_SECONDS;
+    const principalUserId = row.participant_id ? String(row.participant_id) : String(row.id);
+    const sessionId = crypto.randomBytes(24).toString('hex');
+    const { csrfToken, csrfTokenHash } = SessionManager.generateCsrfToken();
+    const mfaVerified = Boolean(params.mfaVerified);
+
+    await this.db.query(
+      `INSERT INTO auth_sessions (
+        session_id, auth_user_id, principal_user_id, role, csrf_token_hash,
+        mfa_verified, expires_at, ip_address, user_agent
+      ) VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP + ($7 || ' seconds')::interval, $8, $9);`,
+      [sessionId, row.id, principalUserId, row.role, csrfTokenHash, mfaVerified, String(ttl), params.ipAddress || null, params.userAgent || null]
+    );
+
+    const token = SessionManager.createSessionToken(principalUserId, row.role as UserRole, ttl, {
+      sessionId,
+      authUserId: Number(row.id),
+      csrfTokenHash,
+      mfaVerified,
+      authMethod: 'staging_credentials',
+    });
+
+    await this.logAudit('SESSION_ISSUED', 'SUCCESS', {
+      authUserId: Number(row.id),
+      sessionId,
+      actorRole: row.role,
+      ipAddress: params.ipAddress,
+      details: { reason: params.reason, mfaVerified },
+    });
+
+    return { token, csrfToken, sessionId, ttlSeconds: ttl };
+  }
+
   public async verifySessionInDatabase(token: string): Promise<{
     valid: boolean;
     payload?: SessionPayload;

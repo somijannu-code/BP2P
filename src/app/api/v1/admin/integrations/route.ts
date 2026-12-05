@@ -15,6 +15,7 @@ import { EscrowReconciliationEngine } from '@/lib/escrow/reconciliation';
 import { FineractSyncService } from '@/lib/fineract/sync';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { ProviderStatusService } from '@/lib/infra/provider-status';
+import { requireExactRole } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +36,7 @@ function serializeBigInts(obj: any): any {
 export async function GET(req: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);
-    RBACGuard.requireRole(auth, ['ADMIN', 'OPERATIONS', 'COMPLIANCE']);
+    requireExactRole(auth, ['ADMIN', 'OPERATIONS', 'COMPLIANCE']);
 
     const client = await PostgresConnectionManager.getClient();
 
@@ -118,7 +119,8 @@ export async function GET(req: NextRequest) {
       })
     );
   } catch (err: any) {
-    if (err.message?.includes('Authentication Required') || err.message?.includes('Unauthorized')) {
+    if (err.message?.includes('Authentication Required') ||
+      err.message?.includes('EMAIL_VERIFICATION_REQUIRED') || err.message?.includes('Unauthorized')) {
       return RBACGuard.handleAuthError(err);
     }
     console.error('Error in /api/v1/admin/integrations:', err);
@@ -132,7 +134,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);
-    RBACGuard.requireRole(auth, ['ADMIN', 'OPERATIONS']);
+    requireExactRole(auth, ['ADMIN', 'OPERATIONS']);
     RBACGuard.requireCsrfForCookieMutation(req, auth);
 
     const body = await req.json();
@@ -164,6 +166,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     if (
       err.message?.includes('Authentication Required') ||
+      err.message?.includes('EMAIL_VERIFICATION_REQUIRED') ||
       err.message?.includes('Unauthorized') ||
       err.message?.includes('CSRF_')
     ) {

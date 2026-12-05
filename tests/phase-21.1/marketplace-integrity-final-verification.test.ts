@@ -26,6 +26,7 @@ import { POST as postLenderPreview } from '../../src/app/api/v1/lender/investmen
 import { POST as postAutoInvest } from '../../src/app/api/v1/marketplace/auto-invest/route';
 import { POST as postPools } from '../../src/app/api/v1/marketplace/pools/route';
 import { SessionManager } from '../../src/lib/auth/session';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function createMockRequest(url: string, method: string, options: { token?: string; body?: any; headers?: Record<string, string> } = {}): NextRequest {
   const reqHeaders: Record<string, string> = {
@@ -213,7 +214,7 @@ export async function runPhase211MarketplaceIntegrityTests(): Promise<{
   // ===========================================================================
 
   await test('1.1: Scope enforcement: /api/v1/lender/investments/commit returns HTTP 403 Forbidden', async () => {
-    const lenderToken = SessionManager.createSessionToken('9758', 'LENDER', 3600, {
+    const lenderToken = await trackedTestToken('9758', 'LENDER', 3600, {
       authUserId: 9758,
     });
 
@@ -235,7 +236,7 @@ export async function runPhase211MarketplaceIntegrityTests(): Promise<{
   });
 
   await test('1.2: Scope enforcement: /api/v1/lender/investments/preview returns HTTP 403 Forbidden', async () => {
-    const lenderToken = SessionManager.createSessionToken('9758', 'LENDER', 3600, {
+    const lenderToken = await trackedTestToken('9758', 'LENDER', 3600, {
       authUserId: 9758,
     });
 

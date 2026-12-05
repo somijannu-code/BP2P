@@ -5,7 +5,7 @@ import { MakerCheckerEngine } from '@/lib/compliance/maker-checker';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     if (!auth.isOperations && !auth.isCompliance) {
       throw new Error("Access Denied: Compliance queue is restricted to authorized personnel.");
     }

@@ -20,7 +20,7 @@ function serializeWithBigInt(data: any): any {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = RBACGuard.extractAuth(req);
+    const auth = await RBACGuard.extractAuthVerified(req);
     const authUserId = auth.authUserId || (auth.userId ? parseInt(auth.userId, 10) : undefined);
 
     if (!auth.isAuthenticated || !authUserId || isNaN(authUserId)) {
