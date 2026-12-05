@@ -23,6 +23,13 @@
 /.staging-certs/
 /infrastructure/certs/
 
+# Terraform caches, local state & secret tfvars
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
 # Logs
 npm-debug.log*
 yarn-debug.log*

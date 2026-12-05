@@ -188,16 +188,14 @@ resource "oci_objectstorage_bucket" "prod_worm_backups" {
   access_type    = "NoPublicAccess"
   versioning     = "Enabled"
   kms_key_id     = oci_kms_key.backup_evidence_key.id
-}
 
-resource "oci_objectstorage_retention_rule" "prod_worm_retention" {
-  bucket       = oci_objectstorage_bucket.prod_worm_backups.name
-  namespace    = var.object_storage_namespace
-  display_name = "bankscart-prod-30d-worm-lock"
+  retention_rules {
+    display_name = "bankscart-prod-30d-worm-lock"
 
-  duration {
-    time_amount = 30
-    time_unit   = "DAYS"
+    duration {
+      time_amount = "30"
+      time_unit   = "DAYS"
+    }
   }
 }
 
@@ -254,13 +252,13 @@ resource "oci_core_network_security_group_security_rule" "redis_tls_ingress_from
 }
 
 resource "oci_psql_db_system" "prod_pg16" {
-  compartment_id  = oci_identity_compartment.bankscart_prod.id
-  db_version      = "16"
-  display_name    = "bankscart-prod-pg16"
-  instance_count  = 1
-  shape           = "PostgreSQL.VM.Standard.E4.Flex.2.32GB"
-  system_type     = "OCI_OPTIMIZED_STORAGE"
-  instance_ocpu_count       = 2
+  compartment_id              = oci_identity_compartment.bankscart_prod.id
+  db_version                  = "16"
+  display_name                = "bankscart-prod-pg16"
+  instance_count              = 1
+  shape                       = "PostgreSQL.VM.Standard.E4.Flex.2.32GB"
+  system_type                 = "OCI_OPTIMIZED_STORAGE"
+  instance_ocpu_count         = 2
   instance_memory_size_in_gbs = 32
 
   network_details {
@@ -275,9 +273,9 @@ resource "oci_psql_db_system" "prod_pg16" {
 
   management_policy {
     backup_policy {
-      backup_start     = "02:00"
-      kind             = "DAILY"
-      retention_days   = 30
+      backup_start   = "02:00"
+      kind           = "DAILY"
+      retention_days = 30
     }
   }
 
