@@ -1,0 +1,192 @@
+{
+  "startedAt": "2026-12-05T11:12:39.185Z",
+  "finishedAt": "2026-12-05T11:13:59.965Z",
+  "target": {
+    "database": "neondb",
+    "latestMigration": "040",
+    "financialEnvironment": "sandbox",
+    "liveFlagsFalse": 11
+  },
+  "tag": "p59-128215de",
+  "outcome": "PASS",
+  "steps": [
+    {
+      "name": "SANDBOX_GUARD",
+      "status": "PASS",
+      "detail": {
+        "financialEnvironment": "sandbox",
+        "label": "neon-sandbox",
+        "forceOfficerReview": false
+      }
+    },
+    {
+      "name": "SEED_BORROWER_AND_LISTING",
+      "status": "PASS",
+      "detail": {
+        "borrowerId": "42",
+        "loanRequestId": "1d33749e-5370-4933-85b1-455a1772bc9a",
+        "listingId": "6",
+        "targetPaise": "2000000"
+      }
+    },
+    {
+      "name": "SEED_LENDER_AND_STAFF",
+      "status": "PASS",
+      "detail": {
+        "lenderId": "43",
+        "lenderAuthId": 38,
+        "makerId": 39,
+        "checkerId": 40
+      }
+    },
+    {
+      "name": "ONBOARDING_REFUSED_WITHOUT_CONSENT",
+      "status": "PASS",
+      "detail": {
+        "status": 400
+      }
+    },
+    {
+      "name": "LENDER_ONBOARDING_API",
+      "status": "PASS",
+      "detail": {
+        "status": 200,
+        "kycStatus": "KYC_REVIEW_REQUIRED",
+        "identityDecision": "AUTO_VERIFIED",
+        "reviewReasons": [
+          "SANCTIONS_SOURCE_STALE"
+        ]
+      }
+    },
+    {
+      "name": "REVIEW_CASES_OPENED",
+      "status": "PASS",
+      "detail": {
+        "cases": [
+          "SANCTIONS_POTENTIAL_MATCH"
+        ]
+      }
+    },
+    {
+      "name": "CASE_SANCTIONS_POTENTIAL_MATCH_MAKER_CHECKER",
+      "status": "PASS",
+      "detail": {
+        "assign": 200,
+        "recommend": 200,
+        "makerSelfDecision": 403,
+        "spoofedChecker": 403,
+        "checkerDecision": 200
+      }
+    },
+    {
+      "name": "KYC_VERIFIED_AFTER_REVIEW",
+      "status": "PASS",
+      "detail": {
+        "status": "KYC_VERIFIED"
+      }
+    },
+    {
+      "name": "BANK_VERIFICATION_API",
+      "status": "PASS",
+      "detail": {
+        "status": 200,
+        "caseStatus": "VERIFIED"
+      }
+    },
+    {
+      "name": "LENDER_ELIGIBILITY",
+      "status": "PASS",
+      "detail": {
+        "isEligible": true,
+        "blockers": []
+      }
+    },
+    {
+      "name": "MODEL_A_AUTO_INVEST_BLOCKED",
+      "status": "PASS",
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "name": "COMMITMENT_PREVIEW",
+      "status": "PASS",
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "COMMITMENT_DRAFT",
+      "status": "PASS",
+      "detail": {
+        "status": 201,
+        "commitmentStatus": "PENDING_CONFIRMATION"
+      }
+    },
+    {
+      "name": "COMMITMENT_IDEMPOTENT_REPLAY",
+      "status": "PASS",
+      "detail": {
+        "status": 201,
+        "commitmentsForLender": 1
+      }
+    },
+    {
+      "name": "CONFIRM_REFUSED_WITHOUT_AFFIRMATIVE_CONSENT",
+      "status": "PASS",
+      "detail": {
+        "status": 400
+      }
+    },
+    {
+      "name": "COMMITMENT_CONFIRM",
+      "status": "PASS",
+      "detail": {
+        "status": 200,
+        "commitmentStatus": "COMMITTED"
+      }
+    },
+    {
+      "name": "COMMITMENT_WITHDRAW",
+      "status": "PASS",
+      "detail": {
+        "status": 200,
+        "commitmentStatus": "WITHDRAWN"
+      }
+    },
+    {
+      "name": "SECOND_COMMITMENT_CONFIRMED",
+      "status": "PASS",
+      "detail": {
+        "draft": 201,
+        "confirm": 200
+      }
+    },
+    {
+      "name": "LENDER_PORTFOLIO_API",
+      "status": "PASS",
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "FUNDING_THRESHOLD_NOT_MET_NOT_READY",
+      "status": "PASS",
+      "detail": {
+        "readinessStatus": "FORMATION_BLOCKED",
+        "blockers": [
+          "FUNDING_TARGET_MATCH: Partially funded: ₹10,000.00 committed of ₹20,000.00 (50.00%). Remaining: ₹10,000.00.",
+          "BORROWER_STATUS_ACTIVE: Borrower eligibility check failed (INSUFFICIENT_EVIDENCE): Onboarding KYC status is 'MISSING'.; PAN verification status is 'MISSING'.; Bank account penny-drop ownership verification missing.; RULE-BRW-AGE: Age under policy minimum of 21 years."
+        ]
+      }
+    }
+  ],
+  "cleanup": {
+    "commitmentsWithdrawn": 1,
+    "listingWithdrawn": 1,
+    "participantsDeactivated": 2,
+    "authUsersDisabled": 4,
+    "sessionsRevoked": 3
+  },
+  "note": "Synthetic, tagged sandbox data (…@uat.bankscart.test). Records disabled, not deleted (immutable audit trail)."
+}

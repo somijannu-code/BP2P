@@ -106,6 +106,7 @@ import { runPhase57PortalRoutingAndLoginTests } from './phase-57/portal-routing-
 import { runPhase58IdentityVerificationTests } from './phase-58/identity-verification.test';
 import { runPhase58KycUiAndPanConsolidationTests } from './phase-58/kyc-ui-and-pan-consolidation.test';
 import { runPhase59CommitmentUatTests } from './phase-59/commitment-uat.test';
+import { runPhase60AgreementUatTests } from './phase-60/agreement-uat.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -222,9 +223,28 @@ async function main() {
     { name: 'Phase 58 KYC Identity from PAN + Aadhaar, STP & Exception Review', fn: runPhase58IdentityVerificationTests },
     { name: 'Phase 58.6 KYC UI, DPDP Consent Gate, Tipping-off Safety & PAN Consolidation', fn: runPhase58KycUiAndPanConsolidationTests },
     { name: 'Phase 59 Model A Lender Commitment End-to-End (straight-through + officer review)', fn: runPhase59CommitmentUatTests },
+    { name: 'Phase 60 Loan Formation → Agreement → Acceptances → Pre-Disbursement (all-accept + lender-rejects)', fn: runPhase60AgreementUatTests },
   ];
 
-  for (const suite of suites) {
+  // Optional sharding for constrained runners: TEST_SHARD=k/n runs the k-th contiguous slice of
+  // suites (canonical order preserved). Unset (CI, `npm test`) → every suite runs.
+  const shard = /^(\d+)\/(\d+)$/.exec(process.env.TEST_SHARD || '');
+  const sliceSize = shard ? Math.ceil(suites.length / Number(shard[2])) : suites.length;
+  const selected = shard
+    ? suites.slice((Number(shard[1]) - 1) * sliceSize, Number(shard[1]) * sliceSize)
+    : suites;
+  if (shard) console.log(`TEST_SHARD ${shard[1]}/${shard[2]}: running ${selected.length} of ${suites.length} suites`);
+
+  // Environment isolation: every suite starts from the same process.env and cannot leak changes
+  // into the next one (e.g. `process.env.X = undefined` stores the string "undefined").
+  const baselineEnv = { ...process.env };
+  const restoreEnv = () => {
+    for (const key of Object.keys(process.env)) if (!(key in baselineEnv)) delete process.env[key];
+    for (const [key, value] of Object.entries(baselineEnv)) if (process.env[key] !== value) process.env[key] = value;
+  };
+
+  for (const suite of selected) {
+    restoreEnv();
     try {
       const res = await suite.fn();
       totalPassed += res.passed;

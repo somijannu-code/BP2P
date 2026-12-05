@@ -103,8 +103,10 @@ export async function runESignTests(): Promise<{ passed: number; failed: number;
       }
       assert(blocked, 'Execution gate blocks ESIGN when LIVE_ESIGN_ENABLED=false in production');
     } finally {
-      process.env.FINANCIAL_ENVIRONMENT = origEnv;
-      process.env.LIVE_ESIGN_ENABLED = origGate;
+      if (origEnv === undefined) delete process.env.FINANCIAL_ENVIRONMENT;
+      else process.env.FINANCIAL_ENVIRONMENT = origEnv;
+      if (origGate === undefined) delete process.env.LIVE_ESIGN_ENABLED;
+      else process.env.LIVE_ESIGN_ENABLED = origGate;
     }
 
     // 5. Webhook HMAC Signature & Replay Verification

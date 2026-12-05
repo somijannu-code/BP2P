@@ -438,8 +438,10 @@ export async function runPhase20LenderPortalTests(): Promise<{
     } finally {
       (process.env as any).APP_ENV = origAppEnv;
       (process.env as any).NODE_ENV = origNodeEnv;
-      process.env.REGULATORY_ENVIRONMENT = origRegEnv;
-      process.env.FINANCIAL_ENVIRONMENT = origFinEnv;
+      if (origRegEnv === undefined) delete process.env.REGULATORY_ENVIRONMENT;
+      else process.env.REGULATORY_ENVIRONMENT = origRegEnv;
+      if (origFinEnv === undefined) delete process.env.FINANCIAL_ENVIRONMENT;
+      else process.env.FINANCIAL_ENVIRONMENT = origFinEnv;
     }
   });
 

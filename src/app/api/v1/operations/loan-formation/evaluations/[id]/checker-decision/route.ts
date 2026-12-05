@@ -41,6 +41,14 @@ export async function POST(
       );
     }
 
+    // Segregation of duties: an operations maker can never record a checker decision.
+    if (auth.role === 'OPERATIONS_MAKER') {
+      return NextResponse.json(
+        { success: false, code: 'MAKER_CANNOT_DECIDE', error: 'Operations makers cannot record checker decisions.' },
+        { status: 403 }
+      );
+    }
+
     try {
       RBACGuard.requireCsrfForCookieMutation(req, auth);
     } catch (csrfErr: any) {
@@ -102,6 +110,8 @@ export async function POST(
   } catch (err: any) {
     const msg = err.message || 'Checker decision failed.';
     const isMakerCheckerCollision = msg.includes('MAKER_CHECKER_COLLISION');
+    const isRoleRefusal = msg.startsWith('Unauthorized:');
+    const isAlreadyDecided = msg.includes('CHECKER_DECISION_ALREADY_RECORDED');
     const isConflict = msg.includes('CONFLICT');
     const isHashMismatch = msg.includes('SNAPSHOT_HASH_MISMATCH');
     const isNotFound = msg.includes('not found');
@@ -113,6 +123,10 @@ export async function POST(
         success: false,
         code: isMakerCheckerCollision
           ? 'MAKER_CHECKER_COLLISION'
+          : isRoleRefusal
+          ? 'FORBIDDEN'
+          : isAlreadyDecided
+          ? 'CHECKER_DECISION_ALREADY_RECORDED'
           : isHashMismatch
           ? 'SNAPSHOT_HASH_MISMATCH'
           : isConflict
@@ -125,9 +139,9 @@ export async function POST(
         error: msg,
       },
       {
-        status: isMakerCheckerCollision || isConflict
+        status: isMakerCheckerCollision || isRoleRefusal || isConflict
           ? 403
-          : isHashMismatch
+          : isAlreadyDecided || isHashMismatch
           ? 409
           : isNotFound
           ? 404
