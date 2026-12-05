@@ -100,6 +100,7 @@ import { runPhase33ProdInfraTests } from './phase-33-prod-migration/prod-infra-s
 import { runPhase34ReadinessTests } from './phase-34-readiness/grievance-ticket-uniqueness.test';
 import { runPhase37HandoffTests } from './phase-37-handoff/owner-input-preflight.test';
 import { runPhase56ProductionFoundationTests } from './phase56/production-foundation.test';
+import { runPhase56_1IndependentVerificationTests } from './phase56.1/independent-verification.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -210,6 +211,7 @@ async function main() {
     { name: 'Phase 34 Grievance Ticket Uniqueness & Env Secret-Safety', fn: runPhase34ReadinessTests },
     { name: 'Phase 37 Secure Owner-Input Handoff Preflight', fn: runPhase37HandoffTests },
     { name: 'Phase 56 Production Foundation (DR, Redaction, SLO, Evidence, UAT Tiers)', fn: runPhase56ProductionFoundationTests },
+    { name: 'Phase 56.1 Independent Verification (Adversarial Redaction, SLO Recovery, 21-Cat Evidence)', fn: runPhase56_1IndependentVerificationTests },
   ];
 
   for (const suite of suites) {

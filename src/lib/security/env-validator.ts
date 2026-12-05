@@ -4,6 +4,8 @@
 // development, test, staging, and production profiles with fail-closed gates.
 // =============================================================================
 
+import { sanitizeForLogging } from './secret-redactor';
+
 export interface EnvValidationResult {
   isValid: boolean;
   environment: string;
@@ -173,49 +175,6 @@ export class EnvironmentSecurityValidator {
    * Redacts sensitive secrets & Indian regulatory PII from log strings or objects.
    */
   public static sanitizeForLog(data: any): any {
-    if (typeof data === 'string') {
-      return data
-        .replace(/[A-Z]{5}[0-9]{4}[A-Z]/g, (pan) => `${pan.slice(0, 5)}****${pan.slice(-1)}`)
-        .replace(/\b\d{4}\s?\d{4}\s?(\d{4})\b/g, 'XXXX-XXXX-$1')
-        .replace(/Bearer\s+[A-Za-z0-9-_=.]+/gi, 'Bearer [REDACTED]')
-        .replace(/ldc_session=[^;\s]+/gi, 'ldc_session=[REDACTED]')
-        .replace(/bankscart_session=[^;\s]+/gi, 'bankscart_session=[REDACTED]')
-        .replace(/ldc_csrf=[^;\s]+/gi, 'ldc_csrf=[REDACTED]')
-        .replace(/bankscart_csrf=[^;\s]+/gi, 'bankscart_csrf=[REDACTED]')
-        .replace(/password(=|:\s*)[^\s&,]+/gi, 'password=[REDACTED]')
-        .replace(/postgresql:\/\/[^:]+:[^@]+@/gi, 'postgresql://[USER]:[REDACTED]@');
-    }
-
-    if (typeof data === 'object' && data !== null) {
-      const sanitized: any = Array.isArray(data) ? [] : {};
-      for (const [k, v] of Object.entries(data)) {
-        const lowerKey = k.toLowerCase();
-        if (
-          lowerKey.includes('password') ||
-          lowerKey.includes('secret') ||
-          lowerKey.includes('token') ||
-          lowerKey.includes('session') ||
-          lowerKey.includes('csrf') ||
-          lowerKey.includes('privatekey') ||
-          lowerKey.includes('authorization') ||
-          lowerKey.includes('cookie') ||
-          lowerKey.includes('accountnumber') ||
-          lowerKey.includes('account_number')
-        ) {
-          sanitized[k] = '[REDACTED]';
-        } else if (lowerKey === 'pan' && typeof v === 'string') {
-          sanitized[k] = `${v.slice(0, 5)}****${v.slice(-1)}`;
-        } else if (lowerKey === 'aadhaar' && typeof v === 'string') {
-          sanitized[k] = `XXXX-XXXX-${v.replace(/[\s-]/g, '').slice(-4)}`;
-        } else if (typeof v === 'object' && v !== null) {
-          sanitized[k] = this.sanitizeForLog(v);
-        } else {
-          sanitized[k] = v;
-        }
-      }
-      return sanitized;
-    }
-
-    return data;
+    return sanitizeForLogging(data);
   }
 }

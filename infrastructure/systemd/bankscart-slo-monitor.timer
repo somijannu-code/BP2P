@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Bankscart SLO Monitor every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=bankscart-slo-monitor.service
+
+[Install]
+WantedBy=timers.target

@@ -65,9 +65,12 @@ export class StructuredLogger {
   }
 
   public static error(message: string, error?: any, context?: LogContext): void {
-    const errorDetails = error instanceof Error
-      ? { errorMessage: error.message, errorName: error.name, stack: process.env.NODE_ENV !== 'production' ? error.stack : undefined }
-      : { errorRaw: String(error) };
+    const errorDetails =
+      error instanceof Error
+        ? { error: EnvironmentSecurityValidator.sanitizeForLog(error) }
+        : error !== undefined
+          ? { errorRaw: EnvironmentSecurityValidator.sanitizeForLog(String(error)) }
+          : {};
 
     this.log('ERROR', message, { ...context, ...errorDetails });
   }

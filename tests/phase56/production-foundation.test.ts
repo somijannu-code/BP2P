@@ -12,7 +12,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { DrOrchestrator } from '../../src/lib/infra/dr-orchestrator';
 import { redactSensitiveText, sanitizeEnvSnapshot } from '../../src/lib/security/secret-redactor';
 import { evaluateSloAlerts } from '../../src/lib/infra/slo-monitor';
-import { RegulatoryEvidenceRegistry, EvidenceCategory } from '../../src/lib/compliance/regulatory-evidence-registry';
+import { RegulatoryEvidenceRegistry, ALL_MANDATORY_EVIDENCE_CATEGORIES } from '../../src/lib/compliance/regulatory-evidence-registry';
 import { FinancialExecutionGate } from '../../src/lib/safety/execution-gate';
 
 export interface SuiteResult {
@@ -134,22 +134,31 @@ export async function runPhase56ProductionFoundationTests(): Promise<SuiteResult
   assert(healthyAlerts.length === 0 && degradedAlerts.length === 6, 'P56-SLO-01: SLO alert evaluator triggers 0 on healthy and 6 on breached thresholds');
 
   // 4. Regulatory Evidence Fail-Closed Registry
-  const mandatory: EvidenceCategory[] = [
-    'RBI_COR',
-    'CA_NOF_2CR_CERTIFICATE',
-    'TRUSTEE_AGREEMENT',
-    'BOARD_APPROVAL',
-    'DPDP_COMPLIANCE_RECORD',
-    'PROVIDER_LICENSE_AGREEMENT',
-  ];
   const reg = new RegulatoryEvidenceRegistry(
-    mandatory.map((cat, i) => ({ id: `ev-${i}`, category: cat, title: cat, issuer: 'Pending' }))
+    ALL_MANDATORY_EVIDENCE_CATEGORIES.map((cat, i) => ({
+      requirementId: `REQ-${i + 1}`,
+      legalReference: 'RBI NBFC-P2P Directions, 2025',
+      category: cat,
+      evidenceType: 'DOCUMENT',
+      responsibleOwner: 'CCO',
+      title: cat,
+      issuer: 'Pending',
+      missingDependencies: ['Document not attached'],
+    }))
   );
-  assert(!reg.isAllMandatoryVerified(mandatory), 'P56-REG-01a: Registry defaults fail-closed to PENDING_INSPECTION');
+  assert(
+    ALL_MANDATORY_EVIDENCE_CATEGORIES.length === 21 && !reg.isAllMandatoryVerified(),
+    'P56-REG-01a: Registry defaults fail-closed to PENDING_INSPECTION across all 21 mandatory categories'
+  );
 
   let threwInvalid = false;
   try {
-    reg.markVerified({ id: 'ev-0', documentSha256: 'not-sha256', reviewedBy: 'CCO', inspectedAt: new Date().toISOString() });
+    reg.markVerified({
+      requirementId: 'REQ-1',
+      documentSha256: 'not-sha256',
+      reviewedBy: 'CCO',
+      inspectedAt: new Date().toISOString(),
+    });
   } catch {
     threwInvalid = true;
   }

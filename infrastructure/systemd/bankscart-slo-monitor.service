@@ -1,0 +1,12 @@
+[Unit]
+Description=Bankscart Local SLO & Readiness Monitor (Oneshot)
+After=network.target bankscart.service
+
+[Service]
+Type=oneshot
+User=bankscart
+Group=bankscart
+WorkingDirectory=/var/www/bankscart
+Environment=NODE_ENV=production
+Environment=MONITOR_TARGET_URL=http://127.0.0.1:3000
+ExecStart=/usr/local/bin/node /var/www/bankscart/node_modules/.bin/tsx /var/www/bankscart/scripts/ops/bankscart-slo-monitor.ts

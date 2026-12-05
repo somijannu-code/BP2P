@@ -78,3 +78,24 @@ export function evaluateSloAlerts(sample: TelemetrySample): TriggeredAlert[] {
 
   return alerts;
 }
+
+export interface AlertTransitionResult {
+  active: TriggeredAlert[];
+  newlyTriggered: TriggeredAlert[];
+  recoveredIds: string[];
+}
+
+export function evaluateSloTransition(
+  previousActiveIds: string[],
+  sample: TelemetrySample
+): AlertTransitionResult {
+  const active = evaluateSloAlerts(sample);
+  const activeIds = new Set(active.map((a) => a.id));
+  const prevSet = new Set(previousActiveIds);
+
+  return {
+    active,
+    newlyTriggered: active.filter((a) => !prevSet.has(a.id)),
+    recoveredIds: previousActiveIds.filter((id) => !activeIds.has(id)),
+  };
+}
