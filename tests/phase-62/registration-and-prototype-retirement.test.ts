@@ -5,7 +5,8 @@ import path from 'path';
 import { NextRequest } from 'next/server';
 import { PostgresConnectionManager } from '../../src/db/client';
 import { StagingAuthService } from '../../src/lib/auth/staging-auth-service';
-import { POST as register } from '../../src/app/api/v1/auth/register/route';
+import { POST as register } from '../../src/app/api/v1/onboarding/register/route';
+import { POST as retiredRegister } from '../../src/app/api/v1/auth/register/route';
 import { POST as roleSwitch } from '../../src/app/api/role/switch/route';
 import { GET as borrowerProfile } from '../../src/app/api/v1/borrower/profile/route';
 import { UatRecorder, newTag, call, createParticipantUser, createStaff, onboardBorrowerViaApi, disableUatData } from '../../scripts/uat/uat-kit';
@@ -41,7 +42,7 @@ export async function runPhase62Tests(): Promise<SuiteResult> {
     // ---- 1. Account takeover via participantId is impossible -----------------------------------------
     const victim = await createParticipantUser(db, rec, 'BORROWER', 'VICTIM');
     const attackerEmail = rec.email('attacker');
-    const r = await call(register, '/api/v1/auth/register', null, { email: attackerEmail, password: PASSWORD, role: 'BORROWER', participantId: victim.participantId });
+    const r = await call(register, '/api/v1/onboarding/register', null, { email: attackerEmail, password: PASSWORD, role: 'BORROWER', participantId: victim.participantId, termsAccepted: true, privacyAccepted: true });
     const bound = (await db.query('SELECT COUNT(*)::int AS n FROM auth_users WHERE participant_id = $1;', [victim.participantId])).rows[0].n;
     check('62.1 public registration ignores a supplied participantId (no login bound to the victim)',
       r.status === 201 && String(r.json?.user?.participantId) !== victim.participantId && bound === 1,
@@ -68,7 +69,7 @@ export async function runPhase62Tests(): Promise<SuiteResult> {
     check('62.4 new borrower: participant PENDING_VERIFICATION, no invented credit profile, email unverified',
       part?.status === 'PENDING_VERIFICATION' && bp === 0 && au?.email_verified === false, { participant: part, borrowerProfiles: bp, auth: au });
 
-    const lr = await call(register, '/api/v1/auth/register', null, { email: rec.email('newlender'), password: PASSWORD, role: 'LENDER' });
+    const lr = await call(register, '/api/v1/onboarding/register', null, { email: rec.email('newlender'), password: PASSWORD, role: 'LENDER', termsAccepted: true, privacyAccepted: true });
     const lp = String(lr.json?.user?.participantId ?? '');
     if (lp) rec.participants.push(lp);
     const lprof = (await db.query('SELECT unallocated_escrow_float_paise FROM lender_profiles WHERE participant_id = $1;', [lp])).rows[0];
@@ -119,8 +120,9 @@ export async function runPhase62Tests(): Promise<SuiteResult> {
   check('62.13 borrower portal offers sign-out via the real logout API', /signOutAndRedirect/.test(shell) && /Sign out/.test(shell));
   const layout = fs.readFileSync(path.join(ROOT, 'src/app/layout.tsx'), 'utf8');
   check('62.14 root layout no longer wraps the app in the prototype provider', !/P2PProvider/.test(layout));
-  const reg = fs.readFileSync(path.join(ROOT, 'src/app/api/v1/auth/register/route.ts'), 'utf8');
-  check('62.15 public register route never reads participantId from the body', !/body\.participantId/.test(reg));
+  const reg = fs.readFileSync(path.join(ROOT, 'src/app/api/v1/onboarding/register/route.ts'), 'utf8');
+  const retired = await retiredRegister();
+  check('62.15 the only public registration route never reads participantId; the legacy route is retired (410)', !/body\.participantId/.test(reg) && retired.status === 410);
 
   const settings = fs.readFileSync(path.join(ROOT, 'src/app/borrower/settings/page.tsx'), 'utf8');
   check('62.16 borrower settings never claims preferences were saved when nothing is persisted', !/saved successfully/.test(settings) && /not available yet/.test(settings));

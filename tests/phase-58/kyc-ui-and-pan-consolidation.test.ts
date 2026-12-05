@@ -15,6 +15,7 @@ import { SessionManager } from '../../src/lib/auth/session';
 import { customerReasonText } from '../../src/components/onboarding/KycOutcomePanel';
 import { POST as lenderOnboardingPOST } from '../../src/app/api/v1/onboarding/lender/route';
 import { POST as borrowerOnboardingPOST } from '../../src/app/api/v1/onboarding/borrower/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 export interface SuiteResult {
   passed: number;
@@ -79,7 +80,7 @@ export async function runPhase58KycUiAndPanConsolidationTests(): Promise<SuiteRe
     ['lender', lenderOnboardingPOST, 'LENDER'],
     ['borrower', borrowerOnboardingPOST, 'BORROWER'],
   ] as const) {
-    const token = SessionManager.createSessionToken('424242', role as any, 600);
+    const token = await trackedTestToken('424242', role as any, 600);
     const mk = (body: Record<string, unknown>) =>
       new NextRequest(`http://localhost:3000/api/v1/onboarding/${name}`, {
         method: 'POST',

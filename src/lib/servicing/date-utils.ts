@@ -377,3 +377,12 @@ export function getNextCicReportingDeadline(asOfDateStr: string): {
     daysUntilSubmissionDeadline: daysUntilDead,
   };
 }
+
+/**
+ * Indian business date (Asia/Kolkata, UTC+05:30, no DST) as YYYY-MM-DD.
+ * Phase 64: servicing must not use the UTC date — between 00:00 and 05:30 IST the UTC date is
+ * still the previous day, which would understate days-past-due by one.
+ */
+export function istBusinessDate(now: Date = new Date()): string {
+  return new Date(now.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10);
+}

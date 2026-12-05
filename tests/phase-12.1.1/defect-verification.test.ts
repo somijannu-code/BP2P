@@ -17,6 +17,7 @@ import { GET as getApplications, POST as postApplications } from '../../src/app/
 import { GET as getApplicationById } from '../../src/app/api/v1/borrower/applications/[id]/route';
 import { GET as getGrievances, POST as postGrievances } from '../../src/app/api/v1/compliance/grievances/route';
 import { GET as getAnalytics } from '../../src/app/api/v1/admin/analytics/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function makeSignedRequest(
   url: string,
@@ -49,11 +50,11 @@ export async function runPhase12_1_1DefectTests(): Promise<{
   const db = await PostgresConnectionManager.getClient();
 
   try {
-    const borrower101Token = SessionManager.createSessionToken('101', 'BORROWER');
-    const borrower102Token = SessionManager.createSessionToken('102', 'BORROWER');
-    const lender201Token = SessionManager.createSessionToken('201', 'LENDER');
-    const adminToken = SessionManager.createSessionToken('1', 'ADMIN');
-    const groToken = SessionManager.createSessionToken('501', 'GRO');
+    const borrower101Token = await trackedTestToken('101', 'BORROWER');
+    const borrower102Token = await trackedTestToken('102', 'BORROWER');
+    const lender201Token = await trackedTestToken('201', 'LENDER');
+    const adminToken = await trackedTestToken('1', 'ADMIN');
+    const groToken = await trackedTestToken('501', 'GRO');
 
     // =========================================================================
     // DEF-12-01: Borrower AND Lender Grievance Submission + Isolation + GRO Resolution

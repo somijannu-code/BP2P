@@ -321,7 +321,7 @@ export async function runPhase17_1IndependentVerificationTests(): Promise<{
         },
       })
     );
-    assert.strictEqual(res.status, 400);
+    assert.strictEqual(res.status, 403); // Phase 64: privileged roles refused (403) and audited
   });
 
   await test('4.2 Prevents self-registration with privileged role OPERATIONS', async () => {
@@ -336,7 +336,7 @@ export async function runPhase17_1IndependentVerificationTests(): Promise<{
         },
       })
     );
-    assert.strictEqual(res.status, 400);
+    assert.strictEqual(res.status, 403); // Phase 64: privileged roles refused (403) and audited
   });
 
   await test('4.3 Prevents self-registration with privileged role COMPLIANCE', async () => {
@@ -351,7 +351,7 @@ export async function runPhase17_1IndependentVerificationTests(): Promise<{
         },
       })
     );
-    assert.strictEqual(res.status, 400);
+    assert.strictEqual(res.status, 403); // Phase 64: privileged roles refused (403) and audited
   });
 
   await test('4.4 Prevents self-registration with privileged role GRO (Grievance Redressal Officer)', async () => {
@@ -366,7 +366,7 @@ export async function runPhase17_1IndependentVerificationTests(): Promise<{
         },
       })
     );
-    assert.strictEqual(res.status, 400);
+    assert.strictEqual(res.status, 403); // Phase 64: privileged roles refused (403) and audited
   });
 
   await test('4.5 Persona switch route rejects unauthenticated escalation to privileged internal roles', async () => {

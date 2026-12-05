@@ -13,6 +13,7 @@ import { UserRole } from '@/lib/auth/rbac';
 import { EmailVerificationService } from '@/lib/onboarding/email-verification';
 import { OnboardingService } from '@/lib/onboarding/onboarding-service';
 import { isDevVerificationSimulationAllowed } from '@/config/environment';
+import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export async function POST(req: NextRequest) {
   try {
@@ -24,6 +25,21 @@ export async function POST(req: NextRequest) {
     const privacyAccepted = Boolean(body.privacyAccepted);
 
     // 1. Mandatory Consent Verification (No pre-checked boxes allowed)
+    // Phase 64: the single public registration path. Staff roles can never be self-assigned; the
+    // attempt is refused before any other validation and recorded for audit.
+    const PRIVILEGED_ROLES = new Set(['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'COMPLIANCE', 'COLLECTIONS', 'GRO', 'KYC_OFFICER', 'UNDERWRITER', 'FINANCE_OPERATOR', 'AUDITOR', 'SYSTEM']);
+    if (PRIVILEGED_ROLES.has(role)) {
+      StructuredLogger.audit('SELF_REGISTER_PRIVILEGED_BLOCKED', 'anonymous', '/api/v1/onboarding/register', 'DENIED', { attemptedRole: role });
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'PRIVILEGED_SELF_REGISTRATION_FORBIDDEN',
+          error: 'Staff roles cannot be self-assigned. Only BORROWER or LENDER may register.',
+        },
+        { status: 403 }
+      );
+    }
+
     if (!termsAccepted || !privacyAccepted) {
       return NextResponse.json(
         {

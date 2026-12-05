@@ -283,18 +283,18 @@ async function main() {
     let borrower1DraftId = '';
 
     await test('LIVE-3: Borrower registration & login over HTTPS enforces HttpOnly + Secure + SameSite=Lax cookies', async () => {
-      const reg1 = await httpsRequest(`${httpsUrl}/api/v1/auth/register`, {
+      const reg1 = await httpsRequest(`${httpsUrl}/api/v1/onboarding/register`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-target-instance': 'staging-app-1' },
-        body: JSON.stringify({ email: 'multi.b1@staging.example.in', password: 'MultiStrongPass#2026!', role: 'BORROWER' }),
+        body: JSON.stringify({ email: 'multi.b1@staging.example.in', password: 'MultiStrongPass#2026!', role: 'BORROWER', termsAccepted: true, privacyAccepted: true }),
         ca: caCert,
       });
       assert.strictEqual(reg1.status, 201);
 
-      const reg2 = await httpsRequest(`${httpsUrl}/api/v1/auth/register`, {
+      const reg2 = await httpsRequest(`${httpsUrl}/api/v1/onboarding/register`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-target-instance': 'staging-app-2' },
-        body: JSON.stringify({ email: 'multi.b2@staging.example.in', password: 'MultiStrongPass#2026!', role: 'BORROWER' }),
+        body: JSON.stringify({ email: 'multi.b2@staging.example.in', password: 'MultiStrongPass#2026!', role: 'BORROWER', termsAccepted: true, privacyAccepted: true }),
         ca: caCert,
       });
       assert.strictEqual(reg2.status, 201);
@@ -447,10 +447,10 @@ async function main() {
     // Test 8: Cross-Instance Distributed Rate Limiting via Shared Redis
     await test('LIVE-8: Distributed rate limiting applies across instances (3 fails on App-1 + 2 fails on App-2 -> 429 on App-2)', async () => {
       const victimEmail = 'ratelimit.multi@staging.example.in';
-      await httpsRequest(`${httpsUrl}/api/v1/auth/register`, {
+      await httpsRequest(`${httpsUrl}/api/v1/onboarding/register`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-target-instance': 'staging-app-1' },
-        body: JSON.stringify({ email: victimEmail, password: 'RateLimitPass#2026!', role: 'LENDER' }),
+        body: JSON.stringify({ email: victimEmail, password: 'RateLimitPass#2026!', role: 'LENDER', termsAccepted: true, privacyAccepted: true }),
         ca: caCert,
       });
 

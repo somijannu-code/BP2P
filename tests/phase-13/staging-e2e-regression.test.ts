@@ -22,7 +22,7 @@ import { FinancialExecutionGate, FinancialSecurityException } from '../../src/li
 import { UnderwritingEngine } from '../../src/lib/underwriting/engine';
 import { MarketplaceService } from '../../src/lib/marketplace/service';
 
-import { POST as registerPOST } from '../../src/app/api/v1/auth/register/route';
+import { POST as registerPOST } from '../../src/app/api/v1/onboarding/register/route';
 import { POST as loginPOST } from '../../src/app/api/v1/auth/login/route';
 import { POST as logoutPOST } from '../../src/app/api/v1/auth/logout/route';
 import { GET as sessionGET } from '../../src/app/api/v1/auth/session/route';
@@ -164,9 +164,9 @@ export async function runPhase13StagingE2ERegression(existingHarness?: StagingPo
     // 1. Borrower registration & authentication
     await step('E2E 1: Borrower registration and credential login on standalone PG16', async () => {
       const regRes = await registerPOST(
-        makeReq('http://localhost:3000/api/v1/auth/register', {
+        makeReq('http://localhost:3000/api/v1/onboarding/register', {
           method: 'POST',
-          body: { email: 'e2e.borrower@staging.example.in', password: 'BorrowerStrong#2026', role: 'BORROWER' },
+          body: { email: 'e2e.borrower@staging.example.in', password: 'BorrowerStrong#2026', role: 'BORROWER', termsAccepted: true, privacyAccepted: true },
         })
       );
       assert.strictEqual(regRes.status, 201);

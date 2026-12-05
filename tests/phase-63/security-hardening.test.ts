@@ -26,6 +26,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+const ghost0 = () => SessionManager.createSessionToken('9998', 'BORROWER' as any, 600, { sessionId: 'e'.repeat(48) } as any);
 const bearer = (token: string) => new NextRequest('http://localhost:3000/api/v1/x', { headers: { authorization: `Bearer ${token}` } });
 
 async function withEnv<T>(vars: Record<string, string | undefined>, fn: () => Promise<T>): Promise<T> {
@@ -66,7 +67,9 @@ export async function runPhase63Tests(): Promise<SuiteResult> {
     const ghostSig = await withEnv(strictEnv, async () => RBACGuard.extractAuth(bearer(ghost)));
     const a2 = await withEnv(strictEnv, () => RBACGuard.extractAuthVerified(bearer(ghost)));
     check('63.2 strict mode refuses a correctly signed token whose session does not exist server-side', ghostSig.isAuthenticated === true && a2.isAuthenticated === false, { signatureValid: ghostSig.isAuthenticated, verified: a2.isAuthenticated });
-    check('63.3 only APP_ENV/NODE_ENV=test keeps the legacy lenient mode', RBACGuard.sessionlessTokensAllowed({ APP_ENV: 'test' } as any) && !RBACGuard.sessionlessTokensAllowed({ APP_ENV: 'development', NODE_ENV: 'development' } as any) && !RBACGuard.sessionlessTokensAllowed({ APP_ENV: 'production', NODE_ENV: 'production' } as any));
+    check('63.3 sessionless tokens are refused in every environment, tests included (Phase 64)', ['test', 'development', 'staging', 'production'].every((e) => !RBACGuard.sessionlessTokensAllowed({ APP_ENV: e, NODE_ENV: e } as any)));
+    const inTest = await RBACGuard.extractAuthVerified(bearer(ghost0()));
+    check('63.3b even under APP_ENV=test a token without a server session is refused', inTest.isAuthenticated === false, inTest.role);
 
     // ---- 2. Sign-up issues a tracked, revocable session --------------------------------------------------------
     const email = rec.email('signup');

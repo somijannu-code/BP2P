@@ -29,6 +29,7 @@ import { POST as postSettlement } from '../../src/app/api/v1/servicing/loans/[id
 import { POST as postRepayments } from '../../src/app/api/v1/servicing/loans/[id]/repayments/route';
 import { POST as postRoleSwitch } from '../../src/app/api/role/switch/route';
 import { middleware } from '../../src/middleware';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function createMockRequest(
   url: string,
@@ -91,12 +92,12 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
   }
 
   // Generate verified session tokens
-  const borrower101Token = SessionManager.createSessionToken('101', 'BORROWER');
-  const borrower102Token = SessionManager.createSessionToken('102', 'BORROWER');
-  const lender201Token = SessionManager.createSessionToken('201', 'LENDER');
-  const lender202Token = SessionManager.createSessionToken('202', 'LENDER');
-  const adminToken = SessionManager.createSessionToken('1', 'ADMIN');
-  const opsToken = SessionManager.createSessionToken('501', 'OPERATIONS');
+  const borrower101Token = await trackedTestToken('101', 'BORROWER');
+  const borrower102Token = await trackedTestToken('102', 'BORROWER');
+  const lender201Token = await trackedTestToken('201', 'LENDER');
+  const lender202Token = await trackedTestToken('202', 'LENDER');
+  const adminToken = await trackedTestToken('1', 'ADMIN');
+  const opsToken = await trackedTestToken('501', 'OPERATIONS');
 
   // Seed baseline test records in PostgreSQL if needed
   await db.query(`

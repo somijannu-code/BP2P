@@ -16,6 +16,7 @@ import { GrievanceRedressalService } from '../../src/lib/compliance/grievance';
 import { GET as getNotifications } from '../../src/app/api/v1/notifications/route';
 import { GET as getGrievances, POST as postGrievances } from '../../src/app/api/v1/compliance/grievances/route';
 import { GET as getAnalytics } from '../../src/app/api/v1/admin/analytics/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function createMockRequest(
   url: string,
@@ -103,10 +104,10 @@ export async function runPhase12_1_1Tests(): Promise<{ passed: number; failed: n
     const ticketId102 = ticket102.id;
 
     // Create cryptographically signed session tokens
-    const borrower101Token = SessionManager.createSessionToken('101', 'BORROWER');
-    const lender201Token = SessionManager.createSessionToken('201', 'LENDER');
-    const adminToken = SessionManager.createSessionToken('1', 'ADMIN');
-    const groToken = SessionManager.createSessionToken('501', 'GRO');
+    const borrower101Token = await trackedTestToken('101', 'BORROWER');
+    const lender201Token = await trackedTestToken('201', 'LENDER');
+    const adminToken = await trackedTestToken('1', 'ADMIN');
+    const groToken = await trackedTestToken('501', 'GRO');
 
     // ===========================================================================
     // TEST 1: Unauthenticated request returns 401 even when client headers are spoofed

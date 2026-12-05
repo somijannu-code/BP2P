@@ -13,13 +13,14 @@ import { SessionManager } from '../../src/lib/auth/session';
 import { GET as getNotifications, PATCH as patchNotifications, POST as postNotifications } from '../../src/app/api/v1/notifications/route';
 import { GET as getGrievances, POST as postGrievances } from '../../src/app/api/v1/compliance/grievances/route';
 import { GET as getAnalytics } from '../../src/app/api/v1/admin/analytics/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
-function createMockRequest(
+async function createMockRequest(
   url: string,
   method: 'GET' | 'POST' | 'PATCH',
   headers: Record<string, string> = {},
   body?: any
-): NextRequest {
+): Promise<NextRequest> {
   const reqHeaders: Record<string, string> = {
     'host': '127.0.0.1:3000',
     ...headers,
@@ -34,7 +35,7 @@ function createMockRequest(
     headers['x-user-role'] !== 'ANONYMOUS' &&
     headers['x-user-role'] !== 'PUBLIC'
   ) {
-    const token = SessionManager.createSessionToken(headers['x-user-id'], headers['x-user-role'] as any);
+    const token = await trackedTestToken(headers['x-user-id'], headers['x-user-role'] as any);
     reqHeaders['authorization'] = `Bearer ${token}`;
   }
 
@@ -80,7 +81,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 1.1 Unauthenticated requests fail safely with 401
     {
-      const req = createMockRequest('/api/v1/notifications', 'GET', {});
+      const req = await createMockRequest('/api/v1/notifications', 'GET', {});
       const res = await getNotifications(req);
       assert.strictEqual(res.status, 401, 'Unauthenticated GET /notifications must return 401');
       const json = await res.json();
@@ -91,7 +92,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 1.2 User 101 can only see their own notifications
     {
-      const req = createMockRequest('/api/v1/notifications', 'GET', {
+      const req = await createMockRequest('/api/v1/notifications', 'GET', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       });
@@ -109,7 +110,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 1.3 Borrower 101 cannot manipulate ownership via query param ?recipientId=201
     {
-      const req = createMockRequest('/api/v1/notifications?recipientId=201', 'GET', {
+      const req = await createMockRequest('/api/v1/notifications?recipientId=201', 'GET', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       });
@@ -124,7 +125,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 1.4 Borrower 101 cannot mark Lender 201’s notification as read
     {
-      const req = createMockRequest('/api/v1/notifications', 'PATCH', {
+      const req = await createMockRequest('/api/v1/notifications', 'PATCH', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       }, { id: notifId201 });
@@ -138,7 +139,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 1.5 Borrower 101 can mark their own notification as read
     {
-      const req = createMockRequest('/api/v1/notifications', 'PATCH', {
+      const req = await createMockRequest('/api/v1/notifications', 'PATCH', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       }, { id: notifId101 });
@@ -152,7 +153,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 1.6 Mark-all-as-read by Borrower 101 does NOT mark Lender 201’s notification
     {
-      const req = createMockRequest('/api/v1/notifications', 'PATCH', {
+      const req = await createMockRequest('/api/v1/notifications', 'PATCH', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       }, { all: true });
@@ -168,7 +169,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 1.7 Borrower 101 cannot POST a notification for Lender 201
     {
-      const req = createMockRequest('/api/v1/notifications', 'POST', {
+      const req = await createMockRequest('/api/v1/notifications', 'POST', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       }, {
@@ -188,7 +189,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 2.1 Unauthenticated grievance access returns 401
     {
-      const req = createMockRequest('/api/v1/compliance/grievances', 'GET', {});
+      const req = await createMockRequest('/api/v1/compliance/grievances', 'GET', {});
       const res = await getGrievances(req);
       assert.strictEqual(res.status, 401, 'Unauthenticated grievance access must return 401');
       passed++;
@@ -198,7 +199,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
     // 2.2 Borrower 101 submits a valid grievance
     let createdTicketId: string;
     {
-      const req = createMockRequest('/api/v1/compliance/grievances', 'POST', {
+      const req = await createMockRequest('/api/v1/compliance/grievances', 'POST', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       }, {
@@ -219,7 +220,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 2.3 Borrower 101 cannot submit a grievance on behalf of Participant 201 (BOLA/IDOR)
     {
-      const req = createMockRequest('/api/v1/compliance/grievances', 'POST', {
+      const req = await createMockRequest('/api/v1/compliance/grievances', 'POST', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       }, {
@@ -238,7 +239,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 2.4 Borrower 101 cannot view Participant 201 grievances via ?participantId=201
     {
-      const req = createMockRequest('/api/v1/compliance/grievances?participantId=201', 'GET', {
+      const req = await createMockRequest('/api/v1/compliance/grievances?participantId=201', 'GET', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       });
@@ -253,7 +254,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 2.5 Customer 101 cannot resolve their own grievance (Dual Control / GRO separation)
     {
-      const req = createMockRequest('/api/v1/compliance/grievances', 'POST', {
+      const req = await createMockRequest('/api/v1/compliance/grievances', 'POST', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       }, {
@@ -271,7 +272,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 2.6 Authorized GRO / Operations resolves the ticket
     {
-      const req = createMockRequest('/api/v1/compliance/grievances', 'POST', {
+      const req = await createMockRequest('/api/v1/compliance/grievances', 'POST', {
         'x-user-role': 'ADMIN',
         'x-user-id': '501',
       }, {
@@ -296,7 +297,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 2.7 Idempotency: Immediate duplicate submission returns existing ticket
     {
-      const req = createMockRequest('/api/v1/compliance/grievances', 'POST', {
+      const req = await createMockRequest('/api/v1/compliance/grievances', 'POST', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       }, {
@@ -319,7 +320,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 3.1 Unauthenticated analytics call returns 401
     {
-      const req = createMockRequest('/api/v1/admin/analytics', 'GET', {});
+      const req = await createMockRequest('/api/v1/admin/analytics', 'GET', {});
       const res = await getAnalytics(req);
       assert.strictEqual(res.status, 401, 'Unauthenticated analytics access must return 401');
       passed++;
@@ -328,7 +329,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 3.2 Borrower role is blocked with 403 Forbidden
     {
-      const req = createMockRequest('/api/v1/admin/analytics', 'GET', {
+      const req = await createMockRequest('/api/v1/admin/analytics', 'GET', {
         'x-user-role': 'BORROWER',
         'x-user-id': '101',
       });
@@ -340,7 +341,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 3.3 Lender role is blocked with 403 Forbidden
     {
-      const req = createMockRequest('/api/v1/admin/analytics', 'GET', {
+      const req = await createMockRequest('/api/v1/admin/analytics', 'GET', {
         'x-user-role': 'LENDER',
         'x-user-id': '201',
       });
@@ -352,7 +353,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 3.4 Public role is blocked with 401/403
     {
-      const req = createMockRequest('/api/v1/admin/analytics', 'GET', {
+      const req = await createMockRequest('/api/v1/admin/analytics', 'GET', {
         'x-user-role': 'PUBLIC',
         'x-user-id': '1',
       });
@@ -364,7 +365,7 @@ export async function runPhase12_1Tests(): Promise<{ passed: number; failed: num
 
     // 3.5 Authorized Admin accesses analytics successfully
     {
-      const req = createMockRequest('/api/v1/admin/analytics', 'GET', {
+      const req = await createMockRequest('/api/v1/admin/analytics', 'GET', {
         'x-user-role': 'ADMIN',
         'x-user-id': '501',
       });

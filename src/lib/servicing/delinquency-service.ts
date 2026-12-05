@@ -12,6 +12,7 @@
 // =============================================================================
 
 import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
+import { istBusinessDate } from './date-utils';
 import {
   DpdBucket,
   ServicingCaseStatus,
@@ -94,7 +95,8 @@ export class DelinquencyService {
     totalCasesUpdated: number;
     bucketCounts: Record<DpdBucket, number>;
   }> {
-    const evaluationDate = asOfDate || new Date().toISOString().split('T')[0];
+    // Phase 64: default to the Indian business date (the UTC date lags by a day before 05:30 IST).
+    const evaluationDate = asOfDate || istBusinessDate();
 
     return this.withTransaction(async (client) => {
       // 0. Neutralize servicing cases for all terminal agreements (prevent ghost delinquency)

@@ -17,6 +17,7 @@ import { LoanServicingService } from '../../src/lib/servicing/service';
 import { RepaymentAllocationService } from '../../src/lib/servicing/allocation';
 import { Money } from '../../src/lib/financial/money';
 import { POST as postSettlement } from '../../src/app/api/v1/servicing/loans/[id]/settlement/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function createMockRequest(
   url: string,
@@ -83,8 +84,8 @@ export async function runPhase15_2_2FinancialClosureGateTests(): Promise<{
     }
   }
 
-  const opsMaker501Token = SessionManager.createSessionToken('501', 'OPERATIONS');
-  const opsChecker502Token = SessionManager.createSessionToken('502', 'OPERATIONS');
+  const opsMaker501Token = await trackedTestToken('501', 'OPERATIONS');
+  const opsChecker502Token = await trackedTestToken('502', 'OPERATIONS');
 
   // Baseline database setup
   await db.query(`

@@ -19,7 +19,7 @@ import { POST as roleSwitchPOST } from '../../src/app/api/role/switch/route';
 import { GET as stateGET } from '../../src/app/api/state/route';
 import { GET as healthGET } from '../../src/app/api/health/route';
 import { GET as readyGET } from '../../src/app/api/ready/route';
-import { POST as registerPOST } from '../../src/app/api/v1/auth/register/route';
+import { POST as registerPOST } from '../../src/app/api/v1/onboarding/register/route';
 import { POST as loginPOST } from '../../src/app/api/v1/auth/login/route';
 import { POST as logoutPOST } from '../../src/app/api/v1/auth/logout/route';
 import { GET as sessionGET, POST as sessionRotatePOST } from '../../src/app/api/v1/auth/session/route';
@@ -97,9 +97,9 @@ export async function runPhase13AuthSecurityTests(): Promise<{
   // 1. Valid customer registration & login
   await test('Auth 1: Valid retail borrower registration and login issues signed session + CSRF token', async () => {
     const regRes = await registerPOST(
-      makeReq('http://localhost:3000/api/v1/auth/register', {
+      makeReq('http://localhost:3000/api/v1/onboarding/register', {
         method: 'POST',
-        body: { email: borrowerEmail, password: borrowerPass, role: 'BORROWER' },
+        body: { email: borrowerEmail, password: borrowerPass, role: 'BORROWER', termsAccepted: true, privacyAccepted: true },
       })
     );
     assert.strictEqual(regRes.status, 201, `Expected 201, got ${regRes.status}`);
@@ -318,7 +318,7 @@ export async function runPhase13AuthSecurityTests(): Promise<{
   // 8. Unauthorized role escalation blocked
   await test('Auth 8: Self-registering privileged roles & non-admin role assignment are rejected (403)', async () => {
     const privReg = await registerPOST(
-      makeReq('http://localhost:3000/api/v1/auth/register', {
+      makeReq('http://localhost:3000/api/v1/onboarding/register', {
         method: 'POST',
         body: { email: `hacker.${suffix}@example.in`, password: 'HackerPass#2026!', role: 'ADMIN' },
       })

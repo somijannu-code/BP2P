@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Bankscart daily delinquency at 00:15 IST (runs missed days after downtime)
+
+[Timer]
+OnCalendar=*-*-* 00:15:00 Asia/Kolkata
+Persistent=true
+RandomizedDelaySec=120
+Unit=bankscart-daily-delinquency.service
+
+[Install]
+WantedBy=timers.target

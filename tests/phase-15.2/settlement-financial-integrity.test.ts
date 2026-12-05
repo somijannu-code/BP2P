@@ -13,6 +13,7 @@ import { SessionManager } from '../../src/lib/auth/session';
 import { LoanSettlementService } from '../../src/lib/servicing/settlement';
 import { LoanServicingService } from '../../src/lib/servicing/service';
 import { POST as postSettlement } from '../../src/app/api/v1/servicing/loans/[id]/settlement/route';
+import { trackedTestToken } from '../helpers/tracked-session';
 
 function createMockRequest(
   url: string,
@@ -76,11 +77,11 @@ export async function runPhase15_2SettlementTests(): Promise<{ passed: number; f
   }
 
   // Generate verified session tokens
-  const borrower101Token = SessionManager.createSessionToken('101', 'BORROWER');
-  const borrower102Token = SessionManager.createSessionToken('102', 'BORROWER');
-  const lender201Token = SessionManager.createSessionToken('201', 'LENDER');
-  const opsMaker501Token = SessionManager.createSessionToken('501', 'OPERATIONS');
-  const opsChecker502Token = SessionManager.createSessionToken('502', 'OPERATIONS');
+  const borrower101Token = await trackedTestToken('101', 'BORROWER');
+  const borrower102Token = await trackedTestToken('102', 'BORROWER');
+  const lender201Token = await trackedTestToken('201', 'LENDER');
+  const opsMaker501Token = await trackedTestToken('501', 'OPERATIONS');
+  const opsChecker502Token = await trackedTestToken('502', 'OPERATIONS');
 
   // Baseline database setup for Phase 15.2 tests
   await db.query(`

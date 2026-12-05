@@ -106,15 +106,13 @@ export class RBACGuard {
    * or the session was created via StagingAuthService (`authUserId` present).
    */
   /**
-   * Phase 63: outside the automated test environment every authenticated request must map to
-   * a live server-side session (auth_sessions row). Sessionless signed tokens — which can never
-   * be revoked — are refused. Only APP_ENV/NODE_ENV=test keeps the legacy lenient behaviour for
-   * older suites that mint tokens directly.
+   * Phase 64: every authenticated request must map to a live server-side session
+   * (auth_sessions row) in EVERY environment, automated tests included. Sessionless signed
+   * tokens — which can never be revoked — are always refused. (Phase 63 briefly allowed them
+   * under APP_ENV=test while legacy suites were migrated to tests/helpers/tracked-session.ts.)
    */
-  public static sessionlessTokensAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
-    const app = (env.APP_ENV || '').trim().toLowerCase();
-    const node = (env.NODE_ENV || '').trim().toLowerCase();
-    return app === 'test' || node === 'test';
+  public static sessionlessTokensAllowed(_env: NodeJS.ProcessEnv = process.env): boolean {
+    return false;
   }
 
   public static async extractAuthVerified(req: NextRequest): Promise<AuthContext> {

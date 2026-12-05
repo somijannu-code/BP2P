@@ -109,13 +109,15 @@ async function main() {
     console.log(`  ✓ Live HTTP 4: GET /api/state unauthenticated rejected with 401`);
 
     // 5. Full HTTP Register -> Login -> CSRF Reject -> CSRF Valid Logout -> Post-Logout 401
-    const regRes = await fetch(`${baseUrl}/api/v1/auth/register`, {
+    const regRes = await fetch(`${baseUrl}/api/v1/onboarding/register`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         email: 'live.http.borrower@staging.example.in',
         password: 'LiveStagingPass#2026!',
         role: 'BORROWER',
+        termsAccepted: true,
+        privacyAccepted: true,
       }),
     });
     assert.strictEqual(regRes.status, 201);

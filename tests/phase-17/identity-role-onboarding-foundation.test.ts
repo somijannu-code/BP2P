@@ -235,7 +235,8 @@ export async function runPhase17OnboardingFoundationTests(): Promise<{
     });
 
     const resAdmin = await postRegister(reqAdmin);
-    assert.strictEqual(resAdmin.status, 400);
+    // Phase 64: privileged roles are refused with 403 (and audited) before any other validation.
+    assert.strictEqual(resAdmin.status, 403);
     const body = await resAdmin.json();
     assert.ok(body.error.toLowerCase().includes('role'));
   });
