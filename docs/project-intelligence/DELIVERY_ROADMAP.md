@@ -12,7 +12,7 @@ There are three tracks. Only Track 1 is engineering. Go-live needs all three.
 | Phase | Goal | Exit criteria | Owner input needed |
 |---|---|---|---|
 | **57: Integrity closure** | Make CI real, remove the unsafe legacy prototype surface | `ci.yml` parses; `tsx` declared; 7 legacy mutating routes + `/api/state` + `/api/pin` return 410; new tests green; first GitHub Actions run with real jobs | Approval to push the branch |
-| **58: Lender KYC completion** | Make Model A commitment reachable legitimately | Compliance case auto-created on `KYC_REVIEW_REQUIRED`; maker≠checker approval → `KYC_VERIFIED`; lender DOB persisted and used by eligibility; onboarding state tables reconciled; tests | **D1** DOB source; **D2** borrower KYC checker policy |
+| **58: KYC from PAN + Aadhaar (ADR-001)** | Verified identity (DigiLocker Aadhaar e-document / CKYC + PAN verification + face match) for borrowers and lenders; straight-through when clean, maker-checker for exceptions; makes Model A commitment reachable | `identity_records` written from verified sources; exceptions create compliance cases; maker≠checker → `KYC_VERIFIED`; single onboarding status; tests | Decided 2026-12-05 (ADR-001). Live providers need contracts |
 | **59: Commitment → loan formation E2E (sandbox)** | Prove commitment, confirm, withdraw, funding threshold, loan formation readiness | Synthetic sandbox UAT passes with cleanup; NOT_TESTED items closed | Approval to write synthetic rows to the Neon sandbox |
 | **60: Agreements → pre-disbursement E2E (sandbox)** | Agreement publish / accept / reject; readiness gates | Sandbox UAT; eSign stays simulated | — |
 | **61: Servicing E2E (sandbox)** | Schedules, simulated repayments, delinquency, reconciliation, closure | Sandbox UAT | — |
@@ -42,7 +42,7 @@ These can't be built in code. Each one, once supplied, is recorded in the eviden
 
 ---
 
-## Phase 57 detail (57.1 and 57.2 done 2026-12-05: 2,331/0 regression; see docs/implementation/phase-57/)
+## Phase 57 detail (57.1–57.3 done 2026-12-05: 2,396/0 regression; see docs/implementation/phase-57/)
 
 | Step | Change | Files | Tests |
 |---|---|---|---|
