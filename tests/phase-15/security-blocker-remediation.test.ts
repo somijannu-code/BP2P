@@ -217,6 +217,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
     const req = createMockRequest('/api/v1/onboarding/borrower', 'POST', {
       token: borrower101Token,
       body: {
+        consentsAccepted: true, // Phase 58.6: explicit DPDP consent (onboarding refuses without it)
         firstName: 'Rahul',
         lastName: 'Sharma',
         dateOfBirth: '1992-04-18',
@@ -286,6 +287,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
     const req = createMockRequest('/api/v1/onboarding/lender', 'POST', {
       token: lender201Token,
       body: {
+        consentsAccepted: true, // Phase 58.6: explicit DPDP consent (onboarding refuses without it)
         firstName: 'Priya',
         lastName: 'Patel',
         dateOfBirth: '1988-11-23',
@@ -621,6 +623,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
     const req = createMockRequest('/api/v1/onboarding/lender', 'POST', {
       token: lender201Token,
       body: {
+        consentsAccepted: true, // Phase 58.6: explicit DPDP consent (onboarding refuses without it)
         firstName: 'Priya',
         lastName: 'Patel',
         dateOfBirth: '1988-11-23',
@@ -648,6 +651,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
     const req = createMockRequest('/api/v1/onboarding/lender', 'POST', {
       token: lender201Token,
       body: {
+        consentsAccepted: true, // Phase 58.6: explicit DPDP consent (onboarding refuses without it)
         firstName: 'Priya',
         lastName: 'Patel',
         dateOfBirth: '1988-11-23',

@@ -19,37 +19,58 @@ import { Badge } from '@/components/ui/Badge';
 import { Input, Select } from '@/components/ui/Input';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { formatRupees } from '@/lib/utils';
+import Link from 'next/link';
+import { IdentityVerificationStep, IdentityVerificationValue } from './IdentityVerificationStep';
+import { KycOutcomePanel } from './KycOutcomePanel';
 
 export default function LenderOnboardingWizard() {
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
-    firstName: 'Priya',
-    lastName: 'Patel',
-    dateOfBirth: '1988-11-23',
-    occupationType: 'BUSINESS',
-    sourceOfFunds: 'BUSINESS_PROFITS',
-    pan: 'ABCDE5678F',
-    bankAccount: '98765432109',
-    bankIfsc: 'HDFC0000060',
-    plannedExposure: '500000', // ₹5 Lakhs
-    outsideExposure: '200000',  // ₹2 Lakhs
+    firstName: '',
+    lastName: '',
+    dateOfBirth: '',
+    occupationType: 'SALARIED',
+    sourceOfFunds: 'SALARY',
+    pan: '',
+    bankAccount: '',
+    bankIfsc: '',
+    plannedExposure: '',
+    outsideExposure: '0',
     hasCaCertificate: false,
-    caUdin: '24098765AAAAAA1234',
-    caMembershipNumber: '098765',
-    caCertifiedNetWorth: '5000000', // ₹50 Lakhs
-    caCertIssueDate: '2026-06-01',
-    nomineeName: 'Vikram Patel',
-    nomineeRelationship: 'Spouse',
-    nomineeContact: '9876543210',
+    caUdin: '',
+    caMembershipNumber: '',
+    caCertifiedNetWorth: '',
+    caCertIssueDate: '',
+    nomineeName: '',
+    nomineeRelationship: '',
+    nomineeContact: '',
     riskAcknowledged: false,
   });
+  // DPDP Act 2023: itemised purpose consents, none pre-ticked.
+  const LENDER_CONSENTS = [
+    { key: 'TERMS', label: 'Platform terms of service and Model A lending rules' },
+    { key: 'PRIVACY', label: 'Privacy notice and my data principal rights' },
+    { key: 'KYC', label: 'KYC processing, including PAN, DigiLocker and CKYC checks' },
+    { key: 'BANK', label: 'Bank account verification (penny drop)' },
+    { key: 'COMMUNICATION', label: 'Service messages about my account by email and SMS' },
+  ] as const;
+  const [consents, setConsents] = useState<Record<string, boolean>>({});
+  const allConsentsGiven = LENDER_CONSENTS.every((c) => consents[c.key] === true);
 
+  const [identity, setIdentity] = useState<IdentityVerificationValue>({ aadhaarConsent: false });
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
   const totalDeclaredExposure = (Number(formData.plannedExposure) || 0) + (Number(formData.outsideExposure) || 0);
   const requiresCaCert = totalDeclaredExposure > 1000000; // > ₹10 Lakhs
+  const panValid = /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(formData.pan);
+  const ifscValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(formData.bankIfsc);
+  const step1Complete =
+    formData.firstName.trim() !== '' && formData.lastName.trim() !== '' && formData.dateOfBirth !== '' &&
+    panValid && formData.bankAccount.trim().length >= 6 && ifscValid;
+  const exposureComplete = Number(formData.plannedExposure) > 0;
+  const canAdvance = step === 1 ? step1Complete : step === 3 ? exposureComplete : true;
 
   const handleSubmit = async () => {
     setLoading(true);
@@ -71,7 +92,6 @@ export default function LenderOnboardingWizard() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          participantId: 201,
           firstName: formData.firstName,
           lastName: formData.lastName,
           dateOfBirth: formData.dateOfBirth,
@@ -92,6 +112,9 @@ export default function LenderOnboardingWizard() {
           nomineeName: formData.nomineeName,
           nomineeRelationship: formData.nomineeRelationship,
           nomineeContact: formData.nomineeContact,
+          aadhaarConsent: identity.aadhaarConsent,
+          livePhotoCaptureRef: identity.livePhotoCaptureRef,
+          consentsAccepted: allConsentsGiven && formData.riskAcknowledged,
         }),
       });
 
@@ -101,7 +124,7 @@ export default function LenderOnboardingWizard() {
       }
 
       setResult(data.result);
-      setStep(4);
+      setStep(5);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -111,9 +134,10 @@ export default function LenderOnboardingWizard() {
 
   const stepLabels = [
     'Investor Identity',
+    'Verify identity',
     'Exposure & CA Net Worth',
     'Nominee & Risk Declaration',
-    'Verification Summary',
+    'KYC result',
   ];
 
   return (
@@ -212,8 +236,12 @@ export default function LenderOnboardingWizard() {
                   <Input
                     label="Permanent Account Number (PAN)"
                     value={formData.pan}
-                    onChange={(e) => setFormData({ ...formData, pan: e.target.value.toUpperCase() })}
-                    helperText="Mandatory under Section 139A of Income-tax Act, 1961"
+                    onChange={(e) => setFormData({ ...formData, pan: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
+                    helperText="Your personal PAN: 5 letters, 4 digits, 1 letter"
+                    error={formData.pan.length === 10 && !panValid ? 'This is not a valid PAN format.' : undefined}
+                    maxLength={10}
+                    autoComplete="off"
+                    spellCheck={false}
                     required
                   />
                 </div>
@@ -226,15 +254,21 @@ export default function LenderOnboardingWizard() {
                 <Input
                   label="Bank IFSC Code"
                   value={formData.bankIfsc}
-                  onChange={(e) => setFormData({ ...formData, bankIfsc: e.target.value.toUpperCase() })}
+                  onChange={(e) => setFormData({ ...formData, bankIfsc: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
+                  error={formData.bankIfsc.length === 11 && !ifscValid ? 'This is not a valid IFSC.' : undefined}
+                  maxLength={11}
+                  autoComplete="off"
                   required
                 />
               </div>
             </div>
           )}
 
+          {/* Step 2: Identity verification (PAN + Aadhaar via DigiLocker + live photo) */}
+          {step === 2 && <IdentityVerificationStep value={identity} onChange={setIdentity} />}
+
           {/* Step 2: Statutory Exposure Limits & CA Net-Worth */}
-          {step === 2 && (
+          {step === 3 && (
             <div className="space-y-5">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -342,7 +376,7 @@ export default function LenderOnboardingWizard() {
           )}
 
           {/* Step 3: Nominee & Risk Declaration */}
-          {step === 3 && (
+          {step === 4 && (
             <div className="space-y-5">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -393,64 +427,45 @@ export default function LenderOnboardingWizard() {
                   <span>I explicitly confirm and accept the statutory risk declaration under Paragraph 46.</span>
                 </label>
               </div>
+
+              <fieldset className="space-y-2.5">
+                <legend className="text-xs font-semibold text-slate-900 dark:text-slate-100 mb-1">Your consents (all required)</legend>
+                {LENDER_CONSENTS.map((c) => (
+                  <label key={c.key} className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-700 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      name={`consent-${c.key}`}
+                      checked={consents[c.key] === true}
+                      onChange={(e) => setConsents({ ...consents, [c.key]: e.target.checked })}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
+                    />
+                    <span>{c.label}</span>
+                  </label>
+                ))}
+              </fieldset>
             </div>
           )}
 
           {/* Step 4: Verification Summary */}
-          {step === 4 && (
-            <div className="space-y-4 text-center py-4">
-              <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                Lender Registration & Suitability Verified (Sandbox Testbed)
-              </h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Your lender profile and Escrow 1 wallet have been provisioned under Model A operating guidelines.
-              </p>
-
-              {result && (
-                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19]/60 max-w-lg mx-auto text-xs text-left">
-                  <table className="w-full">
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Lender ID</td>
-                        <td className="p-3 font-mono font-bold text-slate-900 dark:text-slate-100 text-right">{result.lenderId || 'LND-2026-001'}</td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Onboarding Status</td>
-                        <td className="p-3 text-right">
-                          <Badge variant="success" size="sm" dot>{result.status}</Badge>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Total Approved Exposure Limit</td>
-                        <td className="p-3 font-mono font-bold text-emerald-600 dark:text-emerald-400 text-right">
-                          ₹{formatRupees(totalDeclaredExposure, false)}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">CA Net Worth Certification</td>
-                        <td className="p-3 text-right font-semibold">
-                          {requiresCaCert ? (formData.hasCaCertificate ? 'Verified (UDIN Checked)' : 'Exempt') : 'Not Applicable (<=₹10L)'}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Model A Individual Selection</td>
-                        <td className="p-3 text-emerald-600 dark:text-emerald-400 font-semibold text-right">
-                          Enforced (Auto-invest blocked)
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+          {step === 5 && (
+            <div className="space-y-4">
+              {result ? (
+                <KycOutcomePanel outcome={result} />
+              ) : (
+                <p className="text-xs text-slate-500">No result yet.</p>
+              )}
+              {result?.status === 'KYC_VERIFIED' && (
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Investment limit you declared: <span className="font-semibold text-slate-900 dark:text-slate-100">₹{formatRupees(totalDeclaredExposure, false)}</span>.
+                  You choose each loan yourself; Bankscart never invests automatically.
+                </p>
               )}
             </div>
           )}
         </CardContent>
 
         <CardFooter>
-          {step > 1 && step < 4 ? (
+          {step > 1 && step < 5 ? (
             <Button
               variant="outline"
               size="sm"
@@ -463,10 +478,11 @@ export default function LenderOnboardingWizard() {
             <div />
           )}
 
-          {step < 3 && (
+          {step < 4 && (
             <Button
               variant="primary"
               size="sm"
+              disabled={!canAdvance}
               rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               onClick={() => setStep(step + 1)}
             >
@@ -474,12 +490,12 @@ export default function LenderOnboardingWizard() {
             </Button>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <Button
               variant="brand"
               size="sm"
               isLoading={loading}
-              disabled={!formData.riskAcknowledged}
+              disabled={!formData.riskAcknowledged || !allConsentsGiven}
               onClick={handleSubmit}
               rightIcon={<ShieldCheck className="w-4 h-4" />}
             >
@@ -487,14 +503,13 @@ export default function LenderOnboardingWizard() {
             </Button>
           )}
 
-          {step === 4 && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setStep(1)}
+          {step === 5 && (
+            <Link
+              href="/lender"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-semibold text-white dark:text-slate-900 hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
             >
-              Start Fresh Registration
-            </Button>
+              Go to my lender portal
+            </Link>
           )}
         </CardFooter>
       </Card>

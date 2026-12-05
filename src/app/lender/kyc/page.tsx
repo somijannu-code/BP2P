@@ -107,7 +107,7 @@ export default function LenderKycPage() {
         actions={
           <div className="flex items-center gap-2">
             <Link
-              href="/onboarding"
+              href="/lender/onboarding"
               className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
             >
               Run Verification Flow →

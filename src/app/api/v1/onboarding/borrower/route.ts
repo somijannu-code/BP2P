@@ -8,6 +8,14 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     const participantId = RBACGuard.assertParticipantAuthority(auth, 'BORROWER', body.participantId);
+    // Phase 58.6 (DPDP Act 2023): onboarding records purpose consents, so it requires the customer's
+    // explicit affirmative acceptance in this request. No pre-ticked or implied consent.
+    if (body.consentsAccepted !== true) {
+      return NextResponse.json(
+        { success: false, code: 'CONSENT_REQUIRED', error: 'Please accept all required consents to continue.' },
+        { status: 400 }
+      );
+    }
 
     const input: BorrowerOnboardingInput = {
       participantId,

@@ -244,7 +244,12 @@ export function middleware(req: NextRequest) {
   res.headers.set('X-Content-Type-Options', 'nosniff');
   res.headers.set('X-Frame-Options', 'DENY');
   res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  // Phase 58.6: the live-photo KYC step needs the camera, for this origin only, on the onboarding pages.
+  const cameraAllowed = pathname === '/lender/onboarding' || pathname === '/borrower/onboarding';
+  res.headers.set(
+    'Permissions-Policy',
+    `camera=${cameraAllowed ? '(self)' : '()'}, microphone=(), geolocation=(), payment=()`
+  );
   res.headers.set('X-XSS-Protection', '0');
   res.headers.set(
     'Content-Security-Policy',

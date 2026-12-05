@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   ShieldCheck, 
   CheckCircle2, 
@@ -19,67 +19,64 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Input, Select } from '@/components/ui/Input';
 import { PageHeader } from '@/components/layout/PageHeader';
+import Link from 'next/link';
+import { IdentityVerificationStep, IdentityVerificationValue } from './IdentityVerificationStep';
+import { KycOutcomePanel } from './KycOutcomePanel';
 
 export default function BorrowerOnboardingWizard() {
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
-    firstName: 'Rahul',
-    lastName: 'Sharma',
-    dateOfBirth: '1992-04-18',
+    firstName: '',
+    lastName: '',
+    dateOfBirth: '',
     gender: 'MALE',
     occupationType: 'SALARIED',
     sourceOfFunds: 'SALARY',
-    annualIncome: '750000',
-    pan: 'ABCDE1234F',
-    bankAccount: '10987654321',
-    bankIfsc: 'ICIC0000011',
-    addressLine1: 'B-402, Green Meadows',
-    city: 'Pune',
-    state: 'Maharashtra',
-    pincode: '411001',
+    annualIncome: '',
+    pan: '',
+    bankAccount: '',
+    bankIfsc: '',
+    addressLine1: '',
+    city: '',
+    state: '',
+    pincode: '',
     isPep: false,
+    // DPDP Act 2023: consent requires a clear affirmative action, so nothing is pre-ticked.
     consents: {
-      TERMS: true,
-      PRIVACY: true,
-      KYC: true,
-      PAN: true,
-      BANK: true,
-      BUREAU: true,
-      LISTING: true,
+      TERMS: false,
+      PRIVACY: false,
+      KYC: false,
+      PAN: false,
+      BANK: false,
+      BUREAU: false,
+      LISTING: false,
       MARKETING: false,
     }
   });
 
+  const [identity, setIdentity] = useState<IdentityVerificationValue>({ aadhaarConsent: false });
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const s = params.get('step');
-      if (s) {
-        const stepNum = parseInt(s, 10);
-        if (stepNum >= 1 && stepNum <= 5) {
-          setStep(stepNum);
-          if (stepNum === 5 && !result) {
-            setResult({
-              applicationId: '2026-0884',
-              status: 'VERIFIED',
-              panVerification: { status: 'VERIFIED', nameMatchScore: 98 },
-              bankVerification: { status: 'VERIFIED', nameMatchScore: 96 },
-              screeningResult: { sanctions: { matchStatus: 'CLEAR' } },
-              riskAssessment: { riskCategory: 'LOW_RISK', riskScore: 18 }
-            });
-          }
-        }
-      }
-    }
-  }, []);
+
+  const MANDATORY_CONSENTS = ['TERMS', 'PRIVACY', 'KYC', 'PAN', 'BANK', 'BUREAU', 'LISTING'] as const;
+  const allConsentsGiven = MANDATORY_CONSENTS.every((k) => (formData.consents as any)[k] === true);
+
+  const panValid = /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(formData.pan);
+  const ifscValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(formData.bankIfsc);
+  const canAdvance =
+    step === 1
+      ? formData.firstName.trim() !== '' && formData.lastName.trim() !== '' && formData.dateOfBirth !== ''
+      : step === 2
+      ? Number(formData.annualIncome) > 0
+      : step === 3
+      ? panValid && ifscValid && formData.bankAccount.trim().length >= 6
+      : true;
 
   const handleNext = () => {
     setError(null);
-    setStep(prev => Math.min(prev + 1, 5));
+    setStep(prev => Math.min(prev + 1, 6));
   };
 
   const handleBack = () => {
@@ -99,7 +96,6 @@ export default function BorrowerOnboardingWizard() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          participantId: 101,
           firstName: formData.firstName,
           lastName: formData.lastName,
           dateOfBirth: formData.dateOfBirth,
@@ -115,6 +111,9 @@ export default function BorrowerOnboardingWizard() {
           state: formData.state,
           pincode: formData.pincode,
           isPoliticallyExposed: formData.isPep,
+          aadhaarConsent: identity.aadhaarConsent,
+          livePhotoCaptureRef: identity.livePhotoCaptureRef,
+          consentsAccepted: allConsentsGiven,
         }),
       });
 
@@ -124,7 +123,7 @@ export default function BorrowerOnboardingWizard() {
       }
 
       setResult(data.result);
-      setStep(5);
+      setStep(6);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -136,8 +135,9 @@ export default function BorrowerOnboardingWizard() {
     'Personal Identity',
     'Financial Coordinates',
     'Banking & PAN',
+    'Verify identity',
     'Consents & DPDP',
-    'Verification Results',
+    'KYC result',
   ];
 
   return (
@@ -335,8 +335,12 @@ export default function BorrowerOnboardingWizard() {
                   <Input
                     label="Permanent Account Number (PAN)"
                     value={formData.pan}
-                    onChange={(e) => setFormData({ ...formData, pan: e.target.value.toUpperCase() })}
-                    helperText="Mandatory under Section 139A of Income-tax Act, 1961"
+                    onChange={(e) => setFormData({ ...formData, pan: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
+                    helperText="Your personal PAN: 5 letters, 4 digits, 1 letter"
+                    error={formData.pan.length === 10 && !panValid ? 'This is not a valid PAN format.' : undefined}
+                    maxLength={10}
+                    autoComplete="off"
+                    spellCheck={false}
                     required
                   />
                 </div>
@@ -351,15 +355,21 @@ export default function BorrowerOnboardingWizard() {
                 <Input
                   label="Bank IFSC Code"
                   value={formData.bankIfsc}
-                  onChange={(e) => setFormData({ ...formData, bankIfsc: e.target.value.toUpperCase() })}
+                  onChange={(e) => setFormData({ ...formData, bankIfsc: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
+                  error={formData.bankIfsc.length === 11 && !ifscValid ? 'This is not a valid IFSC.' : undefined}
+                  maxLength={11}
+                  autoComplete="off"
                   required
                 />
               </div>
             </div>
           )}
 
-          {/* Step 4: Consents & DPDP */}
-          {step === 4 && (
+          {/* Step 4: Identity verification (PAN + Aadhaar via DigiLocker + live photo) */}
+          {step === 4 && <IdentityVerificationStep value={identity} onChange={setIdentity} />}
+
+          {/* Step 5: Consents & DPDP */}
+          {step === 5 && (
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Digital Personal Data Protection (DPDP) Consents</h3>
@@ -395,69 +405,16 @@ export default function BorrowerOnboardingWizard() {
             </div>
           )}
 
-          {/* Step 5: Verification Results */}
-          {step === 5 && (
-            <div className="space-y-4 text-center py-4">
-              <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                KYC & Onboarding Verification Complete (Sandbox Testbed)
-              </h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Customer identity verified against sandbox registries under Model A guidelines.
-              </p>
-
-              {result && (
-                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19]/60 max-w-lg mx-auto text-xs text-left">
-                  <table className="w-full">
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Application ID</td>
-                        <td className="p-3 font-mono font-bold text-slate-900 dark:text-slate-100 text-right">APP-{result.applicationId}</td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Onboarding Status</td>
-                        <td className="p-3 text-right">
-                          <Badge variant="success" size="sm" dot>{result.status}</Badge>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">PAN Verification Match</td>
-                        <td className="p-3 font-mono text-emerald-600 dark:text-emerald-400 font-semibold text-right">
-                          {result.panVerification?.status} ({result.panVerification?.nameMatchScore}%)
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Bank Penny-Drop Match</td>
-                        <td className="p-3 font-mono text-emerald-600 dark:text-emerald-400 font-semibold text-right">
-                          {result.bankVerification?.status} ({result.bankVerification?.nameMatchScore}%)
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Sanctions Screening</td>
-                        <td className="p-3 text-emerald-600 dark:text-emerald-400 font-semibold text-right">
-                          {result.screeningResult?.sanctions?.matchStatus || 'CLEAR'} (No Matches)
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="p-3 font-semibold text-slate-500">Assessed AML Risk Tier</td>
-                        <td className="p-3 text-right">
-                          <Badge variant="info" size="sm">
-                            {result.riskAssessment?.riskCategory || 'LOW_RISK'}
-                          </Badge>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              )}
+          {/* Step 6: KYC result */}
+          {step === 6 && (
+            <div className="space-y-4">
+              {result ? <KycOutcomePanel outcome={result} /> : <p className="text-xs text-slate-500">No result yet.</p>}
             </div>
           )}
         </CardContent>
 
         <CardFooter>
-          {step > 1 && step < 5 ? (
+          {step > 1 && step < 6 ? (
             <Button
               variant="outline"
               size="sm"
@@ -470,9 +427,10 @@ export default function BorrowerOnboardingWizard() {
             <div />
           )}
 
-          {step < 4 && (
+          {step < 5 && (
             <Button
               variant="primary"
+              disabled={!canAdvance}
               size="sm"
               rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               onClick={handleNext}
@@ -481,11 +439,12 @@ export default function BorrowerOnboardingWizard() {
             </Button>
           )}
 
-          {step === 4 && (
+          {step === 5 && (
             <Button
               variant="brand"
               size="sm"
               isLoading={loading}
+              disabled={!allConsentsGiven}
               onClick={handleSubmit}
               rightIcon={<ShieldCheck className="w-4 h-4" />}
             >
@@ -493,14 +452,13 @@ export default function BorrowerOnboardingWizard() {
             </Button>
           )}
 
-          {step === 5 && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setStep(1)}
+          {step === 6 && (
+            <Link
+              href="/borrower"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-semibold text-white dark:text-slate-900 hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
             >
-              Start Fresh Application
-            </Button>
+              Go to my borrower portal
+            </Link>
           )}
         </CardFooter>
       </Card>

@@ -74,3 +74,48 @@ Command: `npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=040`.
 
 Rollback: the migration is additive. If ever needed, restore the encrypted pre-040 backup into a **new** Neon branch, verify, then repoint `DATABASE_URL` (owner-approved).
 Note: the OCI staging server (if running older code) is unaffected. `MigrationRunner` ignores applied versions it has no file for, and old code never writes the new columns.
+
+---
+
+## 58.6: KYC UI, PAN-check consolidation, DPDP consent gate
+
+Skills applied (installed in `.claude/skills/`): senior-frontend, frontend-design, ui-ux-pro-max (UI), senior-backend (API / DB), code-reviewer and vulnerability-scanner (self-review of the diff).
+
+| Area | Change |
+|---|---|
+| PAN consolidation | The identity decision now writes the participant's `verification_cases` PAN record (VERIFIED or FAILED from the issuer result; latest result wins, fail-closed; sandbox-labelled; masked PAN only). Eligibility and the admin KYC queue therefore see one PAN truth. A verified lender no longer shows "PAN verification MISSING" |
+| New UI: `IdentityVerificationStep` | DigiLocker consent (unticked by default; Aadhaar voluntary, with an alternative-route explanation) plus live photo from the camera on explicit action. Handles camera denied / unavailable. Photo stays on the device in sandbox (only a one-time reference is sent) |
+| New UI: `KycOutcomePanel` | Shows the true status (verified / under review / rejected) with plain-language identity reasons. Sanctions / PEP / EDD are never disclosed to the customer (PMLA tipping-off): they appear only as "a standard compliance check" |
+| Lender and borrower wizards | New "Verify identity" step; no hard-coded `participantId` (was 201 / 101; the server derives it from the session); no pre-filled fake person / PAN; PAN and IFSC format checks before Next; itemised DPDP consents, none pre-ticked; submit disabled until all are given; truthful result screen; "wallet" wording removed |
+| Fabricated result removed | Borrower wizard `?step=5` used to display a made-up "VERIFIED" result (fake application ID, scores, sanctions "CLEAR"). Removed |
+| Server consent gate | `/api/v1/onboarding/lender` and `/borrower` return 400 `CONSENT_REQUIRED` unless `consentsAccepted === true` (checked after authentication, before any work). Previously the services recorded consents regardless of what the user ticked |
+| Routes | New `/lender/onboarding` and `/borrower/onboarding` inside the portal shells (session-guarded). Fixes a regression from 57.3 (the wizards were only reachable through `/`), and the lender KYC page's broken `/onboarding` link (404) |
+
+### Self-review findings fixed before commit (code-reviewer / vulnerability-scanner)
+1. **High, confirmed:** `Permissions-Policy: camera=()` on every page blocked the camera, so the live-photo step could never work. The camera is now allowed for this origin only on the two onboarding pages; every other page stays `camera=()`. Regression-tested.
+2. **Medium, plausible:** the stream was attached in `requestAnimationFrame` before the `<video>` element was guaranteed to render (black preview, "Take photo" a no-op). It is now attached in an effect after render.
+3. **Medium:** the borrower wizard allowed Next with empty or invalid fields. Validation added.
+
+### Tests
+`tests/phase-58/kyc-ui-and-pan-consolidation.test.ts`: 45 assertions. They cover:
+- tipping-off text;
+- wizard source invariants (no hard-coded participant, no pre-filled PAN, no pre-ticked consent, no fabricated result, no screening details shown, truthful outcome);
+- **real route handlers** returning 400 without consent and 401/403 without a session;
+- routes and links;
+- camera policy scoping;
+- PAN case VERIFIED / FAILED / downgrade / no-login-account cases;
+- eligibility PAN blocker cleared.
+
+Updated: `tests/phase-15/security-blocker-remediation.test.ts`. The four legitimate-user onboarding requests now send `consentsAccepted: true`; the security assertions are unchanged.
+
+| Check | Result |
+|---|---|
+| Full regression (no `DATABASE_URL`) | **2,501 passed / 0 failed** |
+| `tsc --noEmit` | PASS |
+| `npm run lint` | 0 errors, 12 warnings (was 13) |
+| Browser (owner's dev server) | Signed-out `/lender/onboarding` → `/login?next=%2Flender%2Fonboarding` (PASS) |
+| Browser: wizard screens at 375 px / 1280 px, camera flow, error states | **NOT_TESTED.** It needs a signed-in sandbox account, which would be a Neon write (pending owner approval with Phase 59) |
+
+### Remaining
+- Lender bank penny-drop from `LenderOnboardingService` is still not persisted to `bank_accounts`. The real UI flow covers it through `/onboarding/verification/bank`; consolidate it the same way as PAN.
+- Live face-match: a real provider will need the image itself (uploaded over TLS to the contracted provider); in sandbox it is never sent.

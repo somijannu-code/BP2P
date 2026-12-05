@@ -72,7 +72,17 @@ export interface IdentityVerificationOutcome {
   identityRecordWritten: boolean;
   complianceCaseId?: string;
   decisionId: number;
+  /** Phase 58.6: status written to the participant's PAN verification case (null when no login account exists). */
+  panVerificationCaseStatus: 'VERIFIED' | 'FAILED' | null;
 }
+
+const PAN_VALIDITY_CHECKS: ReadonlyArray<IdentityCheckId> = [
+  'PAN_FOUND',
+  'PAN_HOLDER_INDIVIDUAL',
+  'PAN_OPERATIVE',
+  'PAN_AADHAAR_LINKED',
+  'PAN_UNIQUE',
+];
 
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const HIGH_PRIORITY_REASONS = new Set(['AGE_BELOW_MINIMUM', 'PAN_ALREADY_REGISTERED', 'AADHAAR_SIGNATURE_INVALID', 'PAN_NOT_FOUND']);
@@ -210,6 +220,53 @@ export class IdentityVerificationService {
         complianceCaseId = opened.caseId;
       }
 
+      // Phase 58.6: one PAN verification record. The issuer result from this identity check is written to
+      // the participant's PAN verification case (read by eligibility and the admin KYC queue). The latest
+      // issuer result wins, so a PAN that has become inoperative is downgraded (fail-closed).
+      let panVerificationCaseStatus: 'VERIFIED' | 'FAILED' | null = null;
+      const authUser = await tx.query(
+        'SELECT id FROM auth_users WHERE participant_id = $1 ORDER BY id ASC LIMIT 1;',
+        [input.participantId]
+      );
+      if (authUser.rows.length > 0) {
+        const panValid = checks.filter((c) => PAN_VALIDITY_CHECKS.includes(c.id)).every((c) => c.outcome === 'PASS');
+        panVerificationCaseStatus = panValid ? 'VERIFIED' : 'FAILED';
+        const panReasons = checks
+          .filter((c) => PAN_VALIDITY_CHECKS.includes(c.id) && c.outcome === 'FAIL')
+          .map((c) => c.reasonCode || c.id);
+        await tx.query(
+          `INSERT INTO verification_cases (
+             auth_user_id, participant_id, verification_type, provider_name, provider_reference, status,
+             input_identifier_masked, blind_index, normalized_result, error_code, is_simulated, updated_at, completed_at)
+           VALUES ($1, $2, 'PAN', $3, $4, $5::varchar, $6, $7, $8::jsonb, $9, $10, CURRENT_TIMESTAMP,
+                   CASE WHEN $5::varchar = 'VERIFIED' THEN CURRENT_TIMESTAMP ELSE NULL END)
+           ON CONFLICT (auth_user_id, verification_type) DO UPDATE SET
+             participant_id = EXCLUDED.participant_id,
+             provider_name = EXCLUDED.provider_name,
+             provider_reference = EXCLUDED.provider_reference,
+             status = EXCLUDED.status,
+             input_identifier_masked = EXCLUDED.input_identifier_masked,
+             blind_index = EXCLUDED.blind_index,
+             normalized_result = EXCLUDED.normalized_result,
+             error_code = EXCLUDED.error_code,
+             is_simulated = EXCLUDED.is_simulated,
+             updated_at = CURRENT_TIMESTAMP,
+             completed_at = EXCLUDED.completed_at;`,
+          [
+            Number(authUser.rows[0].id),
+            input.participantId,
+            mode === 'SANDBOX' ? 'IDENTITY_SERVICE_SANDBOX' : 'IDENTITY_SERVICE',
+            panRes.providerReference,
+            panVerificationCaseStatus,
+            panMasked,
+            panBlindIndex,
+            JSON.stringify({ source: 'IDENTITY_VERIFICATION', panStatus: panRes.panStatus || null, holderType: panRes.holderType || null, aadhaarSeeded: panRes.aadhaarSeeded ?? null, reasons: panReasons }),
+            panReasons[0] || null,
+            mode === 'SANDBOX',
+          ]
+        );
+      }
+
       const dec = await tx.query(
         `INSERT INTO identity_verification_decisions
            (participant_id, decision, identity_source, verification_mode, pan_masked, aadhaar_masked,
@@ -228,7 +285,7 @@ export class IdentityVerificationService {
           complianceCaseId || null,
         ]
       );
-      return { identityRecordWritten, complianceCaseId, decisionId: Number(dec.rows[0].id) };
+      return { identityRecordWritten, complianceCaseId, decisionId: Number(dec.rows[0].id), panVerificationCaseStatus };
     };
 
     const persisted = db.withTransaction ? await db.withTransaction(persist) : await persist(db);
@@ -251,6 +308,7 @@ export class IdentityVerificationService {
       identityRecordWritten: persisted.identityRecordWritten,
       complianceCaseId: persisted.complianceCaseId,
       decisionId: persisted.decisionId,
+      panVerificationCaseStatus: persisted.panVerificationCaseStatus,
     };
   }
 

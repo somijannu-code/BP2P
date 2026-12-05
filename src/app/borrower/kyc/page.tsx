@@ -86,6 +86,16 @@ export default function BorrowerKycPage() {
         description="RBI Master Directions require complete customer due diligence (CDD) before loan listing or disbursement."
         breadcrumbs={[{ label: 'KYC Center' }]}
         badge={<KycStatusIndicator status={allVerified ? 'VERIFIED' : kycStatus} />}
+        actions={
+          allVerified ? undefined : (
+            <Link
+              href="/borrower/onboarding"
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+            >
+              Complete identity verification
+            </Link>
+          )
+        }
       />
 
       {message && (
