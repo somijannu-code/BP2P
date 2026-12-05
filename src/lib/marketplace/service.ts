@@ -1194,9 +1194,24 @@ export class MarketplaceService {
       indicativeInterestRateBps = 2500;
     }
 
-    const riskCategory =
-      uwAssessment?.risk_classification ||
-      (riskGrade === 'GRADE_A' ? 'LOW_RISK' : riskGrade === 'GRADE_B' ? 'MODERATE_RISK' : 'HIGH_RISK');
+    const allowedRiskCategories = new Set([
+      'LOW_RISK',
+      'MODERATE_RISK',
+      'HIGH_RISK',
+      'GRADE_A',
+      'GRADE_B',
+      'GRADE_C',
+      'GRADE_D',
+    ]);
+    const rawRisk = String(uwAssessment?.risk_classification || '').toUpperCase().trim();
+    const normalizedRisk = rawRisk === 'MEDIUM_RISK' ? 'MODERATE_RISK' : rawRisk;
+    const riskCategory = allowedRiskCategories.has(normalizedRisk)
+      ? normalizedRisk
+      : riskGrade === 'GRADE_A'
+      ? 'LOW_RISK'
+      : riskGrade === 'GRADE_B'
+      ? 'MODERATE_RISK'
+      : 'HIGH_RISK';
     const aprBps = indicativeInterestRateBps + 200;
     const principalPaise = eligibility.requestedAmountPaise;
     const tenureMonths = eligibility.requestedTenureMonths;
