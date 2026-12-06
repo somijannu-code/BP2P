@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Bankscart lender pay-in T+1 sweep at 17:30 IST (returns undisbursed lender funds within T+1)
+
+[Timer]
+OnCalendar=*-*-* 17:30:00 Asia/Kolkata
+Persistent=true
+RandomizedDelaySec=120
+Unit=bankscart-lender-payin-sweep.service
+
+[Install]
+WantedBy=timers.target

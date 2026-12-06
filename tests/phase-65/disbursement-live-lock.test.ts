@@ -2,6 +2,7 @@
 // (FinancialExecutionGate + no live escrow adapter) and refuses pre-disbursement schedules.
 import { runPhase60AgreementUat } from '../../scripts/uat/phase60-agreement-flow';
 import { call } from '../../scripts/uat/uat-kit';
+import { fundAgreementViaApi } from '../../scripts/uat/funding-flow';
 import { POST as requestDisbursement } from '../../src/app/api/v1/operations/disbursements/route';
 import { POST as approveDisbursement } from '../../src/app/api/v1/operations/disbursements/[id]/approve/route';
 import { POST as executeDisbursement } from '../../src/app/api/v1/operations/disbursements/[id]/execute/route';
@@ -22,7 +23,9 @@ export async function runPhase65DisbursementLockTests(): Promise<SuiteResult> {
 
   const r = await runPhase60AgreementUat({
     label: 'phase65c-lock', tagPrefix: 'p65c',
-    onReady: async ({ db, rec, maker, checker, agreementId }) => {
+    onReady: async (ctx) => {
+      const { db, rec, maker, checker, agreementId } = ctx;
+      await fundAgreementViaApi(ctx);
       const dPath = '/api/v1/operations/disbursements';
       const req = await call(requestDisbursement, dPath, maker.token, { agreementId, idempotencyKey: `uat-${rec.tag}-lock` });
       const id = String(req.json?.disbursement?.id ?? '');

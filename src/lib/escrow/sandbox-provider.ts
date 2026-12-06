@@ -11,6 +11,7 @@ import {
 import { FinancialExecutionGate } from '../safety/execution-gate';
 import { DatabaseClient, PostgresConnectionManager } from '../../db/client';
 import crypto from 'crypto';
+import { maskAccountNumber } from './mask';
 
 export class SandboxEscrowProvider implements IEscrowProvider {
   private client?: DatabaseClient;
@@ -119,7 +120,7 @@ export class SandboxEscrowProvider implements IEscrowProvider {
         instruction.transferType,
         instruction.sourceAccountId.toString(),
         instruction.beneficiaryName,
-        instruction.beneficiaryAccount,
+        maskAccountNumber(instruction.beneficiaryAccount), // never persist a full account number
         instruction.beneficiaryIfsc,
         instruction.amountPaise.toString(),
         status,

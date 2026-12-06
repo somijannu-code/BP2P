@@ -9,7 +9,7 @@
 | # | Gate | How to confirm |
 |---|---|---|
 | G1 | GitHub Actions green on the release commit | Actions tab: lint, type-check, test, backup-restore, build, prod audit |
-| G2 | Staging database backed up and at migration **044** | §2 output + evidence file |
+| G2 | Staging database backed up and at migration **045** | §2 output + evidence file |
 | G3 | Preflight GO on the server's env file | §3 (`staging-release-preflight.ts`) |
 | G4 | Smoke tests pass | §5 |
 | G5 | Sandbox UAT 59/60/61 pass against staging data | §6 |
@@ -23,12 +23,13 @@ Any NO → stop, do not promote.
 
 ## 2. Database (backup first, forward-only)
 ```
-npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041,042,043,044
+npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041,042,043,044,045
 ```
-- Takes an **encrypted** logical backup first; refuses unless the only pending migrations are exactly 041, 042, 043 and 044.
+- Takes an **encrypted** logical backup first; refuses unless the only pending migrations are exactly 041, 042, 043, 044 and 045.
 - **041 preflight**: if it reports that a customer record has more than one login, STOP. Do not resolve automatically — review those accounts (possible use of the Phase 62 takeover defect) and escalate.
-- 042, 043 and 044 are additive (new `scheduled_job_runs`, `provider_call_log` and disbursement tables; 044 also adds the `DISBURSED` agreement status).
-- Evidence: `docs/implementation/migrations/neon-migration-041-042-043-044-evidence.json`.
+- 042–045 are additive (new `scheduled_job_runs`, `provider_call_log`, disbursement and lender pay-in tables; 044 also adds the `DISBURSED` agreement status).
+- 045 also **masks any full bank account numbers already stored** in `escrow_transfer_requests` (sandbox data) and then forbids unmasked values. This rewrite is one-way; the backup taken first preserves the old rows.
+- Evidence: `docs/implementation/migrations/neon-migration-041-042-043-044-045-evidence.json`.
 
 ## 3. Configuration preflight (on the staging host)
 ```
@@ -48,6 +49,7 @@ sudo /usr/local/sbin/bankscart-runcommand-deploy deploy <SHA> <archive.tgz>
   systemctl list-timers bankscart-daily-delinquency.timer
   ```
   Runs 00:15 IST daily; `Persistent=true` catches up after downtime. Manual run / catch-up: `npx tsx scripts/jobs/daily-delinquency.ts [--date=YYYY-MM-DD]`. Run history: table `scheduled_job_runs`.
+- **Lender pay-in T+1 sweep** (Phase 65D) — same install steps with `bankscart-lender-payin-sweep.{service,timer}`. Runs 17:30 IST daily: expires unpaid funding calls and refunds (sandbox: simulated) any lender funds not disbursed within T+1. Manual run: `npx tsx scripts/jobs/lender-payin-sweep.ts [--date=YYYY-MM-DD]`. A run with a failed refund is recorded FAILED and must be reconciled the same day.
 
 ## 5. Smoke tests
 1. `npx tsx scripts/verify-live-staging-http.ts` against the staging URL (uses `/api/v1/onboarding/register` with explicit consent).
@@ -73,6 +75,7 @@ All three must report PASS. They create clearly tagged synthetic records (`…@u
 | App regression after deploy | `sudo /usr/local/sbin/bankscart-runcommand-deploy rollback` (restores the previous SHA) |
 | Migrations | Forward-only. 041 (unique index) and 042 (new table) are compatible with the previous code — **no schema rollback needed** |
 | Data corruption (not expected) | Restore the encrypted pre-migration backup into an **isolated** database first, verify, then decide with the owner |
+| Pay-in sweep misbehaves | `sudo systemctl disable --now bankscart-lender-payin-sweep.timer`; **then refund by hand the same day** — disabling it does not stop the T+1 clock |
 | Delinquency job misbehaves | `sudo systemctl disable --now bankscart-daily-delinquency.timer`; DPD can be recomputed for any past date later (idempotent) |
 
 ## 8. Behaviour changes to expect on staging

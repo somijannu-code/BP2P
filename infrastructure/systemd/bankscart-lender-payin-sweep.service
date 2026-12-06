@@ -1,0 +1,19 @@
+[Unit]
+Description=Bankscart lender pay-in T+1 sweep — refunds undisbursed lender escrow funds (Oneshot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=bankscart
+Group=bankscart
+WorkingDirectory=/var/www/bankscart
+EnvironmentFile=/etc/bankscart/bankscart.env
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/node /var/www/bankscart/node_modules/.bin/tsx /var/www/bankscart/scripts/jobs/lender-payin-sweep.ts
+TimeoutStartSec=30min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/www/bankscart

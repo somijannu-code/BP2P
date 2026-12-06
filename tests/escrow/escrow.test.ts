@@ -141,7 +141,7 @@ export async function runEscrowTests(): Promise<{ passed: number; failed: number
         'DISBURSEMENT_TO_BORROWER',
         1,
         'Pooja Nair',
-        '60200111222',
+        'XXXX-XXXX-1222',
         'SBIN0001234',
         10000000, // ₹1,00,000
         'SUCCESS',

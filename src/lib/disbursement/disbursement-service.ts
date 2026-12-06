@@ -2,8 +2,9 @@
 // P2P loan disbursement (Phase 65C).
 //   request (operations maker) → approve (independent checker) → execute → SETTLED
 //   → agreement DISBURSED → repayment schedule anchored to the value date.
-// Sandbox: the escrow transfer is SIMULATED through the sandbox escrow provider; lenders'
-// pay-in is not yet modelled, so each lender debit is marked SIMULATED_FUNDED.
+// Sandbox: the escrow transfer is SIMULATED through the sandbox escrow provider. Since Phase 65D
+// every lender must first have paid their own commitment into the Lenders' Escrow Account (funding
+// call FUNDED, each pay-in inside its T+1 window); execution consumes those exact pay-ins.
 // Production: FinancialExecutionGate.assertOperationAllowed('DISBURSEMENT') must pass AND a live
 // escrow adapter must exist — neither is true today, so live disbursement is impossible.
 // Only the masked beneficiary account is used or stored here (never the full account number).
@@ -15,6 +16,7 @@ import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { SandboxEscrowProvider } from '@/lib/escrow/sandbox-provider';
 import { RepaymentScheduleService } from '@/lib/servicing/schedule-service';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
+import { assertAgreementFunded } from '@/lib/funding/payin-service';
 
 export const SANDBOX_DISBURSEMENT_MARKER = 'SIMULATED_DISBURSEMENT — NO REAL MONEY MOVED';
 const MAKER_ROLES = new Set(['OPERATIONS_MAKER', 'OPERATIONS', 'ADMIN']);
@@ -39,6 +41,10 @@ async function event(c: DatabaseClient, id: string, type: string, from: string |
     `INSERT INTO p2p_disbursement_events (disbursement_id, event_type, from_status, to_status, actor_user_id, actor_role, notes) VALUES ($1, $2, $3, $4, $5, $6, $7);`,
     [id, type, from, to, actor === null ? null : String(actor), role, notes ? notes.slice(0, 1000) : null]
   );
+}
+
+async function debitParts(c: DatabaseClient, disbursementId: string) {
+  return (await c.query(`SELECT commitment_id, amount_paise AS committed_amount_paise FROM p2p_disbursement_lender_debits WHERE disbursement_id = $1 ORDER BY id;`, [disbursementId])).rows;
 }
 
 export class DisbursementService {
@@ -70,6 +76,7 @@ export class DisbursementService {
       if (parts.length === 0 || committed !== principal) {
         throw new Error(`LENDER_FUNDING_MISMATCH: lender commitments total ${committed} paise but principal is ${principal} paise.`);
       }
+      await assertAgreementFunded(c, p.agreementId, parts, istBusinessDate());
       const bank = (await c.query(
         `SELECT input_identifier_masked, normalized_result FROM verification_cases
          WHERE participant_id = $1 AND verification_type = 'BANK_ACCOUNT' AND status = 'VERIFIED' ORDER BY updated_at DESC LIMIT 1;`,
@@ -111,6 +118,7 @@ export class DisbursementService {
       if (String(d.maker_user_id) === String(p.checkerUserId)) throw new Error('MAKER_CHECKER_VIOLATION: the requester cannot approve their own disbursement.');
       const ag = (await c.query(`SELECT status, is_pre_disbursement_ready FROM p2p_loan_agreements WHERE id = $1;`, [d.agreement_id])).rows[0];
       if (ag?.status !== 'PRE_DISBURSEMENT_READY' || ag?.is_pre_disbursement_ready !== true) throw new Error('AGREEMENT_NOT_READY: agreement is no longer pre-disbursement ready.');
+      await assertAgreementFunded(c, String(d.agreement_id), await debitParts(c, d.id), istBusinessDate());
       const up = (await c.query(
         `UPDATE p2p_disbursements SET status = 'APPROVED', checker_user_id = $2, checker_notes = $3, approved_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *;`,
         [p.disbursementId, p.checkerUserId, p.notes.trim()]
@@ -135,7 +143,7 @@ export class DisbursementService {
 
       const source = (await c.query(`SELECT id FROM escrow_provider_accounts WHERE account_type = 'DISBURSEMENT' AND is_active = TRUE ORDER BY id LIMIT 1;`)).rows[0];
       if (!source) throw new Error('ESCROW_ACCOUNT_NOT_CONFIGURED: no active lenders\' (disbursement) escrow account.');
-      await c.query(`UPDATE p2p_disbursement_lender_debits SET funding_status = 'SIMULATED_FUNDED' WHERE disbursement_id = $1;`, [d.id]);
+      const funded = await assertAgreementFunded(c, String(d.agreement_id), await debitParts(c, d.id), istBusinessDate(), true);
 
       const transfer = await new SandboxEscrowProvider().initiateTransfer({
         transferType: 'DISBURSEMENT_TO_BORROWER',
@@ -167,6 +175,13 @@ export class DisbursementService {
         [d.id, valueDate, transfer.utrNumber || null, transfer.providerReference || null, transfer.requestUuid]
       )).rows[0];
       await c.query(`UPDATE p2p_loan_agreements SET status = 'DISBURSED', updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status = 'PRE_DISBURSEMENT_READY';`, [d.agreement_id]);
+      await c.query(`UPDATE p2p_lender_payins SET status = 'ALLOCATED', allocated_disbursement_id = $2, updated_at = CURRENT_TIMESTAMP WHERE funding_call_id = $1 AND status = 'RECEIVED';`, [funded.call.id, d.id]);
+      await c.query(`UPDATE p2p_funding_calls SET status = 'CONSUMED', consumed_by_disbursement_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1;`, [funded.call.id, d.id]);
+      await c.query(
+        `INSERT INTO p2p_lender_payin_events (funding_call_id, event_type, from_status, to_status, actor_user_id, actor_role, notes) VALUES ($1, 'FUNDING_CALL_CONSUMED', 'FUNDED', 'CONSUMED', $2, $3, $4);`,
+        [funded.call.id, String(p.actorUserId), p.actorRole, `disbursement ${d.id}`]
+      );
+      await c.query(`UPDATE p2p_disbursement_lender_debits SET funding_status = 'FUNDED' WHERE disbursement_id = $1;`, [d.id]);
       await event(c, d.id, 'SETTLED', 'APPROVED', 'SETTLED', p.actorUserId, p.actorRole, `value date ${valueDate}; ${SANDBOX_DISBURSEMENT_MARKER}`);
       return { disbursement: settled, isExisting: false };
     });

@@ -114,6 +114,7 @@ import { runPhase64DailyJobTests } from './phase-64/daily-delinquency-job.test';
 import { runPhase64PreflightTests } from './phase-64/staging-preflight.test';
 import { runPhase65ProviderTests } from './phase-65/provider-layer-and-deepvue.test';
 import { runPhase65DisbursementLockTests } from './phase-65/disbursement-live-lock.test';
+import { runPhase65LenderPayinTests } from './phase-65/lender-payin.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -238,6 +239,7 @@ async function main() {
     { name: 'Phase 64 Staging release preflight (secret-free)', fn: runPhase64PreflightTests },
     { name: 'Phase 65 Provider-call layer, Deepvue adapter (simulated), pilot guard', fn: runPhase65ProviderTests },
     { name: 'Phase 65C Disbursement live lock + schedule-at-disbursement', fn: runPhase65DisbursementLockTests },
+    { name: 'Phase 65D Lender pay-in, T+1 refund sweep, escrow masking', fn: runPhase65LenderPayinTests },
   ];
 
   // Optional sharding for constrained runners: TEST_SHARD=k/n runs the k-th contiguous slice of

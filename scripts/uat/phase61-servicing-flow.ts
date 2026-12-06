@@ -7,6 +7,7 @@
 
 import { runPhase60AgreementUat, ReadyAgreementContext, Phase60Result } from './phase60-agreement-flow';
 import { call, createParticipantUser } from './uat-kit';
+import { fundAgreementViaApi } from './funding-flow';
 import { POST as generateSchedule } from '../../src/app/api/v1/servicing/schedules/generate/route';
 import { POST as requestDisbursement } from '../../src/app/api/v1/operations/disbursements/route';
 import { POST as approveDisbursement } from '../../src/app/api/v1/operations/disbursements/[id]/approve/route';
@@ -40,6 +41,10 @@ async function servicing(ctx: ReadyAgreementContext) {
   const idem = `uat-${rec.tag}-disb`;
   const byBorrowerDisb = await call(requestDisbursement, dPath, borrower.token, { agreementId, idempotencyKey: idem });
   rec.step('DISBURSEMENT_REQUEST_REFUSED_FOR_BORROWER', byBorrowerDisb.status === 403, { status: byBorrowerDisb.status });
+  const unfunded = await call(requestDisbursement, dPath, maker.token, { agreementId, idempotencyKey: `${idem}-unfunded` });
+  rec.step('DISBURSEMENT_REFUSED_BEFORE_LENDERS_PAY', unfunded.status === 409 && unfunded.json?.code === 'FUNDING_NOT_RECEIVED', { status: unfunded.status, code: unfunded.json?.code });
+  // Phase 65D: each lender pays their own commitment into the Lenders' Escrow Account first.
+  const funding = await fundAgreementViaApi(ctx);
   const dReq = await call(requestDisbursement, dPath, maker.token, { agreementId, idempotencyKey: idem, notes: `UAT ${rec.tag}: all parties accepted` });
   const disbId = String(dReq.json?.disbursement?.id ?? '');
   const dReplay = await call(requestDisbursement, dPath, maker.token, { agreementId, idempotencyKey: idem });
@@ -68,7 +73,7 @@ async function servicing(ctx: ReadyAgreementContext) {
   const debits = (await db.query('SELECT amount_paise, funding_status FROM p2p_disbursement_lender_debits WHERE disbursement_id = $1;', [disbId])).rows;
   const debitSum = debits.reduce((a: bigint, r: any) => a + BigInt(r.amount_paise), 0n);
   rec.step('DISBURSEMENT_AMOUNTS_EXACT', BigInt(disb.net_amount_paise) === BigInt(agAfter.principal_amount_paise) - BigInt(agAfter.origination_fee_paise || 0)
-    && debitSum === BigInt(agAfter.principal_amount_paise) && debits.length === 2 && debits.every((r: any) => r.funding_status === 'SIMULATED_FUNDED'),
+    && debitSum === BigInt(agAfter.principal_amount_paise) && debits.length === 2 && debits.every((r: any) => r.funding_status === 'FUNDED'),
     { net: String(disb.net_amount_paise), principal: String(agAfter.principal_amount_paise), fee: String(agAfter.origination_fee_paise), debitSum: debitSum.toString(), debits: debits.length });
   const esc = (await db.query('SELECT beneficiary_account, amount_paise, status FROM escrow_transfer_requests WHERE idempotency_key = $1;', [`disb-${disb.disbursement_uuid}`])).rows[0];
   rec.step('ESCROW_TRANSFER_USES_MASKED_ACCOUNT_ONLY', esc?.status === 'SUCCESS' && /X{2,}|\*{2,}/.test(String(esc?.beneficiary_account)) && String(esc?.amount_paise) === String(disb.net_amount_paise),
@@ -79,6 +84,10 @@ async function servicing(ctx: ReadyAgreementContext) {
   let mutationBlocked = false;
   try { await db.query(`UPDATE p2p_disbursements SET net_amount_paise = 1, principal_paise = 1, fee_paise = 0 WHERE id = $1;`, [disbId]); } catch { mutationBlocked = true; }
   rec.step('SETTLED_DISBURSEMENT_IMMUTABLE', mutationBlocked);
+  const payins = (await db.query('SELECT status, allocated_disbursement_id FROM p2p_lender_payins WHERE funding_call_id = $1;', [funding.fundingCallId])).rows;
+  const fc = (await db.query('SELECT status, consumed_by_disbursement_id FROM p2p_funding_calls WHERE id = $1;', [funding.fundingCallId])).rows[0];
+  rec.step('PAYINS_ALLOCATED_FUNDING_CALL_CONSUMED', payins.length === 2 && payins.every((r: any) => r.status === 'ALLOCATED' && String(r.allocated_disbursement_id) === disbId)
+    && fc?.status === 'CONSUMED' && String(fc?.consumed_by_disbursement_id) === disbId, { payins: payins.map((r: any) => r.status), call: fc?.status });
 
   const gen = await call(generateSchedule, genPath, maker.token, { agreementId });
   const sched = (await db.query('SELECT * FROM p2p_repayment_schedules WHERE agreement_id = $1;', [agreementId])).rows[0];
