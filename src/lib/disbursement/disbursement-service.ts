@@ -1,0 +1,195 @@
+// =============================================================================
+// P2P loan disbursement (Phase 65C).
+//   request (operations maker) → approve (independent checker) → execute → SETTLED
+//   → agreement DISBURSED → repayment schedule anchored to the value date.
+// Sandbox: the escrow transfer is SIMULATED through the sandbox escrow provider; lenders'
+// pay-in is not yet modelled, so each lender debit is marked SIMULATED_FUNDED.
+// Production: FinancialExecutionGate.assertOperationAllowed('DISBURSEMENT') must pass AND a live
+// escrow adapter must exist — neither is true today, so live disbursement is impossible.
+// Only the masked beneficiary account is used or stored here (never the full account number).
+// =============================================================================
+
+import crypto from 'crypto';
+import { PostgresConnectionManager, DatabaseClient } from '@/db/client';
+import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
+import { SandboxEscrowProvider } from '@/lib/escrow/sandbox-provider';
+import { RepaymentScheduleService } from '@/lib/servicing/schedule-service';
+import { istBusinessDate } from '@/lib/servicing/date-utils';
+
+export const SANDBOX_DISBURSEMENT_MARKER = 'SIMULATED_DISBURSEMENT — NO REAL MONEY MOVED';
+const MAKER_ROLES = new Set(['OPERATIONS_MAKER', 'OPERATIONS', 'ADMIN']);
+const CHECKER_ROLES = new Set(['OPERATIONS_CHECKER', 'ADMIN']);
+
+async function tx<T>(fn: (c: DatabaseClient) => Promise<T>): Promise<T> {
+  const client = await PostgresConnectionManager.getClient();
+  if ((client as any).withTransaction) return (client as any).withTransaction(fn);
+  await client.query('BEGIN;');
+  try {
+    const r = await fn(client);
+    await client.query('COMMIT;');
+    return r;
+  } catch (e) {
+    await client.query('ROLLBACK;');
+    throw e;
+  }
+}
+
+async function event(c: DatabaseClient, id: string, type: string, from: string | null, to: string | null, actor: string | number | null, role: string | null, notes?: string) {
+  await c.query(
+    `INSERT INTO p2p_disbursement_events (disbursement_id, event_type, from_status, to_status, actor_user_id, actor_role, notes) VALUES ($1, $2, $3, $4, $5, $6, $7);`,
+    [id, type, from, to, actor === null ? null : String(actor), role, notes ? notes.slice(0, 1000) : null]
+  );
+}
+
+export class DisbursementService {
+  static async request(p: { agreementId: string; makerUserId: number; makerRole: string; notes?: string; idempotencyKey: string }) {
+    if (!MAKER_ROLES.has(p.makerRole)) throw new Error(`UNAUTHORIZED_ACTOR_ROLE: Role '${p.makerRole}' cannot request disbursements.`);
+    if (!/^[A-Za-z0-9:_-]{8,128}$/.test(p.idempotencyKey || '')) throw new Error('INVALID_IDEMPOTENCY_KEY: 8–128 characters [A-Za-z0-9:_-] required.');
+    return tx(async (c) => {
+      const dup = (await c.query(`SELECT * FROM p2p_disbursements WHERE idempotency_key = $1;`, [p.idempotencyKey])).rows[0];
+      if (dup) {
+        if (String(dup.agreement_id) !== String(p.agreementId)) throw new Error('IDEMPOTENCY_KEY_REUSED: key already used for another agreement.');
+        return { disbursement: dup, isExisting: true };
+      }
+      const ag = (await c.query(`SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`, [p.agreementId])).rows[0];
+      if (!ag) throw new Error(`AGREEMENT_NOT_FOUND: agreement ${p.agreementId} does not exist.`);
+      if (ag.status !== 'PRE_DISBURSEMENT_READY' || ag.is_pre_disbursement_ready !== true) {
+        throw new Error(`AGREEMENT_NOT_READY: agreement is '${ag.status}'; it must be PRE_DISBURSEMENT_READY.`);
+      }
+      const active = (await c.query(`SELECT id FROM p2p_disbursements WHERE agreement_id = $1 AND status IN ('REQUESTED', 'APPROVED', 'SETTLED');`, [p.agreementId])).rows[0];
+      if (active) throw new Error('DISBURSEMENT_ALREADY_ACTIVE: this agreement already has an active disbursement.');
+
+      const version = (await c.query(`SELECT id FROM p2p_loan_agreement_versions WHERE agreement_id = $1 AND status = 'ACTIVE' ORDER BY version_number DESC LIMIT 1;`, [p.agreementId])).rows[0];
+      if (!version) throw new Error('ACTIVE_VERSION_NOT_FOUND: agreement has no active version.');
+      const parts = (await c.query(
+        `SELECT lender_id, commitment_id, committed_amount_paise FROM p2p_loan_agreement_lender_participations WHERE agreement_version_id = $1 ORDER BY id;`,
+        [version.id]
+      )).rows;
+      const principal = BigInt(ag.principal_amount_paise);
+      const committed = parts.reduce((a: bigint, r: any) => a + BigInt(r.committed_amount_paise), 0n);
+      if (parts.length === 0 || committed !== principal) {
+        throw new Error(`LENDER_FUNDING_MISMATCH: lender commitments total ${committed} paise but principal is ${principal} paise.`);
+      }
+      const bank = (await c.query(
+        `SELECT input_identifier_masked, normalized_result FROM verification_cases
+         WHERE participant_id = $1 AND verification_type = 'BANK_ACCOUNT' AND status = 'VERIFIED' ORDER BY updated_at DESC LIMIT 1;`,
+        [ag.borrower_id]
+      )).rows[0];
+      const nr = typeof bank?.normalized_result === 'string' ? JSON.parse(bank.normalized_result) : bank?.normalized_result || {};
+      const ifsc = String(nr.ifscCode || '').toUpperCase();
+      if (!bank || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new Error('BORROWER_BANK_NOT_VERIFIED: the borrower has no verified bank account.');
+      const fee = BigInt(ag.origination_fee_paise || 0);
+      if (fee < 0n || fee >= principal) throw new Error('INVALID_FEE: origination fee must be ≥ 0 and below principal.');
+
+      const live = FinancialExecutionGate.getEnvironment() === 'production';
+      const ins = (await c.query(
+        `INSERT INTO p2p_disbursements (agreement_id, borrower_id, principal_paise, fee_paise, net_amount_paise, status,
+           beneficiary_account_masked, beneficiary_ifsc, maker_user_id, maker_notes, mode, simulation_marker, idempotency_key)
+         VALUES ($1, $2, $3, $4, $5, 'REQUESTED', $6, $7, $8, $9, $10, $11, $12) RETURNING *;`,
+        [p.agreementId, ag.borrower_id, principal.toString(), fee.toString(), (principal - fee).toString(),
+         String(bank.input_identifier_masked).slice(0, 30), ifsc, p.makerUserId, p.notes || null,
+         live ? 'PRODUCTION' : 'SANDBOX', live ? null : SANDBOX_DISBURSEMENT_MARKER, p.idempotencyKey]
+      )).rows[0];
+      for (const r of parts) {
+        await c.query(
+          `INSERT INTO p2p_disbursement_lender_debits (disbursement_id, lender_id, commitment_id, amount_paise, funding_status) VALUES ($1, $2, $3, $4, 'PENDING');`,
+          [ins.id, r.lender_id, r.commitment_id, r.committed_amount_paise]
+        );
+      }
+      await event(c, ins.id, 'REQUESTED', null, 'REQUESTED', p.makerUserId, p.makerRole, p.notes);
+      return { disbursement: ins, isExisting: false };
+    });
+  }
+
+  static async approve(p: { disbursementId: string; checkerUserId: number; checkerRole: string; notes: string }) {
+    if (!CHECKER_ROLES.has(p.checkerRole)) throw new Error(`UNAUTHORIZED_ACTOR_ROLE: Role '${p.checkerRole}' cannot approve disbursements. Checker role required.`);
+    if (!p.notes || p.notes.trim().length < 5) throw new Error('REASON_REQUIRED: approval notes of at least 5 characters are required.');
+    return tx(async (c) => {
+      const d = (await c.query(`SELECT * FROM p2p_disbursements WHERE id = $1 FOR UPDATE;`, [p.disbursementId])).rows[0];
+      if (!d) throw new Error(`DISBURSEMENT_NOT_FOUND: ${p.disbursementId}`);
+      if (d.status !== 'REQUESTED') throw new Error(`INVALID_DISBURSEMENT_STATE: disbursement is '${d.status}', expected REQUESTED.`);
+      if (String(d.maker_user_id) === String(p.checkerUserId)) throw new Error('MAKER_CHECKER_VIOLATION: the requester cannot approve their own disbursement.');
+      const ag = (await c.query(`SELECT status, is_pre_disbursement_ready FROM p2p_loan_agreements WHERE id = $1;`, [d.agreement_id])).rows[0];
+      if (ag?.status !== 'PRE_DISBURSEMENT_READY' || ag?.is_pre_disbursement_ready !== true) throw new Error('AGREEMENT_NOT_READY: agreement is no longer pre-disbursement ready.');
+      const up = (await c.query(
+        `UPDATE p2p_disbursements SET status = 'APPROVED', checker_user_id = $2, checker_notes = $3, approved_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *;`,
+        [p.disbursementId, p.checkerUserId, p.notes.trim()]
+      )).rows[0];
+      await event(c, p.disbursementId, 'APPROVED', 'REQUESTED', 'APPROVED', p.checkerUserId, p.checkerRole, p.notes);
+      return up;
+    });
+  }
+
+  static async execute(p: { disbursementId: string; actorUserId: number; actorRole: string }) {
+    if (!CHECKER_ROLES.has(p.actorRole)) throw new Error(`UNAUTHORIZED_ACTOR_ROLE: Role '${p.actorRole}' cannot execute disbursements.`);
+    const outcome = await tx(async (c) => {
+      const d = (await c.query(`SELECT * FROM p2p_disbursements WHERE id = $1 FOR UPDATE;`, [p.disbursementId])).rows[0];
+      if (!d) throw new Error(`DISBURSEMENT_NOT_FOUND: ${p.disbursementId}`);
+      if (d.status === 'SETTLED') return { disbursement: d, isExisting: true };
+      if (d.status !== 'APPROVED') throw new Error(`INVALID_DISBURSEMENT_STATE: disbursement is '${d.status}', expected APPROVED.`);
+
+      if (FinancialExecutionGate.getEnvironment() === 'production' || d.mode === 'PRODUCTION') {
+        FinancialExecutionGate.assertOperationAllowed('DISBURSEMENT');
+        throw new Error('LIVE_ESCROW_ADAPTER_NOT_CONFIGURED: no licensed trustee/bank escrow adapter is configured; live disbursement is blocked.');
+      }
+
+      const source = (await c.query(`SELECT id FROM escrow_provider_accounts WHERE account_type = 'DISBURSEMENT' AND is_active = TRUE ORDER BY id LIMIT 1;`)).rows[0];
+      if (!source) throw new Error('ESCROW_ACCOUNT_NOT_CONFIGURED: no active lenders\' (disbursement) escrow account.');
+      await c.query(`UPDATE p2p_disbursement_lender_debits SET funding_status = 'SIMULATED_FUNDED' WHERE disbursement_id = $1;`, [d.id]);
+
+      const transfer = await new SandboxEscrowProvider().initiateTransfer({
+        transferType: 'DISBURSEMENT_TO_BORROWER',
+        sourceAccountId: BigInt(source.id),
+        beneficiaryName: `BORROWER-${d.borrower_id}`,
+        beneficiaryAccount: d.beneficiary_account_masked, // masked only — sandbox never needs the full number
+        beneficiaryIfsc: d.beneficiary_ifsc,
+        amountPaise: BigInt(d.net_amount_paise),
+        idempotencyKey: `disb-${d.disbursement_uuid}`,
+        notes: SANDBOX_DISBURSEMENT_MARKER,
+      });
+
+      if (transfer.status !== 'SUCCESS') {
+        const reason = transfer.status === 'FAILED' ? transfer.failureReason || 'TRANSFER_FAILED' : 'TRANSFER_STATUS_UNKNOWN';
+        if (transfer.status === 'FAILED') {
+          await c.query(`UPDATE p2p_disbursements SET status = 'FAILED', failure_reason = $2, escrow_request_uuid = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $1;`, [d.id, reason.slice(0, 200), transfer.requestUuid]);
+          await event(c, d.id, 'FAILED', 'APPROVED', 'FAILED', p.actorUserId, p.actorRole, reason);
+        } else {
+          await c.query(`UPDATE p2p_disbursements SET failure_reason = $2, escrow_request_uuid = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $1;`, [d.id, reason, transfer.requestUuid]);
+          await event(c, d.id, 'TRANSFER_UNKNOWN', 'APPROVED', 'APPROVED', p.actorUserId, p.actorRole, 'escrow status unknown — reconcile before retry');
+        }
+        return { disbursement: (await c.query(`SELECT * FROM p2p_disbursements WHERE id = $1;`, [d.id])).rows[0], isExisting: false, failed: reason };
+      }
+
+      const valueDate = istBusinessDate();
+      const settled = (await c.query(
+        `UPDATE p2p_disbursements SET status = 'SETTLED', value_date = $2, settled_at = CURRENT_TIMESTAMP, utr_number = $3, provider_reference = $4,
+           escrow_request_uuid = $5, failure_reason = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *;`,
+        [d.id, valueDate, transfer.utrNumber || null, transfer.providerReference || null, transfer.requestUuid]
+      )).rows[0];
+      await c.query(`UPDATE p2p_loan_agreements SET status = 'DISBURSED', updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status = 'PRE_DISBURSEMENT_READY';`, [d.agreement_id]);
+      await event(c, d.id, 'SETTLED', 'APPROVED', 'SETTLED', p.actorUserId, p.actorRole, `value date ${valueDate}; ${SANDBOX_DISBURSEMENT_MARKER}`);
+      return { disbursement: settled, isExisting: false };
+    });
+
+    if (outcome.disbursement.status !== 'SETTLED') return { ...outcome, schedule: null };
+    const vd = outcome.disbursement.value_date;
+    const anchorDate = vd instanceof Date ? vd.toISOString().slice(0, 10) : String(vd).slice(0, 10);
+    const schedule = await RepaymentScheduleService.generateRepaymentSchedule(
+      BigInt(outcome.disbursement.agreement_id), BigInt(p.actorUserId), p.actorRole, undefined, { anchorDate }
+    );
+    return { ...outcome, schedule };
+  }
+
+  static async get(id: string) {
+    const db = await PostgresConnectionManager.getClient();
+    const d = (await db.query(`SELECT * FROM p2p_disbursements WHERE id = $1;`, [id])).rows[0];
+    if (!d) return null;
+    const debits = (await db.query(`SELECT lender_id, commitment_id, amount_paise, funding_status FROM p2p_disbursement_lender_debits WHERE disbursement_id = $1 ORDER BY id;`, [id])).rows;
+    const events = (await db.query(`SELECT event_type, from_status, to_status, actor_user_id, actor_role, created_at FROM p2p_disbursement_events WHERE disbursement_id = $1 ORDER BY id;`, [id])).rows;
+    return { disbursement: d, debits, events };
+  }
+
+  static newIdempotencyKey(): string {
+    return `disb-${crypto.randomUUID()}`;
+  }
+}

@@ -18,7 +18,8 @@ import {
   DpdBucket,
 } from './types';
 import { CanonicalAgreementTerms } from '../agreements/types';
-import { validateContractualMaturity } from './date-utils';
+import { validateContractualMaturity, addCalendarMonths } from './date-utils';
+import { FinancialExecutionGate } from '../safety/execution-gate';
 
 export class RepaymentScheduleService {
   /**
@@ -50,7 +51,9 @@ export class RepaymentScheduleService {
     agreementId: bigint,
     actorUserId: bigint,
     actorRole: string = 'OPERATIONS_MAKER',
-    externalClient?: DatabaseClient
+    externalClient?: DatabaseClient,
+    /** Phase 65C: disbursement value date (YYYY-MM-DD). Instalments fall due monthly from this date. */
+    options: { anchorDate?: string } = {}
   ): Promise<{
     schedule: P2pRepaymentScheduleRecord;
     installments: P2pRepaymentInstallmentRecord[];
@@ -69,12 +72,31 @@ export class RepaymentScheduleService {
 
       const agreement = agreementRes.rows[0];
 
-      // Verify allowable statuses: PRE_DISBURSEMENT_READY or ALL_PARTIES_ACCEPTED
-      const validStatuses = ['PRE_DISBURSEMENT_READY', 'ALL_PARTIES_ACCEPTED'];
+      // Allowable statuses. Phase 65C: DISBURSED is the normal path (schedule fixed at disbursement).
+      const validStatuses = ['DISBURSED', 'PRE_DISBURSEMENT_READY', 'ALL_PARTIES_ACCEPTED'];
       if (!validStatuses.includes(agreement.status)) {
         throw new Error(
-          `INVALID_AGREEMENT_STATUS: Loan agreement ${agreementId} is in status '${agreement.status}'. Must be in 'PRE_DISBURSEMENT_READY' or 'ALL_PARTIES_ACCEPTED' to generate a repayment schedule.`
+          `INVALID_AGREEMENT_STATUS: Loan agreement ${agreementId} is in status '${agreement.status}'. Must be in 'DISBURSED', 'PRE_DISBURSEMENT_READY' or 'ALL_PARTIES_ACCEPTED' to generate a repayment schedule.`
         );
+      }
+      // Phase 65C: a live repayment schedule only ever starts from an actual disbursement.
+      if (FinancialExecutionGate.getEnvironment() === 'production' && agreement.status !== 'DISBURSED') {
+        throw new Error(
+          `SCHEDULE_REQUIRES_DISBURSEMENT: Loan agreement ${agreementId} has not been disbursed; a repayment schedule is created only at disbursement.`
+        );
+      }
+      // Anchor: explicit value date, else the settled disbursement's value date, else (legacy sandbox) the agreement date.
+      let anchorDate: string | undefined = options.anchorDate;
+      if (!anchorDate) {
+        const disb = await client.query<any>(
+          `SELECT value_date FROM p2p_disbursements WHERE agreement_id = $1 AND status = 'SETTLED' ORDER BY settled_at DESC LIMIT 1;`,
+          [agreementId.toString()]
+        );
+        const vd = disb.rows[0]?.value_date;
+        if (vd) anchorDate = vd instanceof Date ? vd.toISOString().slice(0, 10) : String(vd).slice(0, 10);
+      }
+      if (anchorDate && !/^\d{4}-\d{2}-\d{2}$/.test(anchorDate)) {
+        throw new Error(`INVALID_ANCHOR_DATE: '${anchorDate}' is not a YYYY-MM-DD date.`);
       }
 
       // 2. Load active agreement version and terms
@@ -116,19 +138,25 @@ export class RepaymentScheduleService {
           ? JSON.parse(version.agreement_terms)
           : version.agreement_terms;
 
-      const scheduleLegs = agreementTerms.amortizationSchedule;
+      let scheduleLegs = agreementTerms.amortizationSchedule;
       if (!Array.isArray(scheduleLegs) || scheduleLegs.length === 0) {
         throw new Error(
           `AMORTIZATION_SCHEDULE_MISSING: Agreement terms for version ${version.id} contain no amortization schedule legs.`
         );
       }
 
+      // Phase 65C: re-date instalments monthly from the disbursement value date (amounts unchanged).
+      if (anchorDate) {
+        const anchor = anchorDate;
+        scheduleLegs = scheduleLegs.map((l: any) => ({ ...l, dueDate: addCalendarMonths(anchor, Number(l.installmentNumber)) }));
+      }
+
       // Contractual maturity & calendar due date validation
-      const executionDate = agreementTerms.createdAt
+      const executionDate = anchorDate || (agreementTerms.createdAt
         ? agreementTerms.createdAt.split('T')[0]
         : (agreement.created_at instanceof Date
             ? agreement.created_at.toISOString().split('T')[0]
-            : String(agreement.created_at).split('T')[0]);
+            : String(agreement.created_at).split('T')[0]));
 
       const tenureMonths = agreementTerms.tenureMonths || agreement.tenure_months;
 

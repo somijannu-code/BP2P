@@ -226,7 +226,7 @@ export async function disableUatData(db: any, rec: UatRecorder): Promise<Record<
   try {
     const ag = await db.query(
       `UPDATE p2p_loan_agreements SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP, cancellation_reason = $2, updated_at = CURRENT_TIMESTAMP
-       WHERE borrower_id = ANY($1::bigint[]) AND status NOT IN ('CANCELLED', 'INVALIDATED', 'SUPERSEDED', 'REJECTED', 'EXPIRED') RETURNING id;`,
+       WHERE borrower_id = ANY($1::bigint[]) AND status NOT IN ('CANCELLED', 'INVALIDATED', 'SUPERSEDED', 'REJECTED', 'EXPIRED', 'DISBURSED') RETURNING id;`,
       [pids, `UAT ${rec.tag} cleanup`]
     );
     out.agreementsCancelled = ag.rows.length;

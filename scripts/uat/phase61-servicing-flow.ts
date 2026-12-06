@@ -8,6 +8,10 @@
 import { runPhase60AgreementUat, ReadyAgreementContext, Phase60Result } from './phase60-agreement-flow';
 import { call, createParticipantUser } from './uat-kit';
 import { POST as generateSchedule } from '../../src/app/api/v1/servicing/schedules/generate/route';
+import { POST as requestDisbursement } from '../../src/app/api/v1/operations/disbursements/route';
+import { POST as approveDisbursement } from '../../src/app/api/v1/operations/disbursements/[id]/approve/route';
+import { POST as executeDisbursement } from '../../src/app/api/v1/operations/disbursements/[id]/execute/route';
+import { istBusinessDate, addCalendarMonths } from '../../src/lib/servicing/date-utils';
 import { GET as getSchedule } from '../../src/app/api/v1/servicing/schedules/[id]/route';
 import { POST as simulatePayment } from '../../src/app/api/v1/servicing/payments/simulate/route';
 import { POST as reversePayment } from '../../src/app/api/v1/servicing/payments/[id]/reverse/route';
@@ -28,9 +32,57 @@ async function servicing(ctx: ReadyAgreementContext) {
   const byLender = await call(generateSchedule, genPath, lenders[0].token, { agreementId });
   rec.step('SCHEDULE_GENERATION_REFUSED_FOR_LENDER', byLender.status === 403, { status: byLender.status, code: byLender.json?.code });
 
+  const early = await call(generateSchedule, genPath, maker.token, { agreementId });
+  rec.step('SCHEDULE_REFUSED_BEFORE_DISBURSEMENT', early.status === 409 && early.json?.code === 'SCHEDULE_REQUIRES_DISBURSEMENT', { status: early.status, code: early.json?.code });
+
+  // ---- Disbursement (Phase 65C): maker → independent checker → simulated escrow transfer ----------------------
+  const dPath = '/api/v1/operations/disbursements';
+  const idem = `uat-${rec.tag}-disb`;
+  const byBorrowerDisb = await call(requestDisbursement, dPath, borrower.token, { agreementId, idempotencyKey: idem });
+  rec.step('DISBURSEMENT_REQUEST_REFUSED_FOR_BORROWER', byBorrowerDisb.status === 403, { status: byBorrowerDisb.status });
+  const dReq = await call(requestDisbursement, dPath, maker.token, { agreementId, idempotencyKey: idem, notes: `UAT ${rec.tag}: all parties accepted` });
+  const disbId = String(dReq.json?.disbursement?.id ?? '');
+  const dReplay = await call(requestDisbursement, dPath, maker.token, { agreementId, idempotencyKey: idem });
+  rec.step('DISBURSEMENT_REQUESTED_IDEMPOTENT', dReq.status === 201 && dReq.json?.disbursement?.status === 'REQUESTED' && dReplay.status === 200 && String(dReplay.json?.disbursement?.id) === disbId,
+    { status: dReq.status, replay: dReplay.status, error: dReq.json?.error });
+  if (!disbId) throw new Error(`Disbursement request failed: ${dReq.json?.error || dReq.status}`);
+  const second = await call(requestDisbursement, dPath, maker.token, { agreementId, idempotencyKey: `${idem}-2` });
+  rec.step('SECOND_ACTIVE_DISBURSEMENT_REFUSED', second.status === 409, { status: second.status, code: second.json?.code });
+
+  const aPath = `${dPath}/${disbId}/approve`;
+  const makerApprove = await call(approveDisbursement, aPath, maker.token, { notes: 'maker self-approval attempt' }, { id: disbId });
+  const noNotes = await call(approveDisbursement, aPath, checker.token, { notes: '' }, { id: disbId });
+  const makerExecEarly = await call(executeDisbursement, `${dPath}/${disbId}/execute`, maker.token, {}, { id: disbId });
+  const execBeforeApproval = await call(executeDisbursement, `${dPath}/${disbId}/execute`, checker.token, {}, { id: disbId });
+  rec.step('DISBURSEMENT_CONTROLS_ENFORCED', makerApprove.status === 403 && noNotes.status === 400 && makerExecEarly.status === 403 && execBeforeApproval.status === 409,
+    { makerApprove: makerApprove.status, noNotes: noNotes.status, makerExec: makerExecEarly.status, execBeforeApproval: execBeforeApproval.status });
+  const appr = await call(approveDisbursement, aPath, checker.token, { notes: `UAT ${rec.tag}: checker verified readiness and bank` }, { id: disbId });
+  rec.step('DISBURSEMENT_APPROVED_BY_CHECKER', appr.status === 200 && appr.json?.disbursement?.status === 'APPROVED', { status: appr.status, error: appr.json?.error });
+
+  const exe = await call(executeDisbursement, `${dPath}/${disbId}/execute`, checker.token, {}, { id: disbId });
+  const disb = (await db.query('SELECT * FROM p2p_disbursements WHERE id = $1;', [disbId])).rows[0];
+  const agAfter = (await db.query('SELECT status, principal_amount_paise, origination_fee_paise FROM p2p_loan_agreements WHERE id = $1;', [agreementId])).rows[0];
+  const valueDate = disb?.value_date instanceof Date ? disb.value_date.toISOString().slice(0, 10) : String(disb?.value_date || '').slice(0, 10);
+  rec.step('DISBURSEMENT_SETTLED_AGREEMENT_DISBURSED', exe.status === 200 && disb?.status === 'SETTLED' && agAfter?.status === 'DISBURSED' && valueDate === istBusinessDate() && !!disb?.simulation_marker,
+    { status: exe.status, disbursement: disb?.status, agreement: agAfter?.status, valueDate, error: exe.json?.error });
+  const debits = (await db.query('SELECT amount_paise, funding_status FROM p2p_disbursement_lender_debits WHERE disbursement_id = $1;', [disbId])).rows;
+  const debitSum = debits.reduce((a: bigint, r: any) => a + BigInt(r.amount_paise), 0n);
+  rec.step('DISBURSEMENT_AMOUNTS_EXACT', BigInt(disb.net_amount_paise) === BigInt(agAfter.principal_amount_paise) - BigInt(agAfter.origination_fee_paise || 0)
+    && debitSum === BigInt(agAfter.principal_amount_paise) && debits.length === 2 && debits.every((r: any) => r.funding_status === 'SIMULATED_FUNDED'),
+    { net: String(disb.net_amount_paise), principal: String(agAfter.principal_amount_paise), fee: String(agAfter.origination_fee_paise), debitSum: debitSum.toString(), debits: debits.length });
+  const esc = (await db.query('SELECT beneficiary_account, amount_paise, status FROM escrow_transfer_requests WHERE idempotency_key = $1;', [`disb-${disb.disbursement_uuid}`])).rows[0];
+  rec.step('ESCROW_TRANSFER_USES_MASKED_ACCOUNT_ONLY', esc?.status === 'SUCCESS' && /X{2,}|\*{2,}/.test(String(esc?.beneficiary_account)) && String(esc?.amount_paise) === String(disb.net_amount_paise),
+    { status: esc?.status, maskedLooksMasked: /X{2,}|\*{2,}/.test(String(esc?.beneficiary_account)) });
+  const exeReplay = await call(executeDisbursement, `${dPath}/${disbId}/execute`, checker.token, {}, { id: disbId });
+  const events = (await db.query('SELECT event_type FROM p2p_disbursement_events WHERE disbursement_id = $1 ORDER BY id;', [disbId])).rows.map((r: any) => r.event_type);
+  rec.step('DISBURSEMENT_EXECUTE_IDEMPOTENT_AND_AUDITED', exeReplay.status === 200 && exeReplay.json?.isExisting === true && events.join(',') === 'REQUESTED,APPROVED,SETTLED', { replay: exeReplay.status, events });
+  let mutationBlocked = false;
+  try { await db.query(`UPDATE p2p_disbursements SET net_amount_paise = 1, principal_paise = 1, fee_paise = 0 WHERE id = $1;`, [disbId]); } catch { mutationBlocked = true; }
+  rec.step('SETTLED_DISBURSEMENT_IMMUTABLE', mutationBlocked);
+
   const gen = await call(generateSchedule, genPath, maker.token, { agreementId });
   const sched = (await db.query('SELECT * FROM p2p_repayment_schedules WHERE agreement_id = $1;', [agreementId])).rows[0];
-  rec.step('SCHEDULE_GENERATED', gen.status === 201 && !!sched, { status: gen.status, totalInstallments: sched?.total_installments, error: gen.json?.error });
+  rec.step('SCHEDULE_CREATED_AT_DISBURSEMENT', gen.status === 200 && gen.json?.data?.isExisting === true && !!sched, { status: gen.status, totalInstallments: sched?.total_installments, error: gen.json?.error });
   if (!sched) throw new Error('No schedule generated');
 
   const inst = (await db.query('SELECT * FROM p2p_repayment_installments WHERE schedule_id = $1 ORDER BY installment_number;', [sched.id])).rows;
@@ -48,6 +100,10 @@ async function servicing(ctx: ReadyAgreementContext) {
     installments: inst.length, principal: sumP.toString(), interest: sumI.toString(), repayable: sumT.toString(),
     firstDue: inst[0]?.due_date, lastClosing: inst[inst.length - 1]?.closing_principal_paise,
   });
+
+  const firstDue = inst[0]?.due_date instanceof Date ? inst[0].due_date.toISOString().slice(0, 10) : String(inst[0]?.due_date || '').slice(0, 10);
+  const lastDue = inst[inst.length - 1]?.due_date instanceof Date ? inst[inst.length - 1].due_date.toISOString().slice(0, 10) : String(inst[inst.length - 1]?.due_date || '').slice(0, 10);
+  rec.step('SCHEDULE_ANCHORED_TO_VALUE_DATE', firstDue === addCalendarMonths(valueDate, 1) && lastDue === addCalendarMonths(valueDate, inst.length), { valueDate, firstDue, lastDue });
 
   const replay = await call(generateSchedule, genPath, maker.token, { agreementId });
   const count = (await db.query('SELECT COUNT(*)::int AS n FROM p2p_repayment_schedules WHERE agreement_id = $1;', [agreementId])).rows[0].n;

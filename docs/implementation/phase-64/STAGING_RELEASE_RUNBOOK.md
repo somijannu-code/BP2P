@@ -9,7 +9,7 @@
 | # | Gate | How to confirm |
 |---|---|---|
 | G1 | GitHub Actions green on the release commit | Actions tab: lint, type-check, test, backup-restore, build, prod audit |
-| G2 | Staging database backed up and at migration **043** | §2 output + evidence file |
+| G2 | Staging database backed up and at migration **044** | §2 output + evidence file |
 | G3 | Preflight GO on the server's env file | §3 (`staging-release-preflight.ts`) |
 | G4 | Smoke tests pass | §5 |
 | G5 | Sandbox UAT 59/60/61 pass against staging data | §6 |
@@ -23,12 +23,12 @@ Any NO → stop, do not promote.
 
 ## 2. Database (backup first, forward-only)
 ```
-npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041,042,043
+npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041,042,043,044
 ```
-- Takes an **encrypted** logical backup first; refuses unless the only pending migrations are exactly 041, 042 and 043.
+- Takes an **encrypted** logical backup first; refuses unless the only pending migrations are exactly 041, 042, 043 and 044.
 - **041 preflight**: if it reports that a customer record has more than one login, STOP. Do not resolve automatically — review those accounts (possible use of the Phase 62 takeover defect) and escalate.
-- 042 and 043 are additive (new `scheduled_job_runs` and `provider_call_log` tables).
-- Evidence: `docs/implementation/migrations/neon-migration-041-042-043-evidence.json`.
+- 042, 043 and 044 are additive (new `scheduled_job_runs`, `provider_call_log` and disbursement tables; 044 also adds the `DISBURSED` agreement status).
+- Evidence: `docs/implementation/migrations/neon-migration-041-042-043-044-evidence.json`.
 
 ## 3. Configuration preflight (on the staging host)
 ```
@@ -63,7 +63,7 @@ sudo /usr/local/sbin/bankscart-runcommand-deploy deploy <SHA> <archive.tgz>
 ```
 npx tsx scripts/ops/sandbox-uat-phase59.ts
 npx tsx scripts/ops/sandbox-uat-phase60.ts
-npx tsx scripts/ops/sandbox-uat-phase61.ts
+npx tsx scripts/ops/sandbox-uat-phase61.ts   # now includes maker→checker disbursement before servicing
 ```
 All three must report PASS. They create clearly tagged synthetic records (`…@uat.bankscart.test`) and disable them afterwards (audit tables are immutable; nothing is deleted).
 

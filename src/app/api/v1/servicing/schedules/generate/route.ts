@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { RepaymentScheduleService } from '@/lib/servicing/schedule-service';
 import { requireExactRole, resolveActorUserId, authErrorResponse } from '@/lib/auth/route-auth';
+import { PostgresConnectionManager } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +34,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { success: false, code: 'INVALID_PAYLOAD', error: 'agreementId is required.' },
         { status: 400 }
+      );
+    }
+
+    // Phase 65C: a repayment schedule exists only once the loan has been disbursed (it is created
+    // automatically at settlement, anchored to the value date); this route re-fetches it idempotently.
+    const db = await PostgresConnectionManager.getClient();
+    const ag = (await db.query(`SELECT status FROM p2p_loan_agreements WHERE id = $1;`, [String(agreementId)])).rows[0];
+    if (!ag) {
+      return NextResponse.json({ success: false, code: 'AGREEMENT_NOT_FOUND', error: 'Agreement not found.' }, { status: 404 });
+    }
+    if (ag.status !== 'DISBURSED') {
+      return NextResponse.json(
+        { success: false, code: 'SCHEDULE_REQUIRES_DISBURSEMENT', error: `Agreement is '${ag.status}'; the repayment schedule is created at disbursement.` },
+        { status: 409 }
       );
     }
 
