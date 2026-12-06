@@ -195,6 +195,39 @@ export class DisbursementService {
     return { ...outcome, schedule };
   }
 
+  /**
+   * Cancel a disbursement that has not settled (Phase 65E). Moves no money.
+   *  - REQUESTED: the requester may withdraw it, or a checker may reject it.
+   *  - APPROVED: only a checker may cancel it (a maker cannot undo a checker's decision).
+   * A reason of at least 10 characters is mandatory. Cancelling twice is idempotent.
+   */
+  static async cancel(p: { disbursementId: string; actorUserId: number; actorRole: string; reason: string }) {
+    const isChecker = CHECKER_ROLES.has(p.actorRole);
+    if (!isChecker && !MAKER_ROLES.has(p.actorRole)) throw new Error(`UNAUTHORIZED_ACTOR_ROLE: Role '${p.actorRole}' cannot cancel disbursements.`);
+    const reason = (p.reason || '').trim();
+    if (reason.length < 10) throw new Error('REASON_REQUIRED: a cancellation reason of at least 10 characters is required.');
+    return tx(async (c) => {
+      const d = (await c.query(`SELECT * FROM p2p_disbursements WHERE id = $1 FOR UPDATE;`, [p.disbursementId])).rows[0];
+      if (!d) throw new Error(`DISBURSEMENT_NOT_FOUND: ${p.disbursementId}`);
+      if (d.status === 'CANCELLED') return { disbursement: d, isExisting: true };
+      if (d.status !== 'REQUESTED' && d.status !== 'APPROVED') {
+        throw new Error(`INVALID_DISBURSEMENT_STATE: disbursement is '${d.status}'; only REQUESTED or APPROVED disbursements can be cancelled.`);
+      }
+      if (!isChecker) {
+        if (d.status === 'APPROVED') throw new Error('UNAUTHORIZED_ACTOR_ROLE: an approved disbursement can only be cancelled by a checker.');
+        if (String(d.maker_user_id) !== String(p.actorUserId)) throw new Error('UNAUTHORIZED_ACTOR_ROLE: only the requester (or a checker) can withdraw this request.');
+      }
+      const up = (await c.query(
+        `UPDATE p2p_disbursements SET status = 'CANCELLED', cancelled_by_user_id = $2, cancelled_by_role = $3, cancellation_reason = $4,
+            cancelled_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *;`,
+        [d.id, p.actorUserId, p.actorRole, reason.slice(0, 1000)]
+      )).rows[0];
+      const type = d.status === 'APPROVED' ? 'CANCELLED' : isChecker && String(d.maker_user_id) !== String(p.actorUserId) ? 'REJECTED' : 'WITHDRAWN';
+      await event(c, d.id, type, d.status, 'CANCELLED', p.actorUserId, p.actorRole, reason);
+      return { disbursement: up, isExisting: false };
+    });
+  }
+
   static async get(id: string) {
     const db = await PostgresConnectionManager.getClient();
     const d = (await db.query(`SELECT * FROM p2p_disbursements WHERE id = $1;`, [id])).rows[0];

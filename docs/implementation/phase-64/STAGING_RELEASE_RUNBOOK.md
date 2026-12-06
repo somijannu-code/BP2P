@@ -9,7 +9,7 @@
 | # | Gate | How to confirm |
 |---|---|---|
 | G1 | GitHub Actions green on the release commit | Actions tab: lint, type-check, test, backup-restore, build, prod audit |
-| G2 | Staging database backed up and at migration **045** | §2 output + evidence file |
+| G2 | Staging database backed up and at migration **046** | §2 output + evidence file |
 | G3 | Preflight GO on the server's env file | §3 (`staging-release-preflight.ts`) |
 | G4 | Smoke tests pass | §5 |
 | G5 | Sandbox UAT 59/60/61 pass against staging data | §6 |
@@ -23,13 +23,14 @@ Any NO → stop, do not promote.
 
 ## 2. Database (backup first, forward-only)
 ```
-npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041,042,043,044,045
+npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041,042,043,044,045,046
 ```
-- Takes an **encrypted** logical backup first; refuses unless the only pending migrations are exactly 041, 042, 043, 044 and 045.
+- Takes an **encrypted** logical backup first; refuses unless the only pending migrations are exactly 041 to 046.
 - **041 preflight**: if it reports that a customer record has more than one login, STOP. Do not resolve automatically — review those accounts (possible use of the Phase 62 takeover defect) and escalate.
+- 046 adds disbursement cancellation fields and makes cancelled/failed disbursements immutable (additive).
 - 042–045 are additive (new `scheduled_job_runs`, `provider_call_log`, disbursement and lender pay-in tables; 044 also adds the `DISBURSED` agreement status).
 - 045 also **masks any full bank account numbers already stored** in `escrow_transfer_requests` (sandbox data) and then forbids unmasked values. This rewrite is one-way; the backup taken first preserves the old rows.
-- Evidence: `docs/implementation/migrations/neon-migration-041-042-043-044-045-evidence.json`.
+- Evidence: `docs/implementation/migrations/neon-migration-041-to-046-evidence.json`.
 
 ## 3. Configuration preflight (on the staging host)
 ```

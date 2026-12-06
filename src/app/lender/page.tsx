@@ -36,6 +36,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
+import { LenderPayinsPanel } from '@/components/lender/LenderPayinsPanel';
 
 export default function LenderDashboardPage() {
   const [loading, setLoading] = useState(true);
@@ -153,6 +154,9 @@ export default function LenderDashboardPage() {
           </Link>
         </div>
       )}
+
+      {/* Payments due for loans the lender chose to fund (Phase 65E) */}
+      <LenderPayinsPanel />
 
       {/* Core Financial Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
