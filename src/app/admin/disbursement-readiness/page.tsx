@@ -34,33 +34,50 @@ export default function AdminDisbursementReadinessPage() {
     load();
   }, [load]);
 
-  const runAction = async (id: string, kind: 'MAKER' | 'CHECKER') => {
-    setMsg(null);
+  // Maker and checker must each choose an outcome and type their own notes (no pre-filled text).
+  const [pending, setPending] = useState<{ id: string; kind: 'MAKER' | 'CHECKER'; hash: string } | null>(null);
+  const [choice, setChoice] = useState('');
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const openAction = (e: any, kind: 'MAKER' | 'CHECKER') => {
+    setChoice(kind === 'MAKER' ? 'RECOMMEND_FORMATION' : 'APPROVED');
+    setNotes('');
+    setPending({ id: String(e.id), kind, hash: String(e.snapshot_hash || '') });
+  };
+
+  const submitAction = async () => {
+    if (!pending || notes.trim().length < 10) return;
+    const { id, kind, hash } = pending;
     const url =
       kind === 'MAKER'
         ? `/api/v1/operations/loan-formation/evaluations/${id}/maker-review`
         : `/api/v1/operations/loan-formation/evaluations/${id}/checker-decision`;
-    const body =
-      kind === 'MAKER'
-        ? { recommendation: 'APPROVE_FORMATION', notes: 'Funding completeness & participant KYC verified.' }
-        : { decision: 'APPROVE_READY_FOR_AGREEMENT', decisionReason: 'Independent Checker approved formation readiness.' };
-
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...getAdminCsrfHeaders() },
-      credentials: 'same-origin',
-      body: JSON.stringify(body),
-    });
-    const j = await res.json();
-    setMsg(res.ok && j.success ? `Readiness evaluation #${id} ${kind} recorded.` : `Blocked: ${j.error}`);
-    load();
+    const body = kind === 'MAKER'
+      ? { recommendation: choice, notes: notes.trim() }
+      : { decision: choice, notes: notes.trim(), expectedSnapshotHash: hash };
+    setSubmitting(true);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAdminCsrfHeaders() },
+        credentials: 'same-origin',
+        body: JSON.stringify(body),
+      });
+      const j = await res.json().catch(() => ({}));
+      setMsg(res.ok && j.success ? `Readiness evaluation #${id}: ${kind === 'MAKER' ? 'maker review' : 'checker decision'} recorded.` : `Refused: ${j.error || res.status}`);
+      setPending(null);
+      load();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
         title="Disbursement Readiness"
-        description="Maker-Checker pre-disbursement evaluations. Agreements are never marked disbursed in sandbox while bank escrow rails remain NOT_INTEGRATED."
+        description="Maker-Checker pre-disbursement evaluations. Approved evaluations proceed to agreements; funding and payout happen on the Disbursement Desk."
         breadcrumbs={[{ label: 'Disbursement Readiness' }]}
       />
 
@@ -95,13 +112,47 @@ export default function AdminDisbursementReadinessPage() {
                   </td>
                   <td className="px-4 py-3"><AdminStatusBadge status={e.readiness_status} /></td>
                   <td className="px-4 py-3 text-right space-x-2">
-                    <button onClick={() => runAction(String(e.id), 'MAKER')} className="px-2.5 py-1 rounded bg-indigo-600 text-white font-semibold">Maker Approve</button>
-                    <button onClick={() => runAction(String(e.id), 'CHECKER')} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">Checker Decide</button>
+                    <button type="button" onClick={() => openAction(e, 'MAKER')} className="px-2.5 py-1 rounded bg-indigo-600 text-white font-semibold">Maker review</button>
+                    <button type="button" onClick={() => openAction(e, 'CHECKER')} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">Checker decision</button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {pending && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="readiness-dialog-title">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 space-y-4">
+            <h2 id="readiness-dialog-title" className="text-sm font-bold">
+              {pending.kind === 'MAKER' ? 'Maker review' : 'Checker decision'} — evaluation #{pending.id}
+            </h2>
+            <fieldset className="text-xs space-y-1">
+              <legend className="font-semibold mb-1">Outcome</legend>
+              {(pending.kind === 'MAKER'
+                ? [['RECOMMEND_FORMATION', 'Recommend formation'], ['RECOMMEND_BLOCK', 'Recommend block']]
+                : [['APPROVED', 'Approve — ready for agreement'], ['REJECTED', 'Reject']]
+              ).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2">
+                  <input type="radio" name="readiness-choice" value={value} checked={choice === value} onChange={() => setChoice(value)} />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+            <label className="block text-xs space-y-1">
+              <span className="font-semibold">Your notes (at least 10 characters) — what you checked</span>
+              <textarea value={notes} onChange={(ev) => setNotes(ev.target.value)} rows={3} maxLength={1000}
+                className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-2" />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setPending(null)} className="px-3 py-1.5 rounded text-xs border border-slate-300 dark:border-slate-700">Back</button>
+              <button type="button" onClick={submitAction} disabled={submitting || notes.trim().length < 10}
+                className="px-3 py-1.5 rounded text-xs text-white font-semibold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">
+                {submitting ? 'Working…' : 'Submit'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -116,6 +116,7 @@ import { runPhase65ProviderTests } from './phase-65/provider-layer-and-deepvue.t
 import { runPhase65DisbursementLockTests } from './phase-65/disbursement-live-lock.test';
 import { runPhase65LenderPayinTests } from './phase-65/lender-payin.test';
 import { runPhase65DisbursementCancelTests } from './phase-65/disbursement-cancel.test';
+import { runPhase65DisbursementDeskTests } from './phase-65/disbursement-desk.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -242,6 +243,7 @@ async function main() {
     { name: 'Phase 65C Disbursement live lock + schedule-at-disbursement', fn: runPhase65DisbursementLockTests },
     { name: 'Phase 65D Lender pay-in, T+1 refund sweep, escrow masking', fn: runPhase65LenderPayinTests },
     { name: 'Phase 65E Disbursement withdraw / reject / cancel', fn: runPhase65DisbursementCancelTests },
+    { name: 'Phase 65F Disbursement Desk', fn: runPhase65DisbursementDeskTests },
   ];
 
   // Optional sharding for constrained runners: TEST_SHARD=k/n runs the k-th contiguous slice of

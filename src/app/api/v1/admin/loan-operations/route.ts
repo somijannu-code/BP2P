@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
                 e.readiness_status, e.requested_principal_paise AS target_principal_paise,
                 e.eligible_committed_paise AS committed_principal_paise,
                 e.eligible_commitment_count AS commitments_count, e.blockers AS blocker_reasons,
-                e.maker_user_id, e.checker_user_id,
+                e.maker_user_id, e.checker_user_id, e.snapshot_hash,
                 e.created_at, e.updated_at,
                 ml.anonymized_borrower_code
          FROM loan_formation_readiness_evaluations e
