@@ -112,6 +112,7 @@ import { runPhase62Tests } from './phase-62/registration-and-prototype-retiremen
 import { runPhase63Tests } from './phase-63/security-hardening.test';
 import { runPhase64DailyJobTests } from './phase-64/daily-delinquency-job.test';
 import { runPhase64PreflightTests } from './phase-64/staging-preflight.test';
+import { runPhase65ProviderTests } from './phase-65/provider-layer-and-deepvue.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -234,6 +235,7 @@ async function main() {
     { name: 'Phase 63 Security hardening: tracked sessions, exact roles, nonce CSP, dependencies', fn: runPhase63Tests },
     { name: 'Phase 64 Daily delinquency job (IST date, single claimed run, retries)', fn: runPhase64DailyJobTests },
     { name: 'Phase 64 Staging release preflight (secret-free)', fn: runPhase64PreflightTests },
+    { name: 'Phase 65 Provider-call layer, Deepvue adapter (simulated), pilot guard', fn: runPhase65ProviderTests },
   ];
 
   // Optional sharding for constrained runners: TEST_SHARD=k/n runs the k-th contiguous slice of

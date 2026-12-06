@@ -9,7 +9,7 @@
 | # | Gate | How to confirm |
 |---|---|---|
 | G1 | GitHub Actions green on the release commit | Actions tab: lint, type-check, test, backup-restore, build, prod audit |
-| G2 | Staging database backed up and at migration **042** | §2 output + evidence file |
+| G2 | Staging database backed up and at migration **043** | §2 output + evidence file |
 | G3 | Preflight GO on the server's env file | §3 (`staging-release-preflight.ts`) |
 | G4 | Smoke tests pass | §5 |
 | G5 | Sandbox UAT 59/60/61 pass against staging data | §6 |
@@ -23,12 +23,12 @@ Any NO → stop, do not promote.
 
 ## 2. Database (backup first, forward-only)
 ```
-npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041,042
+npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041,042,043
 ```
-- Takes an **encrypted** logical backup first; refuses unless the only pending migrations are exactly 041 and 042.
+- Takes an **encrypted** logical backup first; refuses unless the only pending migrations are exactly 041, 042 and 043.
 - **041 preflight**: if it reports that a customer record has more than one login, STOP. Do not resolve automatically — review those accounts (possible use of the Phase 62 takeover defect) and escalate.
-- 042 is additive (new `scheduled_job_runs` table).
-- Evidence: `docs/implementation/migrations/neon-migration-041-042-evidence.json`.
+- 042 and 043 are additive (new `scheduled_job_runs` and `provider_call_log` tables).
+- Evidence: `docs/implementation/migrations/neon-migration-041-042-043-evidence.json`.
 
 ## 3. Configuration preflight (on the staging host)
 ```
