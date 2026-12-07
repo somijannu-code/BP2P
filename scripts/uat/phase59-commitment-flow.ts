@@ -112,6 +112,7 @@ export async function runPhase59CommitmentUat(options: { label?: string; forceOf
       [mobile(), email('borrower')]
     );
     const borrowerId = String(b.rows[0].id);
+    await db.query(`SELECT setval(pg_get_serial_sequence('participants', 'id'), GREATEST((SELECT MAX(id) FROM participants), 1));`);
     created.borrowerId = borrowerId;
     await db.query(
       `INSERT INTO borrower_profiles (participant_id, employment_type, verified_monthly_income_paise, residential_status, calculated_foir_bps, bureau_score)
@@ -151,6 +152,7 @@ export async function runPhase59CommitmentUat(options: { label?: string; forceOf
       [mobile(), email('lender')]
     );
     const lenderId = String(lp.rows[0].id);
+    await db.query(`SELECT setval(pg_get_serial_sequence('participants', 'id'), GREATEST((SELECT MAX(id) FROM participants), 1));`);
     created.lenderId = lenderId;
     const la = await db.query(
       `INSERT INTO auth_users (email, password_hash, password_salt, role, participant_id, status, email_verified)

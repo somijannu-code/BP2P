@@ -21,7 +21,13 @@ export async function runSandboxTestAccountTests(): Promise<SuiteResult> {
   const db = await PostgresConnectionManager.getClient();
   const auth = new StagingAuthService(db);
 
+  // Reproduce the Neon failure: older scripts inserted participants with explicit ids, so the id
+  // sequence lags the table and the next sign-up collides on participants_pkey.
+  await db.query(`INSERT INTO participants (id, participant_type, mobile_number, email, status)
+                  VALUES ((SELECT COALESCE(MAX(id), 0) + 1 FROM participants), 'BORROWER', '6000000001', 'seq-lag@fixtures.bankscart.test', 'PENDING_VERIFICATION');`);
+  await db.query(`SELECT setval(pg_get_serial_sequence('participants', 'id'), 1);`);
   const accounts = await seedSandboxTestAccounts(db);
+  check('TA.0 seeding succeeds even when the participants id sequence lags the table (participants_pkey collision)', accounts.length > 0);
   check('TA.1 one account per staff role and four customers', accounts.length === STAFF_ROLES.length + CUSTOMERS.length && new Set(accounts.map((a) => a.email)).size === accounts.length, accounts.length);
 
   const staffResults: any[] = [];
@@ -54,6 +60,17 @@ export async function runSandboxTestAccountTests(): Promise<SuiteResult> {
   const refuse = (env: Record<string, string>) => { try { assertSandbox({ ...process.env, ...env } as any); return false; } catch { return true; } };
   check('TA.6 refuses production, non-sandbox money settings, or any live flag',
     refuse({ APP_ENV: 'production' }) && refuse({ FINANCIAL_ENVIRONMENT: 'production' }) && refuse({ LIVE_ESCROW_ENABLED: 'true' }));
+
+  let weakRefused = false;
+  try { await seedSandboxTestAccounts(db, { sharedPassword: 'Test' }); } catch (e: any) { weakRefused = /WEAK_PASSWORD/.test(String(e?.message)); }
+  const shared = await seedSandboxTestAccounts(db, { sharedPassword: 'Test12345678' });
+  const sharedLogins: boolean[] = [];
+  for (const a of shared) {
+    const r = await auth.login({ email: a.email, password: 'Test12345678', totpCode: a.mfaSecret ? TotpMfa.generateCode(a.mfaSecret) : undefined, ipAddress: '10.0.0.4' });
+    sharedLogins.push(r.success);
+  }
+  check('TA.8 --password: one shared password works for every account; a password below the policy ("Test") is refused',
+    weakRefused && shared.every((a) => a.password === 'Test12345678') && sharedLogins.every(Boolean) && sharedLogins.length === accounts.length, { weakRefused, sharedLogins });
 
   const file = renderCredentialsFile(again);
   check('TA.7 credentials file lists every account with sign-in instructions', again.every((a) => file.includes(a.email) && file.includes(a.password)) && /do not share or commit/i.test(file));

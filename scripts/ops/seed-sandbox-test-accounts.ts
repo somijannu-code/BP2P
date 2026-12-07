@@ -1,6 +1,8 @@
 // =============================================================================
 // Sandbox test accounts for every role (owner-run).
-//   npx tsx scripts/ops/seed-sandbox-test-accounts.ts --confirm-sandbox
+//   npx tsx scripts/ops/seed-sandbox-test-accounts.ts --confirm-sandbox [--password=<shared password>]
+//   --password sets ONE shared password for every account (it must still meet the password policy:
+//   12+ characters with upper-case, lower-case and a digit, e.g. Test12345678). Staff keep two-factor sign-in.
 // Creates (or, on re-run, resets) one login per role on the database in .env.local:
 //   staff  — ADMIN, OPERATIONS, OPERATIONS_MAKER, OPERATIONS_CHECKER, COMPLIANCE, AUDITOR, GRO,
 //            KYC_OFFICER, UNDERWRITER, FINANCE_OPERATOR, COLLECTIONS (password + authenticator code)
@@ -36,6 +38,13 @@ export function strongPassword(): string {
   return `Sbx-${crypto.randomBytes(12).toString('base64url')}-a7Q`;
 }
 
+/** Same rule the auth service enforces when accounts are created. */
+export function passwordPolicyError(pw: string): string | null {
+  if (!pw || pw.length < 12) return 'at least 12 characters';
+  if (!/[A-Z]/.test(pw) || !/[a-z]/.test(pw) || !/[0-9]/.test(pw)) return 'upper-case, lower-case and a digit';
+  return null;
+}
+
 export function assertSandbox(env: NodeJS.ProcessEnv = process.env) {
   const live = Object.keys(env).filter((k) => /^LIVE_.*_ENABLED$/.test(k) && String(env[k]).trim().toLowerCase() === 'true');
   if (String(env.FINANCIAL_ENVIRONMENT || '').trim() !== 'sandbox') throw new Error('REFUSED: FINANCIAL_ENVIRONMENT must be sandbox.');
@@ -43,8 +52,13 @@ export function assertSandbox(env: NodeJS.ProcessEnv = process.env) {
   if (live.length) throw new Error(`REFUSED: live flags are enabled (${live.join(', ')}).`);
 }
 
-export async function seedSandboxTestAccounts(db: any): Promise<SeededAccount[]> {
+export async function seedSandboxTestAccounts(db: any, opts: { sharedPassword?: string } = {}): Promise<SeededAccount[]> {
   assertSandbox();
+  if (opts.sharedPassword !== undefined) {
+    const err = passwordPolicyError(opts.sharedPassword);
+    if (err) throw new Error(`WEAK_PASSWORD: the shared password needs ${err} (e.g. Test12345678).`);
+  }
+  const pick = () => opts.sharedPassword ?? strongPassword();
   const { StagingAuthService } = await import('../../src/lib/auth/staging-auth-service');
   const { TotpMfa } = await import('../../src/lib/auth/totp');
   const kit = await import('../uat/uat-kit');
@@ -58,7 +72,7 @@ export async function seedSandboxTestAccounts(db: any): Promise<SeededAccount[]>
   const staffIds: Record<string, number> = {};
   for (const role of STAFF_ROLES) {
     const email = `${role.toLowerCase().replace(/_/g, '.')}@${TEST_DOMAIN}`;
-    const password = strongPassword();
+    const password = pick();
     const r = await auth.provisionPrivilegedAccount({ email, password, role: role as any, enableMfa: true, allowBootstrap: true });
     staffIds[role] = Number(r.user.id);
     out.push({ role, email, password, mfaSecret: r.mfaSecret, otpAuthUri: r.mfaSecret ? TotpMfa.buildOtpAuthUri(email, r.mfaSecret, 'Bankscart Sandbox') : undefined, status: 'Active', portal: '/admin' });
@@ -70,9 +84,12 @@ export async function seedSandboxTestAccounts(db: any): Promise<SeededAccount[]>
   const rec: any = { tag: 'seed', step: () => undefined, email: (l: string) => l, staff: [], participants: [], listings: [] };
 
   // ---- Customers -------------------------------------------------------------------------------
+  // Older seed/UAT scripts inserted participants with explicit ids, leaving the id sequence behind the
+  // table; new sign-ups then collide ("participants_pkey"). Re-align it first (never moves backwards).
+  await db.query(`SELECT setval(pg_get_serial_sequence('participants', 'id'), GREATEST((SELECT COALESCE(MAX(id), 0) FROM participants), 1));`);
   for (const c of CUSTOMERS) {
     const email = `${c.key}@${TEST_DOMAIN}`;
-    const password = strongPassword();
+    const password = pick();
     let user = (await db.query(`SELECT id, participant_id FROM auth_users WHERE email = $1;`, [email])).rows[0];
     if (user) {
       const t = await auth.requestPasswordRecovery(email);
@@ -128,6 +145,7 @@ export function renderCredentialsFile(accounts: SeededAccount[], when = new Date
     '',
     `Generated ${when.toISOString()}. Re-running the seeder replaces every password and authenticator secret below.`,
     'Sign in at `/login`. Sandbox only: no real money, synthetic identities.',
+    accounts.length > 1 && accounts.every((a) => a.password === accounts[0].password) ? '**All accounts share one password** (set with --password).' : '',
     '',
     '**Staff** need a 6-digit code: add the "Authenticator secret" to Google Authenticator / Microsoft Authenticator / 1Password',
     '(enter key manually, time-based), or open the otpauth link on a phone.',
@@ -153,7 +171,8 @@ async function main() {
   assertSandbox();
   const { PostgresConnectionManager } = await import('../../src/db/client');
   const db = await PostgresConnectionManager.getClient();
-  const accounts = await seedSandboxTestAccounts(db);
+  const sharedPassword = process.argv.find((a) => a.startsWith('--password='))?.slice('--password='.length);
+  const accounts = await seedSandboxTestAccounts(db, { sharedPassword });
   const file = path.join(REPO, 'SANDBOX_TEST_ACCOUNTS.local.md');
   fs.writeFileSync(file, renderCredentialsFile(accounts), { mode: 0o600 });
   fs.chmodSync(file, 0o600);

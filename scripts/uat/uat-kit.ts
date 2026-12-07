@@ -113,6 +113,8 @@ export async function createParticipantUser(db: any, rec: UatRecorder, kind: 'LE
     [kind === 'LENDER' ? 'INDIVIDUAL_LENDER' : 'BORROWER', mobile(), rec.email(label)]
   );
   const participantId = String(p.rows[0].id);
+  // Explicit ids must not leave the id sequence behind (that breaks real sign-ups on shared databases).
+  await db.query(`SELECT setval(pg_get_serial_sequence('participants', 'id'), GREATEST((SELECT MAX(id) FROM participants), 1));`);
   rec.participants.push(participantId);
   const a = await db.query(
     `INSERT INTO auth_users (email, password_hash, password_salt, role, participant_id, status, email_verified)
