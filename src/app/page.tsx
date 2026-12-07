@@ -13,9 +13,7 @@ import { CustomerGrievanceModal } from '@/components/compliance/CustomerGrievanc
 import { PublicLandingView } from '@/components/public/PublicLandingView';
 import { CustomerOnboardingFlow } from '@/components/onboarding/CustomerOnboardingFlow';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
-import { portalForRole, resolvePostLoginRedirect } from '@/lib/auth/portal-routing';
-
-type SelectableRole = 'LENDER' | 'BORROWER' | 'ADMIN' | 'PUBLIC';
+import { resolvePostLoginRedirect } from '@/lib/auth/portal-routing';
 
 function initialParam(name: string): string | null {
   if (typeof window === 'undefined') return null;
@@ -57,16 +55,6 @@ export default function Home() {
     };
   }, [redirectIfSignedIn]);
 
-  const handleSelectRole = (role: SelectableRole) => {
-    if (role === 'PUBLIC') {
-      setActiveTab('public_overview');
-      return;
-    }
-    // Portals require sign-in; the server decides which portal the account may use.
-    const portal = portalForRole(role) || '/';
-    window.location.assign(`/login?next=${encodeURIComponent(portal)}`);
-  };
-
   if (!sessionChecked) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white">
@@ -84,13 +72,7 @@ export default function Home() {
   return (
     <>
       <CustomerGrievanceModal isOpen={showGrievance} onClose={() => setShowGrievance(false)} participantRole="PUBLIC" />
-      <AppShell
-        effectiveRole="PUBLIC"
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        openGrievance={() => setShowGrievance(true)}
-        onSelectRole={handleSelectRole}
-      >
+      <AppShell activeTab={activeTab} setActiveTab={setActiveTab} openGrievance={() => setShowGrievance(true)}>
         {activeTab === 'onboarding_flow' ? (
           <CustomerOnboardingFlow
             onCompleted={() => {
@@ -101,7 +83,7 @@ export default function Home() {
             onCancel={() => setActiveTab('public_overview')}
           />
         ) : (
-          <PublicLandingView activeTab={activeTab} setActiveTab={setActiveTab} onSelectRole={handleSelectRole} />
+          <PublicLandingView setActiveTab={setActiveTab} />
         )}
       </AppShell>
     </>

@@ -1,205 +1,148 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+// =============================================================================
+// Public site header. A normal website header: brand, section links, Sign in / Get started.
+// The sandbox "persona" switcher is gone — portals are reached only by signing in, and the server
+// decides which portal an account may use (staff sign in through the same page).
+// =============================================================================
+
+import React, { useState } from 'react';
 import { Menu, X, Sun, Moon, HelpCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { NotificationCenter } from './NotificationCenter';
 import { BankscartLogo } from '../brand/BankscartLogo';
+
+export const PUBLIC_SECTIONS = [
+  { id: 'how-it-works', label: 'How it works' },
+  { id: 'model-a', label: 'Model A' },
+  { id: 'safeguards', label: 'Safeguards' },
+  { id: 'faq', label: 'FAQ' },
+] as const;
 
 interface HeaderProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   openGrievance?: () => void;
-  isSidebarOpen: boolean;
-  toggleSidebar: () => void;
-  effectiveRole: string;
-  onSelectRole: (role: 'LENDER' | 'BORROWER' | 'ADMIN' | 'PUBLIC') => void;
 }
 
-export function Header({
-  activeTab,
-  setActiveTab,
-  openGrievance,
-  isSidebarOpen,
-  toggleSidebar,
-  effectiveRole,
-  onSelectRole,
-}: HeaderProps) {
-  const [isDarkTheme, setIsDarkTheme] = useState(false);
-
-  useEffect(() => {
-    setIsDarkTheme(document.documentElement.classList.contains('dark'));
-  }, []);
+export function Header({ activeTab, setActiveTab, openGrievance }: HeaderProps) {
+  // The public page renders only on the client (after the session check), so reading the DOM here is safe.
+  const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const toggleTheme = () => {
     const nextIsDark = !isDarkTheme;
     setIsDarkTheme(nextIsDark);
-    if (nextIsDark) {
-      document.documentElement.classList.add('dark');
-      try {
-        localStorage.setItem('bankscart-theme', 'dark');
-        localStorage.setItem('ldc-theme', 'dark');
-      } catch (_) {}
-    } else {
-      document.documentElement.classList.remove('dark');
-      try {
-        localStorage.setItem('bankscart-theme', 'light');
-        localStorage.setItem('ldc-theme', 'light');
-      } catch (_) {}
+    document.documentElement.classList.toggle('dark', nextIsDark);
+    try {
+      localStorage.setItem('bankscart-theme', nextIsDark ? 'dark' : 'light');
+      localStorage.setItem('ldc-theme', nextIsDark ? 'dark' : 'light');
+    } catch {
+      // Storage unavailable (private mode): the theme still applies for this visit.
     }
   };
 
+  const goToSection = (id: string) => {
+    setMenuOpen(false);
+    const scroll = () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (activeTab !== 'public_overview') {
+      setActiveTab('public_overview');
+      window.setTimeout(scroll, 50);
+    } else {
+      scroll();
+    }
+  };
+
+  const goHome = () => {
+    setMenuOpen(false);
+    setActiveTab('public_overview');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const iconBtn =
+    'p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500';
+
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Left: Mobile Menu Toggle & Brand Logo */}
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label={isSidebarOpen ? 'Close sidebar navigation' : 'Open sidebar navigation'}
-              className="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-            >
-              {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16 gap-4">
+          <button type="button" onClick={goHome} className="flex items-center gap-3 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-lg" aria-label="Bankscart home">
+            <span className="sm:hidden"><BankscartLogo variant="mark" size="md" /></span>
+            <span className="hidden sm:inline-flex"><BankscartLogo variant="full" size="md" /></span>
+            <Badge variant="warning" size="sm" dot className="hidden sm:inline-flex">
+              Sandbox
+            </Badge>
+          </button>
 
-            {/* Bankscart Brand Mark */}
-            <div
-              className="flex items-center gap-3 cursor-pointer select-none"
-              onClick={() => {
-                if (effectiveRole === 'PUBLIC') setActiveTab('public_overview');
-                else if (effectiveRole === 'BORROWER') setActiveTab('borrower_overview');
-                else if (effectiveRole === 'LENDER') setActiveTab('dashboard');
-                else setActiveTab('operations');
-              }}
-            >
-              <BankscartLogo variant="full" size="md" />
-              <Badge variant="warning" size="sm" dot className="hidden sm:inline-flex">
-                Sandbox
-              </Badge>
-            </div>
-          </div>
-
-          {/* Center: Sandbox Persona Switcher */}
-          <div className="hidden lg:flex items-center bg-slate-100 dark:bg-slate-800/80 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-2 uppercase tracking-wider">
-              Persona:
-            </span>
-            <button
-              type="button"
-              onClick={() => onSelectRole('PUBLIC')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
-                effectiveRole === 'PUBLIC'
-                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              Public
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectRole('LENDER')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
-                effectiveRole === 'LENDER'
-                  ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-brand-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              Lender
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectRole('BORROWER')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
-                effectiveRole === 'BORROWER'
-                  ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              Borrower
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectRole('ADMIN')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
-                effectiveRole === 'ADMIN'
-                  ? 'bg-white dark:bg-slate-700 text-purple-700 dark:text-purple-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              Operations & Compliance
-            </button>
-          </div>
-
-          {/* Center-Right (Mobile & Tablet): Compact Persona Switcher */}
-          <div className="flex lg:hidden items-center">
-            <select
-              aria-label="Select Sandbox Persona"
-              value={effectiveRole}
-              onChange={(e) => onSelectRole(e.target.value as any)}
-              className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer shadow-xs"
-            >
-              <option value="PUBLIC">👤 Public Portal</option>
-              <option value="LENDER">💼 Retail Lender</option>
-              <option value="BORROWER">📋 Retail Borrower</option>
-              <option value="ADMIN">🛡️ Operations & Compliance</option>
-            </select>
-          </div>
-
-          {/* Right Actions: Get Started, Sign in, Notifications, Help, Theme */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Get Started / Sign In Button for Public visitors */}
-            {effectiveRole === 'PUBLIC' && (
-              <Button
-                variant="brand"
-                size="sm"
-                onClick={() => setActiveTab('onboarding_flow')}
-                className="text-xs font-semibold px-3 py-1.5"
-              >
-                Get Started
-              </Button>
-            )}
-            {effectiveRole === 'PUBLIC' && (
+          <nav aria-label="Main" className="hidden lg:flex items-center gap-1">
+            {PUBLIC_SECTIONS.map((s) => (
               <a
-                href="/login"
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                key={s.id}
+                href={`#${s.id}`}
+                onClick={(e) => { e.preventDefault(); goToSection(s.id); }}
+                className="px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
               >
-                Sign in
+                {s.label}
               </a>
-            )}
+            ))}
+          </nav>
 
-            {/* In-App Notification Center */}
-            {effectiveRole !== 'PUBLIC' && <NotificationCenter onNavigateTab={setActiveTab} effectiveRole={effectiveRole} />}
-
-            {/* Support / Grievance Redressal Button */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <a
+              href="/login"
+              className="hidden sm:inline-flex whitespace-nowrap text-sm font-semibold px-3 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            >
+              Sign in
+            </a>
+            <Button variant="brand" size="sm" onClick={() => { setMenuOpen(false); setActiveTab('onboarding_flow'); }} className="whitespace-nowrap text-sm font-semibold px-3.5 py-1.5">
+              Get started
+            </Button>
             {openGrievance && (
-              <button
-                type="button"
-                onClick={openGrievance}
-                aria-label="Open Customer Grievance & Support Portal"
-                className="p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                title="RBI Customer Grievance Redressal (Paragraphs 51–53)"
-              >
+              <button type="button" onClick={openGrievance} aria-label="Help and grievances" title="Help and grievances" className={`hidden sm:inline-flex ${iconBtn}`}>
                 <HelpCircle className="w-4 h-4" />
               </button>
             )}
-
-            {/* Theme Toggle Button (Light by Default) */}
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={isDarkTheme ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
-              className="p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-              title={isDarkTheme ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+              aria-label={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
+              className={iconBtn}
             >
-              {isDarkTheme ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
+              {isDarkTheme ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4" />}
             </button>
-
+            <button
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              aria-controls="public-mobile-menu"
+              className={`lg:hidden ${iconBtn}`}
+            >
+              {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
         </div>
       </div>
+
+      {menuOpen && (
+        <nav id="public-mobile-menu" aria-label="Main" className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A]">
+          <div className="max-w-6xl mx-auto px-4 py-3 flex flex-col">
+            {PUBLIC_SECTIONS.map((s) => (
+              <a key={s.id} href={`#${s.id}`} onClick={(e) => { e.preventDefault(); goToSection(s.id); }}
+                className="px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                {s.label}
+              </a>
+            ))}
+            <a href="/login" className="px-2 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Sign in</a>
+            {openGrievance && (
+              <button type="button" onClick={() => { setMenuOpen(false); openGrievance(); }} className="text-left px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                Help and grievances
+              </button>
+            )}
+          </div>
+        </nav>
+      )}
     </header>
   );
 }

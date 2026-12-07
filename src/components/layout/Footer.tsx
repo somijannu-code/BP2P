@@ -3,6 +3,9 @@ import { ShieldCheck, Scale, Landmark } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { BankscartLogo } from '../brand/BankscartLogo';
 
+// Public grievance contact; set NEXT_PUBLIC_GRIEVANCE_EMAIL (mirrors GRIEVANCE_EMAIL) before launch.
+const GRIEVANCE_EMAIL = (process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL || '').trim();
+
 interface FooterProps {
   openGrievance?: () => void;
 }
@@ -26,12 +29,11 @@ export function Footer({ openGrievance }: FooterProps) {
 
           <div className="flex flex-wrap items-center gap-3 text-[11px]">
             <Badge variant="warning" size="sm" dot>
-              Sandbox Simulation Mode
+              Sandbox preview — no real money
             </Badge>
-            <span className="text-slate-400">•</span>
-            <span>Core Banking: <strong className="text-slate-700 dark:text-slate-300">Apache Fineract 1.10 GL</strong></span>
-            <span className="text-slate-400">•</span>
-            <span>Dual Escrow: <strong className="text-slate-700 dark:text-slate-300">Trustee Supervised</strong></span>
+            <a href="/login" className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:underline">
+              Staff sign in
+            </a>
           </div>
         </div>
 
@@ -49,8 +51,8 @@ export function Footer({ openGrievance }: FooterProps) {
             </p>
             <div className="space-y-0.5 text-[11px] text-slate-700 dark:text-slate-300">
               <p><strong>Designation:</strong> Principal Grievance Redressal Officer (Designate)</p>
-              <p><strong>Operations Hub:</strong> [Designated Operations Address Pending Formal Registration]</p>
-              <p><strong>Email:</strong> <span className="text-slate-500">[Configured via GRIEVANCE_EMAIL environment variable]</span></p>
+              <p><strong>Address:</strong> to be published on registration</p>
+              <p><strong>Email:</strong> {GRIEVANCE_EMAIL ? <a href={`mailto:${GRIEVANCE_EMAIL}`} className="text-brand-600 dark:text-brand-400 hover:underline">{GRIEVANCE_EMAIL}</a> : <span className="text-slate-500">to be published on registration — meanwhile use the form below</span>}</p>
               <p><strong>Service Target:</strong> 48-Hour Internal Acknowledgment Target (Non-Statutory) • 1-Month (30-Day) Statutory Disposal Max (Paragraph 51)</p>
             </div>
             {openGrievance && (
@@ -97,8 +99,8 @@ export function Footer({ openGrievance }: FooterProps) {
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800/60">
-          <p>© {new Date().getFullYear()} Bankscart. All rights reserved. (Pre-Registration Architecture Prototype)</p>
-          <p>Local Sandbox Architecture Prototype • Google Antigravity</p>
+          <p>© {new Date().getFullYear()} Bankscart. All rights reserved.</p>
+          <p>Pre-registration preview • not an RBI-registered platform yet</p>
         </div>
       </div>
     </footer>
