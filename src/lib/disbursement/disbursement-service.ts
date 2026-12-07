@@ -16,7 +16,7 @@ import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { SandboxEscrowProvider } from '@/lib/escrow/sandbox-provider';
 import { RepaymentScheduleService } from '@/lib/servicing/schedule-service';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
-import { assertAgreementFunded } from '@/lib/funding/payin-service';
+import { assertAgreementFunded, dateStr } from '@/lib/funding/payin-service';
 import { postDisbursementSettled } from '@/lib/accounting/escrow-postings';
 
 export const SANDBOX_DISBURSEMENT_MARKER = 'SIMULATED_DISBURSEMENT — NO REAL MONEY MOVED';
@@ -144,7 +144,16 @@ export class DisbursementService {
 
       const source = (await c.query(`SELECT id FROM escrow_provider_accounts WHERE account_type = 'DISBURSEMENT' AND is_active = TRUE ORDER BY id LIMIT 1;`)).rows[0];
       if (!source) throw new Error('ESCROW_ACCOUNT_NOT_CONFIGURED: no active lenders\' (disbursement) escrow account.');
-      const funded = await assertAgreementFunded(c, String(d.agreement_id), await debitParts(c, d.id), istBusinessDate(), true);
+      // If the escrow transfer was already made and its UNKNOWN status was later settled as SUCCESS by
+      // reconciliation (Phase 65H), the money left on the bank's value date: use that date for the T+1
+      // check and as the disbursement value date, not the day the operator re-runs execution.
+      const prior = (await c.query(
+        `SELECT t.status, l.value_date FROM escrow_transfer_requests t
+           LEFT JOIN escrow_recon_items i ON i.id = t.status_resolved_by_recon_item_id
+           LEFT JOIN escrow_statement_lines l ON l.id = i.statement_line_id
+          WHERE t.idempotency_key = $1;`, [`disb-${d.disbursement_uuid}`])).rows[0];
+      const bankValueDate = prior?.status === 'SUCCESS' && prior?.value_date ? dateStr(prior.value_date) : null;
+      const funded = await assertAgreementFunded(c, String(d.agreement_id), await debitParts(c, d.id), bankValueDate || istBusinessDate(), true);
 
       const transfer = await new SandboxEscrowProvider().initiateTransfer({
         transferType: 'DISBURSEMENT_TO_BORROWER',
@@ -169,7 +178,7 @@ export class DisbursementService {
         return { disbursement: (await c.query(`SELECT * FROM p2p_disbursements WHERE id = $1;`, [d.id])).rows[0], isExisting: false, failed: reason };
       }
 
-      const valueDate = istBusinessDate();
+      const valueDate = bankValueDate || istBusinessDate();
       const settled = (await c.query(
         `UPDATE p2p_disbursements SET status = 'SETTLED', value_date = $2, settled_at = CURRENT_TIMESTAMP, utr_number = $3, provider_reference = $4,
            escrow_request_uuid = $5, failure_reason = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *;`,
@@ -215,6 +224,14 @@ export class DisbursementService {
       if (d.status === 'CANCELLED') return { disbursement: d, isExisting: true };
       if (d.status !== 'REQUESTED' && d.status !== 'APPROVED') {
         throw new Error(`INVALID_DISBURSEMENT_STATE: disbursement is '${d.status}'; only REQUESTED or APPROVED disbursements can be cancelled.`);
+      }
+      if (d.escrow_request_uuid) {
+        // A transfer was attempted. Unless the bank definitively failed it, money may have left the
+        // escrow: the disbursement must be settled through reconciliation, not cancelled.
+        const t = (await c.query(`SELECT status FROM escrow_transfer_requests WHERE request_uuid = $1;`, [d.escrow_request_uuid])).rows[0];
+        if (t && t.status !== 'FAILED') {
+          throw new Error(`TRANSFER_IN_FLIGHT: the escrow transfer for this disbursement is '${t.status}'; resolve it through reconciliation before cancelling.`);
+        }
       }
       if (!isChecker) {
         if (d.status === 'APPROVED') throw new Error('UNAUTHORIZED_ACTOR_ROLE: an approved disbursement can only be cancelled by a checker.');

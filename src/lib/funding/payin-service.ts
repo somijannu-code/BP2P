@@ -196,7 +196,7 @@ export class LenderPayinService {
     const asOf = opts.asOf || today;
     if (!DATE_RE.test(asOf) || Number.isNaN(Date.parse(`${asOf}T00:00:00Z`))) throw new Error(`INVALID_BUSINESS_DATE: '${asOf}'.`);
     if (asOf > today) throw new Error(`FUTURE_BUSINESS_DATE_REFUSED: ${asOf} is after today's Indian business date ${today}.`);
-    const summary = { callsExpired: 0, callsCancelled: 0, payinsExpired: 0, refunded: 0, refundFailures: 0, t1Breaches: 0 };
+    const summary = { callsExpired: 0, callsCancelled: 0, payinsExpired: 0, refunded: 0, refundFailures: 0, t1Breaches: 0, blockedByTransferInFlight: 0 };
 
     // 1. Close calls that can no longer be funded.
     const closing = (await (await PostgresConnectionManager.getClient()).query(
@@ -208,6 +208,17 @@ export class LenderPayinService {
       await tx(async (c) => {
         const call = (await c.query(`SELECT * FROM p2p_funding_calls WHERE id = $1 FOR UPDATE;`, [f.id])).rows[0];
         if (!['OPEN', 'FUNDED'].includes(call.status)) return;
+        // Never refund lenders while a disbursement transfer for this loan may have reached the borrower
+        // (status UNKNOWN / in progress): that could pay out the same money twice. Reconcile first.
+        const inFlight = (await c.query(
+          `SELECT 1 FROM p2p_disbursements d JOIN escrow_transfer_requests t ON t.request_uuid = d.escrow_request_uuid
+            WHERE d.agreement_id = $1 AND d.status = 'APPROVED' AND t.status IN ('UNKNOWN', 'PROCESSING', 'SUBMITTED', 'PENDING', 'CREATED') LIMIT 1;`,
+          [call.agreement_id])).rows[0];
+        if (inFlight) {
+          summary.blockedByTransferInFlight++;
+          await event(c, call.id, null, 'REFUND_HELD_TRANSFER_IN_FLIGHT', call.status, call.status, null, 'SYSTEM', 'disbursement transfer status unknown — reconcile before any refund');
+          return;
+        }
         const expired = call.status === 'OPEN' && dateStr(call.pay_by_date) < asOf;
         const to = expired ? 'EXPIRED' : 'CANCELLED';
         const reason = expired ? 'pay-by date passed before all lenders paid' : 'T+1: received funds not disbursed in time';

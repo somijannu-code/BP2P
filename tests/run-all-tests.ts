@@ -119,6 +119,7 @@ import { runPhase65DisbursementCancelTests } from './phase-65/disbursement-cance
 import { runPhase65DisbursementDeskTests } from './phase-65/disbursement-desk.test';
 import { runPhase65EscrowLedgerTests } from './phase-65/escrow-ledger.test';
 import { runPhase65EscrowReconciliationTests } from './phase-65/escrow-reconciliation.test';
+import { runPhase65UnknownTransferSafetyTests } from './phase-65/unknown-transfer-safety.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -248,6 +249,7 @@ async function main() {
     { name: 'Phase 65F Disbursement Desk', fn: runPhase65DisbursementDeskTests },
     { name: 'Phase 65G Escrow ledger postings and controls', fn: runPhase65EscrowLedgerTests },
     { name: 'Phase 65H Escrow reconciliation', fn: runPhase65EscrowReconciliationTests },
+    { name: 'Phase 65I Unknown-status transfer safety', fn: runPhase65UnknownTransferSafetyTests },
   ];
 
   // Optional sharding for constrained runners: TEST_SHARD=k/n runs the k-th contiguous slice of

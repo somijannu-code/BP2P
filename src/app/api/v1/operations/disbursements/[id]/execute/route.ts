@@ -20,7 +20,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     const r = await DisbursementService.execute({ disbursementId: id, actorUserId: actor, actorRole: auth.role });
     const failed = (r as any).failed;
     return NextResponse.json(
-      serialize({ success: !failed, isExisting: r.isExisting, disbursement: r.disbursement, schedule: r.schedule ? { scheduleId: (r.schedule as any).schedule?.id, installments: (r.schedule as any).installments?.length } : null, ...(failed ? { code: 'DISBURSEMENT_TRANSFER_FAILED', error: failed } : {}) }),
+      serialize({ success: !failed, isExisting: r.isExisting, disbursement: r.disbursement, schedule: r.schedule ? { scheduleId: (r.schedule as any).schedule?.id, installments: (r.schedule as any).installments?.length } : null, ...(failed ? { code: failed === 'TRANSFER_STATUS_UNKNOWN' ? 'DISBURSEMENT_TRANSFER_STATUS_UNKNOWN' : 'DISBURSEMENT_TRANSFER_FAILED', error: failed === 'TRANSFER_STATUS_UNKNOWN' ? 'The bank has not confirmed this transfer. Do not retry or cancel: reconcile it against the bank statement.' : failed } : {}) }),
       { status: failed ? 502 : 200 }
     );
   } catch (err) {

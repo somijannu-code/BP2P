@@ -38,10 +38,11 @@ export async function runLenderPayinSweepJob(opts: { businessDate?: string; host
   try {
     const summary = await LenderPayinService.sweep({ asOf: businessDate });
     // Refund failures leave money in escrow: the run is FAILED so it is retried and alerted on.
-    const status = summary.refundFailures > 0 ? 'FAILED' : 'SUCCEEDED';
+    // Failed refunds or refunds held behind an in-flight transfer need same-day human action: FAILED alerts and allows retry.
+    const status = summary.refundFailures > 0 || summary.blockedByTransferInFlight > 0 ? 'FAILED' : 'SUCCEEDED';
     await db.query(
       `UPDATE scheduled_job_runs SET status = $2, finished_at = CURRENT_TIMESTAMP, result_summary = $3::jsonb, error_message = $4 WHERE id = $1;`,
-      [runId, status, JSON.stringify(summary), status === 'FAILED' ? `${summary.refundFailures} refund(s) failed — reconcile` : null]
+      [runId, status, JSON.stringify(summary), status === 'FAILED' ? `${summary.refundFailures} refund(s) failed, ${summary.blockedByTransferInFlight} held behind an in-flight transfer — reconcile` : null]
     );
     return { outcome: status as 'SUCCEEDED' | 'FAILED', businessDate, summary };
   } catch (err: any) {
