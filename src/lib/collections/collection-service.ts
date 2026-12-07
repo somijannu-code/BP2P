@@ -42,9 +42,16 @@ async function verifiedBank(c: DatabaseClient, participantId: string) {
 }
 
 export class CollectionService {
-  /** The borrower pays their own instalment (full outstanding amount). */
-  static async pay(p: { installmentId: string; borrowerParticipantId: string; authUserId: number; idempotencyKey: string }) {
+  /**
+   * The borrower pays their own instalment: the full outstanding amount, or a part of it (Phase 65 C:
+   * amountPaise, 1 ≤ amount ≤ outstanding; overpayment refused). The servicing engine applies interest
+   * first, then principal, and splits the payment across lenders exactly.
+   */
+  static async pay(p: { installmentId: string; borrowerParticipantId: string; authUserId: number; idempotencyKey: string; amountPaise?: string }) {
     if (!/^[A-Za-z0-9:_-]{8,128}$/.test(p.idempotencyKey || '')) throw new Error('INVALID_IDEMPOTENCY_KEY: 8–128 characters [A-Za-z0-9:_-] required.');
+    if (p.amountPaise !== undefined && (!/^\d{1,15}$/.test(String(p.amountPaise)) || BigInt(p.amountPaise) <= 0n)) {
+      throw new Error('INVALID_AMOUNT: amountPaise must be a whole number of paise greater than zero.');
+    }
     if (isLive()) {
       FinancialExecutionGate.assertOperationAllowed('COLLECTION');
       throw new Error('LIVE_COLLECTION_NOT_CONFIGURED: no licensed collection (eNACH / virtual account) adapter is configured; live repayment collection is blocked.');
@@ -52,7 +59,8 @@ export class CollectionService {
     return tx(async (c) => {
       const dup = (await c.query(`SELECT * FROM p2p_borrower_collections WHERE idempotency_key = $1;`, [p.idempotencyKey])).rows[0];
       if (dup) {
-        if (String(dup.borrower_id) !== String(p.borrowerParticipantId) || String(dup.installment_id) !== String(p.installmentId)) throw new Error('IDEMPOTENCY_KEY_REUSED: key already used.');
+        if (String(dup.borrower_id) !== String(p.borrowerParticipantId) || String(dup.installment_id) !== String(p.installmentId)
+          || (p.amountPaise !== undefined && String(dup.amount_paise) !== String(BigInt(p.amountPaise)))) throw new Error('IDEMPOTENCY_KEY_REUSED: key already used.');
         return { collection: dup, isExisting: true };
       }
       const inst = (await c.query(
@@ -62,8 +70,12 @@ export class CollectionService {
       // Another borrower's instalment is reported as not found (no enumeration).
       if (!inst || String(inst.borrower_id) !== String(p.borrowerParticipantId)) throw new Error(`INSTALLMENT_NOT_FOUND: ${p.installmentId}`);
       if (inst.agreement_status !== 'DISBURSED') throw new Error('LOAN_NOT_ACTIVE: repayments can be made only on a disbursed loan.');
-      const amount = BigInt(inst.outstanding_total_paise);
-      if (amount <= 0n || ['PAID', 'WAIVED', 'CANCELLED'].includes(inst.status)) throw new Error(`NOTHING_DUE: instalment is '${inst.status}' with nothing outstanding.`);
+      const outstanding = BigInt(inst.outstanding_total_paise);
+      if (outstanding <= 0n || ['PAID', 'WAIVED', 'CANCELLED'].includes(inst.status)) throw new Error(`NOTHING_DUE: instalment is '${inst.status}' with nothing outstanding.`);
+      const amount = p.amountPaise === undefined ? outstanding : BigInt(p.amountPaise);
+      if (amount > outstanding) {
+        throw new Error(`AMOUNT_EXCEEDS_OUTSTANDING: ${amount} paise is more than the ${outstanding} paise outstanding on this instalment; overpayments are not accepted.`);
+      }
       const acct = (await c.query(`SELECT id FROM escrow_provider_accounts WHERE account_type = 'COLLECTION' AND is_active = TRUE ORDER BY id LIMIT 1;`)).rows[0];
       if (!acct) throw new Error('ESCROW_ACCOUNT_NOT_CONFIGURED: no active Borrowers\' (collection) escrow account.');
       const bank = await verifiedBank(c, p.borrowerParticipantId);
