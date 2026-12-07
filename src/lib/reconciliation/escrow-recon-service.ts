@@ -7,7 +7,7 @@
 //      statement line by direction + bank reference (UTR); amounts must be equal.
 //   3. Exceptions — resolved by maker (proposal + notes) and an independent checker (approval).
 //      A transfer whose status is UNKNOWN can be settled only this way, backed by statement evidence.
-// The old EscrowReconciliationEngine is left in place for its legacy tests; new work uses this service.
+// Replaces the legacy EscrowReconciliationEngine (retired in Phase 65O).
 // =============================================================================
 
 import crypto from 'crypto';
@@ -191,6 +191,32 @@ export class EscrowReconService {
       }
       return run;
     });
+  }
+
+  /** Escrow accounts for the reconciliation screen (masked account numbers only). */
+  static async listAccounts() {
+    const db = await PostgresConnectionManager.getClient();
+    const rows = (await db.query(`SELECT id, account_uuid, account_number, account_type, bank_name, is_active FROM escrow_provider_accounts ORDER BY id;`)).rows;
+    return rows.map((r: any) => ({
+      id: String(r.id), accountUuid: r.account_uuid, accountType: r.account_type, bankName: r.bank_name, isActive: r.is_active,
+      label: r.account_type === 'DISBURSEMENT' ? "Lenders' Escrow" : r.account_type === 'COLLECTION' ? "Borrowers' Escrow" : r.account_type,
+      accountNumberMasked: `XXXX-XXXX-${String(r.account_number || '').replace(/[^0-9]/g, '').slice(-4)}`,
+    }));
+  }
+
+  /** Recent runs, newest first, optionally for one account and/or business date. */
+  static async listRuns(p: { escrowAccountId?: string; businessDate?: string; limit?: number } = {}) {
+    if (p.escrowAccountId !== undefined && !/^\d+$/.test(p.escrowAccountId)) throw new Error('INVALID_ACCOUNT: escrowAccountId must be numeric.');
+    if (p.businessDate !== undefined && !DATE_RE.test(p.businessDate)) throw new Error('INVALID_DATE: businessDate must be YYYY-MM-DD.');
+    const db = await PostgresConnectionManager.getClient();
+    const limit = Math.min(Math.max(Number(p.limit) || 50, 1), 200);
+    const rows = (await db.query(
+      `SELECT r.*, (SELECT COUNT(*)::int FROM escrow_recon_items i WHERE i.run_id = r.id AND i.resolution_status IN ('OPEN', 'PROPOSED')) AS open_items
+         FROM escrow_recon_runs r
+        WHERE ($1::bigint IS NULL OR r.escrow_account_id = $1::bigint) AND ($2::date IS NULL OR r.business_date = $2::date)
+        ORDER BY r.business_date DESC, r.id DESC LIMIT $3;`,
+      [p.escrowAccountId ?? null, p.businessDate ?? null, limit])).rows;
+    return rows.map((r: any) => ({ ...r, business_date: d10(r.business_date) }));
   }
 
   static async getRun(id: string) {

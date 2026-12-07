@@ -32,7 +32,7 @@ interface Row {
   lenders: number;
   stage: Stage;
   fundingCall: { id: string; status: string; payByDate: string | null; paid: number; total: number; mustClearBy: string | null; clearsToday: boolean } | null;
-  disbursement: { id: string; status: string; netPaise: string; makerUserId: string | null; checkerUserId: string | null; valueDate: string | null; utr: string | null; beneficiaryMasked: string; failureReason: string | null } | null;
+  disbursement: { id: string; status: string; netPaise: string; makerUserId: string | null; checkerUserId: string | null; makerLabel: string | null; checkerLabel: string | null; valueDate: string | null; utr: string | null; beneficiaryMasked: string; failureReason: string | null } | null;
 }
 
 type ActionKind = 'OPEN_CALL' | 'REQUEST' | 'APPROVE' | 'EXECUTE' | 'CANCEL';
@@ -224,6 +224,12 @@ export default function AdminDisbursementDeskPage() {
                             {r.disbursement.valueDate && <> • value {r.disbursement.valueDate}</>}
                             {r.disbursement.utr && <> • UTR {r.disbursement.utr}</>}
                           </div>
+                          {(r.disbursement.makerLabel || r.disbursement.checkerLabel) && (
+                            <div className="text-[11px] text-slate-500">
+                              {r.disbursement.makerLabel && <>Requested by {r.disbursement.makerLabel}</>}
+                              {r.disbursement.checkerLabel && <> • approved by {r.disbursement.checkerLabel}</>}
+                            </div>
+                          )}
                           {r.disbursement.failureReason && <div className="text-[11px] text-rose-600">{r.disbursement.failureReason}</div>}
                         </>
                       ) : <span className="text-slate-400">—</span>}
