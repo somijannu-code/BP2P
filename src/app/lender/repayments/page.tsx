@@ -29,6 +29,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
+import { LenderRepaymentPayoutsPanel } from '@/components/lender/LenderRepaymentPayoutsPanel';
 
 export default function LenderRepaymentsPage() {
   const [loading, setLoading] = useState<boolean>(true);
@@ -119,6 +120,9 @@ export default function LenderRepaymentsPage() {
       </div>
 
       <ModelABanner />
+
+      {/* Phase 65K: actual repayment shares paid out from the Borrowers' Escrow */}
+      <LenderRepaymentPayoutsPanel />
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

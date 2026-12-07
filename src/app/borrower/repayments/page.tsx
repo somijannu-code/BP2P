@@ -7,7 +7,6 @@
 // =============================================================================
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
 import {
   BorrowerPageHeader,
   BorrowerStatCard,
@@ -16,18 +15,12 @@ import {
 import {
   Calendar,
   DollarSign,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
   CreditCard,
   ShieldCheck,
-  X,
-  Send,
   Building,
   RefreshCw,
-  QrCode,
-  ArrowRight,
 } from 'lucide-react';
+import { BorrowerEmiPaymentsPanel } from '@/components/borrower/BorrowerEmiPaymentsPanel';
 
 interface ServicingDashboard {
   activeLoansCount?: number;
@@ -46,10 +39,6 @@ export default function BorrowerRepaymentsPage() {
   const [dashboard, setDashboard] = useState<ServicingDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [selectedInstallment, setSelectedInstallment] = useState<any | null>(null);
-  const [simulatingPayment, setSimulatingPayment] = useState(false);
-  const [paymentSuccess, setPaymentSuccess] = useState<string | null>(null);
 
   const fetchServicingData = async () => {
     setLoading(true);
@@ -74,44 +63,9 @@ export default function BorrowerRepaymentsPage() {
     fetchServicingData();
   }, []);
 
-  const handleSimulatePayment = async () => {
-    if (!selectedInstallment) return;
-    setSimulatingPayment(true);
-    setError(null);
-
-    try {
-      const res = await fetch('/api/v1/servicing/payments/simulate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          loanId: Number(selectedInstallment.loan_id),
-          installmentNumber: Number(selectedInstallment.installment_number),
-          amountPaise: selectedInstallment.total_installment_paise,
-          chargesPaise: '0',
-          simulateDate: new Date().toISOString(),
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to process simulated payment.');
-      }
-
-      setPaymentSuccess(
-        `EMI #${selectedInstallment.installment_number} for ₹${(
-          Number(selectedInstallment.total_installment_paise) / 100
-        ).toLocaleString('en-IN')} paid successfully!`
-      );
-      setShowPaymentModal(false);
-      setSelectedInstallment(null);
-      await fetchServicingData();
-      setTimeout(() => setPaymentSuccess(null), 5000);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setSimulatingPayment(false);
-    }
-  };
+  // Phase 65K: paying goes through the "Pay your EMI" panel (borrower's own payment into the
+  // Borrowers' Escrow). The old simulator called an operations-only endpoint and always failed.
+  const goToPayPanel = () => document.getElementById('pay-emi')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const nextDue = dashboard?.nextDueInstallment;
   const nextDueRupees = nextDue ? Number(nextDue.totalAmountPaise) / 100 : 0;
@@ -136,12 +90,12 @@ export default function BorrowerRepaymentsPage() {
         }
       />
 
-      {paymentSuccess && (
-        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          <span>{paymentSuccess}</span>
-        </div>
-      )}
+      <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300">
+        <strong>Sandbox Payment Simulator:</strong> repayments in this environment are simulated — no bank account is debited and no real money moves.
+      </div>
+
+      {/* Phase 65K: borrower pays into the Borrowers' Escrow Account */}
+      <BorrowerEmiPaymentsPanel />
 
       {error && <ErrorState title="Servicing Error" message={error} onRetry={fetchServicingData} />}
 
@@ -201,15 +155,7 @@ export default function BorrowerRepaymentsPage() {
 
         {nextDue && (
           <button
-            onClick={() => {
-              setSelectedInstallment({
-                loan_id: nextDue.loanId,
-                installment_number: nextDue.installmentNumber,
-                due_date: nextDue.dueDate,
-                total_installment_paise: nextDue.totalAmountPaise,
-              });
-              setShowPaymentModal(true);
-            }}
+            onClick={goToPayPanel}
             className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors shrink-0"
           >
             Pay Next EMI (₹{nextDueRupees.toLocaleString('en-IN')})
@@ -297,10 +243,7 @@ export default function BorrowerRepaymentsPage() {
                       <td className="py-3 px-3 text-right">
                         {isPending && (
                           <button
-                            onClick={() => {
-                              setSelectedInstallment(row);
-                              setShowPaymentModal(true);
-                            }}
+                            onClick={goToPayPanel}
                             className="px-2.5 py-1 rounded text-[11px] font-semibold bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300 hover:bg-blue-100"
                           >
                             Pay
@@ -316,65 +259,6 @@ export default function BorrowerRepaymentsPage() {
         )}
       </div>
 
-      {/* Payment Instructions & Simulation Modal */}
-      {showPaymentModal && selectedInstallment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 max-w-md w-full shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Pay Installment #{selectedInstallment.installment_number}
-                </h3>
-                <span className="text-xs text-slate-400">
-                  Loan #{selectedInstallment.loan_id} • Amount: ₹
-                  {(Number(selectedInstallment.total_installment_paise) / 100).toLocaleString('en-IN')}
-                </span>
-              </div>
-              <button
-                onClick={() => setShowPaymentModal(false)}
-                className="text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Escrow Account Details */}
-            <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 text-xs space-y-2">
-              <span className="font-bold text-slate-900 dark:text-white block uppercase text-[10px] tracking-wider">
-                Virtual Escrow Settlement Coordinates
-              </span>
-              <div className="space-y-1 font-mono text-slate-700 dark:text-slate-300">
-                <p><strong>Account Name:</strong> Bankscart P2P Escrow</p>
-                <p><strong>Virtual A/C:</strong> BKST00{selectedInstallment.loan_id}EM{selectedInstallment.installment_number}</p>
-                <p><strong>IFSC:</strong> ICIC0000104</p>
-                <p><strong>UPI ID:</strong> bankscart.escrow@icici</p>
-              </div>
-            </div>
-
-            <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
-              <span className="font-bold shrink-0">Sandbox Notice:</span>
-              <span><strong>Sandbox Payment Simulator:</strong> Payments in this sandbox mode simulate immediate settlement and reducing-balance amortization ledger allocation without moving actual money or initiating real banking transactions.</span>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <button
-                onClick={() => setShowPaymentModal(false)}
-                className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSimulatePayment}
-                disabled={simulatingPayment}
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-xs transition-colors"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{simulatingPayment ? 'Processing...' : 'Simulate Payment'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
