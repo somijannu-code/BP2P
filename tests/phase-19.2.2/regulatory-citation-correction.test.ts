@@ -282,10 +282,10 @@ export async function runPhase1922RegulatoryCitationTests(): Promise<{
       'src/lib/underwriting/engine.ts',
       'src/lib/underwriting/service.ts',
       'src/lib/onboarding/borrower.ts',
-      'src/components/borrower/BorrowerFinancialProfileForm.tsx',
-      'src/components/admin/UnderwriterReviewDashboard.tsx',
-      'src/components/admin/InstitutionalOperationsLanding.tsx',
-      'src/components/admin/OperationsServicingConsole.tsx',
+      // The four UI components previously listed here were never imported by any page and were
+      // retired in the Phase 65K clean-up; the active loan-request path is audited instead.
+      'src/lib/loan-request/service.ts',
+      'src/lib/loan-request/types.ts',
     ];
 
     for (const relPath of targetFiles) {
@@ -306,18 +306,13 @@ export async function runPhase1922RegulatoryCitationTests(): Promise<{
     }
   });
 
-  await test('3.2 Verify presence of Paragraph 27 in active borrower declaration', async () => {
+  await test('3.2 Verify presence of Paragraphs 27 and 30 in the active borrower loan-request path', async () => {
+    // The orphaned BorrowerFinancialProfileForm (never rendered) was retired in Phase 65K; the rules
+    // are enforced and cited by the loan-request service that the borrower API actually uses.
     const rootDir = path.resolve(__dirname, '../../');
-    const formPath = path.join(rootDir, 'src/components/borrower/BorrowerFinancialProfileForm.tsx');
-    const content = fs.readFileSync(formPath, 'utf8');
-    assert.ok(
-      content.includes('Paragraph 27'),
-      'BorrowerFinancialProfileForm must cite Paragraph 27'
-    );
-    assert.ok(
-      content.includes('Paragraph 30'),
-      'BorrowerFinancialProfileForm must cite Paragraph 30'
-    );
+    const content = fs.readFileSync(path.join(rootDir, 'src/lib/loan-request/service.ts'), 'utf8');
+    assert.ok(content.includes('Paragraph 27'), 'Loan-request service must cite Paragraph 27');
+    assert.ok(content.includes('Paragraph 30'), 'Loan-request service must cite Paragraph 30');
   });
 
   // ---------------------------------------------------------------------------

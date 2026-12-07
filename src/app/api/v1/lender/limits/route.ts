@@ -26,16 +26,22 @@ export async function GET(req: NextRequest) {
     const ctx = await LenderAuthHelper.resolveLender(req);
     const db = await PostgresConnectionManager.getClient();
 
-    // Fetch lender profile escrow float and CA verification metadata
+    // CA verification metadata. (The legacy standing "escrow float" wallet is not used: under RBI's
+    // T+1 rule lender money is held only per loan, as pay-ins — see pendingPayins below.)
     const profRes = await db.query<any>(
-      `SELECT unallocated_escrow_float_paise, ca_cert_document_id, ca_cert_verified_at,
+      `SELECT ca_cert_document_id, ca_cert_verified_at,
               ca_cert_expiry_date, ca_cert_verification_status, ca_udin, ca_certified_net_worth_paise
        FROM lender_profiles
        WHERE participant_id = $1;`,
       [ctx.lenderId.toString()]
     );
     const prof = profRes.rows[0] || {};
-    const escrowFloatPaise = BigInt(prof.unallocated_escrow_float_paise || 0);
+    const payinRes = await db.query<any>(
+      `SELECT COALESCE(SUM(amount_paise) FILTER (WHERE status = 'AWAITING_FUNDS'), 0) AS awaiting,
+              COALESCE(SUM(amount_paise) FILTER (WHERE status = 'RECEIVED'), 0) AS in_escrow
+         FROM p2p_lender_payins WHERE lender_id = $1;`,
+      [ctx.lenderId.toString()]
+    );
 
     // Delegate canonical statutory exposure computation (enforces Phase 22.1 Maker-Checker Fail-Safe)
     const exposure = await LenderExposureService.calculateLenderExposure(
@@ -85,10 +91,13 @@ export async function GET(req: NextRequest) {
             activePlatformPaise: exposure.onPlatformActiveInvestmentsPaise.toString(),
             inFlightCommitmentsPaise: exposure.onPlatformActiveCommitmentsPaise.toString(),
             declaredOutsideP2pExposurePaise: exposure.declaredOutsideP2pExposurePaise.toString(),
-            unallocatedEscrowFloatPaise: escrowFloatPaise.toString(),
             totalUtilizedPaise: totalUtilizedPaise.toString(),
             remainingHeadroomPaise: remainingHeadroomPaise.toString(),
             utilizationPercentage,
+          },
+          pendingPayins: {
+            awaitingPaymentPaise: String(payinRes.rows[0]?.awaiting ?? '0'),
+            heldInLendersEscrowPaise: String(payinRes.rows[0]?.in_escrow ?? '0'),
           },
           regulatoryReferences: {
             singleBorrowerRule:

@@ -6,7 +6,7 @@
 
 import { 
   IEscrowProvider, EscrowAccountInfo, EscrowTransferInstruction, 
-  EscrowTransferResult, EscrowStatementLine, ReconciliationBatchSummary 
+  EscrowTransferResult, EscrowStatementLine
 } from './types';
 import { FinancialExecutionGate } from '../safety/execution-gate';
 import { DatabaseClient, PostgresConnectionManager } from '../../db/client';
@@ -194,14 +194,5 @@ export class SandboxEscrowProvider implements IEscrowProvider {
       balancePaise: BigInt(r.balance_paise),
       isReconciled: r.is_reconciled,
     }));
-  }
-
-  /**
-   * Executes reconciliation for a daily batch
-   */
-  public async reconcileDailyBatch(reconciliationDate: string): Promise<ReconciliationBatchSummary> {
-    const { EscrowReconciliationEngine } = require('./reconciliation');
-    const engine = new EscrowReconciliationEngine(this.client);
-    return engine.runDailyReconciliation(reconciliationDate);
   }
 }

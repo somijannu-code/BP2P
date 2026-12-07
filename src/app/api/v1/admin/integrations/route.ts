@@ -11,11 +11,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { PostgresConnectionManager } from '@/db/client';
-import { EscrowReconciliationEngine } from '@/lib/escrow/reconciliation';
+import { EscrowReconService } from '@/lib/reconciliation/escrow-recon-service';
+import { istBusinessDate } from '@/lib/servicing/date-utils';
 import { FineractSyncService } from '@/lib/fineract/sync';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { ProviderStatusService } from '@/lib/infra/provider-status';
-import { requireExactRole } from '@/lib/auth/route-auth';
+import { requireExactRole, resolveActorUserId } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,9 +86,10 @@ export async function GET(req: NextRequest) {
       outboxCounts[row.status] = parseInt(row.count, 10);
     }
 
-    // 6. Recent Reconciliation Batches
+    // 6. Recent reconciliation runs (Phase 65H engine; the legacy batch engine was retired)
     const batchesRes = await client.query(
-      `SELECT * FROM escrow_reconciliation_batches ORDER BY id DESC LIMIT 3;`
+      `SELECT id, run_uuid, escrow_account_id, business_date, run_number, status, matched_count, exception_count, created_at
+         FROM escrow_recon_runs ORDER BY id DESC LIMIT 3;`
     );
 
     // 7. Fineract GL Mappings
@@ -142,9 +144,25 @@ export async function POST(req: NextRequest) {
     const client = await PostgresConnectionManager.getClient();
 
     if (action === 'RUN_RECONCILIATION') {
-      const reconEngine = new EscrowReconciliationEngine(client);
-      const today = new Date().toISOString().split('T')[0];
-      const summary = await reconEngine.runDailyReconciliation(today);
+      // Reconciles every active escrow account for today's Indian business date with the Phase 65H
+      // engine (per account, pay-ins / collections / transfers matched by direction + UTR + amount).
+      // Exceptions are resolved maker-checker under /api/v1/operations/reconciliation.
+      const actor = resolveActorUserId(auth);
+      const today = istBusinessDate();
+      const accounts = (await client.query(`SELECT id FROM escrow_provider_accounts WHERE is_active = TRUE ORDER BY id;`)).rows;
+      const runs: any[] = [];
+      for (const a of accounts) {
+        runs.push(await EscrowReconService.run({ escrowAccountId: String(a.id), businessDate: today, actorUserId: actor, actorRole: auth.role }));
+      }
+      const matchedCount = runs.reduce((n, r) => n + Number(r.matched_count), 0);
+      const unmatchedCount = runs.reduce((n, r) => n + Number(r.exception_count), 0);
+      const summary = {
+        reconciliationDate: today,
+        status: unmatchedCount === 0 ? 'MATCHED' : 'EXCEPTIONS',
+        matchedCount,
+        unmatchedCount,
+        runs: runs.map((r) => ({ id: String(r.id), escrowAccountId: String(r.escrow_account_id), runNumber: r.run_number, status: r.status })),
+      };
       return NextResponse.json(serializeBigInts({ success: true, summary }));
     }
 

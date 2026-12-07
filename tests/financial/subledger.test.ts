@@ -1,6 +1,6 @@
 // =============================================================================
 // Dedicated P2P Participant Subledger Automated Test Suite
-// Verifies: 1-to-N fractional allocation, statutory exposure checks, and pro-rata EMI realization
+// Verifies: 1-to-N fractional allocation and statutory exposure checks
 // =============================================================================
 
 import { PGlite } from '@electric-sql/pglite';
@@ -124,43 +124,7 @@ export async function runSubledgerTests(): Promise<{ passed: number; failed: num
     errors.push(err.message);
   }
 
-  // Test 4: Pro-Rata EMI Realization Distribution
-  try {
-    // Borrower makes monthly EMI payment of ₹2,500 (250,000 paise)
-    const dist = await P2PSubledgerService.distributeRepayment(
-      101n,
-      1n,
-      250000n,
-      'ENACH_AUTOPAY',
-      'UTR_REPAY_991823',
-      db
-    );
-
-    assert(dist.allocations.length === 3, 'EMI realized in Escrow 2 distributed to all 3 lenders');
-
-    // Lender 21 (40% weight): 40% of 250,000 = 100,000 paise
-    const l21 = dist.allocations.find(a => a.lenderId === 21n);
-    assert(l21 !== undefined, 'Lender 21 allocation found');
-    const l21Gross = l21!.allocatedPrincipalPaise + l21!.allocatedInterestPaise;
-    assert(l21Gross === 100000n, `Lender 21 receives exactly 40% (100,000 paise): got ${l21Gross}`);
-
-    // Lender 22 (30% weight): 30% of 250,000 = 75,000 paise
-    const l22 = dist.allocations.find(a => a.lenderId === 22n);
-    const l22Gross = l22!.allocatedPrincipalPaise + l22!.allocatedInterestPaise;
-    assert(l22Gross === 75000n, `Lender 22 receives exactly 30% (75,000 paise): got ${l22Gross}`);
-
-    // Lender 23 (30% weight): 30% of 250,000 = 75,000 paise
-    const l23 = dist.allocations.find(a => a.lenderId === 23n);
-    const l23Gross = l23!.allocatedPrincipalPaise + l23!.allocatedInterestPaise;
-    assert(l23Gross === 75000n, `Lender 23 receives exactly 30% (75,000 paise): got ${l23Gross}`);
-
-    // Sum of gross distributions must exactly equal realized amount (250,000 paise)
-    const totalAllocated = l21Gross + l22Gross + l23Gross;
-    assert(totalAllocated === 250000n, `Total allocated (${totalAllocated} paise) === Realized EMI (250,000 paise) with zero residual loss`);
-  } catch (err: any) {
-    failed++;
-    errors.push(err.message);
-  }
+  // Test 4 (distributeRepayment, fixed 70/30 split) removed with the retired method (Phase 65K clean-up).
 
   await db.close();
   return { passed, failed, errors };

@@ -1,12 +1,14 @@
 // =============================================================================
 // Automated Escrow Integration & 3-Way Reconciliation Test Suite
 // Verifies: Dual escrow accounts, transfer execution, idempotency, safety gate,
-//           and automated reconciliation with exception detection.
+//           and reconciliation with exception detection (Phase 65H EscrowReconService;
+//           the legacy EscrowReconciliationEngine was retired in Phase 65K).
 // =============================================================================
 
 import { PostgresConnectionManager } from '../../src/db/client';
 import { SandboxEscrowProvider } from '../../src/lib/escrow/sandbox-provider';
-import { EscrowReconciliationEngine } from '../../src/lib/escrow/reconciliation';
+import { EscrowReconService } from '../../src/lib/reconciliation/escrow-recon-service';
+import { istBusinessDate } from '../../src/lib/servicing/date-utils';
 import { FinancialExecutionGate, FinancialSecurityException } from '../../src/lib/safety/execution-gate';
 import { EscrowTransferInstruction } from '../../src/lib/escrow/types';
 import crypto from 'crypto';
@@ -31,7 +33,6 @@ export async function runEscrowTests(): Promise<{ passed: number; failed: number
 
   const client = await PostgresConnectionManager.getClient();
   const provider = new SandboxEscrowProvider(client);
-  const reconEngine = new EscrowReconciliationEngine(client);
 
   try {
     // 1. Account Info Retrieval
@@ -87,7 +88,7 @@ export async function runEscrowTests(): Promise<{ passed: number; failed: number
     }
 
     // 4. Automated 3-Way Daily Reconciliation
-    const testDate = new Date().toISOString().split('T')[0];
+    const testDate = istBusinessDate();
 
     // Seed test bank statement lines
     // 4a. A matching line for the successful transfer above
@@ -148,31 +149,30 @@ export async function runEscrowTests(): Promise<{ passed: number; failed: number
         'UTR_ORPHAN_APP_TXN_002',
         `IDEM_ORPHAN_${Date.now()}`,
         'sandbox',
-        `${testDate} 10:00:00Z`,
+        `${testDate}T10:00:00+05:30`,
       ]
     );
 
     // Run reconciliation for testDate
-    const batchSummary = await reconEngine.runDailyReconciliation(testDate);
-    assert(batchSummary.reconciliationDate === testDate, 'Reconciliation batch executed for target date');
-    assert(batchSummary.matchedCount >= 1, 'At least 1 transaction successfully matched');
-    assert(batchSummary.unmatchedCount >= 2, 'Unmatched discrepancies correctly identified');
-    assert(batchSummary.status === 'DISCREPANCY_FLAGGED', 'Batch flagged with status DISCREPANCY_FLAGGED');
+    const run = await EscrowReconService.run({ escrowAccountId: '1', businessDate: testDate, actorUserId: 1, actorRole: 'OPERATIONS' });
+    assert(Number(run.run_number) >= 1 && String(run.escrow_account_id) === '1', 'Reconciliation run recorded for the Lenders\' Escrow account');
+    const detail = await EscrowReconService.getRun(String(run.id));
+    const items: any[] = detail?.items || [];
+    const matched = items.find((i) => i.kind === 'MATCHED' && i.bank_reference === transferRes.utrNumber);
+    assert(!!matched, 'Transfer matched to its bank statement line by UTR and amount');
+    assert(run.status === 'EXCEPTIONS' && Number(run.exception_count) >= 2, 'Run flagged with EXCEPTIONS status');
 
-    const missingInBank = batchSummary.exceptions.find((e) => e.type === 'MISSING_IN_BANK');
+    const missingInBank = items.find((i) => i.kind === 'MISSING_IN_BANK' && i.bank_reference === 'UTR_ORPHAN_APP_TXN_002');
     assert(!!missingInBank, 'MISSING_IN_BANK exception detected for orphan app transfer');
 
-    const missingInApp = batchSummary.exceptions.find((e) => e.type === 'MISSING_IN_APP');
+    const missingInApp = items.find((i) => i.kind === 'MISSING_IN_APP' && i.bank_reference === 'UTR_UNKNOWN_BANK_TXN_001');
     assert(!!missingInApp, 'MISSING_IN_APP exception detected for unknown bank debit');
 
-    // Verify exception was written to database
-    const dbExRes = await client.query(
-      `SELECT e.* FROM reconciliation_exceptions e
-       JOIN escrow_reconciliation_batches b ON e.batch_id = b.id
-       WHERE b.batch_uuid = $1;`,
-      [batchSummary.batchUuid]
+    const openItems = await client.query(
+      `SELECT COUNT(*)::int AS n FROM escrow_recon_items WHERE run_id = $1 AND resolution_status = 'OPEN';`,
+      [String(run.id)]
     );
-    assert(dbExRes.rows.length >= 2, 'Reconciliation exceptions persisted to reconciliation_exceptions table');
+    assert(Number(openItems.rows[0].n) >= 2, 'Reconciliation exceptions persisted as open items for maker-checker resolution');
 
   } catch (err: any) {
     failed++;

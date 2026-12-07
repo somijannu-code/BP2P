@@ -64,30 +64,9 @@ export interface EscrowStatementLine {
   isReconciled: boolean;
 }
 
-export interface ReconciliationBatchSummary {
-  batchUuid: string;
-  reconciliationDate: string;
-  totalBankCreditsPaise: bigint;
-  totalBankDebitsPaise: bigint;
-  totalAppCreditsPaise: bigint;
-  totalAppDebitsPaise: bigint;
-  matchedCount: number;
-  unmatchedCount: number;
-  status: 'MATCHED' | 'DISCREPANCY_FLAGGED' | 'APPROVED_BY_OPS';
-  exceptions: Array<{
-    type: 'MISSING_IN_BANK' | 'MISSING_IN_APP' | 'AMOUNT_MISMATCH' | 'TIMING_LAG' | 'UNEXPECTED_BALANCE';
-    referenceId: string;
-    expectedAmountPaise?: bigint;
-    actualAmountPaise?: bigint;
-    discrepancyAmountPaise: bigint;
-    investigationNotes?: string;
-  }>;
-}
-
 export interface IEscrowProvider {
   getAccountInfo(accountUuid: string): Promise<EscrowAccountInfo>;
   initiateTransfer(instruction: EscrowTransferInstruction): Promise<EscrowTransferResult>;
   getTransactionStatus(requestUuid: string): Promise<EscrowTransferResult>;
   fetchStatement(accountUuid: string, date: string): Promise<EscrowStatementLine[]>;
-  reconcileDailyBatch(reconciliationDate: string): Promise<ReconciliationBatchSummary>;
 }
