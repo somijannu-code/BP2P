@@ -49,6 +49,7 @@ import { BorrowerAuthHelper } from '../../src/lib/borrower/borrower-auth';
 import { BorrowerLoanRequestService } from '../../src/lib/loan-request/service';
 import { DocumentVault } from '../../src/lib/security/document-vault';
 import { trackedTestToken } from '../helpers/tracked-session';
+import { acceptedDeclarations } from '../helpers/borrower-declarations';
 
 export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
   passed: number;
@@ -421,6 +422,7 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
       loanRequestId: createdLoanRequestId,
       authUserId: borrower1AuthUserId,
       consentAccepted: true,
+      ...acceptedDeclarations(),
       consentVersion: 'BANKSCART-LOAN-DISCLOSURE-2025-V1',
       consentText: 'I solemnly certify compliance with Paragraph 27 & 30.',
     });
@@ -462,6 +464,7 @@ export async function runPhase19BorrowerPortalModernizationTests(): Promise<{
         loanRequestId: draftToWithdraw.id,
         authUserId: borrower1AuthUserId,
         consentAccepted: true,
+        ...acceptedDeclarations(),
       });
     } catch {
       resubmitFailed = true;

@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
+import { missingDeclarations } from '@/lib/loan-request/declarations';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,12 +54,25 @@ export async function POST(
       );
     }
 
+    // F65-24: each declaration must be ticked, and the borrower must state (again, at submission) what they
+    // owe on other P2P platforms — 0 is a valid answer, a missing answer is not.
+    const missing = missingDeclarations(body.declarations);
+    const amount = body.declaredOtherP2pOutstandingPaise;
+    if (amount === undefined || amount === null || amount === '') missing.push('P2P_OTHER_PLATFORMS_AMOUNT');
+    if (missing.length > 0) {
+      return NextResponse.json(
+        { success: false, code: 'DECLARATION_REQUIRED', missing, error: `Please accept every declaration and state your outstanding P2P borrowing elsewhere. Missing: ${missing.join(', ')}.` },
+        { status: 400 }
+      );
+    }
+
     const submitted = await BorrowerLoanRequestService.submitRequest({
       loanRequestId: params.id,
       authUserId,
       consentAccepted,
-      consentVersion: body.consentVersion,
-      consentText: body.consentText,
+      declarations: body.declarations,
+      declarationsVersion: typeof body.declarationsVersion === 'string' ? body.declarationsVersion : '',
+      declaredOtherP2pOutstandingPaise: String(amount),
     });
 
     return NextResponse.json({
@@ -68,6 +82,13 @@ export async function POST(
     });
   } catch (err: any) {
     const msg = err.message || 'Submission failed';
+    const declCode = (/^(DECLARATION_REQUIRED|DECLARATIONS_VERSION_MISMATCH|INVALID_DECLARED_AMOUNT):/.exec(msg) || [])[1];
+    if (declCode) {
+      return NextResponse.json(
+        { success: false, code: declCode, error: msg.replace(/^[A-Z_]+:\s*/, '') },
+        { status: declCode === 'DECLARATIONS_VERSION_MISMATCH' ? 409 : 400 }
+      );
+    }
     const isIdor = msg.includes('FORBIDDEN_IDOR');
     const isCap = msg.includes('Statutory Limit Breach');
     const isGate = msg.includes('Eligibility Gate Failure') || msg.includes('Cannot re-submit') || isCap;

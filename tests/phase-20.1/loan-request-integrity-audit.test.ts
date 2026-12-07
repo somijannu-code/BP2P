@@ -13,6 +13,7 @@ import path from 'node:path';
 import { getDb, DatabaseClient } from '../../src/db/client';
 import { BorrowerLoanRequestService } from '../../src/lib/loan-request/service';
 import { MigrationRunner } from '../../src/db/migrate';
+import { acceptedDeclarations } from '../helpers/borrower-declarations';
 
 export async function runPhase201LoanRequestIntegrityAuditTests(): Promise<{
   passed: number;
@@ -316,6 +317,7 @@ export async function runPhase201LoanRequestIntegrityAuditTests(): Promise<{
         loanRequestId: draft.id,
         authUserId: 9505,
         consentAccepted: true,
+        ...acceptedDeclarations(),
       }, db);
     } catch (err: any) {
       submitFailed = true;
@@ -450,6 +452,7 @@ export async function runPhase201LoanRequestIntegrityAuditTests(): Promise<{
       loanRequestId: draft.id,
       authUserId: 9502,
       consentAccepted: true,
+      ...acceptedDeclarations(),
     }, db);
 
     await BorrowerLoanRequestService.startOperationsReview(submitted.id, 9510, 'MAKER', db);
@@ -508,6 +511,7 @@ export async function runPhase201LoanRequestIntegrityAuditTests(): Promise<{
       loanRequestId: draft.id,
       authUserId: 9502,
       consentAccepted: true,
+      ...acceptedDeclarations(),
     }, db);
 
     await BorrowerLoanRequestService.startOperationsReview(submitted.id, 9510, 'MAKER', db);

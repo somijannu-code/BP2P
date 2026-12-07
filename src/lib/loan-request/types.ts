@@ -202,8 +202,16 @@ export interface SubmitLoanRequestParams {
   loanRequestId: string;
   authUserId: number;
   consentAccepted: boolean;
+  /** Ignored for storage since F65-24: the server stores its own canonical declaration texts. */
   consentVersion?: string;
+  /** Ignored for storage since F65-24: the server stores its own canonical declaration texts. */
   consentText?: string;
+  /** Every code in BORROWER_DECLARATIONS must be explicitly `true` (fail closed). */
+  declarations?: Record<string, boolean>;
+  /** Must equal BORROWER_DECLARATIONS_VERSION when supplied (stale screens are refused). */
+  declarationsVersion?: string;
+  /** Outstanding on other P2P platforms (whole paise). Re-certifies the Para 27/30 declaration at submission. */
+  declaredOtherP2pOutstandingPaise?: string;
 }
 
 export interface RespondInformationParams {

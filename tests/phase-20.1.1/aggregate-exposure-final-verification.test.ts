@@ -14,6 +14,7 @@ import { getDb, DatabaseClient } from '../../src/db/client';
 import { BorrowerLoanRequestService } from '../../src/lib/loan-request/service';
 import { MigrationRunner } from '../../src/db/migrate';
 import { Money } from '../../src/lib/financial/money';
+import { acceptedDeclarations } from '../helpers/borrower-declarations';
 
 export async function runPhase2011AggregateExposureFinalVerificationTests(): Promise<{
   passed: number;
@@ -278,11 +279,13 @@ export async function runPhase2011AggregateExposureFinalVerificationTests(): Pro
         loanRequestId: draft1.id,
         authUserId: 9603,
         consentAccepted: true,
+        ...acceptedDeclarations(),
       }, db),
       BorrowerLoanRequestService.submitRequest({
         loanRequestId: draft2.id,
         authUserId: 9603,
         consentAccepted: true,
+        ...acceptedDeclarations(),
       }, db),
     ]);
 
@@ -440,6 +443,7 @@ export async function runPhase2011AggregateExposureFinalVerificationTests(): Pro
       loanRequestId: draft.id,
       authUserId: 9605,
       consentAccepted: true,
+      ...acceptedDeclarations(),
     }, db);
 
     // Operations reviewer returns request for corrections
@@ -533,6 +537,7 @@ export async function runPhase2011AggregateExposureFinalVerificationTests(): Pro
       loanRequestId: draft.id,
       authUserId: 9607,
       consentAccepted: true,
+      ...acceptedDeclarations(),
     }, db);
 
     // Operations reviews and rejects
@@ -607,6 +612,7 @@ export async function runPhase2011AggregateExposureFinalVerificationTests(): Pro
       loanRequestId: draft.id,
       authUserId: 9608,
       consentAccepted: true,
+      ...acceptedDeclarations(),
     }, db);
 
     await BorrowerLoanRequestService.startOperationsReview(submitted.id, 9610, 'MAKER', db);

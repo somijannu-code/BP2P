@@ -14,6 +14,8 @@ import { getDb, DatabaseClient } from '../../src/db/client';
 import { BorrowerLoanRequestService } from '../../src/lib/loan-request/service';
 import { UnderwritingRuleEngine } from '../../src/lib/underwriting/rule-engine';
 import { MigrationRunner } from '../../src/db/migrate';
+import { acceptedDeclarations } from '../helpers/borrower-declarations';
+import { BORROWER_DECLARATIONS_VERSION } from '../../src/lib/loan-request/declarations';
 
 export async function runPhase20BorrowerLoanRequestTests(): Promise<{
   passed: number;
@@ -279,6 +281,7 @@ export async function runPhase20BorrowerLoanRequestTests(): Promise<{
         loanRequestId: draftId,
         authUserId: 9401,
         consentAccepted: true,
+        ...acceptedDeclarations(),
         consentVersion: 'BANKSCART-LOAN-DISCLOSURE-2025-V1',
         consentText: 'I solemnly certify compliance with Paragraph 27 & 30.',
       },
@@ -289,7 +292,7 @@ export async function runPhase20BorrowerLoanRequestTests(): Promise<{
     assert.ok(submitted.submittedAt, 'Submitted timestamp must be recorded');
     assert.strictEqual(submitted.borrowerConsentAccepted, true);
     assert.ok(submitted.borrowerConsentTimestamp);
-    assert.strictEqual(submitted.borrowerConsentVersion, 'BANKSCART-LOAN-DISCLOSURE-2025-V1');
+    assert.strictEqual(submitted.borrowerConsentVersion, BORROWER_DECLARATIONS_VERSION); // F65-24: canonical server version, not client-supplied
   });
 
   await test('4.3 Duplicate Submission: Already submitted request cannot be submitted again', async () => {
@@ -299,6 +302,7 @@ export async function runPhase20BorrowerLoanRequestTests(): Promise<{
           loanRequestId: draftId,
           authUserId: 9401,
           consentAccepted: true,
+          ...acceptedDeclarations(),
         },
         db
       );
@@ -496,6 +500,7 @@ export async function runPhase20BorrowerLoanRequestTests(): Promise<{
         loanRequestId: req2.id,
         authUserId: 9401,
         consentAccepted: true,
+        ...acceptedDeclarations(),
       },
       db
     );

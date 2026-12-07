@@ -12,6 +12,7 @@
 import { getDb, DatabaseClient } from '../../db/client';
 import { UnderwritingRuleEngine } from '../underwriting/rule-engine';
 import { Money } from '../financial/money';
+import { BORROWER_DECLARATIONS, BORROWER_DECLARATIONS_VERSION, missingDeclarations } from './declarations';
 import {
   BorrowerLoanRequest,
   LoanRequestStatus,
@@ -840,6 +841,39 @@ export class BorrowerLoanRequestService {
         throw new Error('Mandatory applicant statutory consent declaration must be affirmatively accepted.');
       }
 
+      // F65-24: every borrower declaration must be explicitly accepted (fail closed).
+      if (params.declarationsVersion !== undefined && params.declarationsVersion !== BORROWER_DECLARATIONS_VERSION) {
+        throw new Error(`DECLARATIONS_VERSION_MISMATCH: the declarations changed (current ${BORROWER_DECLARATIONS_VERSION}); please review them again.`);
+      }
+      const missing = missingDeclarations(params.declarations);
+      if (missing.length > 0) {
+        throw new Error(`DECLARATION_REQUIRED: ${missing.join(',')}`);
+      }
+      // Para 27/30: the borrower's outstanding amount on other P2P platforms, declared at submission,
+      // re-certifies the cross-platform declaration (same transaction as the eligibility re-check).
+      let declaredOtherPaise: bigint | null = null;
+      if (params.declaredOtherP2pOutstandingPaise !== undefined) {
+        if (!/^\d{1,15}$/.test(String(params.declaredOtherP2pOutstandingPaise))) {
+          throw new Error('INVALID_DECLARED_AMOUNT: declaredOtherP2pOutstandingPaise must be a whole number of paise (0 or more).');
+        }
+        declaredOtherPaise = BigInt(params.declaredOtherP2pOutstandingPaise);
+      }
+      const aggregateText = BORROWER_DECLARATIONS.find((d) => d.code === 'P2P_AGGREGATE_LIMIT')!.text;
+      if (declaredOtherPaise !== null) {
+        await tx.query(
+          `UPDATE borrower_financial_profiles
+              SET declared_other_p2p_outstanding_paise = $2, p2p_borrowing_declaration_status = 'CERTIFIED_BY_BORROWER',
+                  p2p_borrowing_declaration_text = $3, p2p_borrowing_declaration_date = CURRENT_TIMESTAMP
+            WHERE auth_user_id = $1;`,
+          [params.authUserId, declaredOtherPaise.toString(), `${BORROWER_DECLARATIONS_VERSION}: ${aggregateText}`]
+        );
+      } else {
+        const prof = await tx.query(`SELECT p2p_borrowing_declaration_status FROM borrower_financial_profiles WHERE auth_user_id = $1;`, [params.authUserId]);
+        if (prof.rows[0]?.p2p_borrowing_declaration_status !== 'CERTIFIED_BY_BORROWER') {
+          throw new Error('DECLARATION_REQUIRED: P2P_AGGREGATE_LIMIT (declare your outstanding loans on other P2P platforms)');
+        }
+      }
+
       // Server-Side Eligibility Gate Re-Evaluation (pass loanRequestId to exclude current application from self-counting)
       const eligibility = await this.evaluateBorrowerEligibility(params.authUserId, tx, params.loanRequestId);
       if (!eligibility.canSubmit) {
@@ -863,10 +897,13 @@ export class BorrowerLoanRequestService {
         );
       }
 
-      const consentVersion = params.consentVersion || 'BANKSCART-LOAN-DISCLOSURE-V1';
-      const consentText =
-        params.consentText ||
-        `I solemnly certify that all details submitted are accurate and that my total borrowings across all P2P platforms do not exceed ₹10,00,000 as prescribed under RBI NBFC-P2P Directions, 2025 Paragraph 27 & 30.`;
+      // Canonical texts only (never client-supplied text): what the borrower actually saw and accepted.
+      const consentVersion = BORROWER_DECLARATIONS_VERSION;
+      const consentText = JSON.stringify({
+        version: BORROWER_DECLARATIONS_VERSION,
+        accepted: BORROWER_DECLARATIONS.map((d) => ({ code: d.code, reference: d.reference, text: d.text })),
+        declaredOtherP2pOutstandingPaise: exposure.declaredOtherP2pExposurePaise.toString(),
+      });
 
       const updateRes = await tx.query(
         `UPDATE borrower_loan_requests

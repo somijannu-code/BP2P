@@ -9,6 +9,8 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
+import { BORROWER_DECLARATIONS, BORROWER_DECLARATIONS_VERSION } from '@/lib/loan-request/declarations';
 import {
   BorrowerPageHeader,
   LoanApplicationStepper,
@@ -52,6 +54,11 @@ export default function LoanApplyPage() {
   const [savingDraft, setSavingDraft] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draftSavedMessage, setDraftSavedMessage] = useState<string | null>(null);
+  // Step 7 (F65-24): every declaration unticked by default; the other-platform P2P amount must be typed (0 is valid).
+  const [accepted, setAccepted] = useState<Record<string, boolean>>({});
+  const [otherP2pRupees, setOtherP2pRupees] = useState('');
+  const otherP2pValid = /^\d{1,9}$/.test(otherP2pRupees.trim());
+  const allDeclared = BORROWER_DECLARATIONS.every((d) => accepted[d.code] === true) && otherP2pValid;
 
   // Form State
   const [formData, setFormData] = useState({
@@ -91,11 +98,6 @@ export default function LoanApplyPage() {
     bankStatementUploaded: false,
     incomeProofUploaded: false,
 
-    // Step 7: Declarations
-    agreeModelA: false,
-    agreeTruthfulness: false,
-    agreeCicConsent: false,
-    agreeLenderSelection: false,
   });
 
   // Pre-load non-sensitive parameters from URL or server-side drafts on mount;
@@ -224,7 +226,7 @@ export default function LoanApplyPage() {
       const paise = BigInt(Math.round(principal * 100)).toString();
       const res = await fetch('/api/v1/loan-requests', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
         body: JSON.stringify({
           requestedAmountPaise: paise,
           requestedTenureMonths: tenure,
@@ -246,13 +248,8 @@ export default function LoanApplyPage() {
   };
 
   const handleSubmitApplication = async () => {
-    if (
-      !formData.agreeModelA ||
-      !formData.agreeTruthfulness ||
-      !formData.agreeCicConsent ||
-      !formData.agreeLenderSelection
-    ) {
-      setError('You must confirm all mandatory statutory declarations before submitting.');
+    if (!allDeclared) {
+      setError('Please tick every declaration and enter what you currently owe on other P2P platforms (enter 0 if nothing).');
       return;
     }
 
@@ -265,7 +262,7 @@ export default function LoanApplyPage() {
       // 1. Create or ensure loan request exists
       const createRes = await fetch('/api/v1/loan-requests', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
         body: JSON.stringify({
           requestedAmountPaise: paise,
           requestedTenureMonths: tenure,
@@ -287,11 +284,18 @@ export default function LoanApplyPage() {
       // 2. Submit the loan request for underwriting
       const submitRes = await fetch(`/api/v1/loan-requests/${loanRequestId}/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+        body: JSON.stringify({
+          consentAccepted: true,
+          declarations: accepted,
+          declarationsVersion: BORROWER_DECLARATIONS_VERSION,
+          declaredOtherP2pOutstandingPaise: (BigInt(otherP2pRupees.trim()) * 100n).toString(),
+        }),
       });
-      const submitData = await submitRes.json();
+      const submitData = await submitRes.json().catch(() => ({}));
       if (!submitRes.ok || !submitData.success) {
-        throw new Error(submitData.error || 'Failed to submit loan application for review.');
+        const code = submitData.code ? ` (${submitData.code})` : '';
+        throw new Error(`${submitData.error || 'Your application could not be submitted.'}${code}`);
       }
 
       // Defensive cleanup of any legacy draft storage
@@ -890,55 +894,41 @@ export default function LoanApplyPage() {
                 </p>
               </div>
 
-              {/* Checkboxes */}
+              {/* Declarations (F65-24): texts come from the server's canonical list; all unticked by default */}
               <div className="space-y-3 pt-2">
-                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={formData.agreeModelA}
-                    onChange={(e) => handleChange('agreeModelA', e.target.checked)}
-                    className="mt-0.5 rounded text-blue-600 focus:ring-blue-500"
-                  />
-                  <span className="text-xs text-slate-700 dark:text-slate-300">
-                    <strong>Model A Operating Confirmation:</strong> I understand that this loan request will be presented to individual lenders on the marketplace who manually review and choose whether to fund my request in whole or in fractional commitments.
+                <label className="block p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-1.5">
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    How much do you currently owe on other P2P lending platforms? (₹, whole rupees — enter 0 if nothing)
                   </span>
-                </label>
-
-                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
                   <input
-                    type="checkbox"
-                    checked={formData.agreeTruthfulness}
-                    onChange={(e) => handleChange('agreeTruthfulness', e.target.checked)}
-                    className="mt-0.5 rounded text-blue-600 focus:ring-blue-500"
+                    type="text"
+                    inputMode="numeric"
+                    value={otherP2pRupees}
+                    onChange={(e) => setOtherP2pRupees(e.target.value.replace(/[^0-9]/g, ''))}
+                    placeholder="e.g. 0"
+                    aria-invalid={otherP2pRupees !== '' && !otherP2pValid}
+                    className="w-48 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-sm"
                   />
-                  <span className="text-xs text-slate-700 dark:text-slate-300">
-                    <strong>Truthfulness of Information:</strong> I declare that all personal, residential, financial, and employment information declared in this application is true, correct, and complete.
-                  </span>
+                  <span className="block text-[11px] text-slate-500">Used with your request to check the ₹10,00,000 limit across all P2P platforms.</span>
                 </label>
-
-                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={formData.agreeCicConsent}
-                    onChange={(e) => handleChange('agreeCicConsent', e.target.checked)}
-                    className="mt-0.5 rounded text-blue-600 focus:ring-blue-500"
-                  />
-                  <span className="text-xs text-slate-700 dark:text-slate-300">
-                    <strong>Credit Bureau Pull Consent:</strong> I hereby give explicit consent to Bankscart and its partner NBFCs to fetch my credit information report from authorized CICs (TransUnion CIBIL, Equifax, Experian, CRIF High Mark).
-                  </span>
-                </label>
-
-                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={formData.agreeLenderSelection}
-                    onChange={(e) => handleChange('agreeLenderSelection', e.target.checked)}
-                    className="mt-0.5 rounded text-blue-600 focus:ring-blue-500"
-                  />
-                  <span className="text-xs text-slate-700 dark:text-slate-300">
-                    <strong>Contractual Loan Agreement:</strong> Upon 100% funding by individual lenders, I agree to execute a tri-party digital loan agreement before loan disbursement.
-                  </span>
-                </label>
+                {BORROWER_DECLARATIONS.map((d) => (
+                  <label key={d.code} className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={accepted[d.code] === true}
+                      onChange={(e) => setAccepted((prev) => ({ ...prev, [d.code]: e.target.checked }))}
+                      className="mt-0.5 rounded text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="text-xs text-slate-700 dark:text-slate-300 space-y-0.5">
+                      <strong className="block">{d.title}</strong>
+                      <span className="block">{d.text}</span>
+                      <span className="block text-[11px] text-slate-500">{d.reference}</span>
+                    </span>
+                  </label>
+                ))}
+                <p className="text-[11px] text-slate-500">
+                  Sandbox: no real loan is created and no money moves. Any eligibility shown is indicative only, not a credit decision.
+                </p>
               </div>
             </div>
           </FormSection>
@@ -974,13 +964,7 @@ export default function LoanApplyPage() {
               <button
                 type="button"
                 onClick={handleSubmitApplication}
-                disabled={
-                  submitting ||
-                  !formData.agreeModelA ||
-                  !formData.agreeTruthfulness ||
-                  !formData.agreeCicConsent ||
-                  !formData.agreeLenderSelection
-                }
+                disabled={submitting || !allDeclared}
                 className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-xs transition-colors"
               >
                 <CheckCircle2 className="w-4 h-4" />
