@@ -143,8 +143,10 @@ export async function runPhase57PortalRoutingAndLoginTests(): Promise<SuiteResul
 
   const home = fs.readFileSync(path.join(ROOT, 'src/app/page.tsx'), 'utf8');
   // Phase 62: the home page renders only the public shell; no role-specific dashboards remain.
+  // Public-site refresh: the public AppShell no longer takes a role at all (no persona switcher).
+  const shellSrc = fs.readFileSync(path.join(ROOT, 'src/components/layout/AppShell.tsx'), 'utf8');
   assert(
-    home.includes('effectiveRole="PUBLIC"') && !/effectiveRole === '(LENDER|BORROWER|ADMIN)'/.test(home) && !/useP2P/.test(home),
+    home.includes('<AppShell') && !/effectiveRole/.test(home) && !/effectiveRole|onSelectRole/.test(shellSrc) && !/useP2P/.test(home),
     '57.3 anonymous home page always renders the public experience'
   );
   assert(home.includes('/api/v1/auth/session') && home.includes('resolvePostLoginRedirect'), '57.3 signed-in users are routed to their portal from /');
