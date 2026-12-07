@@ -5,6 +5,7 @@ import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { BorrowerDisclosurePanel } from './BorrowerDisclosurePanel';
 import { formatRupees } from '@/lib/utils';
 import { 
   ShieldCheck, 
@@ -368,6 +369,11 @@ export function LenderCommitmentPortfolioView() {
                 <span className="font-bold text-emerald-600">Yes (Affirmative)</span>
               </div>
             </div>
+
+            {/* RBI borrower disclosure (Phase 65P) — only for commitments that entitle it */}
+            {['COMMITTED', 'CLOSED'].includes(selectedCommitment.status) && selectedCommitment.marketplaceListingId && (
+              <BorrowerDisclosurePanel listingId={selectedCommitment.marketplaceListingId} />
+            )}
 
             {/* Cryptographic Consent Hash */}
             {selectedCommitment.consentHash && (
