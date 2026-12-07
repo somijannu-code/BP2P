@@ -121,6 +121,10 @@ import { runPhase65EscrowLedgerTests } from './phase-65/escrow-ledger.test';
 import { runPhase65EscrowReconciliationTests } from './phase-65/escrow-reconciliation.test';
 import { runPhase65UnknownTransferSafetyTests } from './phase-65/unknown-transfer-safety.test';
 import { runPhase65BorrowerCollectionsTests } from './phase-65/borrower-collections.test';
+import { runPhase65RepaymentUiApiTests } from './phase-65/repayment-ui-apis.test';
+import { runPhase65OpsScreensTests } from './phase-65/ops-screens.test';
+import { runPhase65PartialAndPayoffTests } from './phase-65/partial-and-payoff.test';
+import { runPhase65NotificationPreferencesTests } from './phase-65/notification-preferences.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -252,6 +256,10 @@ async function main() {
     { name: 'Phase 65H Escrow reconciliation', fn: runPhase65EscrowReconciliationTests },
     { name: 'Phase 65I Unknown-status transfer safety', fn: runPhase65UnknownTransferSafetyTests },
     { name: 'Phase 65J Borrower repayments and lender payouts', fn: runPhase65BorrowerCollectionsTests },
+    { name: 'Phase 65K Borrower Pay-EMI and lender repayments-received APIs', fn: runPhase65RepaymentUiApiTests },
+    { name: 'Phase 65L Operations screens (reconciliation, ledger, desk staff labels)', fn: runPhase65OpsScreensTests },
+    { name: 'Phase 65M Part-payments and early-payoff quote', fn: runPhase65PartialAndPayoffTests },
+    { name: 'Phase 65N Notification preferences', fn: runPhase65NotificationPreferencesTests },
   ];
 
   // Optional sharding for constrained runners: TEST_SHARD=k/n runs the k-th contiguous slice of

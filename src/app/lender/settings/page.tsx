@@ -11,6 +11,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DpdpPrivacyPanel from '@/components/privacy/DpdpPrivacyPanel';
+import NotificationPreferencesPanel from '@/components/notifications/NotificationPreferencesPanel';
 import {
   LenderPageHeader,
   ModelABanner,
@@ -321,6 +322,15 @@ export default function LenderSettingsPage() {
       </div>
 
       {/* DPDP Data Rights & PMLA 5-Year Retention */}
+      {/* Notification preferences (Phase 65K) */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
+        <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">Notification preferences</h2>
+          <p className="text-xs text-slate-500">Choose which optional messages you receive and how. Funding, repayment, agreement, security and regulatory notices are always sent.</p>
+        </div>
+        <NotificationPreferencesPanel />
+      </div>
+
       <DpdpPrivacyPanel />
     </div>
   );

@@ -5,7 +5,8 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
-import React, { useState } from 'react';
+import React from 'react';
+import NotificationPreferencesPanel from '@/components/notifications/NotificationPreferencesPanel';
 import Link from 'next/link';
 import DpdpPrivacyPanel from '@/components/privacy/DpdpPrivacyPanel';
 import {
@@ -26,14 +27,8 @@ import {
 } from 'lucide-react';
 
 export default function BorrowerSettingsPage() {
-  const [emailAlerts, setEmailAlerts] = useState(true);
-  const [smsAlerts, setSmsAlerts] = useState(true);
-  const [savedMessage] = useState<string | null>(null);
-
-  // Phase 62: there is no preferences API yet, so nothing is saved and no success is claimed.
-  const handleSavePreferences = (e: React.FormEvent) => {
-    e.preventDefault();
-  };
+  // Phase 65K: notification preferences are saved through /api/v1/me/notification-preferences; the panel
+  // reports success only after the server confirms. Mandatory notices are shown locked.
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -42,13 +37,6 @@ export default function BorrowerSettingsPage() {
         description="Manage notification channels, review statutory consent records, and audit active authorization sessions."
         breadcrumbs={[{ label: 'Settings' }]}
       />
-
-      {savedMessage && (
-        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          <span>{savedMessage}</span>
-        </div>
-      )}
 
       {/* Statutory Consent Audit Trail */}
       <FormSection
@@ -112,62 +100,9 @@ export default function BorrowerSettingsPage() {
       {/* Communications Preferences */}
       <FormSection
         title="Communication & Alert Preferences"
-        description="Choose how you receive repayment due dates, disbursement notices, and regulatory alerts."
+        description="Choose which optional messages you receive and how. Repayment, agreement, security and regulatory notices are always sent."
       >
-        <form onSubmit={handleSavePreferences} className="space-y-4 text-xs" aria-describedby="prefs-unavailable">
-          <p id="prefs-unavailable" role="note" className="p-3 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 leading-relaxed">
-            Changing alert preferences is not available yet. Statutory communications — repayment due-date reminders,
-            agreement copies and regulatory notices — are always sent to your verified email and mobile number.
-          </p>
-          <label className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
-            <div className="flex items-center gap-3">
-              <Bell className="w-4 h-4 text-slate-500" />
-              <div>
-                <span className="font-bold text-slate-900 dark:text-white block">Email Notifications</span>
-                <span className="text-[11px] text-slate-500">
-                  Receive monthly statements, repayment receipts, and agreement copies via email.
-                </span>
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              checked={emailAlerts}
-              onChange={(e) => setEmailAlerts(e.target.checked)}
-              disabled
-              className="disabled:opacity-60 rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
-            />
-          </label>
-
-          <label className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
-            <div className="flex items-center gap-3">
-              <Smartphone className="w-4 h-4 text-slate-500" />
-              <div>
-                <span className="font-bold text-slate-900 dark:text-white block">SMS & WhatsApp Alerts</span>
-                <span className="text-[11px] text-slate-500">
-                  Receive critical EMI due date reminders and OTP authorizations on your phone.
-                </span>
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              checked={smsAlerts}
-              onChange={(e) => setSmsAlerts(e.target.checked)}
-              disabled
-              className="disabled:opacity-60 rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
-            />
-          </label>
-
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>Save Preferences (not available yet)</span>
-            </button>
-          </div>
-        </form>
+        <NotificationPreferencesPanel />
       </FormSection>
 
       {/* DPDP Data Rights & PMLA Retention */}

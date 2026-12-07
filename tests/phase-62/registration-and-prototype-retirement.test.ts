@@ -125,7 +125,7 @@ export async function runPhase62Tests(): Promise<SuiteResult> {
   check('62.15 the only public registration route never reads participantId; the legacy route is retired (410)', !/body\.participantId/.test(reg) && retired.status === 410);
 
   const settings = fs.readFileSync(path.join(ROOT, 'src/app/borrower/settings/page.tsx'), 'utf8');
-  check('62.16 borrower settings never claims preferences were saved when nothing is persisted', !/saved successfully/.test(settings) && /not available yet/.test(settings));
+  check('62.16 borrower settings never claims preferences were saved without server confirmation (Phase 65K: saved via the preferences API)', !/saved successfully/.test(settings) && /NotificationPreferencesPanel/.test(settings));
   const elig = fs.readFileSync(path.join(ROOT, 'src/app/borrower/eligibility/page.tsx'), 'utf8');
   check('62.17 eligibility self-check is labelled indicative, not an approval likelihood', !/High Approval Likelihood/.test(elig) && /not a credit decision/.test(elig));
 
