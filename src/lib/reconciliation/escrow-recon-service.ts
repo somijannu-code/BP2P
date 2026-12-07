@@ -14,6 +14,7 @@ import crypto from 'crypto';
 import { PostgresConnectionManager, DatabaseClient } from '@/db/client';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
+import { staffLabel } from '@/lib/admin/staff-names';
 
 const MAKERS = new Set(['OPERATIONS_MAKER', 'OPERATIONS', 'ADMIN']);
 const CHECKERS = new Set(['OPERATIONS_CHECKER', 'ADMIN']);
@@ -219,11 +220,24 @@ export class EscrowReconService {
     return rows.map((r: any) => ({ ...r, business_date: d10(r.business_date) }));
   }
 
-  static async getRun(id: string) {
+  static async getRun(id: string, viewerUserId?: number) {
     const db = await PostgresConnectionManager.getClient();
     const run = (await db.query(`SELECT * FROM escrow_recon_runs WHERE id = $1;`, [id])).rows[0];
     if (!run) return null;
-    const items = (await db.query(`SELECT * FROM escrow_recon_items WHERE run_id = $1 ORDER BY id;`, [id])).rows;
+    const items = (await db.query(
+      `SELECT i.*, pu.role AS proposed_by_role, pu.display_name AS proposed_by_name, ru.role AS resolved_by_role, ru.display_name AS resolved_by_name
+         FROM escrow_recon_items i
+         LEFT JOIN auth_users pu ON pu.id = i.proposed_by_user_id
+         LEFT JOIN auth_users ru ON ru.id = i.resolved_by_user_id
+        WHERE i.run_id = $1 ORDER BY i.id;`, [id])).rows.map((r: any) => {
+      // Staff shown by display name (or role + number); never by email (Phase 65P).
+      const { proposed_by_role, proposed_by_name, resolved_by_role, resolved_by_name, ...item } = r;
+      return {
+        ...item,
+        proposed_by_label: staffLabel(r.proposed_by_user_id, proposed_by_role, viewerUserId, proposed_by_name),
+        resolved_by_label: staffLabel(r.resolved_by_user_id, resolved_by_role, viewerUserId, resolved_by_name),
+      };
+    });
     return { run, items };
   }
 

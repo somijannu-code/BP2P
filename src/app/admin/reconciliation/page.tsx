@@ -28,6 +28,7 @@ interface Item {
   id: string; kind: string; direction: string; bank_reference: string | null; app_ref_type: string | null; app_ref_id: string | null;
   expected_paise: string | null; actual_paise: string | null; resolution_status: string; proposed_action: string | null;
   proposed_notes: string | null; resolved_notes: string | null;
+  proposed_by_label?: string | null; resolved_by_label?: string | null;
 }
 
 type Kind = 'GENERATE' | 'IMPORT' | 'RUN' | 'PROPOSE' | 'APPROVE' | 'RETURN';
@@ -243,8 +244,8 @@ export default function AdminReconciliationPage() {
                           <td className="px-4 py-2">
                             {it.resolution_status === 'NOT_REQUIRED' ? <span className="text-slate-400">—</span> : <AdminStatusBadge status={it.resolution_status} />}
                             {it.proposed_action && <div className="text-[11px] text-slate-500">{ACTION_TEXT[it.proposed_action] || it.proposed_action}</div>}
-                            {it.proposed_notes && <div className="text-[11px] text-slate-500">“{it.proposed_notes}”</div>}
-                            {it.resolved_notes && <div className="text-[11px] text-emerald-700">Checker: “{it.resolved_notes}”</div>}
+                            {it.proposed_notes && <div className="text-[11px] text-slate-500">“{it.proposed_notes}”{it.proposed_by_label && <> — {it.proposed_by_label}</>}</div>}
+                            {it.resolved_notes && <div className="text-[11px] text-emerald-700">{it.resolved_by_label || 'Checker'}: “{it.resolved_notes}”</div>}
                           </td>
                           <td className="px-4 py-2 text-right space-x-2 whitespace-nowrap">
                             {it.resolution_status === 'OPEN' && isMaker && (

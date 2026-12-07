@@ -2,11 +2,12 @@
 // Disbursement desk read model (Phase 65F): one row per agreement that is ready to fund or recently
 // disbursed, with its latest funding call and disbursement, and the next step operations can take.
 // Read-only. Borrower shown by participant id only (no name, PAN or account number).
-// Staff are shown by role and staff number (auth_users has no name column; emails are not exposed here).
+// Staff are shown by display name, falling back to role and staff number; emails are never exposed here.
 // =============================================================================
 
 import { PostgresConnectionManager } from '@/db/client';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
+import { staffLabel } from '@/lib/admin/staff-names';
 
 export type DeskStage =
   | 'OPEN_FUNDING_CALL'          // maker: open a funding call
@@ -17,17 +18,8 @@ export type DeskStage =
   | 'DISBURSED'
   | 'FUNDING_CLOSED';            // call expired/cancelled — lenders refunded; agreement needs a new call
 
-const ROLE_LABEL: Record<string, string> = {
-  OPERATIONS_MAKER: 'Operations maker', OPERATIONS_CHECKER: 'Operations checker', OPERATIONS: 'Operations',
-  ADMIN: 'Administrator', COMPLIANCE: 'Compliance', AUDITOR: 'Auditor',
-};
-
-/** Display label for a staff member without exposing personal data, e.g. "Operations checker #12 (you)". */
-export function staffLabel(id: unknown, role: unknown, viewerUserId?: number): string | null {
-  if (id === null || id === undefined) return null;
-  const base = `${ROLE_LABEL[String(role)] || 'Staff'} #${id}`;
-  return viewerUserId !== undefined && String(viewerUserId) === String(id) ? `${base} (you)` : base;
-}
+// Staff labels: display name when set (migration 051), else role + staff number. Re-exported for callers.
+export { staffLabel };
 
 const d = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 
@@ -42,7 +34,7 @@ export async function loadDisbursementDesk(limit = 100, viewerUserId?: number) {
             (SELECT MIN(p.must_clear_by) FROM p2p_lender_payins p WHERE p.funding_call_id = f.id AND p.status = 'RECEIVED') AS earliest_clear_by,
             ds.id AS disb_id, ds.status AS disb_status, ds.net_amount_paise, ds.maker_user_id, ds.checker_user_id,
             ds.value_date, ds.utr_number, ds.beneficiary_account_masked, ds.failure_reason,
-            mu.role AS maker_role, cu.role AS checker_role
+            mu.role AS maker_role, cu.role AS checker_role, mu.display_name AS maker_name, cu.display_name AS checker_name
        FROM p2p_loan_agreements a
        LEFT JOIN LATERAL (SELECT * FROM p2p_funding_calls fc WHERE fc.agreement_id = a.id ORDER BY fc.id DESC LIMIT 1) f ON TRUE
        LEFT JOIN LATERAL (SELECT * FROM p2p_disbursements x WHERE x.agreement_id = a.id ORDER BY x.id DESC LIMIT 1) ds ON TRUE
@@ -85,7 +77,7 @@ export async function loadDisbursementDesk(limit = 100, viewerUserId?: number) {
       disbursement: r.disb_id ? {
         id: String(r.disb_id), status: r.disb_status, netPaise: String(r.net_amount_paise),
         makerUserId: r.maker_user_id ? String(r.maker_user_id) : null, checkerUserId: r.checker_user_id ? String(r.checker_user_id) : null,
-        makerLabel: staffLabel(r.maker_user_id, r.maker_role, viewerUserId), checkerLabel: staffLabel(r.checker_user_id, r.checker_role, viewerUserId),
+        makerLabel: staffLabel(r.maker_user_id, r.maker_role, viewerUserId, r.maker_name), checkerLabel: staffLabel(r.checker_user_id, r.checker_role, viewerUserId, r.checker_name),
         valueDate: d(r.value_date), utr: r.utr_number || null, beneficiaryMasked: r.beneficiary_account_masked, failureReason: r.failure_reason || null,
       } : null,
     };

@@ -35,10 +35,12 @@ export async function GET(req: NextRequest) {
                 e.eligible_committed_paise AS committed_principal_paise,
                 e.eligible_commitment_count AS commitments_count, e.blockers AS blocker_reasons,
                 e.maker_user_id, e.checker_user_id, e.snapshot_hash,
+                mu.role AS maker_role, mu.display_name AS maker_name,
                 e.created_at, e.updated_at,
                 ml.anonymized_borrower_code
          FROM loan_formation_readiness_evaluations e
          LEFT JOIN marketplace_listings ml ON ml.id = e.marketplace_listing_id
+         LEFT JOIN auth_users mu ON mu.id = e.maker_user_id
          ORDER BY e.created_at DESC
          LIMIT 50;`
       ),

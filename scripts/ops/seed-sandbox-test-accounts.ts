@@ -29,6 +29,12 @@ export const CUSTOMERS = [
   { key: 'lender.new', role: 'LENDER', ready: false },
 ] as const;
 
+/** Synthetic display name for a seeded staff account, e.g. OPERATIONS_MAKER → "Sandbox Operations Maker". */
+export function sandboxStaffName(role: string): string {
+  const words: Record<string, string> = { GRO: 'Grievance Officer', KYC: 'KYC' };
+  return 'Sandbox ' + role.split('_').map((w) => words[w] || w.charAt(0) + w.slice(1).toLowerCase()).join(' ');
+}
+
 export interface SeededAccount { role: string; email: string; password: string; mfaSecret?: string; otpAuthUri?: string; status: string; portal: string }
 
 const PORTAL: Record<string, string> = { BORROWER: '/borrower', LENDER: '/lender' };
@@ -75,6 +81,8 @@ export async function seedSandboxTestAccounts(db: any, opts: { sharedPassword?: 
     const password = pick();
     const r = await auth.provisionPrivilegedAccount({ email, password, role: role as any, enableMfa: true, allowBootstrap: true });
     staffIds[role] = Number(r.user.id);
+    // Display name shown on approvals and the Disbursement Desk (migration 051), e.g. "Sandbox Operations Maker".
+    await db.query(`UPDATE auth_users SET display_name = $1 WHERE id = $2;`, [sandboxStaffName(role), staffIds[role]]);
     out.push({ role, email, password, mfaSecret: r.mfaSecret, otpAuthUri: r.mfaSecret ? TotpMfa.buildOtpAuthUri(email, r.mfaSecret, 'Bankscart Sandbox') : undefined, status: 'Active', portal: '/admin' });
   }
   const actor = async (role: 'OPERATIONS_MAKER' | 'OPERATIONS_CHECKER') =>

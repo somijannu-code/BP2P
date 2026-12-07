@@ -39,6 +39,10 @@ export async function runSandboxTestAccountTests(): Promise<SuiteResult> {
   check('TA.2 every staff role signs in only with password + authenticator code, and gets its own role',
     staffResults.length === STAFF_ROLES.length && staffResults.every((r) => r.needsCode && r.ok && r.gotRole === r.role), staffResults.filter((r) => !(r.needsCode && r.ok && r.gotRole === r.role)));
 
+  const named = (await db.query(`SELECT role, display_name FROM auth_users WHERE email LIKE '%@sandbox.bankscart.test' AND role NOT IN ('BORROWER', 'LENDER');`)).rows;
+  check('TA.2b every seeded staff account has a "Sandbox …" display name (migration 051)',
+    named.length === STAFF_ROLES.length && named.every((r: any) => /^Sandbox [A-Z]/.test(String(r.display_name || ''))), named);
+
   const cust: any[] = [];
   for (const a of accounts.filter((x) => !x.mfaSecret)) {
     const r = await auth.login({ email: a.email, password: a.password, ipAddress: '10.0.0.2' });

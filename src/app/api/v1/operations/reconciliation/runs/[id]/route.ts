@@ -12,9 +12,9 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
     const { id } = await context.params;
     const auth = await RBACGuard.extractAuthVerified(req);
     requireExactRole(auth, ['OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'OPERATIONS', 'ADMIN', 'COMPLIANCE', 'AUDITOR']);
-    resolveActorUserId(auth);
+    const viewer = resolveActorUserId(auth);
     if (!/^\d+$/.test(id)) return NextResponse.json({ success: false, code: 'INVALID_ID' }, { status: 400 });
-    const r = await EscrowReconService.getRun(id);
+    const r = await EscrowReconService.getRun(id, viewer);
     if (!r) return NextResponse.json({ success: false, code: 'RECON_RUN_NOT_FOUND' }, { status: 404 });
     return NextResponse.json(serialize({ success: true, ...r }));
   } catch (err) {

@@ -2,7 +2,8 @@
 // Phase 21 Workstream N: Controlled Staff & Access Control API
 // GET   /api/v1/admin/staff -> Staff directory, role matrix, active session counts & recent auth history
 // POST  /api/v1/admin/staff -> ADMIN-only provision new privileged account or trigger password recovery
-// PATCH /api/v1/admin/staff -> ADMIN-only role change (delegated to StagingAuthService), activation, session revocation
+// PATCH /api/v1/admin/staff -> ADMIN-only role change (delegated to StagingAuthService), activation, session revocation,
+//                               display name (Phase 65P: SET_DISPLAY_NAME; staff only; audit-logged)
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -11,6 +12,12 @@ import { ADMIN_ROLE_DEFINITIONS, AdminRbacService } from '@/lib/admin/admin-rbac
 import { StagingAuthService } from '@/lib/auth/staging-auth-service';
 import { UserRole } from '@/lib/auth/rbac';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
+import { normalizeDisplayName } from '@/lib/admin/staff-names';
+
+function invalidName(err: unknown) {
+  const msg = err instanceof Error ? err.message : '';
+  return /^INVALID_DISPLAY_NAME/.test(msg) ? NextResponse.json({ success: false, code: 'INVALID_DISPLAY_NAME', error: msg }, { status: 400 }) : null;
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +27,7 @@ export async function GET(req: NextRequest) {
     const db = await PostgresConnectionManager.getClient();
 
     const staffRes = await db.query<any>(
-      `SELECT u.id, u.email, u.role, u.status, u.email_verified, u.mfa_enabled, u.last_login_at, u.created_at,
+      `SELECT u.id, u.email, u.display_name, u.role, u.status, u.email_verified, u.mfa_enabled, u.last_login_at, u.created_at,
               (SELECT COUNT(*)::int FROM auth_sessions s WHERE s.auth_user_id = u.id AND s.revoked_at IS NULL AND s.expires_at > CURRENT_TIMESTAMP) AS active_sessions_count
        FROM auth_users u
        WHERE u.role NOT IN ('BORROWER', 'LENDER')
@@ -73,6 +80,8 @@ export async function POST(req: NextRequest) {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     const role = String(body.role || '').toUpperCase() as UserRole;
+    let displayName: string | null = null;
+    try { displayName = normalizeDisplayName(body.displayName); } catch (e) { return invalidName(e)!; }
 
     const created = await authService.provisionPrivilegedAccount({
       email,
@@ -82,16 +91,19 @@ export async function POST(req: NextRequest) {
       actorAuth: auth,
     });
 
+    if (displayName) {
+      await db.query(`UPDATE auth_users SET display_name = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2;`, [displayName, created.user.id]);
+    }
     await recordAdminAuditEvent({
       auth,
       actionType: 'STAFF_ACCOUNT_PROVISIONED',
       targetEntityType: 'AUTH_USER',
       targetEntityId: String(created.user.id),
-      details: { role: created.user.role, mfaEnabled: created.user.mfa_enabled },
+      details: { role: created.user.role, mfaEnabled: created.user.mfa_enabled, displayName },
       client: db,
     });
 
-    return NextResponse.json({ success: true, user: created.user }, { status: 201 });
+    return NextResponse.json({ success: true, user: { ...created.user, display_name: displayName } }, { status: 201 });
   } catch (err: any) {
     return AdminRbacService.handleError(err);
   }
@@ -173,6 +185,28 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: true, user: upd.rows[0] });
     }
 
+    if (action === 'SET_DISPLAY_NAME') {
+      let displayName: string | null;
+      try { displayName = normalizeDisplayName(body.displayName); } catch (e) { return invalidName(e)!; }
+      const before = await db.query<any>(`SELECT display_name FROM auth_users WHERE id = $1 AND role NOT IN ('BORROWER', 'LENDER');`, [targetAuthUserId]);
+      if (before.rows.length === 0) {
+        return NextResponse.json({ success: false, code: 'NOT_FOUND', error: 'NOT_FOUND: Staff user not found.' }, { status: 404 });
+      }
+      const upd = await db.query<any>(
+        `UPDATE auth_users SET display_name = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND role NOT IN ('BORROWER', 'LENDER') RETURNING id, display_name, role, status;`,
+        [displayName, targetAuthUserId]
+      );
+      await recordAdminAuditEvent({
+        auth,
+        actionType: 'STAFF_DISPLAY_NAME_UPDATED',
+        targetEntityType: 'AUTH_USER',
+        targetEntityId: String(targetAuthUserId),
+        details: { previousDisplayName: before.rows[0].display_name ?? null, displayName },
+        client: db,
+      });
+      return NextResponse.json({ success: true, user: upd.rows[0] });
+    }
+
     if (action === 'REVOKE_SESSIONS') {
       await authService.revokeAllUserSessions(targetAuthUserId, 'ADMIN_FORCED_REVOCATION');
       await recordAdminAuditEvent({
@@ -186,7 +220,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     return NextResponse.json(
-      { success: false, code: 'INVALID_ACTION', error: 'INVALID_ACTION: Must be ASSIGN_ROLE, UPDATE_STATUS, or REVOKE_SESSIONS.' },
+      { success: false, code: 'INVALID_ACTION', error: 'INVALID_ACTION: Must be ASSIGN_ROLE, UPDATE_STATUS, SET_DISPLAY_NAME, or REVOKE_SESSIONS.' },
       { status: 400 }
     );
   } catch (err: any) {

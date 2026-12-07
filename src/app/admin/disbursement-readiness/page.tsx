@@ -10,6 +10,7 @@ import {
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
+import { staffLabel } from '@/lib/admin/staff-names';
 
 export default function AdminDisbursementReadinessPage() {
   const [evaluations, setEvaluations] = useState<any[]>([]);
@@ -105,7 +106,7 @@ export default function AdminDisbursementReadinessPage() {
                 <tr key={e.id}>
                   <td className="px-4 py-3">
                     <div className="font-bold">Evaluation #{e.id} ({e.anonymized_borrower_code || `Listing #${e.marketplace_listing_id}`})</div>
-                    <div className="text-[11px] text-slate-500">{e.commitments_count} commitments • Maker #{e.maker_user_id || '-'}</div>
+                    <div className="text-[11px] text-slate-500">{e.commitments_count} commitments • Maker: {staffLabel(e.maker_user_id, e.maker_role, undefined, e.maker_name) || '—'}</div>
                   </td>
                   <td className="px-4 py-3 font-semibold">
                     {formatRupees(Number(e.committed_principal_paise) / 100)} / {formatRupees(Number(e.target_principal_paise) / 100)}
