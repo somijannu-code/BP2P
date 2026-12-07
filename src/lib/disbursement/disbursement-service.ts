@@ -17,6 +17,7 @@ import { SandboxEscrowProvider } from '@/lib/escrow/sandbox-provider';
 import { RepaymentScheduleService } from '@/lib/servicing/schedule-service';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
 import { assertAgreementFunded } from '@/lib/funding/payin-service';
+import { postDisbursementSettled } from '@/lib/accounting/escrow-postings';
 
 export const SANDBOX_DISBURSEMENT_MARKER = 'SIMULATED_DISBURSEMENT — NO REAL MONEY MOVED';
 const MAKER_ROLES = new Set(['OPERATIONS_MAKER', 'OPERATIONS', 'ADMIN']);
@@ -182,6 +183,8 @@ export class DisbursementService {
         [funded.call.id, String(p.actorUserId), p.actorRole, `disbursement ${d.id}`]
       );
       await c.query(`UPDATE p2p_disbursement_lender_debits SET funding_status = 'FUNDED' WHERE disbursement_id = $1;`, [d.id]);
+      const glDebits = (await c.query(`SELECT lender_id, amount_paise FROM p2p_disbursement_lender_debits WHERE disbursement_id = $1 ORDER BY id;`, [d.id])).rows;
+      await postDisbursementSettled(c, settled, glDebits, p.actorUserId); // GL in the same transaction
       await event(c, d.id, 'SETTLED', 'APPROVED', 'SETTLED', p.actorUserId, p.actorRole, `value date ${valueDate}; ${SANDBOX_DISBURSEMENT_MARKER}`);
       return { disbursement: settled, isExisting: false };
     });

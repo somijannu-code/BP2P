@@ -16,6 +16,7 @@ import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { SandboxEscrowProvider } from '@/lib/escrow/sandbox-provider';
 import { maskAccountNumber } from '@/lib/escrow/mask';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
+import { postPayinReceived, postPayinRefunded } from '@/lib/accounting/escrow-postings';
 
 export const SANDBOX_PAYIN_MARKER = 'SIMULATED_LENDER_PAYIN — NO REAL MONEY MOVED';
 const MAKER_ROLES = new Set(['OPERATIONS_MAKER', 'OPERATIONS', 'ADMIN']);
@@ -149,6 +150,7 @@ export class LenderPayinService {
           WHERE id = $1 RETURNING *;`,
         [pi.id, maskAccountNumber(bank.input_identifier_masked), ifsc, p.authUserId, utr, today, addDays(today, 1), p.idempotencyKey || null]
       )).rows[0];
+      await postPayinReceived(c, up, p.authUserId); // GL: Dr Escrow 1 / Cr lender payable (same transaction)
       await event(c, call.id, pi.id, 'PAYIN_RECEIVED', 'AWAITING_FUNDS', 'RECEIVED', p.authUserId, 'LENDER', `${SANDBOX_PAYIN_MARKER}; clear by ${addDays(today, 1)}`);
       const pending = (await c.query(`SELECT COUNT(*)::int AS n FROM p2p_lender_payins WHERE funding_call_id = $1 AND status <> 'RECEIVED';`, [call.id])).rows[0].n;
       if (pending === 0) {
@@ -247,6 +249,7 @@ export class LenderPayinService {
           `UPDATE p2p_lender_payins SET status = 'REFUNDED', refunded_on = $2, refund_escrow_request_uuid = $3, refund_utr = $4, updated_at = CURRENT_TIMESTAMP WHERE id = $1;`,
           [pi.id, asOf, t.requestUuid, t.utrNumber || null]
         );
+        await postPayinRefunded(c, pi); // GL: Dr lender payable / Cr Escrow 1 (same transaction)
         await event(c, pi.funding_call_id, pi.id, late ? 'PAYIN_REFUNDED_T1_BREACH' : 'PAYIN_REFUNDED', 'RECEIVED', 'REFUNDED', null, 'SYSTEM',
           `${SANDBOX_PAYIN_MARKER}; due by ${dateStr(pi.must_clear_by)}, refunded ${asOf}`);
         summary.refunded++;

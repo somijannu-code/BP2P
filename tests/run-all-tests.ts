@@ -117,6 +117,7 @@ import { runPhase65DisbursementLockTests } from './phase-65/disbursement-live-lo
 import { runPhase65LenderPayinTests } from './phase-65/lender-payin.test';
 import { runPhase65DisbursementCancelTests } from './phase-65/disbursement-cancel.test';
 import { runPhase65DisbursementDeskTests } from './phase-65/disbursement-desk.test';
+import { runPhase65EscrowLedgerTests } from './phase-65/escrow-ledger.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -244,6 +245,7 @@ async function main() {
     { name: 'Phase 65D Lender pay-in, T+1 refund sweep, escrow masking', fn: runPhase65LenderPayinTests },
     { name: 'Phase 65E Disbursement withdraw / reject / cancel', fn: runPhase65DisbursementCancelTests },
     { name: 'Phase 65F Disbursement Desk', fn: runPhase65DisbursementDeskTests },
+    { name: 'Phase 65G Escrow ledger postings and controls', fn: runPhase65EscrowLedgerTests },
   ];
 
   // Optional sharding for constrained runners: TEST_SHARD=k/n runs the k-th contiguous slice of

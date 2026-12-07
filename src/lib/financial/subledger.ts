@@ -344,7 +344,7 @@ export class P2PSubledgerService {
           { accountCode: '1010', direction: 'CREDIT', amountPaise: (amountRealizedPaise * 7000n) / 10000n }, // Principal Outstanding
           { accountCode: '2010', direction: 'CREDIT', amountPaise: amountRealizedPaise - ((amountRealizedPaise * 7000n) / 10000n) }, // Realized Collections
         ],
-      }, client);
+      }, client, { inTransaction: true }); // already inside this method's transaction (was committing it early)
 
       if (client.exec) {
         await client.exec('COMMIT;');

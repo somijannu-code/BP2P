@@ -26,6 +26,10 @@ export interface JournalEntryDraft {
   lines: JournalLineDraft[];
   postedByUserId?: bigint;
   fineractTransactionId?: bigint;
+  /** Accounting date (YYYY-MM-DD, Indian business date). Defaults to the database's current date. */
+  entryDate?: string;
+  /** SANDBOX or PRODUCTION (Phase 65G). */
+  environment?: 'SANDBOX' | 'PRODUCTION';
 }
 
 export interface PostedJournalEntry {
@@ -115,8 +119,9 @@ export class LedgerService {
       const entryRes = await client.query<{ id: string }>(
         `INSERT INTO journal_entries (
           transaction_uuid, idempotency_key, source_event_type, source_event_ref,
-          description, total_amount_paise, posted_by_user_id, fineract_transaction_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+          description, total_amount_paise, posted_by_user_id, fineract_transaction_id,
+          entry_date, environment
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9::date, CURRENT_DATE), $10)
         RETURNING id;`,
         [
           draft.transactionUuid,
@@ -127,6 +132,8 @@ export class LedgerService {
           totalDebits.toString(),
           draft.postedByUserId || null,
           draft.fineractTransactionId || null,
+          draft.entryDate || null,
+          draft.environment || null,
         ]
       );
 

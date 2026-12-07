@@ -457,7 +457,25 @@ export class RepaymentAllocationService {
     bankUtr: string,
     options?: { client?: DatabaseClient; actorId?: string }
   ): Promise<any> {
-    const client = options?.client || (await PostgresConnectionManager.getClient());
+    // The caller's client is assumed to be inside the caller's transaction. Otherwise this method
+    // opens its own, so the payout status change and its GL journal commit (or fail) together.
+    if (options?.client) return this.confirmLenderPayoutOnClient(allocationId, bankUtr, options.client);
+    const root = await PostgresConnectionManager.getClient();
+    if (root.withTransaction) {
+      return root.withTransaction((tx) => this.confirmLenderPayoutOnClient(allocationId, bankUtr, tx));
+    }
+    await root.query('BEGIN;');
+    try {
+      const r = await this.confirmLenderPayoutOnClient(allocationId, bankUtr, root);
+      await root.query('COMMIT;');
+      return r;
+    } catch (e) {
+      await root.query('ROLLBACK;').catch(() => {});
+      throw e;
+    }
+  }
+
+  private static async confirmLenderPayoutOnClient(allocationId: number, bankUtr: string, client: DatabaseClient): Promise<any> {
 
     // 1. Fetch allocation with row-lock
     const allocRes = await client.query(

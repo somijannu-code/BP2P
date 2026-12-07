@@ -69,6 +69,12 @@ export async function runPhase65LenderPayinTests(): Promise<SuiteResult> {
         esc?.transfer_type === 'LENDER_CAPITAL_REFUND' && esc?.status === 'SUCCESS' && /^X/.test(String(esc?.beneficiary_account)) && String(esc?.amount_paise) === String(p1Row?.amount_paise),
         { type: esc?.transfer_type, status: esc?.status, masked: /^X/.test(String(esc?.beneficiary_account)) });
 
+      const refGl = (await db.query(`SELECT e.environment, l.account_code, l.direction, l.amount_paise FROM journal_entries e JOIN journal_lines l ON l.entry_id = e.id
+                                       WHERE e.idempotency_key = $1 ORDER BY l.id;`, [`payin-ref-${(await db.query('SELECT payin_uuid FROM p2p_lender_payins WHERE id = $1;', [payinIds[0]])).rows[0].payin_uuid}`])).rows;
+      check('65D.5b refund is posted to the ledger: Dr 2001 / Cr 1001 for the refunded amount',
+        refGl.length === 2 && refGl.some((l: any) => l.account_code === '2001' && l.direction === 'DEBIT' && String(l.amount_paise) === String(p1Row?.amount_paise))
+          && refGl.some((l: any) => l.account_code === '1001' && l.direction === 'CREDIT') && refGl[0].environment === 'SANDBOX', { refGl });
+
       const again = await runLenderPayinSweepJob({ businessDate: today, host: 'phase65d-test' });
       const direct = await LenderPayinService.sweep({ asOf: today });
       const refunds = (await db.query(`SELECT COUNT(*)::int AS n FROM escrow_transfer_requests WHERE idempotency_key LIKE 'payin-refund-%' AND request_uuid = $1;`, [p1Row?.refund_escrow_request_uuid])).rows[0].n;
