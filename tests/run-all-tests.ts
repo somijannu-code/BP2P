@@ -258,9 +258,18 @@ async function main() {
   // suites (canonical order preserved). Unset (CI, `npm test`) → every suite runs.
   const shard = /^(\d+)\/(\d+)$/.exec(process.env.TEST_SHARD || '');
   const sliceSize = shard ? Math.ceil(suites.length / Number(shard[2])) : suites.length;
-  const selected = shard
+  let selected = shard
     ? suites.slice((Number(shard[1]) - 1) * sliceSize, Number(shard[1]) * sliceSize)
     : suites;
+  // Developer focus (never set in CI): TEST_FILTER=<substring of suite name> runs matching suites only;
+  // TEST_EXTRA=<path relative to tests/>#<exportName> runs a suite that is not yet registered here.
+  if (process.env.TEST_FILTER) selected = selected.filter((s) => s.name.includes(String(process.env.TEST_FILTER)));
+  if (process.env.TEST_EXTRA) {
+    const [modPath, exportName] = String(process.env.TEST_EXTRA).split('#');
+    const mod = await import(`./${modPath.replace(/^\.\//, '')}`);
+    if (typeof mod[exportName] !== 'function') throw new Error(`TEST_EXTRA: ${exportName} not exported by ${modPath}`);
+    selected = [...(process.env.TEST_FILTER ? selected : []), { name: `EXTRA ${exportName}`, fn: mod[exportName] }];
+  }
   if (shard) console.log(`TEST_SHARD ${shard[1]}/${shard[2]}: running ${selected.length} of ${suites.length} suites`);
 
   // Environment isolation: every suite starts from the same process.env and cannot leak changes
