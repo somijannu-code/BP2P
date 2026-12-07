@@ -125,6 +125,7 @@ import { runPhase65RepaymentUiApiTests } from './phase-65/repayment-ui-apis.test
 import { runPhase65OpsScreensTests } from './phase-65/ops-screens.test';
 import { runPhase65PartialAndPayoffTests } from './phase-65/partial-and-payoff.test';
 import { runPhase65NotificationPreferencesTests } from './phase-65/notification-preferences.test';
+import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
   process.env.APP_ENV = 'test';
@@ -260,6 +261,7 @@ async function main() {
     { name: 'Phase 65L Operations screens (reconciliation, ledger, desk staff labels)', fn: runPhase65OpsScreensTests },
     { name: 'Phase 65M Part-payments and early-payoff quote', fn: runPhase65PartialAndPayoffTests },
     { name: 'Phase 65N Notification preferences', fn: runPhase65NotificationPreferencesTests },
+    { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 
   // Optional sharding for constrained runners: TEST_SHARD=k/n runs the k-th contiguous slice of

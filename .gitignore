@@ -40,3 +40,6 @@ yarn-error.log*
 .DS_Store
 *.pem
 *.tsbuildinfo
+
+# Sandbox test-account credentials (generated locally by scripts/ops/seed-sandbox-test-accounts.ts)
+*.local.md
