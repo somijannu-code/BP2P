@@ -11,7 +11,7 @@
 import { PostgresConnectionManager } from '@/db/client';
 import { LedgerService } from '@/lib/financial/ledger';
 
-export const ESCROW_EVENT_TYPES = ['LENDER_PAYIN_RECEIVED', 'LENDER_PAYIN_REFUNDED', 'LOAN_DISBURSEMENT_SETTLED'];
+export const ESCROW_EVENT_TYPES = ['LENDER_PAYIN_RECEIVED', 'LENDER_PAYIN_REFUNDED', 'LOAN_DISBURSEMENT_SETTLED', 'BORROWER_REPAYMENT_RECEIVED', 'LENDER_REPAYMENT_PAID'];
 
 export async function escrowLedgerReport() {
   const db = await PostgresConnectionManager.getClient();
@@ -31,6 +31,9 @@ export async function escrowLedgerReport() {
   const escrow1 = get('1001').dr - get('1001').cr;       // asset: debit balance
   const lenderPayable = get('2001').cr - get('2001').dr;  // liability: credit balance
   const feeWithheld = get('2003').cr - get('2003').dr;
+  const escrow2 = get('1002').dr - get('1002').cr;
+  const collectionsPayable = get('2010').cr - get('2010').dr;
+  const owedFromCollections = BigInt((await db.query<any>(`SELECT COALESCE(SUM(amount_paise), 0) AS s FROM p2p_collection_payouts WHERE status <> 'PAID';`)).rows[0].s);
 
   const held = BigInt((await db.query<any>(`SELECT COALESCE(SUM(amount_paise), 0) AS s FROM p2p_lender_payins WHERE status = 'RECEIVED';`)).rows[0].s);
   const missing = (await db.query<any>(
@@ -40,7 +43,11 @@ export async function escrowLedgerReport() {
        (SELECT COUNT(*)::int FROM p2p_lender_payins p WHERE p.status = 'REFUNDED'
           AND NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.idempotency_key = 'payin-ref-' || p.payin_uuid::text)) AS refunds,
        (SELECT COUNT(*)::int FROM p2p_disbursements d WHERE d.status = 'SETTLED'
-          AND NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.idempotency_key = 'disb-settle-' || d.disbursement_uuid::text)) AS disbursements;`
+          AND NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.idempotency_key = 'disb-settle-' || d.disbursement_uuid::text)) AS disbursements,
+       (SELECT COUNT(*)::int FROM p2p_borrower_collections c
+          WHERE NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.idempotency_key = 'coll-rcv-' || c.collection_uuid::text)) AS collections,
+       (SELECT COUNT(*)::int FROM p2p_collection_payouts p JOIN p2p_lender_repayment_attributions a ON a.id = p.attribution_id WHERE p.status = 'PAID'
+          AND NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.idempotency_key = 'coll-pay-' || a.attribution_uuid::text)) AS payouts;`
   )).rows[0];
 
   const controls = [
@@ -48,7 +55,9 @@ export async function escrowLedgerReport() {
     { code: 'LENDER_PAYABLE_MATCHES_FUNDS_HELD', passed: lenderPayable === held, detail: { gl2001: lenderPayable.toString(), payinsHeld: held.toString() } },
     { code: 'ESCROW_1_MATCHES_OBLIGATIONS', passed: escrow1 === lenderPayable + feeWithheld,
       detail: { gl1001: escrow1.toString(), gl2001: lenderPayable.toString(), gl2003: feeWithheld.toString() } },
-    { code: 'NO_MISSING_POSTINGS', passed: missing.receipts === 0 && missing.refunds === 0 && missing.disbursements === 0, detail: missing },
+    { code: 'COLLECTIONS_PAYABLE_MATCHES_UNPAID_SHARES', passed: collectionsPayable === owedFromCollections, detail: { gl2010: collectionsPayable.toString(), unpaidShares: owedFromCollections.toString() } },
+    { code: 'ESCROW_2_MATCHES_OBLIGATIONS', passed: escrow2 === collectionsPayable, detail: { gl1002: escrow2.toString(), gl2010: collectionsPayable.toString() } },
+    { code: 'NO_MISSING_POSTINGS', passed: missing.receipts === 0 && missing.refunds === 0 && missing.disbursements === 0 && missing.collections === 0 && missing.payouts === 0, detail: missing },
   ];
   return {
     trialBalance: {
@@ -57,7 +66,7 @@ export async function escrowLedgerReport() {
       totalCreditsPaise: tb.totalCreditsPaise.toString(),
       rows: tb.rows.map((r) => ({ ...r, totalDebitsPaise: r.totalDebitsPaise.toString(), totalCreditsPaise: r.totalCreditsPaise.toString(), netBalancePaise: r.netBalancePaise.toString() })),
     },
-    escrowPositions: { escrow1Paise: escrow1.toString(), lenderPayablePaise: lenderPayable.toString(), feeWithheldPaise: feeWithheld.toString() },
+    escrowPositions: { escrow1Paise: escrow1.toString(), lenderPayablePaise: lenderPayable.toString(), feeWithheldPaise: feeWithheld.toString(), escrow2Paise: escrow2.toString(), collectionsPayablePaise: collectionsPayable.toString() },
     controls,
     allControlsPassed: controls.every((c) => c.passed),
   };

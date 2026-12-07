@@ -57,11 +57,16 @@ async function account(c: DatabaseClient, id: string) {
 
 /** What the platform says moved through the account on the business date. */
 async function expectedMovements(c: DatabaseClient, acct: any, date: string) {
-  const out: Array<{ direction: 'CREDIT' | 'DEBIT'; ref: string | null; amount: bigint; type: 'TRANSFER' | 'PAYIN'; id: string; transferStatus?: string }> = [];
+  const out: Array<{ direction: 'CREDIT' | 'DEBIT'; ref: string | null; amount: bigint; type: 'TRANSFER' | 'PAYIN' | 'COLLECTION'; id: string; transferStatus?: string }> = [];
   if (acct.account_type === 'DISBURSEMENT') {
     const payins = (await c.query(
       `SELECT id, receipt_utr, amount_paise FROM p2p_lender_payins WHERE received_on = $1 AND status IN ('RECEIVED', 'ALLOCATED', 'REFUNDED') ORDER BY id;`, [date])).rows;
     for (const p of payins) out.push({ direction: 'CREDIT', ref: p.receipt_utr, amount: BigInt(p.amount_paise), type: 'PAYIN', id: String(p.id) });
+  }
+  if (acct.account_type === 'COLLECTION') {
+    // Phase 65J: borrower repayments credited to the Borrowers' Escrow.
+    const cols = (await c.query(`SELECT id, receipt_utr, amount_paise FROM p2p_borrower_collections WHERE escrow_account_id = $1 AND received_on = $2 ORDER BY id;`, [acct.id, date])).rows;
+    for (const r of cols) out.push({ direction: 'CREDIT', ref: r.receipt_utr, amount: BigInt(r.amount_paise), type: 'COLLECTION', id: String(r.id) });
   }
   const transfers = (await c.query(
     `SELECT id, request_uuid, utr_number, amount_paise, status FROM escrow_transfer_requests

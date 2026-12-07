@@ -88,3 +88,42 @@ export async function postDisbursementSettled(c: DatabaseClient, d: any, debits:
     lines,
   }, c, { inTransaction: true });
 }
+
+// ---- Phase 65J: borrower repayments into Escrow 2 and payouts to lenders --------------------------
+//   Repayment received   Dr 1002 Escrow 2 (borrower)               Cr 2010 Lender payable, collections (each lender's share)
+//   Lender paid          Dr 2010 Lender payable, collections (lender) Cr 1002 Escrow 2
+export async function postCollectionReceived(c: DatabaseClient, coll: any, shares: Array<{ lender_id: any; total_attributed_paise: any }>) {
+  const e = env();
+  const total = shares.reduce((a, r) => a + big(r.total_attributed_paise), 0n);
+  if (total !== big(coll.amount_paise)) throw new Error(`LEDGER_POSTING_MISMATCH: lender shares ${total} must equal the repayment ${coll.amount_paise}.`);
+  return LedgerService.postJournalEntry({
+    transactionUuid: crypto.randomUUID(),
+    idempotencyKey: `coll-rcv-${coll.collection_uuid}`,
+    sourceEventType: 'BORROWER_REPAYMENT_RECEIVED',
+    sourceEventRef: String(coll.id),
+    description: `Borrower repayment received into Borrowers' Escrow (agreement ${coll.agreement_id})${tag(e)}`,
+    entryDate: istBusinessDate(),
+    environment: e,
+    lines: [
+      { accountCode: ACCT.ESCROW_2_BORROWERS, direction: 'DEBIT', amountPaise: big(coll.amount_paise), participantId: big(coll.borrower_id) },
+      ...shares.map((r) => ({ accountCode: '2010', direction: 'CREDIT' as const, amountPaise: big(r.total_attributed_paise), participantId: big(r.lender_id) })),
+    ],
+  }, c, { inTransaction: true });
+}
+
+export async function postLenderRepaymentPaid(c: DatabaseClient, payout: any, attributionUuid: string) {
+  const e = env();
+  return LedgerService.postJournalEntry({
+    transactionUuid: crypto.randomUUID(),
+    idempotencyKey: `coll-pay-${attributionUuid}`,
+    sourceEventType: 'LENDER_REPAYMENT_PAID',
+    sourceEventRef: String(payout.id),
+    description: `Repayment share paid to lender from Borrowers' Escrow (collection ${payout.collection_id})${tag(e)}`,
+    entryDate: istBusinessDate(),
+    environment: e,
+    lines: [
+      { accountCode: '2010', direction: 'DEBIT', amountPaise: big(payout.amount_paise), participantId: big(payout.lender_id) },
+      { accountCode: ACCT.ESCROW_2_BORROWERS, direction: 'CREDIT', amountPaise: big(payout.amount_paise), participantId: big(payout.lender_id) },
+    ],
+  }, c, { inTransaction: true });
+}

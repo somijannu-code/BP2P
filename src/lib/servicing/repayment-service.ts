@@ -71,8 +71,11 @@ export class RepaymentService {
    */
   private static async withTransaction<T>(
     operation: (client: DatabaseClient) => Promise<T>,
-    externalClient?: DatabaseClient
+    externalClient?: DatabaseClient,
+    alreadyInTransaction = false
   ): Promise<T> {
+    // Phase 65J: a caller that already holds a transaction (e.g. borrower collection) joins it.
+    if (alreadyInTransaction && externalClient) return operation(externalClient);
     const client = externalClient || (await PostgresConnectionManager.getClient());
     if (client.withTransaction) {
       return client.withTransaction(operation);
@@ -93,7 +96,8 @@ export class RepaymentService {
    */
   public static async recordSimulatedPayment(
     params: RecordPaymentParams,
-    externalClient?: DatabaseClient
+    externalClient?: DatabaseClient,
+    opts?: { inTransaction?: boolean }
   ): Promise<{
     paymentEvent: P2pSimulatedPaymentEventRecord;
     installment: P2pRepaymentInstallmentRecord;
@@ -439,7 +443,7 @@ export class RepaymentService {
         attributions,
         isExisting: false,
       };
-    }, externalClient);
+    }, externalClient, Boolean(opts?.inTransaction));
     } catch (err: any) {
       if (err.message && err.message.includes('OVERPAYMENT_NOT_PERMITTED')) {
         const client = externalClient || (await PostgresConnectionManager.getClient());
@@ -541,6 +545,12 @@ export class RepaymentService {
         [params.paymentEventId.toString()]
       );
       const paymentEvent = this.mapPaymentEventRow(eventRes.rows[0]);
+      // Phase 65J: a repayment that actually arrived in the Borrowers' Escrow (bank collection) is not a
+      // simulated entry and cannot be erased here; it needs a documented refund process.
+      const bankCollection = await client.query<any>(`SELECT 1 FROM p2p_borrower_collections WHERE payment_event_id = $1 LIMIT 1;`, [params.paymentEventId.toString()]);
+      if (bankCollection.rows.length > 0) {
+        throw new Error('COLLECTION_PAYMENT_NOT_REVERSIBLE: this repayment was received in the Borrowers\' Escrow Account and cannot be reversed as a simulated payment.');
+      }
 
       if (paymentEvent.status === 'REVERSED') {
         throw new Error(`PAYMENT_ALREADY_REVERSED: Payment event ID ${params.paymentEventId} has already been reversed.`);

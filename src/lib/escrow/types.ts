@@ -31,7 +31,7 @@ export interface EscrowAccountInfo {
 }
 
 export interface EscrowTransferInstruction {
-  transferType: 'DISBURSEMENT_TO_BORROWER' | 'LENDER_CAPITAL_REFUND' | 'INTER_ESCROW_SETTLEMENT' | 'FEE_SWEEP';
+  transferType: 'DISBURSEMENT_TO_BORROWER' | 'LENDER_CAPITAL_REFUND' | 'INTER_ESCROW_SETTLEMENT' | 'FEE_SWEEP' | 'LENDER_REPAYMENT_PAYOUT';
   sourceAccountId: bigint;
   beneficiaryName: string;
   beneficiaryAccount: string;

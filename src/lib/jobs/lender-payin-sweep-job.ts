@@ -1,6 +1,7 @@
 // =============================================================================
-// Lender pay-in T+1 sweep job (Phase 65D). Runs daily at ~17:30 IST (before bank cut-off) so that
-// funds received on day T and not disbursed are returned to lenders within T+1 (RBI, Aug 2024).
+// Escrow T+1 job (Phase 65D, extended 65J). Runs daily at ~17:30 IST (before bank cut-off):
+//  - Lenders' Escrow: funds received on day T and not disbursed are returned to lenders within T+1;
+//  - Borrowers' Escrow: repayments are paid out to lenders, and anything past T+1 is reported (RBI, Aug 2024).
 // One claimed run per business date (scheduled_job_runs); the sweep itself is idempotent, and a
 // FAILED or stale RUNNING run may be retried. Sandbox refunds are simulated; live refunds are blocked.
 // =============================================================================
@@ -8,6 +9,7 @@
 import os from 'os';
 import { PostgresConnectionManager } from '@/db/client';
 import { LenderPayinService } from '@/lib/funding/payin-service';
+import { CollectionService } from '@/lib/collections/collection-service';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
 
 export const LENDER_PAYIN_SWEEP_JOB = 'LENDER_PAYIN_T1_SWEEP';
@@ -36,13 +38,18 @@ export async function runLenderPayinSweepJob(opts: { businessDate?: string; host
   }
   const runId = claim.rows[0].id;
   try {
-    const summary = await LenderPayinService.sweep({ asOf: businessDate });
+    const payins = await LenderPayinService.sweep({ asOf: businessDate });
+    // Phase 65J: pay out borrower repayments held in the Borrowers' Escrow, then check its T+1 rule.
+    const payouts = await CollectionService.distribute();
+    const collectionT1Breaches = await CollectionService.t1Breaches(businessDate);
+    const summary = { ...payins, lenderPayouts: payouts, collectionT1Breaches };
     // Refund failures leave money in escrow: the run is FAILED so it is retried and alerted on.
     // Failed refunds or refunds held behind an in-flight transfer need same-day human action: FAILED alerts and allows retry.
-    const status = summary.refundFailures > 0 || summary.blockedByTransferInFlight > 0 ? 'FAILED' : 'SUCCEEDED';
+    const payoutProblems = payouts.failed + payouts.unknown + payouts.missingBank;
+    const status = summary.refundFailures > 0 || summary.blockedByTransferInFlight > 0 || payoutProblems > 0 || collectionT1Breaches > 0 ? 'FAILED' : 'SUCCEEDED';
     await db.query(
       `UPDATE scheduled_job_runs SET status = $2, finished_at = CURRENT_TIMESTAMP, result_summary = $3::jsonb, error_message = $4 WHERE id = $1;`,
-      [runId, status, JSON.stringify(summary), status === 'FAILED' ? `${summary.refundFailures} refund(s) failed, ${summary.blockedByTransferInFlight} held behind an in-flight transfer — reconcile` : null]
+      [runId, status, JSON.stringify(summary), status === 'FAILED' ? `refunds failed ${summary.refundFailures}, held ${summary.blockedByTransferInFlight}; lender payouts failed/unknown/no-bank ${payoutProblems}; Borrowers' Escrow T+1 breaches ${collectionT1Breaches} — act today` : null]
     );
     return { outcome: status as 'SUCCEEDED' | 'FAILED', businessDate, summary };
   } catch (err: any) {
