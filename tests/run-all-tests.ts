@@ -129,6 +129,9 @@ import { runPhase65BorrowerDisclosureTests } from './phase-65/borrower-disclosur
 import { runPhase65StaffDisplayNameTests } from './phase-65/staff-display-names.test';
 import { runPhase65BorrowerDeclarationTests } from './phase-65/borrower-declarations.test';
 import { runPhase65DigioAdapterTests } from './phase-65/digio-adapter.test';
+import { runPhase65DisclosureConsentTests } from './phase-65/disclosure-consent.test';
+import { runPhase65NoFabricatedScoreTests } from './phase-65/no-fabricated-scores.test';
+import { runPhase65FinancialProfileSaveTests } from './phase-65/financial-profile-save.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -269,6 +272,9 @@ async function main() {
     { name: 'Phase 65Q Staff display names', fn: runPhase65StaffDisplayNameTests },
     { name: 'Phase 65R Borrower loan-request declarations', fn: runPhase65BorrowerDeclarationTests },
     { name: 'Phase 65S Digio adapter (unverified, stubbed transport)', fn: runPhase65DigioAdapterTests },
+    { name: 'Phase 65T Borrower identity-disclosure consent', fn: runPhase65DisclosureConsentTests },
+    { name: 'Phase 65U No fabricated credit scores on listings', fn: runPhase65NoFabricatedScoreTests },
+    { name: 'Phase 65V Loan form saves the financial profile', fn: runPhase65FinancialProfileSaveTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

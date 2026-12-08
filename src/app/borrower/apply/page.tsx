@@ -60,6 +60,11 @@ export default function LoanApplyPage() {
   const otherP2pValid = /^\d{1,9}$/.test(otherP2pRupees.trim());
   const allDeclared = BORROWER_DECLARATIONS.every((d) => accepted[d.code] === true) && otherP2pValid;
 
+  // Phase 65T: the income, expense and EMI figures are SAVED to the borrower's financial profile
+  // (self-declared) before the application is submitted; the server validates them.
+  const [profileSaved, setProfileSaved] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+
   // Form State
   const [formData, setFormData] = useState({
     // Step 1: Requirement
@@ -82,15 +87,15 @@ export default function LoanApplyPage() {
     // Step 3: Employment
     employmentType: 'SALARIED',
     employerName: '',
-    monthlyIncome: '75000',
-    experienceYears: '3',
+    monthlyIncome: '',
+    experienceYears: '',
     officialEmail: '',
 
     // Step 4: Obligations
     existingActiveLoans: '0',
-    existingMonthlyEmi: '0',
+    existingMonthlyEmi: '',
     creditCardsCount: '1',
-    monthlyExpenses: '25000',
+    monthlyExpenses: '',
 
     // Step 5: Documents (tracked via successful uploads)
     panUploaded: false,
@@ -146,7 +151,83 @@ export default function LoanApplyPage() {
       .catch(() => {
         // Fallback silently if draft fetch fails
       });
+
+    // 4. Prefill from the borrower's own saved (self-declared) financial profile, if any.
+    fetch('/api/v1/underwriting/profile', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const p = data?.success ? data.profile : null;
+        if (!p) return;
+        const rupees = (v: unknown) => (v === undefined || v === null ? '' : String(Number(v) / 100));
+        const emiPaise = Array.isArray(p.liabilities)
+          ? p.liabilities.reduce((a: number, l: any) => a + Number(l.monthlyEmiPaise || 0), 0)
+          : 0;
+        setFormData((prev) => ({
+          ...prev,
+          employmentType: p.employmentType || prev.employmentType,
+          employerName: p.employerName || prev.employerName,
+          monthlyIncome: Number(p.netMonthlyIncomePaise || 0) > 0 ? rupees(p.netMonthlyIncomePaise) : prev.monthlyIncome,
+          experienceYears: p.employmentDurationMonths ? String(Math.floor(Number(p.employmentDurationMonths) / 12)) : prev.experienceYears,
+          monthlyExpenses: rupees(p.monthlyHouseholdExpensesPaise) || prev.monthlyExpenses,
+          existingMonthlyEmi: String(emiPaise / 100),
+        }));
+      })
+      .catch(() => {
+        // No saved profile yet: the borrower fills it in below.
+      });
   }, []);
+
+  /** Rupees as typed (up to 2 decimals) → whole paise string, exactly; null when invalid. */
+  const rupeesToPaise = (value: string): string | null => {
+    const v = (value || '').trim();
+    const m = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(v);
+    if (!m) return null;
+    return (BigInt(m[1]) * 100n + BigInt((m[2] || '').padEnd(2, '0') || '0')).toString();
+  };
+
+  /** Saves the self-declared financial profile through the server API (validation is server-side). */
+  const saveFinancialProfile = async (): Promise<boolean> => {
+    const net = rupeesToPaise(formData.monthlyIncome);
+    const expenses = rupeesToPaise(formData.monthlyExpenses);
+    const emi = rupeesToPaise(formData.existingMonthlyEmi || '0');
+    const years = (formData.experienceYears || '0').trim();
+    if (!net || BigInt(net) <= 0n) { setError('Enter your net monthly income in rupees.'); return false; }
+    if (expenses === null) { setError('Enter your monthly living expenses in rupees (0 if none).'); return false; }
+    if (emi === null) { setError('Enter your current monthly EMIs in rupees (0 if none).'); return false; }
+    if (!/^\d{1,2}$/.test(years)) { setError('Enter your years of work experience as a whole number.'); return false; }
+    setSavingProfile(true);
+    try {
+      const res = await fetch('/api/v1/underwriting/profile', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+        body: JSON.stringify({
+          employmentType: formData.employmentType,
+          employerName: formData.employerName,
+          employmentDurationMonths: String(Number(years) * 12),
+          netMonthlyIncomePaise: net,
+          monthlyHouseholdExpensesPaise: expenses,
+          liabilities: BigInt(emi) > 0n
+            ? [{ lenderName: 'Existing loans (self-declared)', liabilityType: 'OTHER_EMI', monthlyEmiPaise: emi, outstandingPrincipalPaise: '0', remainingTenureMonths: '0' }]
+            : [],
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        const code = data.code ? ` (${data.code})` : '';
+        setError(`${data.error || 'Your financial details could not be saved.'}${code}`);
+        setProfileSaved(false);
+        return false;
+      }
+      setProfileSaved(true);
+      return true;
+    } catch {
+      setError('Your financial details could not be saved. Check your connection and try again.');
+      return false;
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleChange = (field: string, value: any) => {
     // State is maintained strictly in-memory during wizard flow and persisted to server via API.
@@ -170,13 +251,13 @@ export default function LoanApplyPage() {
   const totalInterest = totalRepayment - principal;
 
   // FOIR calculation
-  const monthlyIncomeVal = parseFloat(formData.monthlyIncome) || 1;
+  const monthlyIncomeVal = parseFloat(formData.monthlyIncome) || 0;
   const currentEmiVal = parseFloat(formData.existingMonthlyEmi) || 0;
   const projectedEmiVal = estimatedEmi;
   const totalEmiVal = currentEmiVal + projectedEmiVal;
-  const foirPercent = Math.round((totalEmiVal / monthlyIncomeVal) * 100);
+  const foirPercent = monthlyIncomeVal > 0 ? Math.round((totalEmiVal / monthlyIncomeVal) * 100) : 0;
 
-  const handleNext = () => {
+  const handleNext = async () => {
     setError(null);
     // Basic step validation
     if (currentStep === 1) {
@@ -198,10 +279,18 @@ export default function LoanApplyPage() {
         setError('Please enter your employer or business name.');
         return;
       }
-      if (parseFloat(formData.monthlyIncome) < 15000) {
+      const incomePaise = rupeesToPaise(formData.monthlyIncome);
+      if (!incomePaise) {
+        setError('Enter your net monthly income in rupees.');
+        return;
+      }
+      if (BigInt(incomePaise) < 1500000n) {
         setError('Minimum monthly net income requirement is ₹15,000.');
         return;
       }
+    } else if (currentStep === 4) {
+      // Save the self-declared figures now, so the borrower sees any server validation error here.
+      if (!(await saveFinancialProfile())) return;
     }
 
     if (currentStep < 7) {
@@ -257,6 +346,9 @@ export default function LoanApplyPage() {
     setError(null);
 
     try {
+      // 0. Save the latest self-declared financial profile first (submission requires it).
+      if (!(await saveFinancialProfile())) return;
+
       const paise = BigInt(Math.round(principal * 100)).toString();
 
       // 1. Create or ensure loan request exists
@@ -599,7 +691,7 @@ export default function LoanApplyPage() {
                     className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
                   >
                     <option value="SALARIED">Salaried Employee</option>
-                    <option value="SELF_EMPLOYED_PROFESSIONAL">Self-Employed Professional (Doctor/CA/Lawyer)</option>
+                    <option value="SELF_EMPLOYED">Self-Employed Professional (Doctor/CA/Lawyer)</option>
                     <option value="BUSINESS_OWNER">Business Owner / Trader</option>
                     <option value="FREELANCER">Independent Consultant</option>
                   </select>
@@ -737,7 +829,7 @@ export default function LoanApplyPage() {
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-slate-900 dark:text-white">
-                    Projected Debt-to-Income Ratio (FOIR): {foirPercent}%
+                    Indicative debt-to-income ratio (FOIR): {foirPercent}% — your own figures, not a credit decision
                   </span>
                   <span
                     className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
@@ -867,7 +959,10 @@ export default function LoanApplyPage() {
                   <div className="space-y-1 text-slate-600 dark:text-slate-400">
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">Type:</span> {formData.employmentType.replace(/_/g, ' ')}</p>
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">Employer:</span> {formData.employerName || 'Not specified'}</p>
-                    <p><span className="font-semibold text-slate-800 dark:text-slate-200">Net Monthly:</span> ₹{parseFloat(formData.monthlyIncome).toLocaleString('en-IN')}</p>
+                    <p><span className="font-semibold text-slate-800 dark:text-slate-200">Net Monthly:</span> ₹{(parseFloat(formData.monthlyIncome) || 0).toLocaleString('en-IN')}</p>
+                    <p><span className="font-semibold text-slate-800 dark:text-slate-200">Living expenses:</span> ₹{(parseFloat(formData.monthlyExpenses) || 0).toLocaleString('en-IN')} • <span className="font-semibold text-slate-800 dark:text-slate-200">Existing EMIs:</span> ₹{(parseFloat(formData.existingMonthlyEmi) || 0).toLocaleString('en-IN')}</p>
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300">Self-declared — not yet verified. {profileSaved ? 'Saved to your financial profile.' : 'Will be saved when you continue or submit.'}</p>
+                    <button type="button" onClick={() => setCurrentStep(3)} className="text-[11px] font-semibold text-blue-700 dark:text-blue-300 hover:underline">Edit income and obligations</button>
                   </div>
                 </div>
               </div>
@@ -954,10 +1049,11 @@ export default function LoanApplyPage() {
             {currentStep < 7 ? (
               <button
                 type="button"
-                onClick={handleNext}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
+                onClick={() => { void handleNext(); }}
+                disabled={savingProfile}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors disabled:opacity-50"
               >
-                <span>Continue</span>
+                <span>{savingProfile ? 'Saving…' : 'Continue'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             ) : (
