@@ -42,25 +42,31 @@ export default function BorrowerLoansPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchLoans = async () => {
-    setLoading(true);
-    setError(null);
-    try {
+  const fetchLoansRequest = () => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/servicing/loans', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'Failed to retrieve servicing loans.');
       }
       setLoans(data.loans || data.servicingAccounts || []);
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setError(err.message);
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  };
+  const fetchLoans = () => {
+    setLoading(true);
+    setError(null);
+    return fetchLoansRequest();
   };
 
   useEffect(() => {
-    fetchLoans();
+    fetchLoansRequest();
   }, []);
 
   // Compute metrics

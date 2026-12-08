@@ -40,9 +40,7 @@ export default function LenderAgreementsPage() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const fetchAgreements = () => {
-    setLoading(true);
-    setError(null);
+  const fetchAgreementsRequest = () => {
     fetch('/api/v1/agreements', { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch agreements.`);
@@ -59,9 +57,14 @@ export default function LenderAgreementsPage() {
         setLoading(false);
       });
   };
+  const fetchAgreements = () => {
+    setLoading(true);
+    setError(null);
+    return fetchAgreementsRequest();
+  };
 
   useEffect(() => {
-    fetchAgreements();
+    fetchAgreementsRequest();
   }, []);
 
   const handleInspect = async (agreementId: string) => {

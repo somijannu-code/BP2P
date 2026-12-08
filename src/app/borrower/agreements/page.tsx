@@ -46,25 +46,31 @@ export default function BorrowerAgreementsPage() {
   const [signConsentChecked, setSignConsentChecked] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const fetchAgreements = async () => {
-    setLoading(true);
-    setError(null);
-    try {
+  const fetchAgreementsRequest = () => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/agreements', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to fetch loan agreements.');
       }
       setAgreements(data.agreements || []);
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setError(err.message);
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  };
+  const fetchAgreements = () => {
+    setLoading(true);
+    setError(null);
+    return fetchAgreementsRequest();
   };
 
   useEffect(() => {
-    fetchAgreements();
+    fetchAgreementsRequest();
   }, []);
 
   const handleSignAgreement = async () => {

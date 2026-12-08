@@ -40,10 +40,9 @@ export default function BorrowerRepaymentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchServicingData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
+  const fetchServicingDataRequest = () => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/servicing/borrower/dashboard', {
         credentials: 'same-origin',
       });
@@ -52,15 +51,22 @@ export default function BorrowerRepaymentsPage() {
         throw new Error(data.error || 'Failed to load servicing repayment dashboard.');
       }
       setDashboard(data.dashboard);
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setError(err.message);
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  };
+  const fetchServicingData = () => {
+    setLoading(true);
+    setError(null);
+    return fetchServicingDataRequest();
   };
 
   useEffect(() => {
-    fetchServicingData();
+    fetchServicingDataRequest();
   }, []);
 
   // Phase 65K: paying goes through the "Pay your EMI" panel (borrower's own payment into the
@@ -77,7 +83,7 @@ export default function BorrowerRepaymentsPage() {
     <div className="max-w-5xl mx-auto space-y-6">
       <BorrowerPageHeader
         title="Repayment & Servicing Center"
-        description="Monitor repayment schedules, upcoming EMIs, and settle dues into the trustee-governed Model A escrow account."
+        description="Monitor repayment schedules, upcoming EMIs, and see how dues would be settled into the Borrowers’ Escrow Account (simulated in sandbox; escrow trustee not yet appointed)."
         breadcrumbs={[{ label: 'Repayments' }]}
         actions={
           <button
@@ -148,7 +154,7 @@ export default function BorrowerRepaymentsPage() {
               Trustee-Governed Escrow Repayment Route
             </h4>
             <p className="text-slate-500 text-[11px] mt-0.5">
-              All repayment remittances route through the ICICI Trustee Escrow Account before automatic pro-rata distribution to individual lenders.
+              Once live, repayments will route through a trustee-managed escrow account before being passed to each lender in proportion to their commitment. No escrow bank or trustee has been appointed yet; payments here are simulated.
             </p>
           </div>
         </div>

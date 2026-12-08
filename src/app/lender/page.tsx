@@ -43,9 +43,7 @@ export default function LenderDashboardPage() {
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchDashboard = () => {
-    setLoading(true);
-    setError(null);
+  const fetchDashboardRequest = () => {
     fetch('/api/v1/lender/dashboard', { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load lender dashboard.`);
@@ -62,9 +60,14 @@ export default function LenderDashboardPage() {
         setLoading(false);
       });
   };
+  const fetchDashboard = () => {
+    setLoading(true);
+    setError(null);
+    return fetchDashboardRequest();
+  };
 
   useEffect(() => {
-    fetchDashboard();
+    fetchDashboardRequest();
   }, []);
 
   if (loading) {

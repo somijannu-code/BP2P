@@ -35,9 +35,7 @@ export default function PortfolioAnalyticsPage() {
   const [investments, setInvestments] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchAnalytics = () => {
-    setLoading(true);
-    setError(null);
+  const fetchAnalyticsRequest = () => {
     Promise.all([
       fetch('/api/v1/lender/dashboard', { credentials: 'same-origin' }).then((r) => r.json()),
       fetch('/api/v1/lender/investments', { credentials: 'same-origin' }).then((r) => r.json()),
@@ -54,9 +52,14 @@ export default function PortfolioAnalyticsPage() {
         setLoading(false);
       });
   };
+  const fetchAnalytics = () => {
+    setLoading(true);
+    setError(null);
+    return fetchAnalyticsRequest();
+  };
 
   useEffect(() => {
-    fetchAnalytics();
+    fetchAnalyticsRequest();
   }, []);
 
   if (loading) {

@@ -40,25 +40,31 @@ export default function BorrowerDocumentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchDocuments = async () => {
-    setLoading(true);
-    setError(null);
-    try {
+  const fetchDocumentsRequest = () => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/borrower/documents', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to retrieve vaulted documents.');
       }
       setDocuments(data.documents || []);
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setError(err.message);
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  };
+  const fetchDocuments = () => {
+    setLoading(true);
+    setError(null);
+    return fetchDocumentsRequest();
   };
 
   useEffect(() => {
-    fetchDocuments();
+    fetchDocumentsRequest();
   }, []);
 
   return (

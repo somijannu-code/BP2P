@@ -18,9 +18,7 @@ export default function AdminKycOperationsPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const loadRequest = useCallback(() => {
     const qs = new URLSearchParams();
     if (statusFilter) qs.set('status', statusFilter);
     fetch(`/api/v1/admin/kyc?${qs.toString()}`, { credentials: 'same-origin' })
@@ -33,10 +31,15 @@ export default function AdminKycOperationsPage() {
       .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
       .finally(() => setLoading(false));
   }, [statusFilter]);
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return loadRequest();
+  }, [loadRequest]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadRequest();
+  }, [loadRequest]);
 
   const act = async (caseId: string, payload: Record<string, any>) => {
     setFeedback(null);

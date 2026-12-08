@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -62,9 +62,13 @@ export function LenderCommitmentWorkflowModal({
   const [confirmedCommitment, setConfirmedCommitment] = useState<any | null>(null);
   const [copiedHash, setCopiedHash] = useState<boolean>(false);
 
-  // Reset state when modal opens
-  useEffect(() => {
-    if (isOpen) {
+  // Reset the workflow each time the modal is opened for a listing. Done while rendering (React's
+  // "adjust state when a prop changes" pattern) instead of in an effect, so stale steps never flash.
+  const openKey = isOpen && listing ? String(listing.id ?? '') : null;
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  if (openKey !== openedFor) {
+    setOpenedFor(openKey);
+    if (openKey !== null) {
       setStep(1);
       setError(null);
       setPreviewData(null);
@@ -73,11 +77,10 @@ export function LenderCommitmentWorkflowModal({
       setConsentRiskDisclosure(false);
       setConsentSingleBorrowerCap(false);
       setConsentAggregateCap(false);
-      
-      const remaining = listing ? Number(listing.remainingPrincipalAmount || 0) : 50000;
+      const remaining = Number(listing?.remainingPrincipalAmount || 0);
       setAmountRupees(Math.min(10000, Math.max(1000, remaining)));
     }
-  }, [isOpen, listing]);
+  }
 
   if (!listing) return null;
 

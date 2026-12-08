@@ -27,9 +27,7 @@ export default function LenderNotificationsPage() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchNotifications = () => {
-    setLoading(true);
-    setError(null);
+  const fetchNotificationsRequest = () => {
     fetch('/api/v1/notifications', { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load notifications.`);
@@ -46,9 +44,14 @@ export default function LenderNotificationsPage() {
         setLoading(false);
       });
   };
+  const fetchNotifications = () => {
+    setLoading(true);
+    setError(null);
+    return fetchNotificationsRequest();
+  };
 
   useEffect(() => {
-    fetchNotifications();
+    fetchNotificationsRequest();
   }, []);
 
   const handleMarkRead = async (id?: string) => {

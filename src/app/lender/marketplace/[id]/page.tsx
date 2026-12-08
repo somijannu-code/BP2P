@@ -7,7 +7,7 @@
 // Regulatory: RBI NBFC-P2P Master Directions 2025 Paragraphs 26, 28, 29, 40, 46
 // =============================================================================
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -35,9 +35,7 @@ export default function OpportunityDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [isCommitModalOpen, setIsCommitModalOpen] = useState<boolean>(false);
 
-  const fetchDetails = () => {
-    setLoading(true);
-    setError(null);
+  const fetchDetailsRequest = useCallback(() => {
     fetch(`/api/v1/marketplace/listings/${id}`, { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Opportunity not found or access restricted.`);
@@ -53,11 +51,16 @@ export default function OpportunityDetailPage() {
       .finally(() => {
         setLoading(false);
       });
+  }, [id]);
+  const fetchDetails = () => {
+    setLoading(true);
+    setError(null);
+    return fetchDetailsRequest();
   };
 
   useEffect(() => {
-    if (id) fetchDetails();
-  }, [id]);
+    if (id) fetchDetailsRequest();
+  }, [id, fetchDetailsRequest]);
 
   if (loading) {
     return (

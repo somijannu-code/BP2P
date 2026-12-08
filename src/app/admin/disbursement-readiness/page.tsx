@@ -18,9 +18,7 @@ export default function AdminDisbursementReadinessPage() {
   const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const loadRequest = useCallback(() => {
     fetch('/api/v1/admin/loan-operations', { credentials: 'same-origin' })
       .then(async (r) => {
         const j = await r.json();
@@ -30,10 +28,15 @@ export default function AdminDisbursementReadinessPage() {
       .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
       .finally(() => setLoading(false));
   }, []);
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return loadRequest();
+  }, [loadRequest]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadRequest();
+  }, [loadRequest]);
 
   // Maker and checker must each choose an outcome and type their own notes (no pre-filled text).
   const [pending, setPending] = useState<{ id: string; kind: 'MAKER' | 'CHECKER'; hash: string } | null>(null);

@@ -6,7 +6,7 @@
 // Phase 25: Model A Manual Marketplace & Explicit Agreement Acceptance
 // =============================================================================
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 
 export interface AgreementData {
   id: string;
@@ -77,9 +77,9 @@ export function LoanAgreementManagementConsole({
   const [rejectReason, setRejectReason] = useState('');
   const [showRejectModal, setShowRejectModal] = useState<{ role: 'BORROWER' | 'LENDER'; label: string } | null>(null);
 
-  const fetchAgreementDetails = async () => {
-    try {
-      setLoading(true);
+  const fetchAgreementDetailsRequest = useCallback(() => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch(`/api/v1/agreements/${agreementId}`);
       const data = await res.json();
       if (data.success) {
@@ -91,18 +91,24 @@ export function LoanAgreementManagementConsole({
       } else {
         setMessage({ type: 'error', text: data.error || 'Failed to load agreement.' });
       }
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setMessage({ type: 'error', text: err.message });
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  }, [agreementId]);
+  const fetchAgreementDetails = () => {
+    setLoading(true);
+    return fetchAgreementDetailsRequest();
   };
 
   useEffect(() => {
     if (agreementId) {
-      fetchAgreementDetails();
+      fetchAgreementDetailsRequest();
     }
-  }, [agreementId]);
+  }, [agreementId, fetchAgreementDetailsRequest]);
 
   const handlePublish = async () => {
     try {

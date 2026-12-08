@@ -55,12 +55,9 @@ export default function BorrowerOffersPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchOffers = async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
-
-    try {
+  const fetchOffersRequest = (isRefresh = false) => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/borrower/offers', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -68,16 +65,24 @@ export default function BorrowerOffersPage() {
       }
       setOffers(data.loanRequests || []);
       setAgreements(data.agreements || []);
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setError(err.message);
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
       setRefreshing(false);
-    }
+    });
+  };
+  const fetchOffers = (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
+    return fetchOffersRequest(isRefresh);
   };
 
   useEffect(() => {
-    fetchOffers();
+    fetchOffersRequest();
   }, []);
 
   return (

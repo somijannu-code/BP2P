@@ -5,7 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -36,12 +36,10 @@ export default function BorrowerLoanDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchLoanDetails = async () => {
+  const fetchLoanDetailsRequest = useCallback(() => {
     if (!loanId) return;
-    setLoading(true);
-    setError(null);
-
-    try {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch(`/api/v1/servicing/loans/${loanId}`, { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok) {
@@ -49,16 +47,23 @@ export default function BorrowerLoanDetailPage() {
       }
       setLoanData(data);
       setSchedules(data.repaymentSchedules || []);
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setError(err.message);
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  }, [loanId]);
+  const fetchLoanDetails = () => {
+    setLoading(true);
+    setError(null);
+    return fetchLoanDetailsRequest();
   };
 
   useEffect(() => {
-    fetchLoanDetails();
-  }, [loanId]);
+    fetchLoanDetailsRequest();
+  }, [fetchLoanDetailsRequest]);
 
   if (loading) {
     return (

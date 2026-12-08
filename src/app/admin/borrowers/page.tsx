@@ -20,9 +20,7 @@ export default function AdminBorrowersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
 
-  const fetchBorrowers = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const fetchBorrowersRequest = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page), limit: '20' });
     if (search.trim()) qs.set('search', search.trim());
     fetch(`/api/v1/admin/borrowers?${qs.toString()}`, { credentials: 'same-origin' })
@@ -37,10 +35,15 @@ export default function AdminBorrowersPage() {
       .catch((err) => setError({ msg: err.message, forbidden: Boolean(err.forbidden) }))
       .finally(() => setLoading(false));
   }, [page, search]);
+  const fetchBorrowers = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return fetchBorrowersRequest();
+  }, [fetchBorrowersRequest]);
 
   useEffect(() => {
-    fetchBorrowers();
-  }, [fetchBorrowers]);
+    fetchBorrowersRequest();
+  }, [fetchBorrowersRequest]);
 
   return (
     <div className="space-y-6">

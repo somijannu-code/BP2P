@@ -37,9 +37,7 @@ export default function BorrowerDashboardPage() {
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchDashboard = () => {
-    setLoading(true);
-    setError(null);
+  const fetchDashboardRequest = () => {
     fetch('/api/v1/borrower/dashboard', { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load borrower dashboard.`);
@@ -56,9 +54,14 @@ export default function BorrowerDashboardPage() {
         setLoading(false);
       });
   };
+  const fetchDashboard = () => {
+    setLoading(true);
+    setError(null);
+    return fetchDashboardRequest();
+  };
 
   useEffect(() => {
-    fetchDashboard();
+    fetchDashboardRequest();
   }, []);
 
   if (loading) {

@@ -42,25 +42,31 @@ export default function BorrowerNotificationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [filterCategory, setFilterCategory] = useState<string>('ALL');
 
-  const fetchNotifications = async () => {
-    setLoading(true);
-    setError(null);
-    try {
+  const fetchNotificationsRequest = () => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/notifications', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'Failed to load notifications.');
       }
       setNotifications(data.notifications || []);
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setError(err.message);
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  };
+  const fetchNotifications = () => {
+    setLoading(true);
+    setError(null);
+    return fetchNotificationsRequest();
   };
 
   useEffect(() => {
-    fetchNotifications();
+    fetchNotificationsRequest();
   }, []);
 
   const handleMarkAsRead = async (id?: string) => {

@@ -6,7 +6,7 @@
 // Synthetic Sandbox Scenarios, Maker-Checker Review Previews & Strict Safeguards
 // =============================================================================
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -60,6 +60,15 @@ interface VerificationDashboardProps {
   onComplete?: () => void;
 }
 
+// Helper to extract CSRF token from browser cookies
+const getCsrfHeader = (): Record<string, string> => {
+  if (typeof document === 'undefined') return {};
+  const match =
+    document.cookie.match(/(?:^|;\s*)bankscart_csrf=([^;]+)/) ||
+    document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
+  return match ? { 'x-csrf-token': match[1] } : {};
+};
+
 export default function VerificationDashboard({ onBack, onComplete }: VerificationDashboardProps) {
   // Navigation tabs
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'PAN' | 'BANK' | 'CKYC' | 'REVIEW' | 'HISTORY'>('OVERVIEW');
@@ -70,21 +79,21 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // PAN Sandbox Form States
-  const [panInput, setPanInput] = useState('ABCDE1234F');
-  const [panDeclaredName, setPanDeclaredName] = useState('Rajesh Kumar');
+  const [panInput, setPanInput] = useState('');
+  const [panDeclaredName, setPanDeclaredName] = useState('');
   const [panSubmitting, setPanSubmitting] = useState(false);
   const [panConsentChecked, setPanConsentChecked] = useState(false);
 
   // Bank Sandbox Form States
-  const [accountNumberInput, setAccountNumberInput] = useState('123456789012');
-  const [ifscInput, setIfscInput] = useState('HDFC0001234');
-  const [bankDeclaredName, setBankDeclaredName] = useState('Rajesh Kumar');
+  const [accountNumberInput, setAccountNumberInput] = useState('');
+  const [ifscInput, setIfscInput] = useState('');
+  const [bankDeclaredName, setBankDeclaredName] = useState('');
   const [bankSubmitting, setBankSubmitting] = useState(false);
   const [bankConsentChecked, setBankConsentChecked] = useState(false);
 
   // CKYC Sandbox Form States
-  const [ckycIdentifier, setCkycIdentifier] = useState('ABCDE1234F');
-  const [ckycName, setCkycName] = useState('Rajesh Kumar');
+  const [ckycIdentifier, setCkycIdentifier] = useState('');
+  const [ckycName, setCkycName] = useState('');
   const [ckycSubmitting, setCkycSubmitting] = useState(false);
   const [ckycConsentChecked, setCkycConsentChecked] = useState(false);
 
@@ -95,19 +104,11 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
   const [reviewNotes, setReviewNotes] = useState('Verified identity documents in sandbox.');
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
 
-  // Helper to extract CSRF token from browser cookies
-  const getCsrfHeader = (): Record<string, string> => {
-    if (typeof document === 'undefined') return {};
-    const match =
-      document.cookie.match(/(?:^|;\s*)bankscart_csrf=([^;]+)/) ||
-      document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
-    return match ? { 'x-csrf-token': match[1] } : {};
-  };
 
   // Fetch overview on mount
-  const fetchOverview = async () => {
-    setLoading(true);
-    try {
+  const fetchOverviewRequest = useCallback(() => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/onboarding/verification/overview', {
         method: 'GET',
         headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
@@ -117,18 +118,26 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
       if (res.ok && data.success) {
         setOverview(data.overview);
       }
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       console.error('Failed to fetch verification overview:', err);
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  }, []);
+  const fetchOverview = () => {
+    setLoading(true);
+    return fetchOverviewRequest();
   };
 
   useEffect(() => {
-    fetchOverview();
-  }, []);
+    fetchOverviewRequest();
+  }, [fetchOverviewRequest]);
 
-  const handleGrantConsent = async (purposeCode: string, consentText: string) => {
+  // F65-33: the server records its own versioned consent text; only the purpose and an explicit
+  // affirmative flag are sent.
+  const handleGrantConsent = async (purposeCode: string) => {
     try {
       const res = await fetch('/api/v1/onboarding/verification/consent', {
         method: 'POST',
@@ -136,7 +145,6 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
         credentials: 'same-origin',
         body: JSON.stringify({
           purposeCode,
-          consentText,
           affirmative: true,
         }),
       });
@@ -159,7 +167,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
     try {
       // Ensure consent recorded first if not already
       if (!overview?.consents?.PAN_VERIFICATION) {
-        await handleGrantConsent('PAN_VERIFICATION', 'Consent to verify PAN coordinates against sandbox database.');
+        await handleGrantConsent('PAN_VERIFICATION');
       }
 
       const res = await fetch('/api/v1/onboarding/verification/pan', {
@@ -191,7 +199,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
     setBankSubmitting(true);
     try {
       if (!overview?.consents?.BANK_VERIFICATION) {
-        await handleGrantConsent('BANK_VERIFICATION', 'Consent to verify bank account via simulated penny drop.');
+        await handleGrantConsent('BANK_VERIFICATION');
       }
 
       const res = await fetch('/api/v1/onboarding/verification/bank', {
@@ -224,7 +232,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
     setCkycSubmitting(true);
     try {
       if (!overview?.consents?.CKYC_PROCESSING) {
-        await handleGrantConsent('CKYC_PROCESSING', 'Consent to query Central KYC Registry.');
+        await handleGrantConsent('CKYC_PROCESSING');
       }
 
       const res = await fetch('/api/v1/onboarding/verification/ckyc', {

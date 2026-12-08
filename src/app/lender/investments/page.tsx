@@ -36,9 +36,7 @@ export default function ActiveInvestmentsPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchInvestments = () => {
-    setLoading(true);
-    setError(null);
+  const fetchInvestmentsRequest = () => {
     fetch('/api/v1/lender/investments', { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch active investments.`);
@@ -55,9 +53,14 @@ export default function ActiveInvestmentsPage() {
         setLoading(false);
       });
   };
+  const fetchInvestments = () => {
+    setLoading(true);
+    setError(null);
+    return fetchInvestmentsRequest();
+  };
 
   useEffect(() => {
-    fetchInvestments();
+    fetchInvestmentsRequest();
   }, []);
 
   let totalCommitted = 0n;

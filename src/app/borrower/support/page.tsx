@@ -54,23 +54,29 @@ export default function BorrowerSupportPage() {
   // FAQ state
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const fetchTickets = async () => {
-    setLoading(true);
-    try {
+  const fetchTicketsRequest = () => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/compliance/grievances', { credentials: 'same-origin' });
       const data = await res.json();
       if (res.ok && data.success) {
         setTickets(data.tickets || []);
       }
-    } catch {
+    })
+      .catch(() => {
       // Non-critical
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  };
+  const fetchTickets = () => {
+    setLoading(true);
+    return fetchTicketsRequest();
   };
 
   useEffect(() => {
-    fetchTickets();
+    fetchTicketsRequest();
   }, []);
 
   const handleSubmitTicket = async (e: React.FormEvent) => {
@@ -129,7 +135,7 @@ export default function BorrowerSupportPage() {
     },
     {
       q: 'What is the escalation matrix if my grievance is not resolved?',
-      a: 'Per RBI NBFC-P2P Master Directions 2025 Paragraph 51, the statutory maximum disposal deadline for customer grievances is 30 calendar days (1 month). Bankscart maintains an internal target acknowledgment within 48 hours. If unresolved after 30 days, escalation to the Reserve Bank - Integrated Ombudsman Scheme, 2021 (RB-IOS 2021) at https://cms.rbi.org.in applies upon formal entity Certificate of Registration (CoR) grant under Paragraph 53.',
+      a: 'Per RBI NBFC-P2P Master Directions 2025 Paragraph 51, the statutory maximum disposal deadline for customer grievances is 30 calendar days (1 month). Bankscart aims to acknowledge grievances within 48 hours (an internal target, not yet board-approved). If unresolved after 30 days, escalation to the Reserve Bank - Integrated Ombudsman Scheme, 2021 (RB-IOS 2021) at https://cms.rbi.org.in applies upon formal entity Certificate of Registration (CoR) grant under Paragraph 53.',
     },
   ];
 
@@ -170,9 +176,7 @@ export default function BorrowerSupportPage() {
             <Mail className="w-4 h-4 text-blue-400 shrink-0" />
             <div>
               <span className="text-[10px] text-slate-400 uppercase font-semibold block">Official Mailbox</span>
-              <a href="mailto:grievance.designate@bankscart.internal" className="font-semibold hover:underline">
-                grievance.designate@bankscart.internal
-              </a>
+              <span className="font-semibold">Not yet published. Please raise a ticket on this page.</span>
             </div>
           </div>
 
@@ -194,7 +198,7 @@ export default function BorrowerSupportPage() {
         </div>
 
         <div className="text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 flex flex-col sm:flex-row justify-between gap-2">
-          <span><strong>Internal Policy Acknowledgment:</strong> 48 Hours (Board Target, Non-Statutory)</span>
+          <span><strong>Internal Policy Acknowledgment:</strong> 48 hours (internal target, not yet board-approved)</span>
           <span><strong>Ombudsman Scheme (RB-IOS):</strong> Contingent on CoR Grant & RBI Notification (Para 53)</span>
         </div>
       </div>

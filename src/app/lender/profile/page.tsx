@@ -39,9 +39,7 @@ export default function LenderProfilePage() {
   const [riskProfile, setRiskProfile] = useState<string>('MODERATE');
   const [outsideExposureRupees, setOutsideExposureRupees] = useState<string>('0');
 
-  const fetchProfile = () => {
-    setLoading(true);
-    setError(null);
+  const fetchProfileRequest = () => {
     fetch('/api/v1/lender/profile', { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load profile.`);
@@ -67,9 +65,14 @@ export default function LenderProfilePage() {
         setLoading(false);
       });
   };
+  const fetchProfile = () => {
+    setLoading(true);
+    setError(null);
+    return fetchProfileRequest();
+  };
 
   useEffect(() => {
-    fetchProfile();
+    fetchProfileRequest();
   }, []);
 
   const handleSaveProfile = async (e: React.FormEvent) => {

@@ -36,9 +36,9 @@ export default function BorrowerKycPage() {
   const [verifyingStep, setVerifyingStep] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const fetchKycOverview = async () => {
-    setLoading(true);
-    try {
+  const fetchKycOverviewRequest = () => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/borrower/profile', { credentials: 'same-origin' });
       const data = await res.json();
       if (res.ok && data.success && data.profile) {
@@ -50,15 +50,21 @@ export default function BorrowerKycPage() {
           setCkycVerified(true);
         }
       }
-    } catch {
+    })
+      .catch(() => {
       // Fallback
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  };
+  const fetchKycOverview = () => {
+    setLoading(true);
+    return fetchKycOverviewRequest();
   };
 
   useEffect(() => {
-    fetchKycOverview();
+    fetchKycOverviewRequest();
   }, []);
 
   const handleSimulateVerify = async (step: string) => {

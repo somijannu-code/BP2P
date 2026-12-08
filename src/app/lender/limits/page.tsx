@@ -41,9 +41,7 @@ export default function InvestmentLimitsPage() {
   const [caSubmitSuccess, setCaSubmitSuccess] = useState<string | null>(null);
   const [caSubmitError, setCaSubmitError] = useState<string | null>(null);
 
-  const fetchLimits = () => {
-    setLoading(true);
-    setError(null);
+  const fetchLimitsRequest = () => {
     fetch('/api/v1/lender/limits', { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch statutory limits.`);
@@ -60,9 +58,14 @@ export default function InvestmentLimitsPage() {
         setLoading(false);
       });
   };
+  const fetchLimits = () => {
+    setLoading(true);
+    setError(null);
+    return fetchLimitsRequest();
+  };
 
   useEffect(() => {
-    fetchLimits();
+    fetchLimitsRequest();
   }, []);
 
   const handleSubmitCaCase = async (e: React.FormEvent) => {

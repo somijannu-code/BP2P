@@ -20,9 +20,7 @@ export default function AdminBorrowerDetailPage() {
   const [noteText, setNoteText] = useState('');
   const [noteMsg, setNoteMsg] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const loadRequest = useCallback(() => {
     fetch(`/api/v1/admin/borrowers/${id}`, { credentials: 'same-origin' })
       .then(async (r) => {
         const j = await r.json();
@@ -32,10 +30,15 @@ export default function AdminBorrowerDetailPage() {
       .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
       .finally(() => setLoading(false));
   }, [id]);
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return loadRequest();
+  }, [loadRequest]);
 
   useEffect(() => {
-    if (id) load();
-  }, [id, load]);
+    if (id) loadRequest();
+  }, [id, loadRequest]);
 
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,7 +119,7 @@ export default function AdminBorrowerDetailPage() {
           {(data.notes || []).map((n: any) => (
             <div key={n.id} className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
               <div className="text-[11px] text-slate-500">
-                Role: <strong>{n.author_role}</strong> (User #{n.author_auth_user_id}) • {String(n.created_at).slice(0, 19).replace('T', ' ')}
+                By <strong>{n.author_label || n.author_role}</strong> • {String(n.created_at).slice(0, 19).replace('T', ' ')}
               </div>
               <p className="mt-1">{n.note_text}</p>
             </div>

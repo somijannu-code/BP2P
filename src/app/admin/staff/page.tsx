@@ -21,9 +21,7 @@ export default function AdminStaffControlPage() {
   // Display-name edits per staff row (Phase 65P); a row shows the saved name until edited.
   const [nameDrafts, setNameDrafts] = useState<Record<number, string>>({});
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const loadRequest = useCallback(() => {
     fetch('/api/v1/admin/staff', { credentials: 'same-origin' })
       .then(async (r) => {
         const j = await r.json();
@@ -33,10 +31,15 @@ export default function AdminStaffControlPage() {
       .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
       .finally(() => setLoading(false));
   }, []);
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return loadRequest();
+  }, [loadRequest]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadRequest();
+  }, [loadRequest]);
 
   const handleProvision = async (e: React.FormEvent) => {
     e.preventDefault();

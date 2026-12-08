@@ -35,8 +35,7 @@ export default function LenderSupportPage() {
   const [submittedTicket, setSubmittedTicket] = useState<any | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const fetchTickets = () => {
-    setLoadingTickets(true);
+  const fetchTicketsRequest = () => {
     fetch('/api/v1/compliance/grievances', { credentials: 'same-origin' })
       .then((res) => res.json())
       .then((data) => {
@@ -47,9 +46,13 @@ export default function LenderSupportPage() {
       .catch(() => {})
       .finally(() => setLoadingTickets(false));
   };
+  const fetchTickets = () => {
+    setLoadingTickets(true);
+    return fetchTicketsRequest();
+  };
 
   useEffect(() => {
-    fetchTickets();
+    fetchTicketsRequest();
   }, []);
 
   const handleSubmitTicket = async (e: React.FormEvent) => {
@@ -225,13 +228,13 @@ export default function LenderSupportPage() {
                   <strong>Officer Name:</strong> Pending Formal Board Appointment upon NBFC-P2P CoR Grant
                 </p>
                 <p>
-                  <strong>Official Mailbox:</strong> grievance.designate@bankscart.internal
+                  <strong>Official Mailbox:</strong> Not yet published. Please raise a ticket on this page.
                 </p>
                 <p>
                   <strong>Telephone Desk:</strong> Pending Telecom Allocation (Pre-Registration Sandbox)
                 </p>
                 <p>
-                  <strong>Office Address:</strong> Bankscart Financial Services Private Limited, Mumbai (Pending Final CoR Registration)
+                  <strong>Office Address:</strong> To be published when the officer is appointed
                 </p>
               </div>
             </div>
@@ -241,7 +244,7 @@ export default function LenderSupportPage() {
                 Statutory Resolution SLA (RBI Paragraph 51)
               </span>
               <p>
-                Pursuant to Paragraph 51 of the RBI NBFC-P2P Master Directions 2025, every customer grievance must be resolved within a statutory maximum of <strong>1 month (30 calendar days)</strong>. Bankscart additionally maintains a Board-approved internal acknowledgment target of <strong>48 hours</strong> (not a statutory deadline).
+                Pursuant to Paragraph 51 of the RBI NBFC-P2P Master Directions 2025, every customer grievance must be resolved within a statutory maximum of <strong>1 month (30 calendar days)</strong>. Bankscart aims to acknowledge grievances within <strong>48 hours</strong> (an internal target, not yet board-approved and not a statutory deadline).
               </p>
             </div>
 

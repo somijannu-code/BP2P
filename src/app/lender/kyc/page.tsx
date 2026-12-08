@@ -45,9 +45,7 @@ export default function LenderKycPage() {
   const [profile, setProfile] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchProfile = () => {
-    setLoading(true);
-    setError(null);
+  const fetchProfileRequest = () => {
     fetch('/api/v1/lender/profile', { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load KYC state.`);
@@ -64,9 +62,14 @@ export default function LenderKycPage() {
         setLoading(false);
       });
   };
+  const fetchProfile = () => {
+    setLoading(true);
+    setError(null);
+    return fetchProfileRequest();
+  };
 
   useEffect(() => {
-    fetchProfile();
+    fetchProfileRequest();
   }, []);
 
   if (loading) {

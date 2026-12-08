@@ -25,9 +25,7 @@ export default function AdminPrivacyGovernancePage() {
   const [holdParticipantId, setHoldParticipantId] = useState('');
   const [holdReason, setHoldReason] = useState('');
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const loadRequest = useCallback(() => {
     fetch('/api/v1/admin/privacy', { credentials: 'same-origin' })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
@@ -39,10 +37,15 @@ export default function AdminPrivacyGovernancePage() {
       .catch((e) => setError({ msg: e.message || 'Failed to load privacy governance data.', forbidden: Boolean(e.forbidden) }))
       .finally(() => setLoading(false));
   }, []);
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return loadRequest();
+  }, [loadRequest]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadRequest();
+  }, [loadRequest]);
 
   const postAction = async (payload: Record<string, any>, successLabel: string) => {
     setMsg(null);

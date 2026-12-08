@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
+import { staffLabel } from '@/lib/admin/staff-names';
 import { LenderExposureService } from '@/lib/lender-commitment/exposure-service';
 
 export const dynamic = 'force-dynamic';
@@ -94,9 +95,16 @@ export async function GET(
           [lenderId]
         ),
         db.query<any>(
-          `SELECT id, case_uuid, ca_membership_number, ca_udin, ca_certified_net_worth_paise, ca_cert_issue_date, ca_cert_expiry_date,
-                  maker_user_id, checker_user_id, submitted_by_user_id, status, decision_reason, created_at
-           FROM ca_certification_verification_cases WHERE lender_id = $1 ORDER BY created_at DESC;`,
+          `SELECT c.id, c.case_uuid, c.ca_membership_number, c.ca_udin, c.ca_certified_net_worth_paise, c.ca_cert_issue_date, c.ca_cert_expiry_date,
+                  c.maker_user_id, c.checker_user_id, c.submitted_by_user_id, c.status, c.decision_reason, c.created_at,
+                  mu.role AS maker_role, mu.display_name AS maker_display_name,
+                  cu.role AS checker_role, cu.display_name AS checker_display_name,
+                  su.role AS submitter_role, su.display_name AS submitter_display_name
+           FROM ca_certification_verification_cases c
+           LEFT JOIN auth_users mu ON mu.id = c.maker_user_id
+           LEFT JOIN auth_users cu ON cu.id = c.checker_user_id
+           LEFT JOIN auth_users su ON su.id = c.submitted_by_user_id
+           WHERE c.lender_id = $1 ORDER BY c.created_at DESC;`,
           [lenderId]
         ),
         db.query<any>(
@@ -105,8 +113,11 @@ export async function GET(
           [lenderId]
         ),
         db.query<any>(
-          `SELECT id, author_auth_user_id, author_role, visibility, note_text, created_at
-           FROM admin_operational_notes WHERE entity_type = 'LENDER' AND entity_id = $1 ORDER BY created_at DESC;`,
+          `SELECT n.id, n.author_auth_user_id, n.author_role, n.visibility, n.note_text, n.created_at,
+                  au.display_name AS author_display_name
+           FROM admin_operational_notes n
+           LEFT JOIN auth_users au ON au.id = n.author_auth_user_id
+           WHERE n.entity_type = 'LENDER' AND n.entity_id = $1 ORDER BY n.created_at DESC;`,
           [lenderId]
         ),
       ]);
@@ -119,6 +130,7 @@ export async function GET(
       client: db,
     });
 
+    const viewerId = auth.authUserId || Number(auth.userId);
     return NextResponse.json(
       serializeBigInt({
         success: true,
@@ -141,9 +153,19 @@ export async function GET(
         commitments: commitmentsRes.rows,
         activeInvestments: investmentsRes.rows,
         repaymentHistory: repaymentsRes.rows,
-        caCertificationCases: caCasesRes.rows,
+        caCertificationCases: caCasesRes.rows.map(
+          ({ maker_role, maker_display_name, checker_role, checker_display_name, submitter_role, submitter_display_name, ...c }: any) => ({
+            ...c,
+            maker_label: staffLabel(c.maker_user_id, maker_role, viewerId, maker_display_name),
+            checker_label: staffLabel(c.checker_user_id, checker_role, viewerId, checker_display_name),
+            submitter_label: staffLabel(c.submitted_by_user_id, submitter_role, viewerId, submitter_display_name),
+          })
+        ),
         complianceFlags: flagsRes.rows,
-        notes: notesRes.rows,
+        notes: notesRes.rows.map(({ author_display_name, ...n }: any) => ({
+          ...n,
+          author_label: staffLabel(n.author_auth_user_id, n.author_role, viewerId, author_display_name),
+        })),
       })
     );
   } catch (err: any) {

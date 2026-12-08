@@ -5,7 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import BorrowerIdentityConsentPanel from '@/components/borrower/BorrowerIdentityConsentPanel';
@@ -77,12 +77,10 @@ export default function ApplicationDetailPage() {
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [withdrawReason, setWithdrawReason] = useState('Change of financial plans');
 
-  const fetchApplicationDetails = async () => {
+  const fetchApplicationDetailsRequest = useCallback(() => {
     if (!applicationId) return;
-    setLoading(true);
-    setError(null);
-
-    try {
+    return Promise.resolve()
+      .then(async () => {
       // 1. Fetch Loan Request details
       const res = await fetch(`/api/v1/loan-requests/${applicationId}`, {
         credentials: 'same-origin',
@@ -105,16 +103,23 @@ export default function ApplicationDetailPage() {
       } catch {
         // Events call non-critical
       }
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setError(err.message);
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  }, [applicationId]);
+  const fetchApplicationDetails = () => {
+    setLoading(true);
+    setError(null);
+    return fetchApplicationDetailsRequest();
   };
 
   useEffect(() => {
-    fetchApplicationDetails();
-  }, [applicationId]);
+    fetchApplicationDetailsRequest();
+  }, [fetchApplicationDetailsRequest]);
 
   const handleSubmitDraft = async () => {
     setActionInProgress(true);

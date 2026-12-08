@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
+import { staffLabel } from '@/lib/admin/staff-names';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,10 +81,12 @@ export async function GET(
           [borrowerId]
         ),
         db.query<any>(
-          `SELECT id, author_auth_user_id, author_role, visibility, note_text, created_at
-           FROM admin_operational_notes
-           WHERE entity_type = 'BORROWER' AND entity_id = $1
-           ORDER BY created_at DESC;`,
+          `SELECT n.id, n.author_auth_user_id, n.author_role, n.visibility, n.note_text, n.created_at,
+                  au.display_name AS author_display_name
+           FROM admin_operational_notes n
+           LEFT JOIN auth_users au ON au.id = n.author_auth_user_id
+           WHERE n.entity_type = 'BORROWER' AND n.entity_id = $1
+           ORDER BY n.created_at DESC;`,
           [borrowerId]
         ),
       ]);
@@ -98,6 +101,7 @@ export async function GET(
       client: db,
     });
 
+    const viewerId = auth.authUserId || Number(auth.userId);
     const maskMobile = (m?: string | null) =>
       m && m.length >= 4 ? `XXXXXX${m.slice(-4)}` : 'XXXXXX****';
 
@@ -129,7 +133,10 @@ export async function GET(
       documents: docsRes.rows,
       documentsAccessRestricted: !canViewDocs,
       grievances: grievancesRes.rows,
-      notes: notesRes.rows,
+      notes: notesRes.rows.map(({ author_display_name, ...n }: any) => ({
+        ...n,
+        author_label: staffLabel(n.author_auth_user_id, n.author_role, viewerId, author_display_name),
+      })),
     });
   } catch (err: any) {
     return AdminRbacService.handleError(err);

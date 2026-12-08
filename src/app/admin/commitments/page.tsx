@@ -15,9 +15,7 @@ export default function AdminCommitmentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const loadRequest = useCallback(() => {
     fetch('/api/v1/admin/marketplace-oversight', { credentials: 'same-origin' })
       .then(async (r) => {
         const j = await r.json();
@@ -27,10 +25,15 @@ export default function AdminCommitmentsPage() {
       .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
       .finally(() => setLoading(false));
   }, []);
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return loadRequest();
+  }, [loadRequest]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadRequest();
+  }, [loadRequest]);
 
   return (
     <div className="space-y-6">

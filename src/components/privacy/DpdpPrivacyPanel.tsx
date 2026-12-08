@@ -29,9 +29,7 @@ export default function DpdpPrivacyPanel() {
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [lastExport, setLastExport] = useState<any>(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setLoadError(null);
+  const loadRequest = useCallback(() => {
     fetch('/api/v1/privacy/requests', { credentials: 'same-origin' })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
@@ -43,10 +41,15 @@ export default function DpdpPrivacyPanel() {
       .catch((e: any) => setLoadError(e.message || 'Unable to load DPDP privacy records.'))
       .finally(() => setLoading(false));
   }, []);
+  const load = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    return loadRequest();
+  }, [loadRequest]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadRequest();
+  }, [loadRequest]);
 
   const submitRequest = async (requestType: 'DSAR_EXPORT' | 'DATA_CORRECTION' | 'ERASURE_REQUEST') => {
     setFeedback(null);

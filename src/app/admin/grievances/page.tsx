@@ -16,9 +16,7 @@ export default function AdminGrievancesPage() {
   const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const loadRequest = useCallback(() => {
     fetch('/api/v1/admin/grievances', { credentials: 'same-origin' })
       .then(async (r) => {
         const j = await r.json();
@@ -28,10 +26,15 @@ export default function AdminGrievancesPage() {
       .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
       .finally(() => setLoading(false));
   }, []);
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return loadRequest();
+  }, [loadRequest]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadRequest();
+  }, [loadRequest]);
 
   const updateTicket = async (ticketId: string, status: string, resolutionSummary?: string) => {
     setFeedback(null);

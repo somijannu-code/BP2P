@@ -46,12 +46,12 @@ export function LenderCommitmentPortfolioView() {
   // Withdrawal Dialog State
   const [withdrawalCommitment, setWithdrawalCommitment] = useState<any | null>(null);
   const [withdrawalReason, setWithdrawalReason] = useState<string>('');
+  const [withdrawalError, setWithdrawalError] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState<boolean>(false);
 
-  const fetchPortfolio = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
+  const fetchPortfolioRequest = useCallback(() => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/lender/commitments');
       const data = await res.json();
       if (data.success) {
@@ -62,16 +62,23 @@ export function LenderCommitmentPortfolioView() {
       } else {
         setError(data.error || 'Failed to fetch commitment portfolio.');
       }
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setError(err.message || 'Network error fetching commitment portfolio.');
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
   }, []);
+  const fetchPortfolio = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return fetchPortfolioRequest();
+  }, [fetchPortfolioRequest]);
 
   useEffect(() => {
-    fetchPortfolio();
-  }, [fetchPortfolio]);
+    fetchPortfolioRequest();
+  }, [fetchPortfolioRequest]);
 
   // Open Details & Audit Events Modal
   const handleOpenDetails = async (commitment: any) => {
@@ -94,6 +101,7 @@ export function LenderCommitmentPortfolioView() {
   const handleConfirmWithdrawal = async () => {
     if (!withdrawalCommitment) return;
     setWithdrawing(true);
+    setWithdrawalError(null);
     try {
       const res = await fetch(`/api/v1/lender/commitments/${withdrawalCommitment.id}/withdraw`, {
         method: 'POST',
@@ -112,10 +120,10 @@ export function LenderCommitmentPortfolioView() {
         setWithdrawalReason('');
         await fetchPortfolio();
       } else {
-        alert(data.error || 'Failed to withdraw commitment.');
+        setWithdrawalError(data.error || 'Failed to withdraw commitment.');
       }
     } catch (err: any) {
-      alert(err.message || 'Error executing withdrawal.');
+      setWithdrawalError(err.message || 'Error executing withdrawal.');
     } finally {
       setWithdrawing(false);
     }
@@ -314,6 +322,7 @@ export function LenderCommitmentPortfolioView() {
                               onClick={() => {
                                 setWithdrawalCommitment(c);
                                 setWithdrawalReason('');
+                                setWithdrawalError(null);
                               }}
                               className="text-rose-600 hover:text-rose-700 text-[11px]"
                             >
@@ -471,6 +480,11 @@ export function LenderCommitmentPortfolioView() {
                 className="w-full p-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
+            {withdrawalError && (
+              <div role="alert" className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs">
+                {withdrawalError}
+              </div>
+            )}
           </div>
         </Modal>
       )}

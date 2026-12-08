@@ -45,12 +45,9 @@ export default function BorrowerApplicationsPage() {
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchApplications = async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
-
-    try {
+  const fetchApplicationsRequest = (isRefresh = false) => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/loan-requests?limit=50', {
         credentials: 'same-origin',
       });
@@ -59,16 +56,24 @@ export default function BorrowerApplicationsPage() {
         throw new Error(data.error || 'Failed to fetch loan applications.');
       }
       setApplications(data.loanRequests || []);
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setError(err.message);
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
       setRefreshing(false);
-    }
+    });
+  };
+  const fetchApplications = (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
+    return fetchApplicationsRequest(isRefresh);
   };
 
   useEffect(() => {
-    fetchApplications();
+    fetchApplicationsRequest();
   }, []);
 
   // Filter & Search

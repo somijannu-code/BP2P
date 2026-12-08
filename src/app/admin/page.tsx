@@ -18,9 +18,7 @@ export default function AdminOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
 
-  const loadOverview = () => {
-    setLoading(true);
-    setError(null);
+  const loadOverviewRequest = () => {
     fetch('/api/v1/admin/overview', { credentials: 'same-origin' })
       .then(async (res) => {
         const json = await res.json();
@@ -32,9 +30,14 @@ export default function AdminOverviewPage() {
       .catch((err) => setError({ msg: err.message || 'Failed to load overview', forbidden: Boolean(err.forbidden) }))
       .finally(() => setLoading(false));
   };
+  const loadOverview = () => {
+    setLoading(true);
+    setError(null);
+    return loadOverviewRequest();
+  };
 
   useEffect(() => {
-    loadOverview();
+    loadOverviewRequest();
   }, []);
 
   if (loading) return <AdminLoadingSkeleton />;

@@ -79,10 +79,9 @@ export default function BorrowerProfilePage() {
     experienceYears: '',
   });
 
-  const fetchProfile = async () => {
-    setLoading(true);
-    setError(null);
-    try {
+  const fetchProfileRequest = () => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/borrower/profile', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -104,15 +103,22 @@ export default function BorrowerProfilePage() {
         monthlyIncome: data.profile.employment?.monthlyIncome ? String(data.profile.employment.monthlyIncome) : '',
         experienceYears: data.profile.employment?.workExperienceYears ? String(data.profile.employment.workExperienceYears) : '',
       });
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setError(err.message);
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  };
+  const fetchProfile = () => {
+    setLoading(true);
+    setError(null);
+    return fetchProfileRequest();
   };
 
   useEffect(() => {
-    fetchProfile();
+    fetchProfileRequest();
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {

@@ -41,9 +41,7 @@ export default function LenderDocumentsPage() {
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const fetchDocuments = () => {
-    setLoading(true);
-    setError(null);
+  const fetchDocumentsRequest = () => {
     fetch('/api/v1/lender/documents', { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch documents.`);
@@ -61,9 +59,14 @@ export default function LenderDocumentsPage() {
         setLoading(false);
       });
   };
+  const fetchDocuments = () => {
+    setLoading(true);
+    setError(null);
+    return fetchDocumentsRequest();
+  };
 
   useEffect(() => {
-    fetchDocuments();
+    fetchDocumentsRequest();
   }, []);
 
   const handleUploadSubmit = async (e: React.FormEvent) => {

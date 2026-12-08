@@ -32,9 +32,9 @@ export function CustomerGrievanceModal({
   const [successTicket, setSuccessTicket] = useState<any | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const fetchTickets = async () => {
-    setLoadingTickets(true);
-    try {
+  const fetchTicketsRequest = () => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/compliance/grievances', {
         credentials: 'same-origin',
       });
@@ -42,16 +42,22 @@ export function CustomerGrievanceModal({
       if (data.success) {
         setTickets(data.tickets || []);
       }
-    } catch {
+    })
+      .catch(() => {
       // Fallback
-    } finally {
+    })
+      .finally(() => {
       setLoadingTickets(false);
-    }
+    });
+  };
+  const fetchTickets = () => {
+    setLoadingTickets(true);
+    return fetchTicketsRequest();
   };
 
   useEffect(() => {
     if (isOpen) {
-      fetchTickets();
+      fetchTicketsRequest();
     }
   }, [isOpen]);
 

@@ -125,12 +125,16 @@ export default function LoanApplyPage() {
       const urlPurpose = params.get('purpose');
 
       if (urlAmount || urlTenure || urlPurpose) {
-        setFormData((prev) => ({
-          ...prev,
-          amount: urlAmount || prev.amount,
-          tenureMonths: urlTenure || prev.tenureMonths,
-          purpose: urlPurpose || prev.purpose,
-        }));
+        // Applied in a microtask (before the draft/profile responses below arrive) rather than
+        // synchronously in the effect, so the first render is not immediately re-rendered.
+        Promise.resolve().then(() =>
+          setFormData((prev) => ({
+            ...prev,
+            amount: urlAmount || prev.amount,
+            tenureMonths: urlTenure || prev.tenureMonths,
+            purpose: urlPurpose || prev.purpose,
+          }))
+        );
       }
     }
 

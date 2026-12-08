@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   ShieldCheck,
   Lock,
@@ -45,6 +45,15 @@ interface CustomerOnboardingFlowProps {
   onCompleted?: () => void;
   onCancel?: () => void;
 }
+
+// Helper to extract CSRF token from cookies
+const getCsrfHeader = (): Record<string, string> => {
+  if (typeof document === 'undefined') return {};
+  const match =
+    document.cookie.match(/(?:^|;\s*)bankscart_csrf=([^;]+)/) ||
+    document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
+  return match ? { 'x-csrf-token': match[1] } : {};
+};
 
 export function CustomerOnboardingFlow({
   initialRole,
@@ -94,14 +103,6 @@ export function CustomerOnboardingFlow({
     setSuccessMessage(null);
   };
 
-  // Helper to extract CSRF token from cookies
-  const getCsrfHeader = (): Record<string, string> => {
-    if (typeof document === 'undefined') return {};
-    const match =
-      document.cookie.match(/(?:^|;\s*)bankscart_csrf=([^;]+)/) ||
-      document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
-    return match ? { 'x-csrf-token': match[1] } : {};
-  };
 
   // ---------------------------------------------------------------------------
   // Action Handlers
@@ -223,10 +224,9 @@ export function CustomerOnboardingFlow({
     }
   };
 
-  const handleExecuteVerification = async (tokenToVerify: string) => {
-    clearMessages();
-    setLoading(true);
-    try {
+  const handleExecuteVerificationRequest = useCallback((tokenToVerify: string) => {
+    return Promise.resolve()
+      .then(async () => {
       const res = await fetch('/api/v1/onboarding/verify-email', {
         method: 'POST',
         headers: {
@@ -251,12 +251,19 @@ export function CustomerOnboardingFlow({
       setProgressState('EMAIL_VERIFIED');
       setCompletedSteps((prev) => Array.from(new Set([...prev, 'EMAIL_VERIFICATION'])));
       setCurrentScreen('EMAIL_SUCCESS');
-    } catch (err: any) {
+    })
+      .catch((err: any) => {
       setErrorMessage(err.message || 'Verification failed.');
       setCurrentScreen('EMAIL_FAILURE');
-    } finally {
+    })
+      .finally(() => {
       setLoading(false);
-    }
+    });
+  }, []);
+  const handleExecuteVerification = (tokenToVerify: string) => {
+    clearMessages();
+    setLoading(true);
+    return handleExecuteVerificationRequest(tokenToVerify);
   };
 
   useEffect(() => {
@@ -264,10 +271,10 @@ export function CustomerOnboardingFlow({
       const params = new URLSearchParams(window.location.search);
       const token = params.get('token');
       if (token) {
-        handleExecuteVerification(token);
+        handleExecuteVerificationRequest(token);
       }
     }
-  }, []);
+  }, [handleExecuteVerificationRequest]);
 
   const handleResendVerification = async () => {
     clearMessages();
@@ -819,8 +826,8 @@ export function CustomerOnboardingFlow({
           { id: 'ACCOUNT_REGISTRATION', label: '2. Account Creation', desc: 'Credentials & Terms accepted', done: true },
           { id: 'EMAIL_VERIFICATION', label: '3. Email Verification', desc: 'Single-use cryptographic confirmation', done: true },
           { id: 'BASIC_PROFILE', label: '4. Contact Profile', desc: 'Name, phone & preferences saved', done: completedSteps.includes('BASIC_PROFILE') },
-          { id: 'KYC_VERIFICATION', label: '5. Regulatory Identity (KYC)', desc: 'PAN & Aadhaar (Phase 18)', done: false, upcoming: true },
-          { id: 'BANK_ACCOUNT', label: '6. Escrow Bank Verification', desc: 'Penny drop verification (Phase 18)', done: false, upcoming: true },
+          { id: 'KYC_VERIFICATION', label: '5. Regulatory Identity (KYC)', desc: 'PAN & Aadhaar verification', done: false, upcoming: true },
+          { id: 'BANK_ACCOUNT', label: '6. Escrow Bank Verification', desc: 'Penny drop bank account check', done: false, upcoming: true },
         ].map((s) => (
           <div
             key={s.id}

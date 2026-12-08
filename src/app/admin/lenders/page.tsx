@@ -20,9 +20,7 @@ export default function AdminLendersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  const loadRequest = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page), limit: '20' });
     if (search.trim()) qs.set('search', search.trim());
     fetch(`/api/v1/admin/lenders?${qs.toString()}`, { credentials: 'same-origin' })
@@ -35,10 +33,15 @@ export default function AdminLendersPage() {
       .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
       .finally(() => setLoading(false));
   }, [page, search]);
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return loadRequest();
+  }, [loadRequest]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadRequest();
+  }, [loadRequest]);
 
   return (
     <div className="space-y-6">

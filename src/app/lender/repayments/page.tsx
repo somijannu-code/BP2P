@@ -36,9 +36,7 @@ export default function LenderRepaymentsPage() {
   const [data, setData] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchDashboard = () => {
-    setLoading(true);
-    setError(null);
+  const fetchDashboardRequest = () => {
     fetch('/api/v1/servicing/lender/dashboard', { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch servicing dashboard.`);
@@ -55,9 +53,14 @@ export default function LenderRepaymentsPage() {
         setLoading(false);
       });
   };
+  const fetchDashboard = () => {
+    setLoading(true);
+    setError(null);
+    return fetchDashboardRequest();
+  };
 
   useEffect(() => {
-    fetchDashboard();
+    fetchDashboardRequest();
   }, []);
 
   if (loading) {
@@ -114,7 +117,7 @@ export default function LenderRepaymentsPage() {
             [SANDBOX PAYMENT SIMULATOR — NO REAL MONEY MOVEMENT]
           </p>
           <p className="leading-relaxed">
-            All repayment collections and lender attributions shown in this environment are simulated for system verification and testing. In sandbox mode, no actual bank accounts are debited or credited, and no funds are settled to lender bank accounts. Live banking partner integrations (ICICI/Axis Bank corporate escrow APIs) will be activated upon formal grant of Certificate of Registration (CoR) from the Reserve Bank of India.
+            All repayment collections and lender attributions shown in this environment are simulated for system verification and testing. In sandbox mode, no actual bank accounts are debited or credited, and no funds are settled to lender bank accounts. No escrow bank partner has been appointed yet; live banking integrations will be considered only after the platform obtains a Certificate of Registration (CoR) from the Reserve Bank of India.
           </p>
         </div>
       </div>

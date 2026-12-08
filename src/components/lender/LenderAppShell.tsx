@@ -248,7 +248,7 @@ export function LenderAppShell({ children }: { children: React.ReactNode }) {
           Bankscart Financial Services Private Limited • NBFC-P2P Operating Model A • Pre-Registration Sandbox Environment
         </p>
         <p className="text-[11px] text-slate-400 mt-1">
-          P2P investments are uncollateralized and carry credit risk. No assured returns or platform capital guarantees are provided. Regulated under RBI NBFC-P2P Master Directions 2025.
+          P2P investments are uncollateralized and carry credit risk. No assured returns or platform capital guarantees are provided. Bankscart is not yet registered with the RBI as an NBFC-P2P; this is a sandbox preview built to the RBI NBFC-P2P Master Directions 2025.
         </p>
       </footer>
     </div>

@@ -6,7 +6,7 @@
 // Phase 20: Complete Lender Portal Modernization
 // =============================================================================
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -37,9 +37,7 @@ export default function InvestmentDetailPage() {
   const [investment, setInvestment] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchDetails = () => {
-    setLoading(true);
-    setError(null);
+  const fetchDetailsRequest = useCallback(() => {
     fetch(`/api/v1/lender/investments/${id}`, { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load investment details.`);
@@ -55,11 +53,16 @@ export default function InvestmentDetailPage() {
       .finally(() => {
         setLoading(false);
       });
+  }, [id]);
+  const fetchDetails = () => {
+    setLoading(true);
+    setError(null);
+    return fetchDetailsRequest();
   };
 
   useEffect(() => {
-    if (id) fetchDetails();
-  }, [id]);
+    if (id) fetchDetailsRequest();
+  }, [id, fetchDetailsRequest]);
 
   if (loading) {
     return (

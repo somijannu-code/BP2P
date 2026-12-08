@@ -39,10 +39,7 @@ export default function LenderMarketplacePage() {
   // Modal commitment workflow
   const [commitmentListing, setCommitmentListing] = useState<any | null>(null);
 
-  const fetchListings = useCallback(() => {
-    setLoading(true);
-    setError(null);
-
+  const fetchListingsRequest = useCallback(() => {
     const params = new URLSearchParams();
     if (search) params.append('search', search);
     if (riskGrade !== 'ALL') params.append('riskGrade', riskGrade);
@@ -68,10 +65,15 @@ export default function LenderMarketplacePage() {
         setLoading(false);
       });
   }, [search, riskGrade, tenure, sortBy]);
+  const fetchListings = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return fetchListingsRequest();
+  }, [fetchListingsRequest]);
 
   useEffect(() => {
-    fetchListings();
-  }, [fetchListings]);
+    fetchListingsRequest();
+  }, [fetchListingsRequest]);
 
   const clearFilters = () => {
     setSearch('');
