@@ -221,7 +221,7 @@ export default function LenderMarketplacePage() {
             const interestRate = Number(l.interestRateBps || 0) / 100;
             const tenureMonths = Number(l.tenureMonths || 0);
             const borrowerCode = l.anonymizedBorrowerCode || `Opportunity #${l.id}`;
-            const grade = l.riskGrade || 'GRADE_B';
+            const grade = l.riskGrade || '';
             const purpose = l.purposeCategory || 'Personal Loan';
 
             return (
@@ -247,7 +247,7 @@ export default function LenderMarketplacePage() {
                       Tenure: {tenureMonths} Months • Monthly Reducing EMI
                     </p>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      {l.borrowerIndustry || 'Salaried / Services'} • {l.borrowerIncomeBracket || 'Verified'}
+                      {l.borrowerIndustry || 'Not disclosed'} • {l.borrowerIncomeBracket || 'Income not assessed'}
                     </p>
                   </div>
 
@@ -286,7 +286,7 @@ export default function LenderMarketplacePage() {
                   {/* Privacy Disclosure Notice */}
                   <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
                     <ShieldCheck className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                    <span>Zero Borrower PII Exposed • Internal Sandbox Assessment ({l.internalScore || 'N/A'})</span>
+                    <span>Zero Borrower PII Exposed • Internal Sandbox Assessment ({l.internalScore ?? 'not assessed'}{l.assessedAt ? `, ${String(l.assessedAt).slice(0, 10)}` : ''})</span>
                   </div>
                 </div>
 

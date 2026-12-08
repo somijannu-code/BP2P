@@ -85,6 +85,32 @@ export interface InvestmentCommitmentResult {
   timestamp: string;
 }
 
+// -----------------------------------------------------------------------------
+// F65-28: credit assessment shown to lenders comes only from a real underwriting assessment.
+// Listings without a linked assessment (legacy rows whose score/grade may have been a default)
+// show "not assessed" (nulls) — the stored columns are not trusted and are not rewritten.
+// -----------------------------------------------------------------------------
+export function assessmentView(row: any, assessedAt: string | null) {
+  const assessed = !!row.underwriting_assessment_id && row.internal_score !== null && row.internal_score !== undefined;
+  return {
+    borrowerIncomeBracket: assessed ? row.borrower_income_bracket || null : null,
+    riskGrade: assessed ? row.risk_grade || null : null,
+    riskCategory: assessed ? row.risk_category || null : null,
+    internalScore: assessed ? Number(row.internal_score) : null,
+    assessmentId: assessed ? String(row.underwriting_assessment_id) : null,
+    assessedAt: assessed ? assessedAt : null,
+  };
+}
+
+async function loadAssessmentDates(client: any, ids: any[]): Promise<Map<string, string>> {
+  const clean = [...new Set(ids.filter(Boolean).map(String))];
+  const out = new Map<string, string>();
+  if (clean.length === 0) return out;
+  const rows = (await client.query(`SELECT id, created_at FROM underwriting_assessments WHERE id::text = ANY($1::text[]);`, [clean])).rows;
+  for (const r of rows) out.set(String(r.id), r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at));
+  return out;
+}
+
 export class MarketplaceService {
   public static readonly CURRENT_DISCLOSURES_VERSION = 'DISC_2025_V1';
   public static readonly CURRENT_TERMS_VERSION = 'TERMS_P2P_2025_V1';
@@ -130,8 +156,13 @@ export class MarketplaceService {
     const cityTier = options?.borrowerCityTier || 'TIER_1_METRO';
     const industry = options?.borrowerIndustry || 'Technology & IT Services';
     const incomeBracket = options?.borrowerIncomeBracket || '₹75,000 - ₹1,00,000';
-    const riskGrade = loan.assigned_risk_grade || 'GRADE_B';
-    const creditScore = loan.total_credit_score ? Number(loan.total_credit_score) : 750;
+    // F65-28: never invent a grade or score. A loan without a completed underwriting evaluation
+    // cannot be published to lenders.
+    if (!loan.assigned_risk_grade || loan.total_credit_score === null || loan.total_credit_score === undefined) {
+      throw new Error('UNDERWRITING_ASSESSMENT_REQUIRED: this loan has no completed underwriting evaluation (risk grade and score); it cannot be published.');
+    }
+    const riskGrade = loan.assigned_risk_grade;
+    const creditScore = Number(loan.total_credit_score);
     const principalPaise = BigInt(loan.principal_amount_paise);
     const tenureMonths = Number(loan.tenure_months);
     const interestRateBps = Number(loan.interest_rate_bps);
@@ -1108,6 +1139,25 @@ export class MarketplaceService {
       failureReasons.push(`Tenure of ${requestedTenureMonths} months exceeds RBI statutory limit of 36 months.`);
     }
 
+    // Gate 7 (F65-28): a real underwriting assessment with an internal score must exist. Lenders are
+    // shown this score; the platform never substitutes a default.
+    const latestAssessment = (await client.query(
+      `SELECT id, internal_score FROM underwriting_assessments WHERE auth_user_id = $1 AND is_latest = true ORDER BY created_at DESC LIMIT 1;`,
+      [authUserId]
+    )).rows[0];
+    const hasAssessment = !!latestAssessment && latestAssessment.internal_score !== null && latestAssessment.internal_score !== undefined;
+    gateResults.push({
+      gateId: 'GATE-UW-001',
+      name: 'Completed Underwriting Assessment (internal score)',
+      passed: hasAssessment,
+      reason: hasAssessment
+        ? 'A completed underwriting assessment with an internal score exists for this borrower.'
+        : 'No completed underwriting assessment with an internal score exists; the listing cannot show lenders a credit assessment.',
+    });
+    if (!hasAssessment) {
+      failureReasons.push('Completed underwriting assessment (with internal score) required before listing.');
+    }
+
     const eligible = gateResults.every((g) => g.passed);
 
     return {
@@ -1172,11 +1222,15 @@ export class MarketplaceService {
     const cityTier = params.options?.borrowerCityTier || finProfile?.city_tier || 'TIER_1';
     const rawIndustry = finProfile?.occupation_category || finProfile?.employer_name || req.loan_purpose;
     const industry = params.options?.borrowerIndustry || mapOccupationToIndustry(rawIndustry);
-    const monthlyIncome = finProfile?.net_monthly_income_paise || uwAssessment?.total_verified_monthly_income_paise || 5000000n;
+    // F65-28: fail closed — the eligibility gate already requires this; re-checked inside the transaction.
+    if (!uwAssessment || uwAssessment.internal_score === null || uwAssessment.internal_score === undefined) {
+      throw new Error('UNDERWRITING_ASSESSMENT_REQUIRED: no completed underwriting assessment with an internal score; the listing cannot be created.');
+    }
+    const monthlyIncome = BigInt(finProfile?.net_monthly_income_paise ?? uwAssessment.total_verified_monthly_income_paise);
     const incomeBracket = params.options?.borrowerIncomeBracket || mapIncomeToBracket(monthlyIncome);
 
     // Score and Risk Category
-    const internalScore = uwAssessment?.internal_score || 750;
+    const internalScore = Number(uwAssessment.internal_score);
     let riskGrade: 'GRADE_A' | 'GRADE_B' | 'GRADE_C' | 'GRADE_D' = 'GRADE_B';
     let indicativeInterestRateBps = 1650;
 
@@ -1245,7 +1299,7 @@ export class MarketplaceService {
         params.loanRequestId,
         eligibility.authUserId,
         req.borrower_id || null,
-        uwAssessment?.id || null,
+        uwAssessment.id,
         pseudonym,
         cityTier,
         industry,
@@ -1633,7 +1687,7 @@ export class MarketplaceService {
     }
     if (filters?.riskGrade) {
       params.push(filters.riskGrade);
-      sqlWhere += ` AND risk_grade = $${params.length}`;
+      sqlWhere += ` AND risk_grade = $${params.length} AND underwriting_assessment_id IS NOT NULL`;
     }
     if (filters?.riskCategory) {
       params.push(filters.riskCategory);
@@ -1685,6 +1739,7 @@ export class MarketplaceService {
     `;
 
     const dataRes = await client.query(dataSql, dataParams);
+    const assessedDates = await loadAssessmentDates(client, dataRes.rows.map((r: any) => r.underwriting_assessment_id));
 
     const listings: MarketplaceOpportunityDiscovery[] = dataRes.rows.map((row: any) => {
       const target = BigInt(row.target_principal_paise);
@@ -1697,6 +1752,7 @@ export class MarketplaceService {
       const fundingPercentage =
         target > 0n ? Math.min(100, Number((funded * 10000n) / target) / 100) : 0;
 
+      const assessedAt = row.underwriting_assessment_id ? assessedDates.get(String(row.underwriting_assessment_id)) ?? null : null;
       return {
         id: row.id.toString(),
         listingUuid: row.listing_uuid,
@@ -1704,10 +1760,7 @@ export class MarketplaceService {
         anonymizedBorrowerCode: row.anonymized_borrower_code,
         borrowerCityTier: row.borrower_city_tier || 'TIER_1',
         borrowerIndustry: row.borrower_industry || 'General Services & Others',
-        borrowerIncomeBracket: row.borrower_income_bracket || '₹50,000 - ₹75,000',
-        riskGrade: row.risk_grade || 'GRADE_B',
-        riskCategory: row.risk_category || 'MODERATE_RISK',
-        internalScore: row.internal_score || row.credit_score || 750,
+        ...assessmentView(row, assessedAt),
         scoreLabel:
           row.score_label || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE',
         purposeCategory: row.purpose_category || 'General Personal Loan',
@@ -1789,6 +1842,9 @@ export class MarketplaceService {
     const interestBps = Number(listing.interest_rate_bps);
     const tenureMonths = Number(listing.tenure_months);
 
+    const assessedAt = listing.underwriting_assessment_id
+      ? (await loadAssessmentDates(client, [listing.underwriting_assessment_id])).get(String(listing.underwriting_assessment_id)) ?? null
+      : null;
     const opportunity: MarketplaceOpportunityDiscovery = {
       id: listing.id.toString(),
       listingUuid: listing.listing_uuid,
@@ -1796,10 +1852,7 @@ export class MarketplaceService {
       anonymizedBorrowerCode: listing.anonymized_borrower_code,
       borrowerCityTier: listing.borrower_city_tier || 'TIER_1',
       borrowerIndustry: listing.borrower_industry || 'General Services & Others',
-      borrowerIncomeBracket: listing.borrower_income_bracket || '₹50,000 - ₹75,000',
-      riskGrade: listing.risk_grade || 'GRADE_B',
-      riskCategory: listing.risk_category || 'MODERATE_RISK',
-      internalScore: listing.internal_score || listing.credit_score || 750,
+      ...assessmentView(listing, assessedAt),
       scoreLabel:
         listing.score_label || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE',
       purposeCategory: listing.purpose_category || 'General Personal Loan',

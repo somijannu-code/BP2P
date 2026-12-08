@@ -105,7 +105,7 @@ export default function OpportunityDetailPage() {
       <LenderPageHeader
         title={`Loan Opportunity #${opp.anonymizedBorrowerCode || opp.id}`}
         description={`${opp.purposeCategory || 'Personal Loan'} • Explicit selection under RBI NBFC-P2P Directions 2025 Model A.`}
-        badge={<RiskGradeBadge grade={opp.riskGrade || 'GRADE_B'} />}
+        badge={<RiskGradeBadge grade={opp.riskGrade || ''} />}
         actions={
           <div className="flex items-center gap-2">
             <Link
@@ -218,13 +218,13 @@ export default function OpportunityDetailPage() {
               <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">Income Band / City</span>
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  {opp.borrowerIncomeBracket || 'Verified'} ({opp.borrowerCityTier || 'TIER_1'})
+                  {opp.borrowerIncomeBracket || 'Income not assessed'} ({opp.borrowerCityTier || 'Not disclosed'})
                 </span>
               </div>
               <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">Internal Sandbox Score</span>
                 <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                  {opp.internalScore || 'N/A'} (Not Bureau Rating)
+                  {opp.internalScore ?? 'Not assessed'} (Not Bureau Rating{opp.assessedAt ? `; assessed ${String(opp.assessedAt).slice(0, 10)}` : ''})
                 </span>
               </div>
             </div>

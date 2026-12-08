@@ -26,10 +26,14 @@ export interface MarketplaceOpportunityDiscovery {
   anonymizedBorrowerCode: string;
   borrowerCityTier: string;
   borrowerIndustry: string;
-  borrowerIncomeBracket: string;
-  riskGrade: 'GRADE_A' | 'GRADE_B' | 'GRADE_C' | 'GRADE_D';
-  riskCategory: string;
-  internalScore: number;
+  /** null when the listing has no linked underwriting assessment (never a default). */
+  borrowerIncomeBracket: string | null;
+  riskGrade: 'GRADE_A' | 'GRADE_B' | 'GRADE_C' | 'GRADE_D' | null;
+  riskCategory: string | null;
+  internalScore: number | null;
+  assessmentId: string | null;
+  /** When the underwriting assessment was made (ISO), or null. */
+  assessedAt: string | null;
   scoreLabel: string;
   purposeCategory: string;
   targetPrincipalPaise: bigint;

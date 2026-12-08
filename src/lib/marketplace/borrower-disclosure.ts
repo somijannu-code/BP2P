@@ -40,7 +40,7 @@ export async function loadListingForDisclosure(listingId: string, db?: any) {
   const c = db || (await PostgresConnectionManager.getClient());
   return (await c.query(
     `SELECT id, borrower_id, loan_id, anonymized_borrower_code, target_principal_paise, interest_rate_bps, indicative_interest_rate_bps,
-            tenure_months, internal_score, credit_score, risk_category, risk_grade, score_label
+            tenure_months, internal_score, credit_score, risk_category, risk_grade, score_label, underwriting_assessment_id
        FROM marketplace_listings WHERE id = $1;`, [listingId])).rows[0] || null;
 }
 
@@ -98,7 +98,10 @@ export async function discloseBorrowerToLender(p: { listingId: string; lenderPar
       interestRateBps: listing.interest_rate_bps ?? listing.indicative_interest_rate_bps ?? null,
       tenureMonths: listing.tenure_months ?? null,
     },
-    creditAssessment: { score: listing.internal_score ?? listing.credit_score ?? null, riskCategory: listing.risk_category || listing.risk_grade || null, label: listing.score_label || null },
+    // F65-28: only a linked underwriting assessment counts; legacy default values are not disclosed.
+    creditAssessment: listing.underwriting_assessment_id
+      ? { score: listing.internal_score ?? null, riskCategory: listing.risk_category || listing.risk_grade || null, label: listing.score_label || null }
+      : { score: null, riskCategory: null, label: null },
     consentReference: consentRef,
     disclosedAt: new Date().toISOString(),
   };

@@ -266,10 +266,11 @@ export async function runPhase21MarketplaceOpportunityDiscoveryTests(): Promise<
   // DIMENSION 1: PRE-LISTING ELIGIBILITY GATES (6 GATES)
   // ===========================================================================
 
-  await test('1.1: Fully verified borrower with APPROVED_FOR_NEXT_STAGE loan request passes all 6 gates', async () => {
+  await test('1.1: Fully verified borrower with APPROVED_FOR_NEXT_STAGE loan request passes all 7 gates', async () => {
     const eligibility = await MarketplaceService.evaluateListingEligibility(req1Id, db);
     assert.strictEqual(eligibility.eligible, true, 'Fully qualified loan request must be eligible');
-    assert.strictEqual(eligibility.gateResults.length, 6, 'Must evaluate exactly 6 eligibility gates');
+    assert.strictEqual(eligibility.gateResults.length, 7, 'Must evaluate exactly 7 eligibility gates (F65-28 adds GATE-UW-001)');
+    assert.ok(eligibility.gateResults.find((g) => g.gateId === 'GATE-UW-001')?.passed, 'Underwriting-assessment gate must pass with a real assessment');
     assert.strictEqual(eligibility.failureReasons.length, 0, 'Must have zero failure reasons');
     assert.strictEqual(eligibility.requestedAmountPaise, 20000000n);
     assert.strictEqual(eligibility.requestedTenureMonths, 12);

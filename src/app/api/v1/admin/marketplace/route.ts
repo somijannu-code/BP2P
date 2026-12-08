@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
       tenureMonths: r.tenure_months,
       status: r.status,
       purpose: r.loan_purpose,
-      riskGrade: r.risk_grade || 'B',
+      riskGrade: r.risk_grade || null, // F65-28: never default a grade
       score: r.score,
       employmentType: r.employment_type,
       createdAt: r.created_at,

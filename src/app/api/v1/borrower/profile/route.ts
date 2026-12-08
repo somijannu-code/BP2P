@@ -46,8 +46,8 @@ export async function GET(req: NextRequest) {
           fullName: profile.full_legal_name || ctx.fullName,
           email: profile.email || ctx.email,
           phone: profile.mobile_number || '',
-          panMasked: profile.pan_masked || 'ABCDE****F',
-          aadhaarLast4: profile.aadhaar_masked ? profile.aadhaar_masked.slice(-4) : '****',
+          panMasked: profile.pan_masked || null,
+          aadhaarLast4: profile.aadhaar_masked ? profile.aadhaar_masked.slice(-4) : null,
           kycStatus: ctx.kycStatus,
           accountStatus: profile.account_status || 'ACTIVE',
           employment: {
@@ -55,8 +55,8 @@ export async function GET(req: NextRequest) {
             employerName: profile.employer_name || '',
             monthlyIncomePaise: profile.verified_monthly_income_paise?.toString() || '0',
             residentialStatus: profile.residential_status || 'RENTED',
-            bureauScore: profile.bureau_score || 750,
-            calculatedFoirBps: profile.calculated_foir_bps || 2800,
+            bureauScore: profile.bureau_score ?? null, // F65-28: no invented score
+            calculatedFoirBps: profile.calculated_foir_bps ?? null,
           },
         },
       })

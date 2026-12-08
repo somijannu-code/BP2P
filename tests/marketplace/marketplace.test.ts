@@ -57,6 +57,14 @@ export async function runMarketplaceTests(): Promise<{ passed: number; failed: n
     -- Loan of ₹50,000 (5,000,000 paise) @ 16.50% for 24M
     INSERT INTO loans (id, application_id, borrower_id, principal_amount_paise, funded_amount_paise, tenure_months, interest_rate_bps, apr_bps, monthly_emi_paise, status) VALUES
     (701, 701, 701, 5000000, 0, 24, 1650, 1850, 245000, 'APPROVED_FOR_LISTING');
+
+    -- F65-28: a listing must carry a real underwriting evaluation (no fabricated grade/score fallback).
+    INSERT INTO underwriting_rule_sets (id, name, version, is_active, min_score, max_foir_bps, rules_config)
+    VALUES ('UW_DEFAULT_V1', 'Standard P2P Underwriting Rules', 1, true, 600, 5500, '{}') ON CONFLICT (id) DO NOTHING;
+    INSERT INTO underwriting_evaluations (evaluation_uuid, application_id, borrower_id, rule_set_id, bureau_score_points, leverage_foir_points,
+      cashflow_banking_points, employment_vintage_points, identity_fraud_points, total_credit_score, calculated_foir_bps, assigned_risk_grade,
+      recommended_interest_rate_bps, decision, input_snapshot_json) VALUES
+    ('f6528-mkt-eval-701', 701, 701, 'UW_DEFAULT_V1', 260, 200, 160, 120, 90, 830, 2400, 'GRADE_A', 1650, 'APPROVED', '{}');
   `);
 
   // Test 1: Publish Loan to Marketplace by Operations
@@ -81,6 +89,8 @@ export async function runMarketplaceTests(): Promise<{ passed: number; failed: n
     assert(listing.fundingPercent === 0, 'Initial funding percent is 0%');
 
     listingId = listing.id;
+    const carried = await db.query<any>(`SELECT risk_grade, credit_score FROM marketplace_listings WHERE id = $1;`, [listing.id.toString()]);
+    assert(carried.rows[0].risk_grade === 'GRADE_A' && Number(carried.rows[0].credit_score) === 830, 'Listing carries the exact evaluated grade and score (F65-28)');
 
     // Verify Loan Status in DB
     const loanRes = await db.query<any>(`SELECT status FROM loans WHERE id = 701;`);

@@ -244,7 +244,7 @@ export function RiskGradeBadge({ grade }: { grade: string }) {
     default:
       return (
         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-          {grade || 'Unrated'}
+          {grade || 'Not assessed'}
         </span>
       );
   }
