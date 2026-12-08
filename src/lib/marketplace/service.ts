@@ -90,8 +90,28 @@ export interface InvestmentCommitmentResult {
 // Listings without a linked assessment (legacy rows whose score/grade may have been a default)
 // show "not assessed" (nulls) — the stored columns are not trusted and are not rewritten.
 // -----------------------------------------------------------------------------
-export function assessmentView(row: any, assessedAt: string | null) {
+export interface LegacyEvaluationProvenance {
+  id: string;
+  grade: string;
+  score: number;
+  evaluatedAt: string | null;
+}
+
+export function assessmentView(row: any, assessedAt: string | null, evaluation?: LegacyEvaluationProvenance | null) {
   const assessed = !!row.underwriting_assessment_id && row.internal_score !== null && row.internal_score !== undefined;
+  if (!assessed && !row.underwriting_assessment_id && evaluation) {
+    // F65-36: listings published by the older loans-based route link the real underwriting
+    // evaluation through application_id. Values come from that evaluation row, never from defaults.
+    return {
+      borrowerIncomeBracket: null,
+      riskGrade: evaluation.grade as any,
+      riskCategory: null,
+      internalScore: evaluation.score,
+      assessmentId: evaluation.id,
+      assessedAt: evaluation.evaluatedAt,
+      assessmentSource: 'UNDERWRITING_EVALUATION' as const,
+    };
+  }
   return {
     borrowerIncomeBracket: assessed ? row.borrower_income_bracket || null : null,
     riskGrade: assessed ? row.risk_grade || null : null,
@@ -99,7 +119,13 @@ export function assessmentView(row: any, assessedAt: string | null) {
     internalScore: assessed ? Number(row.internal_score) : null,
     assessmentId: assessed ? String(row.underwriting_assessment_id) : null,
     assessedAt: assessed ? assessedAt : null,
+    assessmentSource: assessed ? ('UNDERWRITING_ASSESSMENT' as const) : null,
   };
+}
+
+function isoOrNull(v: any): string | null {
+  if (v === null || v === undefined) return null;
+  return v instanceof Date ? v.toISOString() : String(v);
 }
 
 async function loadAssessmentDates(client: any, ids: any[]): Promise<Map<string, string>> {
@@ -107,7 +133,43 @@ async function loadAssessmentDates(client: any, ids: any[]): Promise<Map<string,
   const out = new Map<string, string>();
   if (clean.length === 0) return out;
   const rows = (await client.query(`SELECT id, created_at FROM underwriting_assessments WHERE id::text = ANY($1::text[]);`, [clean])).rows;
-  for (const r of rows) out.set(String(r.id), r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at));
+  for (const r of rows) out.set(String(r.id), isoOrNull(r.created_at) as string);
+  return out;
+}
+
+/**
+ * F65-36: resolve the genuine underwriting evaluation for older-route listings (no
+ * underwriting_assessment_id, but an application_id). Picks the latest non-REJECT evaluation made
+ * at or before publication (or the latest one if the listing has no publication time).
+ * Keyed by listing id. Listings with no evaluation get no entry (shown as not assessed).
+ */
+export async function loadLegacyEvaluations(client: any, rows: any[]): Promise<Map<string, LegacyEvaluationProvenance>> {
+  const out = new Map<string, LegacyEvaluationProvenance>();
+  const legacy = rows.filter((r) => !r.underwriting_assessment_id && r.application_id !== null && r.application_id !== undefined);
+  if (legacy.length === 0) return out;
+  const appIds = [...new Set(legacy.map((r) => String(r.application_id)))];
+  const evals = (await client.query(
+    `SELECT id, application_id, assigned_risk_grade, total_credit_score, evaluated_at
+       FROM underwriting_evaluations
+      WHERE application_id::text = ANY($1::text[]) AND assigned_risk_grade <> 'REJECT'
+      ORDER BY evaluated_at DESC, id DESC;`,
+    [appIds]
+  )).rows;
+  for (const r of legacy) {
+    const publishedAt = r.published_at ? new Date(r.published_at).getTime() : null;
+    const candidates = evals.filter((e: any) => String(e.application_id) === String(r.application_id));
+    const chosen =
+      (publishedAt !== null ? candidates.find((e: any) => new Date(e.evaluated_at).getTime() <= publishedAt) : undefined) ||
+      candidates[0];
+    if (chosen) {
+      out.set(String(r.id), {
+        id: String(chosen.id),
+        grade: chosen.assigned_risk_grade,
+        score: Number(chosen.total_credit_score),
+        evaluatedAt: isoOrNull(chosen.evaluated_at),
+      });
+    }
+  }
   return out;
 }
 
@@ -1687,7 +1749,12 @@ export class MarketplaceService {
     }
     if (filters?.riskGrade) {
       params.push(filters.riskGrade);
-      sqlWhere += ` AND risk_grade = $${params.length} AND underwriting_assessment_id IS NOT NULL`;
+      // F65-36: older-route listings qualify only through their genuine underwriting evaluation grade.
+      sqlWhere += ` AND ((underwriting_assessment_id IS NOT NULL AND risk_grade = $${params.length})
+        OR (underwriting_assessment_id IS NULL AND application_id IS NOT NULL AND EXISTS (
+              SELECT 1 FROM underwriting_evaluations ue
+               WHERE ue.application_id = marketplace_listings.application_id
+                 AND ue.assigned_risk_grade = $${params.length})))`;
     }
     if (filters?.riskCategory) {
       params.push(filters.riskCategory);
@@ -1740,6 +1807,7 @@ export class MarketplaceService {
 
     const dataRes = await client.query(dataSql, dataParams);
     const assessedDates = await loadAssessmentDates(client, dataRes.rows.map((r: any) => r.underwriting_assessment_id));
+    const legacyEvaluations = await loadLegacyEvaluations(client, dataRes.rows);
 
     const listings: MarketplaceOpportunityDiscovery[] = dataRes.rows.map((row: any) => {
       const target = BigInt(row.target_principal_paise);
@@ -1760,7 +1828,7 @@ export class MarketplaceService {
         anonymizedBorrowerCode: row.anonymized_borrower_code,
         borrowerCityTier: row.borrower_city_tier || 'TIER_1',
         borrowerIndustry: row.borrower_industry || 'General Services & Others',
-        ...assessmentView(row, assessedAt),
+        ...assessmentView(row, assessedAt, legacyEvaluations.get(String(row.id)) ?? null),
         scoreLabel:
           row.score_label || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE',
         purposeCategory: row.purpose_category || 'General Personal Loan',
@@ -1852,7 +1920,7 @@ export class MarketplaceService {
       anonymizedBorrowerCode: listing.anonymized_borrower_code,
       borrowerCityTier: listing.borrower_city_tier || 'TIER_1',
       borrowerIndustry: listing.borrower_industry || 'General Services & Others',
-      ...assessmentView(listing, assessedAt),
+      ...assessmentView(listing, assessedAt, (await loadLegacyEvaluations(client, [listing])).get(String(listing.id)) ?? null),
       scoreLabel:
         listing.score_label || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE',
       purposeCategory: listing.purpose_category || 'General Personal Loan',

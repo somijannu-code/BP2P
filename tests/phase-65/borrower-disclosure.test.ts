@@ -47,7 +47,7 @@ export async function runPhase65BorrowerDisclosureTests(): Promise<SuiteResult> 
         { status: before.status, code: before.json?.code });
 
       const grant = await call(consents, '/api/v1/onboarding/consents', borrower.token,
-        { purposeCode: 'BORROWER_IDENTITY_DISCLOSURE', consentText: 'I agree that lenders who commit to my loan may see my verified name, masked PAN and city.' });
+        { purposeCode: 'BORROWER_IDENTITY_DISCLOSURE', affirmative: true });
       const ok = await get(lenders[0].token);
       const ok2 = await get(lenders[1].token);
       const d = ok.json?.disclosure;

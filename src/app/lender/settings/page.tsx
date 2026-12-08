@@ -128,7 +128,8 @@ export default function LenderSettingsPage() {
           participantId,
           purposeCode,
           action,
-          consentText: `Lender portal explicit ${action.toLowerCase()} for ${purposeCode}.`,
+          // F65-33: the server records its own versioned consent text; send only an explicit flag.
+          affirmative: action === 'GRANT',
         }),
       });
       const data = await res.json();

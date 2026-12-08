@@ -348,6 +348,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
       body: {
         purposeCode: 'BORROWER_IDENTITY_DISCLOSURE',
         action: 'GRANT',
+        affirmative: true, // F65-33: explicit affirmative flag; server records its own consent text
       },
     });
 

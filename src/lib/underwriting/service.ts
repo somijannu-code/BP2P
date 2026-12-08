@@ -195,10 +195,34 @@ export class UnderwritingService {
       }
     }
 
-    const declarationStatus: P2pBorrowingDeclarationStatus =
+    // F65-37: re-saving the financial profile must not silently clear the cross-platform P2P
+    // declaration. If the caller does not supply a declared figure (the borrower profile route never
+    // does) or supplies the same figure without a new declaration, the existing declaration is kept.
+    // If the figure changes without a fresh declaration, it reverts to PENDING_DECLARATION so the
+    // borrower must re-declare at loan-request submission.
+    const existingRes = await db.query<any>(
+      `SELECT declared_other_p2p_outstanding_paise, p2p_borrowing_declaration_status,
+              p2p_borrowing_declaration_text, p2p_borrowing_declaration_date
+         FROM borrower_financial_profiles WHERE auth_user_id = $1;`,
+      [params.authUserId]
+    );
+    const existing = existingRes.rows[0];
+    let effectiveDeclaredPaise = declaredOtherP2pPaise;
+    let declarationStatus: P2pBorrowingDeclarationStatus =
       params.p2pBorrowingDeclarationStatus || 'PENDING_DECLARATION';
-    const declarationText = params.p2pBorrowingDeclarationText || null;
-    const declarationDate = declarationStatus === 'CERTIFIED_BY_BORROWER' ? new Date() : null;
+    let declarationText: string | null = params.p2pBorrowingDeclarationText || null;
+    let declarationDate: Date | null = declarationStatus === 'CERTIFIED_BY_BORROWER' ? new Date() : null;
+    if (existing && params.p2pBorrowingDeclarationStatus === undefined) {
+      const existingPaise = BigInt(existing.declared_other_p2p_outstanding_paise || 0);
+      const figureUnchanged =
+        params.declaredOtherP2pOutstandingPaise === undefined || params.declaredOtherP2pOutstandingPaise === existingPaise;
+      if (figureUnchanged) {
+        effectiveDeclaredPaise = existingPaise;
+        declarationStatus = existing.p2p_borrowing_declaration_status || 'PENDING_DECLARATION';
+        declarationText = existing.p2p_borrowing_declaration_text || null;
+        declarationDate = existing.p2p_borrowing_declaration_date || null;
+      }
+    }
 
     // 2. Upsert Borrower Financial Profile
     const profileRes = await db.query<any>(
@@ -246,7 +270,7 @@ export class UnderwritingService {
         rentPaise.toString(),
         otherExpensesPaise.toString(),
         dependents,
-        declaredOtherP2pPaise.toString(),
+        effectiveDeclaredPaise.toString(),
         declarationStatus,
         declarationText,
         declarationDate,
@@ -293,6 +317,15 @@ export class UnderwritingService {
         );
       }
     }
+
+    // F65-37: link the borrower's own DRAFT loan requests that were created before the profile
+    // existed. Only DRAFT rows of this auth user with no profile link are touched.
+    await db.query(
+      `UPDATE borrower_loan_requests
+          SET financial_profile_id = $1, updated_at = CURRENT_TIMESTAMP
+        WHERE auth_user_id = $2 AND status = 'DRAFT' AND financial_profile_id IS NULL;`,
+      [savedProfileId, params.authUserId]
+    );
 
     const refreshed = await this.getFinancialProfile(params.authUserId, db);
     return refreshed!;

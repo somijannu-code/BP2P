@@ -12,6 +12,10 @@
 import crypto from 'crypto';
 import { PostgresConnectionManager } from '../../db/client';
 
+
+/** Purpose code for borrower identity disclosure (kept literal to avoid an import cycle). */
+const IDENTITY_DISCLOSURE_PURPOSE_CODE = 'BORROWER_IDENTITY_DISCLOSURE';
+
 export type ProcessingLegalBasis =
   | 'LEGAL_OBLIGATION'
   | 'CONTRACTUAL_NECESSITY'
@@ -193,7 +197,15 @@ export class ConsentManagementService {
     participantId: number,
     purposeCode: string,
     dbClient?: any
-  ): Promise<{ success: boolean; message: string; idempotent: boolean; withdrawnAt: string }> {
+  ): Promise<{
+    success: boolean;
+    message: string;
+    idempotent: boolean;
+    withdrawnAt: string;
+    listingsPaused?: string[];
+    listingsRetained?: string[];
+    listingNotice?: string;
+  }> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
 
     const purposeRes = await db.query(
@@ -261,7 +273,7 @@ export class ConsentManagementService {
     const existing = await db.query(
       `SELECT id, status, withdrawn_at FROM customer_consent_records
        WHERE participant_id = $1 AND purpose_code = $2
-       ORDER BY created_at DESC LIMIT 1;`,
+       ORDER BY created_at DESC, granted_at DESC, id DESC LIMIT 1;`,
       [participantId, purposeCode]
     );
 
@@ -306,12 +318,83 @@ export class ConsentManagementService {
       ]
     );
 
+    // F65-35: withdrawing identity-disclosure consent takes down the borrower's listings that have
+    // not been funded (same client/transaction as the withdrawal). Listings that already carry a
+    // COMMITTED lender commitment (or funded principal) stay, because the committed lenders' rights
+    // are a regulatory record; the borrower is told plainly.
+    let listingEffect: { paused: string[]; retained: string[]; notice?: string } = { paused: [], retained: [] };
+    if (purposeCode === IDENTITY_DISCLOSURE_PURPOSE_CODE) {
+      listingEffect = await this.pauseUnfundedListingsOnDisclosureWithdrawal(db, participantId);
+    }
+
     return {
       success: true,
-      message: `Consent for '${purposeCode}' successfully withdrawn under platform internal privacy controls (anticipating DPDP Act Section 6(4)).`,
+      message: `Consent for '${purposeCode}' successfully withdrawn under platform internal privacy controls (anticipating DPDP Act Section 6(4)).${listingEffect.notice ? ' ' + listingEffect.notice : ''}`,
       idempotent: false,
       withdrawnAt,
+      ...(purposeCode === IDENTITY_DISCLOSURE_PURPOSE_CODE
+        ? { listingsPaused: listingEffect.paused, listingsRetained: listingEffect.retained, listingNotice: listingEffect.notice }
+        : {}),
     };
+  }
+
+  /** F65-35: see withdrawConsent. Runs on the caller's client so it shares the withdrawal transaction. */
+  private static async pauseUnfundedListingsOnDisclosureWithdrawal(
+    db: any,
+    participantId: number
+  ): Promise<{ paused: string[]; retained: string[]; notice?: string }> {
+    const listings = (await db.query(
+      `SELECT ml.id, ml.status, ml.loan_request_id,
+              COALESCE(ml.funded_principal_paise, 0) AS funded,
+              EXISTS (SELECT 1 FROM lender_commitments lc
+                       WHERE lc.marketplace_listing_id = ml.id AND lc.status = 'COMMITTED') AS has_commitment
+         FROM marketplace_listings ml
+        WHERE ml.status IN ('PENDING_LISTING_REVIEW', 'ACTIVE', 'APPROVED_FOR_LISTING', 'FUNDING_IN_PROGRESS', 'DRAFT')
+          AND (ml.borrower_id = $1
+               OR ml.auth_user_id IN (SELECT id FROM auth_users WHERE participant_id = $1)
+               OR ml.loan_id IN (SELECT id FROM loans WHERE borrower_id = $1))
+        ORDER BY ml.id ASC
+        FOR UPDATE OF ml;`,
+      [participantId]
+    )).rows;
+
+    const paused: string[] = [];
+    const retained: string[] = [];
+    const reason = 'BORROWER_IDENTITY_DISCLOSURE consent withdrawn by borrower; unfunded listing paused.';
+    for (const l of listings) {
+      if (l.has_commitment || BigInt(l.funded) > 0n) {
+        retained.push(String(l.id));
+        continue;
+      }
+      await db.query(
+        `UPDATE marketplace_listings SET status = 'PAUSED', updated_at = CURRENT_TIMESTAMP WHERE id = $1;`,
+        [l.id]
+      );
+      await db.query(
+        `INSERT INTO listing_state_history (listing_id, loan_request_id, previous_status, new_status, actor_type, actor_id, reason)
+         VALUES ($1, $2, $3, 'PAUSED', 'BORROWER', $4, $5);`,
+        [l.id, l.loan_request_id || null, l.status, String(participantId), reason]
+      );
+      paused.push(String(l.id));
+    }
+
+    let notice: string | undefined;
+    if (paused.length > 0 || retained.length > 0) {
+      const parts: string[] = [];
+      if (paused.length > 0) parts.push(`${paused.length} listing(s) with no lender commitments were paused and are no longer shown to lenders.`);
+      if (retained.length > 0) {
+        parts.push(
+          `${retained.length} listing(s) already have committed lenders and cannot be taken down: those lenders keep their right to the identity details already agreed, as required by regulation.`
+        );
+      }
+      notice = parts.join(' ');
+      await db.query(
+        `INSERT INTO audit_events (actor_id, actor_role, action_type, target_entity_type, target_entity_id, ip_address, user_agent, details)
+         VALUES (NULL, 'BORROWER', 'LISTINGS_PAUSED_ON_DISCLOSURE_WITHDRAWAL', 'PARTICIPANT', $1, '0.0.0.0', NULL, $2::jsonb);`,
+        [String(participantId), JSON.stringify({ participantId, purposeCode: IDENTITY_DISCLOSURE_PURPOSE_CODE, paused, retained })]
+      );
+    }
+    return { paused, retained, notice };
   }
 
   /**
@@ -327,7 +410,7 @@ export class ConsentManagementService {
     const res = await db.query(
       `SELECT status FROM customer_consent_records
        WHERE participant_id = $1 AND purpose_code = $2
-       ORDER BY created_at DESC LIMIT 1;`,
+       ORDER BY created_at DESC, granted_at DESC, id DESC LIMIT 1;`,
       [participantId, purposeCode]
     );
 

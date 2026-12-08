@@ -34,6 +34,8 @@ export interface MarketplaceOpportunityDiscovery {
   assessmentId: string | null;
   /** When the underwriting assessment was made (ISO), or null. */
   assessedAt: string | null;
+  /** F65-36: which record the assessment came from (new-route assessment or older-route evaluation), or null. */
+  assessmentSource?: 'UNDERWRITING_ASSESSMENT' | 'UNDERWRITING_EVALUATION' | null;
   scoreLabel: string;
   purposeCategory: string;
   targetPrincipalPaise: bigint;
