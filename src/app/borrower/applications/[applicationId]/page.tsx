@@ -8,6 +8,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import BorrowerIdentityConsentPanel from '@/components/borrower/BorrowerIdentityConsentPanel';
 import {
   BorrowerPageHeader,
   ApplicationStatusBadge,
@@ -357,6 +358,9 @@ export default function ApplicationDetailPage() {
                 </span>
               </div>
             </div>
+
+            {/* F65-27: identity-disclosure consent is required before the loan can be listed */}
+            {application.status !== 'DRAFT' && <BorrowerIdentityConsentPanel context="application" />}
 
             {application.status === 'APPROVED_FOR_NEXT_STAGE' && (
               <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">

@@ -9,6 +9,7 @@ import React from 'react';
 import NotificationPreferencesPanel from '@/components/notifications/NotificationPreferencesPanel';
 import Link from 'next/link';
 import DpdpPrivacyPanel from '@/components/privacy/DpdpPrivacyPanel';
+import BorrowerIdentityConsentPanel from '@/components/borrower/BorrowerIdentityConsentPanel';
 import {
   BorrowerPageHeader,
   FormSection,
@@ -104,6 +105,9 @@ export default function BorrowerSettingsPage() {
       >
         <NotificationPreferencesPanel />
       </FormSection>
+
+      {/* Identity disclosure to committed lenders (RBI Para 40(1)(i)) — F65-27 */}
+      <BorrowerIdentityConsentPanel context="settings" />
 
       {/* DPDP Data Rights & PMLA Retention */}
       <DpdpPrivacyPanel />

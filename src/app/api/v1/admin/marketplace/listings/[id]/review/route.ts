@@ -6,6 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { IdentityDisclosureConsentService } from '@/lib/consent/identity-disclosure-consent';
 import { MarketplaceService } from '@/lib/marketplace/service';
 
 export const dynamic = 'force-dynamic';
@@ -73,6 +74,15 @@ export async function POST(
           { success: false, code: 'INVALID_INPUT', error: "Decision must be 'PUBLISH' or 'REJECT'." },
           { status: 400 }
         );
+      }
+
+      // F65-27: publication is refused while the borrower has not granted identity-disclosure consent.
+      if (dec === 'PUBLISH') {
+        try {
+          await IdentityDisclosureConsentService.assertListingAllowedForListing(String(listingId));
+        } catch (consentErr: any) {
+          return NextResponse.json({ success: false, code: 'BORROWER_DISCLOSURE_CONSENT_REQUIRED', error: consentErr.message }, { status: 409 });
+        }
       }
 
       const result = await MarketplaceService.submitListingCheckerDecision({

@@ -9,6 +9,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { MarketplaceService } from '@/lib/marketplace/service';
+import { IdentityDisclosureConsentService } from '@/lib/consent/identity-disclosure-consent';
 import { MarketplaceDiscoveryFilter } from '@/lib/marketplace/types';
 
 export const dynamic = 'force-dynamic';
@@ -106,6 +107,13 @@ export async function POST(req: NextRequest) {
         { success: false, code: 'INVALID_INPUT', error: 'loanRequestId is required to create a marketplace listing.' },
         { status: 400 }
       );
+    }
+
+    // F65-27: no listing without the borrower's identity-disclosure consent (RBI Para 40(1)(i)).
+    try {
+      await IdentityDisclosureConsentService.assertListingAllowedForLoanRequest(String(loanRequestId));
+    } catch (consentErr: any) {
+      return NextResponse.json({ success: false, code: 'BORROWER_DISCLOSURE_CONSENT_REQUIRED', error: consentErr.message }, { status: 409 });
     }
 
     const listing = await MarketplaceService.createListingFromLoanRequest({
