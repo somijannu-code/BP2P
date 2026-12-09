@@ -133,6 +133,7 @@ import { runPhase65DisclosureConsentTests } from './phase-65/disclosure-consent.
 import { runPhase65NoFabricatedScoreTests } from './phase-65/no-fabricated-scores.test';
 import { runPhase65FinancialProfileSaveTests } from './phase-65/financial-profile-save.test';
 import { runPhase65ServerFixesTests } from './phase-65/server-fixes.test';
+import { runPhase65DeepvueBillingRetryTests } from './phase-65/deepvue-billing-retry.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -277,6 +278,7 @@ async function main() {
     { name: 'Phase 65U No fabricated credit scores on listings', fn: runPhase65NoFabricatedScoreTests },
     { name: 'Phase 65V Loan form saves the financial profile', fn: runPhase65FinancialProfileSaveTests },
     { name: 'Phase 65W Server fixes (consent routes, tiebreak, withdrawal, provenance, draft linking)', fn: runPhase65ServerFixesTests },
+    { name: 'Phase 65Y Billing-aware provider retries', fn: runPhase65DeepvueBillingRetryTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

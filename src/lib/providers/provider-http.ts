@@ -23,6 +23,13 @@ export interface ProviderCallSpec {
   body?: string | FormData;
   /** Safe to repeat (no side effect, or the provider de-duplicates). Only idempotent calls are retried. */
   idempotent: boolean;
+  /**
+   * For providers that bill only successful (HTTP 2xx) calls (e.g. Deepvue, confirmed by Deepvue 9 Dec 2026):
+   * a read-only lookup that got a DEFINITE failure response (429 / 5xx, or a SOURCE_FAILURE sub-code) was not
+   * billed and may be retried with backoff. Timeouts and network errors are never retried for such calls,
+   * because the provider may have completed (and billed) them.
+   */
+  retryUnbilledFailures?: boolean;
   mode: ProviderCallMode;
   timeoutMs?: number;
   participantId?: string | null;
@@ -105,7 +112,7 @@ export async function callProvider(spec: ProviderCallSpec): Promise<ProviderCall
   }
 
   const started = Date.now();
-  const maxAttempts = spec.idempotent ? MAX_ATTEMPTS : 1;
+  const maxAttempts = spec.idempotent || spec.retryUnbilledFailures ? MAX_ATTEMPTS : 1;
   let attempt = 0;
   let last: { outcome: ProviderOutcome; httpStatus?: number; json?: any } = { outcome: 'NETWORK_ERROR' };
 
@@ -129,7 +136,8 @@ export async function callProvider(spec: ProviderCallSpec): Promise<ProviderCall
         return { status: res.status, json, attempts: attempt, latencyMs };
       }
       last = { outcome: res.status >= 500 ? 'SERVER_ERROR' : 'CLIENT_ERROR', httpStatus: res.status, json };
-      if (!(spec.idempotent && RETRYABLE_STATUS.has(res.status))) break;
+      const transient = RETRYABLE_STATUS.has(res.status) || safeSubCode(json) === 'SOURCE_FAILURE';
+      if (!((spec.idempotent && RETRYABLE_STATUS.has(res.status)) || (spec.retryUnbilledFailures && transient))) break;
     } catch (err: any) {
       clearTimeout(timer);
       last = { outcome: err?.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK_ERROR' };

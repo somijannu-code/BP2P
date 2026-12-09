@@ -1,3 +1,10 @@
+// Deepvue facts confirmed by Deepvue (9 Dec 2026): there is NO separate sandbox host. The same credentials and
+// https://production.deepvue.tech serve trial/UAT and production; the trial is real production with limited
+// credits and no mock data. Every call this client makes is live and billed (HTTP 200 only). The app-level pilot
+// guard (evaluateKycProviderPilot) is therefore the only protection against unintended live checks.
+// Tokens are valid 24 h and free to generate. SOURCE_FAILURE = upstream source temporarily unreachable: read-only
+// lookups retry with backoff (retryUnbilledFailures); the transaction_id is kept in provider_call_log for escalation.
+// PENDING from Deepvue: the idempotency-key header name, exact JSON payloads, rate limits, webhook HMAC scheme.
 // =============================================================================
 // Deepvue adapter (Phase 65) — TEMPORARY test integration, replaceable by Digio.
 // Built only from Deepvue's published contracts (docs.deepvue.ai, fetched 2026-12-06):
@@ -140,7 +147,7 @@ export class DeepvueClient {
       provider: 'DEEPVUE', operation: 'DIGILOCKER_EAADHAAR', method: 'POST', url: this.url('/v1/kyc/digilocker/eaadhaar'),
       headers: { 'Content-Type': 'application/json', ...this.keyHeaders() },
       body: JSON.stringify({ consent: 'Y', purpose: DEEPVUE_PURPOSE, initial_deepvue_transaction_id: p.providerTransactionId, generate_pdf: false }),
-      idempotent: false, mode: this.cfg.mode, participantId: p.participantId, timeoutMs: 30_000,
+      idempotent: false, retryUnbilledFailures: true, mode: this.cfg.mode, participantId: p.participantId, timeoutMs: 30_000,
     });
     const d = r.json?.data || {};
     const last4 = (/(\d{4})\s*$/.exec(String(d.masked_uid || '')) || [])[1];
@@ -161,7 +168,7 @@ export class DeepvueClient {
     const form = new FormData();
     form.set('file_a', new Blob([new Uint8Array(p.imageA)], { type: 'image/jpeg' }), 'a.jpg');
     form.set('file_b', new Blob([new Uint8Array(p.imageB)], { type: 'image/jpeg' }), 'b.jpg');
-    const r = await callProvider({ provider: 'DEEPVUE', operation: 'FACE_MATCH', method: 'POST', url: this.url('/v1/facematch'), headers: await this.bearerHeaders(), body: form, idempotent: false, mode: this.cfg.mode, participantId: p.participantId });
+    const r = await callProvider({ provider: 'DEEPVUE', operation: 'FACE_MATCH', method: 'POST', url: this.url('/v1/facematch'), headers: await this.bearerHeaders(), body: form, idempotent: false, retryUnbilledFailures: true, mode: this.cfg.mode, participantId: p.participantId });
     if (r.json?.sub_code === 'NO_FACE_FOUND') return { status: 'NO_FACE', confidence: null };
     const match = r.json?.data?.match;
     if (typeof match !== 'boolean') throw new ProviderError('DEEPVUE_BAD_RESPONSE', 'facematch returned no boolean data.match');
@@ -173,7 +180,7 @@ export class DeepvueClient {
     const r = await callProvider({
       provider: 'DEEPVUE', operation: 'LIVENESS', method: 'POST', url: this.url('/v1/liveness-check'),
       headers: { 'Content-Type': 'application/json', ...(await this.bearerHeaders()) },
-      body: JSON.stringify({ image: p.image.toString('base64') }), idempotent: false, mode: this.cfg.mode, participantId: p.participantId,
+      body: JSON.stringify({ image: p.image.toString('base64') }), idempotent: false, retryUnbilledFailures: true, mode: this.cfg.mode, participantId: p.participantId,
     });
     if (r.json?.sub_code === 'FACE_NOT_DETECTED') return { status: 'NO_FACE', score: null };
     const live = r.json?.data?.is_live;
