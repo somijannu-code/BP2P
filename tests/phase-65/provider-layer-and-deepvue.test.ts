@@ -126,8 +126,8 @@ export async function runPhase65ProviderTests(): Promise<SuiteResult> {
     await err(dv.verifyBankAccount({ accountNumber: '50100012345678', ifsc: 'HDFC0000123', consentRecorded: true }));
     check('65.18 penny drop (deposits money, billed) is never retried', calls.filter((c) => c.url.includes('/v1/verification/bankaccount')).length === 2);
 
-    const pan: any = await err(dv.verifyPan());
-    check('65.19 PAN mapping stays disabled until the live schema is confirmed', pan?.code === 'PROVIDER_MAPPING_UNCONFIRMED');
+    const pan: any = await err(dv.verifyPan({ pan: 'ABCDE1234F', consentRecorded: false }));
+    check('65.19 PAN lookup refuses to run without recorded consent', pan?.code === 'CONSENT_NOT_RECORDED');
 
     const badBase: any = await err(Promise.resolve().then(() => deepvueConfigFromEnv({ DEEPVUE_CLIENT_ID: 'a', DEEPVUE_CLIENT_SECRET: 'b', DEEPVUE_BASE_URL: 'https://evil.example' } as any)));
     const badOrigin: any = await err(Promise.resolve().then(() => deepvueConfigFromEnv({ DEEPVUE_CLIENT_ID: 'a', DEEPVUE_CLIENT_SECRET: 'b', DEEPVUE_ORIGIN: 'Bad Origin!' } as any)));

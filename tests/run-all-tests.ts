@@ -134,6 +134,7 @@ import { runPhase65NoFabricatedScoreTests } from './phase-65/no-fabricated-score
 import { runPhase65FinancialProfileSaveTests } from './phase-65/financial-profile-save.test';
 import { runPhase65ServerFixesTests } from './phase-65/server-fixes.test';
 import { runPhase65DeepvueBillingRetryTests } from './phase-65/deepvue-billing-retry.test';
+import { runPhase65DeepvuePanAndPilotTests } from './phase-65/deepvue-pan-and-pilot-routing.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -279,6 +280,7 @@ async function main() {
     { name: 'Phase 65V Loan form saves the financial profile', fn: runPhase65FinancialProfileSaveTests },
     { name: 'Phase 65W Server fixes (consent routes, tiebreak, withdrawal, provenance, draft linking)', fn: runPhase65ServerFixesTests },
     { name: 'Phase 65Y Billing-aware provider retries', fn: runPhase65DeepvueBillingRetryTests },
+    { name: 'Phase 65Z Deepvue PAN Basic + pilot routing', fn: runPhase65DeepvuePanAndPilotTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

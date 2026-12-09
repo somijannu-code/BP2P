@@ -30,6 +30,8 @@ export interface ProviderCallSpec {
    * because the provider may have completed (and billed) them.
    */
   retryUnbilledFailures?: boolean;
+  /** First backoff delay in ms (doubles per retry, capped at 8 s). Default 400. Deepvue documents starting at 1 s. */
+  backoffBaseMs?: number;
   mode: ProviderCallMode;
   timeoutMs?: number;
   participantId?: string | null;
@@ -143,7 +145,7 @@ export async function callProvider(spec: ProviderCallSpec): Promise<ProviderCall
       last = { outcome: err?.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK_ERROR' };
       if (!spec.idempotent) break;
     }
-    if (attempt < maxAttempts) await sleep(Math.min(8000, 400 * 2 ** (attempt - 1)) + Math.floor(Math.random() * 200));
+    if (attempt < maxAttempts) await sleep(Math.min(8000, (spec.backoffBaseMs ?? 400) * 2 ** (attempt - 1)) + Math.floor(Math.random() * 200));
   }
 
   const latencyMs = Date.now() - started;

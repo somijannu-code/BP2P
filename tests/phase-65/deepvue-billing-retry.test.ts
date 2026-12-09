@@ -50,7 +50,7 @@ export async function runPhase65DeepvueBillingRetryTests(): Promise<SuiteResult>
     const src = fs.readFileSync(path.resolve(__dirname, '../../src/lib/kyc/providers/deepvue/deepvue-client.ts'), 'utf8');
     const flagged = (op: string) => {
       const i = src.indexOf(`operation: '${op}'`);
-      const next = src.indexOf('callProvider', i + 1);
+      const next = src.indexOf("operation: '", i + 1);
       const seg = src.slice(i, next === -1 ? undefined : next);
       return /retryUnbilledFailures: true/.test(seg);
     };

@@ -4,7 +4,10 @@
 // guard (evaluateKycProviderPilot) is therefore the only protection against unintended live checks.
 // Tokens are valid 24 h and free to generate. SOURCE_FAILURE = upstream source temporarily unreachable: read-only
 // lookups retry with backoff (retryUnbilledFailures); the transaction_id is kept in provider_call_log for escalation.
-// PENDING from Deepvue: the idempotency-key header name, exact JSON payloads, rate limits, webhook HMAC scheme.
+// Re-checked against docs.deepvue.ai on 9 Dec 2026: PAN Basic (GET /v1/verification/panbasic) is now mapped from the
+// published contract; rate limits are per API key (Starter 1/s, 30/min, 1,000/day), so backoff starts at 1 s.
+// PENDING from Deepvue (not in the public docs): idempotency-key header, DigiLocker redirect callback parameters,
+// a PAN–Aadhaar link-status / PAN-with-DOB API, webhook HMAC scheme.
 // =============================================================================
 // Deepvue adapter (Phase 65) — TEMPORARY test integration, replaceable by Digio.
 // Built only from Deepvue's published contracts (docs.deepvue.ai, fetched 2026-12-06):
@@ -17,12 +20,15 @@
 //   GET  /v1/verification/bankaccount          account_number, ifsc, name -> data.account_exists, name_at_bank
 //   GET  /v1/name-match                        name1, name2 -> data.score
 // Deepvue has NO sandbox: every call is live, uses real personal data and is billed.
-// Only fields documented above are read. PAN mapping is deliberately NOT implemented
-// until a redacted live sample confirms the response schema (see scripts/ops/deepvue-smoke.ts).
+//   GET  /v1/verification/panbasic             pan_number -> data.pan, full_name, status, category, name_information
+// Only fields documented above are read. PAN Basic returns no date of birth and no Aadhaar-link status.
 // No raw Aadhaar number, PAN or account number is ever returned, logged or persisted here.
 // =============================================================================
 
-import { callProvider, ProviderCallMode, ProviderError } from '@/lib/providers/provider-http';
+import { callProvider, ProviderCallMode, ProviderCallSpec, ProviderError } from '@/lib/providers/provider-http';
+
+/** Deepvue rate-limit guidance: start backoff at 1 s and double. */
+const DEEPVUE_BACKOFF_BASE_MS = 1000;
 
 const ORIGIN_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 export const DEEPVUE_PURPOSE = 'P2P lending KYC';
@@ -46,6 +52,16 @@ export function deepvueConfigFromEnv(env: NodeJS.ProcessEnv = process.env, mode:
   return { baseUrl, clientId, clientSecret, origin, mode };
 }
 
+export interface DeepvuePanResult {
+  /** Last four characters of the PAN only (never the full PAN). */
+  panLast4: string;
+  /** true only when Deepvue reports status VALID. */
+  valid: boolean;
+  statusCode: string;
+  holderType?: 'INDIVIDUAL' | 'NON_INDIVIDUAL';
+  nameOnPan?: string;
+  providerTransactionId?: string;
+}
 export interface DigiLockerSession { providerTransactionId: string; authorizationUrl: string }
 export interface EAadhaarRecord {
   aadhaarLast4?: string;
@@ -81,6 +97,9 @@ export class DeepvueClient {
   private token: { value: string; validUntil: number } | null = null;
   constructor(private readonly cfg: DeepvueConfig) {}
 
+  private call(spec: ProviderCallSpec) {
+    return callProvider({ backoffBaseMs: DEEPVUE_BACKOFF_BASE_MS, ...spec });
+  }
   private url(path: string, query?: Record<string, string>) {
     const u = new URL(this.cfg.baseUrl + path);
     for (const [k, v] of Object.entries(query || {})) u.searchParams.set(k, v);
@@ -101,7 +120,7 @@ export class DeepvueClient {
     const form = new FormData();
     form.set('client_id', this.cfg.clientId);
     form.set('client_secret', this.cfg.clientSecret);
-    const r = await callProvider({ provider: 'DEEPVUE', operation: 'AUTHORIZE', method: 'POST', url: this.url('/v1/authorize'), body: form, idempotent: true, mode: this.cfg.mode, headers: { 'X-Deepvue-Origin': this.cfg.origin } });
+    const r = await this.call({ provider: 'DEEPVUE', operation: 'AUTHORIZE', method: 'POST', url: this.url('/v1/authorize'), body: form, idempotent: true, mode: this.cfg.mode, headers: { 'X-Deepvue-Origin': this.cfg.origin } });
     const value = str(r.json?.access_token, 4096);
     if (!value) throw new ProviderError('DEEPVUE_BAD_RESPONSE', 'authorize returned no access_token');
     const documentedLifetime = Date.now() + 24 * 3600_000;
@@ -113,7 +132,7 @@ export class DeepvueClient {
 
   async startDigiLockerSession(p: { redirectUrl: string; consentRecorded: boolean; participantId?: string }): Promise<DigiLockerSession> {
     this.requireConsent(p.consentRecorded);
-    const r = await callProvider({
+    const r = await this.call({
       provider: 'DEEPVUE', operation: 'DIGILOCKER_INITIATE', method: 'POST', url: this.url('/v1/kyc/digilocker/initiate-session'),
       headers: { 'Content-Type': 'application/json', ...this.keyHeaders() },
       body: JSON.stringify({ consent: 'Y', purpose: DEEPVUE_PURPOSE, redirect_url: p.redirectUrl, doc_types: ['aadhaar'] }),
@@ -131,7 +150,7 @@ export class DeepvueClient {
 
   async completeDigiLockerAuthorization(p: { providerTransactionId: string; digilockerCode: string; consentRecorded: boolean; participantId?: string }): Promise<{ eaadhaarAvailable: boolean }> {
     this.requireConsent(p.consentRecorded);
-    const r = await callProvider({
+    const r = await this.call({
       provider: 'DEEPVUE', operation: 'DIGILOCKER_ACCESS_TOKEN', method: 'POST', url: this.url('/v1/kyc/digilocker/access-token'),
       headers: { 'Content-Type': 'application/json', ...this.keyHeaders() },
       body: JSON.stringify({ consent: 'Y', purpose: DEEPVUE_PURPOSE, initial_deepvue_transaction_id: p.providerTransactionId, digilocker_code: p.digilockerCode }),
@@ -143,7 +162,7 @@ export class DeepvueClient {
 
   async fetchEAadhaar(p: { providerTransactionId: string; consentRecorded: boolean; participantId?: string }): Promise<EAadhaarRecord> {
     this.requireConsent(p.consentRecorded);
-    const r = await callProvider({
+    const r = await this.call({
       provider: 'DEEPVUE', operation: 'DIGILOCKER_EAADHAAR', method: 'POST', url: this.url('/v1/kyc/digilocker/eaadhaar'),
       headers: { 'Content-Type': 'application/json', ...this.keyHeaders() },
       body: JSON.stringify({ consent: 'Y', purpose: DEEPVUE_PURPOSE, initial_deepvue_transaction_id: p.providerTransactionId, generate_pdf: false }),
@@ -168,7 +187,7 @@ export class DeepvueClient {
     const form = new FormData();
     form.set('file_a', new Blob([new Uint8Array(p.imageA)], { type: 'image/jpeg' }), 'a.jpg');
     form.set('file_b', new Blob([new Uint8Array(p.imageB)], { type: 'image/jpeg' }), 'b.jpg');
-    const r = await callProvider({ provider: 'DEEPVUE', operation: 'FACE_MATCH', method: 'POST', url: this.url('/v1/facematch'), headers: await this.bearerHeaders(), body: form, idempotent: false, retryUnbilledFailures: true, mode: this.cfg.mode, participantId: p.participantId });
+    const r = await this.call({ provider: 'DEEPVUE', operation: 'FACE_MATCH', method: 'POST', url: this.url('/v1/facematch'), headers: await this.bearerHeaders(), body: form, idempotent: false, retryUnbilledFailures: true, mode: this.cfg.mode, participantId: p.participantId });
     if (r.json?.sub_code === 'NO_FACE_FOUND') return { status: 'NO_FACE', confidence: null };
     const match = r.json?.data?.match;
     if (typeof match !== 'boolean') throw new ProviderError('DEEPVUE_BAD_RESPONSE', 'facematch returned no boolean data.match');
@@ -177,7 +196,7 @@ export class DeepvueClient {
   }
 
   async liveness(p: { image: Buffer; participantId?: string }): Promise<{ status: 'LIVE' | 'NOT_LIVE' | 'NO_FACE'; score: number | null }> {
-    const r = await callProvider({
+    const r = await this.call({
       provider: 'DEEPVUE', operation: 'LIVENESS', method: 'POST', url: this.url('/v1/liveness-check'),
       headers: { 'Content-Type': 'application/json', ...(await this.bearerHeaders()) },
       body: JSON.stringify({ image: p.image.toString('base64') }), idempotent: false, retryUnbilledFailures: true, mode: this.cfg.mode, participantId: p.participantId,
@@ -193,7 +212,7 @@ export class DeepvueClient {
   async verifyBankAccount(p: { accountNumber: string; ifsc: string; name?: string; consentRecorded: boolean; participantId?: string }): Promise<{ status: 'VERIFIED' | 'NOT_VERIFIED'; nameAtBank?: string; reason?: string }> {
     this.requireConsent(p.consentRecorded);
     if (!/^\d{6,20}$/.test(p.accountNumber) || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(p.ifsc)) throw new ProviderError('INVALID_INPUT', 'account number or IFSC format is invalid');
-    const r = await callProvider({
+    const r = await this.call({
       provider: 'DEEPVUE', operation: 'BANK_PENNY_DROP', method: 'GET',
       url: this.url('/v1/verification/bankaccount', { account_number: p.accountNumber, ifsc: p.ifsc, ...(p.name ? { name: p.name } : {}) }),
       headers: await this.bearerHeaders(), idempotent: false, mode: this.cfg.mode, participantId: p.participantId,
@@ -204,7 +223,7 @@ export class DeepvueClient {
   }
 
   async nameMatch(p: { name1: string; name2: string }): Promise<{ score: number }> {
-    const r = await callProvider({
+    const r = await this.call({
       provider: 'DEEPVUE', operation: 'NAME_MATCH', method: 'GET', url: this.url('/v1/name-match', { name1: p.name1, name2: p.name2 }),
       headers: await this.bearerHeaders(), idempotent: true, mode: this.cfg.mode,
     });
@@ -213,8 +232,32 @@ export class DeepvueClient {
     return { score: s };
   }
 
-  /** PAN: response schema not published; mapping enabled only after a redacted live sample is reviewed. */
-  async verifyPan(): Promise<never> {
-    throw new ProviderError('PROVIDER_MAPPING_UNCONFIRMED', 'Deepvue PAN response schema is not yet confirmed; run scripts/ops/deepvue-smoke.ts --pan and share the redacted shape');
+  /**
+   * PAN Basic (docs.deepvue.ai quickstart): GET /v1/verification/panbasic?pan_number=…
+   * Returns only derived fields — never the raw PAN. Read-only lookup: unbilled failures are retried.
+   * Only status "VALID" is documented; any other status is reported as not-confirmed-operative (manual review).
+   */
+  async verifyPan(p: { pan: string; consentRecorded: boolean; participantId?: string }): Promise<DeepvuePanResult> {
+    this.requireConsent(p.consentRecorded);
+    const pan = String(p.pan || '').trim().toUpperCase();
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) throw new ProviderError('INVALID_INPUT', 'PAN format is invalid');
+    const r = await this.call({
+      provider: 'DEEPVUE', operation: 'PAN_BASIC', method: 'GET', url: this.url('/v1/verification/panbasic', { pan_number: pan }),
+      headers: await this.bearerHeaders(), idempotent: false, retryUnbilledFailures: true, mode: this.cfg.mode, participantId: p.participantId,
+    });
+    const d = r.json?.data || {};
+    if (typeof d.pan !== 'string' || d.pan.trim().toUpperCase() !== pan) {
+      throw new ProviderError('DEEPVUE_BAD_RESPONSE', 'panbasic response does not echo the requested PAN');
+    }
+    const status = typeof d.status === 'string' ? d.status.trim().toUpperCase() : '';
+    const category = typeof d.category === 'string' ? d.category.trim() : '';
+    return {
+      panLast4: pan.slice(-4),
+      valid: status === 'VALID',
+      statusCode: /^[A-Z_ ]{1,32}$/.test(status) ? status.replace(/ /g, '_') : 'UNKNOWN',
+      holderType: !category ? undefined : /^individual$/i.test(category) ? 'INDIVIDUAL' : 'NON_INDIVIDUAL',
+      nameOnPan: str(d.name_information?.pan_name_cleaned) || str(d.full_name),
+      providerTransactionId: str(r.json?.transaction_id, 128),
+    };
   }
 }

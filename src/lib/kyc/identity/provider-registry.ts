@@ -8,6 +8,9 @@
 import { RegulatoryExecutionGate } from '../../safety/regulatory-gate';
 import { SandboxIdentityProvider } from './sandbox-identity-provider';
 import { IdentityProvider } from './types';
+import { evaluateKycProviderPilot } from '../providers/provider-pilot';
+import { DeepvueClient, deepvueConfigFromEnv } from '../providers/deepvue/deepvue-client';
+import { DeepvueIdentityProvider } from './deepvue-identity-provider';
 
 let override: IdentityProvider | null = null;
 
@@ -16,7 +19,13 @@ export function setIdentityProviderForTesting(provider: IdentityProvider | null)
   override = provider;
 }
 
-export function getIdentityProvider(): IdentityProvider {
+export interface IdentityProviderContext {
+  participantId?: number;
+  /** Login email of the participant; used only to decide pilot eligibility (internal testers). */
+  participantEmail?: string | null;
+}
+
+export function getIdentityProvider(ctx: IdentityProviderContext = {}): IdentityProvider {
   if (override) return override;
   const env = RegulatoryExecutionGate.getEnvironment();
   if (env === 'production') {
@@ -29,6 +38,11 @@ export function getIdentityProvider(): IdentityProvider {
   }
   if (env !== 'sandbox') {
     throw new Error(`IDENTITY_PROVIDER_ENVIRONMENT_UNKNOWN: Refusing to resolve an identity provider in environment '${env}'.`);
+  }
+  // Phase 65Z: real-provider pilot for internal testers only (sandbox financial environment).
+  const pilot = evaluateKycProviderPilot(process.env, ctx.participantEmail);
+  if (pilot.allowed && pilot.provider === 'deepvue') {
+    return new DeepvueIdentityProvider(new DeepvueClient(deepvueConfigFromEnv(process.env, 'PILOT')), ctx.participantId);
   }
   return new SandboxIdentityProvider();
 }

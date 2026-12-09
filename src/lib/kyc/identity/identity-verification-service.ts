@@ -100,8 +100,18 @@ export class IdentityVerificationService {
       throw new Error('INVALID_PARTICIPANT: participantId must be a positive integer.');
     }
 
-    const provider = getIdentityProvider();
     const db = dbClient || (await PostgresConnectionManager.getClient());
+    // Pilot eligibility needs the login email; looked up only when a real provider pilot is configured.
+    let participantEmail: string | null = null;
+    if ((process.env.KYC_PROVIDER || '').trim()) {
+      try {
+        const u = await db.query('SELECT email FROM auth_users WHERE participant_id = $1 LIMIT 1;', [input.participantId]);
+        participantEmail = u.rows[0]?.email || null;
+      } catch {
+        participantEmail = null; // no login record → not a pilot tester
+      }
+    }
+    const provider = getIdentityProvider({ participantId: input.participantId, participantEmail });
 
     const panRes: PanDetailedResult = await provider.verifyPanDetailed(pan);
     const aadhaar: AadhaarEDocumentResult = await provider.fetchAadhaarEDocument({
