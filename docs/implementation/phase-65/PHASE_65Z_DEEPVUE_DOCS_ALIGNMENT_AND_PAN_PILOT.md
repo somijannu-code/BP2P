@@ -35,3 +35,19 @@ quickstart, DigiLocker, e-Aadhaar, face match, liveness, penny drop, name match)
 ## Verification (local, 9 Dec 2026)
 New suite Phase 65Z 13/13; full regression 131 suites, 3,459 assertions, 0 failed; tsc clean; ESLint 0; build 88/88.
 No live Deepvue call made; pilot remains off in `.env.local`. Not pushed; GitHub CI not run.
+
+## Addendum — PAN Plus from the Deepvue dashboard API reference (9 Dec 2026, shared by the owner)
+The dashboard reference lists APIs not in the public docs index:
+
+| API | Price (ex-GST) | Decision |
+|---|---|---|
+| `GET /v2/verification/pan-plus` → `pan_number, full_name, dob, gender, category, aadhaar_linked, masked_aadhaar, email, phone_number, address` | ₹3.50 | **Adopted** for the pilot identity provider: closes the DOB and PAN–Aadhaar-link gaps in one call. Email, phone and address are never read (data minimisation). |
+| `GET /v1/verification/pan-aadhaar-link-status?pan_number&aadhaar_number` | ₹2.00 | **Not used**: needs the full 12-digit Aadhaar number, which the platform never collects (ADR-001 privacy invariant); PAN Plus already returns `aadhaar_linked`. |
+| `GET /v1/verification/pan-to-fathername` (dashboard title mislabelled "Digilocker E-Aadhaar") | ₹2.00 | **Not used now**. Candidate for CKYC upload (father/spouse name) later. |
+
+Mapping rules: `category` person/individual → INDIVIDUAL; `sub_code` SUCCESS required (else NOT_FOUND);
+PAN status ACTIVE only when `aadhaar_linked` is true, INOPERATIVE when false (CBDT: unlinked individual PAN is inoperative),
+unknown when absent. Every field is optional because the schema is "inferred from observed responses".
+Aadhaar e-document and face match remain UNAVAILABLE in the pilot provider → manual review, never auto-verify.
+
+Verification: Phase 65Z 16/16; full regression 131 suites, 3,462 assertions, 0 failed; tsc clean; ESLint 0; build 88/88.

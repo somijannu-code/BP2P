@@ -21,6 +21,10 @@
 //   GET  /v1/name-match                        name1, name2 -> data.score
 // Deepvue has NO sandbox: every call is live, uses real personal data and is billed.
 //   GET  /v1/verification/panbasic             pan_number -> data.pan, full_name, status, category, name_information
+//   GET  /v2/verification/pan-plus             pan_number -> data.pan_number, full_name, dob, gender, category,
+//                                              aadhaar_linked, masked_aadhaar (+ email, phone, address: NEVER read)
+//        (schema from the Deepvue dashboard API reference, shared by the owner 9 Dec 2026; fields are
+//         "inferred from observed responses", so every field is treated as optional)
 // Only fields documented above are read. PAN Basic returns no date of birth and no Aadhaar-link status.
 // No raw Aadhaar number, PAN or account number is ever returned, logged or persisted here.
 // =============================================================================
@@ -60,6 +64,21 @@ export interface DeepvuePanResult {
   statusCode: string;
   holderType?: 'INDIVIDUAL' | 'NON_INDIVIDUAL';
   nameOnPan?: string;
+  providerTransactionId?: string;
+}
+export interface DeepvuePanPlusResult {
+  /** Last four characters of the PAN only (never the full PAN). */
+  panLast4: string;
+  /** Deepvue sub_code SUCCESS for the requested PAN. */
+  verified: boolean;
+  holderType?: 'INDIVIDUAL' | 'NON_INDIVIDUAL';
+  nameOnPan?: string;
+  dateOfBirth?: string; // YYYY-MM-DD
+  gender?: 'MALE' | 'FEMALE' | 'OTHER';
+  /** undefined when the field is absent (never assumed). */
+  aadhaarLinked?: boolean;
+  /** Last four digits of the linked Aadhaar, when Deepvue returns a masked number. */
+  linkedAadhaarLast4?: string;
   providerTransactionId?: string;
 }
 export interface DigiLockerSession { providerTransactionId: string; authorizationUrl: string }
@@ -257,6 +276,37 @@ export class DeepvueClient {
       statusCode: /^[A-Z_ ]{1,32}$/.test(status) ? status.replace(/ /g, '_') : 'UNKNOWN',
       holderType: !category ? undefined : /^individual$/i.test(category) ? 'INDIVIDUAL' : 'NON_INDIVIDUAL',
       nameOnPan: str(d.name_information?.pan_name_cleaned) || str(d.full_name),
+      providerTransactionId: str(r.json?.transaction_id, 128),
+    };
+  }
+
+  /**
+   * PAN Plus (GET /v2/verification/pan-plus). Data minimisation: email, phone number and full address
+   * in the response are deliberately NOT read or returned. Missing fields stay undefined (→ manual review).
+   */
+  async verifyPanPlus(p: { pan: string; consentRecorded: boolean; participantId?: string }): Promise<DeepvuePanPlusResult> {
+    this.requireConsent(p.consentRecorded);
+    const pan = String(p.pan || '').trim().toUpperCase();
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) throw new ProviderError('INVALID_INPUT', 'PAN format is invalid');
+    const r = await this.call({
+      provider: 'DEEPVUE', operation: 'PAN_PLUS', method: 'GET', url: this.url('/v2/verification/pan-plus', { pan_number: pan }),
+      headers: await this.bearerHeaders(), idempotent: false, retryUnbilledFailures: true, mode: this.cfg.mode, participantId: p.participantId,
+    });
+    const d = r.json?.data || {};
+    if (typeof d.pan_number !== 'string' || d.pan_number.trim().toUpperCase() !== pan) {
+      throw new ProviderError('DEEPVUE_BAD_RESPONSE', 'pan-plus response does not echo the requested PAN');
+    }
+    const category = typeof d.category === 'string' ? d.category.trim() : '';
+    const masked = typeof d.masked_aadhaar === 'string' ? (/(\d{4})\s*$/.exec(d.masked_aadhaar) || [])[1] : undefined;
+    return {
+      panLast4: pan.slice(-4),
+      verified: r.json?.sub_code === 'SUCCESS',
+      holderType: !category ? undefined : /^(person|individual)$/i.test(category) ? 'INDIVIDUAL' : 'NON_INDIVIDUAL',
+      nameOnPan: str(d.full_name),
+      dateOfBirth: normaliseDate(d.dob),
+      gender: normaliseGender(d.gender),
+      aadhaarLinked: typeof d.aadhaar_linked === 'boolean' ? d.aadhaar_linked : undefined,
+      linkedAadhaarLast4: masked,
       providerTransactionId: str(r.json?.transaction_id, 128),
     };
   }

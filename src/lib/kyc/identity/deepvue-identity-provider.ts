@@ -6,8 +6,10 @@
 // so every call here is a real, billed check on real data.
 //
 // What it does:
-//  - PAN: Deepvue PAN Basic (name, VALID status, category). PAN Basic has no DOB and no
-//    PAN–Aadhaar link status, so PAN_AADHAAR_LINKED stays unconfirmed (→ manual review).
+//  - PAN: Deepvue PAN Plus (name, DOB, holder category, PAN–Aadhaar link flag). Email, phone and
+//    address in the response are never read. PAN is treated as operative only when Deepvue verified it
+//    AND reports it Aadhaar-linked: under CBDT rules an unlinked individual PAN is inoperative.
+//    Any missing field stays undefined, so the matching check fails → manual review.
 //  - Aadhaar e-document and face match: UNAVAILABLE here. They need the DigiLocker browser
 //    redirect and selfie capture screens, which are not built yet. Fail closed: no auto-verify.
 // Mode is reported as SANDBOX because the financial environment is sandbox; the provider
@@ -26,12 +28,15 @@ export class DeepvueIdentityProvider implements IdentityProvider {
   async verifyPanDetailed(pan: string): Promise<PanDetailedResult> {
     try {
       // Onboarding captures the customer's verification consent before identity verification runs.
-      const r = await this.client.verifyPan({ pan, consentRecorded: true, participantId: this.participantId ? String(this.participantId) : undefined });
+      const r = await this.client.verifyPanPlus({ pan, consentRecorded: true, participantId: this.participantId ? String(this.participantId) : undefined });
+      if (!r.verified) return { status: 'NOT_FOUND', providerReference: `DEEPVUE-PILOT:${r.providerTransactionId || 'no-txn'}`, mode: this.mode };
       return {
         status: 'FOUND',
-        panStatus: r.valid ? 'ACTIVE' : undefined,
+        panStatus: r.aadhaarLinked === true ? 'ACTIVE' : r.aadhaarLinked === false ? 'INOPERATIVE' : undefined,
         holderType: r.holderType,
         nameOnPan: r.nameOnPan,
+        dateOfBirth: r.dateOfBirth,
+        aadhaarSeeded: r.aadhaarLinked,
         providerReference: `DEEPVUE-PILOT:${r.providerTransactionId || 'no-txn'}`,
         mode: this.mode,
       };

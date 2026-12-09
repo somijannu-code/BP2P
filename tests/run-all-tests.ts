@@ -280,7 +280,7 @@ async function main() {
     { name: 'Phase 65V Loan form saves the financial profile', fn: runPhase65FinancialProfileSaveTests },
     { name: 'Phase 65W Server fixes (consent routes, tiebreak, withdrawal, provenance, draft linking)', fn: runPhase65ServerFixesTests },
     { name: 'Phase 65Y Billing-aware provider retries', fn: runPhase65DeepvueBillingRetryTests },
-    { name: 'Phase 65Z Deepvue PAN Basic + pilot routing', fn: runPhase65DeepvuePanAndPilotTests },
+    { name: 'Phase 65Z Deepvue PAN Basic / PAN Plus + pilot routing', fn: runPhase65DeepvuePanAndPilotTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

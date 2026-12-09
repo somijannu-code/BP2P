@@ -1,7 +1,7 @@
 // =============================================================================
 // Deepvue smoke test (Phase 65) — OWNER-RUN on the Mac. Live calls, billed to your Deepvue wallet.
 //   npx tsx scripts/ops/deepvue-smoke.ts          # authorize + name match on made-up names (no personal data)
-//   npx tsx scripts/ops/deepvue-smoke.ts --pan    # also PAN Basic for YOUR OWN PAN (typed at the prompt; one billed call)
+//   npx tsx scripts/ops/deepvue-smoke.ts --pan    # also PAN Plus for YOUR OWN PAN (typed at the prompt; one billed call, ₹4.13)
 // Prints only the response SHAPE: field names and types; status-type values are shown, every other
 // value is masked. Writes docs/implementation/phase-65/deepvue-smoke-shape.json (shape only).
 // Refuses unless FINANCIAL_ENVIRONMENT=sandbox and APP_ENV is not production.
@@ -39,11 +39,15 @@ async function main() {
   if (process.argv.includes('--pan')) {
     const pan = (await ask('Your own PAN (internal tester, with consent; not stored): ')).toUpperCase();
     if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(pan)) throw new Error('Not a valid PAN format');
-    // Documented PAN Basic contract (docs.deepvue.ai) through the app's own mapping — confirms it end to end.
-    const r = await client.verifyPan({ pan, consentRecorded: true });
-    const summary = { valid: r.valid, statusCode: r.statusCode, holderType: r.holderType ?? null, nameOnPanPresent: Boolean(r.nameOnPan), transactionIdPresent: Boolean(r.providerTransactionId) };
-    console.log('PAN Basic via app mapping (no personal values):\n' + JSON.stringify(summary, null, 2));
-    evidence.panBasicMapping = summary;
+    // PAN Plus through the app's own mapping (what the pilot identity provider uses) — confirms it end to end.
+    const r = await client.verifyPanPlus({ pan, consentRecorded: true });
+    const summary = {
+      verified: r.verified, holderType: r.holderType ?? null, aadhaarLinked: r.aadhaarLinked ?? null,
+      nameOnPanPresent: Boolean(r.nameOnPan), dateOfBirthPresent: Boolean(r.dateOfBirth), genderPresent: Boolean(r.gender),
+      linkedAadhaarLast4Present: Boolean(r.linkedAadhaarLast4), transactionIdPresent: Boolean(r.providerTransactionId),
+    };
+    console.log('PAN Plus via app mapping (no personal values):\n' + JSON.stringify(summary, null, 2));
+    evidence.panPlusMapping = summary;
   }
 
   const out = path.join(REPO, 'docs/implementation/phase-65/deepvue-smoke-shape.json');

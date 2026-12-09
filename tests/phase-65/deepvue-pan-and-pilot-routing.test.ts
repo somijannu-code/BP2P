@@ -15,9 +15,19 @@ const panBody = (over: Record<string, unknown> = {}) => ({
   data: { '@entity': 'pan', pan: PAN, full_name: 'TEST PERSON NAME', status: 'VALID', category: 'Individual', name_information: { pan_name_cleaned: 'Test Person Name' }, ...over },
 });
 
+const plusBody = (over: Record<string, unknown> = {}, top: Record<string, unknown> = {}) => ({
+  code: 200, message: 'Pan Verified Successfully.', sub_code: 'SUCCESS', timestamp: 1, transaction_id: 'txn-plus-1', ...top,
+  data: {
+    pan_number: PAN, full_name: 'Test Person', dob: '1990-01-01', gender: 'Male', category: 'person',
+    aadhaar_linked: true, masked_aadhaar: 'XXXXXXXX9876', email: 'synthetic@example.test', phone_number: '9000000000',
+    address: { full: 'SYNTHETIC ADDRESS LINE', zip: '000000', city: 'Synthcity', state: 'Delhi', country: 'India' }, full_name_split: ['Test', 'Person'],
+    ...over,
+  },
+});
+
 export async function runPhase65DeepvuePanAndPilotTests(): Promise<SuiteResult> {
   console.log('\n=============================================================================');
-  console.log(' Phase 65Z: Deepvue PAN Basic mapping + pilot-only identity provider routing');
+  console.log(' Phase 65Z: Deepvue PAN Basic / PAN Plus mapping + pilot-only identity provider routing');
   console.log('=============================================================================\n');
   let passed = 0;
   const errors: string[] = [];
@@ -68,21 +78,44 @@ export async function runPhase65DeepvuePanAndPilotTests(): Promise<SuiteResult> 
     let e7: any; try { await dv.verifyPan({ pan: PAN, consentRecorded: true }); } catch (e) { e7 = e; }
     check('65Z.7 INSUFFICIENT_BALANCE is never retried (docs: top up first)', panN === 1 && e7?.subCode === 'INSUFFICIENT_BALANCE', { panN, sub: e7?.subCode });
 
-    // Identity provider wrapper
-    resetProviderCircuitsForTesting(); panN = 0;
-    panResponder = () => json(200, panBody());
+    // PAN Plus (dashboard API reference)
+    resetProviderCircuitsForTesting(); calls.length = 0; panN = 0;
+    panResponder = () => json(200, plusBody());
+    const pp = await dv.verifyPanPlus({ pan: PAN, consentRecorded: true, participantId: '7' });
+    const ppCall = calls.find((c) => c.url.includes('/v2/verification/pan-plus'));
+    check('65Z.8 PAN Plus calls GET /v2/verification/pan-plus?pan_number=… and maps name, DOB, gender, person→INDIVIDUAL, Aadhaar link, last-4',
+      !!ppCall && new URL(ppCall.url).searchParams.get('pan_number') === PAN && pp.verified && pp.nameOnPan === 'Test Person' && pp.dateOfBirth === '1990-01-01'
+        && pp.gender === 'MALE' && pp.holderType === 'INDIVIDUAL' && pp.aadhaarLinked === true && pp.linkedAadhaarLast4 === '9876' && pp.panLast4 === '234F', pp);
+    const ppJson = JSON.stringify(pp);
+    check('65Z.9 data minimisation: no full PAN, email, phone number or address in the result',
+      !ppJson.includes(PAN) && !ppJson.includes('synthetic@example.test') && !ppJson.includes('9000000000') && !ppJson.includes('SYNTHETIC ADDRESS') && !ppJson.includes('Synthcity'));
+
+    // Identity provider wrapper (uses PAN Plus)
+    resetProviderCircuitsForTesting();
     const idp = new DeepvueIdentityProvider(new DeepvueClient(cfg), 7);
     const p8 = await idp.verifyPanDetailed(PAN);
-    check('65Z.8 provider maps VALID to FOUND/ACTIVE with a DEEPVUE-PILOT reference and no DOB or Aadhaar link',
-      p8.status === 'FOUND' && p8.panStatus === 'ACTIVE' && p8.holderType === 'INDIVIDUAL' && p8.providerReference === 'DEEPVUE-PILOT:txn-pan-1' && p8.dateOfBirth === undefined && p8.aadhaarSeeded === undefined && p8.mode === 'SANDBOX', p8);
+    check('65Z.10 provider: verified + Aadhaar-linked → FOUND/ACTIVE with DOB and aadhaarSeeded, DEEPVUE-PILOT reference',
+      p8.status === 'FOUND' && p8.panStatus === 'ACTIVE' && p8.holderType === 'INDIVIDUAL' && p8.dateOfBirth === '1990-01-01' && p8.aadhaarSeeded === true
+        && p8.nameOnPan === 'Test Person' && p8.providerReference === 'DEEPVUE-PILOT:txn-plus-1' && p8.mode === 'SANDBOX', p8);
+    resetProviderCircuitsForTesting();
+    panResponder = () => json(200, plusBody({ aadhaar_linked: false }));
+    const pUnlinked = await idp.verifyPanDetailed(PAN);
+    panResponder = () => json(200, plusBody({ aadhaar_linked: undefined, dob: undefined, category: undefined }));
+    const pMissing = await idp.verifyPanDetailed(PAN);
+    check('65Z.11 not linked → INOPERATIVE; missing fields stay undefined (never assumed)',
+      pUnlinked.panStatus === 'INOPERATIVE' && pUnlinked.aadhaarSeeded === false
+        && pMissing.panStatus === undefined && pMissing.aadhaarSeeded === undefined && pMissing.dateOfBirth === undefined && pMissing.holderType === undefined, { pUnlinked, pMissing });
+    panResponder = () => json(200, plusBody({}, { sub_code: 'INVALID_PAN', message: 'x' }));
+    const pInvalid = await idp.verifyPanDetailed(PAN);
     resetProviderCircuitsForTesting();
     panResponder = () => json(500, { detail: 'boom' });
     const p9 = await idp.verifyPanDetailed(PAN);
-    check('65Z.9 provider failure fails closed as UNAVAILABLE', p9.status === 'UNAVAILABLE' && p9.providerReference.startsWith('DEEPVUE-PILOT:'), p9);
+    check('65Z.12 non-SUCCESS → NOT_FOUND; provider failure fails closed as UNAVAILABLE',
+      pInvalid.status === 'NOT_FOUND' && p9.status === 'UNAVAILABLE' && p9.providerReference.startsWith('DEEPVUE-PILOT:'), { pInvalid, p9 });
     const a10 = await idp.fetchAadhaarEDocument({ pan: PAN, consentGranted: true });
     const a10b = await idp.fetchAadhaarEDocument({ pan: PAN, consentGranted: false });
     const f10 = await idp.matchFace();
-    check('65Z.10 Aadhaar e-document and face match stay UNAVAILABLE until the DigiLocker/selfie screens exist',
+    check('65Z.13 Aadhaar e-document and face match stay UNAVAILABLE until the DigiLocker/selfie screens exist',
       a10.status === 'UNAVAILABLE' && a10b.status === 'CONSENT_DECLINED' && f10.status === 'UNAVAILABLE', { a10, a10b, f10 });
 
     // Routing
@@ -91,16 +124,16 @@ export async function runPhase65DeepvuePanAndPilotTests(): Promise<SuiteResult> 
       DEEPVUE_CLIENT_ID: 'test-id', DEEPVUE_CLIENT_SECRET: 'test-secret-xyz', PROVIDER_PILOT_EMAIL_DOMAINS: 'bankscart.test',
     });
     const g1 = getIdentityProvider({ participantId: 7, participantEmail: 'tester@bankscart.test' });
-    check('65Z.11 without KYC_PROVIDER / pilot ack everyone gets the sandbox provider', g1 instanceof SandboxIdentityProvider);
+    check('65Z.14 without KYC_PROVIDER / pilot ack everyone gets the sandbox provider', g1 instanceof SandboxIdentityProvider);
     process.env.KYC_PROVIDER = 'deepvue'; process.env.PROVIDER_PILOT_ACK = 'internal-testers-only';
     const g2 = getIdentityProvider({ participantId: 7, participantEmail: 'tester@bankscart.test' });
     const g3 = getIdentityProvider({ participantId: 8, participantEmail: 'customer@gmail.com' });
     const g4 = getIdentityProvider({ participantId: 9 });
-    check('65Z.12 with the pilot fully enabled only internal testers get Deepvue; customers and unknown emails stay on sandbox',
+    check('65Z.15 with the pilot fully enabled only internal testers get Deepvue; customers and unknown emails stay on sandbox',
       g2 instanceof DeepvueIdentityProvider && g3 instanceof SandboxIdentityProvider && g4 instanceof SandboxIdentityProvider);
     process.env.FINANCIAL_ENVIRONMENT = 'production';
     let e13: any; try { getIdentityProvider({ participantEmail: 'tester@bankscart.test' }); } catch (e) { e13 = e; }
-    check('65Z.13 production never uses the pilot path (fails closed)', !!e13 && !(e13 instanceof DeepvueIdentityProvider));
+    check('65Z.16 production never uses the pilot path (fails closed)', !!e13 && !(e13 instanceof DeepvueIdentityProvider));
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
     Object.assign(process.env, saved);
