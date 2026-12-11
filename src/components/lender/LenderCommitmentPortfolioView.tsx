@@ -169,7 +169,7 @@ export function LenderCommitmentPortfolioView() {
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-slate-100">
               ₹{formatRupees(totalCommittedRupees, false)}
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-xs text-slate-400">
               {activeCount} active commitment{activeCount === 1 ? '' : 's'} recorded
             </div>
           </CardContent>
@@ -185,7 +185,7 @@ export function LenderCommitmentPortfolioView() {
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-slate-100">
               ₹{formatRupees(applicableCapRupees, false)}
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-xs text-slate-400">
               {exposure?.hasValidCaNetWorthCert ? (
                 <span className="text-emerald-600 font-medium">CA Certified (₹50 Lakh Limit)</span>
               ) : (
@@ -205,7 +205,7 @@ export function LenderCommitmentPortfolioView() {
             <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
               ₹{formatRupees(remainingHeadroomRupees, false)}
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-xs text-slate-400">
               Available for new commitments
             </div>
           </CardContent>
@@ -221,7 +221,7 @@ export function LenderCommitmentPortfolioView() {
             <div className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 pt-1">
               <Badge variant="brand" size="sm">Model A Compliant</Badge>
             </div>
-            <div className="text-[10px] text-slate-500 leading-tight">
+            <div className="text-xs text-slate-500 leading-tight">
               100% Explicit Individual Lender Affirmative Selection
             </div>
           </CardContent>
@@ -264,7 +264,7 @@ export function LenderCommitmentPortfolioView() {
             <div className="p-12 text-center text-xs text-slate-500 space-y-2">
               <Coins className="w-8 h-8 text-slate-400 mx-auto" />
               <div className="font-semibold text-slate-800 dark:text-slate-200">No active commitments yet</div>
-              <p className="max-w-xs mx-auto text-[11px] text-slate-400">
+              <p className="max-w-xs mx-auto text-xs text-slate-400">
                 Browse the marketplace opportunities and make an explicit individual commitment to start.
               </p>
             </div>
@@ -272,7 +272,7 @@ export function LenderCommitmentPortfolioView() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-500 uppercase text-[10px] tracking-wider">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-500 text-xs">
                     <th className="py-3 px-4 font-semibold">Commitment Ref</th>
                     <th className="py-3 px-4 font-semibold">Borrower Code</th>
                     <th className="py-3 px-4 font-semibold">Amount</th>
@@ -304,7 +304,7 @@ export function LenderCommitmentPortfolioView() {
                         <td className="py-3 px-4">
                           {getStatusBadge(c.status)}
                         </td>
-                        <td className="py-3 px-4 text-slate-500 text-[11px]">
+                        <td className="py-3 px-4 text-slate-500 text-xs">
                           {c.committedAt ? new Date(c.committedAt).toLocaleDateString() : new Date(c.createdAt).toLocaleDateString()}
                         </td>
                         <td className="py-3 px-4 text-right space-x-2">
@@ -312,7 +312,7 @@ export function LenderCommitmentPortfolioView() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleOpenDetails(c)}
-                            className="text-[11px]"
+                            className="text-xs"
                           >
                             Details
                           </Button>
@@ -325,7 +325,7 @@ export function LenderCommitmentPortfolioView() {
                                 setWithdrawalReason('');
                                 setWithdrawalError(null);
                               }}
-                              className="text-rose-600 hover:text-rose-700 text-[11px]"
+                              className="text-rose-600 hover:text-rose-700 text-xs"
                             >
                               Withdraw
                             </Button>
@@ -359,23 +359,23 @@ export function LenderCommitmentPortfolioView() {
             {/* Summary Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div>
-                <span className="text-[10px] text-slate-400 block uppercase">Amount</span>
+                <span className="text-xs text-slate-400 block">Amount</span>
                 <span className="font-bold font-mono text-slate-900 dark:text-slate-100">
                   ₹{formatRupees(Number(selectedCommitment.commitmentAmountPaise || 0) / 100, false)}
                 </span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-400 block uppercase">Status</span>
+                <span className="text-xs text-slate-400 block">Status</span>
                 <span className="block pt-0.5">{getStatusBadge(selectedCommitment.status)}</span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-400 block uppercase">Opportunity</span>
+                <span className="text-xs text-slate-400 block">Opportunity</span>
                 <span className="font-mono text-slate-800 dark:text-slate-200">
                   {selectedCommitment.anonymizedBorrowerCode || `#${selectedCommitment.marketplaceListingId}`}
                 </span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-400 block uppercase">Consent Verified</span>
+                <span className="text-xs text-slate-400 block">Consent Verified</span>
                 <span className="font-bold text-emerald-600">Yes (Affirmative)</span>
               </div>
             </div>
@@ -388,10 +388,10 @@ export function LenderCommitmentPortfolioView() {
             {/* Cryptographic Consent Hash */}
             {selectedCommitment.consentHash && (
               <div className="p-3 rounded-lg bg-slate-100 dark:bg-slate-800/80 space-y-1">
-                <span className="text-[10px] text-slate-400 uppercase font-semibold block">
+                <span className="text-xs text-slate-400 font-semibold block">
                   Cryptographic Consent Hash (SHA-256)
                 </span>
-                <div className="font-mono text-[10px] text-slate-700 dark:text-slate-300 break-all select-all">
+                <div className="font-mono text-xs text-slate-700 dark:text-slate-300 break-all select-all">
                   {selectedCommitment.consentHash}
                 </div>
               </div>
@@ -413,18 +413,18 @@ export function LenderCommitmentPortfolioView() {
                   {auditEvents.map((e) => (
                     <div
                       key={e.id}
-                      className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 space-y-1 text-[11px]"
+                      className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 space-y-1 text-xs"
                     >
                       <div className="flex justify-between items-center">
                         <span className="font-bold text-slate-800 dark:text-slate-200">
                           {e.fromStatus ? `${e.fromStatus} → ` : ''}{e.toStatus}
                         </span>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-xs text-slate-400">
                           {new Date(e.createdAt).toLocaleString()}
                         </span>
                       </div>
                       <div className="text-slate-600 dark:text-slate-400">{e.eventReason}</div>
-                      <div className="text-[10px] text-slate-400 font-mono">Actor: {e.actorRole}</div>
+                      <div className="text-xs text-slate-400 font-mono">Actor: {e.actorRole}</div>
                     </div>
                   ))}
                 </div>
@@ -432,7 +432,7 @@ export function LenderCommitmentPortfolioView() {
             </div>
 
             {/* Financial Isolation Notice */}
-            <div className="p-2.5 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-300 text-[11px]">
+            <div className="p-2.5 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-300 text-xs">
               <strong>Sandbox Isolation:</strong> No real funds were moved or reserved for this commitment.
             </div>
           </div>

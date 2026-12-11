@@ -225,7 +225,7 @@ export default function DpdpPrivacyPanel() {
           </div>
 
           <div className="pt-2 space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <div className="text-xs font-bold text-slate-500">
               Submitted DPDP Privacy Requests ({(data?.requests || []).length})
             </div>
             {(data?.requests || []).length === 0 ? (
@@ -239,11 +239,11 @@ export default function DpdpPrivacyPanel() {
                   >
                     <div>
                       <div className="font-bold text-slate-800 dark:text-slate-200">
-                        {r.request_type} • <span className="font-mono text-[11px]">{String(r.request_uuid).slice(0, 8)}</span>
+                        {r.request_type} • <span className="font-mono text-xs">{String(r.request_uuid).slice(0, 8)}</span>
                       </div>
-                      <div className="text-[11px] text-slate-500">{r.reason}</div>
+                      <div className="text-xs text-slate-500">{r.reason}</div>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 shrink-0">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 shrink-0">
                       {r.status}
                     </span>
                   </div>

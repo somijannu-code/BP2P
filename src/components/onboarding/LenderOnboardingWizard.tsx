@@ -304,7 +304,7 @@ export default function LenderOnboardingWizard() {
                   <strong className="text-base font-bold font-mono text-slate-900 dark:text-slate-100">
                     ₹{formatRupees(totalDeclaredExposure, false)}
                   </strong>
-                  <span className="text-[11px] text-slate-400 block mt-0.5">
+                  <span className="text-xs text-slate-400 block mt-0.5">
                     Statutory Platform Ceiling: ₹50,00,000 (Paragraph 26)
                   </span>
                 </div>
@@ -325,7 +325,7 @@ export default function LenderOnboardingWizard() {
                       <h4 className="text-xs font-bold text-amber-900 dark:text-amber-200">
                         Practicing CA Net-Worth Certificate Mandate
                       </h4>
-                      <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                      <p className="text-xs text-amber-700 dark:text-amber-400">
                         Under RBI Directions 2025 Paragraph 26, investments exceeding ₹10L mandate a minimum net worth of ₹50,00,000 certified by a Chartered Accountant.
                       </p>
                     </div>
@@ -415,7 +415,7 @@ export default function LenderOnboardingWizard() {
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
                   Mandatory Fair Practices Code Risk Declaration (RBI Paragraph 46):
                 </h4>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                   I understand that peer-to-peer lending involves unsecured lending transactions. Bankscart does not assure the return of principal or payment of interest. In case of default by a borrower, there exists a likelihood of loss of entire principal. I acknowledge that Bankscart does not provide any assurance or guarantee for loan recovery and does not promote P2P lending as an assured-return product.
                 </p>
                 <label className="flex items-center gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800 cursor-pointer text-xs font-semibold text-slate-900 dark:text-slate-100">

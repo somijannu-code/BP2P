@@ -113,8 +113,8 @@ export function LenderPayinsPanel() {
             <div key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Agreement {p.agreement_id} · {rupees(p.amount_paise)}</div>
-                <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded ${s.cls}`}>{s.icon}{s.label}</span>
-                <p className="text-[11px] text-slate-500">
+                <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded ${s.cls}`}>{s.icon}{s.label}</span>
+                <p className="text-xs text-slate-500">
                   {p.status === 'AWAITING_FUNDS' && <>Pay by {day(p.pay_by_date)}</>}
                   {p.status === 'RECEIVED' && <>From {p.source_account_masked} · returned to you if not disbursed by {day(p.must_clear_by)}</>}
                   {p.status === 'REFUNDED' && <>Returned on {day(p.refunded_on)} to {p.source_account_masked}</>}

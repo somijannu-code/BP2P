@@ -114,7 +114,7 @@ export default function LenderRepaymentsPage() {
       <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-900 bg-amber-50/80 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
         <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <p className="font-bold uppercase tracking-wider text-[11px] text-amber-800 dark:text-amber-300">
+          <p className="font-bold text-xs text-amber-800 dark:text-amber-300">
             [SANDBOX PAYMENT SIMULATOR — NO REAL MONEY MOVEMENT]
           </p>
           <p className="leading-relaxed">
@@ -183,7 +183,7 @@ export default function LenderRepaymentsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase font-bold text-slate-500">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Agreement #</th>
                   <th className="px-4 py-3">Borrower (Masked)</th>
@@ -226,7 +226,7 @@ export default function LenderRepaymentsPage() {
                         {formatRupees(totalAttr)}
                       </td>
                       <td className="px-4 py-3.5">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
                           <CheckCircle2 className="w-3 h-3" /> Pro-Rata Attributed
                         </span>
                       </td>

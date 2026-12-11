@@ -75,7 +75,7 @@ export default function AdminAgreementsPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Agreement #</th>
                 <th className="px-4 py-3">Integrity Hash (SHA-256)</th>
@@ -88,7 +88,7 @@ export default function AdminAgreementsPage() {
               {agreements.map((a) => (
                 <tr key={a.id}>
                   <td className="px-4 py-3 font-mono font-bold">{a.agreement_number} (v{a.current_version_number || 1})</td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-slate-500">{a.latest_version_hash || 'UNHASHED'}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate-500">{a.latest_version_hash || 'UNHASHED'}</td>
                   <td className="px-4 py-3">{a.is_pre_disbursement_ready ? 'READY (Sandbox Only)' : 'NOT READY'}</td>
                   <td className="px-4 py-3"><AdminStatusBadge status={a.status} /></td>
                   <td className="px-4 py-3 text-right">

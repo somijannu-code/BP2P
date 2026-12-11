@@ -52,7 +52,7 @@ export default function AdminCommitmentsPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Commitment UUID</th>
                 <th className="px-4 py-3">Lender ↔ Borrower Link</th>
@@ -64,11 +64,11 @@ export default function AdminCommitmentsPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {commitments.map((c) => (
                 <tr key={c.id}>
-                  <td className="px-4 py-3 font-mono text-[11px]">{String(c.commitment_uuid).slice(0, 14)}...</td>
+                  <td className="px-4 py-3 font-mono text-xs">{String(c.commitment_uuid).slice(0, 14)}...</td>
                   <td className="px-4 py-3">Lender #{c.lender_id} → Listing #{c.marketplace_listing_id} ({c.anonymized_borrower_code})</td>
                   <td className="px-4 py-3 font-bold">{formatRupees(Number(c.commitment_amount_paise) / 100)}</td>
                   <td className="px-4 py-3"><AdminStatusBadge status={c.status} /></td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-slate-500">{c.consent_hash ? String(c.consent_hash).slice(0, 12) + '...' : 'PENDING'}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate-500">{c.consent_hash ? String(c.consent_hash).slice(0, 12) + '...' : 'PENDING'}</td>
                 </tr>
               ))}
             </tbody>

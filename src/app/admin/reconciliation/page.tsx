@@ -195,7 +195,7 @@ export default function AdminReconciliationPage() {
               {isMaker && <button type="button" onClick={() => open('IMPORT')} className="px-3 py-1.5 rounded bg-indigo-600 text-white font-semibold">Import bank statement</button>}
               {(isMaker || isChecker) && <button type="button" onClick={() => open('RUN')} className="px-3 py-1.5 rounded bg-emerald-600 text-white font-semibold">Run reconciliation</button>}
             </div>
-            {env === 'PRODUCTION' && <p className="w-full text-[11px] text-slate-500">Production: statements come from the bank only; the sandbox simulator is unavailable.</p>}
+            {env === 'PRODUCTION' && <p className="w-full text-xs text-slate-500">Production: statements come from the bank only; the sandbox simulator is unavailable.</p>}
           </section>
 
           <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
@@ -203,7 +203,7 @@ export default function AdminReconciliationPage() {
               <AdminEmptyState title="No reconciliation runs" description={`No runs yet for ${account?.label || 'this account'}. Import the day's statement, then run reconciliation.`} />
             ) : (
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 text-[11px] uppercase text-slate-500">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500">
                   <tr><th className="px-4 py-2">Date / run</th><th className="px-4 py-2">Result</th><th className="px-4 py-2">Matched</th><th className="px-4 py-2">Exceptions</th><th className="px-4 py-2">Still open</th><th className="px-4 py-2">Statement lines</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -230,7 +230,7 @@ export default function AdminReconciliationPage() {
                 <div key={k} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
                   <h2 className="px-4 pt-3 text-sm font-bold">{KIND_TEXT[k] || k} ({grouped[k].length})</h2>
                   <table className="w-full text-left text-xs">
-                    <thead className="text-[11px] uppercase text-slate-500">
+                    <thead className="text-xs text-slate-500">
                       <tr><th className="px-4 py-2">Bank reference</th><th className="px-4 py-2">Direction</th><th className="px-4 py-2">Platform record</th><th className="px-4 py-2 text-right">Expected</th><th className="px-4 py-2 text-right">Bank</th><th className="px-4 py-2">Resolution</th><th className="px-4 py-2 text-right">Actions</th></tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -243,9 +243,9 @@ export default function AdminReconciliationPage() {
                           <td className="px-4 py-2 text-right">{rupees(it.actual_paise)}</td>
                           <td className="px-4 py-2">
                             {it.resolution_status === 'NOT_REQUIRED' ? <span className="text-slate-400">—</span> : <AdminStatusBadge status={it.resolution_status} />}
-                            {it.proposed_action && <div className="text-[11px] text-slate-500">{ACTION_TEXT[it.proposed_action] || it.proposed_action}</div>}
-                            {it.proposed_notes && <div className="text-[11px] text-slate-500">“{it.proposed_notes}”{it.proposed_by_label && <> — {it.proposed_by_label}</>}</div>}
-                            {it.resolved_notes && <div className="text-[11px] text-emerald-700">{it.resolved_by_label || 'Checker'}: “{it.resolved_notes}”</div>}
+                            {it.proposed_action && <div className="text-xs text-slate-500">{ACTION_TEXT[it.proposed_action] || it.proposed_action}</div>}
+                            {it.proposed_notes && <div className="text-xs text-slate-500">“{it.proposed_notes}”{it.proposed_by_label && <> — {it.proposed_by_label}</>}</div>}
+                            {it.resolved_notes && <div className="text-xs text-emerald-700">{it.resolved_by_label || 'Checker'}: “{it.resolved_notes}”</div>}
                           </td>
                           <td className="px-4 py-2 text-right space-x-2 whitespace-nowrap">
                             {it.resolution_status === 'OPEN' && isMaker && (

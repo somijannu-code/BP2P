@@ -76,7 +76,7 @@ export default function AdminUnderwritingPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Request #</th>
                 <th className="px-4 py-3">Borrower Profile</th>
@@ -90,17 +90,17 @@ export default function AdminUnderwritingPage() {
                 <tr key={q.id}>
                   <td className="px-4 py-3">
                     <div className="font-bold font-mono">{q.reference_number}</div>
-                    <div className="text-[11px] text-slate-500">{q.loan_purpose}</div>
+                    <div className="text-xs text-slate-500">{q.loan_purpose}</div>
                   </td>
                   <td className="px-4 py-3">
                     <div>{q.full_legal_name || `Borrower #${q.borrower_id}`} ({q.pan_masked || 'UNVERIFIED'})</div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-xs text-slate-500">
                       Income: {formatRupees(Number(q.verified_monthly_income_paise || 0) / 100)} • FOIR: {q.calculated_foir_bps ? `${(q.calculated_foir_bps / 100).toFixed(1)}%` : 'N/A'}
                     </div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="font-bold">{formatRupees(Number(q.requested_amount_paise) / 100)}</div>
-                    <div className="text-[11px] text-slate-500">{q.requested_tenure_months} months</div>
+                    <div className="text-xs text-slate-500">{q.requested_tenure_months} months</div>
                   </td>
                   <td className="px-4 py-3"><AdminStatusBadge status={q.status} /></td>
                   <td className="px-4 py-3 text-right space-x-1.5">

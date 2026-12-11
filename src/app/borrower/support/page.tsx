@@ -164,7 +164,7 @@ export default function BorrowerSupportPage() {
             <ShieldCheck className="w-5 h-5 text-emerald-400" />
             <h3 className="text-base font-bold">Principal Grievance Redressal Officer (GRO)</h3>
           </div>
-          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+          <span className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
             Pending Board Appointment upon CoR Grant
           </span>
         </div>
@@ -176,7 +176,7 @@ export default function BorrowerSupportPage() {
           <div className="flex items-center gap-2">
             <Mail className="w-4 h-4 text-blue-400 shrink-0" />
             <div>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold block">Official Mailbox</span>
+              <span className="text-xs text-slate-400 font-semibold block">Official Mailbox</span>
               <span className="font-semibold">Not yet published. Please raise a ticket on this page.</span>
             </div>
           </div>
@@ -184,7 +184,7 @@ export default function BorrowerSupportPage() {
           <div className="flex items-center gap-2">
             <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
             <div>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold block">Telephone</span>
+              <span className="text-xs text-slate-400 font-semibold block">Telephone</span>
               <span className="font-semibold">Pending Telecom Allocation (Sandbox)</span>
             </div>
           </div>
@@ -192,13 +192,13 @@ export default function BorrowerSupportPage() {
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-amber-400 shrink-0" />
             <div>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold block">Statutory Resolution SLA</span>
+              <span className="text-xs text-slate-400 font-semibold block">Statutory Resolution SLA</span>
               <span className="font-semibold">Max 30 Days (RBI Para 51)</span>
             </div>
           </div>
         </div>
 
-        <div className="text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 flex flex-col sm:flex-row justify-between gap-2">
+        <div className="text-xs text-slate-400 border-t border-slate-800/80 pt-2 flex flex-col sm:flex-row justify-between gap-2">
           <span><strong>Internal Policy Acknowledgment:</strong> 48 hours (internal target, not yet board-approved)</span>
           <span><strong>Ombudsman Scheme (RB-IOS):</strong> Contingent on CoR Grant & RBI Notification (Para 53)</span>
         </div>
@@ -286,7 +286,7 @@ export default function BorrowerSupportPage() {
 
       {/* Past Tickets */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-3">
-        <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+        <h4 className="text-xs font-bold text-slate-500 flex items-center gap-2">
           <Clock className="w-4 h-4 text-blue-600" />
           <span>My Support Tickets ({tickets.length})</span>
         </h4>
@@ -309,7 +309,7 @@ export default function BorrowerSupportPage() {
                     </span>
                     <span className="font-bold text-slate-900 dark:text-white">{t.subject}</span>
                   </div>
-                  <span className="text-[11px] text-slate-400 block mt-0.5">
+                  <span className="text-xs text-slate-400 block mt-0.5">
                     Category: {t.category.replace(/_/g, ' ')} • Submitted{' '}
                     {new Date(t.created_at).toLocaleDateString('en-IN', {
                       day: '2-digit',
@@ -319,7 +319,7 @@ export default function BorrowerSupportPage() {
                 </div>
 
                 <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                     t.status === 'RESOLVED'
                       ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                       : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
@@ -335,7 +335,7 @@ export default function BorrowerSupportPage() {
 
       {/* Frequently Asked Questions */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
-        <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+        <h4 className="text-xs font-bold text-slate-500 flex items-center gap-2">
           <HelpCircle className="w-4 h-4 text-blue-600" />
           <span>Frequently Asked Questions</span>
         </h4>

@@ -31,7 +31,7 @@ export function BorrowerDisclosurePanel({ listingId }: { listingId: string | num
 
   return (
     <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
-      <div className="text-[10px] text-slate-400 uppercase font-semibold">Borrower details (disclosed to committed lenders)</div>
+      <div className="text-xs text-slate-400 font-semibold">Borrower details (disclosed to committed lenders)</div>
       {state.kind === 'loading' && <p className="text-slate-500">Loading…</p>}
       {state.kind === 'refused' && <p className="text-slate-600 dark:text-slate-300">{state.message}</p>}
       {state.kind === 'ok' && (
@@ -44,7 +44,7 @@ export function BorrowerDisclosurePanel({ listingId }: { listingId: string | num
           <dt className="text-slate-500">Tenure</dt><dd>{state.d.loan.tenureMonths ? `${state.d.loan.tenureMonths} months` : '—'}</dd>
           <dt className="text-slate-500">Credit assessment</dt>
           <dd>{state.d.creditAssessment.score ?? '—'}{state.d.creditAssessment.riskCategory ? ` · ${state.d.creditAssessment.riskCategory}` : ''}</dd>
-          {state.d.creditAssessment.label && <dd className="col-span-2 text-[10px] text-slate-500">{state.d.creditAssessment.label}</dd>}
+          {state.d.creditAssessment.label && <dd className="col-span-2 text-xs text-slate-500">{state.d.creditAssessment.label}</dd>}
         </dl>
       )}
     </div>

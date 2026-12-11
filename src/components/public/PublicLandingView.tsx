@@ -117,7 +117,7 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
                 <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">1</span>
                 <div>
                   <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">KYC & Digital Onboarding</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">PAN verification, DigiLocker Aadhaar e-KYC, and penny-drop bank account validation.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">PAN verification, DigiLocker Aadhaar e-KYC, and penny-drop bank account validation.</p>
                 </div>
               </div>
 
@@ -125,7 +125,7 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
                 <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">2</span>
                 <div>
                   <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Credit Appraisal & Listing</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Automated underwriting evaluates CIBIL score, FOIR, and assigns risk grade (A to D) for marketplace listing.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Automated underwriting evaluates CIBIL score, FOIR, and assigns risk grade (A to D) for marketplace listing.</p>
                 </div>
               </div>
 
@@ -133,7 +133,7 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
                 <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">3</span>
                 <div>
                   <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Marketplace Funding</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Lenders manually inspect listing and commit slices up to ₹50,000 each until 100% funded.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Lenders manually inspect listing and commit slices up to ₹50,000 each until 100% funded.</p>
                 </div>
               </div>
 
@@ -141,7 +141,7 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
                 <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">4</span>
                 <div>
                   <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Disbursement & Repayment</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Funds disburse from Escrow 1. Borrower repays monthly EMIs into Escrow 2 via NACH/e-Mandate.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Funds disburse from Escrow 1. Borrower repays monthly EMIs into Escrow 2 via NACH/e-Mandate.</p>
                 </div>
               </div>
             </CardContent>
@@ -158,7 +158,7 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
                 <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">1</span>
                 <div>
                   <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Registration & CA Net Worth Certification</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Complete e-KYC. Investors lending over ₹10 Lakhs submit practicing CA Net Worth certificate (min ₹50L).</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Complete e-KYC. Investors lending over ₹10 Lakhs submit practicing CA Net Worth certificate (min ₹50L).</p>
                 </div>
               </div>
 
@@ -166,7 +166,7 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
                 <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">2</span>
                 <div>
                   <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Manual Marketplace Discovery</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Inspect anonymized borrower profiles, credit grade, interest rate, tenure, and repayment capacity.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Inspect anonymized borrower profiles, credit grade, interest rate, tenure, and repayment capacity.</p>
                 </div>
               </div>
 
@@ -174,7 +174,7 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
                 <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">3</span>
                 <div>
                   <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Affirmative Consent & Commitment</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Explicitly approve recipient under Paragraph 34 and sign Fair Practices risk disclosure under Paragraph 46.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Explicitly approve recipient under Paragraph 34 and sign Fair Practices risk disclosure under Paragraph 46.</p>
                 </div>
               </div>
 
@@ -182,7 +182,7 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
                 <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">4</span>
                 <div>
                   <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Monthly Returns Servicing</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Principal and interest recovered monthly via Escrow 2 with full subledger accounting and statements.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Principal and interest recovered monthly via Escrow 2 with full subledger accounting and statements.</p>
                 </div>
               </div>
             </CardContent>

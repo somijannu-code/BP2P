@@ -119,7 +119,7 @@ export function BorrowerStatCard({
       }`}
     >
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{label}</span>
+        <span className="text-xs font-semibold text-slate-500">{label}</span>
         <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
           {icon}
         </div>
@@ -195,7 +195,7 @@ export function ApplicationStatusBadge({ status }: { status: string }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${item.bg} ${item.text}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${item.bg} ${item.text}`}
     >
       {item.icon}
       {item.label}
@@ -268,7 +268,7 @@ export function LoanApplicationStepper({
             >
               <div className="flex items-center gap-2">
                 <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                  className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
                     isCurrent
                       ? 'bg-blue-600 text-white'
                       : isDone
@@ -379,7 +379,7 @@ export function DocumentUploadField({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <span className="text-xs font-bold text-slate-900 dark:text-white block">{label}</span>
-          {description && <span className="text-[11px] text-slate-500 block mt-0.5">{description}</span>}
+          {description && <span className="text-xs text-slate-500 block mt-0.5">{description}</span>}
         </div>
 
         <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shrink-0">
@@ -441,7 +441,7 @@ export function LoanSummaryCard({
     <div className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
         <div>
-          <span className="text-[11px] font-mono font-semibold text-slate-500">#{referenceNumber}</span>
+          <span className="text-xs font-mono font-semibold text-slate-500">#{referenceNumber}</span>
           <h4 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{purpose}</h4>
         </div>
         <ApplicationStatusBadge status={status} />

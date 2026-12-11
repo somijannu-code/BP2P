@@ -97,7 +97,7 @@ export default function BorrowerRepaymentsPage() {
         }
       />
 
-      <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300">
+      <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
         <strong>Sandbox Payment Simulator:</strong> repayments in this environment are simulated — no bank account is debited and no real money moves.
       </div>
 
@@ -154,7 +154,7 @@ export default function BorrowerRepaymentsPage() {
             <h4 className="font-bold text-slate-900 dark:text-white">
               Trustee-Governed Escrow Repayment Route
             </h4>
-            <p className="text-slate-500 text-[11px] mt-0.5">
+            <p className="text-slate-500 text-xs mt-0.5">
               Once live, repayments will route through a trustee-managed escrow account before being passed to each lender in proportion to their commitment. No escrow bank or trustee has been appointed yet; payments here are simulated.
             </p>
           </div>
@@ -173,7 +173,7 @@ export default function BorrowerRepaymentsPage() {
       {/* Repayment Schedules Table */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
-          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+          <h4 className="text-xs font-bold text-slate-500">
             All Repayment Schedule Installments
           </h4>
           <span className="text-xs text-slate-400">Chronological Installment Sequence</span>
@@ -193,7 +193,7 @@ export default function BorrowerRepaymentsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase text-[10px] tracking-wider font-semibold">
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-xs font-semibold">
                   <th className="py-2.5 px-3">Loan ID</th>
                   <th className="py-2.5 px-3">EMI #</th>
                   <th className="py-2.5 px-3">Due Date</th>
@@ -238,7 +238,7 @@ export default function BorrowerRepaymentsPage() {
                       </td>
                       <td className="py-3 px-3">
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                             isPaid
                               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                               : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
@@ -251,7 +251,7 @@ export default function BorrowerRepaymentsPage() {
                         {isPending && (
                           <button
                             onClick={goToPayPanel}
-                            className="px-2.5 py-1 rounded text-[11px] font-semibold bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300 hover:bg-blue-100"
+                            className="px-2.5 py-1 rounded text-xs font-semibold bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300 hover:bg-blue-100"
                           >
                             Pay
                           </button>

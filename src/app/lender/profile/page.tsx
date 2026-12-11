@@ -240,7 +240,7 @@ export default function LenderProfilePage() {
 
           <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
             <div>
-              <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Mobile Number</label>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Mobile Number</label>
               <input
                 type="text"
                 value={phone}
@@ -250,7 +250,7 @@ export default function LenderProfilePage() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Nominee Full Legal Name</label>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Nominee Full Legal Name</label>
               <input
                 type="text"
                 placeholder="e.g. Priya Sharma"
@@ -262,7 +262,7 @@ export default function LenderProfilePage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Relationship</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Relationship</label>
                 <select
                   value={nomineeRelationship}
                   onChange={(e) => setNomineeRelationship(e.target.value)}
@@ -276,7 +276,7 @@ export default function LenderProfilePage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Nominee Contact</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Nominee Contact</label>
                 <input
                   type="text"
                   placeholder="+91 98765 43210"
@@ -288,7 +288,7 @@ export default function LenderProfilePage() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+              <label className="block text-xs font-bold text-slate-500 mb-1">
                 Declared Outside P2P Exposure (₹)
               </label>
               <input
@@ -299,13 +299,13 @@ export default function LenderProfilePage() {
                 placeholder="0"
                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
               />
-              <span className="text-[10px] text-slate-400 mt-0.5 block">
+              <span className="text-xs text-slate-400 mt-0.5 block">
                 Unverified self-declaration of active exposure on other NBFC-P2P platforms under RBI Paragraph 26.
               </span>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Risk Tolerance Profile</label>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Risk Tolerance Profile</label>
               <select
                 value={riskProfile}
                 onChange={(e) => setRiskProfile(e.target.value)}

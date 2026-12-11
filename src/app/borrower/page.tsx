@@ -120,7 +120,7 @@ export default function BorrowerDashboardPage() {
         <div className="p-5 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50/40 dark:from-blue-950/30 dark:to-indigo-950/20 dark:border-blue-900/50 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-600 text-white">
+              <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-600 text-white">
                 {recommendedAction.badge}
               </span>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -186,7 +186,7 @@ export default function BorrowerDashboardPage() {
             <FilePlus className="w-4 h-4" />
           </div>
           <span className="text-xs font-bold text-slate-900 dark:text-white block">New Loan</span>
-          <span className="text-[11px] text-slate-500 block mt-0.5">Start application wizard</span>
+          <span className="text-xs text-slate-500 block mt-0.5">Start application wizard</span>
         </Link>
 
         <Link
@@ -197,7 +197,7 @@ export default function BorrowerDashboardPage() {
             <FileCheck2 className="w-4 h-4" />
           </div>
           <span className="text-xs font-bold text-slate-900 dark:text-white block">Agreements</span>
-          <span className="text-[11px] text-slate-500 block mt-0.5">Review & eSign contracts</span>
+          <span className="text-xs text-slate-500 block mt-0.5">Review & eSign contracts</span>
         </Link>
 
         <Link
@@ -208,7 +208,7 @@ export default function BorrowerDashboardPage() {
             <Receipt className="w-4 h-4" />
           </div>
           <span className="text-xs font-bold text-slate-900 dark:text-white block">Repayments</span>
-          <span className="text-[11px] text-slate-500 block mt-0.5">Schedules & payment info</span>
+          <span className="text-xs text-slate-500 block mt-0.5">Schedules & payment info</span>
         </Link>
 
         <Link
@@ -219,7 +219,7 @@ export default function BorrowerDashboardPage() {
             <ShieldCheck className="w-4 h-4" />
           </div>
           <span className="text-xs font-bold text-slate-900 dark:text-white block">Vault</span>
-          <span className="text-[11px] text-slate-500 block mt-0.5">Encrypted KYC documents</span>
+          <span className="text-xs text-slate-500 block mt-0.5">Encrypted KYC documents</span>
         </Link>
       </div>
 
@@ -260,7 +260,7 @@ export default function BorrowerDashboardPage() {
                   <div>
                     <span className="font-mono font-semibold text-slate-500">#{app.reference_number}</span>
                     <h4 className="font-bold text-slate-900 dark:text-white mt-0.5">{app.loan_purpose}</h4>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-xs text-slate-500">
                       ₹{(Number(app.requested_amount_paise) / 100).toLocaleString('en-IN')} • {app.requested_tenure_months}m
                     </span>
                   </div>
@@ -268,7 +268,7 @@ export default function BorrowerDashboardPage() {
                     <ApplicationStatusBadge status={app.status} />
                     <Link
                       href={`/borrower/applications/${app.id}`}
-                      className="text-[11px] font-semibold text-blue-600 hover:underline"
+                      className="text-xs font-semibold text-blue-600 hover:underline"
                     >
                       View Details →
                     </Link>
@@ -299,7 +299,7 @@ export default function BorrowerDashboardPage() {
               <div className="py-8 text-center text-xs text-slate-500">
                 <Wallet className="w-6 h-6 mx-auto mb-2 text-slate-400" />
                 <span>No active loans under servicing.</span>
-                <p className="text-[11px] text-slate-400 mt-1">Disbursed loans will display full amortization schedules here.</p>
+                <p className="text-xs text-slate-400 mt-1">Disbursed loans will display full amortization schedules here.</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -313,7 +313,7 @@ export default function BorrowerDashboardPage() {
                       <div className="font-bold text-slate-900 dark:text-white mt-0.5">
                         Outstanding: ₹{(Number(sched.outstanding_principal_paise) / 100).toLocaleString('en-IN')}
                       </div>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-xs text-slate-500">
                         {sched.installments_paid} / {sched.total_installments} Installments Paid
                       </span>
                     </div>
@@ -336,7 +336,7 @@ export default function BorrowerDashboardPage() {
         <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
         <div className="space-y-1">
           <span className="font-bold text-slate-800 dark:text-slate-200">RBI NBFC-P2P Operating Model A Assurance</span>
-          <p className="leading-relaxed text-[11px]">
+          <p className="leading-relaxed text-xs">
             Bankscart operates strictly under Model A (Manual Marketplace & Explicit Individual Lender Selection). All loan requests are evaluated under automated underwriting policies and listed on the institutional marketplace. Platform funds are never pooled, and individual lenders approve loan recipients directly prior to disbursement pursuant to RBI Master Direction Paragraph 34.
           </p>
         </div>

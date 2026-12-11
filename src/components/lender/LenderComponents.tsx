@@ -118,7 +118,7 @@ export function LenderStatCard({
       }`}
     >
       <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
           {label}
         </span>
         <div
@@ -278,7 +278,7 @@ export function ModelABanner() {
     <div className="p-4 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/60 dark:bg-indigo-950/30 flex items-start gap-3">
       <ShieldCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
       <div className="text-xs text-indigo-900 dark:text-indigo-200 space-y-1">
-        <p className="font-bold uppercase tracking-wider text-[11px] text-indigo-700 dark:text-indigo-300">
+        <p className="font-bold text-xs text-indigo-700 dark:text-indigo-300">
           Model A — Manual Marketplace & Explicit Individual Lender Selection
         </p>
         <p className="leading-relaxed">
@@ -334,7 +334,7 @@ export function StatutoryExposureMeter({
         />
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
         <span>
           Single borrower cap: <strong>₹50,000</strong> (Para 28)
         </span>

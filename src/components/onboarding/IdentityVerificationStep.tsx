@@ -188,7 +188,7 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
           )}
         </div>
 
-        <p className="flex items-start gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+        <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
           Sandbox: your photo stays on this device. Only a one-time reference is sent to the verification service.
         </p>

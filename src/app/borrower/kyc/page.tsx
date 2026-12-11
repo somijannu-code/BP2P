@@ -131,11 +131,11 @@ export default function BorrowerKycPage() {
             <span className="text-2xl font-bold">
               {[panVerified, aadhaarVerified, bankVerified, ckycVerified].filter(Boolean).length}/4
             </span>
-            <span className="text-xs text-blue-200 block uppercase font-medium">Checks Complete</span>
+            <span className="text-xs text-blue-200 block font-medium">Checks Complete</span>
           </div>
         </div>
 
-        <div className="text-[11px] text-amber-200/90 border-t border-blue-800/80 pt-2 flex items-center gap-1.5">
+        <div className="text-xs text-amber-200/90 border-t border-blue-800/80 pt-2 flex items-center gap-1.5">
           <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-400" />
           <span><strong>Pre-Registration Notice:</strong> External production gateways (NSDL, UIDAI, banking partner IMPS, CERSAI CKYCR) are simulated in this sandbox environment. Production credential integration is a tracked release blocker.</span>
         </div>
@@ -161,7 +161,7 @@ export default function BorrowerKycPage() {
                   1. PAN Verification & NSDL Match
                 </h4>
                 {panVerified && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                     Simulated (Sandbox)
                   </span>
                 )}
@@ -208,7 +208,7 @@ export default function BorrowerKycPage() {
                   2. Aadhaar e-KYC / Digilocker
                 </h4>
                 {aadhaarVerified && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                     Simulated (Sandbox)
                   </span>
                 )}
@@ -255,7 +255,7 @@ export default function BorrowerKycPage() {
                   3. Bank Penny-Drop & Account Validation
                 </h4>
                 {bankVerified && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                     Simulated (Sandbox)
                   </span>
                 )}
@@ -302,7 +302,7 @@ export default function BorrowerKycPage() {
                   4. Central KYC (CKYCR) Registry Check
                 </h4>
                 {ckycVerified && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                     Simulated (Sandbox)
                   </span>
                 )}

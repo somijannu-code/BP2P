@@ -60,7 +60,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen bg-slate-50 dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white">
+      <body className="min-h-screen bg-paper dark:bg-[#0B0F19] text-ink dark:text-slate-100 antialiased selection:bg-brand-600 selection:text-white">
         {children}
       </body>
     </html>

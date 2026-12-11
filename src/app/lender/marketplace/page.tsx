@@ -119,7 +119,7 @@ export default function LenderMarketplacePage() {
       {/* Filter and Search Bar */}
       <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div>
-          <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Search Purpose / Code</label>
+          <label className="block text-xs font-bold text-slate-500 mb-1">Search Purpose / Code</label>
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
             <input
@@ -133,7 +133,7 @@ export default function LenderMarketplacePage() {
         </div>
 
         <div>
-          <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Risk Grade</label>
+          <label className="block text-xs font-bold text-slate-500 mb-1">Risk Grade</label>
           <select
             value={riskGrade}
             onChange={(e) => setRiskGrade(e.target.value)}
@@ -148,7 +148,7 @@ export default function LenderMarketplacePage() {
         </div>
 
         <div>
-          <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Tenure</label>
+          <label className="block text-xs font-bold text-slate-500 mb-1">Tenure</label>
           <select
             value={tenure}
             onChange={(e) => setTenure(e.target.value)}
@@ -162,7 +162,7 @@ export default function LenderMarketplacePage() {
         </div>
 
         <div>
-          <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Sort By</label>
+          <label className="block text-xs font-bold text-slate-500 mb-1">Sort By</label>
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
@@ -236,7 +236,7 @@ export default function LenderMarketplacePage() {
                   {/* Top Bar: Grade & Anonymized Code */}
                   <div className="flex items-center justify-between">
                     <RiskGradeBadge grade={grade} />
-                    <span className="text-[11px] font-mono font-bold text-slate-500">
+                    <span className="text-xs font-mono font-bold text-slate-500">
                       {borrowerCode}
                     </span>
                   </div>
@@ -249,7 +249,7 @@ export default function LenderMarketplacePage() {
                     <p className="text-xs text-slate-500 mt-0.5">
                       Tenure: {tenureMonths} Months • Monthly Reducing EMI
                     </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-400 mt-0.5">
                       {l.borrowerIndustry || 'Not disclosed'} • {l.borrowerIncomeBracket || 'Income not assessed'}
                     </p>
                   </div>
@@ -257,13 +257,13 @@ export default function LenderMarketplacePage() {
                   {/* Key Financial Badges */}
                   <div className="grid grid-cols-2 gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                     <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Target Loan</span>
+                      <span className="text-xs font-bold text-slate-400 block">Target Loan</span>
                       <span className="text-sm font-bold text-slate-900 dark:text-white">
                         {formatRupees(targetPrincipal)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Contractual Rate</span>
+                      <span className="text-xs font-bold text-slate-400 block">Contractual Rate</span>
                       <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
                         {interestRate.toFixed(2)}% p.a.
                       </span>
@@ -287,7 +287,7 @@ export default function LenderMarketplacePage() {
                   </div>
 
                   {/* Privacy Disclosure Notice */}
-                  <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+                  <div className="flex items-center gap-1.5 text-xs text-slate-400">
                     <ShieldCheck className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
                     <span>Zero Borrower PII Exposed • Internal Sandbox Assessment ({l.internalScore ?? 'not assessed'}{l.assessedAt ? `, ${String(l.assessedAt).slice(0, 10)}` : ''})</span>
                   </div>

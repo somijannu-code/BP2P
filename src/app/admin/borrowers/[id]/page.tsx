@@ -118,7 +118,7 @@ export default function AdminBorrowerDetailPage() {
         <div className="space-y-2">
           {(data.notes || []).map((n: any) => (
             <div key={n.id} className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-              <div className="text-[11px] text-slate-500">
+              <div className="text-xs text-slate-500">
                 By <strong>{n.author_label || n.author_role}</strong> • {String(n.created_at).slice(0, 19).replace('T', ' ')}
               </div>
               <p className="mt-1">{n.note_text}</p>

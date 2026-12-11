@@ -147,7 +147,7 @@ export default function LenderSupportPage() {
           <form onSubmit={handleSubmitTicket} className="space-y-4 text-xs">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Inquiry Category</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Inquiry Category</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
@@ -163,7 +163,7 @@ export default function LenderSupportPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Priority</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Priority</label>
                 <select
                   value={priority}
                   onChange={(e) => setPriority(e.target.value)}
@@ -177,7 +177,7 @@ export default function LenderSupportPage() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Subject</label>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Subject</label>
               <input
                 type="text"
                 placeholder="Brief summary of your inquiry"
@@ -189,7 +189,7 @@ export default function LenderSupportPage() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Detailed Description</label>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Detailed Description</label>
               <textarea
                 rows={4}
                 placeholder="Provide complete details including commitment UUID, agreement number, or UDIN reference..."
@@ -223,7 +223,7 @@ export default function LenderSupportPage() {
               <span className="font-bold text-slate-800 dark:text-slate-200 block">
                 Designated Grievance Redressal Officer (GRO)
               </span>
-              <div className="space-y-1 text-[11px]">
+              <div className="space-y-1 text-xs">
                 <p>
                   <strong>Officer Name:</strong> Pending Formal Board Appointment upon NBFC-P2P CoR Grant
                 </p>
@@ -262,7 +262,7 @@ export default function LenderSupportPage() {
 
       {/* Logged Tickets Register */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3 shadow-2xs">
-        <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+        <h3 className="text-xs font-bold text-slate-500 flex items-center gap-2">
           <Clock className="w-4 h-4 text-indigo-600" />
           My Logged Grievance Tickets ({tickets.length})
         </h3>
@@ -284,11 +284,11 @@ export default function LenderSupportPage() {
                     </span>
                     <span className="font-bold text-slate-900 dark:text-white">{t.subject}</span>
                   </div>
-                  <span className="text-[11px] text-slate-500 block mt-0.5">
+                  <span className="text-xs text-slate-500 block mt-0.5">
                     {t.category} • Priority: {t.priority} • {t.created_at ? new Date(t.created_at).toLocaleDateString() : ''}
                   </span>
                 </div>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                   {t.status}
                 </span>
               </div>

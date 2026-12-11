@@ -351,7 +351,7 @@ export function LoanAgreementManagementConsole({
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 space-y-4">
-            <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Loan Core Terms</h3>
+            <h3 className="text-sm font-semibold text-gray-700">Loan Core Terms</h3>
             <div className="space-y-2">
               <div className="flex justify-between text-sm py-1 border-b border-gray-100">
                 <span className="text-gray-500">Principal Amount</span>
@@ -381,7 +381,7 @@ export function LoanAgreementManagementConsole({
           </div>
 
           <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 space-y-4">
-            <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Acceptance Progress</h3>
+            <h3 className="text-sm font-semibold text-gray-700">Acceptance Progress</h3>
             <div className="space-y-4">
               <div>
                 <div className="flex justify-between text-xs text-gray-500 mb-1">
@@ -420,7 +420,7 @@ export function LoanAgreementManagementConsole({
           </div>
 
           <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 space-y-4">
-            <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Terms Revision / Invalidation</h3>
+            <h3 className="text-sm font-semibold text-gray-700">Terms Revision / Invalidation</h3>
             <p className="text-xs text-gray-500">
               Modifying commercial terms will invalidate all current acceptances and publish version {agreement.current_version_number + 1}.
             </p>
@@ -546,7 +546,7 @@ export function LoanAgreementManagementConsole({
                     ✕ Cancel
                   </button>
                 </div>
-                <p className="text-[11px] text-rose-800">
+                <p className="text-xs text-rose-800">
                   Rejecting this agreement immediately transitions it to <strong>REJECTED</strong>, revokes pre-disbursement readiness, and terminates the loan formation process.
                 </p>
                 <textarea
@@ -574,14 +574,14 @@ export function LoanAgreementManagementConsole({
               </div>
             )}
 
-            <p className="text-[11px] text-blue-800 leading-relaxed">
+            <p className="text-xs text-blue-800 leading-relaxed">
               <strong>Statutory Boundary Notice (IT Act, 2000):</strong> This action records an <em>authenticated electronic acceptance record</em> binding the participant session identity to the SHA-256 agreement terms digest. It does not constitute a Section 3 Digital Signature (requiring a licensed CA DSC token) or a Section 3A Electronic Signature (requiring a licensed eSign ESP such as Aadhaar eSign), which are reserved as future production requirements.
             </p>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left text-gray-600">
-              <thead className="bg-gray-100 text-gray-700 uppercase font-semibold">
+              <thead className="bg-gray-100 text-gray-700 font-semibold">
                 <tr>
                   <th className="p-3">Participant</th>
                   <th className="p-3">Role</th>
@@ -596,15 +596,15 @@ export function LoanAgreementManagementConsole({
                   <tr key={acc.id} className="hover:bg-gray-50">
                     <td className="p-3 font-medium text-gray-900">Participant #{acc.participant_id}</td>
                     <td className="p-3">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${acc.participant_role === 'BORROWER' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}`}>
+                      <span className={`px-2 py-0.5 rounded text-xs font-semibold ${acc.participant_role === 'BORROWER' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}`}>
                         {acc.participant_role}
                       </span>
                     </td>
                     <td className="p-3">
                       <span className="text-emerald-700 font-semibold">✓ {acc.acceptance_status}</span>
                     </td>
-                    <td className="p-3 font-mono text-[11px]">{acc.acceptance_method}</td>
-                    <td className="p-3 font-mono text-[11px] text-gray-500">{acc.content_hash.substring(0, 16)}...</td>
+                    <td className="p-3 font-mono text-xs">{acc.acceptance_method}</td>
+                    <td className="p-3 font-mono text-xs text-gray-500">{acc.content_hash.substring(0, 16)}...</td>
                     <td className="p-3">{new Date(acc.accepted_at).toLocaleString()}</td>
                   </tr>
                 ))}
@@ -646,15 +646,15 @@ export function LoanAgreementManagementConsole({
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${gate.status === 'PASS' ? 'bg-emerald-200 text-emerald-900' : 'bg-rose-200 text-rose-900'}`}>
+                    <span className={`px-2 py-0.5 rounded text-xs font-bold ${gate.status === 'PASS' ? 'bg-emerald-200 text-emerald-900' : 'bg-rose-200 text-rose-900'}`}>
                       {gate.status}
                     </span>
                     <h4 className="text-sm font-semibold text-gray-900">{gate.gateName}</h4>
                   </div>
                   <p className="text-xs text-gray-600">{gate.summary}</p>
-                  <p className="text-[11px] text-gray-400 font-mono">Reference: {gate.regulatoryReference} | Evidence: {gate.evidenceReference}</p>
+                  <p className="text-xs text-gray-400 font-mono">Reference: {gate.regulatoryReference} | Evidence: {gate.evidenceReference}</p>
                 </div>
-                <div className="text-right text-[11px] text-gray-400 whitespace-nowrap">
+                <div className="text-right text-xs text-gray-400 whitespace-nowrap">
                   {new Date(gate.evaluatedAt).toLocaleTimeString()}
                 </div>
               </div>
@@ -682,7 +682,7 @@ export function LoanAgreementManagementConsole({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-sm text-gray-900">Version {ver.version_number}</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${ver.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-700'}`}>
+                    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${ver.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-700'}`}>
                       {ver.status}
                     </span>
                   </div>

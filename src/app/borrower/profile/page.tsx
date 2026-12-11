@@ -206,7 +206,7 @@ export default function BorrowerProfilePage() {
             <span className="font-bold text-slate-900 dark:text-white block">
               Identity Masking & Data Protection Active
             </span>
-            <span className="text-slate-500 text-[11px]">
+            <span className="text-slate-500 text-xs">
               PAN ({profile?.maskedPan || 'XXXXX0000X'}) and Aadhaar ({profile?.maskedAadhaar || 'XXXX-XXXX-0000'}) are securely tokenized per RBI confidentiality norms.
             </span>
           </div>

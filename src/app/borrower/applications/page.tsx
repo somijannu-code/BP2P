@@ -168,7 +168,7 @@ export default function BorrowerApplicationsPage() {
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 text-xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 mr-1">
+          <span className="text-xs font-bold text-slate-400 flex items-center gap-1 mr-1">
             <Filter className="w-3 h-3" /> Status:
           </span>
           {['ALL', 'DRAFT', 'SUBMITTED', 'UNDERWRITING_REVIEW', 'APPROVED_FOR_NEXT_STAGE', 'WITHDRAWN'].map(
@@ -238,7 +238,7 @@ export default function BorrowerApplicationsPage() {
                     <span className="font-mono text-xs font-bold text-slate-500">#{refNumber}</span>
                     <ApplicationStatusBadge status={app.status} />
                     {app.riskGrade && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
                         Grade {app.riskGrade}
                       </span>
                     )}
@@ -249,14 +249,14 @@ export default function BorrowerApplicationsPage() {
 
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-6 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-800">
                   <div className="text-left sm:text-right">
-                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">Requested Principal</span>
+                    <span className="text-xs text-slate-400 font-semibold block">Requested Principal</span>
                     <span className="text-base font-bold text-slate-900 dark:text-white">
                       ₹{principalRupees.toLocaleString('en-IN')}
                     </span>
                   </div>
 
                   <div className="text-left sm:text-right">
-                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">Tenure</span>
+                    <span className="text-xs text-slate-400 font-semibold block">Tenure</span>
                     <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                       {app.requestedTenureMonths} Months
                     </span>

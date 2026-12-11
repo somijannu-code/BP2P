@@ -142,7 +142,7 @@ export function KycOutcomePanel({ outcome }: { outcome: KycOutcome }) {
       )}
 
       {id?.mode === 'SANDBOX' && (
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">Sandbox: identity data is synthetic test data.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Sandbox: identity data is synthetic test data.</p>
       )}
     </div>
   );

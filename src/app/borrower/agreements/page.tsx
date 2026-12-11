@@ -132,7 +132,7 @@ export default function BorrowerAgreementsPage() {
           <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0" />
           <div>
             <h4 className="font-bold text-slate-900 dark:text-white">Tri-Party Legal Enforceability</h4>
-            <p className="text-slate-500 text-[11px] mt-0.5">
+            <p className="text-slate-500 text-xs mt-0.5">
               Governed by the Information Technology Act, 2000 and RBI NBFC-P2P Directions. Digitally signed agreements carry full statutory evidentiary weight.
             </p>
           </div>
@@ -169,7 +169,7 @@ export default function BorrowerAgreementsPage() {
                       #{ag.agreementNumber}
                     </span>
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                         isExecuted
                           ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                           : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'

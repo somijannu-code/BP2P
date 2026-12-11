@@ -70,7 +70,7 @@ export function AdminSandboxBanner() {
     <div className="p-3.5 rounded-lg border border-amber-300 dark:border-amber-900/80 bg-amber-50/80 dark:bg-amber-950/30 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200">
       <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
       <div>
-        <span className="font-bold uppercase tracking-wider text-[11px]">
+        <span className="font-bold text-xs">
           Pre-Registration Sandbox Control Plane — Model A Only
         </span>
         <p className="mt-0.5 leading-relaxed">
@@ -102,11 +102,11 @@ export function AdminStatCard({
           : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
       }`}
     >
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
         {label}
       </div>
       <div className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{value}</div>
-      {subtext && <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{subtext}</div>}
+      {subtext && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{subtext}</div>}
     </div>
   );
 
@@ -138,7 +138,7 @@ export function AdminStatusBadge({ status }: { status: string }) {
   }
 
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${cls}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide ${cls}`}>
       {s}
     </span>
   );

@@ -103,7 +103,7 @@ export default function BorrowerEligibilityPage() {
               onChange={(e) => setMonthlyIncome(Number(e.target.value))}
               className="w-full accent-blue-600 cursor-pointer"
             />
-            <div className="flex justify-between text-[10px] text-slate-400">
+            <div className="flex justify-between text-xs text-slate-400">
               <span>₹15,000 (Min)</span>
               <span>₹5,00,000</span>
             </div>
@@ -126,7 +126,7 @@ export default function BorrowerEligibilityPage() {
               onChange={(e) => setExistingEmi(Number(e.target.value))}
               className="w-full accent-blue-600 cursor-pointer"
             />
-            <div className="flex justify-between text-[10px] text-slate-400">
+            <div className="flex justify-between text-xs text-slate-400">
               <span>₹0</span>
               <span>₹2,00,000</span>
             </div>
@@ -149,7 +149,7 @@ export default function BorrowerEligibilityPage() {
               onChange={(e) => setDesiredAmount(Number(e.target.value))}
               className="w-full accent-emerald-600 cursor-pointer"
             />
-            <div className="flex justify-between text-[10px] text-slate-400">
+            <div className="flex justify-between text-xs text-slate-400">
               <span>₹25,000</span>
               <span>₹10,00,000 (RBI Cap)</span>
             </div>
@@ -172,7 +172,7 @@ export default function BorrowerEligibilityPage() {
               onChange={(e) => setTenureMonths(Number(e.target.value))}
               className="w-full accent-blue-600 cursor-pointer"
             />
-            <div className="flex justify-between text-[10px] text-slate-400">
+            <div className="flex justify-between text-xs text-slate-400">
               <span>6 Months</span>
               <span>36 Months</span>
             </div>
@@ -252,7 +252,7 @@ export default function BorrowerEligibilityPage() {
               <ShieldCheck className="w-4 h-4 text-blue-600" />
               <span>Standard Criteria Checklist</span>
             </h5>
-            <ul className="space-y-1.5 text-slate-600 dark:text-slate-400 text-[11px]">
+            <ul className="space-y-1.5 text-slate-600 dark:text-slate-400 text-xs">
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                 <span>Age between 21 and 60 years</span>

@@ -147,7 +147,7 @@ export default function LenderTransactionsPage() {
       <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-900 bg-amber-50/80 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
         <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <p className="font-bold uppercase tracking-wider text-[11px] text-amber-800 dark:text-amber-300">
+          <p className="font-bold text-xs text-amber-800 dark:text-amber-300">
             [SANDBOX TRANSACTION SIMULATOR — NO REAL MONEY MOVEMENT]
           </p>
           <p className="leading-relaxed">
@@ -203,7 +203,7 @@ export default function LenderTransactionsPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase font-bold text-slate-500">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
                 <tr>
                   <th className="px-5 py-3.5">Transaction ID & Description</th>
                   <th className="px-5 py-3.5">Type</th>
@@ -228,10 +228,10 @@ export default function LenderTransactionsPage() {
                         )}
                         <span>{t.description}</span>
                       </div>
-                      <div className="text-[11px] font-mono text-slate-400 mt-0.5">{t.id}</div>
+                      <div className="text-xs font-mono text-slate-400 mt-0.5">{t.id}</div>
                     </td>
                     <td className="px-5 py-4">
-                      <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                         {t.type.replace(/_/g, ' ')}
                       </span>
                     </td>
@@ -247,7 +247,7 @@ export default function LenderTransactionsPage() {
                       {formatRupees(Number(t.amountPaise) / 100)}
                     </td>
                     <td className="px-5 py-4 text-right">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                         {t.status.replace(/_/g, ' ')}
                       </span>
                     </td>

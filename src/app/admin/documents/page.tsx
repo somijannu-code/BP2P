@@ -56,7 +56,7 @@ export default function AdminDocumentsPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Document &amp; Participant</th>
                 <th className="px-4 py-3">SHA-256 Digest</th>
@@ -69,9 +69,9 @@ export default function AdminDocumentsPage() {
                 <tr key={d.id}>
                   <td className="px-4 py-3">
                     <div className="font-bold">{d.document_type} (#{d.participant_id})</div>
-                    <div className="text-[11px] text-slate-500">{d.file_name} • {d.mime_type}</div>
+                    <div className="text-xs text-slate-500">{d.file_name} • {d.mime_type}</div>
                   </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-slate-500">{String(d.file_hash_sha256).slice(0, 18)}...</td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate-500">{String(d.file_hash_sha256).slice(0, 18)}...</td>
                   <td className="px-4 py-3">{d.encryption_algorithm} • {d.malware_scan_status}</td>
                   <td className="px-4 py-3"><AdminStatusBadge status={d.verification_status} /></td>
                 </tr>

@@ -260,7 +260,7 @@ export default function ApplicationDetailPage() {
       {/* Visual Timeline Progress Tracker */}
       {!isTerminal ? (
         <div className="p-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
-          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-6">
+          <h4 className="text-xs font-bold text-slate-500 mb-6">
             Institutional Lifecycle Progress
           </h4>
           <div className="relative">
@@ -296,7 +296,7 @@ export default function ApplicationDetailPage() {
                         {isDone ? <CheckCircle2 className="w-4 h-4" /> : idx + 1}
                       </div>
                       <span
-                        className={`text-[11px] font-bold mt-2 leading-tight ${
+                        className={`text-xs font-bold mt-2 leading-tight ${
                           isCurrent
                             ? 'text-blue-600 dark:text-blue-400'
                             : isDone
@@ -336,13 +336,13 @@ export default function ApplicationDetailPage() {
 
           {/* Institutional Underwriting Status */}
           <div className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs space-y-4">
-            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            <h4 className="text-xs font-bold text-slate-500">
               Institutional Assessment & Risk Grading
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-[10px] text-slate-400 uppercase font-semibold block">Risk Category</span>
+                <span className="text-xs text-slate-400 font-semibold block">Risk Category</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <Award className="w-4 h-4 text-purple-600" />
                   {application.riskGrade ? `Tier ${application.riskGrade}` : 'Under Review'}
@@ -350,7 +350,7 @@ export default function ApplicationDetailPage() {
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-[10px] text-slate-400 uppercase font-semibold block">Credit Score Check</span>
+                <span className="text-xs text-slate-400 font-semibold block">Credit Score Check</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
                   {application.cibilScore ? `${application.cibilScore} (Approved)` : 'Verified / CIBIL'}
@@ -358,7 +358,7 @@ export default function ApplicationDetailPage() {
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-[10px] text-slate-400 uppercase font-semibold block">Marketplace Status</span>
+                <span className="text-xs text-slate-400 font-semibold block">Marketplace Status</span>
                 <span className="text-sm font-bold text-blue-600 dark:text-blue-400 mt-0.5 block">
                   {application.status === 'APPROVED_FOR_NEXT_STAGE' ? 'Open for Funding' : 'Pre-Listing'}
                 </span>
@@ -372,7 +372,7 @@ export default function ApplicationDetailPage() {
               <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
                 <div>
                   <span className="font-bold block">Application is listed on P2P Marketplace!</span>
-                  <span className="text-[11px] opacity-90">Individual lenders are currently reviewing and committing funds.</span>
+                  <span className="text-xs opacity-90">Individual lenders are currently reviewing and committing funds.</span>
                 </div>
                 <Link
                   href="/borrower/offers"
@@ -388,7 +388,7 @@ export default function ApplicationDetailPage() {
         {/* Right Column: Audit Event Timeline */}
         <div className="space-y-6">
           <div className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
-            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4 flex items-center gap-1.5">
+            <h4 className="text-xs font-bold text-slate-500 mb-4 flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-blue-600" />
               <span>Audit Trail & Activity Log</span>
             </h4>
@@ -406,7 +406,7 @@ export default function ApplicationDetailPage() {
                       <span className="font-bold text-slate-900 dark:text-white block">
                         {event.eventType.replace(/_/g, ' ')}
                       </span>
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-xs text-slate-400">
                         {new Date(event.createdAt).toLocaleTimeString('en-IN', {
                           hour: '2-digit',
                           minute: '2-digit',

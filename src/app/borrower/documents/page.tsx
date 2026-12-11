@@ -93,12 +93,12 @@ export default function BorrowerDocumentsPage() {
           <FolderLock className="w-6 h-6 text-emerald-400 shrink-0" />
           <div>
             <h4 className="font-bold text-white text-sm">Hardware-Grade Envelope Encryption Active</h4>
-            <p className="text-slate-300 text-[11px] mt-0.5">
+            <p className="text-slate-300 text-xs mt-0.5">
               Unique 256-bit data encryption keys (DEK) wrapped under master platform key. Zero unencrypted storage at rest.
             </p>
           </div>
         </div>
-        <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
+        <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
           <ShieldCheck className="w-3.5 h-3.5" /> AES-256-GCM
         </span>
       </div>
@@ -138,7 +138,7 @@ export default function BorrowerDocumentsPage() {
 
       {/* Vaulted Documents Listing */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
-        <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+        <h4 className="text-xs font-bold text-slate-500 flex items-center gap-2">
           <FileCheck className="w-4 h-4 text-blue-600" />
           <span>Vaulted Repository Records ({documents.length})</span>
         </h4>
@@ -168,7 +168,7 @@ export default function BorrowerDocumentsPage() {
                     <span className="font-bold text-slate-900 dark:text-white block">
                       {doc.documentType.replace(/_/g, ' ')}
                     </span>
-                    <span className="text-[11px] text-slate-400 block font-mono">
+                    <span className="text-xs text-slate-400 block font-mono">
                       {doc.originalFilename || `doc_${doc.id}.enc`} • Uploaded{' '}
                       {new Date(doc.createdAt).toLocaleDateString('en-IN', {
                         day: '2-digit',
@@ -180,11 +180,11 @@ export default function BorrowerDocumentsPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+                  <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
                     <Lock className="w-3 h-3" />
                     Encrypted
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     {doc.verificationStatus || 'VERIFIED'}
                   </span>
                 </div>

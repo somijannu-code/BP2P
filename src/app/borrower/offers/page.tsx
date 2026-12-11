@@ -111,7 +111,7 @@ export default function BorrowerOffersPage() {
           <ShieldCheck className="w-4 h-4 text-blue-600" />
           <span>Model A Decentralized Funding Transparency</span>
         </div>
-        <p className="text-blue-800/90 dark:text-blue-300 leading-relaxed text-[11px]">
+        <p className="text-blue-800/90 dark:text-blue-300 leading-relaxed text-xs">
           Under Reserve Bank of India NBFC-P2P Directions, Bankscart enforces Model A (Manual Marketplace & Explicit Individual Lender Selection). Each lender individually reviews your loan profile and voluntarily pledges their capital. When commitments reach 100%, loan formation readiness is verified and a tri-party agreement is published for digital signature.
         </p>
       </div>
@@ -160,7 +160,7 @@ export default function BorrowerOffersPage() {
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                   <div>
-                    <span className="text-[11px] font-mono font-semibold text-slate-500">
+                    <span className="text-xs font-mono font-semibold text-slate-500">
                       Listing #{offer.listingReference || `LR-${offer.id}`}
                     </span>
                     <h3 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
@@ -197,7 +197,7 @@ export default function BorrowerOffersPage() {
                       style={{ width: `${progressPercent}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <div className="flex items-center justify-between text-xs text-slate-500">
                     <span className="flex items-center gap-1">
                       <Users className="w-3.5 h-3.5 text-slate-400" />
                       {offer.eligibleLenderCount || 0} Individual Investors Committed
@@ -208,7 +208,7 @@ export default function BorrowerOffersPage() {
 
                 {/* Action Row */}
                 <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                  <div className="text-slate-500 text-[11px]">
+                  <div className="text-slate-500 text-xs">
                     {isFullyFunded
                       ? 'Loan formation readiness verified. Execute agreement to disburse.'
                       : 'Marketplace listing active. Lenders are reviewing your loan request.'}

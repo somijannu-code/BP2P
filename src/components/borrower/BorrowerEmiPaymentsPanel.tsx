@@ -106,10 +106,10 @@ export function BorrowerEmiPaymentsPanel() {
     <div id="pay-emi" className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+          <h4 className="text-xs font-bold text-slate-500 flex items-center gap-2">
             <Landmark className="w-4 h-4 text-blue-600" /> Pay your EMI
           </h4>
-          <p className="text-[11px] text-slate-500 mt-0.5 max-w-xl">
+          <p className="text-xs text-slate-500 mt-0.5 max-w-xl">
             Pay from your own verified bank account into the Borrowers&apos; Escrow Account. Under RBI rules the money is paid out to your lenders
             by the next day. Sandbox: payments are simulated — no real money moves.
           </p>
@@ -132,7 +132,7 @@ export function BorrowerEmiPaymentsPanel() {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="text-[11px] uppercase text-slate-500 border-b border-slate-100 dark:border-slate-800">
+            <thead className="text-xs text-slate-500 border-b border-slate-100 dark:border-slate-800">
               <tr>
                 <th className="py-2 px-3">Loan</th>
                 <th className="py-2 px-3">EMI</th>
@@ -162,7 +162,7 @@ export function BorrowerEmiPaymentsPanel() {
                     <td className="py-2 px-3 text-right">
                       {payable && (
                         <button type="button" onClick={() => pay(i)} disabled={busy !== null}
-                          className="px-2.5 py-1 rounded text-[11px] font-semibold bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300 hover:bg-blue-100 disabled:opacity-50">
+                          className="px-2.5 py-1 rounded text-xs font-semibold bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300 hover:bg-blue-100 disabled:opacity-50">
                           {busy === i.id ? 'Paying…' : 'Pay'}
                         </button>
                       )}
@@ -177,7 +177,7 @@ export function BorrowerEmiPaymentsPanel() {
 
       {collections.length > 0 && (
         <div className="space-y-1 border-t border-slate-100 dark:border-slate-800 pt-3">
-          <h5 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Your repayments</h5>
+          <h5 className="text-xs font-bold text-slate-500">Your repayments</h5>
           <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
             {collections.slice(0, 12).map((c) => (
               <li key={c.id} className="py-2 flex flex-wrap justify-between gap-2">

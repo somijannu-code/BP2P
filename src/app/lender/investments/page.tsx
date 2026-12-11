@@ -166,7 +166,7 @@ export default function ActiveInvestmentsPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase font-bold text-slate-500">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
                 <tr>
                   <th className="px-5 py-3.5">Agreement #</th>
                   <th className="px-5 py-3.5">Borrower (Masked)</th>
@@ -188,13 +188,13 @@ export default function ActiveInvestmentsPage() {
                     <tr key={inv.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="px-5 py-4">
                         <div className="font-bold text-slate-900 dark:text-white">{inv.agreementNumber}</div>
-                        <div className="text-[11px] text-slate-500">{inv.loanPurpose}</div>
+                        <div className="text-xs text-slate-500">{inv.loanPurpose}</div>
                       </td>
                       <td className="px-5 py-4">
                         <span className="font-mono text-slate-700 dark:text-slate-300 font-semibold">
                           {inv.borrowerCode}
                         </span>
-                        <div className="text-[10px] text-slate-400">Share: {(inv.shareBps / 100).toFixed(2)}%</div>
+                        <div className="text-xs text-slate-400">Share: {(inv.shareBps / 100).toFixed(2)}%</div>
                       </td>
                       <td className="px-5 py-4 font-bold text-slate-900 dark:text-white">
                         {formatRupees(committed)}
@@ -203,19 +203,19 @@ export default function ActiveInvestmentsPage() {
                         <div className="font-semibold text-emerald-600 dark:text-emerald-400">
                           {(inv.interestRateBps / 100).toFixed(2)}% p.a.
                         </div>
-                        <div className="text-[11px] text-slate-500">{inv.tenureMonths} Months EMI</div>
+                        <div className="text-xs text-slate-500">{inv.tenureMonths} Months EMI</div>
                       </td>
                       <td className="px-5 py-4">
                         <div className="font-semibold text-slate-800 dark:text-slate-200">
                           {formatRupees(outstanding)} outst.
                         </div>
-                        <div className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                        <div className="text-xs text-emerald-600 dark:text-emerald-400">
                           +{formatRupees(recovered + interestEarned)} total rec.
                         </div>
                       </td>
                       <td className="px-5 py-4">
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${
                             inv.currentDpd === 0
                               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
                               : 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'

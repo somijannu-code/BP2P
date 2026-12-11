@@ -21,13 +21,13 @@ export function Footer({ openGrievance }: FooterProps) {
               <p className="font-semibold text-slate-900 dark:text-slate-200">
                 Bankscart P2P Lending Platform
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Model A Manual Marketplace • Reserve Bank of India NBFC-P2P Directions, 2025
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-[11px]">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
             <Badge variant="warning" size="sm" dot>
               Sandbox preview — no real money
             </Badge>
@@ -38,7 +38,7 @@ export function Footer({ openGrievance }: FooterProps) {
         </div>
 
         {/* Public Grievance Redressal Officer & Escalation Notice under Paragraphs 52 & 53 */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <Scale className="w-4 h-4 text-brand-600 dark:text-brand-400" />
@@ -49,7 +49,7 @@ export function Footer({ openGrievance }: FooterProps) {
             <p className="leading-relaxed">
               In accordance with Paragraph 52 of RBI Master Direction – NBFC-P2P Directions, 2025, for any customer grievance or operational concern, participants may contact our designated officer:
             </p>
-            <div className="space-y-0.5 text-[11px] text-slate-700 dark:text-slate-300">
+            <div className="space-y-0.5 text-xs text-slate-700 dark:text-slate-300">
               <p><strong>Designation:</strong> Principal Grievance Redressal Officer (Designate)</p>
               <p><strong>Address:</strong> to be published on registration</p>
               <p><strong>Email:</strong> {GRIEVANCE_EMAIL ? <a href={`mailto:${GRIEVANCE_EMAIL}`} className="text-brand-600 dark:text-brand-400 hover:underline">{GRIEVANCE_EMAIL}</a> : <span className="text-slate-500">to be published on registration — meanwhile use the form below</span>}</p>
@@ -79,7 +79,7 @@ export function Footer({ openGrievance }: FooterProps) {
             <p className="leading-relaxed">
               Pursuant to Paragraph 52, if a complaint is not disposed within <strong>one month (30 calendar days)</strong> under Paragraph 51 or if the resolution is unsatisfactory, you may escalate to the Officer-in-Charge of the RBI Regional Office. Where eligible under scheme applicability and jurisdiction criteria (Paragraph 53), complaints may be lodged under the <strong>Reserve Bank – Integrated Ombudsman Scheme, 2021 (RB-IOS)</strong>:
             </p>
-            <div className="space-y-0.5 text-[11px] text-slate-700 dark:text-slate-300">
+            <div className="space-y-0.5 text-xs text-slate-700 dark:text-slate-300">
               <p><strong>Online Portal:</strong> <a href="https://cms.rbi.org.in" target="_blank" rel="noopener noreferrer" className="text-brand-600 dark:text-brand-400 hover:underline">https://cms.rbi.org.in</a></p>
               <p><strong>Email:</strong> <span className="text-slate-500">crpc@rbi.org.in</span></p>
               <p><strong>Toll-Free Helpline:</strong> 14448 (09:30 to 17:15 IST)</p>
@@ -89,7 +89,7 @@ export function Footer({ openGrievance }: FooterProps) {
         </div>
 
         {/* Regulatory Disclosure Disclaimer under Paragraph 46 */}
-        <div className="p-4 rounded-lg bg-slate-50 dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 space-y-1 leading-relaxed">
+        <div className="p-4 rounded-lg bg-slate-50 dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 space-y-1 leading-relaxed">
           <p className="font-semibold text-slate-700 dark:text-slate-300">
             Statutory Risk Notice (RBI Master Direction – NBFC-P2P Directions, 2025 Paragraph 46):
           </p>
@@ -98,7 +98,7 @@ export function Footer({ openGrievance }: FooterProps) {
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800/60">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800/60">
           <p>© {new Date().getFullYear()} Bankscart. All rights reserved.</p>
           <p>Pre-registration preview • not an RBI-registered platform yet</p>
         </div>

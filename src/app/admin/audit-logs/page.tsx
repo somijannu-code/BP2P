@@ -68,7 +68,7 @@ export default function AdminAuditLogsPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Timestamp</th>
                 <th className="px-4 py-3">Actor / Role</th>
@@ -80,11 +80,11 @@ export default function AdminAuditLogsPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {logs.map((l) => (
                 <tr key={l.id}>
-                  <td className="px-4 py-2.5 font-mono text-[11px]">{String(l.created_at).slice(0, 19).replace('T', ' ')}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs">{String(l.created_at).slice(0, 19).replace('T', ' ')}</td>
                   <td className="px-4 py-2.5">{l.actor_role} (#{l.actor_id || '-'})</td>
                   <td className="px-4 py-2.5 font-mono text-indigo-600 dark:text-indigo-400">{l.action_type}</td>
-                  <td className="px-4 py-2.5 font-mono text-[11px]">{l.target_entity_type}:{l.target_entity_id}</td>
-                  <td className="px-4 py-2.5 font-mono text-[10px] text-slate-500 max-w-xs truncate">{JSON.stringify(l.details || {})}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs">{l.target_entity_type}:{l.target_entity_id}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-500 max-w-xs truncate">{JSON.stringify(l.details || {})}</td>
                 </tr>
               ))}
             </tbody>

@@ -52,12 +52,12 @@ export default function BorrowerSettingsPage() {
                 <span className="font-bold text-slate-900 dark:text-white block">
                   Credit Information Companies (CIC) Data Pull Consent
                 </span>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   TransUnion CIBIL, Equifax, Experian, CRIF High Mark • Valid for 180 Days
                 </span>
               </div>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 shrink-0">
+            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 shrink-0">
               Active Consent
             </span>
           </div>
@@ -69,12 +69,12 @@ export default function BorrowerSettingsPage() {
                 <span className="font-bold text-slate-900 dark:text-white block">
                   Model A Operating Model Disclosure Affirmation
                 </span>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   Affirmative confirmation of decentralized manual lender funding & zero platform guarantee
                 </span>
               </div>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 shrink-0">
+            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 shrink-0">
               Affirmed
             </span>
           </div>
@@ -86,12 +86,12 @@ export default function BorrowerSettingsPage() {
                 <span className="font-bold text-slate-900 dark:text-white block">
                   Document Vault Cryptographic Storage Consent
                 </span>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   AES-256-GCM envelope encryption and SHA-256 verification storage for KYC records
                 </span>
               </div>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 shrink-0">
+            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 shrink-0">
               Active
             </span>
           </div>
@@ -122,7 +122,7 @@ export default function BorrowerSettingsPage() {
             <span className="font-bold text-slate-900 dark:text-white block">
               Current Active Session
             </span>
-            <span className="text-[11px] text-slate-500">
+            <span className="text-xs text-slate-500">
               Authenticated via HTTP-only secure cookie • Role: BORROWER
             </span>
           </div>

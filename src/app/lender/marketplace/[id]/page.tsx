@@ -147,25 +147,25 @@ export default function OpportunityDetailPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Target Loan</span>
+                <span className="text-xs font-bold text-slate-400 block">Target Loan</span>
                 <span className="text-base font-bold text-slate-900 dark:text-white">
                   {formatRupees(targetPrincipal)}
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Contractual Rate</span>
+                <span className="text-xs font-bold text-slate-400 block">Contractual Rate</span>
                 <span className="text-base font-bold text-emerald-600 dark:text-emerald-400">
                   {interestRate.toFixed(2)}% p.a.
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Tenure</span>
+                <span className="text-xs font-bold text-slate-400 block">Tenure</span>
                 <span className="text-base font-bold text-slate-900 dark:text-white">
                   {tenureMonths} Months
                 </span>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Borrower EMI</span>
+                <span className="text-xs font-bold text-slate-400 block">Borrower EMI</span>
                 <span className="text-base font-bold text-slate-900 dark:text-white">
                   {monthlyEmi > 0 ? formatRupees(monthlyEmi) : kfs.monthlyEMI || 'Calculated'}
                 </span>
@@ -214,19 +214,19 @@ export default function OpportunityDetailPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
               <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Industry Segment</span>
+                <span className="text-xs font-bold text-slate-400 block">Industry Segment</span>
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                   {opp.borrowerIndustry || 'Verified Salaried / Services'}
                 </span>
               </div>
               <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Income Band / City</span>
+                <span className="text-xs font-bold text-slate-400 block">Income Band / City</span>
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                   {opp.borrowerIncomeBracket || 'Income not assessed'} ({opp.borrowerCityTier || 'Not disclosed'})
                 </span>
               </div>
               <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Internal Sandbox Score</span>
+                <span className="text-xs font-bold text-slate-400 block">Internal Sandbox Score</span>
                 <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
                   {opp.internalScore ?? 'Not assessed'} (Not Bureau Rating{opp.assessedAt ? `; assessed ${String(opp.assessedAt).slice(0, 10)}` : ''})
                 </span>
@@ -239,7 +239,7 @@ export default function OpportunityDetailPage() {
         <div className="space-y-6">
           <div className="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-white dark:bg-slate-900 p-6 space-y-5 shadow-2xs">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block mb-1">
+              <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 block mb-1">
                 Funding Progress
               </span>
               <div className="text-2xl font-bold text-slate-900 dark:text-white">
@@ -262,7 +262,7 @@ export default function OpportunityDetailPage() {
                 <span>Available to Commit:</span>
                 <span className="text-indigo-700 dark:text-indigo-300">{formatRupees(remainingPrincipal)}</span>
               </div>
-              <div className="flex justify-between text-[11px] text-slate-500">
+              <div className="flex justify-between text-xs text-slate-500">
                 <span>Single Lender Cap:</span>
                 <span>₹50,000 (RBI Para 28)</span>
               </div>
@@ -276,7 +276,7 @@ export default function OpportunityDetailPage() {
               Make Explicit Commitment
             </button>
 
-            <div className="text-[11px] text-slate-400 space-y-1">
+            <div className="text-xs text-slate-400 space-y-1">
               <p className="flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Model A: Explicit individual selection
               </p>

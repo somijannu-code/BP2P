@@ -68,7 +68,7 @@ export default function AdminComplianceCentrePage() {
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+          <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             <tr>
               <th className="px-4 py-3">Task &amp; Evidence</th>
               <th className="px-4 py-3">Status / Formal Sign-Off</th>
@@ -81,7 +81,7 @@ export default function AdminComplianceCentrePage() {
               <tr key={t.id}>
                 <td className="px-4 py-3">
                   <div className="font-bold">{t.title}</div>
-                  <div className="text-[11px] text-slate-500">{t.regulatory_reference || t.category} • {t.evidence_summary}</div>
+                  <div className="text-xs text-slate-500">{t.regulatory_reference || t.category} • {t.evidence_summary}</div>
                 </td>
                 <td className="px-4 py-3 space-x-1">
                   <AdminStatusBadge status={t.status} />

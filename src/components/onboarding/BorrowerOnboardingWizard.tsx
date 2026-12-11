@@ -314,7 +314,7 @@ export default function BorrowerOnboardingWizard() {
                   />
                   <div className="text-xs text-slate-700 dark:text-slate-300">
                     <span className="font-semibold block">Politically Exposed Person (PEP) Declaration</span>
-                    <span className="text-slate-500 block text-[11px] mt-0.5">
+                    <span className="text-slate-500 block text-xs mt-0.5">
                       Check this box if you or any close relative holds a prominent public function (RBI Master Direction on KYC).
                     </span>
                   </div>

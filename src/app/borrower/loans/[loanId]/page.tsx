@@ -144,7 +144,7 @@ export default function BorrowerLoanDetailPage() {
       {/* Amortization Schedule Table */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
-          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+          <h4 className="text-xs font-bold text-slate-500">
             Reducing Balance Repayment Schedule
           </h4>
           <span className="text-xs text-slate-400">Strict Model A Individual Lender Attribution</span>
@@ -153,7 +153,7 @@ export default function BorrowerLoanDetailPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase text-[10px] tracking-wider font-semibold">
+              <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-xs font-semibold">
                 <th className="py-2.5 px-3">#</th>
                 <th className="py-2.5 px-3">Due Date</th>
                 <th className="py-2.5 px-3">Principal</th>
@@ -192,7 +192,7 @@ export default function BorrowerLoanDetailPage() {
                     </td>
                     <td className="py-3 px-3">
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                           isPaid
                             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                             : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'

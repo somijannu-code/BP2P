@@ -130,7 +130,7 @@ export default function AdminLenderDetailPage() {
               <div key={c.id} className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="font-mono font-bold">UDIN: {c.ca_udin} • Net Worth: {formatRupees(Number(c.ca_certified_net_worth_paise) / 100)}</div>
-                  <div className="text-[11px] text-slate-500">Status: <AdminStatusBadge status={c.status} /> • Submitted by {c.submitter_label || c.maker_label || '-'}{c.checker_label ? ` • Checker: ${c.checker_label}` : ''}</div>
+                  <div className="text-xs text-slate-500">Status: <AdminStatusBadge status={c.status} /> • Submitted by {c.submitter_label || c.maker_label || '-'}{c.checker_label ? ` • Checker: ${c.checker_label}` : ''}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button onClick={() => handleCaAction(String(c.id), 'MAKER')} className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 font-semibold">
@@ -164,7 +164,7 @@ export default function AdminLenderDetailPage() {
         </form>
         {(data.notes || []).map((n: any) => (
           <div key={n.id} className="p-2 rounded bg-slate-50 dark:bg-slate-800/50">
-            <span className="text-[11px] text-slate-500">{n.author_label || n.author_role} • {String(n.created_at).slice(0, 19).replace('T', ' ')}: </span>
+            <span className="text-xs text-slate-500">{n.author_label || n.author_role} • {String(n.created_at).slice(0, 19).replace('T', ' ')}: </span>
             {n.note_text}
           </div>
         ))}

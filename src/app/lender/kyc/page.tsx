@@ -29,13 +29,13 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 function StatusBadge({ status, isSimulated }: { status?: string; isSimulated?: boolean }) {
   if (status === 'VERIFIED') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
         <CheckCircle2 className="w-3 h-3" /> {isSimulated ? 'Verified (Simulated Sandbox)' : 'Verified'}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
       <Clock className="w-3 h-3" /> {(status || 'NOT_STARTED').replace(/_/g, ' ')}
     </span>
   );
@@ -132,7 +132,7 @@ export default function LenderKycPage() {
       <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-900 bg-amber-50/80 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
         <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <p className="font-bold uppercase tracking-wider text-[11px] text-amber-800 dark:text-amber-300">
+          <p className="font-bold text-xs text-amber-800 dark:text-amber-300">
             Pre-Registration Sandbox Notice
           </p>
           <p className="leading-relaxed">
@@ -154,7 +154,7 @@ export default function LenderKycPage() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">PAN Verification</h3>
-                <p className="text-[11px] text-slate-500">Income Tax Department NSDL Gateway</p>
+                <p className="text-xs text-slate-500">Income Tax Department NSDL Gateway</p>
               </div>
             </div>
             <StatusBadge status={panPillar.status} isSimulated={panPillar.isSimulated} />
@@ -185,7 +185,7 @@ export default function LenderKycPage() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">Aadhaar Offline eKYC</h3>
-                <p className="text-[11px] text-slate-500">UIDAI Paperless XML / DigiLocker</p>
+                <p className="text-xs text-slate-500">UIDAI Paperless XML / DigiLocker</p>
               </div>
             </div>
             <StatusBadge status={aadhaarPillar.status} isSimulated={aadhaarPillar.isSimulated} />
@@ -214,7 +214,7 @@ export default function LenderKycPage() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">Bank Account Penny-Drop</h3>
-                <p className="text-[11px] text-slate-500">NPCI / IMPS Ownership Check</p>
+                <p className="text-xs text-slate-500">NPCI / IMPS Ownership Check</p>
               </div>
             </div>
             <StatusBadge status={bankPillar.status} isSimulated={bankPillar.isSimulated} />
@@ -245,7 +245,7 @@ export default function LenderKycPage() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">CKYCR Registry Access</h3>
-                <p className="text-[11px] text-slate-500">CERSAI Central KYC Records Registry</p>
+                <p className="text-xs text-slate-500">CERSAI Central KYC Records Registry</p>
               </div>
             </div>
             <StatusBadge status={ckycPillar.status} isSimulated={ckycPillar.isSimulated} />

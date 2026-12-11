@@ -290,7 +290,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
       <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-start gap-3 text-xs">
         <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
         <div className="space-y-0.5">
-          <span className="font-bold text-amber-900 dark:text-amber-200 tracking-wide uppercase">
+          <span className="font-bold text-amber-900 dark:text-amber-200">
             SANDBOX / SIMULATED VERIFICATION ENVIRONMENT
           </span>
           <p className="text-amber-800 dark:text-amber-300">
@@ -421,7 +421,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                   <div className="text-xs text-slate-600 dark:text-slate-400 font-mono">
                     {panCase?.inputIdentifierMasked || 'Not Submitted'}
                   </div>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     {panCase?.status === 'VERIFIED'
                       ? `Format valid. Score: ${panCase.matchScore}%`
                       : 'Income Tax §139A validation & name matching.'}
@@ -449,7 +449,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                   <div className="text-xs text-slate-600 dark:text-slate-400 font-mono">
                     {bankCase?.inputIdentifierMasked || 'Not Submitted'}
                   </div>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     {bankCase?.status === 'VERIFIED'
                       ? `IMPS validated. Score: ${bankCase.matchScore}%`
                       : 'Dual escrow disbursal & repayment ownership.'}
@@ -477,7 +477,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                   <div className="text-xs text-slate-600 dark:text-slate-400 font-mono">
                     {ckycCase?.normalizedResult?.ckycRecord?.ckycNumber || 'Not Looked Up'}
                   </div>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     {ckycCase?.status === 'VERIFIED'
                       ? 'CERSAI 14-digit record downloaded.'
                       : 'CERSAI centralized KYC repository lookup.'}
@@ -536,7 +536,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           <CardContent className="p-5 space-y-5">
             {/* Quick Test Scenarios */}
             <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
-              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 Quick Synthetic Test Presets
               </span>
               <div className="flex flex-wrap gap-2 text-xs">
@@ -598,7 +598,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                     className="w-full px-3 py-2 text-xs font-mono uppercase bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
                     required
                   />
-                  <p className="text-[10px] text-slate-400">Never logged in plaintext; stored encrypted with AES-256-GCM.</p>
+                  <p className="text-xs text-slate-400">Never logged in plaintext; stored encrypted with AES-256-GCM.</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -625,7 +625,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                   onChange={(e) => setPanConsentChecked(e.target.checked)}
                   className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                 />
-                <label htmlFor="panConsentCheck" className="text-slate-600 dark:text-slate-300 text-[11px] leading-tight">
+                <label htmlFor="panConsentCheck" className="text-slate-600 dark:text-slate-300 text-xs leading-tight">
                   <span className="font-bold">Affirmative Statutory Consent (DPDP Act §6):</span> I authorize Bankscart to verify my PAN coordinates against the issuing registry for Customer Identification Procedures.
                 </label>
               </div>
@@ -663,20 +663,20 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
                   <div>
-                    <span className="text-slate-400 text-[10px] uppercase block">Masked PAN</span>
+                    <span className="text-slate-400 text-xs block">Masked PAN</span>
                     <span className="font-bold">{panCase.inputIdentifierMasked}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-[10px] uppercase block">Match Score</span>
+                    <span className="text-slate-400 text-xs block">Match Score</span>
                     <span className="font-bold">{panCase.matchScore ?? 0}%</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-[10px] uppercase block">Entity Type</span>
+                    <span className="text-slate-400 text-xs block">Entity Type</span>
                     <span className="font-bold">{panCase.normalizedResult?.entityType || 'INDIVIDUAL'}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-[10px] uppercase block">Provider Ref</span>
-                    <span className="font-bold text-[10px]">{panCase.providerReference}</span>
+                    <span className="text-slate-400 text-xs block">Provider Ref</span>
+                    <span className="font-bold text-xs">{panCase.providerReference}</span>
                   </div>
                 </div>
 
@@ -714,7 +714,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           <CardContent className="p-5 space-y-5">
             {/* Quick Test Presets */}
             <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
-              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 Quick Synthetic Test Presets
               </span>
               <div className="flex flex-wrap gap-2 text-xs">
@@ -778,7 +778,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                     className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     required
                   />
-                  <p className="text-[10px] text-slate-400">Masked on display (XXXX-XXXX-1234).</p>
+                  <p className="text-xs text-slate-400">Masked on display (XXXX-XXXX-1234).</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -820,7 +820,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                   onChange={(e) => setBankConsentChecked(e.target.checked)}
                   className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                 />
-                <label htmlFor="bankConsentCheck" className="text-slate-600 dark:text-slate-300 text-[11px] leading-tight">
+                <label htmlFor="bankConsentCheck" className="text-slate-600 dark:text-slate-300 text-xs leading-tight">
                   <span className="font-bold">Affirmative Statutory Consent (DPDP Act §6):</span> I authorize Bankscart to execute an automated penny-drop validation instruction to confirm my bank account ownership for dual escrow servicing.
                 </label>
               </div>
@@ -858,20 +858,20 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
                   <div>
-                    <span className="text-slate-400 text-[10px] uppercase block">Masked Account</span>
+                    <span className="text-slate-400 text-xs block">Masked Account</span>
                     <span className="font-bold">{bankCase.inputIdentifierMasked}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-[10px] uppercase block">Name Match</span>
+                    <span className="text-slate-400 text-xs block">Name Match</span>
                     <span className="font-bold">{bankCase.matchScore ?? 0}%</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-[10px] uppercase block">Simulated UTR</span>
-                    <span className="font-bold text-[10px]">{bankCase.normalizedResult?.pennyDropUtr || 'N/A'}</span>
+                    <span className="text-slate-400 text-xs block">Simulated UTR</span>
+                    <span className="font-bold text-xs">{bankCase.normalizedResult?.pennyDropUtr || 'N/A'}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-[10px] uppercase block">Provider Ref</span>
-                    <span className="font-bold text-[10px]">{bankCase.providerReference}</span>
+                    <span className="text-slate-400 text-xs block">Provider Ref</span>
+                    <span className="font-bold text-xs">{bankCase.providerReference}</span>
                   </div>
                 </div>
 
@@ -922,7 +922,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                     className="w-full px-3 py-2 text-xs font-mono uppercase bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   />
-                  <p className="text-[10px] text-slate-400">Use identifier containing &apos;0000&apos; to simulate record not found.</p>
+                  <p className="text-xs text-slate-400">Use identifier containing &apos;0000&apos; to simulate record not found.</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -948,7 +948,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                   onChange={(e) => setCkycConsentChecked(e.target.checked)}
                   className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
-                <label htmlFor="ckycConsentCheck" className="text-slate-600 dark:text-slate-300 text-[11px] leading-tight">
+                <label htmlFor="ckycConsentCheck" className="text-slate-600 dark:text-slate-300 text-xs leading-tight">
                   <span className="font-bold">Affirmative Statutory Consent (DPDP Act §6):</span> I authorize Bankscart to search CERSAI Central KYC Registry to retrieve my verified KYC records.
                 </label>
               </div>
@@ -977,15 +977,15 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 {ckycCase.normalizedResult?.ckycRecord ? (
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-400 text-[10px] uppercase block">14-Digit CKYC Number</span>
+                      <span className="text-slate-400 text-xs block">14-Digit CKYC Number</span>
                       <span className="font-mono font-bold">{ckycCase.normalizedResult.ckycRecord.ckycNumber}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 text-[10px] uppercase block">OVD Document</span>
+                      <span className="text-slate-400 text-xs block">OVD Document</span>
                       <span className="font-bold">{ckycCase.normalizedResult.ckycRecord.ovdType}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 text-[10px] uppercase block">Reporting Bank</span>
+                      <span className="text-slate-400 text-xs block">Reporting Bank</span>
                       <span className="font-bold">{ckycCase.normalizedResult.ckycRecord.reportingEntity}</span>
                     </div>
                   </div>
@@ -1036,11 +1036,11 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                         >
                           {c.status}
                         </Badge>
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-xs text-slate-400 font-mono">
                           {new Date(c.createdAt).toLocaleString()}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 flex items-center gap-2 font-mono">
+                      <div className="text-xs text-slate-500 flex items-center gap-2 font-mono">
                         <span>ID: {c.inputIdentifierMasked}</span>
                         <span>•</span>
                         <span>Ref: {c.providerReference}</span>

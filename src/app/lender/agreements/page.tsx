@@ -182,7 +182,7 @@ export default function LenderAgreementsPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase font-bold text-slate-500">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
                 <tr>
                   <th className="px-5 py-3.5">Agreement #</th>
                   <th className="px-5 py-3.5">Loan Purpose</th>
@@ -207,7 +207,7 @@ export default function LenderAgreementsPage() {
                           <FileCheck2 className="w-4 h-4 text-indigo-600" />
                           <span>{a.agreement_number}</span>
                         </div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">
+                        <div className="text-xs text-slate-400 mt-0.5">
                           Created: {new Date(a.created_at).toLocaleDateString()}
                         </div>
                       </td>
@@ -221,18 +221,18 @@ export default function LenderAgreementsPage() {
                         <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
                           {rate.toFixed(2)}% p.a.
                         </div>
-                        <div className="text-[11px] text-slate-500">{a.tenure_months} Months</div>
+                        <div className="text-xs text-slate-500">{a.tenure_months} Months</div>
                       </td>
                       <td className="px-5 py-4 font-semibold text-slate-800 dark:text-slate-200">
                         {formatRupees(emi)}
                       </td>
                       <td className="px-5 py-4">
                         {isAccepted ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
                             <CheckCircle2 className="w-3 h-3" /> Fully Executed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
                             <Clock className="w-3 h-3" /> {a.status.replace(/_/g, ' ')}
                           </span>
                         )}
@@ -264,7 +264,7 @@ export default function LenderAgreementsPage() {
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   Agreement #{detailModal.agreement.agreement_number} (v{detailModal.agreement.current_version_number})
                 </h3>
-                <span className="text-[11px] font-mono text-slate-400">
+                <span className="text-xs font-mono text-slate-400">
                   SHA-256: {detailModal.activeVersion?.content_hash || 'Pending'}
                 </span>
               </div>

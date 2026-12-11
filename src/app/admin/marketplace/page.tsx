@@ -69,7 +69,7 @@ export default function AdminMarketplaceOversightPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Listing / Code</th>
                 <th className="px-4 py-3">Target / Funded / Remaining</th>
@@ -83,11 +83,11 @@ export default function AdminMarketplaceOversightPage() {
                 <tr key={l.id}>
                   <td className="px-4 py-3">
                     <div className="font-bold">Listing #{l.id} ({l.anonymized_borrower_code})</div>
-                    <div className="text-[11px] text-slate-500">{l.risk_grade} • {l.tenure_months}M @ {(l.interest_rate_bps / 100).toFixed(2)}%</div>
+                    <div className="text-xs text-slate-500">{l.risk_grade} • {l.tenure_months}M @ {(l.interest_rate_bps / 100).toFixed(2)}%</div>
                   </td>
                   <td className="px-4 py-3">
                     <div>Target: {formatRupees(Number(l.target_principal_paise) / 100)}</div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-xs text-slate-500">
                       Funded: {formatRupees(Number(l.funded_principal_paise) / 100)} • Rem: {formatRupees(Number(l.remaining_principal_paise) / 100)}
                     </div>
                   </td>

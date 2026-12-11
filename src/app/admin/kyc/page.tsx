@@ -96,7 +96,7 @@ export default function AdminKycOperationsPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Participant &amp; Type</th>
                 <th className="px-4 py-3">Mode / Provider</th>
@@ -109,11 +109,11 @@ export default function AdminKycOperationsPage() {
                 <tr key={c.id}>
                   <td className="px-4 py-3">
                     <div className="font-bold">#{c.participant_id} • {c.verification_type}</div>
-                    <div className="text-[11px] text-slate-500">{c.email} • ID: {c.input_identifier_masked}</div>
+                    <div className="text-xs text-slate-500">{c.email} • ID: {c.input_identifier_masked}</div>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-mono text-[11px]">{c.verificationMode}</div>
-                    <div className="text-[11px] text-slate-500">{c.provider_name}</div>
+                    <div className="font-mono text-xs">{c.verificationMode}</div>
+                    <div className="text-xs text-slate-500">{c.provider_name}</div>
                   </td>
                   <td className="px-4 py-3"><AdminStatusBadge status={c.status} /></td>
                   <td className="px-4 py-3 text-right space-x-1.5">

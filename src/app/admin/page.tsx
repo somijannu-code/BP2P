@@ -100,7 +100,7 @@ export default function AdminOverviewPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+              <thead className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
                 <tr>
                   <th className="py-2 pr-4">Timestamp</th>
                   <th className="py-2 pr-4">Actor Role</th>
@@ -111,10 +111,10 @@ export default function AdminOverviewPage() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {data.recentAuditEvents.map((ev: any) => (
                   <tr key={ev.id}>
-                    <td className="py-2 pr-4 font-mono text-[11px] text-slate-500">{String(ev.created_at).slice(0, 19).replace('T', ' ')}</td>
+                    <td className="py-2 pr-4 font-mono text-xs text-slate-500">{String(ev.created_at).slice(0, 19).replace('T', ' ')}</td>
                     <td className="py-2 pr-4 font-semibold">{ev.actor_role}</td>
                     <td className="py-2 pr-4 font-mono text-indigo-600 dark:text-indigo-400">{ev.action_type}</td>
-                    <td className="py-2 pr-4 font-mono text-[11px]">{ev.target_entity_type}:{ev.target_entity_id}</td>
+                    <td className="py-2 pr-4 font-mono text-xs">{ev.target_entity_type}:{ev.target_entity_id}</td>
                   </tr>
                 ))}
               </tbody>

@@ -70,7 +70,7 @@ export default function AdminGrievancesPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Ticket #</th>
                 <th className="px-4 py-3">Subject &amp; Category</th>
@@ -84,7 +84,7 @@ export default function AdminGrievancesPage() {
                   <td className="px-4 py-3 font-mono font-bold">{t.ticket_number}</td>
                   <td className="px-4 py-3">
                     <div className="font-semibold">{t.subject}</div>
-                    <div className="text-[11px] text-slate-500">{t.category} • Participant #{t.participant_id}</div>
+                    <div className="text-xs text-slate-500">{t.category} • Participant #{t.participant_id}</div>
                   </td>
                   <td className="px-4 py-3 space-x-1">
                     <AdminStatusBadge status={t.priority} />

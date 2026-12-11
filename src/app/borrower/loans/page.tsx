@@ -180,7 +180,7 @@ export default function BorrowerLoansPage() {
                       Loan Account #{loanId}
                     </span>
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                         loan.account_status === 'ACTIVE'
                           ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                           : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
@@ -189,7 +189,7 @@ export default function BorrowerLoansPage() {
                       {loan.account_status || 'ACTIVE'}
                     </span>
                     {loan.dpd_bucket && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                         {loan.dpd_bucket}
                       </span>
                     )}
@@ -205,7 +205,7 @@ export default function BorrowerLoansPage() {
 
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-6 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-800">
                   <div className="text-left sm:text-right">
-                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">Outstanding</span>
+                    <span className="text-xs text-slate-400 font-semibold block">Outstanding</span>
                     <span className="text-base font-bold text-slate-900 dark:text-white">
                       ₹{outstandingRupees.toLocaleString('en-IN')}
                     </span>
@@ -213,7 +213,7 @@ export default function BorrowerLoansPage() {
 
                   {emiRupees > 0 && (
                     <div className="text-left sm:text-right">
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold block">Monthly EMI</span>
+                      <span className="text-xs text-slate-400 font-semibold block">Monthly EMI</span>
                       <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">
                         ₹{emiRupees.toLocaleString('en-IN')}
                       </span>

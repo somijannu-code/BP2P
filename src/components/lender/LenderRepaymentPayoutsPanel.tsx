@@ -75,13 +75,13 @@ export function LenderRepaymentPayoutsPanel() {
             <li key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <div className="text-xs font-bold text-slate-800 dark:text-slate-200">{p.agreement_number} · EMI #{p.installment_number} · {rupees(p.amount_paise)}</div>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Borrower paid {day(p.received_on)}
                   {p.status === 'PAID' && <> · paid {day(p.paid_on)} to {p.beneficiary_account_masked}</>}
                   {p.simulation_marker && <> · Sandbox (simulated)</>}
                 </p>
               </div>
-              <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${LABEL[p.status].cls}`}>{LABEL[p.status].text}</span>
+              <span className={`text-xs font-semibold px-2 py-0.5 rounded ${LABEL[p.status].cls}`}>{LABEL[p.status].text}</span>
             </li>
           ))}
         </ul>

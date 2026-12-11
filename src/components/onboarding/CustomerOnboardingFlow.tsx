@@ -394,7 +394,7 @@ export function CustomerOnboardingFlow({
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
             Apply for transparent personal credit. Compare quotes with zero hidden charges and direct lender matching.
           </p>
-          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-[11px] font-semibold text-brand-600 dark:text-brand-400">
+          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-brand-600 dark:text-brand-400">
             Start Borrower Journey →
           </div>
         </div>
@@ -414,7 +414,7 @@ export function CustomerOnboardingFlow({
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
             Inspect vetted borrower listings on the manual Model A marketplace. Review credit grades and select individual loans.
           </p>
-          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-[11px] font-semibold text-brand-600 dark:text-brand-400">
+          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-brand-600 dark:text-brand-400">
             Start Lender Journey →
           </div>
         </div>
@@ -484,7 +484,7 @@ export function CustomerOnboardingFlow({
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-          <p className="text-[11px] text-slate-400 leading-tight">
+          <p className="text-xs text-slate-400 leading-tight">
             Must contain at least 12 characters, including uppercase, lowercase, and numbers.
           </p>
         </div>
@@ -575,7 +575,7 @@ export function CustomerOnboardingFlow({
             <AlertTriangle className="w-4 h-4 text-amber-600" />
             Sandbox Environment Simulation
           </div>
-          <p className="text-[11px] text-amber-800 dark:text-amber-400 leading-normal">
+          <p className="text-xs text-amber-800 dark:text-amber-400 leading-normal">
             Real SMTP delivery is disabled in sandbox mode. You may simulate clicking the verification link directly:
           </p>
           <Button
@@ -770,7 +770,7 @@ export function CustomerOnboardingFlow({
               <ShieldCheck className="w-4 h-4 text-amber-600" />
               Statutory Model A Risk Notice (RBI Directions 2025 §46)
             </h4>
-            <p className="text-[11px] text-amber-800 dark:text-amber-400 leading-relaxed">
+            <p className="text-xs text-amber-800 dark:text-amber-400 leading-relaxed">
               Peer-to-peer lending is uncollateralized and carries risk of capital loss. The platform does not guarantee principal returns or interest payments.
             </p>
             <label className="flex items-start gap-2 pt-1 cursor-pointer">
@@ -781,7 +781,7 @@ export function CustomerOnboardingFlow({
                 className="mt-0.5 rounded border-amber-300 text-brand-600 focus:ring-brand-500"
                 required
               />
-              <span className="text-[11px] font-semibold text-slate-900 dark:text-slate-100">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                 I understand that returns are not assured and capital is at risk.
               </span>
             </label>
@@ -850,12 +850,12 @@ export function CustomerOnboardingFlow({
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">{s.label}</h4>
                 {s.done ? (
-                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">Completed</span>
+                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Completed</span>
                 ) : (
-                  <span className="text-[10px] text-slate-400 uppercase">Next Stage</span>
+                  <span className="text-xs text-slate-400">Next Stage</span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{s.desc}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{s.desc}</p>
             </div>
           </div>
         ))}

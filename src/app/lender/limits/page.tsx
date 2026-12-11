@@ -286,7 +286,7 @@ export default function InvestmentLimitsPage() {
           <form onSubmit={handleSubmitCaCase} className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">CA Membership No.</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">CA Membership No.</label>
                 <input
                   type="text"
                   placeholder="6-digit ICAI number"
@@ -297,7 +297,7 @@ export default function InvestmentLimitsPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">ICAI UDIN (18 chars)</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">ICAI UDIN (18 chars)</label>
                 <input
                   type="text"
                   placeholder="18-character UDIN"
@@ -311,7 +311,7 @@ export default function InvestmentLimitsPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Certified Net Worth (₹)</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Certified Net Worth (₹)</label>
                 <input
                   type="number"
                   min={5000000}
@@ -322,7 +322,7 @@ export default function InvestmentLimitsPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Certificate Issue Date</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Certificate Issue Date</label>
                 <input
                   type="date"
                   value={issueDate}
@@ -364,11 +364,11 @@ export default function InvestmentLimitsPage() {
                     <div className="font-mono font-bold text-slate-800 dark:text-slate-200">
                       UDIN: {c.ca_udin}
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-xs text-slate-500">
                       Net Worth: {formatRupees(Number(c.ca_certified_net_worth_paise || 0) / 100)} • Issued {String(c.ca_cert_issue_date).slice(0, 10)}
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                     {c.status}
                   </span>
                 </div>

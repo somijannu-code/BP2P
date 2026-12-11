@@ -91,7 +91,7 @@ export default function AdminPrivacyGovernancePage() {
 
       {/* Place Statutory Legal Hold */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-        <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div className="text-xs font-bold text-slate-500">
           Place Statutory Legal Hold (Freezes DPDP Erasure)
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
@@ -138,7 +138,7 @@ export default function AdminPrivacyGovernancePage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Request &amp; Participant</th>
                 <th className="px-4 py-3">Evaluation Snapshot</th>
@@ -153,12 +153,12 @@ export default function AdminPrivacyGovernancePage() {
                     <div className="font-bold">
                       {r.request_type} • Participant #{r.participant_id} ({r.participant_type})
                     </div>
-                    <div className="text-[11px] text-slate-500">{r.reason}</div>
+                    <div className="text-xs text-slate-500">{r.reason}</div>
                     {r.export_sha256 && (
-                      <div className="font-mono text-[10px] text-slate-500">SHA-256: {String(r.export_sha256).slice(0, 18)}...</div>
+                      <div className="font-mono text-xs text-slate-500">SHA-256: {String(r.export_sha256).slice(0, 18)}...</div>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-[11px] text-slate-600 dark:text-slate-400">
+                  <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
                     {r.evaluation_snapshot?.blockerCode || r.evaluation_snapshot?.reason || 'Standard DSAR/Correction'}
                   </td>
                   <td className="px-4 py-3">
@@ -213,14 +213,14 @@ export default function AdminPrivacyGovernancePage() {
 
       {/* Statutory Retention Entries & Active Legal Holds */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
           Statutory Retention Entries &amp; Legal Holds ({(data.retentionEntries || []).length})
         </div>
         {(data.retentionEntries || []).length === 0 ? (
           <div className="p-6 text-xs text-slate-500">No record retention entries or legal holds recorded yet.</div>
         ) : (
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Participant &amp; Category</th>
                 <th className="px-4 py-3">Retention Window</th>
@@ -233,9 +233,9 @@ export default function AdminPrivacyGovernancePage() {
                 <tr key={e.id}>
                   <td className="px-4 py-3">
                     <div className="font-bold">Participant #{e.participant_id} • {e.record_category}</div>
-                    {e.legal_hold_reason && <div className="text-[11px] text-rose-600">{e.legal_hold_reason}</div>}
+                    {e.legal_hold_reason && <div className="text-xs text-rose-600">{e.legal_hold_reason}</div>}
                   </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-slate-500">
+                  <td className="px-4 py-3 font-mono text-xs text-slate-500">
                     Until {String(e.retention_end_date).slice(0, 10)}
                   </td>
                   <td className="px-4 py-3">

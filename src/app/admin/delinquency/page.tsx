@@ -50,19 +50,19 @@ export default function AdminDelinquencyPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
         <div className="p-4 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-          <div className="text-slate-500 uppercase font-semibold text-[11px]">Overdue Installments</div>
+          <div className="text-slate-500 font-semibold text-xs">Overdue Installments</div>
           <div className="text-2xl font-bold mt-1">{data.overdueInstallments || 0}</div>
         </div>
         <div className="p-4 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-          <div className="text-slate-500 uppercase font-semibold text-[11px]">Overdue Exposure</div>
+          <div className="text-slate-500 font-semibold text-xs">Overdue Exposure</div>
           <div className="text-2xl font-bold mt-1">{formatRupees(Number(data.totalOverduePaise || 0) / 100)}</div>
         </div>
         <div className="p-4 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-          <div className="text-slate-500 uppercase font-semibold text-[11px]">Open Collection Cases</div>
+          <div className="text-slate-500 font-semibold text-xs">Open Collection Cases</div>
           <div className="text-2xl font-bold mt-1">{data.openCollectionCases || 0}</div>
         </div>
         <div className="p-4 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
-          <div className="text-slate-500 uppercase font-semibold text-[11px]">Promises To Pay</div>
+          <div className="text-slate-500 font-semibold text-xs">Promises To Pay</div>
           <div className="text-2xl font-bold mt-1">{data.activePromisesToPay || 0}</div>
         </div>
       </div>
@@ -72,7 +72,7 @@ export default function AdminDelinquencyPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">DPD Bucket</th>
                 <th className="px-4 py-3">Accounts</th>

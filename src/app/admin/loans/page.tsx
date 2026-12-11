@@ -57,7 +57,7 @@ export default function AdminLoanOperationsPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Agreement #</th>
                 <th className="px-4 py-3">Principal &amp; Terms</th>
@@ -70,15 +70,15 @@ export default function AdminLoanOperationsPage() {
                 <tr key={a.id}>
                   <td className="px-4 py-3">
                     <div className="font-bold font-mono">{a.agreement_number}</div>
-                    <div className="text-[11px] text-slate-500">v{a.current_version_number || 1} • Hash: {String(a.latest_version_hash || '').slice(0, 10)}...</div>
+                    <div className="text-xs text-slate-500">v{a.current_version_number || 1} • Hash: {String(a.latest_version_hash || '').slice(0, 10)}...</div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="font-bold">{formatRupees(Number(a.principal_amount_paise) / 100)}</div>
-                    <div className="text-[11px] text-slate-500">{a.tenure_months}M @ {(a.interest_rate_bps / 100).toFixed(2)}%</div>
+                    <div className="text-xs text-slate-500">{a.tenure_months}M @ {(a.interest_rate_bps / 100).toFixed(2)}%</div>
                   </td>
                   <td className="px-4 py-3">
                     <div>Borrower: {a.borrower_accepted ? 'Signed (Sandbox)' : 'Pending'}</div>
-                    <div className="text-[11px] text-slate-500">Lenders: {a.accepted_lenders_count}/{a.participating_lenders_count}</div>
+                    <div className="text-xs text-slate-500">Lenders: {a.accepted_lenders_count}/{a.participating_lenders_count}</div>
                   </td>
                   <td className="px-4 py-3"><AdminStatusBadge status={a.status} /></td>
                 </tr>

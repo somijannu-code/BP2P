@@ -103,7 +103,7 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
             <div className="space-y-3">
               <blockquote className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg p-3">
                 {consent.currentText}
-                <span className="block mt-1 text-[11px] text-slate-500">Consent text version {consent.currentVersion}</span>
+                <span className="block mt-1 text-xs text-slate-500">Consent text version {consent.currentVersion}</span>
               </blockquote>
               <label className="flex items-start gap-2 text-xs text-slate-800 dark:text-slate-200">
                 <input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} className="mt-0.5" />

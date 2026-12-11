@@ -117,7 +117,8 @@ export async function runPhase62Tests(): Promise<SuiteResult> {
   const header = fs.readFileSync(path.join(ROOT, 'src/components/layout/Header.tsx'), 'utf8');
   check('62.12 public header has no prototype PIN lock, wallet or statement controls', !/PIN 1234|lockSession|wallet\.balance|openStatement/.test(header));
   const shell = fs.readFileSync(path.join(ROOT, 'src/components/borrower/BorrowerAppShell.tsx'), 'utf8');
-  check('62.13 borrower portal offers sign-out via the real logout API', /signOutAndRedirect/.test(shell) && /Sign out/.test(shell));
+  const portalShell = fs.readFileSync(path.join(ROOT, 'src/components/layout/PortalShell.tsx'), 'utf8');
+  check('62.13 borrower portal offers sign-out via the real logout API', /signOutAndRedirect/.test(shell) && /onSignOut/.test(shell) && /Sign out/.test(portalShell));
   const layout = fs.readFileSync(path.join(ROOT, 'src/app/layout.tsx'), 'utf8');
   check('62.14 root layout no longer wraps the app in the prototype provider', !/P2PProvider/.test(layout));
   const reg = fs.readFileSync(path.join(ROOT, 'src/app/api/v1/onboarding/register/route.ts'), 'utf8');

@@ -473,7 +473,7 @@ export default function LoanApplyPage() {
                   onChange={(e) => handleChange('amount', e.target.value)}
                   className="w-full accent-blue-600 cursor-pointer"
                 />
-                <div className="flex justify-between text-[11px] text-slate-500 mt-1">
+                <div className="flex justify-between text-xs text-slate-500 mt-1">
                   <span>Min: ₹25,000</span>
                   <span>Max: ₹10,00,000 (RBI P2P Cap)</span>
                 </div>
@@ -528,25 +528,25 @@ export default function LoanApplyPage() {
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
-                    <span className="text-[10px] text-slate-500 block uppercase font-medium">Estimated EMI</span>
+                    <span className="text-xs text-slate-500 block font-medium">Estimated EMI</span>
                     <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
                       ₹{estimatedEmi.toLocaleString('en-IN')}/mo
                     </span>
                   </div>
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
-                    <span className="text-[10px] text-slate-500 block uppercase font-medium">Total Interest</span>
+                    <span className="text-xs text-slate-500 block font-medium">Total Interest</span>
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
                       ₹{totalInterest.toLocaleString('en-IN')}
                     </span>
                   </div>
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
-                    <span className="text-[10px] text-slate-500 block uppercase font-medium">Total Repayment</span>
+                    <span className="text-xs text-slate-500 block font-medium">Total Repayment</span>
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
                       ₹{totalRepayment.toLocaleString('en-IN')}
                     </span>
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-2 text-center">
+                <p className="text-xs text-slate-500 mt-2 text-center">
                   *Calculated at benchmark 14.5% reducing balance interest rate. Actual interest rate is decided during underwriting.
                 </p>
               </div>
@@ -837,7 +837,7 @@ export default function LoanApplyPage() {
                     Indicative debt-to-income ratio (FOIR): {foirPercent}% — your own figures, not a credit decision
                   </span>
                   <span
-                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                       foirPercent <= 50
                         ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
@@ -852,7 +852,7 @@ export default function LoanApplyPage() {
                     style={{ width: `${Math.min(foirPercent, 100)}%` }}
                   />
                 </div>
-                <p className="text-[11px] text-slate-500 mt-2">
+                <p className="text-xs text-slate-500 mt-2">
                   Monthly Income: ₹{monthlyIncomeVal.toLocaleString('en-IN')} | Existing EMIs: ₹{currentEmiVal.toLocaleString('en-IN')} | Projected New EMI: ₹{projectedEmiVal.toLocaleString('en-IN')}
                 </p>
               </div>
@@ -911,7 +911,7 @@ export default function LoanApplyPage() {
             <div className="space-y-5">
               {/* Terms Overview Grid */}
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+                <h4 className="text-xs font-bold text-slate-500 mb-3">
                   Proposed Financing Terms
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -966,8 +966,8 @@ export default function LoanApplyPage() {
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">Employer:</span> {formData.employerName || 'Not specified'}</p>
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">Net Monthly:</span> ₹{(parseFloat(formData.monthlyIncome) || 0).toLocaleString('en-IN')}</p>
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">Living expenses:</span> ₹{(parseFloat(formData.monthlyExpenses) || 0).toLocaleString('en-IN')} • <span className="font-semibold text-slate-800 dark:text-slate-200">Existing EMIs:</span> ₹{(parseFloat(formData.existingMonthlyEmi) || 0).toLocaleString('en-IN')}</p>
-                    <p className="text-[11px] text-amber-700 dark:text-amber-300">Self-declared — not yet verified. {profileSaved ? 'Saved to your financial profile.' : 'Will be saved when you continue or submit.'}</p>
-                    <button type="button" onClick={() => setCurrentStep(3)} className="text-[11px] font-semibold text-blue-700 dark:text-blue-300 hover:underline">Edit income and obligations</button>
+                    <p className="text-xs text-amber-700 dark:text-amber-300">Self-declared — not yet verified. {profileSaved ? 'Saved to your financial profile.' : 'Will be saved when you continue or submit.'}</p>
+                    <button type="button" onClick={() => setCurrentStep(3)} className="text-xs font-semibold text-blue-700 dark:text-blue-300 hover:underline">Edit income and obligations</button>
                   </div>
                 </div>
               </div>
@@ -989,7 +989,7 @@ export default function LoanApplyPage() {
                   <ShieldCheck className="w-4 h-4 text-amber-600" />
                   <span>Regulatory Operating Model Disclosure (Model A)</span>
                 </div>
-                <p className="text-amber-800/90 dark:text-amber-300 leading-relaxed text-[11px]">
+                <p className="text-amber-800/90 dark:text-amber-300 leading-relaxed text-xs">
                   Bankscart operates strictly as a technology facilitator under Model A (Manual Marketplace & Explicit Individual Lender Selection). The platform does not guarantee loan funding, does not promise returns to lenders, does not underwrite loans with its own capital, and does not operate any credit-enhancement or pooling facilities.
                 </p>
               </div>
@@ -1009,7 +1009,7 @@ export default function LoanApplyPage() {
                     aria-invalid={otherP2pRupees !== '' && !otherP2pValid}
                     className="w-48 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-sm"
                   />
-                  <span className="block text-[11px] text-slate-500">Used with your request to check the ₹10,00,000 limit across all P2P platforms.</span>
+                  <span className="block text-xs text-slate-500">Used with your request to check the ₹10,00,000 limit across all P2P platforms.</span>
                 </label>
                 {BORROWER_DECLARATIONS.map((d) => (
                   <label key={d.code} className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
@@ -1022,11 +1022,11 @@ export default function LoanApplyPage() {
                     <span className="text-xs text-slate-700 dark:text-slate-300 space-y-0.5">
                       <strong className="block">{d.title}</strong>
                       <span className="block">{d.text}</span>
-                      <span className="block text-[11px] text-slate-500">{d.reference}</span>
+                      <span className="block text-xs text-slate-500">{d.reference}</span>
                     </span>
                   </label>
                 ))}
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Sandbox: no real loan is created and no money moves. Any eligibility shown is indicative only, not a credit decision.
                 </p>
               </div>

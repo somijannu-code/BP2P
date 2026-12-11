@@ -55,7 +55,7 @@ export default function AdminSystemConfigPage() {
                 <span className="font-mono font-bold">{c.config_key}</span>
                 <AdminStatusBadge status={c.is_editable ? 'EDITABLE_ADMIN' : 'IMMUTABLE_LOCKED'} />
               </div>
-              <p className="text-[11px] text-slate-500">{c.description}</p>
+              <p className="text-xs text-slate-500">{c.description}</p>
             </div>
           ))}
         </div>

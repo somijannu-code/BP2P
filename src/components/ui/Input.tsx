@@ -57,11 +57,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error ? (
-          <p id={errorId} role="alert" className="text-[11px] font-semibold text-rose-500">
+          <p id={errorId} role="alert" className="text-xs font-semibold text-rose-500">
             {error}
           </p>
         ) : helperText ? (
-          <p id={helperId} className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p id={helperId} className="text-xs text-slate-500 dark:text-slate-400">
             {helperText}
           </p>
         ) : null}
@@ -114,11 +114,11 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           {children}
         </select>
         {error ? (
-          <p id={errorId} role="alert" className="text-[11px] font-semibold text-rose-500">
+          <p id={errorId} role="alert" className="text-xs font-semibold text-rose-500">
             {error}
           </p>
         ) : helperText ? (
-          <p id={helperId} className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p id={helperId} className="text-xs text-slate-500 dark:text-slate-400">
             {helperText}
           </p>
         ) : null}

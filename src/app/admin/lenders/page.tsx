@@ -77,7 +77,7 @@ export default function AdminLendersPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Lender</th>
                 <th className="px-4 py-3">KYC / CA Net-Worth</th>
@@ -91,15 +91,15 @@ export default function AdminLendersPage() {
                 <tr key={l.participantId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                   <td className="px-4 py-3">
                     <div className="font-bold text-slate-900 dark:text-white">{l.fullName}</div>
-                    <div className="text-[11px] text-slate-500">ID #{l.participantId} • {l.email} • PAN {l.panMasked}</div>
+                    <div className="text-xs text-slate-500">ID #{l.participantId} • {l.email} • PAN {l.panMasked}</div>
                   </td>
                   <td className="px-4 py-3 space-y-1">
                     <div><AdminStatusBadge status={l.kycStatus} /></div>
-                    <div className="text-[11px] text-slate-500">CA Cert: {l.caCertVerificationStatus}</div>
+                    <div className="text-xs text-slate-500">CA Cert: {l.caCertVerificationStatus}</div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="font-semibold">{formatRupees(Number(l.committedPaise) / 100)} committed</div>
-                    <div className="text-[11px] text-slate-500">Outside P2P: {formatRupees(Number(l.outsideExposurePaise) / 100)}</div>
+                    <div className="text-xs text-slate-500">Outside P2P: {formatRupees(Number(l.outsideExposurePaise) / 100)}</div>
                   </td>
                   <td className="px-4 py-3">{l.complianceFlagsCount} open flags</td>
                   <td className="px-4 py-3 text-right">

@@ -224,7 +224,7 @@ export default function LenderSettingsPage() {
 
           <form onSubmit={handleRequestPasswordRecovery} className="space-y-4 text-xs">
             <div>
-              <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+              <label className="block text-xs font-bold text-slate-500 mb-1">
                 Account Email for Single-Use Password Reset Token
               </label>
               <input
@@ -281,16 +281,16 @@ export default function LenderSettingsPage() {
                     <span className="font-bold text-slate-800 dark:text-slate-200">
                       {p.purpose_code}
                     </span>
-                    <span className="text-[10px] font-semibold text-slate-500">
+                    <span className="text-xs font-semibold text-slate-500">
                       {p.legal_basis || 'CONSENT'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 leading-snug">{p.description}</p>
+                  <p className="text-xs text-slate-500 leading-snug">{p.description}</p>
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => handleConsentAction(p.purpose_code, 'GRANT')}
-                      className="px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
+                      className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
                     >
                       Grant / Renew
                     </button>
@@ -298,7 +298,7 @@ export default function LenderSettingsPage() {
                       <button
                         type="button"
                         onClick={() => handleConsentAction(p.purpose_code, 'WITHDRAW')}
-                        className="px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+                        className="px-2.5 py-1 rounded text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
                       >
                         Withdraw
                       </button>

@@ -135,7 +135,7 @@ export function CustomerGrievanceModal({
             <Scale className="w-4 h-4 text-brand-600 dark:text-brand-400" />
             <span>RBI Customer Grievance Redressal Framework (NBFC-P2P Directions 2025 Paragraphs 51–53)</span>
           </div>
-          <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+          <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
             Complaints are acknowledged within our 48-hour internal service target (not a statutory deadline) and disposed by the Grievance Redressal Officer within the statutory maximum of one month (30 calendar days) under Paragraph 51. Escalation details are published under Paragraph 52, and eligible unresolved disputes beyond one month may be referred to the Reserve Bank – Integrated Ombudsman Scheme (RB-IOS) subject to applicability criteria under Paragraph 53.
           </p>
         </div>
@@ -164,7 +164,7 @@ export function CustomerGrievanceModal({
           >
             <span>My Submitted Tickets</span>
             {tickets.length > 0 && (
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+              <span className="text-xs px-1.5 py-0.2 rounded-full font-mono bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
                 {tickets.length}
               </span>
             )}
@@ -228,13 +228,13 @@ export function CustomerGrievanceModal({
                 </div>
 
                 {category === 'DATA_PRIVACY_DPDP' && (
-                  <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-900 dark:text-indigo-300 leading-relaxed">
+                  <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-900 dark:text-indigo-300 leading-relaxed">
                     <strong>Data Privacy & Statutory Retention Notice:</strong> You may submit requests regarding your personal data. Under the Central Government commencement schedule for the DPDP Act, 2023 (as of 17 November 2026), Sections 6(9) and 27(1)(d) commenced on 13 November 2026, while most substantive Data Principal provisions (Sections 3–17, including statutory erasure rights) are scheduled to commence on 13 May 2027. Data deletion requests are evaluated subject to differentiated statutory retention requirements: PMLA §12(1)(a) transaction records (5 years from transaction date), PMLA §12(1)(c) & RBI KYC identity records (5 years after end of business relationship), and Companies Act §128 financial books (8 years). Non-statutory data (e.g., marketing preferences or expired tokens) may be deleted once its purpose expires.
                   </div>
                 )}
 
                 {category === 'COLLECTIONS_CONDUCT' && (
-                  <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-900 dark:text-amber-300 leading-relaxed">
+                  <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-300 leading-relaxed">
                     <strong>Code of Conduct for Recovery Notice (RBI Directions 2025 Paragraph 47):</strong> Bankscart enforces strict compliance with Paragraph 47 recovery conduct rules (distinct from broader Fair Practices Code obligations under Paragraphs 44–46). Coercive tactics, harassment, uncivil conduct, and contacting borrowers outside permitted hours (08:00 to 19:00 IST) are strictly prohibited.
                   </div>
                 )}
@@ -268,7 +268,7 @@ export function CustomerGrievanceModal({
                     onChange={(e) => setDeclared(e.target.checked)}
                     className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                   />
-                  <span className="text-[11px] text-slate-600 dark:text-slate-400 leading-normal">
+                  <span className="text-xs text-slate-600 dark:text-slate-400 leading-normal">
                     I affirm that the facts stated above are accurate and request formal review by the designated Grievance Redressal Officer pursuant to Paragraphs 51–53 of RBI NBFC-P2P Master Directions, 2025.
                   </span>
                 </label>
@@ -295,7 +295,7 @@ export function CustomerGrievanceModal({
               <div className="py-8 text-center text-slate-500">
                 <FileText className="w-8 h-8 mx-auto text-slate-400 mb-2 stroke-[1.5]" />
                 <p className="font-semibold text-xs">No grievance tickets recorded</p>
-                <p className="text-[11px] text-slate-400">Any complaints you submit will appear here with live resolution status.</p>
+                <p className="text-xs text-slate-400">Any complaints you submit will appear here with live resolution status.</p>
               </div>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800 border rounded-xl overflow-hidden">
@@ -316,18 +316,18 @@ export function CustomerGrievanceModal({
                     <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                       {t.subject}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       {t.description}
                     </p>
 
                     {t.resolution_summary && (
-                      <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-200">
+                      <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200">
                         <strong className="block font-semibold mb-0.5">Formal Officer Resolution:</strong>
                         <span>{t.resolution_summary}</span>
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1">
+                    <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
                       <span>Submitted: {new Date(t.created_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                       <span>SLA: 30 Days (RBI Mandate)</span>
                     </div>

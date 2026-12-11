@@ -180,7 +180,7 @@ export default function AdminDisbursementDeskPage() {
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Agreement</th>
                 <th className="px-4 py-3">Amount</th>
@@ -196,22 +196,22 @@ export default function AdminDisbursementDeskPage() {
                   <tr>
                     <td className="px-4 py-3">
                       <button type="button" onClick={() => showDetail(r)} className="font-bold text-indigo-700 dark:text-indigo-300 hover:underline">{r.agreementNumber}</button>
-                      <div className="text-[11px] text-slate-500">Borrower #{r.borrowerId} • {r.lenders} lender(s) • {r.tenureMonths}M @ {(r.interestRateBps / 100).toFixed(2)}%</div>
+                      <div className="text-xs text-slate-500">Borrower #{r.borrowerId} • {r.lenders} lender(s) • {r.tenureMonths}M @ {(r.interestRateBps / 100).toFixed(2)}%</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-semibold">{rupees(r.principalPaise)}</div>
-                      <div className="text-[11px] text-slate-500">Fee {rupees(r.feePaise)} • Net {rupees((BigInt(r.principalPaise) - BigInt(r.feePaise)).toString())}</div>
+                      <div className="text-xs text-slate-500">Fee {rupees(r.feePaise)} • Net {rupees((BigInt(r.principalPaise) - BigInt(r.feePaise)).toString())}</div>
                     </td>
                     <td className="px-4 py-3">
                       {r.fundingCall ? (
                         <>
                           <AdminStatusBadge status={r.fundingCall.status} />
-                          <div className="text-[11px] text-slate-500 mt-1">
+                          <div className="text-xs text-slate-500 mt-1">
                             Paid {r.fundingCall.paid}/{r.fundingCall.total}
                             {r.fundingCall.status === 'OPEN' && r.fundingCall.payByDate && <> • pay by {r.fundingCall.payByDate}</>}
                             {r.fundingCall.mustClearBy && r.fundingCall.status !== 'CONSUMED' && <> • clear by {r.fundingCall.mustClearBy}</>}
                           </div>
-                          {r.fundingCall.clearsToday && r.stage !== 'DISBURSED' && <div className="text-[11px] font-bold text-rose-600">clears today</div>}
+                          {r.fundingCall.clearsToday && r.stage !== 'DISBURSED' && <div className="text-xs font-bold text-rose-600">clears today</div>}
                         </>
                       ) : <span className="text-slate-400">Not opened</span>}
                     </td>
@@ -219,18 +219,18 @@ export default function AdminDisbursementDeskPage() {
                       {r.disbursement ? (
                         <>
                           <AdminStatusBadge status={r.disbursement.status} />
-                          <div className="text-[11px] text-slate-500 mt-1">
+                          <div className="text-xs text-slate-500 mt-1">
                             #{r.disbursement.id} • to {r.disbursement.beneficiaryMasked}
                             {r.disbursement.valueDate && <> • value {r.disbursement.valueDate}</>}
                             {r.disbursement.utr && <> • UTR {r.disbursement.utr}</>}
                           </div>
                           {(r.disbursement.makerLabel || r.disbursement.checkerLabel) && (
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-xs text-slate-500">
                               {r.disbursement.makerLabel && <>Requested by {r.disbursement.makerLabel}</>}
                               {r.disbursement.checkerLabel && <> • approved by {r.disbursement.checkerLabel}</>}
                             </div>
                           )}
-                          {r.disbursement.failureReason && <div className="text-[11px] text-rose-600">{r.disbursement.failureReason}</div>}
+                          {r.disbursement.failureReason && <div className="text-xs text-rose-600">{r.disbursement.failureReason}</div>}
                         </>
                       ) : <span className="text-slate-400">—</span>}
                     </td>
@@ -299,7 +299,7 @@ function DetailPanel({ data }: { data: any }) {
     ...(data?.ds?.events || []).map((e: any) => ({ when: String(e.created_at), what: `DISBURSEMENT_${e.event_type}`, who: e.actor_role || '' })),
   ].sort((a, b) => a.when.localeCompare(b.when));
   return (
-    <div className="grid md:grid-cols-2 gap-4 text-[11px]">
+    <div className="grid md:grid-cols-2 gap-4 text-xs">
       <div>
         <div className="font-bold mb-1">Lender pay-ins</div>
         {payins.length === 0 ? <div className="text-slate-500">No funding call yet.</div> : (

@@ -238,7 +238,7 @@ export default function LenderDashboardPage() {
                       </span>
                       {c.borrower_risk_grade && <RiskGradeBadge grade={c.borrower_risk_grade} />}
                     </div>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       {c.loan_purpose || 'Personal Loan'} • {c.loan_tenure_months || 24}M @ {Number(c.annual_interest_rate_bps || 1400) / 100}%
                     </p>
                   </div>
@@ -289,11 +289,11 @@ export default function LenderDashboardPage() {
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         {inv.agreementNumber}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                      <span className="text-xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                         {inv.borrowerCode}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       Share: {(inv.shareBps / 100).toFixed(2)}% • DPD: {inv.currentDpd} ({inv.dpdBucket})
                     </p>
                   </div>
@@ -301,7 +301,7 @@ export default function LenderDashboardPage() {
                     <div className="text-xs font-bold text-slate-900 dark:text-white">
                       {formatRupees(Number(inv.committedAmountPaise) / 100)}
                     </div>
-                    <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                    <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
                       +{formatRupees((Number(inv.principalRecoveredPaise) + Number(inv.interestEarnedPaise)) / 100)} recovered
                     </div>
                   </div>

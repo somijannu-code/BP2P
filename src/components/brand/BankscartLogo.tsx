@@ -43,7 +43,7 @@ export function BankscartLogo({
       >
         <span className="font-extrabold flex items-center">
           <span className="text-white">B</span>
-          <span className="text-sky-200 text-[10px] ml-0.5 font-bold">₹</span>
+          <span className="text-sky-200 text-xs ml-0.5 font-bold">₹</span>
         </span>
       </div>
     );
@@ -79,12 +79,12 @@ export function BankscartLogo({
           >
             Cart
           </span>
-          <span className="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-brand-50 dark:bg-brand-950/80 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
+          <span className="ml-1 text-xs font-bold px-1.5 py-0.5 rounded-md bg-brand-50 dark:bg-brand-950/80 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
             .com
           </span>
         </div>
         {showTagline && (
-          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 tracking-normal mt-0.5">
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tracking-normal mt-0.5">
             P2P Lending Marketplace
           </span>
         )}
@@ -107,7 +107,7 @@ export function BankscartLogo({
         </div>
       </div>
       {showTagline && (
-        <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 tracking-normal mt-0.5">
+        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tracking-normal mt-0.5">
           P2P Lending Marketplace • Model A
         </span>
       )}

@@ -191,7 +191,7 @@ export default function BorrowerNotificationsPage() {
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
                     {notif.message}
                   </p>
-                  <span className="text-[10px] text-slate-400 block mt-2">
+                  <span className="text-xs text-slate-400 block mt-2">
                     {new Date(notif.createdAt).toLocaleDateString('en-IN', {
                       day: '2-digit',
                       month: 'short',
@@ -216,7 +216,7 @@ export default function BorrowerNotificationsPage() {
                 {!notif.isRead && (
                   <button
                     onClick={() => handleMarkAsRead(notif.id)}
-                    className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline px-2 py-1"
+                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline px-2 py-1"
                   >
                     Read
                   </button>
