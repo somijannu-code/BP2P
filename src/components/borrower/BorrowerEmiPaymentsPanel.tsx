@@ -11,6 +11,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Landmark } from 'lucide-react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 import { formatRupees } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface Installment {
   id: string;
@@ -66,7 +67,7 @@ export function BorrowerEmiPaymentsPanel() {
         setCollections(coll.ok && coll.j.success ? coll.j.collections || [] : []);
         setError(null);
       })
-      .catch((e: any) => { if (!cancelled) setError(e.message || 'Could not load your instalments.'); });
+      .catch((e: any) => { if (!cancelled) setError(friendlyErrorMessage(e, 'Could not load your instalments.')); });
     return () => { cancelled = true; };
   }, [version]);
 

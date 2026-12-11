@@ -1,0 +1,38 @@
+// Phase 66 (UX audit): error text shown to customers and returned by APIs never leaks internals.
+import { friendlyErrorMessage } from '../../src/lib/ui/friendly-error';
+import { internalErrorMessage, isInternalErrorText } from '../../src/lib/http/safe-error';
+
+export interface SuiteResult { passed: number; failed: number; errors: string[] }
+
+export async function runPhase66UxErrorHelperTests(): Promise<SuiteResult> {
+  console.log('\n=============================================================================');
+  console.log(' Phase 66: Customer-safe error messages');
+  console.log('=============================================================================\n');
+  let passed = 0;
+  const errors: string[] = [];
+  const check = (name: string, ok: boolean, detail?: unknown) => {
+    if (ok) { passed++; console.log(`  ✓ ${name}`); }
+    else { errors.push(`66 ${name}: ${JSON.stringify(detail ?? '').slice(0, 300)}`); console.log(`  ✗ ${name}`); }
+  };
+  const origError = console.error;
+  console.error = () => {};
+  try {
+    const db = friendlyErrorMessage(new Error('column mu.display_name does not exist'));
+    check('66.1 database text is replaced on screen', !/column|display_name/.test(db) && db.length > 10, db);
+    check('66.2 HTTP 500 text becomes a plain sentence', !/HTTP|500/.test(friendlyErrorMessage(new Error('HTTP 500: Failed to load borrower dashboard.'))));
+    check('66.3 network failure explains the connection', /connection/i.test(friendlyErrorMessage(new TypeError('Failed to fetch'))));
+    check('66.4 expired session asks to sign in again', /sign in again/i.test(friendlyErrorMessage(new Error('AUTH_REQUIRED: no session'))));
+    check('66.5 deliberate app errors keep their message without the code', friendlyErrorMessage(new Error('INVALID_PAYLOAD: Amount must be at least ₹5,000.')) === 'Amount must be at least ₹5,000.');
+    check('66.6 a support reference from the server is kept', /reference 1a2b3c4d/.test(friendlyErrorMessage(new Error('Something went wrong on our side. Please try again. If it keeps happening, contact support with reference 1a2b3c4d.'))));
+
+    check('66.7 server: SQL errors are internal', isInternalErrorText('relation "x" does not exist') && isInternalErrorText('duplicate key value violates unique constraint'));
+    check('66.8 server: coded app errors are not internal', !isInternalErrorText('STATUTORY_CAP_EXCEEDED: Exposure above ₹50,00,000.'));
+    const hidden = internalErrorMessage(new Error('column p.full_name does not exist'));
+    check('66.9 server: 500 response text carries a reference, never the SQL', !/full_name|column/.test(hidden) && /reference [a-f0-9]{8}/.test(hidden), hidden);
+    check('66.10 server: deliberate app error passes through', internalErrorMessage(new Error('INVALID_STATE: Already withdrawn.')) === 'INVALID_STATE: Already withdrawn.');
+  } finally {
+    console.error = origError;
+  }
+  console.log(`\n  Phase 66 error-helper suite: ${passed} passed, ${errors.length} failed`);
+  return { passed, failed: errors.length, errors };
+}

@@ -26,6 +26,7 @@ import {
   RefreshCw,
   Award,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface MarketplaceOfferItem {
   id: string | number;
@@ -67,7 +68,7 @@ export default function BorrowerOffersPage() {
       setAgreements(data.agreements || []);
     })
       .catch((err: any) => {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     })
       .finally(() => {
       setLoading(false);

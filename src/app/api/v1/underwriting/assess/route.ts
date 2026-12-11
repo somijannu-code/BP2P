@@ -5,6 +5,7 @@
 // Phase 19: Borrower Underwriting, Credit Assessment & Rule Engine Foundation
 // =============================================================================
 
+import { internalErrorMessage } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { UnderwritingService } from '@/lib/underwriting/service';
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, code: 'INTERNAL_ERROR', error: err.message || 'Failed to retrieve assessment.' },
+      { success: false, code: 'INTERNAL_ERROR', error: internalErrorMessage(err, 'Failed to retrieve assessment.') },
       { status: 500 }
     );
   }

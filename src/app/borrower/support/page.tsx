@@ -28,6 +28,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface GrievanceTicket {
   id: string | number;
@@ -114,7 +115,7 @@ export default function BorrowerSupportPage() {
       await fetchTickets();
       setTimeout(() => setSuccessMessage(null), 6000);
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     } finally {
       setSubmitting(false);
     }

@@ -4,6 +4,7 @@
 // Phase 17: Rate-Limited Resend of Verification Email with CSPRNG Token Regeneration
 // =============================================================================
 
+import { internalErrorMessage } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/db/client';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -114,7 +115,7 @@ export async function POST(req: NextRequest) {
       );
     }
     return NextResponse.json(
-      { success: false, code: 'INTERNAL_ERROR', error: err.message || 'Resend failed.' },
+      { success: false, code: 'INTERNAL_ERROR', error: internalErrorMessage(err, 'Resend failed.') },
       { status: 500 }
     );
   }

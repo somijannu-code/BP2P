@@ -24,6 +24,7 @@ import {
   RefreshCw,
   ExternalLink,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface NotificationItem {
   id: string;
@@ -53,7 +54,7 @@ export default function BorrowerNotificationsPage() {
       setNotifications(data.notifications || []);
     })
       .catch((err: any) => {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     })
       .finally(() => {
       setLoading(false);

@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ShieldCheck, ShieldAlert } from 'lucide-react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface ConsentStatus {
   status: 'GRANTED' | 'WITHDRAWN' | 'EXPIRED' | 'NOT_GIVEN';
@@ -42,7 +43,7 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
         if (!r.ok || !j.success) throw new Error(j.error || 'Could not load your consent.');
         if (!cancelled) { setConsent(j.consent); setError(null); }
       })
-      .catch((e: any) => { if (!cancelled) setError(e.message || 'Could not load your consent.'); });
+      .catch((e: any) => { if (!cancelled) setError(friendlyErrorMessage(e, 'Could not load your consent.')); });
     return () => { cancelled = true; };
   }, [version]);
 

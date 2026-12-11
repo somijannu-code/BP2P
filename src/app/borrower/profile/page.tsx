@@ -25,6 +25,7 @@ import {
   Building,
   RefreshCw,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface BorrowerProfileData {
   participantId?: string;
@@ -89,7 +90,7 @@ export default function BorrowerProfilePage() {
       }
       setProfile(data.profile);
       setFormData({
-        legalName: data.profile.legalName || '',
+        legalName: data.profile.fullName || data.profile.legalName || '',
         phone: data.profile.phone || '',
         addressLine: data.profile.residentialAddress?.addressLine || '',
         city: data.profile.residentialAddress?.city || '',
@@ -105,7 +106,7 @@ export default function BorrowerProfilePage() {
       });
     })
       .catch((err: any) => {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     })
       .finally(() => {
       setLoading(false);
@@ -164,7 +165,7 @@ export default function BorrowerProfilePage() {
       setTimeout(() => setSuccessMessage(null), 4000);
       await fetchProfile();
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -232,9 +233,13 @@ export default function BorrowerProfilePage() {
               <input
                 type="text"
                 value={formData.legalName}
-                onChange={(e) => setFormData((p) => ({ ...p, legalName: e.target.value }))}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                readOnly
+                aria-describedby="legal-name-help"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white cursor-not-allowed"
               />
+              <p id="legal-name-help" className="mt-1 text-xs text-slate-500">
+                Taken from your verified PAN and Aadhaar. To correct it, raise a request in Support.
+              </p>
             </div>
 
             <div>

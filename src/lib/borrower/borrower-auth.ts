@@ -4,6 +4,7 @@
 //          and fail-closed access control for all Borrower Portal routes.
 // =============================================================================
 
+import { internalErrorMessage } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard, AuthContext } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
@@ -140,6 +141,6 @@ export class BorrowerAuthHelper {
     if (message.includes('NOT_FOUND')) {
       return NextResponse.json({ success: false, code: 'NOT_FOUND', error: message }, { status: 404 });
     }
-    return NextResponse.json({ success: false, code: 'INTERNAL_ERROR', error: message }, { status: 500 });
+    return NextResponse.json({ success: false, code: 'INTERNAL_ERROR', error: internalErrorMessage(err) }, { status: 500 });
   }
 }

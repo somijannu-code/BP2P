@@ -30,6 +30,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function ActiveInvestmentsPage() {
   const [investments, setInvestments] = useState<any[]>([]);
@@ -47,7 +48,7 @@ export default function ActiveInvestmentsPage() {
         setInvestments(data.investments || []);
       })
       .catch((err) => {
-        setError(err.message);
+        setError(friendlyErrorMessage(err));
       })
       .finally(() => {
         setLoading(false);

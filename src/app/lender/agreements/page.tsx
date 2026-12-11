@@ -26,6 +26,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderAgreementsPage() {
   const [loading, setLoading] = useState<boolean>(true);
@@ -51,7 +52,7 @@ export default function LenderAgreementsPage() {
         setAgreements(data.agreements || []);
       })
       .catch((err) => {
-        setError(err.message);
+        setError(friendlyErrorMessage(err));
       })
       .finally(() => {
         setLoading(false);
@@ -79,7 +80,7 @@ export default function LenderAgreementsPage() {
       }
       setDetailModal(data);
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     } finally {
       setInspectLoading(false);
     }

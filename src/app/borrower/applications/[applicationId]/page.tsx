@@ -33,6 +33,7 @@ import {
   RefreshCw,
   Award,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface AuditEvent {
   id: string | number;
@@ -105,7 +106,7 @@ export default function ApplicationDetailPage() {
       }
     })
       .catch((err: any) => {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     })
       .finally(() => {
       setLoading(false);
@@ -135,7 +136,7 @@ export default function ApplicationDetailPage() {
       }
       await fetchApplicationDetails();
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     } finally {
       setActionInProgress(false);
     }
@@ -157,7 +158,7 @@ export default function ApplicationDetailPage() {
       setShowWithdrawModal(false);
       await fetchApplicationDetails();
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     } finally {
       setActionInProgress(false);
     }

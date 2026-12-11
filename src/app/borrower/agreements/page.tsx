@@ -26,6 +26,7 @@ import {
   RefreshCw,
   Lock,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface AgreementItem {
   id: string | number;
@@ -57,7 +58,7 @@ export default function BorrowerAgreementsPage() {
       setAgreements(data.agreements || []);
     })
       .catch((err: any) => {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     })
       .finally(() => {
       setLoading(false);
@@ -93,7 +94,7 @@ export default function BorrowerAgreementsPage() {
       await fetchAgreements();
       setTimeout(() => setSuccessMessage(null), 5000);
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     } finally {
       setSigningInProgress(false);
     }

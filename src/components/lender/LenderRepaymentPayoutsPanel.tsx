@@ -9,6 +9,7 @@
 import React, { useEffect, useState } from 'react';
 import { Banknote } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface Payout {
   id: string;
@@ -44,7 +45,7 @@ export function LenderRepaymentPayoutsPanel() {
         if (!res.ok || !json.success) throw new Error(json.error || 'Could not load repayments received.');
         if (!cancelled) { setPayouts(json.payouts || []); setError(null); }
       })
-      .catch((e: any) => { if (!cancelled) setError(e.message || 'Could not load repayments received.'); });
+      .catch((e: any) => { if (!cancelled) setError(friendlyErrorMessage(e, 'Could not load repayments received.')); });
     return () => { cancelled = true; };
   }, []);
 

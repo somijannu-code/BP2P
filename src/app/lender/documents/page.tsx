@@ -27,6 +27,7 @@ import {
   RefreshCw,
   Lock,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderDocumentsPage() {
   const [loading, setLoading] = useState<boolean>(true);
@@ -53,7 +54,7 @@ export default function LenderDocumentsPage() {
         setAgreements(data.agreements || []);
       })
       .catch((err) => {
-        setError(err.message);
+        setError(friendlyErrorMessage(err));
       })
       .finally(() => {
         setLoading(false);

@@ -11,6 +11,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Landmark, Clock, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
 import { getLenderCsrfHeaders } from './LenderComponents';
 import { formatRupees } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface Payin {
   id: string;
@@ -51,7 +52,7 @@ export function LenderPayinsPanel() {
         if (!res.ok || !json.success) throw new Error(json.error || 'Could not load payments.');
         if (!cancelled) { setPayins(json.payins || []); setError(null); }
       })
-      .catch((e: any) => { if (!cancelled) setError(e.message || 'Could not load payments.'); });
+      .catch((e: any) => { if (!cancelled) setError(friendlyErrorMessage(e, 'Could not load payments.')); });
     return () => { cancelled = true; };
   }, [version]);
 

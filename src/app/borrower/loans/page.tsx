@@ -23,6 +23,7 @@ import {
   Percent,
   RefreshCw,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface ServicingLoan {
   id: string | number;
@@ -53,7 +54,7 @@ export default function BorrowerLoansPage() {
       setLoans(data.loans || data.servicingAccounts || []);
     })
       .catch((err: any) => {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     })
       .finally(() => {
       setLoading(false);

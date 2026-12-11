@@ -23,6 +23,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderTransactionsPage() {
   const [loading, setLoading] = useState<boolean>(true);
@@ -76,7 +77,7 @@ export default function LenderTransactionsPage() {
         setTransactions(txs);
       })
       .catch((err) => {
-        setError(err.message);
+        setError(friendlyErrorMessage(err));
       })
       .finally(() => {
         setLoading(false);

@@ -22,6 +22,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import Link from 'next/link';
 import { IdentityVerificationStep, IdentityVerificationValue } from './IdentityVerificationStep';
 import { KycOutcomePanel } from './KycOutcomePanel';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function BorrowerOnboardingWizard() {
   const [step, setStep] = useState(1);
@@ -125,7 +126,7 @@ export default function BorrowerOnboardingWizard() {
       setResult(data.result);
       setStep(6);
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     } finally {
       setLoading(false);
     }

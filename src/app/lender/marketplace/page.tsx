@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
 import { LenderCommitmentWorkflowModal } from '@/components/lender/LenderCommitmentWorkflowModal';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderMarketplacePage() {
   const [listings, setListings] = useState<any[]>([]);
@@ -59,7 +60,7 @@ export default function LenderMarketplacePage() {
         setListings(data.listings || []);
       })
       .catch((err) => {
-        setError(err.message);
+        setError(friendlyErrorMessage(err));
       })
       .finally(() => {
         setLoading(false);

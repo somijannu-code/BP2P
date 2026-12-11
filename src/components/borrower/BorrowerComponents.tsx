@@ -28,6 +28,7 @@ import {
   Download,
   ExternalLink,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 // -----------------------------------------------------------------------------
 // 1. Borrower Page Header
@@ -367,7 +368,7 @@ export function DocumentUploadField({
       setSuccess(true);
       if (onUploadSuccess) onUploadSuccess();
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     } finally {
       setUploading(false);
     }

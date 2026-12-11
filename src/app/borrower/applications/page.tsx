@@ -25,6 +25,7 @@ import {
   ArrowUpRight,
   RefreshCw,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface LoanRequestItem {
   id: string | number;
@@ -58,7 +59,7 @@ export default function BorrowerApplicationsPage() {
       setApplications(data.loanRequests || []);
     })
       .catch((err: any) => {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     })
       .finally(() => {
       setLoading(false);

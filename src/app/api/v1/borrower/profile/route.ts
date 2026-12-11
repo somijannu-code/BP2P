@@ -73,7 +73,6 @@ export async function PUT(req: NextRequest) {
     const db = await PostgresConnectionManager.getClient();
 
     const {
-      fullName,
       phone,
       employmentType,
       employerName,
@@ -92,15 +91,8 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    // 2. Update Identity Record Legal Name
-    if (fullName) {
-      await db.query(
-        `UPDATE identity_records
-         SET full_legal_name = $1
-         WHERE participant_id = $2;`,
-        [fullName, ctx.borrowerId.toString()]
-      );
-    }
+    // 2. The legal name is NOT editable here (ADR-001): identity_records.full_legal_name comes only from
+    //    verified sources (PAN issuer / Aadhaar e-document). A typed fullName is ignored.
 
     // 3. Upsert Borrower Profile
     if (employmentType || employerName || monthlyIncomePaise || residentialStatus) {

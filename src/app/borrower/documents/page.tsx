@@ -24,6 +24,7 @@ import {
   FolderLock,
   FileCheck,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface VaultDocument {
   id: string | number;
@@ -51,7 +52,7 @@ export default function BorrowerDocumentsPage() {
       setDocuments(data.documents || []);
     })
       .catch((err: any) => {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     })
       .finally(() => {
       setLoading(false);

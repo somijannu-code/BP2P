@@ -4,6 +4,7 @@
 // Phase 18: Aggregated verification statuses, consent requirements & next steps
 // =============================================================================
 
+import { internalErrorMessage } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, code: 'INTERNAL_ERROR', error: err.message || 'Failed to fetch verification overview.' },
+      { success: false, code: 'INTERNAL_ERROR', error: internalErrorMessage(err, 'Failed to fetch verification overview.') },
       { status: 500 }
     );
   }

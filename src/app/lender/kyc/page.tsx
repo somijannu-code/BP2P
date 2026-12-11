@@ -24,6 +24,7 @@ import {
   FileText,
   RefreshCw,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 function StatusBadge({ status, isSimulated }: { status?: string; isSimulated?: boolean }) {
   if (status === 'VERIFIED') {
@@ -56,7 +57,7 @@ export default function LenderKycPage() {
         setProfile(data.profile);
       })
       .catch((err) => {
-        setError(err.message);
+        setError(friendlyErrorMessage(err));
       })
       .finally(() => {
         setLoading(false);

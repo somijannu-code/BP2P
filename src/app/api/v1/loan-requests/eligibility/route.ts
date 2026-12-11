@@ -4,6 +4,7 @@
 // Phase 20: Pre-flight Verification, Financial Profile, and Underwriting Gates
 // =============================================================================
 
+import { internalErrorMessage } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, code: 'INTERNAL_ERROR', error: err.message || 'Failed to evaluate eligibility.' },
+      { success: false, code: 'INTERNAL_ERROR', error: internalErrorMessage(err, 'Failed to evaluate eligibility.') },
       { status: 500 }
     );
   }

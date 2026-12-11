@@ -25,12 +25,17 @@ export async function GET(req: NextRequest) {
 
     // 1. Fetch Borrower Profile & KYC Details
     const profileRes = await db.query<any>(
-      `SELECT p.id, p.full_name, p.kyc_status, p.status, p.phone, p.pan, p.aadhaar_last_four,
-              fp.monthly_income_paise, fp.employment_type, fp.employer_name, fp.city_tier,
-              fp.total_projected_p2p_exposure_paise, fp.p2p_cross_platform_verified
+      // UX audit fix: read only columns that exist in the real schema (participants has no
+      // full_name / kyc_status / phone / pan / aadhaar_last_four; those live in identity_records,
+      // the KYC resolver and borrower_financial_profiles).
+      `SELECT p.id, p.status, p.mobile_number AS phone,
+              i.full_legal_name AS full_name, i.pan_masked AS pan, RIGHT(i.aadhaar_masked, 4) AS aadhaar_last_four,
+              fp.net_monthly_income_paise AS monthly_income_paise, fp.employment_type, fp.employer_name
        FROM participants p
+       LEFT JOIN identity_records i ON i.participant_id = p.id
        LEFT JOIN borrower_financial_profiles fp ON fp.participant_id = p.id
-       WHERE p.id = $1;`,
+       WHERE p.id = $1
+       LIMIT 1;`,
       [ctx.borrowerId.toString()]
     );
     const profile = profileRes.rows[0] || {};
@@ -104,7 +109,7 @@ export async function GET(req: NextRequest) {
 
     // 4. Fetch Pending Agreements
     const agRes = await db.query<any>(
-      `SELECT a.id, a.agreement_number, a.status, a.contractual_maturity_date, a.created_at,
+      `SELECT a.id, a.agreement_number, a.status, a.borrower_accepted, NULL::date AS contractual_maturity_date, a.created_at,
               r.reference_number as loan_request_ref, r.requested_amount_paise, r.requested_tenure_months
        FROM p2p_loan_agreements a
        JOIN borrower_loan_requests r ON a.loan_request_id = r.id
@@ -113,37 +118,40 @@ export async function GET(req: NextRequest) {
       [ctx.borrowerId.toString()]
     );
     const agreements = agRes.rows;
-    const pendingAgreements = agreements.filter((a) => a.status === 'PUBLISHED' || a.status === 'DRAFT');
+    // Agreements waiting for this borrower's acceptance (statuses per migration 044).
+    const pendingAgreements = agreements.filter(
+      (a) => (a.status === 'AGREEMENT_PENDING_ACCEPTANCE' || a.status === 'PARTIAL_ACCEPTANCE') && a.borrower_accepted !== true
+    );
 
     // 5. Intelligent Contextual Next Action
     let recommendedAction = {
       type: 'APPLY_LOAN',
-      title: 'Apply for a Personal Loan',
-      description: 'Explore instant institutional credit matching with zero hidden charges under RBI guidelines.',
+      title: 'Apply for a loan',
+      description: 'Tell us how much you need. Lenders review your request and each decides for themselves.',
       href: '/borrower/apply',
       badge: 'Available',
     };
 
-    if (profile.kyc_status === 'NOT_STARTED' || profile.kyc_status === 'PENDING') {
+    if (ctx.kycStatus !== 'VERIFIED') {
       recommendedAction = {
         type: 'COMPLETE_KYC',
-        title: 'Complete Identity Verification (KYC)',
-        description: 'Verify your PAN and CKYC credentials to unlock borrowing eligibility.',
+        title: 'Verify your identity',
+        description: 'Confirm your PAN and Aadhaar so you can apply for a loan.',
         href: '/borrower/kyc',
         badge: 'Required',
       };
     } else if (pendingAgreements.length > 0) {
       recommendedAction = {
         type: 'REVIEW_AGREEMENT',
-        title: `Review Agreement #${pendingAgreements[0].agreement_number}`,
-        description: 'Your loan agreement is ready for affirmative review and digital signature.',
+        title: `Review agreement ${pendingAgreements[0].agreement_number}`,
+        description: 'Your loan agreement is ready. Read it and sign to continue.',
         href: '/borrower/agreements',
         badge: 'Action Needed',
       };
     } else if (servicingData.nextInstallment) {
       recommendedAction = {
         type: 'PAY_REPAYMENT',
-        title: `Upcoming EMI: Due on ${servicingData.nextInstallment.due_date}`,
+        title: `Next EMI due on ${servicingData.nextInstallment.due_date}`,
         description: `Installment #${servicingData.nextInstallment.installment_number} of ₹${(Number(servicingData.nextInstallment.total_installment_paise) / 100).toLocaleString('en-IN')}`,
         href: '/borrower/repayments',
         badge: 'Scheduled',
@@ -152,8 +160,8 @@ export async function GET(req: NextRequest) {
       const draftReq = loanRequests.find((r) => r.status === 'DRAFT');
       recommendedAction = {
         type: 'RESUME_DRAFT',
-        title: `Resume Application #${draftReq?.reference_number}`,
-        description: 'Complete your pending loan application wizard and submit for underwriting review.',
+        title: `Finish application ${draftReq?.reference_number}`,
+        description: 'You have a saved draft. Complete it and submit it for review.',
         href: `/borrower/apply?resumeId=${draftReq?.id}`,
         badge: 'Draft',
       };
@@ -165,9 +173,9 @@ export async function GET(req: NextRequest) {
         data: {
           borrower: {
             id: ctx.borrowerId.toString(),
-            fullName: ctx.fullName,
+            fullName: profile.full_name || ctx.fullName,
             email: ctx.email,
-            phone: profile.phone || '9876543210',
+            phone: profile.phone || '',
             kycStatus: ctx.kycStatus,
             profileCompletionPercent,
             employmentType: profile.employment_type || 'SALARIED',

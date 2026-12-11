@@ -135,6 +135,7 @@ import { runPhase65FinancialProfileSaveTests } from './phase-65/financial-profil
 import { runPhase65ServerFixesTests } from './phase-65/server-fixes.test';
 import { runPhase65DeepvueBillingRetryTests } from './phase-65/deepvue-billing-retry.test';
 import { runPhase65DeepvuePanAndPilotTests } from './phase-65/deepvue-pan-and-pilot-routing.test';
+import { runPhase66UxErrorHelperTests } from './phase-66/ux-error-helpers.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -281,6 +282,7 @@ async function main() {
     { name: 'Phase 65W Server fixes (consent routes, tiebreak, withdrawal, provenance, draft linking)', fn: runPhase65ServerFixesTests },
     { name: 'Phase 65Y Billing-aware provider retries', fn: runPhase65DeepvueBillingRetryTests },
     { name: 'Phase 65Z Deepvue PAN Basic / PAN Plus + pilot routing', fn: runPhase65DeepvuePanAndPilotTests },
+    { name: 'Phase 66 Customer-safe error messages', fn: runPhase66UxErrorHelperTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

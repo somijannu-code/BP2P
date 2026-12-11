@@ -31,6 +31,7 @@ import {
   ExternalLink,
   ChevronRight,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function BorrowerDashboardPage() {
   const [loading, setLoading] = useState(true);
@@ -48,7 +49,7 @@ export default function BorrowerDashboardPage() {
         setData(payload.data);
       })
       .catch((err) => {
-        setError(err.message);
+        setError(friendlyErrorMessage(err));
       })
       .finally(() => {
         setLoading(false);

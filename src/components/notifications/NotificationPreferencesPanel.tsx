@@ -9,6 +9,7 @@
 import React, { useEffect, useState } from 'react';
 import { Lock, Save, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface Category {
   code: string;
@@ -38,7 +39,7 @@ export default function NotificationPreferencesPanel() {
         if (!r.ok || !j.success) throw new Error(j.error || 'Could not load your notification preferences.');
         if (!cancelled) { setPrefs({ channels: j.channels, categories: j.categories }); setDraft({}); setError(null); }
       })
-      .catch((e: Error) => { if (!cancelled) setError(e.message); });
+      .catch((e: Error) => { if (!cancelled) setError(friendlyErrorMessage(e)); });
     return () => { cancelled = true; };
   }, [version]);
 

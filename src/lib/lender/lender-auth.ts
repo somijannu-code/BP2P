@@ -4,6 +4,7 @@
 //          and fail-closed access control for all Lender Portal routes.
 // =============================================================================
 
+import { internalErrorMessage } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard, AuthContext } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
@@ -199,7 +200,7 @@ export class LenderAuthHelper {
     }
 
     return NextResponse.json(
-      { success: false, code: 'INTERNAL_ERROR', error: message },
+      { success: false, code: 'INTERNAL_ERROR', error: internalErrorMessage(err) },
       { status: 500 }
     );
   }

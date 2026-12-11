@@ -22,6 +22,7 @@ import {
   FileCheck2,
   AlertCircle
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 function getCsrfHeaders(): Record<string, string> {
   if (typeof document === 'undefined') return {};
@@ -64,7 +65,7 @@ export function LenderCommitmentPortfolioView() {
       }
     })
       .catch((err: any) => {
-      setError(err.message || 'Network error fetching commitment portfolio.');
+      setError(friendlyErrorMessage(err, 'Network error fetching commitment portfolio.'));
     })
       .finally(() => {
       setLoading(false);

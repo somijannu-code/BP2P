@@ -36,6 +36,7 @@ import {
   Lock,
   Percent,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 const WIZARD_STEPS: StepItem[] = [
   { number: 1, title: 'Loan Requirement' },
@@ -334,7 +335,7 @@ export default function LoanApplyPage() {
       setDraftSavedMessage('Draft saved securely to your account.');
       setTimeout(() => setDraftSavedMessage(null), 4000);
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     } finally {
       setSavingDraft(false);
     }
@@ -404,7 +405,7 @@ export default function LoanApplyPage() {
       // Navigate to application details
       router.push(`/borrower/applications/${loanRequestId}`);
     } catch (err: any) {
-      setError(err.message || 'An error occurred while submitting your application.');
+      setError(friendlyErrorMessage(err, 'An error occurred while submitting your application.'));
     } finally {
       setSubmitting(false);
     }

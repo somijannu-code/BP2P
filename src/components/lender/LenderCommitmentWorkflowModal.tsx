@@ -23,6 +23,7 @@ import {
   Copy,
   ExternalLink
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export interface LenderCommitmentWorkflowModalProps {
   isOpen: boolean;
@@ -131,7 +132,7 @@ export function LenderCommitmentWorkflowModal({
         setStep(3);
       }
     } catch (err: any) {
-      setError(err.message || 'Network error fetching commitment preview.');
+      setError(friendlyErrorMessage(err, 'Network error fetching commitment preview.'));
     } finally {
       setLoading(false);
     }
@@ -199,7 +200,7 @@ export function LenderCommitmentWorkflowModal({
         onCommitmentSuccess();
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to finalize commitment.');
+      setError(friendlyErrorMessage(err, 'Failed to finalize commitment.'));
     } finally {
       setLoading(false);
     }

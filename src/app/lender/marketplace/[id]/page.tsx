@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
 import { LenderCommitmentWorkflowModal } from '@/components/lender/LenderCommitmentWorkflowModal';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function OpportunityDetailPage() {
   const params = useParams();
@@ -46,7 +47,7 @@ export default function OpportunityDetailPage() {
         setData(payload);
       })
       .catch((err) => {
-        setError(err.message);
+        setError(friendlyErrorMessage(err));
       })
       .finally(() => {
         setLoading(false);

@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
 import { LenderRepaymentPayoutsPanel } from '@/components/lender/LenderRepaymentPayoutsPanel';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderRepaymentsPage() {
   const [loading, setLoading] = useState<boolean>(true);
@@ -47,7 +48,7 @@ export default function LenderRepaymentsPage() {
         setData(payload.data);
       })
       .catch((err) => {
-        setError(err.message);
+        setError(friendlyErrorMessage(err));
       })
       .finally(() => {
         setLoading(false);

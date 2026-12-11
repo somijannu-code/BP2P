@@ -5,6 +5,7 @@
 // Phase 18: Synthetic Penny-Drop Simulation with Masked Account Storage
 // =============================================================================
 
+import { internalErrorMessage } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
@@ -109,7 +110,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, code: 'INTERNAL_ERROR', error: err.message },
+      { success: false, code: 'INTERNAL_ERROR', error: internalErrorMessage(err) },
       { status: 500 }
     );
   }

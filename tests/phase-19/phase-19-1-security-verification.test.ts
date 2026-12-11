@@ -504,6 +504,29 @@ export async function runPhase19_1SecurityVerificationTests(): Promise<{
     }
   });
 
+  await test('UX-66.1: Borrower dashboard loads (HTTP 200) against the real schema', async () => {
+    const req = await createReq('/api/v1/borrower/dashboard', 'GET', borrowerA_AuthUserId, 'BORROWER', pAId.toString());
+    const res = await getDashboardRoute(req);
+    const body = await res.json();
+    assert.strictEqual(res.status, 200, JSON.stringify(body).slice(0, 300));
+    assert.strictEqual(body.success, true);
+    assert.notStrictEqual(body.data.borrower.phone, '9876543210', 'no fabricated phone number');
+  });
+
+  await test('UX-66.2: Profile update cannot overwrite the verified legal name (ADR-001)', async () => {
+    const before = await db.query(`SELECT full_legal_name FROM identity_records WHERE participant_id = $1`, [pAId.toString()]);
+    const req = await createReq('/api/v1/borrower/profile', 'PUT', borrowerA_AuthUserId, 'BORROWER', pAId.toString(), {
+      fullName: 'Typed Over Name',
+      employerName: 'Synthetic Employer',
+    });
+    const res = await putProfileRoute(req);
+    assert.strictEqual(res.status, 200);
+    const after = await db.query(`SELECT full_legal_name FROM identity_records WHERE participant_id = $1`, [pAId.toString()]);
+    assert.strictEqual(after.rows.length, before.rows.length);
+    if (after.rows.length > 0) assert.strictEqual(after.rows[0].full_legal_name, before.rows[0].full_legal_name);
+    assert.ok(!after.rows.some((r: any) => r.full_legal_name === 'Typed Over Name'));
+  });
+
   await test('TENANT-F-03: Borrower A cannot list or read Borrower B loan requests', async () => {
     const req = await createReq(
       `/api/v1/loan-requests?userId=${borrowerB_AuthUserId}`,

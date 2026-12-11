@@ -21,6 +21,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { BorrowerEmiPaymentsPanel } from '@/components/borrower/BorrowerEmiPaymentsPanel';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface ServicingDashboard {
   activeLoansCount?: number;
@@ -53,7 +54,7 @@ export default function BorrowerRepaymentsPage() {
       setDashboard(data.dashboard);
     })
       .catch((err: any) => {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     })
       .finally(() => {
       setLoading(false);

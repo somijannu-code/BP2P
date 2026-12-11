@@ -26,6 +26,7 @@ import {
   ArrowRight,
   ShieldCheck,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function BorrowerLoanDetailPage() {
   const params = useParams();
@@ -49,7 +50,7 @@ export default function BorrowerLoanDetailPage() {
       setSchedules(data.repaymentSchedules || []);
     })
       .catch((err: any) => {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     })
       .finally(() => {
       setLoading(false);

@@ -22,6 +22,7 @@ import { formatRupees } from '@/lib/utils';
 import Link from 'next/link';
 import { IdentityVerificationStep, IdentityVerificationValue } from './IdentityVerificationStep';
 import { KycOutcomePanel } from './KycOutcomePanel';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderOnboardingWizard() {
   const [step, setStep] = useState(1);
@@ -126,7 +127,7 @@ export default function LenderOnboardingWizard() {
       setResult(data.result);
       setStep(5);
     } catch (err: any) {
-      setError(err.message);
+      setError(friendlyErrorMessage(err));
     } finally {
       setLoading(false);
     }
