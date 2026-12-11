@@ -92,7 +92,7 @@ export async function runPhase65DeepvuePanAndPilotTests(): Promise<SuiteResult> 
 
     // Identity provider wrapper (uses PAN Plus)
     resetProviderCircuitsForTesting();
-    const idp = new DeepvueIdentityProvider(new DeepvueClient(cfg), 7);
+    const idp = new DeepvueIdentityProvider(new DeepvueClient(cfg), 7, 'plus');
     const p8 = await idp.verifyPanDetailed(PAN);
     check('65Z.10 provider: verified + Aadhaar-linked → FOUND/ACTIVE with DOB and aadhaarSeeded, DEEPVUE-PILOT reference',
       p8.status === 'FOUND' && p8.panStatus === 'ACTIVE' && p8.holderType === 'INDIVIDUAL' && p8.dateOfBirth === '1990-01-01' && p8.aadhaarSeeded === true
@@ -117,6 +117,33 @@ export async function runPhase65DeepvuePanAndPilotTests(): Promise<SuiteResult> 
     const f10 = await idp.matchFace();
     check('65Z.13 Aadhaar e-document and face match stay UNAVAILABLE until the DigiLocker/selfie screens exist',
       a10.status === 'UNAVAILABLE' && a10b.status === 'CONSENT_DECLINED' && f10.status === 'UNAVAILABLE', { a10, a10b, f10 });
+
+    // PAN mode: basic, and auto fallback from PAN Plus to PAN Basic
+    resetProviderCircuitsForTesting(); calls.length = 0;
+    panResponder = () => json(200, panBody());
+    const basicIdp = new DeepvueIdentityProvider(new DeepvueClient(cfg), 7, 'basic');
+    const pb = await basicIdp.verifyPanDetailed(PAN);
+    check('65Z.18 basic mode calls only PAN Basic and maps VALID to FOUND/ACTIVE without DOB or Aadhaar link',
+      pb.status === 'FOUND' && pb.panStatus === 'ACTIVE' && pb.nameOnPan === 'Test Person Name' && pb.dateOfBirth === undefined && pb.aadhaarSeeded === undefined
+        && calls.some((c) => c.url.includes('/v1/verification/panbasic')) && !calls.some((c) => c.url.includes('pan-plus')), { pb, urls: calls.map((c) => c.url) });
+    resetProviderCircuitsForTesting(); calls.length = 0;
+    panResponder = () => json(200, panBody());
+    setProviderFetcherForTesting(async (url, init) => {
+      calls.push({ url: String(url), init });
+      if (String(url).endsWith('/v1/authorize')) return json(200, { access_token: 'tok-abc', token_type: 'bearer', expiry: new Date(Date.now() + 86400_000).toISOString() });
+      if (String(url).includes('pan-plus')) return json(400, { sub_code: 'SOURCE_FAILURE', detail: 'Source failure. Unable to validate.' });
+      return json(200, panBody());
+    });
+    const autoIdp = new DeepvueIdentityProvider(new DeepvueClient(cfg), 7, 'auto');
+    const pa = await autoIdp.verifyPanDetailed(PAN);
+    check('65Z.19 auto mode falls back to PAN Basic when PAN Plus has a source failure',
+      pa.status === 'FOUND' && pa.providerReference.startsWith('DEEPVUE-PILOT:basic:') && calls.filter((c) => c.url.includes('pan-plus')).length === 3, { pa, plusCalls: calls.filter((c) => c.url.includes('pan-plus')).length });
+    setProviderFetcherForTesting(async (url, init) => {
+      calls.push({ url: String(url), init });
+      if (String(url).endsWith('/v1/authorize')) return json(200, { access_token: 'tok-abc', token_type: 'bearer', expiry: new Date(Date.now() + 86400_000).toISOString() });
+      panN++;
+      return panResponder(panN);
+    });
 
     // Routing
     Object.assign(process.env, {

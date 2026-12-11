@@ -6,7 +6,8 @@
 // so every call here is a real, billed check on real data.
 //
 // What it does:
-//  - PAN: Deepvue PAN Plus (name, DOB, holder category, PAN–Aadhaar link flag). Email, phone and
+//  - PAN: Deepvue PAN Plus or PAN Basic per DEEPVUE_PAN_MODE (see verifyPanDetailed). PAN Plus gives name, DOB,
+//    holder category and the PAN–Aadhaar link flag. Email, phone and
 //    address in the response are never read. PAN is treated as operative only when Deepvue verified it
 //    AND reports it Aadhaar-linked: under CBDT rules an unlinked individual PAN is inoperative.
 //    Any missing field stays undefined, so the matching check fails → manual review.
@@ -23,26 +24,70 @@ import { AadhaarEDocumentResult, FaceMatchResult, IdentityProvider, PanDetailedR
 export class DeepvueIdentityProvider implements IdentityProvider {
   public readonly mode = 'SANDBOX' as const;
 
-  constructor(private readonly client: DeepvueClient, private readonly participantId?: number) {}
+  /**
+   * Which Deepvue PAN API to use (DEEPVUE_PAN_MODE):
+   *  - basic: PAN Basic only (/v1/verification/panbasic) — name, status, category. No DOB or Aadhaar link,
+   *           so those checks go to manual review.
+   *  - plus:  PAN Plus only (/v2/verification/pan-plus) — adds DOB and the PAN–Aadhaar link.
+   *  - auto (default): PAN Plus, falling back to PAN Basic when PAN Plus is unavailable
+   *           (e.g. SOURCE_FAILURE — unbilled, per Deepvue). Never bills both for one success.
+   */
+  private readonly panMode: 'basic' | 'plus' | 'auto';
+
+  constructor(private readonly client: DeepvueClient, private readonly participantId?: number, panMode?: string) {
+    const m = (panMode ?? process.env.DEEPVUE_PAN_MODE ?? 'auto').trim().toLowerCase();
+    this.panMode = m === 'basic' || m === 'plus' ? m : 'auto';
+  }
+
+  private ref(txn?: string | null, tag = '') {
+    return `DEEPVUE-PILOT:${tag}${txn || 'no-txn'}`;
+  }
+
+  private async viaPlus(pan: string): Promise<PanDetailedResult> {
+    // Onboarding captures the customer's verification consent before identity verification runs.
+    const r = await this.client.verifyPanPlus({ pan, consentRecorded: true, participantId: this.participantId ? String(this.participantId) : undefined });
+    if (!r.verified) return { status: 'NOT_FOUND', providerReference: this.ref(r.providerTransactionId), mode: this.mode };
+    return {
+      status: 'FOUND',
+      panStatus: r.aadhaarLinked === true ? 'ACTIVE' : r.aadhaarLinked === false ? 'INOPERATIVE' : undefined,
+      holderType: r.holderType,
+      nameOnPan: r.nameOnPan,
+      dateOfBirth: r.dateOfBirth,
+      aadhaarSeeded: r.aadhaarLinked,
+      providerReference: this.ref(r.providerTransactionId),
+      mode: this.mode,
+    };
+  }
+
+  private async viaBasic(pan: string): Promise<PanDetailedResult> {
+    const r = await this.client.verifyPan({ pan, consentRecorded: true, participantId: this.participantId ? String(this.participantId) : undefined });
+    const notFound = /^(INVALID|NOT_FOUND|DEACTIVATED|DELETED|FAKE)/.test(r.statusCode);
+    if (notFound) return { status: 'NOT_FOUND', providerReference: this.ref(r.providerTransactionId, 'basic:'), mode: this.mode };
+    return {
+      status: 'FOUND',
+      // PAN Basic reports the PAN record status only; VALID = an active PAN. No DOB / Aadhaar link here.
+      panStatus: r.valid ? 'ACTIVE' : undefined,
+      holderType: r.holderType,
+      nameOnPan: r.nameOnPan,
+      providerReference: this.ref(r.providerTransactionId, 'basic:'),
+      mode: this.mode,
+    };
+  }
 
   async verifyPanDetailed(pan: string): Promise<PanDetailedResult> {
+    const unavailable = (e: unknown): PanDetailedResult => ({
+      status: 'UNAVAILABLE',
+      providerReference: this.ref(null, `${e instanceof ProviderError ? e.code : 'ERROR'}:`),
+      mode: this.mode,
+    });
+    if (this.panMode === 'basic') {
+      try { return await this.viaBasic(pan); } catch (e) { return unavailable(e); }
+    }
     try {
-      // Onboarding captures the customer's verification consent before identity verification runs.
-      const r = await this.client.verifyPanPlus({ pan, consentRecorded: true, participantId: this.participantId ? String(this.participantId) : undefined });
-      if (!r.verified) return { status: 'NOT_FOUND', providerReference: `DEEPVUE-PILOT:${r.providerTransactionId || 'no-txn'}`, mode: this.mode };
-      return {
-        status: 'FOUND',
-        panStatus: r.aadhaarLinked === true ? 'ACTIVE' : r.aadhaarLinked === false ? 'INOPERATIVE' : undefined,
-        holderType: r.holderType,
-        nameOnPan: r.nameOnPan,
-        dateOfBirth: r.dateOfBirth,
-        aadhaarSeeded: r.aadhaarLinked,
-        providerReference: `DEEPVUE-PILOT:${r.providerTransactionId || 'no-txn'}`,
-        mode: this.mode,
-      };
+      return await this.viaPlus(pan);
     } catch (e) {
-      const code = e instanceof ProviderError ? e.code : 'ERROR';
-      return { status: 'UNAVAILABLE', providerReference: `DEEPVUE-PILOT:${code}`, mode: this.mode };
+      if (this.panMode === 'plus') return unavailable(e);
+      try { return await this.viaBasic(pan); } catch (e2) { return unavailable(e2); }
     }
   }
 
