@@ -22,7 +22,8 @@ export function buildContentSecurityPolicy(nonce: string, opts: { isDevelopment:
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self'",
+    // Deepvue Device Intelligence collector (Phase 67); the SDK script itself loads via strict-dynamic.
+    "connect-src 'self' https://sidc.deepvue.ai",
     "media-src 'self' blob:",
     "object-src 'none'",
     "frame-ancestors 'none'",

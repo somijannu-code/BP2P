@@ -136,6 +136,7 @@ import { runPhase65ServerFixesTests } from './phase-65/server-fixes.test';
 import { runPhase65DeepvueBillingRetryTests } from './phase-65/deepvue-billing-retry.test';
 import { runPhase65DeepvuePanAndPilotTests } from './phase-65/deepvue-pan-and-pilot-routing.test';
 import { runPhase66UxErrorHelperTests } from './phase-66/ux-error-helpers.test';
+import { runPhase67DeviceIntelligenceTests } from './phase-67/device-intelligence.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -283,6 +284,7 @@ async function main() {
     { name: 'Phase 65Y Billing-aware provider retries', fn: runPhase65DeepvueBillingRetryTests },
     { name: 'Phase 65Z Deepvue PAN Basic / PAN Plus + pilot routing', fn: runPhase65DeepvuePanAndPilotTests },
     { name: 'Phase 66 Customer-safe error messages', fn: runPhase66UxErrorHelperTests },
+    { name: 'Phase 67 Deepvue Device Intelligence', fn: runPhase67DeviceIntelligenceTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

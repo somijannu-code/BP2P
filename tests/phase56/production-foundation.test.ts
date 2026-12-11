@@ -67,8 +67,8 @@ export async function runPhase56ProductionFoundationTests(): Promise<SuiteResult
       retentionDays: 30,
     });
     assert(
-      report.status === 'PASSED' && report.appliedMigrations === 53 && report.tableRowCounts.participants === 1 && report.rtoMeasuredMs >= 0,
-      'P56-DR-01: Isolated DR backup/restore drill passes with 53/53 migrations and exact row count'
+      report.status === 'PASSED' && report.appliedMigrations === 54 && report.tableRowCounts.participants === 1 && report.rtoMeasuredMs >= 0,
+      'P56-DR-01: Isolated DR backup/restore drill passes with 54/54 migrations and exact row count'
     );
 
     const staleFile = path.join(workDir, 'old_backup.bak.enc');

@@ -24,6 +24,7 @@ import { IdentityVerificationStep, IdentityVerificationValue } from './IdentityV
 import { KycOutcomePanel } from './KycOutcomePanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
+import { checkDevice } from '@/lib/client/device-risk';
 
 export default function LenderOnboardingWizard() {
   const [step, setStep] = useState(1);
@@ -77,6 +78,14 @@ export default function LenderOnboardingWizard() {
   const handleSubmit = async () => {
     setLoading(true);
     setError(null);
+
+    // Phase 67: Deepvue device check before identity details are submitted.
+    const device = await checkDevice('LENDER_ONBOARDING');
+    if (device.action === 'BLOCK') {
+      setError("We couldn't verify this device, so we can't continue onboarding here. Contact support from Help and complaints.");
+      setLoading(false);
+      return;
+    }
 
     try {
       if (totalDeclaredExposure > 5000000) {

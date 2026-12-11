@@ -23,6 +23,7 @@ import { IdentityVerificationStep, IdentityVerificationValue } from './IdentityV
 import { KycOutcomePanel } from './KycOutcomePanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
+import { checkDevice } from '@/lib/client/device-risk';
 
 export default function BorrowerOnboardingWizard() {
   const [step, setStep] = useState(1);
@@ -88,6 +89,14 @@ export default function BorrowerOnboardingWizard() {
   const handleSubmit = async () => {
     setLoading(true);
     setError(null);
+
+    // Phase 67: Deepvue device check before identity details are submitted.
+    const device = await checkDevice('BORROWER_ONBOARDING');
+    if (device.action === 'BLOCK') {
+      setError("We couldn't verify this device, so we can't continue onboarding here. Contact support from Help and complaints.");
+      setLoading(false);
+      return;
+    }
 
     try {
       const res = await fetch('/api/v1/onboarding/borrower', {
