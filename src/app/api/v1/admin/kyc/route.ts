@@ -88,6 +88,18 @@ export async function GET(req: NextRequest) {
   }
 }
 
+// Phase 66: a maker recommendation or checker decision must carry the reviewer's own reason
+// (no pre-written or server-invented notes in the audit trail).
+const MIN_REVIEW_NOTE = 10;
+function missingReviewNote(notes: string) {
+  return notes.length < MIN_REVIEW_NOTE
+    ? NextResponse.json(
+        { success: false, code: 'VALIDATION_ERROR', error: `VALIDATION_ERROR: Write the reason for your decision in your own words (at least ${MIN_REVIEW_NOTE} characters).` },
+        { status: 400 }
+      )
+    : null;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
@@ -137,11 +149,13 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+      const makerNoteError = missingReviewNote(notes);
+      if (makerNoteError) return makerNoteError;
       const res = await VerificationService.submitMakerReview({
         caseId,
         makerUserId: actorId,
         recommendation: recommendation as 'APPROVE' | 'REJECT' | 'ESCALATE',
-        notes: notes || 'KYC Officer maker recommendation submitted.',
+        notes,
       });
       await recordAdminAuditEvent({
         auth,
@@ -163,11 +177,13 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+      const checkerNoteError = missingReviewNote(notes);
+      if (checkerNoteError) return checkerNoteError;
       const res = await VerificationService.submitCheckerDecision({
         caseId,
         checkerUserId: actorId,
         decision: decision as 'APPROVED' | 'REJECTED',
-        notes: notes || `Checker final decision: ${decision}.`,
+        notes,
       });
       await recordAdminAuditEvent({
         auth,

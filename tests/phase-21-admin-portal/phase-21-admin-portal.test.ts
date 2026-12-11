@@ -278,6 +278,12 @@ export async function runPhase21AdminPortalTests(): Promise<{
         });
         assert.strictEqual((await postAdminKyc(makerReq)).status, 200);
 
+        // Phase 66: a checker decision without the reviewer's own reason is refused (400)
+        const noNote = await createStaffReq('/api/v1/admin/kyc', 'POST', staffIds.compliance, 'COMPLIANCE', {
+          body: { action: 'CHECKER_DECIDE', caseId: kycCaseId, decision: 'APPROVED' },
+        });
+        assert.strictEqual((await postAdminKyc(noNote)).status, 400, 'checker decision needs a written reason');
+
         // Unauthorized role (OPERATIONS_MAKER / KYC_OFFICER) cannot execute CHECKER_DECIDE
         const kycCheckerAttempt = await createStaffReq('/api/v1/admin/kyc', 'POST', staffIds.kycOfficer, 'KYC_OFFICER', {
           body: { action: 'CHECKER_DECIDE', caseId: kycCaseId, decision: 'APPROVED' },
@@ -294,12 +300,12 @@ export async function runPhase21AdminPortalTests(): Promise<{
         const selfCaseId = String(selfCaseRes.rows[0].id);
         try {
           const adminMaker = await createStaffReq('/api/v1/admin/kyc', 'POST', staffIds.admin, 'ADMIN', {
-            body: { action: 'MAKER_RECOMMEND', caseId: selfCaseId, recommendation: 'APPROVE' },
+            body: { action: 'MAKER_RECOMMEND', caseId: selfCaseId, recommendation: 'APPROVE', notes: 'Bank proof checked against PAN name.' },
           });
           assert.strictEqual((await postAdminKyc(adminMaker)).status, 200);
 
           const adminSelfChecker = await createStaffReq('/api/v1/admin/kyc', 'POST', staffIds.admin, 'ADMIN', {
-            body: { action: 'CHECKER_DECIDE', caseId: selfCaseId, decision: 'APPROVED' },
+            body: { action: 'CHECKER_DECIDE', caseId: selfCaseId, decision: 'APPROVED', notes: 'Self-approval attempt by the maker.' },
           });
           assert.strictEqual((await postAdminKyc(adminSelfChecker)).status, 403);
         } finally {
@@ -308,10 +314,10 @@ export async function runPhase21AdminPortalTests(): Promise<{
 
         // Independent COMPLIANCE officer succeeds on first case + concurrent duplicate decision fails safely
         const compChecker1 = await createStaffReq('/api/v1/admin/kyc', 'POST', staffIds.compliance, 'COMPLIANCE', {
-          body: { action: 'CHECKER_DECIDE', caseId: kycCaseId, decision: 'APPROVED' },
+          body: { action: 'CHECKER_DECIDE', caseId: kycCaseId, decision: 'APPROVED', notes: 'Independent check: documents match.' },
         });
         const compChecker2 = await createStaffReq('/api/v1/admin/kyc', 'POST', staffIds.compliance, 'COMPLIANCE', {
-          body: { action: 'CHECKER_DECIDE', caseId: kycCaseId, decision: 'REJECTED' },
+          body: { action: 'CHECKER_DECIDE', caseId: kycCaseId, decision: 'REJECTED', notes: 'Concurrent duplicate decision attempt.' },
         });
         const [rA, rB] = await Promise.all([postAdminKyc(compChecker1), postAdminKyc(compChecker2)]);
         const codes = [rA.status, rB.status].sort((a, b) => a - b);

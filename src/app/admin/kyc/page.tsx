@@ -14,9 +14,13 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 const ACTION_LABELS: Record<string, string> = {
   ASSIGN: 'Assigned',
-  MAKER_RECOMMEND: 'Approval recommended',
+  MAKER_RECOMMEND: 'Recommendation recorded',
   CHECKER_DECIDE: 'Decision recorded',
 };
+
+// Phase 66: every maker recommendation and checker decision carries the reviewer's own reason.
+type ReviewDraft = { caseId: string; action: 'MAKER_RECOMMEND' | 'CHECKER_DECIDE'; choice: string; label: string };
+const MIN_NOTE = 10;
 
 export default function AdminKycOperationsPage() {
   const [cases, setCases] = useState<any[]>([]);
@@ -25,6 +29,25 @@ export default function AdminKycOperationsPage() {
   const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
+  const [review, setReview] = useState<ReviewDraft | null>(null);
+  const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const openReview = (draft: ReviewDraft) => {
+    setReview(draft);
+    setNote('');
+  };
+  const submitReview = async () => {
+    if (!review || note.trim().length < MIN_NOTE) return;
+    setSubmitting(true);
+    const payload =
+      review.action === 'MAKER_RECOMMEND'
+        ? { action: review.action, recommendation: review.choice, notes: note.trim() }
+        : { action: review.action, decision: review.choice, notes: note.trim() };
+    await act(review.caseId, payload);
+    setSubmitting(false);
+    setReview(null);
+    setNote('');
+  };
 
   const loadRequest = useCallback(() => {
     const qs = new URLSearchParams();
@@ -121,7 +144,8 @@ export default function AdminKycOperationsPage() {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {cases.map((c) => (
-                <tr key={c.id}>
+                <React.Fragment key={c.id}>
+                <tr>
                   <td className="px-4 py-3">
                     <div className="font-semibold">{adminLabel(c.verification_type)} <span className="font-normal text-ink-muted">· customer #{c.participant_id}</span></div>
                     <div className="text-xs text-ink-muted">{c.email} · {c.input_identifier_masked}</div>
@@ -134,16 +158,42 @@ export default function AdminKycOperationsPage() {
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1.5">
                       <button type="button" onClick={() => act(c.id, { action: 'ASSIGN' })} className="px-2.5 py-1 rounded-md border border-rule bg-white dark:bg-slate-800 text-xs font-semibold">Assign to me</button>
-                      <button type="button" onClick={() => act(c.id, { action: 'MAKER_RECOMMEND', recommendation: 'APPROVE', notes: 'KYC verified via review.' })} className="px-2.5 py-1 rounded-md bg-brand-600 text-white text-xs font-semibold">Recommend approval</button>
+                      <button type="button" onClick={() => openReview({ caseId: c.id, action: 'MAKER_RECOMMEND', choice: 'APPROVE', label: 'Recommend approval' })} className="px-2.5 py-1 rounded-md bg-brand-600 text-white text-xs font-semibold">Recommend approval</button>
+                      <button type="button" onClick={() => openReview({ caseId: c.id, action: 'MAKER_RECOMMEND', choice: 'REJECT', label: 'Recommend rejection' })} className="px-2.5 py-1 rounded-md border border-rule bg-white dark:bg-slate-800 text-xs font-semibold">Recommend rejection</button>
                     </div>
                   </td>
                   <td className="px-4 py-3 border-l border-rule">
                     <div className="flex flex-wrap gap-1.5">
-                      <button type="button" onClick={() => act(c.id, { action: 'CHECKER_DECIDE', decision: 'APPROVED', notes: 'Checker approved KYC case.' })} className="px-2.5 py-1 rounded-md bg-credit text-white text-xs font-semibold">Approve</button>
-                      <button type="button" onClick={() => act(c.id, { action: 'CHECKER_DECIDE', decision: 'REJECTED', notes: 'Checker rejected KYC case.' })} className="px-2.5 py-1 rounded-md bg-debit text-white text-xs font-semibold">Reject</button>
+                      <button type="button" onClick={() => openReview({ caseId: c.id, action: 'CHECKER_DECIDE', choice: 'APPROVED', label: 'Approve' })} className="px-2.5 py-1 rounded-md bg-credit text-white text-xs font-semibold">Approve</button>
+                      <button type="button" onClick={() => openReview({ caseId: c.id, action: 'CHECKER_DECIDE', choice: 'REJECTED', label: 'Reject' })} className="px-2.5 py-1 rounded-md bg-debit text-white text-xs font-semibold">Reject</button>
                     </div>
                   </td>
                 </tr>
+                {review && review.caseId === c.id && (
+                  <tr className="bg-brand-50/60 dark:bg-brand-950/30">
+                    <td colSpan={5} className="px-4 py-3">
+                      <label htmlFor={`review-note-${c.id}`} className="block text-sm font-semibold text-ink dark:text-slate-100">
+                        {review.label}: why? <span className="font-normal text-ink-muted">This goes into the audit trail in your name.</span>
+                      </label>
+                      <textarea
+                        id={`review-note-${c.id}`}
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                        rows={2}
+                        className="mt-1.5 w-full max-w-2xl rounded-lg border border-rule bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+                        placeholder="For example: name and date of birth match the PAN record; bank proof is in the name of the customer."
+                      />
+                      <div className="mt-2 flex items-center gap-2">
+                        <button type="button" onClick={submitReview} disabled={submitting || note.trim().length < MIN_NOTE} className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+                          {submitting ? 'Saving…' : review.label}
+                        </button>
+                        <button type="button" onClick={() => setReview(null)} className="rounded-lg border border-rule px-3 py-1.5 text-sm">Cancel</button>
+                        {note.trim().length < MIN_NOTE && <span className="text-xs text-ink-muted">At least {MIN_NOTE} characters.</span>}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </React.Fragment>
               ))}
             </tbody>
           </table>
