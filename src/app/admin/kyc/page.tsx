@@ -11,6 +11,7 @@ import {
   adminLabel,
 } from '@/components/admin/AdminComponents';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { IdentityWorkflowRunsTable } from '@/components/admin/IdentityWorkflowRunsTable';
 
 const ACTION_LABELS: Record<string, string> = {
   ASSIGN: 'Assigned',
@@ -199,6 +200,7 @@ export default function AdminKycOperationsPage() {
           </table>
         </div>
       )}
+      <IdentityWorkflowRunsTable />
     </div>
   );
 }

@@ -137,6 +137,7 @@ import { runPhase65DeepvueBillingRetryTests } from './phase-65/deepvue-billing-r
 import { runPhase65DeepvuePanAndPilotTests } from './phase-65/deepvue-pan-and-pilot-routing.test';
 import { runPhase66UxErrorHelperTests } from './phase-66/ux-error-helpers.test';
 import { runPhase67DeviceIntelligenceTests } from './phase-67/device-intelligence.test';
+import { runPhase68IdentityWorkflowTests } from './phase-68/identity-workflow.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -285,6 +286,7 @@ async function main() {
     { name: 'Phase 65Z Deepvue PAN Basic / PAN Plus + pilot routing', fn: runPhase65DeepvuePanAndPilotTests },
     { name: 'Phase 66 Customer-safe error messages', fn: runPhase66UxErrorHelperTests },
     { name: 'Phase 67 Deepvue Device Intelligence', fn: runPhase67DeviceIntelligenceTests },
+    { name: 'Phase 68 Deepvue hosted identity workflow', fn: runPhase68IdentityWorkflowTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

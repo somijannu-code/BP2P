@@ -9,7 +9,7 @@
 | # | Gate | How to confirm |
 |---|---|---|
 | G1 | GitHub Actions green on the release commit | Actions tab: lint, type-check, test, backup-restore, build, prod audit |
-| G2 | Staging database backed up and at migration **054** | §2 output + evidence file |
+| G2 | Staging database backed up and at migration **055** | §2 output + evidence file |
 | G3 | Preflight GO on the server's env file | §3 (`staging-release-preflight.ts`) |
 | G4 | Smoke tests pass | §5 |
 | G5 | Sandbox UAT 59/60/61 pass against staging data | §6 |
@@ -23,9 +23,9 @@ Any NO → stop, do not promote.
 
 ## 2. Database (backup first, forward-only)
 ```
-npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041,042,043,044,045,046,047,048,049,050,051,052,053,054
+npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041,042,043,044,045,046,047,048,049,050,051,052,053,054,055
 ```
-- Takes an **encrypted** logical backup first; refuses unless the only pending migrations are exactly 041 to 054.
+- Takes an **encrypted** logical backup first; refuses unless the only pending migrations are exactly 041 to 055.
 - **041 preflight**: if it reports that a customer record has more than one login, STOP. Do not resolve automatically — review those accounts (possible use of the Phase 62 takeover defect) and escalate.
 - 051 adds a staff display-name column; 052 records the listing on each borrower-disclosure log entry — both additive.
 - 050 adds notification preferences and an append-only consent-change log — additive.

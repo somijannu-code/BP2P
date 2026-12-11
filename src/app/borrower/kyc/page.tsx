@@ -16,6 +16,7 @@ import {
 } from '@/components/borrower/BorrowerComponents';
 import { CheckCircle2, CircleDashed } from 'lucide-react';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
+import { IdentityWorkflowPanel } from '@/components/onboarding/IdentityWorkflowPanel';
 
 const CHECKS = [
   { key: 'PAN', title: 'PAN', what: 'Confirms your PAN is valid and matches your name.' },
@@ -60,6 +61,8 @@ export default function BorrowerKycPage() {
           )
         }
       />
+
+      <IdentityWorkflowPanel />
 
       <ul className="divide-y divide-rule dark:divide-slate-800 rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827]" aria-busy={loading}>
         {CHECKS.map((c) => (

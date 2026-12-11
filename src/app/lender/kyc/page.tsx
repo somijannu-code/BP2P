@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { humanizeCode } from '@/lib/ui/format';
+import { IdentityWorkflowPanel } from '@/components/onboarding/IdentityWorkflowPanel';
 
 function StatusBadge({ status, isSimulated }: { status?: string; isSimulated?: boolean }) {
   if (status === 'VERIFIED') {
@@ -128,6 +129,8 @@ export default function LenderKycPage() {
         }
         breadcrumbs={[{ label: 'Identity check' }]}
       />
+
+      <IdentityWorkflowPanel />
 
       {/* Pre-Registration Sandbox Notice Banner */}
       <div role="note" className="flex items-start gap-3 rounded-xl border border-caution/30 bg-caution-soft p-4 text-sm text-ink dark:text-amber-200">
