@@ -131,6 +131,11 @@ export async function runPhase65DeepvuePanAndPilotTests(): Promise<SuiteResult> 
     const g4 = getIdentityProvider({ participantId: 9 });
     check('65Z.15 with the pilot fully enabled only internal testers get Deepvue; customers and unknown emails stay on sandbox',
       g2 instanceof DeepvueIdentityProvider && g3 instanceof SandboxIdentityProvider && g4 instanceof SandboxIdentityProvider);
+    process.env.PROVIDER_PILOT_ACK = 'all-participants-live-kyc'; process.env.PROVIDER_PILOT_EMAIL_DOMAINS = 'bankscart.test';
+    const g5 = getIdentityProvider({ participantId: 10, participantEmail: 'customer@gmail.com' });
+    process.env.PROVIDER_PILOT_EMAIL_DOMAINS = '*';
+    const g6 = getIdentityProvider({ participantId: 10, participantEmail: 'customer@gmail.com' });
+    check('65Z.17 live KYC for all participants needs both the explicit ack and domains "*"', g5 instanceof SandboxIdentityProvider && g6 instanceof DeepvueIdentityProvider);
     process.env.FINANCIAL_ENVIRONMENT = 'production';
     let e13: any; try { getIdentityProvider({ participantEmail: 'tester@bankscart.test' }); } catch (e) { e13 = e; }
     check('65Z.16 production never uses the pilot path (fails closed)', !!e13 && !(e13 instanceof DeepvueIdentityProvider));
