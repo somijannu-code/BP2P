@@ -75,6 +75,8 @@ export async function seedSandboxTestAccounts(db: any, opts: { sharedPassword?: 
   const out: SeededAccount[] = [];
 
   // ---- Staff: password + TOTP (privileged accounts always use two-factor sign-in) ------------------
+  // Advance auth_users sequence past explicit seed IDs before provisioning accounts without explicit IDs.
+  await db.query(`SELECT setval(pg_get_serial_sequence('auth_users', 'id'), GREATEST((SELECT COALESCE(MAX(id), 0) FROM auth_users), 1));`);
   const staffIds: Record<string, number> = {};
   for (const role of STAFF_ROLES) {
     const email = `${role.toLowerCase().replace(/_/g, '.')}@${TEST_DOMAIN}`;

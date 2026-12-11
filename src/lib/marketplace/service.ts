@@ -230,7 +230,7 @@ export class MarketplaceService {
     const interestRateBps = Number(loan.interest_rate_bps);
     const aprBps = Number(loan.apr_bps);
 
-    const listingUuid = crypto.randomUUID();
+    const listingUuid = SecurityCrypto.generatePublicUuid();
 
     // 3. Upsert Marketplace Listing
     const insertRes = await client.query(
@@ -1331,7 +1331,7 @@ export class MarketplaceService {
     const aprBps = indicativeInterestRateBps + 200;
     const principalPaise = eligibility.requestedAmountPaise;
     const tenureMonths = eligibility.requestedTenureMonths;
-    const listingUuid = crypto.randomUUID();
+    const listingUuid = SecurityCrypto.generatePublicUuid();
 
     const minSlicePaise = 50000n;
     const maxSlicePaise = principalPaise > 5000000n ? 5000000n : principalPaise;

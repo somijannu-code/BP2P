@@ -29,6 +29,7 @@ import { SessionManager } from '../../src/lib/auth/session';
 import { RBACGuard } from '../../src/lib/auth/rbac';
 import { LenderAuthHelper } from '../../src/lib/lender/lender-auth';
 import { DocumentVault, DocumentVaultService } from '../../src/lib/security/document-vault';
+import { SecurityCrypto } from '../../src/lib/security/crypto';
 import { VerificationProviderRegistry } from '../../src/lib/kyc/providers/provider-registry';
 import { LenderCommitmentService } from '../../src/lib/lender-commitment/service';
 
@@ -238,13 +239,13 @@ export async function runPhase20LenderPortalTests(): Promise<{
        status, expires_at
      )
      VALUES (
-       gen_random_uuid(), $1, 'GRADE_B', 'Debt Consolidation',
+       $1, $2, 'GRADE_B', 'Debt Consolidation',
        750, 10000000, 2000000, 8000000,
        1450, 1550, 24,
        'ACTIVE', NOW() + INTERVAL '14 days'
      )
      RETURNING id;`,
-    [`B-${runSuffix}`]
+    [SecurityCrypto.generatePublicUuid(), `B-${runSuffix}`]
   );
   const testListingId = mktListingRes.rows[0].id;
 
@@ -946,14 +947,14 @@ export async function runPhase20LenderPortalTests(): Promise<{
          interest_rate_bps, apr_bps, tenure_months, min_investment_slice_paise, max_investment_slice_paise,
          status, expires_at
        ) VALUES (
-         $1, gen_random_uuid(), $2, 'GRADE_A', 'Working Capital',
+         $1, $2, $3, 'GRADE_A', 'Working Capital',
          770, 5000000, 0, 5000000,
          1350, 1450, 12, 50000, 5000000,
          'ACTIVE', NOW() + INTERVAL '14 days'
        )
        ON CONFLICT (id) DO UPDATE SET
          funded_principal_paise = 0, remaining_principal_paise = 5000000, status = 'ACTIVE';`,
-      [concListingId, `CONC-${runSuffix}`]
+      [concListingId, SecurityCrypto.generatePublicUuid(), `CONC-${runSuffix}`]
     );
 
     try {
@@ -1041,14 +1042,14 @@ export async function runPhase20LenderPortalTests(): Promise<{
          interest_rate_bps, apr_bps, tenure_months, min_investment_slice_paise, max_investment_slice_paise,
          status, expires_at
        ) VALUES (
-         $1, gen_random_uuid(), $2, 'GRADE_B', 'Inventory Finance',
+         $1, $2, $3, 'GRADE_B', 'Inventory Finance',
          750, 10000000, 0, 10000000,
          1400, 1500, 12, 50000, 5000000,
          'ACTIVE', NOW() + INTERVAL '14 days'
        )
        ON CONFLICT (id) DO UPDATE SET
          funded_principal_paise = 0, remaining_principal_paise = 10000000, status = 'ACTIVE';`,
-      [retryListingId, `RETRY-${runSuffix}`]
+      [retryListingId, SecurityCrypto.generatePublicUuid(), `RETRY-${runSuffix}`]
     );
 
     try {
@@ -1115,12 +1116,12 @@ export async function runPhase20LenderPortalTests(): Promise<{
          credit_score, target_principal_paise, funded_principal_paise, remaining_principal_paise,
          interest_rate_bps, apr_bps, tenure_months, status, expires_at
        ) VALUES (
-         $1, gen_random_uuid(), $2, 'GRADE_B', 'Education',
+         $1, $2, $3, 'GRADE_B', 'Education',
          740, 5000000, 0, 5000000,
          1400, 1500, 12, 'ACTIVE', NOW() + INTERVAL '14 days'
        )
        ON CONFLICT (id) DO NOTHING;`,
-      [anlListingId, `ANL-${runSuffix}`]
+      [anlListingId, SecurityCrypto.generatePublicUuid(), `ANL-${runSuffix}`]
     );
 
     const draftReq = await createReq('/api/v1/lender/commitments', 'POST', lenderA_AuthUserId, 'LENDER', undefined, {

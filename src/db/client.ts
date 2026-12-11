@@ -259,6 +259,12 @@ export class PostgresConnectionManager {
           (902, 'checker902@bankscart.test', 'hash', 'salt', 'ADMIN', true, 'ACTIVE', NULL)
         ON CONFLICT (id) DO NOTHING;
 
+        -- Advance auth_users sequence past explicit seed IDs so auto-increment inserts do not collide
+        SELECT setval(
+          pg_get_serial_sequence('auth_users', 'id'),
+          GREATEST((SELECT COALESCE(MAX(id), 0) FROM auth_users), 1)
+        );
+
         INSERT INTO verification_cases (
           id, auth_user_id, participant_id, verification_type, status, input_identifier_masked, provider_name
         ) VALUES

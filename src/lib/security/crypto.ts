@@ -173,4 +173,17 @@ export class SecurityCrypto {
     }
     return `BORROWER-${code}`;
   }
+
+  /**
+   * Generates an RFC 4122 UUID v4 suitable for public discovery payloads without an all-digit
+   * 12-hex node tail, avoiding spurious 12-digit Aadhaar/DLP pattern matches.
+   */
+  public static generatePublicUuid(): string {
+    for (;;) {
+      const uuid = crypto.randomUUID();
+      if (!/-[0-9]{12}$/.test(uuid)) {
+        return uuid;
+      }
+    }
+  }
 }

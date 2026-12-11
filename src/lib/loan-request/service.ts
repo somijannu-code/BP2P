@@ -9,6 +9,7 @@
 //                      Model A: Manual Marketplace & Explicit Individual Lender Selection
 // =============================================================================
 
+import crypto from 'crypto';
 import { getDb, DatabaseClient } from '../../db/client';
 import { UnderwritingRuleEngine } from '../underwriting/rule-engine';
 import { Money } from '../financial/money';
@@ -46,11 +47,11 @@ export class BorrowerLoanRequestService {
   public static readonly MAX_PERMISSIBLE_TENURE_MONTHS = 36;
 
   /**
-   * Generates a unique business reference number: BLR-YYYYMMDD-XXXXXX
+   * Generates a unique business reference number: BLR-YYYYMMDD-XXXXXXXXXX
    */
   public static generateReferenceNumber(): string {
     const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const rand = Math.floor(100000 + Math.random() * 900000);
+    const rand = crypto.randomBytes(5).toString('hex').toUpperCase();
     return `BLR-${today}-${rand}`;
   }
 

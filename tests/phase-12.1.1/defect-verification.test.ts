@@ -12,6 +12,7 @@ import assert from 'assert';
 import { NextRequest } from 'next/server';
 import { PostgresConnectionManager } from '../../src/db/client';
 import { SessionManager } from '../../src/lib/auth/session';
+import { SecurityCrypto } from '../../src/lib/security/crypto';
 import { MarketplaceService } from '../../src/lib/marketplace/service';
 import { GET as getApplications, POST as postApplications } from '../../src/app/api/v1/borrower/applications/route';
 import { GET as getApplicationById } from '../../src/app/api/v1/borrower/applications/[id]/route';
@@ -243,13 +244,13 @@ export async function runPhase12_1_1DefectTests(): Promise<{
            remaining_principal_paise, tenure_months, interest_rate_bps, apr_bps,
            min_investment_slice_paise, max_investment_slice_paise, status, published_at
          ) VALUES (
-           gen_random_uuid(), $1, $2, 'BL-1101',
+           $3, $1, $2, 'BL-1101',
            'TIER_1_METRO', 'Technology', '10L-20L',
            'GRADE_A', 765, 5000000, 2000000,
            3000000, 12, 1400, 1550,
            100000, 5000000, 'ACTIVE', CURRENT_TIMESTAMP
          );`,
-        [loanId.toString(), appId.toString()]
+        [loanId.toString(), appId.toString(), SecurityCrypto.generatePublicUuid()]
       );
 
       // Insert 1 confirmed allocation (₹20,000 = 2,000,000 paise) and 1 unapproved PENDING_APPROVAL pledge (₹15,000 = 1,500,000 paise)
