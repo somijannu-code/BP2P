@@ -95,8 +95,15 @@ export async function POST(req: NextRequest) {
     }
 
     const category = (body.category || 'OTHER') as GrievanceCategory;
-    const subject = body.subject?.trim() || 'Service Inquiry';
-    const description = body.description?.trim() || 'Details regarding inquiry';
+    // UX audit (Phase 66): a complaint must be in the customer's own words — never invented defaults.
+    const subject = typeof body.subject === 'string' ? body.subject.trim() : '';
+    const description = typeof body.description === 'string' ? body.description.trim() : '';
+    if (!subject || description.length < 10) {
+      return NextResponse.json(
+        { success: false, code: 'VALIDATION_ERROR', error: 'VALIDATION_ERROR: Add a short subject and describe your complaint in at least 10 characters.' },
+        { status: 400 }
+      );
+    }
     const priority = body.priority || 'NORMAL';
 
     // Idempotency check: check if an identical open ticket was created in the last 60 seconds

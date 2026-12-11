@@ -16,6 +16,7 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
+  adminLabel
 } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
 
@@ -155,9 +156,9 @@ export default function AdminDisbursementDeskPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Disbursement Desk"
-        description="Funding calls, lender payments and maker–checker disbursement. Sandbox: all money movement is simulated; live execution is blocked."
-        breadcrumbs={[{ label: 'Disbursement Desk' }]}
+        title="Disbursement desk"
+        description="Funding calls, lender payments and disbursements, each approved by a maker and a different checker. In the sandbox all money movement is simulated."
+        breadcrumbs={[{ label: 'Disbursement desk' }]}
       />
 
       <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
@@ -174,7 +175,7 @@ export default function AdminDisbursementDeskPage() {
       {loading ? (
         <AdminLoadingSkeleton />
       ) : error ? (
-        <AdminErrorState title="Disbursement Desk Restricted" message={error.msg} forbidden={error.forbidden} onRetry={reload} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={reload} />
       ) : rows.length === 0 ? (
         <AdminEmptyState title="Nothing to disburse" description="Agreements appear here once every party has accepted and the agreement is pre-disbursement ready." />
       ) : (
@@ -305,7 +306,7 @@ function DetailPanel({ data }: { data: any }) {
         {payins.length === 0 ? <div className="text-slate-500">No funding call yet.</div> : (
           <ul className="space-y-0.5">
             {payins.map((p) => (
-              <li key={p.id}>Lender #{p.lender_id} • {rupees(String(p.amount_paise))} • <strong>{p.status}</strong>
+              <li key={p.id}>Lender #{p.lender_id} • {rupees(String(p.amount_paise))} • <strong>{adminLabel(p.status)}</strong>
                 {p.source_account_masked && <> • from {p.source_account_masked}</>}
                 {p.must_clear_by && <> • clear by {String(p.must_clear_by).slice(0, 10)}</>}
               </li>

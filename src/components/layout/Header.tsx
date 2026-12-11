@@ -14,7 +14,7 @@ import { BankscartLogo } from '../brand/BankscartLogo';
 
 export const PUBLIC_SECTIONS = [
   { id: 'how-it-works', label: 'How it works' },
-  { id: 'model-a', label: 'Model A' },
+  { id: 'model-a', label: 'You choose' },
   { id: 'safeguards', label: 'Safeguards' },
   { id: 'faq', label: 'FAQ' },
 ] as const;

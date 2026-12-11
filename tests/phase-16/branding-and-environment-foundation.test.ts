@@ -347,7 +347,9 @@ export async function runPhase16BrandingFoundationTests(): Promise<{
     const publicPath = path.join(rootDir, 'src/components/public/PublicLandingView.tsx');
     const content = fs.readFileSync(publicPath, 'utf-8');
     assert(content.includes('Bankscart provides transparent digital lending'), 'Landing hero must state Bankscart');
-    assert(content.includes('Bankscart (Model A Enforced)'), 'Comparison table must header Bankscart (Model A Enforced)');
+    // Phase 66: plain-language comparison table — the Bankscart column is headed "On Bankscart".
+    assert(content.includes('On Bankscart'), 'Comparison table must have a Bankscart column');
+    assert(content.includes('not allowed, not offered'), 'Comparison table must state auto-invest is not allowed and not offered');
     assert(!content.includes('LenDenClub (Model A Enforced)'), 'Must not header LenDenClub in comparison table');
   });
 

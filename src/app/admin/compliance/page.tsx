@@ -50,15 +50,15 @@ export default function AdminComplianceCentrePage() {
 
   if (loading) return <AdminLoadingSkeleton />;
   if (error || !data) {
-    return <AdminErrorState title="Compliance Centre Restricted" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
+    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
   }
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Compliance Centre &amp; Production Blockers"
-        description="Regulatory task register, DPDP phased commencement, AML screening sources, and honest production integration blockers."
-        breadcrumbs={[{ label: 'Compliance Centre' }]}
+        title="Compliance centre"
+        description="Regulatory tasks, data-protection rollout, screening sources, and what still blocks going live."
+        breadcrumbs={[{ label: 'Compliance centre' }]}
       />
 
       <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">

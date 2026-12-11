@@ -14,7 +14,6 @@ import {
   LenderStatCard,
   LenderEmptyState,
   LenderErrorState,
-  ModelABanner,
 } from '@/components/lender/LenderComponents';
 import {
   Wallet,
@@ -44,7 +43,7 @@ export default function ActiveInvestmentsPage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || 'Failed to load investments');
+        if (!data.success) throw new Error(data.error || "Couldn't load investments. Please try again.");
         setInvestments(data.investments || []);
       })
       .catch((err) => {
@@ -79,8 +78,8 @@ export default function ActiveInvestmentsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Active Loan Investments"
-        description="Track active borrower loan participations, monthly reducing-balance EMI recoveries, earned interest income, and DPD delinquency status."
+        title="Active loans"
+        description="Loans that have been paid out to borrowers: what each has repaid, the interest you have received, and any that are overdue."
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
             {investments.length} Active Loans
@@ -91,7 +90,7 @@ export default function ActiveInvestmentsPage() {
             <button
               onClick={fetchInvestments}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Refresh Investments"
+              title="Refresh"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -99,14 +98,13 @@ export default function ActiveInvestmentsPage() {
               href="/lender/repayments"
               className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs"
             >
-              Repayments & Cashflow →
+              See repayments
             </Link>
           </div>
         }
-        breadcrumbs={[{ label: 'Active Investments' }]}
+        breadcrumbs={[{ label: 'Active loans' }]}
       />
 
-      <ModelABanner />
 
       {/* Summary Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -120,7 +118,7 @@ export default function ActiveInvestmentsPage() {
         <LenderStatCard
           label="Principal Recovered"
           value={formatRupees(Number(totalRecovered) / 100)}
-          subtext="Returned to lender escrow"
+          subtext="Paid back to you"
           icon={<Receipt className="w-5 h-5" />}
         />
         <LenderStatCard
@@ -139,7 +137,7 @@ export default function ActiveInvestmentsPage() {
       </div>
 
       {/* Error state */}
-      {error && <LenderErrorState title="Failed to load investments" message={error} onRetry={fetchInvestments} />}
+      {error && <LenderErrorState title="Couldn't load your active loans" message={error} onRetry={fetchInvestments} />}
 
       {/* Loading state */}
       {loading && !error && (
@@ -153,7 +151,7 @@ export default function ActiveInvestmentsPage() {
       {/* Empty state */}
       {!loading && !error && investments.length === 0 && (
         <LenderEmptyState
-          title="No active loan participations yet"
+          title="No active loans yet"
           description="When marketplace commitments reach 100% funding and loan agreements are executed by both parties, your active loans will appear here."
           actionText="Browse Marketplace"
           actionHref="/lender/marketplace"
@@ -173,7 +171,7 @@ export default function ActiveInvestmentsPage() {
                   <th className="px-5 py-3.5">Committed Amount</th>
                   <th className="px-5 py-3.5">Terms</th>
                   <th className="px-5 py-3.5">Recovered / Outstanding</th>
-                  <th className="px-5 py-3.5">Status & DPD</th>
+                  <th className="px-5 py-3.5">Status</th>
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
@@ -191,7 +189,7 @@ export default function ActiveInvestmentsPage() {
                         <div className="text-xs text-slate-500">{inv.loanPurpose}</div>
                       </td>
                       <td className="px-5 py-4">
-                        <span className="font-mono text-slate-700 dark:text-slate-300 font-semibold">
+                        <span className="text-slate-700 dark:text-slate-300 font-semibold">
                           {inv.borrowerCode}
                         </span>
                         <div className="text-xs text-slate-400">Share: {(inv.shareBps / 100).toFixed(2)}%</div>
@@ -221,7 +219,7 @@ export default function ActiveInvestmentsPage() {
                               : 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
                           }`}
                         >
-                          {inv.currentDpd === 0 ? '✓ Current' : `DPD: ${inv.currentDpd} (${inv.dpdBucket})`}
+                          {inv.currentDpd === 0 ? 'On time' : `${inv.currentDpd} days overdue`}
                         </span>
                       </td>
                       <td className="px-5 py-4 text-right">

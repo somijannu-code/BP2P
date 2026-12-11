@@ -12,7 +12,6 @@ import {
   LenderPageHeader,
   LenderEmptyState,
   LenderErrorState,
-  ModelABanner,
   getLenderCsrfHeaders,
 } from '@/components/lender/LenderComponents';
 import {
@@ -35,7 +34,7 @@ export default function LenderNotificationsPage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || 'Failed to load notifications');
+        if (!data.success) throw new Error(data.error || "Couldn't load notifications. Please try again.");
         setNotifications(data.notifications || []);
       })
       .catch((err) => {
@@ -79,8 +78,8 @@ export default function LenderNotificationsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Notifications & Alerts Center"
-        description="Real-time alerts regarding commitment confirmations, agreement executions, repayment recoveries, and account security."
+        title="Notifications"
+        description="Updates about your commitments, agreements, repayments and account security."
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
             <Bell className="w-3 h-3" /> {unreadCount} Unread / {notifications.length} Total
@@ -99,7 +98,7 @@ export default function LenderNotificationsPage() {
             <button
               onClick={fetchNotifications}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Refresh Notifications"
+              title="Refresh"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -108,9 +107,8 @@ export default function LenderNotificationsPage() {
         breadcrumbs={[{ label: 'Notifications' }]}
       />
 
-      <ModelABanner />
 
-      {error && <LenderErrorState title="Failed to load notifications" message={error} onRetry={fetchNotifications} />}
+      {error && <LenderErrorState title="Couldn't load notifications" message={error} onRetry={fetchNotifications} />}
 
       {loading ? (
         <div className="space-y-3 animate-pulse">
@@ -121,7 +119,7 @@ export default function LenderNotificationsPage() {
       ) : notifications.length === 0 ? (
         <LenderEmptyState
           title="No notifications yet"
-          description="You are completely up to date. Important notices on loan formation, agreement execution, and repayment attributions will be delivered here."
+          description="You're all caught up. Updates about loans you fund, agreements to sign and repayments will appear here."
           icon={<Bell className="w-6 h-6" />}
         />
       ) : (

@@ -9,7 +9,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { LenderPageHeader, ModelABanner } from '@/components/lender/LenderComponents';
+import { LenderPageHeader } from '@/components/lender/LenderComponents';
 import { LenderCommitmentPortfolioView } from '@/components/lender/LenderCommitmentPortfolioView';
 import { Search, Plus } from 'lucide-react';
 
@@ -17,8 +17,8 @@ export default function MyCommitmentsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="My Commitments Portfolio"
-        description="Review explicit affirmative loan commitments, tracking lifecycle status, funding progress, cryptographic audit events, and withdrawal options."
+        title="My commitments"
+        description="Every loan you chose to fund, how close each is to being fully funded, and the ones you can still withdraw from."
         actions={
           <Link
             href="/lender/marketplace"
@@ -28,10 +28,9 @@ export default function MyCommitmentsPage() {
             Explore New Opportunities
           </Link>
         }
-        breadcrumbs={[{ label: 'My Commitments' }]}
+        breadcrumbs={[{ label: 'My commitments' }]}
       />
 
-      <ModelABanner />
 
       {/* Embedded Portfolio View */}
       <LenderCommitmentPortfolioView />

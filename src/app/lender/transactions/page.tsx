@@ -12,7 +12,6 @@ import {
   LenderPageHeader,
   LenderEmptyState,
   LenderErrorState,
-  ModelABanner,
 } from '@/components/lender/LenderComponents';
 import {
   FileText,
@@ -37,8 +36,8 @@ export default function LenderTransactionsPage() {
       fetch('/api/v1/lender/investments', { credentials: 'same-origin' }).then((r) => r.json()),
     ])
       .then(([comData, invData]) => {
-        if (!comData.success) throw new Error(comData.error || 'Failed to load commitments.');
-        if (!invData.success) throw new Error(invData.error || 'Failed to load investments.');
+        if (!comData.success) throw new Error(comData.error || "Couldn't load commitments. Please try again.");
+        if (!invData.success) throw new Error(invData.error || "Couldn't load investments. Please try again.");
 
         const txs: any[] = [];
 
@@ -64,7 +63,7 @@ export default function LenderTransactionsPage() {
             txs.push({
               id: `TX-REC-${inv.id}`,
               type: 'SIMULATED_REPAYMENT_ATTRIBUTION',
-              description: `Pro-Rata Simulated Recovery on Agreement #${inv.agreementNumber} (${inv.borrowerCode})`,
+              description: `Your share of repayments on loan ${inv.agreementNumber} (borrower ${inv.borrowerCode}, sandbox)`,
               amountPaise: (recPrin + recInt).toString(),
               isDebit: false,
               status: 'ATTRIBUTED_SIMULATED',
@@ -126,8 +125,8 @@ export default function LenderTransactionsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Statements & Transaction Ledger"
-        description="Audit ledger of explicit commitments and simulated pro-rata repayment attributions."
+        title="Statements"
+        description="Every commitment you made and every repayment share credited to you, in date order."
         actions={
           <div className="flex items-center gap-2">
             <button
@@ -140,25 +139,12 @@ export default function LenderTransactionsPage() {
             </button>
           </div>
         }
-        breadcrumbs={[{ label: 'Statements & Ledger' }]}
+        breadcrumbs={[{ label: 'Statements' }]}
       />
 
-      {/* Simulator disclaimer */}
-      <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-900 bg-amber-50/80 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
-        <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <p className="font-bold text-xs text-amber-800 dark:text-amber-300">
-            [SANDBOX TRANSACTION SIMULATOR — NO REAL MONEY MOVEMENT]
-          </p>
-          <p className="leading-relaxed">
-            All ledger entries displayed reflect sandbox commitments and simulated repayment attributions. No actual currency was debited from your personal bank account or settled via platform escrow.
-          </p>
-        </div>
-      </div>
 
-      <ModelABanner />
 
-      {error && <LenderErrorState title="Failed to load ledger" message={error} onRetry={fetchLedger} />}
+      {error && <LenderErrorState title="Couldn't load your statement" message={error} onRetry={fetchLedger} />}
 
       {/* Filter Bar */}
       <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
@@ -193,8 +179,8 @@ export default function LenderTransactionsPage() {
         </div>
       ) : filtered.length === 0 ? (
         <LenderEmptyState
-          title="No transaction ledger entries"
-          description="Entries appear here when you confirm marketplace loan commitments or receive simulated repayment installment attributions."
+          title="No entries yet"
+          description="Entries appear when you commit to a loan or receive a share of a repayment."
           actionText="Browse Marketplace"
           actionHref="/lender/marketplace"
           icon={<FileText className="w-6 h-6" />}

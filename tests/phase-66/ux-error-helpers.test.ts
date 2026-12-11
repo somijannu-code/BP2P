@@ -1,6 +1,8 @@
 // Phase 66 (UX audit): error text shown to customers and returned by APIs never leaks internals.
 import { friendlyErrorMessage } from '../../src/lib/ui/friendly-error';
 import { internalErrorMessage, isInternalErrorText } from '../../src/lib/http/safe-error';
+import fs from 'fs';
+import path from 'path';
 
 export interface SuiteResult { passed: number; failed: number; errors: string[] }
 
@@ -29,7 +31,32 @@ export async function runPhase66UxErrorHelperTests(): Promise<SuiteResult> {
     check('66.8 server: coded app errors are not internal', !isInternalErrorText('STATUTORY_CAP_EXCEEDED: Exposure above ₹50,00,000.'));
     const hidden = internalErrorMessage(new Error('column p.full_name does not exist'));
     check('66.9 server: 500 response text carries a reference, never the SQL', !/full_name|column/.test(hidden) && /reference [a-f0-9]{8}/.test(hidden), hidden);
+    check('66.11 invalid UUID input text is treated as internal', isInternalErrorText('invalid input syntax for type uuid: "0"') && !/uuid/.test(friendlyErrorMessage(new Error('invalid input syntax for type uuid: "0"'))));
     check('66.10 server: deliberate app error passes through', internalErrorMessage(new Error('INVALID_STATE: Already withdrawn.')) === 'INVALID_STATE: Already withdrawn.');
+
+    // 66.12: every state-changing request a screen sends carries the CSRF token (sign-in is the only exemption).
+    const root = path.resolve(__dirname, '../../src');
+    const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.tsx') ? [path.join(d, e.name)] : []));
+    const missing: string[] = [];
+    for (const file of walk(root)) {
+      if (file.endsWith(path.join('app', 'login', 'page.tsx'))) continue;
+      const src = fs.readFileSync(file, 'utf8');
+      const re = /fetch\(\s*[^,]+,\s*\{/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(src))) {
+        let depth = 0;
+        let k = m.index + m[0].length - 1;
+        for (; k < src.length; k++) {
+          if (src[k] === '{') depth++;
+          else if (src[k] === '}' && --depth === 0) break;
+        }
+        const opts = src.slice(m.index + m[0].length - 1, k + 1);
+        if (/method:\s*['"](POST|PUT|PATCH|DELETE)/.test(opts) && !/csrf/i.test(opts)) {
+          missing.push(`${path.relative(root, file)}:${src.slice(0, m.index).split('\n').length}`);
+        }
+      }
+    }
+    check('66.12 every screen write request sends the CSRF token', missing.length === 0, missing);
   } finally {
     console.error = origError;
   }

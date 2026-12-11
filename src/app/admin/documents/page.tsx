@@ -7,6 +7,7 @@ import {
   AdminErrorState,
   AdminEmptyState,
   AdminLoadingSkeleton,
+  adminLabel
 } from '@/components/admin/AdminComponents';
 
 export default function AdminDocumentsPage() {
@@ -36,23 +37,23 @@ export default function AdminDocumentsPage() {
 
   if (loading) return <AdminLoadingSkeleton />;
   if (error || !data) {
-    return <AdminErrorState title="Document Vault Restricted" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
+    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
   }
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Document Vault Metadata Register"
-        description="Audited inspection of encrypted KYC and financial document hashes. Cloud KMS & S3 Object Lock WORM remain NOT_INTEGRATED in sandbox."
-        breadcrumbs={[{ label: 'Document Management' }]}
+        title="Documents"
+        description="Records of uploaded identity and financial documents (file fingerprints only). Locked long-term storage is not connected in the sandbox."
+        breadcrumbs={[{ label: 'Documents' }]}
       />
 
       <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
-        Key Management Status: <strong className="font-mono">{data.keyManagementStatus?.status}</strong> ({data.keyManagementStatus?.provider}) — Production Ready: {String(data.keyManagementStatus?.isProductionReady)}
+        Encryption keys: <strong>{adminLabel(data.keyManagementStatus?.status)}</strong> ({adminLabel(data.keyManagementStatus?.provider)}). Ready for live use: {data.keyManagementStatus?.isProductionReady ? 'yes' : 'no'}
       </div>
 
       {(data.documents || []).length === 0 ? (
-        <AdminEmptyState title="No vault documents" description="Uploaded borrower and lender document metadata appears here." />
+        <AdminEmptyState title="No documents yet" description="Uploaded borrower and lender document metadata appears here." />
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">

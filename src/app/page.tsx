@@ -7,12 +7,10 @@
 // =============================================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { CustomerGrievanceModal } from '@/components/compliance/CustomerGrievanceModal';
 import { PublicLandingView } from '@/components/public/PublicLandingView';
 import { CustomerOnboardingFlow } from '@/components/onboarding/CustomerOnboardingFlow';
-import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { resolvePostLoginRedirect } from '@/lib/auth/portal-routing';
 
 function initialParam(name: string): string | null {
@@ -26,7 +24,6 @@ export default function Home() {
     const v = initialParam('support') || initialParam('grievance');
     return v === 'open' || v === 'true';
   });
-  const [sessionChecked, setSessionChecked] = useState(false);
 
   const redirectIfSignedIn = useCallback(async (): Promise<boolean> => {
     try {
@@ -45,29 +42,11 @@ export default function Home() {
     return false;
   }, []);
 
+  // Phase 66: render the public page straight away; a signed-in visitor is redirected to their
+  // portal as soon as the session check answers (no blocking full-screen loader).
   useEffect(() => {
-    let cancelled = false;
-    redirectIfSignedIn().then((redirected) => {
-      if (!cancelled && !redirected) setSessionChecked(true);
-    });
-    return () => {
-      cancelled = true;
-    };
+    void redirectIfSignedIn();
   }, [redirectIfSignedIn]);
-
-  if (!sessionChecked) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white">
-        <div className="flex flex-col items-center gap-3" role="status" aria-live="polite">
-          <BankscartLogo variant="mark" size="lg" className="animate-pulse" />
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
-            <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-            <span>Loading Bankscart…</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <>

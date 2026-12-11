@@ -15,6 +15,7 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
+  adminLabel
 } from '@/components/admin/AdminComponents';
 
 export default function AdminPrivacyGovernancePage() {
@@ -64,7 +65,7 @@ export default function AdminPrivacyGovernancePage() {
   if (error || !data) {
     return (
       <AdminErrorState
-        title="Privacy & Statutory Retention Restricted"
+        title="Couldn&apos;t load this screen"
         message={error?.msg || 'Failed'}
         forbidden={error?.forbidden}
         onRetry={load}
@@ -75,9 +76,9 @@ export default function AdminPrivacyGovernancePage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="DPDP Privacy &amp; PMLA Retention Governance"
-        description="Maker-Checker review for DPDP data subject requests (DSAR, Correction, Erasure), PMLA 5-year dual clocks, and Legal Holds."
-        breadcrumbs={[{ label: 'Privacy & Retention' }]}
+        title="Privacy and retention"
+        description="Customer data requests (access, correction, erasure) with maker and checker review, record-keeping clocks and legal holds."
+        breadcrumbs={[{ label: 'Privacy and retention' }]}
       />
 
       <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
@@ -132,7 +133,7 @@ export default function AdminPrivacyGovernancePage() {
       {/* DPDP Data Subject Requests */}
       {(data.requests || []).length === 0 ? (
         <AdminEmptyState
-          title="No DPDP data subject requests"
+          title="No customer data requests"
           description="Customer DSAR exports, data correction tickets, and erasure evaluations appear here."
         />
       ) : (
@@ -151,7 +152,7 @@ export default function AdminPrivacyGovernancePage() {
                 <tr key={r.id}>
                   <td className="px-4 py-3">
                     <div className="font-bold">
-                      {r.request_type} • Participant #{r.participant_id} ({r.participant_type})
+                      {adminLabel(r.request_type)} · customer #{r.participant_id} ({adminLabel(r.participant_type)})
                     </div>
                     <div className="text-xs text-slate-500">{r.reason}</div>
                     {r.export_sha256 && (

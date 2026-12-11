@@ -3,7 +3,7 @@
 // Technical text (SQL, HTTP codes, stack traces, fetch failures) is never shown as-is.
 // =============================================================================
 
-const TECHNICAL = /(column|relation|constraint|syntax error|violates|duplicate key|does not exist|ECONN|ETIMEDOUT|postgres|SQLSTATE|TypeError|ReferenceError|Cannot read propert|undefined|Unexpected token|JSON|<!DOCTYPE|at \S+:\d+:\d+)/i;
+const TECHNICAL = /(column|relation|constraint|syntax error|invalid input syntax|violates|duplicate key|does not exist|ECONN|ETIMEDOUT|postgres|SQLSTATE|TypeError|ReferenceError|Cannot read propert|undefined|Unexpected token|JSON|<!DOCTYPE|at \S+:\d+:\d+)/i;
 
 export function friendlyErrorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
   const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';

@@ -54,8 +54,8 @@ export default function AdminAgreementsPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Agreement Operations"
-        description="Inspect document integrity hashes, sandbox affirmative execution status, and publish agreements for borrower and lender acceptance."
+        title="Agreements"
+        description="Check agreement documents, see who has accepted, and publish agreements for borrowers and lenders to accept."
         breadcrumbs={[{ label: 'Agreements' }]}
       />
 
@@ -69,7 +69,7 @@ export default function AdminAgreementsPage() {
       {loading ? (
         <AdminLoadingSkeleton />
       ) : error ? (
-        <AdminErrorState title="Agreement Operations Restricted" message={error.msg} forbidden={error.forbidden} onRetry={load} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={load} />
       ) : agreements.length === 0 ? (
         <AdminEmptyState title="No agreements available" description="Agreements appear once loan formation readiness clears Maker-Checker verification." />
       ) : (

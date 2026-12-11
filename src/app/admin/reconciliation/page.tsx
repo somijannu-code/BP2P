@@ -165,7 +165,7 @@ export default function AdminReconciliationPage() {
       <AdminPageHeader
         title="Escrow Reconciliation"
         description="Match the escrow bank statement to every lender payment, payout, refund and repayment. Exceptions are resolved by a maker and an independent checker."
-        breadcrumbs={[{ label: 'Escrow Reconciliation' }]}
+        breadcrumbs={[{ label: 'Escrow reconciliation' }]}
       />
 
       {flash && (
@@ -173,7 +173,7 @@ export default function AdminReconciliationPage() {
       )}
 
       {loading ? <AdminLoadingSkeleton /> : error ? (
-        <AdminErrorState title="Reconciliation Restricted" message={error.msg} forbidden={error.forbidden} onRetry={() => window.location.reload()} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={() => window.location.reload()} />
       ) : (
         <>
           <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-wrap items-end gap-3 text-xs">
@@ -200,7 +200,7 @@ export default function AdminReconciliationPage() {
 
           <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
             {runs.length === 0 ? (
-              <AdminEmptyState title="No reconciliation runs" description={`No runs yet for ${account?.label || 'this account'}. Import the day's statement, then run reconciliation.`} />
+              <AdminEmptyState title="No reconciliation runs yet" description={`No runs yet for ${account?.label || 'this account'}. Import the day's statement, then run reconciliation.`} />
             ) : (
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500">

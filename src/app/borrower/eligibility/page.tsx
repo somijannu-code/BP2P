@@ -72,8 +72,8 @@ export default function BorrowerEligibilityPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Eligibility & Capacity Assessment"
-        description="Calculate borrowing limits and Fixed Obligation to Income Ratio (FOIR) under RBI credit prudence parameters."
+        title="How much can I borrow?"
+        description="A quick estimate from your own figures. It is not a credit decision."
         breadcrumbs={[{ label: 'Eligibility' }]}
       />
 
@@ -83,7 +83,7 @@ export default function BorrowerEligibilityPage() {
         <div className="lg:col-span-2 space-y-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs">
           <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Calculator className="w-5 h-5 text-blue-600" />
-            <span>Interactive Capacity Sliders</span>
+            <span>Your figures</span>
           </h3>
 
           {/* Monthly Income Slider */}
@@ -135,7 +135,7 @@ export default function BorrowerEligibilityPage() {
           {/* Desired Amount Slider */}
           <div className="space-y-1.5 border-t border-slate-100 dark:border-slate-800 pt-4">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-bold text-slate-700 dark:text-slate-300">Desired Loan Amount</span>
+              <span className="font-bold text-slate-700 dark:text-slate-300">Amount you want</span>
               <span className="font-bold text-emerald-600 dark:text-emerald-400 text-base">
                 ₹{desiredAmount.toLocaleString('en-IN')}
               </span>
@@ -158,7 +158,7 @@ export default function BorrowerEligibilityPage() {
           {/* Tenure Slider */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-bold text-slate-700 dark:text-slate-300">Repayment Tenure</span>
+              <span className="font-bold text-slate-700 dark:text-slate-300">Repay over</span>
               <span className="font-bold text-slate-900 dark:text-white text-sm">
                 {tenureMonths} Months ({tenureMonths / 12} Yrs)
               </span>
@@ -203,7 +203,7 @@ export default function BorrowerEligibilityPage() {
                 isEligible ? 'text-emerald-900 dark:text-emerald-200' : 'text-amber-900 dark:text-amber-200'
               }`}
             >
-              {isEligible ? 'Within Indicative Limits' : 'Exceeds Indicative Limits'}
+              {isEligible ? 'Within the indicative limit' : 'Above the indicative limit'}
             </h4>
 
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 mb-4 leading-relaxed">
@@ -226,7 +226,7 @@ export default function BorrowerEligibilityPage() {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Projected FOIR:</span>
+                <span className="text-slate-500">Share of income on EMIs:</span>
                 <span
                   className={`font-bold ${
                     foir <= 50 ? 'text-emerald-600' : 'text-amber-600'
@@ -250,7 +250,7 @@ export default function BorrowerEligibilityPage() {
           <div className="p-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs text-xs space-y-2.5">
             <h5 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-blue-600" />
-              <span>Standard Criteria Checklist</span>
+              <span>Basic requirements</span>
             </h5>
             <ul className="space-y-1.5 text-slate-600 dark:text-slate-400 text-xs">
               <li className="flex items-center gap-2">

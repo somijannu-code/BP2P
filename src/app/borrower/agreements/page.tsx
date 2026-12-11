@@ -3,7 +3,7 @@
 // =============================================================================
 // Bankscart Borrower P2P Loan Agreements Center
 // Phase 19: Complete Borrower Portal Modernization
-// Model A: Tri-Party Digital Loan Agreement Execution & eSign
+// Loan agreements between the borrower, each funding lender and Bankscart; review and e-sign.
 // =============================================================================
 
 import React, { useState, useEffect } from 'react';
@@ -27,6 +27,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 interface AgreementItem {
   id: string | number;
@@ -74,15 +75,41 @@ export default function BorrowerAgreementsPage() {
     fetchAgreementsRequest();
   }, []);
 
+  // The signature is bound to the exact version shown here (content hash checked by the server).
+  // Loaded state is keyed by agreement id, so a stale version can never be signed.
+  type LoadedVersion = { agreementId: string; content_hash?: string; rendered_agreement_text?: string | null; version_number?: number; error?: string };
+  const [loadedVersion, setLoadedVersion] = useState<LoadedVersion | null>(null);
+  const current = signingAgreement && loadedVersion?.agreementId === String(signingAgreement.id) ? loadedVersion : null;
+  const signingVersion = current && current.content_hash ? (current as Required<Pick<LoadedVersion, 'content_hash'>> & LoadedVersion) : null;
+  const versionError = current?.error || null;
+  useEffect(() => {
+    if (!signingAgreement) return;
+    const id = String(signingAgreement.id);
+    let cancelled = false;
+    fetch(`/api/v1/agreements/${id}`, { credentials: 'same-origin' })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.activeVersion?.content_hash) throw new Error(data.error || 'AGREEMENT_TEXT_UNAVAILABLE: We could not load this agreement. Try again.');
+        if (!cancelled) setLoadedVersion({ agreementId: id, ...data.activeVersion });
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadedVersion({ agreementId: id, error: friendlyErrorMessage(err) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [signingAgreement]);
+
   const handleSignAgreement = async () => {
-    if (!signingAgreement || !signConsentChecked) return;
+    if (!signingAgreement || !signConsentChecked || !signingVersion) return;
     setSigningInProgress(true);
     setError(null);
 
     try {
       const res = await fetch(`/api/v1/agreements/${signingAgreement.id}/accept`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedContentHash: signingVersion.content_hash }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -103,8 +130,8 @@ export default function BorrowerAgreementsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Digital Loan Agreements"
-        description="Review and execute binding tri-party peer-to-peer loan agreements between yourself, individual lenders, and Bankscart."
+        title="Agreements"
+        description="Read and sign the loan agreement between you, the lenders who funded you, and Bankscart."
         breadcrumbs={[{ label: 'Agreements' }]}
         actions={
           <button
@@ -124,7 +151,7 @@ export default function BorrowerAgreementsPage() {
         </div>
       )}
 
-      {error && <ErrorState title="Agreement Error" message={error} onRetry={fetchAgreements} />}
+      {error && <ErrorState title="We couldn't load your agreements" message={error} onRetry={fetchAgreements} />}
 
       {/* Tri-Party Legal Framework Banner */}
       <div className="p-4 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between text-xs">
@@ -165,8 +192,8 @@ export default function BorrowerAgreementsPage() {
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                      #{ag.agreementNumber}
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Agreement {ag.agreementNumber}
                     </span>
                     <span
                       className={`text-xs font-bold px-2 py-0.5 rounded-full ${
@@ -198,7 +225,7 @@ export default function BorrowerAgreementsPage() {
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Execute Agreement</span>
+                      <span>Sign agreement</span>
                     </button>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
@@ -220,12 +247,14 @@ export default function BorrowerAgreementsPage() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Execute Agreement #{signingAgreement.agreementNumber}
+                  Sign agreement {signingAgreement.agreementNumber}
                 </h3>
-                <span className="text-xs text-slate-400">Model A Tri-Party P2P Loan Contract</span>
+                <span className="text-xs text-ink-muted">Loan agreement between you, your lenders and Bankscart</span>
               </div>
               <button
+                type="button"
                 onClick={() => setSigningAgreement(null)}
+                aria-label="Close"
                 className="text-slate-400 hover:text-slate-600"
               >
                 <X className="w-5 h-5" />
@@ -233,19 +262,18 @@ export default function BorrowerAgreementsPage() {
             </div>
 
             <div className="max-h-60 overflow-y-auto p-4 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 space-y-2 leading-relaxed">
-              <p className="font-bold text-slate-900 dark:text-white">TERMS & CONDITIONS HIGHLIGHTS:</p>
-              <p>
-                1. <strong>Disbursement:</strong> Following full execution by borrower and all contributing individual lenders, the loan principal will be transferred from the Trustee-governed Escrow Account to the borrower&apos;s registered bank account.
-              </p>
-              <p>
-                2. <strong>Repayment Obligation:</strong> The borrower undertakes to pay EMIs promptly on or before the due date each month according to the agreed schedule via auto-debit (eNACH / NACH).
-              </p>
-              <p>
-                3. <strong>Late Penalties & Default:</strong> Delayed payments beyond 90 days will be classified as Non-Performing Assets (NPAs) and reported to all four Credit Information Companies (CIBIL, Equifax, Experian, CRIF).
-              </p>
-              <p>
-                4. <strong>Model A Architecture:</strong> The platform operates as an intermediary facilitator. Lenders have individually evaluated and funded this contract.
-              </p>
+              {versionError ? (
+                <p className="text-debit">{versionError}</p>
+              ) : !signingVersion ? (
+                <p role="status">Loading the agreement…</p>
+              ) : (
+                <>
+                  <p className="font-semibold text-ink dark:text-white">
+                    Agreement text{signingVersion.version_number ? ` (version ${signingVersion.version_number})` : ''}
+                  </p>
+                  <div className="whitespace-pre-wrap">{signingVersion.rendered_agreement_text || 'The full text of this version is not available. Do not sign; contact support.'}</div>
+                </>
+              )}
             </div>
 
             <label className="flex items-start gap-2.5 cursor-pointer pt-2">
@@ -269,7 +297,7 @@ export default function BorrowerAgreementsPage() {
               </button>
               <button
                 onClick={handleSignAgreement}
-                disabled={!signConsentChecked || signingInProgress}
+                disabled={!signConsentChecked || signingInProgress || !signingVersion?.rendered_agreement_text}
                 className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-xs transition-colors"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />

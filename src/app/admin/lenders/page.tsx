@@ -46,8 +46,8 @@ export default function AdminLendersPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Lender Operations"
-        description="Supervise lender verification, CA Net-Worth Maker-Checker status, statutory RBI Para 26/28 exposure headroom, and compliance flags."
+        title="Lenders"
+        description="Lender verification, net-worth certificates, investment-limit headroom and flags."
         breadcrumbs={[{ label: 'Lenders' }]}
       />
 
@@ -71,7 +71,7 @@ export default function AdminLendersPage() {
       {loading ? (
         <AdminLoadingSkeleton />
       ) : error ? (
-        <AdminErrorState title="Lender Directory Unavailable" message={error.msg} forbidden={error.forbidden} onRetry={load} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={load} />
       ) : lenders.length === 0 ? (
         <AdminEmptyState title="No lenders found" description="No registered lenders match the query." />
       ) : (
@@ -104,7 +104,7 @@ export default function AdminLendersPage() {
                   <td className="px-4 py-3">{l.complianceFlagsCount} open flags</td>
                   <td className="px-4 py-3 text-right">
                     <Link href={`/admin/lenders/${l.participantId}`} className="text-indigo-600 font-semibold hover:underline">
-                      Inspect →
+                      Open
                     </Link>
                   </td>
                 </tr>

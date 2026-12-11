@@ -6,6 +6,7 @@ import {
   AdminErrorState,
   AdminEmptyState,
   AdminLoadingSkeleton,
+  adminLabel
 } from '@/components/admin/AdminComponents';
 
 export default function AdminAuditLogsPage() {
@@ -45,9 +46,9 @@ export default function AdminAuditLogsPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Audit &amp; Evidence Centre (Read-Only)"
-        description="Tamper-proof PostgreSQL audit trail with automatic credential/PAN/Aadhaar redaction. Edits and deletions are blocked by UI, API, and database triggers."
-        breadcrumbs={[{ label: 'Audit Logs' }]}
+        title="Audit log"
+        description="Every recorded action on the platform. Personal identifiers are masked, and entries cannot be edited or deleted."
+        breadcrumbs={[{ label: 'Audit log' }]}
       />
 
       <div className="flex flex-wrap gap-2 text-xs">
@@ -62,7 +63,7 @@ export default function AdminAuditLogsPage() {
       {loading ? (
         <AdminLoadingSkeleton />
       ) : error ? (
-        <AdminErrorState title="Audit Trail Restricted" message={error.msg} forbidden={error.forbidden} onRetry={load} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={load} />
       ) : logs.length === 0 ? (
         <AdminEmptyState title="No audit events matched" description="Adjust filters or switch between platform and authentication logs." />
       ) : (
@@ -81,9 +82,9 @@ export default function AdminAuditLogsPage() {
               {logs.map((l) => (
                 <tr key={l.id}>
                   <td className="px-4 py-2.5 font-mono text-xs">{String(l.created_at).slice(0, 19).replace('T', ' ')}</td>
-                  <td className="px-4 py-2.5">{l.actor_role} (#{l.actor_id || '-'})</td>
-                  <td className="px-4 py-2.5 font-mono text-indigo-600 dark:text-indigo-400">{l.action_type}</td>
-                  <td className="px-4 py-2.5 font-mono text-xs">{l.target_entity_type}:{l.target_entity_id}</td>
+                  <td className="px-4 py-2.5">{adminLabel(l.actor_role)} (#{l.actor_id || '-'})</td>
+                  <td className="px-4 py-2.5" title={l.action_type}>{adminLabel(l.action_type)}</td>
+                  <td className="px-4 py-2.5 text-xs text-ink-muted">{adminLabel(l.target_entity_type)} {l.target_entity_id}</td>
                   <td className="px-4 py-2.5 font-mono text-xs text-slate-500 max-w-xs truncate">{JSON.stringify(l.details || {})}</td>
                 </tr>
               ))}

@@ -16,13 +16,13 @@ import {
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { Input, Select } from '@/components/ui/Input';
 import { PageHeader } from '@/components/layout/PageHeader';
 import Link from 'next/link';
 import { IdentityVerificationStep, IdentityVerificationValue } from './IdentityVerificationStep';
 import { KycOutcomePanel } from './KycOutcomePanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 export default function BorrowerOnboardingWizard() {
   const [step, setStep] = useState(1);
@@ -93,7 +93,7 @@ export default function BorrowerOnboardingWizard() {
       const res = await fetch('/api/v1/onboarding/borrower', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: {
+        headers: { ...csrfHeaders(),
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -133,24 +133,19 @@ export default function BorrowerOnboardingWizard() {
   };
 
   const stepLabels = [
-    'Personal Identity',
-    'Financial Coordinates',
-    'Banking & PAN',
+    'About you',
+    'Income',
+    'Bank and PAN',
     'Verify identity',
-    'Consents & DPDP',
-    'KYC result',
+    'Consents',
+    'Result',
   ];
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       <PageHeader
-        title="Borrower Customer Identification & e-KYC"
-        description="RBI KYC Directions 2025 & DPDP Act 2023 purpose-specific consent verified onboarding."
-        badge={
-          <Badge variant="brand" size="sm">
-            Model A Onboarding
-          </Badge>
-        }
+        title="Verify your identity"
+        description="A few details to confirm who you are, as RBI rules require. It takes about 5 minutes."
       />
 
       {/* Progress Stepper */}
@@ -373,21 +368,21 @@ export default function BorrowerOnboardingWizard() {
           {step === 5 && (
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Digital Personal Data Protection (DPDP) Consents</h3>
-                <p className="text-xs text-slate-500">Statutory notice and itemized purpose consent pursuant to DPDP Act, 2023.</p>
+                <h3 className="text-base font-semibold text-ink dark:text-slate-100">Your consents</h3>
+                <p className="text-sm text-ink-muted">Under the Digital Personal Data Protection Act, 2023, we ask for each use of your data separately. Tick each one to continue.</p>
               </div>
 
               <div className="space-y-3 text-xs">
                 {[
-                  { key: 'TERMS', label: 'Platform Terms of Service & Model A Borrowing Guidelines' },
-                  { key: 'PRIVACY', label: 'DPDP Privacy Notice & Data Principal Rights' },
-                  { key: 'KYC', label: 'Customer Due Diligence & C-KYC Registry Search' },
-                  { key: 'PAN', label: 'NSDL / Income Tax PAN Name & Authenticity Verification' },
-                  { key: 'BANK', label: 'IMPS Penny-Drop Verification & Name Match Validation' },
-                  { key: 'BUREAU', label: 'CIBIL / Experian Credit Bureau Score Pull (CICRA Act, 2005)' },
-                  { key: 'LISTING', label: 'Anonymized Listing on Manual P2P Marketplace (Model A)' },
+                  { key: 'TERMS', label: 'I accept the Terms of Service and how borrowing works on Bankscart (Model A)' },
+                  { key: 'PRIVACY', label: 'I have read the Privacy Notice and my rights under the DPDP Act, 2023' },
+                  { key: 'KYC', label: 'You may verify my identity, including a search of the Central KYC (CKYC) registry' },
+                  { key: 'PAN', label: 'You may check my PAN and name with the Income Tax Department (via NSDL)' },
+                  { key: 'BANK', label: 'You may confirm my bank account with a small test credit (IMPS penny drop) and a name match' },
+                  { key: 'BUREAU', label: 'You may get my credit report from CIBIL or Experian (Credit Information Companies (Regulation) Act, 2005)' },
+                  { key: 'LISTING', label: 'You may show my loan request to lenders without my name (anonymised listing, Model A)' },
                 ].map((item) => (
-                  <label key={item.key} className="flex items-center gap-2.5 cursor-pointer">
+                  <label key={item.key} className="flex items-start gap-2.5 cursor-pointer text-sm">
                     <input
                       type="checkbox"
                       checked={(formData.consents as any)[item.key]}
@@ -397,7 +392,7 @@ export default function BorrowerOnboardingWizard() {
                           consents: { ...formData.consents, [item.key]: e.target.checked },
                         })
                       }
-                      className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                      className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                     />
                     <span className="text-slate-700 dark:text-slate-300 font-medium">{item.label}</span>
                   </label>

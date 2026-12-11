@@ -55,8 +55,8 @@ export default function AdminUnderwritingPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Underwriting Operations"
-        description="Canonical borrower loan-request review queue using verified FOIR/DTI metrics and dual-control Maker-Checker underwriting workflow."
+        title="Underwriting"
+        description="Review loan requests using verified income and repayment-burden figures. A maker recommends and a different checker decides."
         breadcrumbs={[{ label: 'Underwriting' }]}
       />
 
@@ -70,9 +70,9 @@ export default function AdminUnderwritingPage() {
       {loading ? (
         <AdminLoadingSkeleton />
       ) : error ? (
-        <AdminErrorState title="Underwriting Queue Unavailable" message={error.msg} forbidden={error.forbidden} onRetry={load} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={load} />
       ) : queue.length === 0 ? (
-        <AdminEmptyState title="No submitted loan applications" description="Loan requests appear here upon borrower submission." />
+        <AdminEmptyState title="No loan requests waiting" description="Loan requests appear here upon borrower submission." />
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">

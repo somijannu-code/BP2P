@@ -4,11 +4,11 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AdminPageHeader,
-  AdminSandboxBanner,
   AdminStatCard,
   AdminErrorState,
   AdminLoadingSkeleton,
   AdminStatusBadge,
+  adminLabel,
 } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
 import { RefreshCw } from 'lucide-react';
@@ -44,7 +44,7 @@ export default function AdminOverviewPage() {
   if (error || !data) {
     return (
       <AdminErrorState
-        title="Executive Operations Overview Unavailable"
+        title="Couldn&apos;t load this screen"
         message={error?.msg || 'Unknown error'}
         forbidden={error?.forbidden}
         onRetry={loadOverview}
@@ -53,13 +53,12 @@ export default function AdminOverviewPage() {
   }
 
   const m = data.metrics;
-  const defs = data.metricDefinitions || {};
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Executive Operations Dashboard"
-        description="Real-time operational queues, compliance posture, repayment due/overdue exposure, and recent audit activity derived from PostgreSQL."
+        title="Overview"
+        description="Work waiting in each queue, money due and overdue, and the latest recorded actions."
         badge={<AdminStatusBadge status={data.environment} />}
         actions={
           <button
@@ -71,50 +70,48 @@ export default function AdminOverviewPage() {
         }
       />
 
-      <AdminSandboxBanner />
-
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <AdminStatCard label="Total Borrowers" value={m.totalBorrowers} subtext={defs.totalBorrowers} href="/admin/borrowers" />
-        <AdminStatCard label="Total Lenders" value={m.totalLenders} subtext={defs.totalLenders} href="/admin/lenders" />
-        <AdminStatCard label="Pending KYC Cases" value={m.pendingKycCases} subtext={`Onboarding: ${m.pendingOnboardingKyc}`} href="/admin/kyc" highlight={m.pendingKycCases > 0} />
-        <AdminStatCard label="Pending Underwriting" value={m.pendingUnderwritingCases} subtext={defs.pendingUnderwritingCases} href="/admin/underwriting" highlight={m.pendingUnderwritingCases > 0} />
-        <AdminStatCard label="Active Marketplace Listings" value={m.activeMarketplaceListings} subtext={`Funded: ${formatRupees(Number(m.marketplaceFundedPaise) / 100)}`} href="/admin/marketplace" />
-        <AdminStatCard label="Pending Commitments" value={m.pendingLenderCommitments} subtext={`Confirmed: ${m.confirmedLenderCommitments} (${formatRupees(Number(m.confirmedCommitmentsPaise) / 100)})`} href="/admin/commitments" />
-        <AdminStatCard label="Formation Readiness Queue" value={m.pendingFormationReadiness} subtext={`Agreement Ready: ${m.readyForAgreementFormation}`} href="/admin/disbursement-readiness" />
-        <AdminStatCard label="Ready / Active Agreements" value={m.activeLoansCount} subtext={`Pending Executions: ${m.pendingAgreementsCount}`} href="/admin/loans" />
-        <AdminStatCard label="Repayment Due (Paise-Exact)" value={formatRupees(Number(m.repaymentDuePaise) / 100)} subtext="Simulated/scheduled installments due" href="/admin/servicing" />
-        <AdminStatCard label="Overdue Repayments" value={formatRupees(Number(m.overdueRepaymentsPaise) / 100)} subtext={`${m.overdueInstallmentsCount} overdue installments`} href="/admin/delinquency" highlight={m.overdueInstallmentsCount > 0} />
-        <AdminStatCard label="Open Grievances" value={m.openGrievances} subtext={`SLA Breached: ${m.breachedSlaGrievances}`} href="/admin/grievances" highlight={m.breachedSlaGrievances > 0} />
-        <AdminStatCard label="Compliance Tasks Pending" value={m.pendingComplianceTasks} subtext={`Prod Blocked: ${m.blockedComplianceTasks}`} href="/admin/compliance" />
+        <AdminStatCard label="Borrowers" value={m.totalBorrowers} subtext="People registered as borrowers" href="/admin/borrowers" />
+        <AdminStatCard label="Lenders" value={m.totalLenders} subtext="Individual and institutional lenders" href="/admin/lenders" />
+        <AdminStatCard label="Identity checks waiting" value={m.pendingKycCases} subtext={`${m.pendingOnboardingKyc} from onboarding`} href="/admin/kyc" highlight={m.pendingKycCases > 0} />
+        <AdminStatCard label="Loan requests to review" value={m.pendingUnderwritingCases} subtext="Waiting for underwriting" href="/admin/underwriting" highlight={m.pendingUnderwritingCases > 0} />
+        <AdminStatCard label="Live listings" value={m.activeMarketplaceListings} subtext={`${formatRupees(Number(m.marketplaceFundedPaise) / 100)} committed so far`} href="/admin/marketplace" />
+        <AdminStatCard label="Commitments to confirm" value={m.pendingLenderCommitments} subtext={`${m.confirmedLenderCommitments} confirmed · ${formatRupees(Number(m.confirmedCommitmentsPaise) / 100)}`} href="/admin/commitments" />
+        <AdminStatCard label="Loans to check before agreement" value={m.pendingFormationReadiness} subtext={`${m.readyForAgreementFormation} ready for agreement`} href="/admin/disbursement-readiness" />
+        <AdminStatCard label="Active agreements" value={m.activeLoansCount} subtext={`${m.pendingAgreementsCount} waiting for signatures`} href="/admin/loans" />
+        <AdminStatCard label="Repayments due" value={formatRupees(Number(m.repaymentDuePaise) / 100)} subtext="Scheduled instalments due (sandbox)" href="/admin/servicing" />
+        <AdminStatCard label="Overdue" value={formatRupees(Number(m.overdueRepaymentsPaise) / 100)} subtext={`${m.overdueInstallmentsCount} overdue instalments`} href="/admin/delinquency" highlight={m.overdueInstallmentsCount > 0} />
+        <AdminStatCard label="Open complaints" value={m.openGrievances} subtext={`${m.breachedSlaGrievances} past the response deadline`} href="/admin/grievances" highlight={m.breachedSlaGrievances > 0} />
+        <AdminStatCard label="Compliance tasks open" value={m.pendingComplianceTasks} subtext={`${m.blockedComplianceTasks} block going live`} href="/admin/compliance" />
       </div>
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">Recent Platform Audit Events</h2>
+          <h2 className="text-base font-semibold text-ink dark:text-white">Latest recorded actions</h2>
           <Link href="/admin/audit-logs" className="text-xs font-semibold text-indigo-600 hover:underline">
-            View Full Audit Trail →
+            Open audit log
           </Link>
         </div>
         {(data.recentAuditEvents || []).length === 0 ? (
-          <p className="text-xs text-slate-500">No audit events recorded yet.</p>
+          <p className="text-sm text-ink-muted">No actions recorded yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
                 <tr>
-                  <th className="py-2 pr-4">Timestamp</th>
-                  <th className="py-2 pr-4">Actor Role</th>
-                  <th className="py-2 pr-4">Action</th>
-                  <th className="py-2 pr-4">Target</th>
+                  <th className="py-2 pr-4">When</th>
+                  <th className="py-2 pr-4">Who</th>
+                  <th className="py-2 pr-4">What happened</th>
+                  <th className="py-2 pr-4">Record</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {data.recentAuditEvents.map((ev: any) => (
                   <tr key={ev.id}>
                     <td className="py-2 pr-4 font-mono text-xs text-slate-500">{String(ev.created_at).slice(0, 19).replace('T', ' ')}</td>
-                    <td className="py-2 pr-4 font-semibold">{ev.actor_role}</td>
-                    <td className="py-2 pr-4 font-mono text-indigo-600 dark:text-indigo-400">{ev.action_type}</td>
-                    <td className="py-2 pr-4 font-mono text-xs">{ev.target_entity_type}:{ev.target_entity_id}</td>
+                    <td className="py-2 pr-4 font-semibold">{adminLabel(ev.actor_role)}</td>
+                    <td className="py-2 pr-4" title={ev.action_type}>{adminLabel(ev.action_type)}</td>
+                    <td className="py-2 pr-4 text-xs text-ink-muted">{adminLabel(ev.target_entity_type)} {ev.target_entity_id}</td>
                   </tr>
                 ))}
               </tbody>

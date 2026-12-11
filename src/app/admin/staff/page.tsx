@@ -7,6 +7,7 @@ import {
   AdminErrorState,
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
+  adminLabel
 } from '@/components/admin/AdminComponents';
 
 export default function AdminStaffControlPage() {
@@ -78,15 +79,15 @@ export default function AdminStaffControlPage() {
 
   if (loading) return <AdminLoadingSkeleton />;
   if (error || !data) {
-    return <AdminErrorState title="Staff &amp; Access Control Restricted" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
+    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
   }
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Staff Directory &amp; Role-Based Access Control"
-        description="Manage privileged operators via StagingAuthService. Self-privilege escalation is blocked; role modifications revoke active target sessions immediately."
-        breadcrumbs={[{ label: 'Staff & Access Control' }]}
+        title="Staff and access"
+        description="Add staff and set their roles. No one can raise their own access, and changing someone's role signs them out."
+        breadcrumbs={[{ label: 'Staff and access' }]}
       />
 
       {msg && <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900">{msg}</div>}
@@ -99,7 +100,7 @@ export default function AdminStaffControlPage() {
           <input type="password" placeholder="Strong password (12+ chars)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required className="px-3 py-2 rounded-lg border bg-slate-50 dark:bg-slate-800" />
           <select value={newRole} onChange={(e) => setNewRole(e.target.value)} className="px-3 py-2 rounded-lg border bg-slate-50 dark:bg-slate-800">
             {(data.roleMatrix || []).map((r: any) => (
-              <option key={r.role} value={r.role}>{r.role} — {r.label}</option>
+              <option key={r.role} value={r.role}>{r.label || adminLabel(r.role)}</option>
             ))}
           </select>
           <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Provision Account</button>

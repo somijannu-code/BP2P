@@ -34,6 +34,7 @@ import {
   Award,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 interface AuditEvent {
   id: string | number;
@@ -56,13 +57,13 @@ interface ApplicationDetail {
 }
 
 const LIFECYCLE_STAGES = [
-  { key: 'DRAFT', label: 'Draft Created' },
+  { key: 'DRAFT', label: 'Draft started' },
   { key: 'SUBMITTED', label: 'Submitted' },
-  { key: 'UNDERWRITING_REVIEW', label: 'Underwriting Review' },
-  { key: 'APPROVED_FOR_NEXT_STAGE', label: 'Marketplace Listed' },
-  { key: 'FUNDED', label: 'Investor Funded' },
-  { key: 'AGREEMENT_EXECUTED', label: 'Agreement Signed' },
-  { key: 'DISBURSED', label: 'Disbursed' },
+  { key: 'UNDERWRITING_REVIEW', label: 'In review' },
+  { key: 'APPROVED_FOR_NEXT_STAGE', label: 'Shown to lenders' },
+  { key: 'FUNDED', label: 'Fully funded' },
+  { key: 'AGREEMENT_EXECUTED', label: 'Agreement signed' },
+  { key: 'DISBURSED', label: 'Paid out' },
 ];
 
 export default function ApplicationDetailPage() {
@@ -128,7 +129,7 @@ export default function ApplicationDetailPage() {
     try {
       const res = await fetch(`/api/v1/loan-requests/${applicationId}/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -148,7 +149,7 @@ export default function ApplicationDetailPage() {
     try {
       const res = await fetch(`/api/v1/loan-requests/${applicationId}/withdraw`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: withdrawReason }),
       });
       const data = await res.json();
@@ -171,7 +172,7 @@ export default function ApplicationDetailPage() {
         <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
           Retrieving Application Record...
         </h3>
-        <p className="text-xs text-slate-400 mt-1">Checking real-time institutional status & events</p>
+        <p className="text-xs text-slate-400 mt-1">Checking the latest status…</p>
       </div>
     );
   }
@@ -180,14 +181,14 @@ export default function ApplicationDetailPage() {
     return (
       <div className="space-y-4">
         <BorrowerPageHeader
-          title="Application Tracking"
+          title="Application"
           breadcrumbs={[
             { label: 'Applications', href: '/borrower/applications' },
             { label: 'Tracking' },
           ]}
         />
         <ErrorState
-          title="Could not find application"
+          title="We couldn't find this application"
           message={error || 'The requested application record could not be found or you do not have permission to view it.'}
           onRetry={fetchApplicationDetails}
         />
@@ -261,7 +262,7 @@ export default function ApplicationDetailPage() {
       {!isTerminal ? (
         <div className="p-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
           <h4 className="text-xs font-bold text-slate-500 mb-6">
-            Institutional Lifecycle Progress
+            Progress
           </h4>
           <div className="relative">
             <div className="overflow-x-auto pb-4">
@@ -337,30 +338,30 @@ export default function ApplicationDetailPage() {
           {/* Institutional Underwriting Status */}
           <div className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs space-y-4">
             <h4 className="text-xs font-bold text-slate-500">
-              Institutional Assessment & Risk Grading
+              Our assessment
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-xs text-slate-400 font-semibold block">Risk Category</span>
+                <span className="text-xs text-slate-400 font-semibold block">Risk category</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <Award className="w-4 h-4 text-purple-600" />
-                  {application.riskGrade ? `Tier ${application.riskGrade}` : 'Under Review'}
+                  {application.riskGrade ? `Grade ${application.riskGrade}` : 'Not assessed yet'}
                 </span>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-xs text-slate-400 font-semibold block">Credit Score Check</span>
+                <span className="text-xs text-slate-400 font-semibold block">Credit score</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  {application.cibilScore ? `${application.cibilScore} (Approved)` : 'Verified / CIBIL'}
+                  {application.cibilScore ? `${application.cibilScore}` : 'Not checked yet'}
                 </span>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-xs text-slate-400 font-semibold block">Marketplace Status</span>
+                <span className="text-xs text-slate-400 font-semibold block">Lender visibility</span>
                 <span className="text-sm font-bold text-blue-600 dark:text-blue-400 mt-0.5 block">
-                  {application.status === 'APPROVED_FOR_NEXT_STAGE' ? 'Open for Funding' : 'Pre-Listing'}
+                  {application.status === 'APPROVED_FOR_NEXT_STAGE' ? 'Open to lenders' : 'Not shown to lenders yet'}
                 </span>
               </div>
             </div>
@@ -428,7 +429,7 @@ export default function ApplicationDetailPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 max-w-md w-full shadow-xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Withdraw Application</h3>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Withdraw application</h3>
               <button
                 onClick={() => setShowWithdrawModal(false)}
                 className="text-slate-400 hover:text-slate-600"
@@ -468,7 +469,7 @@ export default function ApplicationDetailPage() {
                 disabled={actionInProgress}
                 className="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700"
               >
-                {actionInProgress ? 'Withdrawing...' : 'Confirm Withdrawal'}
+                {actionInProgress ? 'Withdrawing...' : 'Withdraw application'}
               </button>
             </div>
           </div>

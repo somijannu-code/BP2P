@@ -48,8 +48,8 @@ export default function AdminBorrowersPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Borrower Operations"
-        description="Search and inspect borrower onboarding status, KYC history, credit requests, and operational notes with mandatory PII masking."
+        title="Borrowers"
+        description="Find a borrower and see their onboarding, identity checks, loan requests and notes. Personal details are masked."
         breadcrumbs={[{ label: 'Borrowers' }]}
       />
 
@@ -73,7 +73,7 @@ export default function AdminBorrowersPage() {
       {loading ? (
         <AdminLoadingSkeleton />
       ) : error ? (
-        <AdminErrorState title="Borrower Directory Unavailable" message={error.msg} forbidden={error.forbidden} onRetry={fetchBorrowers} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={fetchBorrowers} />
       ) : borrowers.length === 0 ? (
         <AdminEmptyState title="No borrowers matched" description="Adjust your search filter or verify seeded participants." />
       ) : (
@@ -110,7 +110,7 @@ export default function AdminBorrowersPage() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Link href={`/admin/borrowers/${b.participantId}`} className="text-indigo-600 font-semibold hover:underline">
-                      Inspect →
+                      Open
                     </Link>
                   </td>
                 </tr>

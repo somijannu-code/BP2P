@@ -1,37 +1,24 @@
 'use client';
 
 // =============================================================================
-// Bankscart Borrower Portal — Primary Dashboard
-// Route: /borrower
-// Phase 19: Complete Borrower Portal Modernization
-// Shows real PostgreSQL data: Profile, Active Loans, Applications, Servicing & Actions
+// Bankscart borrower home — Route: /borrower
+// Phase 19; Phase 66 redesign: lead with the next step, show money only when there is some,
+// plain language, no repeated regulatory banners (the shell's sandbox ribbon covers that).
 // =============================================================================
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   BorrowerPageHeader,
-  BorrowerStatCard,
   ApplicationStatusBadge,
   KycStatusIndicator,
   ErrorState,
 } from '@/components/borrower/BorrowerComponents';
-import {
-  FilePlus,
-  ArrowRight,
-  Receipt,
-  FileCheck2,
-  Wallet,
-  Clock,
-  AlertTriangle,
-  ShieldCheck,
-  Calendar,
-  CheckCircle2,
-  RefreshCw,
-  ExternalLink,
-  ChevronRight,
-} from 'lucide-react';
+import { ArrowRight, ChevronRight } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { formatPersonName } from '@/lib/ui/format';
+import { Money } from '@/components/ui/Money';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 export default function BorrowerDashboardPage() {
   const [loading, setLoading] = useState(true);
@@ -67,280 +54,164 @@ export default function BorrowerDashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-20 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-32 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-          ))}
-        </div>
+      <div className="space-y-6 animate-pulse" role="status" aria-label="Loading your home page">
+        <div className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+        <div className="h-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
         <div className="h-48 bg-slate-200 dark:bg-slate-800 rounded-xl" />
       </div>
     );
   }
 
   if (error || !data) {
-    return <ErrorState title="Failed to load dashboard" message={error || 'Unknown error occurred'} onRetry={fetchDashboard} />;
+    return <ErrorState title="We couldn't load your home page" message={error || undefined} onRetry={fetchDashboard} />;
   }
 
-  const { borrower, servicing, applications, agreements, recommendedAction } = data;
-  const outstandingPrincipalRupees = Number(servicing.totalOutstandingPrincipal) / 100;
-  const nextEmiAmountRupees = servicing.nextInstallment
-    ? Number(servicing.nextInstallment.total_installment_paise) / 100
-    : 0;
+  const { borrower, servicing, applications, recommendedAction } = data;
+  const name = formatPersonName(borrower.fullName);
+  const firstName = name.split(' ')[0] || name;
+  const hasLoans = Number(servicing.activeLoansCount) > 0;
+  const hasApplications = Number(applications.counts.total) > 0;
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
+    <div className="space-y-8 max-w-5xl">
       <BorrowerPageHeader
-        title={`Welcome, ${borrower.fullName}`}
-        description="Monitor institutional personal loan requests, credit evaluation, digital loan agreements, and reducing-balance repayment schedules."
+        title={firstName ? `Hello, ${firstName}` : 'Welcome'}
+        description="Your loan applications, agreements and EMIs in one place."
         badge={<KycStatusIndicator status={borrower.kycStatus} />}
-        actions={
-          <div className="flex items-center gap-2">
-            <Link
-              href="/borrower/eligibility"
-              className="px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
-            >
-              Check Eligibility
-            </Link>
-            <Link
-              href="/borrower/apply"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
-            >
-              <FilePlus className="w-3.5 h-3.5" />
-              Apply for Loan
-            </Link>
-          </div>
-        }
       />
 
-      {/* Recommended Next Action Banner */}
+      {/* Next step — the one thing to do now */}
       {recommendedAction && (
-        <div className="p-5 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50/40 dark:from-blue-950/30 dark:to-indigo-950/20 dark:border-blue-900/50 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section aria-labelledby="next-step" className="rounded-xl border border-brand-200 bg-white dark:bg-[#111827] dark:border-brand-900/50 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-600 text-white">
-                {recommendedAction.badge}
-              </span>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {recommendedAction.title}
-              </h3>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-300">{recommendedAction.description}</p>
+            <p className="text-sm text-brand-700 dark:text-brand-300 font-medium">Next step</p>
+            <h2 id="next-step" className="text-xl font-semibold text-ink dark:text-white">{recommendedAction.title}</h2>
+            <p className="text-sm text-ink-muted dark:text-slate-300 max-w-xl">{recommendedAction.description}</p>
           </div>
           <Link
             href={recommendedAction.href}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition-colors shrink-0 shadow-xs"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors shrink-0"
           >
-            <span>Take Action</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            {recommendedAction.type === 'APPLY_LOAN'
+              ? 'Start application'
+              : recommendedAction.type === 'COMPLETE_KYC'
+              ? 'Verify identity'
+              : recommendedAction.type === 'REVIEW_AGREEMENT'
+              ? 'Review agreement'
+              : recommendedAction.type === 'PAY_REPAYMENT'
+              ? 'Pay EMI'
+              : recommendedAction.type === 'RESUME_DRAFT'
+              ? 'Continue application'
+              : 'Continue'}
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
-        </div>
+        </section>
       )}
 
-      {/* Financial Overview Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <BorrowerStatCard
-          label="Active Loans"
-          value={servicing.activeLoansCount.toString()}
-          subtext="Under active servicing"
-          icon={<Wallet className="w-4 h-4 text-blue-600" />}
-        />
-        <BorrowerStatCard
-          label="Outstanding Principal"
-          value={`₹${outstandingPrincipalRupees.toLocaleString('en-IN')}`}
-          subtext="Reducing-balance basis"
-          icon={<Receipt className="w-4 h-4 text-emerald-600" />}
-        />
-        <BorrowerStatCard
-          label="Next Scheduled EMI"
-          value={
-            servicing.nextInstallment
-              ? `₹${nextEmiAmountRupees.toLocaleString('en-IN')}`
-              : '₹0'
-          }
-          subtext={
-            servicing.nextInstallment
-              ? `Due on ${servicing.nextInstallment.due_date}`
-              : 'No upcoming payments'
-          }
-          icon={<Calendar className="w-4 h-4 text-purple-600" />}
-          highlight={Boolean(servicing.nextInstallment)}
-        />
-        <BorrowerStatCard
-          label="Loan Applications"
-          value={applications.counts.total.toString()}
-          subtext={`${applications.counts.approved} Approved | ${applications.counts.underwriting} Review`}
-          icon={<FileCheck2 className="w-4 h-4 text-amber-600" />}
-        />
-      </div>
-
-      {/* Quick Access Action Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Link
-          href="/borrower/apply"
-          className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] hover:border-blue-500 hover:shadow-xs transition-all text-left group"
-        >
-          <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 w-fit mb-2 group-hover:scale-105 transition-transform">
-            <FilePlus className="w-4 h-4" />
+      {/* Money summary — only once there is a loan */}
+      {hasLoans && (
+        <section aria-label="Your loans at a glance" className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border border-rule bg-rule dark:border-slate-800 dark:bg-slate-800">
+          <div className="bg-white dark:bg-[#111827] p-5">
+            <p className="text-sm text-ink-muted">Still to repay</p>
+            <Money paise={servicing.totalOutstandingPrincipal} size="xl" />
+            <p className="text-xs text-ink-muted mt-1">Principal across {servicing.activeLoansCount} active {Number(servicing.activeLoansCount) === 1 ? 'loan' : 'loans'}</p>
           </div>
-          <span className="text-xs font-bold text-slate-900 dark:text-white block">New Loan</span>
-          <span className="text-xs text-slate-500 block mt-0.5">Start application wizard</span>
-        </Link>
-
-        <Link
-          href="/borrower/agreements"
-          className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] hover:border-blue-500 hover:shadow-xs transition-all text-left group"
-        >
-          <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 w-fit mb-2 group-hover:scale-105 transition-transform">
-            <FileCheck2 className="w-4 h-4" />
+          <div className="bg-white dark:bg-[#111827] p-5">
+            <p className="text-sm text-ink-muted">Next EMI</p>
+            {servicing.nextInstallment ? (
+              <>
+                <Money paise={servicing.nextInstallment.total_installment_paise} size="xl" />
+                <p className="text-xs text-ink-muted mt-1">Due on {servicing.nextInstallment.due_date}</p>
+              </>
+            ) : (
+              <p className="text-base text-ink-muted mt-1">Nothing due right now</p>
+            )}
           </div>
-          <span className="text-xs font-bold text-slate-900 dark:text-white block">Agreements</span>
-          <span className="text-xs text-slate-500 block mt-0.5">Review & eSign contracts</span>
-        </Link>
-
-        <Link
-          href="/borrower/repayments"
-          className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] hover:border-blue-500 hover:shadow-xs transition-all text-left group"
-        >
-          <div className="p-2 rounded-lg bg-purple-50 dark:bg-purple-950/50 text-purple-600 w-fit mb-2 group-hover:scale-105 transition-transform">
-            <Receipt className="w-4 h-4" />
+          <div className="bg-white dark:bg-[#111827] p-5">
+            <p className="text-sm text-ink-muted">Overdue</p>
+            <Money paise={servicing.totalOverdue} size="xl" tone={Number(servicing.totalOverdue) > 0 ? 'debit' : 'default'} />
+            <p className="text-xs text-ink-muted mt-1">{Number(servicing.totalOverdue) > 0 ? 'Pay now to avoid late charges' : 'You are up to date'}</p>
           </div>
-          <span className="text-xs font-bold text-slate-900 dark:text-white block">Repayments</span>
-          <span className="text-xs text-slate-500 block mt-0.5">Schedules & payment info</span>
-        </Link>
+        </section>
+      )}
 
-        <Link
-          href="/borrower/documents"
-          className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] hover:border-blue-500 hover:shadow-xs transition-all text-left group"
-        >
-          <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 w-fit mb-2 group-hover:scale-105 transition-transform">
-            <ShieldCheck className="w-4 h-4" />
-          </div>
-          <span className="text-xs font-bold text-slate-900 dark:text-white block">Vault</span>
-          <span className="text-xs text-slate-500 block mt-0.5">Encrypted KYC documents</span>
-        </Link>
-      </div>
-
-      {/* Main Dashboard Columns: Recent Applications & Servicing Schedules */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left: Applications Tracking */}
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Recent Applications</h3>
-              <p className="text-xs text-slate-500">Track real-time underwriting and marketplace listings</p>
-            </div>
-            <Link
-              href="/borrower/applications"
-              className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
-            >
-              View All <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
-            {applications.recent.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-500">
-                <Clock className="w-6 h-6 mx-auto mb-2 text-slate-400" />
-                <span>No loan applications submitted yet.</span>
-                <div className="mt-3">
-                  <Link
-                    href="/borrower/apply"
-                    className="inline-block px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-                  >
-                    Start First Application
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              applications.recent.map((app: any) => (
-                <div key={app.id} className="py-3 flex items-center justify-between gap-3 text-xs">
-                  <div>
-                    <span className="font-mono font-semibold text-slate-500">#{app.reference_number}</span>
-                    <h4 className="font-bold text-slate-900 dark:text-white mt-0.5">{app.loan_purpose}</h4>
-                    <span className="text-xs text-slate-500">
-                      ₹{(Number(app.requested_amount_paise) / 100).toLocaleString('en-IN')} • {app.requested_tenure_months}m
-                    </span>
-                  </div>
-                  <div className="flex flex-col items-end gap-1.5">
-                    <ApplicationStatusBadge status={app.status} />
-                    <Link
-                      href={`/borrower/applications/${app.id}`}
-                      className="text-xs font-semibold text-blue-600 hover:underline"
-                    >
-                      View Details →
-                    </Link>
-                  </div>
-                </div>
-              ))
+        {/* Applications */}
+        <section aria-labelledby="apps-heading" className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 id="apps-heading" className="text-lg font-semibold text-ink dark:text-white">Your applications</h2>
+            {hasApplications && (
+              <Link href="/borrower/applications" className="text-sm font-medium text-brand-700 hover:underline inline-flex items-center gap-1">
+                See all <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
             )}
           </div>
-        </div>
-
-        {/* Right: Active Servicing Schedules */}
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Active Loan Servicing</h3>
-              <p className="text-xs text-slate-500">Schedules, DPD tracking, and payment history</p>
-            </div>
-            <Link
-              href="/borrower/repayments"
-              className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
-            >
-              Full Schedule <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="mt-4">
-            {servicing.schedules.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-500">
-                <Wallet className="w-6 h-6 mx-auto mb-2 text-slate-400" />
-                <span>No active loans under servicing.</span>
-                <p className="text-xs text-slate-400 mt-1">Disbursed loans will display full amortization schedules here.</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {servicing.schedules.slice(0, 3).map((sched: any) => (
-                  <div
-                    key={sched.schedule_id}
-                    className="p-3.5 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-xs flex items-center justify-between"
-                  >
-                    <div>
-                      <span className="font-mono font-semibold text-slate-500">Agreement #{sched.agreement_number}</span>
-                      <div className="font-bold text-slate-900 dark:text-white mt-0.5">
-                        Outstanding: ₹{(Number(sched.outstanding_principal_paise) / 100).toLocaleString('en-IN')}
-                      </div>
-                      <span className="text-xs text-slate-500">
-                        {sched.installments_paid} / {sched.total_installments} Installments Paid
-                      </span>
+          {!hasApplications ? (
+            <EmptyState
+              title="You haven't applied yet"
+              description="Tell us how much you need and for how long. Lenders then review your request, and each decides for themselves."
+              action={{ label: 'Apply for a loan', href: '/borrower/apply' }}
+            />
+          ) : (
+            <ul className="divide-y divide-rule dark:divide-slate-800 rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827]">
+              {applications.recent.map((app: any) => (
+                <li key={app.id}>
+                  <Link href={`/borrower/applications/${app.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-900/60">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink dark:text-white truncate">{app.loan_purpose}</p>
+                      <p className="text-xs text-ink-muted">
+                        <Money paise={app.requested_amount_paise} size="sm" /> for {app.requested_tenure_months} months · Ref. {app.reference_number}
+                      </p>
                     </div>
-                    <Link
-                      href="/borrower/repayments"
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
-                    >
-                      View EMIs
-                    </Link>
-                  </div>
-                ))}
-              </div>
+                    <ApplicationStatusBadge status={app.status} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Loans */}
+        <section aria-labelledby="loans-heading" className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 id="loans-heading" className="text-lg font-semibold text-ink dark:text-white">Your loans</h2>
+            {hasLoans && (
+              <Link href="/borrower/repayments" className="text-sm font-medium text-brand-700 hover:underline inline-flex items-center gap-1">
+                EMI schedule <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
             )}
           </div>
-        </div>
+          {servicing.schedules.length === 0 ? (
+            <EmptyState
+              title="No loans yet"
+              description="Once lenders fully fund a request and the money is paid out to you, your loan and its EMI schedule appear here."
+            />
+          ) : (
+            <ul className="space-y-3">
+              {servicing.schedules.slice(0, 3).map((sched: any) => (
+                <li key={sched.schedule_id} className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-ink-muted">Agreement {sched.agreement_number}</p>
+                    <p className="text-sm text-ink dark:text-white mt-0.5">
+                      <Money paise={sched.outstanding_principal_paise} size="md" /> left to repay
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      {sched.installments_paid} of {sched.total_installments} EMIs paid
+                    </p>
+                  </div>
+                  <Link href="/borrower/repayments" className="px-3 py-1.5 rounded-lg text-sm font-medium border border-rule dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+                    View EMIs
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
 
-      {/* Regulatory Institutional Footnote */}
-      <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/40 text-xs text-slate-600 dark:text-slate-400 flex items-start gap-3">
-        <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <span className="font-bold text-slate-800 dark:text-slate-200">RBI NBFC-P2P Operating Model A Assurance</span>
-          <p className="leading-relaxed text-xs">
-            Bankscart operates strictly under Model A (Manual Marketplace & Explicit Individual Lender Selection). All loan requests are evaluated under automated underwriting policies and listed on the institutional marketplace. Platform funds are never pooled, and individual lenders approve loan recipients directly prior to disbursement pursuant to RBI Master Direction Paragraph 34.
-          </p>
-        </div>
-      </div>
+      <p className="text-xs text-ink-muted max-w-2xl">
+        Bankscart lists your request; individual lenders choose whether to fund it. Lenders&apos; money is never pooled, and funding is not guaranteed.
+      </p>
     </div>
   );
 }

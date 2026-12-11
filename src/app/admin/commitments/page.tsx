@@ -38,15 +38,15 @@ export default function AdminCommitmentsPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Lender Commitment Supervision"
-        description="Read-only operational supervision preserving individual lender-to-borrower traceability and cryptographic consent hashes. Operations cannot fabricate or mutate commitments."
-        breadcrumbs={[{ label: 'Commitments' }]}
+        title="Lender commitments"
+        description="Every commitment a lender made, the borrower it went to and the consent record. Read-only: staff cannot create or change commitments."
+        breadcrumbs={[{ label: 'Lender commitments' }]}
       />
 
       {loading ? (
         <AdminLoadingSkeleton />
       ) : error ? (
-        <AdminErrorState title="Commitment Traceability Unavailable" message={error.msg} forbidden={error.forbidden} onRetry={load} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={load} />
       ) : commitments.length === 0 ? (
         <AdminEmptyState title="No commitments recorded" description="Individual lender commitments appear here upon explicit affirmative confirmation." />
       ) : (

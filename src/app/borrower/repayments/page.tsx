@@ -6,6 +6,7 @@
 // Enforces Model A Escrow Segregation & Reducing Balance Amortization
 // =============================================================================
 
+import { humanizeCode } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import {
   BorrowerPageHeader,
@@ -83,13 +84,14 @@ export default function BorrowerRepaymentsPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Repayment & Servicing Center"
-        description="Monitor repayment schedules, upcoming EMIs, and see how dues would be settled into the Borrowers’ Escrow Account (simulated in sandbox; escrow trustee not yet appointed)."
-        breadcrumbs={[{ label: 'Repayments' }]}
+        title="Pay EMI"
+        description="Pay your next EMI and see every instalment on your loans."
+        breadcrumbs={[{ label: 'Pay EMI' }]}
         actions={
           <button
             onClick={fetchServicingData}
             disabled={loading}
+            aria-label="Refresh"
             className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-600' : ''}`} />
@@ -97,51 +99,43 @@ export default function BorrowerRepaymentsPage() {
         }
       />
 
-      <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
-        <strong>Sandbox Payment Simulator:</strong> repayments in this environment are simulated — no bank account is debited and no real money moves.
-      </div>
-
       {/* Phase 65K: borrower pays into the Borrowers' Escrow Account */}
       <BorrowerEmiPaymentsPanel />
 
-      {error && <ErrorState title="Servicing Error" message={error} onRetry={fetchServicingData} />}
+      {error && <ErrorState title="We couldn't load your EMIs" message={error} onRetry={fetchServicingData} />}
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <BorrowerStatCard
-          label="Next EMI Amount"
+          label="Next EMI"
           value={nextDue ? `₹${nextDueRupees.toLocaleString('en-IN')}` : '₹0'}
           subtext={
             nextDue
-              ? `Due: ${new Date(nextDue.dueDate).toLocaleDateString('en-IN', {
+              ? `Due ${new Date(nextDue.dueDate).toLocaleDateString('en-IN', {
                   day: '2-digit',
                   month: 'short',
                 })}`
-              : 'No upcoming due'
+              : 'Nothing due right now'
           }
           icon={<Calendar className="w-5 h-5 text-blue-600" />}
           highlight={Boolean(nextDue)}
         />
         <BorrowerStatCard
-          label="Outstanding Principal"
+          label="Still to repay"
           value={`₹${outstandingRupees.toLocaleString('en-IN')}`}
-          subtext="Total across active loans"
+          subtext="Principal across your loans"
           icon={<DollarSign className="w-5 h-5 text-slate-600" />}
         />
         <BorrowerStatCard
-          label="Active Facilities"
+          label="Active loans"
           value={(dashboard?.activeLoansCount || 0).toString()}
-          subtext="Under active repayment"
+          subtext="Being repaid"
           icon={<CreditCard className="w-5 h-5 text-slate-600" />}
         />
         <BorrowerStatCard
-          label="Delinquency Status"
-          value={
-            (dashboard?.overdueInstallmentsCount || 0) > 0
-              ? `${dashboard?.overdueInstallmentsCount} Overdue`
-              : 'Standard (Current)'
-          }
-          subtext="0 Days Past Due"
+          label="Overdue EMIs"
+          value={String(dashboard?.overdueInstallmentsCount || 0)}
+          subtext={(dashboard?.overdueInstallmentsCount || 0) > 0 ? 'Pay now to avoid late charges' : 'You are up to date'}
           icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />}
         />
       </div>
@@ -151,11 +145,11 @@ export default function BorrowerRepaymentsPage() {
         <div className="flex items-center gap-3">
           <Building className="w-5 h-5 text-blue-600 shrink-0" />
           <div>
-            <h4 className="font-bold text-slate-900 dark:text-white">
-              Trustee-Governed Escrow Repayment Route
-            </h4>
-            <p className="text-slate-500 text-xs mt-0.5">
-              Once live, repayments will route through a trustee-managed escrow account before being passed to each lender in proportion to their commitment. No escrow bank or trustee has been appointed yet; payments here are simulated.
+            <h2 className="font-semibold text-ink dark:text-white text-sm">
+              Where your EMI goes
+            </h2>
+            <p className="text-ink-muted text-sm mt-0.5">
+              Your EMI is paid into an escrow account run by a trustee, then passed to each lender in proportion to what they lent. No escrow bank or trustee has been appointed yet: this is a sandbox payment simulation and no real money moves.
             </p>
           </div>
         </div>
@@ -165,7 +159,7 @@ export default function BorrowerRepaymentsPage() {
             onClick={goToPayPanel}
             className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors shrink-0"
           >
-            Pay Next EMI (₹{nextDueRupees.toLocaleString('en-IN')})
+            Pay next EMI · ₹{nextDueRupees.toLocaleString('en-IN')}
           </button>
         )}
       </div>
@@ -173,35 +167,35 @@ export default function BorrowerRepaymentsPage() {
       {/* Repayment Schedules Table */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
-          <h4 className="text-xs font-bold text-slate-500">
-            All Repayment Schedule Installments
-          </h4>
-          <span className="text-xs text-slate-400">Chronological Installment Sequence</span>
+          <h2 className="text-lg font-semibold text-ink dark:text-white">
+            All instalments
+          </h2>
+          <span className="text-xs text-ink-muted">Oldest first</span>
         </div>
 
         {loading ? (
           <div className="p-8 text-center text-slate-500 text-xs">
             <RefreshCw className="w-5 h-5 animate-spin mx-auto text-blue-600 mb-2" />
-            <span>Loading repayment schedule ledger...</span>
+            <span>Loading your instalments…</span>
           </div>
         ) : !dashboard?.schedules || dashboard.schedules.length === 0 ? (
           <div className="p-8 text-center text-slate-400 text-xs">
             <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
-            <span>No repayment schedule records found. Schedules generate automatically upon loan disbursement.</span>
+            <span>No instalments yet. Your EMI schedule appears here once a loan is paid out to you.</span>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-xs font-semibold">
-                  <th className="py-2.5 px-3">Loan ID</th>
-                  <th className="py-2.5 px-3">EMI #</th>
-                  <th className="py-2.5 px-3">Due Date</th>
+                  <th className="py-2.5 px-3">Loan</th>
+                  <th className="py-2.5 px-3">EMI</th>
+                  <th className="py-2.5 px-3">Due</th>
                   <th className="py-2.5 px-3">Principal</th>
                   <th className="py-2.5 px-3">Interest</th>
-                  <th className="py-2.5 px-3">Total Amount</th>
+                  <th className="py-2.5 px-3">Total</th>
                   <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3 text-right">Action</th>
+                  <th className="py-2.5 px-3 text-right"><span className="sr-only">Action</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -214,11 +208,11 @@ export default function BorrowerRepaymentsPage() {
 
                   return (
                     <tr key={`${row.loan_id}-${row.installment_number}`} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/40">
-                      <td className="py-3 px-3 font-mono font-bold text-slate-700 dark:text-slate-300">
-                        #{row.loan_id}
+                      <td className="py-3 px-3 font-medium text-ink-soft dark:text-slate-300">
+                        {row.loan_id}
                       </td>
                       <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
-                        #{row.installment_number}
+                        {row.installment_number}
                       </td>
                       <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
                         {new Date(row.due_date).toLocaleDateString('en-IN', {
@@ -244,7 +238,7 @@ export default function BorrowerRepaymentsPage() {
                               : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                           }`}
                         >
-                          {row.status}
+                          {humanizeCode(row.status)}
                         </span>
                       </td>
                       <td className="py-3 px-3 text-right">
@@ -253,7 +247,7 @@ export default function BorrowerRepaymentsPage() {
                             onClick={goToPayPanel}
                             className="px-2.5 py-1 rounded text-xs font-semibold bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300 hover:bg-blue-100"
                           >
-                            Pay
+                            Pay EMI {row.installment_number}
                           </button>
                         )}
                       </td>

@@ -7,7 +7,7 @@
 import { randomUUID } from 'crypto';
 
 const APP_ERROR = /^[A-Z][A-Z0-9_]{2,}(:|\b)/;
-const INTERNAL_HINTS = /(column|relation|table|constraint|syntax error|violates|duplicate key|does not exist|ECONN|ETIMEDOUT|ENOTFOUND|deadlock|pg_|postgres|SQLSTATE|TypeError|ReferenceError|Cannot read propert|undefined is not|at \S+:\d+:\d+)/i;
+const INTERNAL_HINTS = /(column|relation|table|constraint|syntax error|invalid input syntax|violates|duplicate key|does not exist|ECONN|ETIMEDOUT|ENOTFOUND|deadlock|pg_|postgres|SQLSTATE|TypeError|ReferenceError|Cannot read propert|undefined is not|at \S+:\d+:\d+)/i;
 
 export function isInternalErrorText(message: string): boolean {
   if (!message) return true;

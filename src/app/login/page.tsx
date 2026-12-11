@@ -15,6 +15,14 @@ import { AlertTriangle, KeyRound, Loader2, Lock, ShieldCheck } from 'lucide-reac
 
 type Step = 'credentials' | 'mfa';
 
+/** "asha@example.com" → "a•••@example.com" — shows which account is verifying without exposing it. */
+function maskEmail(email: string): string {
+  const e = email.trim();
+  const at = e.lastIndexOf('@');
+  if (at < 1) return 'your account';
+  return `${e[0]}•••${e.slice(at)}`;
+}
+
 export default function LoginPage() {
   const [step, setStep] = useState<Step>('credentials');
   const [email, setEmail] = useState('');
@@ -92,7 +100,7 @@ export default function LoginPage() {
         return;
       }
       if (res.status === 429) {
-        setError(data.error || 'Too many attempts. Please wait before trying again.');
+        setError('Too many attempts. Wait a minute and try again.');
         return;
       }
       // Generic message: never reveal whether the email exists.
@@ -128,9 +136,9 @@ export default function LoginPage() {
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] shadow-sm p-7">
           <div className="flex items-center gap-2 mb-1">
             {step === 'credentials' ? (
-              <Lock className="w-4 h-4 text-indigo-600" />
+              <Lock className="w-4 h-4 text-brand-600" />
             ) : (
-              <KeyRound className="w-4 h-4 text-indigo-600" />
+              <KeyRound className="w-4 h-4 text-brand-600" />
             )}
             <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               {step === 'credentials' ? 'Sign in to Bankscart' : 'Two-step verification'}
@@ -139,7 +147,7 @@ export default function LoginPage() {
           <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
             {step === 'credentials'
               ? 'Lenders, borrowers and staff sign in here.'
-              : 'Enter the 6-digit code from your authenticator app.'}
+              : `Enter the 6-digit code from your authenticator app for ${maskEmail(email)}.`}
           </p>
 
           {error && (
@@ -166,7 +174,7 @@ export default function LoginPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
                   />
                 </div>
                 <div>
@@ -180,7 +188,7 @@ export default function LoginPage() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
                   />
                 </div>
               </>
@@ -199,7 +207,7 @@ export default function LoginPage() {
                   required
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-center text-lg tracking-[0.5em] font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-center text-lg tracking-[0.5em] font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
                 />
               </div>
             )}
@@ -209,7 +217,7 @@ export default function LoginPage() {
               disabled={
                 submitting || (step === 'credentials' ? !email || !password : totpCode.length !== 6)
               }
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2.5 text-sm font-semibold text-white transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2.5 text-sm font-semibold text-white transition-colors"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {step === 'credentials' ? 'Continue' : 'Verify and sign in'}
@@ -233,7 +241,7 @@ export default function LoginPage() {
           <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 space-y-2">
             <p>
               New to Bankscart?{' '}
-              <Link href="/?role=PUBLIC&tab=onboarding_flow" className="font-semibold text-indigo-600 hover:underline">
+              <Link href="/?role=PUBLIC&tab=onboarding_flow" className="font-semibold text-brand-600 hover:underline">
                 Create an account
               </Link>
             </p>

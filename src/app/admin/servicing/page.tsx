@@ -8,6 +8,7 @@ import {
   AdminErrorState,
   AdminEmptyState,
   AdminLoadingSkeleton,
+  adminLabel
 } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
 
@@ -38,7 +39,7 @@ export default function AdminServicingPage() {
 
   if (loading) return <AdminLoadingSkeleton />;
   if (error || !data) {
-    return <AdminErrorState title="Servicing Oversight Restricted" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
+    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
   }
 
   const summary = data.dashboard?.summary || {};
@@ -47,13 +48,13 @@ export default function AdminServicingPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Repayment Servicing Oversight"
-        description="Read-only operational supervision over p2p_repayment_schedules and simulated servicing events. Arbitrary ledger mutation from UI is prohibited."
-        breadcrumbs={[{ label: 'Repayment Servicing' }]}
+        title="Repayments"
+        description="Repayment schedules and recorded payments. Read-only: the ledger cannot be changed from this screen."
+        breadcrumbs={[{ label: 'Repayments' }]}
       />
 
       <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
-        {data.dashboard?.simulationNotice || 'SIMULATED_SERVICING_DATA'} — Escrow Rail Status: <strong>{data.settlementTruthfulness?.escrowRailStatus}</strong> ({data.settlementTruthfulness?.actualBankSettlementsCount} actual bank settlements).
+        {data.dashboard?.simulationNotice || 'Repayment data here is simulated.'} Escrow bank connection: <strong>{adminLabel(data.settlementTruthfulness?.escrowRailStatus)}</strong>. Real bank settlements recorded: {data.settlementTruthfulness?.actualBankSettlementsCount ?? 0}.
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -64,7 +65,7 @@ export default function AdminServicingPage() {
       </div>
 
       {schedules.length === 0 ? (
-        <AdminEmptyState title="No repayment schedules generated" description="Schedules appear when loan servicing is initialized." />
+        <AdminEmptyState title="No repayment schedules yet" description="Schedules appear when loan servicing is initialized." />
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">

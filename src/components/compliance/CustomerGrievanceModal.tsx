@@ -6,6 +6,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Input, Select } from '@/components/ui/Input';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 interface CustomerGrievanceModalProps {
   isOpen: boolean;
@@ -80,6 +81,7 @@ export function CustomerGrievanceModal({
         credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
+          ...csrfHeaders(),
         },
         body: JSON.stringify({
           action: 'SUBMIT',

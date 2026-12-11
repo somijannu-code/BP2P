@@ -80,9 +80,9 @@ export default function AdminDisbursementReadinessPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Disbursement Readiness"
-        description="Maker-Checker pre-disbursement evaluations. Approved evaluations proceed to agreements; funding and payout happen on the Disbursement Desk."
-        breadcrumbs={[{ label: 'Disbursement Readiness' }]}
+        title="Ready to disburse"
+        description="Check each funded loan before agreements are made. A maker recommends and a different checker decides. Payouts happen on the disbursement desk."
+        breadcrumbs={[{ label: 'Ready to disburse' }]}
       />
 
       {msg && <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900">{msg}</div>}
@@ -90,7 +90,7 @@ export default function AdminDisbursementReadinessPage() {
       {loading ? (
         <AdminLoadingSkeleton />
       ) : error ? (
-        <AdminErrorState title="Readiness Queue Restricted" message={error.msg} forbidden={error.forbidden} onRetry={load} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={load} />
       ) : evaluations.length === 0 ? (
         <AdminEmptyState title="No readiness evaluations" description="Evaluations appear once listings achieve 100% commitment." />
       ) : (

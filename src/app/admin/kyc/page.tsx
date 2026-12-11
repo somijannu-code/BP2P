@@ -8,7 +8,15 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
+  adminLabel,
 } from '@/components/admin/AdminComponents';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+
+const ACTION_LABELS: Record<string, string> = {
+  ASSIGN: 'Assigned',
+  MAKER_RECOMMEND: 'Approval recommended',
+  CHECKER_DECIDE: 'Decision recorded',
+};
 
 export default function AdminKycOperationsPage() {
   const [cases, setCases] = useState<any[]>([]);
@@ -50,16 +58,20 @@ export default function AdminKycOperationsPage() {
       body: JSON.stringify({ caseId, ...payload }),
     });
     const j = await res.json();
-    setFeedback(res.ok && j.success ? `Action ${payload.action} recorded on case ${caseId}.` : `Denied/Error: ${j.error}`);
+    setFeedback(
+      res.ok && j.success
+        ? `${ACTION_LABELS[payload.action] || 'Saved'} for case ${caseId}.`
+        : `Not done: ${friendlyErrorMessage(j.error || `HTTP ${res.status}`)}`
+    );
     load();
   };
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="KYC Operations Centre"
-        description="Central Maker-Checker KYC review queue. Simulated sandbox adapters are explicitly distinguished from manual operations review; live external KYC calls remain disabled."
-        breadcrumbs={[{ label: 'KYC Operations' }]}
+        title="Identity checks"
+        description="Review identity checks. A maker recommends and a different checker decides. In the sandbox, provider checks are simulated and live calls are off."
+        breadcrumbs={[{ label: 'Identity checks' }]}
       />
 
       {providerNotice && (
@@ -69,58 +81,67 @@ export default function AdminKycOperationsPage() {
       )}
 
       {feedback && (
-        <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900">{feedback}</div>
+        <div role="status" className="p-3 rounded-lg border border-brand-200 bg-brand-50 text-sm text-brand-900">{feedback}</div>
       )}
 
-      <div className="flex items-center gap-3 text-xs">
+      <div className="flex items-center gap-3 text-sm">
+        <label htmlFor="kyc-status" className="text-ink-muted">Show</label>
         <select
+          id="kyc-status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
         >
-          <option value="">All Statuses</option>
-          <option value="PENDING">PENDING</option>
-          <option value="MANUAL_REVIEW">MANUAL_REVIEW</option>
-          <option value="VERIFIED">VERIFIED</option>
-          <option value="REJECTED">REJECTED</option>
-          <option value="FAILED">FAILED</option>
+          <option value="">All checks</option>
+          <option value="PENDING">Pending</option>
+          <option value="MANUAL_REVIEW">Needs manual review</option>
+          <option value="VERIFIED">Verified</option>
+          <option value="REJECTED">Rejected</option>
+          <option value="FAILED">Failed</option>
         </select>
       </div>
 
       {loading ? (
         <AdminLoadingSkeleton />
       ) : error ? (
-        <AdminErrorState title="KYC Queue Restricted" message={error.msg} forbidden={error.forbidden} onRetry={load} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={load} />
       ) : cases.length === 0 ? (
-        <AdminEmptyState title="No KYC cases in queue" description="Verification cases appear as onboarding checks execute." />
+        <AdminEmptyState title="No identity checks waiting" description="Checks appear here as customers go through onboarding." />
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
-                <th className="px-4 py-3">Participant &amp; Type</th>
-                <th className="px-4 py-3">Mode / Provider</th>
+                <th className="px-4 py-3">Customer and check</th>
+                <th className="px-4 py-3">How it was checked</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Workflow Actions</th>
+                <th className="px-4 py-3">Maker</th>
+                <th className="px-4 py-3">Checker (a different person)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {cases.map((c) => (
                 <tr key={c.id}>
                   <td className="px-4 py-3">
-                    <div className="font-bold">#{c.participant_id} • {c.verification_type}</div>
-                    <div className="text-xs text-slate-500">{c.email} • ID: {c.input_identifier_masked}</div>
+                    <div className="font-semibold">{adminLabel(c.verification_type)} <span className="font-normal text-ink-muted">· customer #{c.participant_id}</span></div>
+                    <div className="text-xs text-ink-muted">{c.email} · {c.input_identifier_masked}</div>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-mono text-xs">{c.verificationMode}</div>
-                    <div className="text-xs text-slate-500">{c.provider_name}</div>
+                    <div>{adminLabel(c.verificationMode)}</div>
+                    <div className="text-xs text-ink-muted" title={c.provider_name}>{adminLabel(c.provider_name)}</div>
                   </td>
                   <td className="px-4 py-3"><AdminStatusBadge status={c.status} /></td>
-                  <td className="px-4 py-3 text-right space-x-1.5">
-                    <button onClick={() => act(c.id, { action: 'ASSIGN' })} className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 font-semibold">Assign</button>
-                    <button onClick={() => act(c.id, { action: 'MAKER_RECOMMEND', recommendation: 'APPROVE', notes: 'KYC verified via review.' })} className="px-2 py-1 rounded bg-indigo-600 text-white font-semibold">Maker Approve</button>
-                    <button onClick={() => act(c.id, { action: 'CHECKER_DECIDE', decision: 'APPROVED', notes: 'Checker approved KYC case.' })} className="px-2 py-1 rounded bg-emerald-600 text-white font-semibold">Checker Approve</button>
-                    <button onClick={() => act(c.id, { action: 'CHECKER_DECIDE', decision: 'REJECTED', notes: 'Checker rejected KYC case.' })} className="px-2 py-1 rounded bg-rose-600 text-white font-semibold">Reject</button>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" onClick={() => act(c.id, { action: 'ASSIGN' })} className="px-2.5 py-1 rounded-md border border-rule bg-white dark:bg-slate-800 text-xs font-semibold">Assign to me</button>
+                      <button type="button" onClick={() => act(c.id, { action: 'MAKER_RECOMMEND', recommendation: 'APPROVE', notes: 'KYC verified via review.' })} className="px-2.5 py-1 rounded-md bg-brand-600 text-white text-xs font-semibold">Recommend approval</button>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 border-l border-rule">
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" onClick={() => act(c.id, { action: 'CHECKER_DECIDE', decision: 'APPROVED', notes: 'Checker approved KYC case.' })} className="px-2.5 py-1 rounded-md bg-credit text-white text-xs font-semibold">Approve</button>
+                      <button type="button" onClick={() => act(c.id, { action: 'CHECKER_DECIDE', decision: 'REJECTED', notes: 'Checker rejected KYC case.' })} className="px-2.5 py-1 rounded-md bg-debit text-white text-xs font-semibold">Reject</button>
+                    </div>
                   </td>
                 </tr>
               ))}

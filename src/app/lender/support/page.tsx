@@ -10,7 +10,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   LenderPageHeader,
-  ModelABanner,
   getLenderCsrfHeaders,
 } from '@/components/lender/LenderComponents';
 import {
@@ -23,6 +22,7 @@ import {
   Clock,
   RefreshCw,
 } from 'lucide-react';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderSupportPage() {
   const [tickets, setTickets] = useState<any[]>([]);
@@ -80,7 +80,7 @@ export default function LenderSupportPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to submit grievance ticket.');
+        throw new Error(data.error || "Couldn't send your request. Please try again.");
       }
 
       setSubmittedTicket(data.ticket);
@@ -88,7 +88,7 @@ export default function LenderSupportPage() {
       setDescription('');
       fetchTickets();
     } catch (err: any) {
-      setSubmitError(err.message);
+      setSubmitError(friendlyErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -97,8 +97,8 @@ export default function LenderSupportPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Support & Grievance Redressal"
-        description="Institutional helpdesk, dispute resolution, and regulatory grievance governance under Paragraphs 51–53 of RBI NBFC-P2P Master Directions 2025."
+        title="Help and complaints"
+        description="Ask a question or raise a complaint. We reply within the time limits RBI sets, and you can escalate if you are not satisfied."
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
             <HelpCircle className="w-3 h-3" /> Dedicated Lender Desk
@@ -108,17 +108,16 @@ export default function LenderSupportPage() {
           <button
             onClick={fetchTickets}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Refresh Tickets"
+            title="Refresh"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
         }
-        breadcrumbs={[{ label: 'Support & Grievances' }]}
+        breadcrumbs={[{ label: 'Help and complaints' }]}
       />
 
-      <ModelABanner />
 
-      {/* Grid: Support Form vs Statutory Grievance Disclosures */}
+      {/* Ticket form and how complaints are handled */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Support Ticket Form */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
@@ -133,7 +132,7 @@ export default function LenderSupportPage() {
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 <span>Ticket Logged: {submittedTicket.ticketNumber || submittedTicket.ticket_number || submittedTicket.id}</span>
               </div>
-              <p>Your ticket has been recorded in the grievance register. Internal policy acknowledgment target: 48 hours; statutory maximum resolution: 30 calendar days.</p>
+              <p>We have your request. We aim to reply within 48 hours and must resolve it within 30 calendar days.</p>
             </div>
           )}
 
@@ -153,11 +152,11 @@ export default function LenderSupportPage() {
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 >
-                  <option value="ESCROW_DISBURSEMENT">Commitments, Escrow & Disbursement</option>
-                  <option value="REPAYMENT_ALLOCATION">Repayment & Pro-Rata Attribution</option>
+                  <option value="ESCROW_DISBURSEMENT">Commitments, escrow and payouts to borrowers</option>
+                  <option value="REPAYMENT_ALLOCATION">Repayments and my share</option>
                   <option value="KYC_VERIFICATION">KYC, PAN & CA Certificate Verification</option>
-                  <option value="DISPUTED_CHARGES">Fees, KFS & Charges</option>
-                  <option value="DATA_PRIVACY_DPDP">Data Privacy & Consent (DPDP Act 2023)</option>
+                  <option value="DISPUTED_CHARGES">Fees and charges</option>
+                  <option value="DATA_PRIVACY_DPDP">My data and consents (DPDP Act 2023)</option>
                   <option value="UNAUTHORIZED_DISCLOSURE">Unauthorized Disclosure Concern</option>
                   <option value="OTHER">General Operational Inquiry</option>
                 </select>
@@ -215,45 +214,49 @@ export default function LenderSupportPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            Statutory Grievance Redressal Governance
+            How we handle complaints
           </h2>
 
-          <div className="space-y-3 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          <div className="space-y-3 text-sm text-ink-soft dark:text-slate-400 leading-relaxed">
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2">
               <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Designated Grievance Redressal Officer (GRO)
+                Grievance Redressal Officer
               </span>
-              <div className="space-y-1 text-xs">
+              <div className="space-y-1 text-sm">
                 <p>
-                  <strong>Officer Name:</strong> Pending Formal Board Appointment upon NBFC-P2P CoR Grant
+                  <strong>Name:</strong> To be appointed by the board once Bankscart is registered with the RBI
                 </p>
                 <p>
-                  <strong>Official Mailbox:</strong> Not yet published. Please raise a ticket on this page.
+                  <strong>Email:</strong> Not published yet. Please raise a ticket on this page.
                 </p>
                 <p>
-                  <strong>Telephone Desk:</strong> Pending Telecom Allocation (Pre-Registration Sandbox)
+                  <strong>Phone:</strong> Not available yet (sandbox)
                 </p>
                 <p>
-                  <strong>Office Address:</strong> To be published when the officer is appointed
+                  <strong>Address:</strong> To be published when the officer is appointed
                 </p>
               </div>
             </div>
 
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
               <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Statutory Resolution SLA (RBI Paragraph 51)
+                We resolve every complaint within 1 month (RBI para 51)
               </span>
               <p>
-                Pursuant to Paragraph 51 of the RBI NBFC-P2P Master Directions 2025, every customer grievance must be resolved within a statutory maximum of <strong>1 month (30 calendar days)</strong>. Bankscart aims to acknowledge grievances within <strong>48 hours</strong> (an internal target, not yet board-approved and not a statutory deadline).
+                RBI rules (para 51 of the NBFC-P2P Master Directions 2025) require every complaint to be resolved within{' '}
+                <strong>1 month (30 calendar days)</strong>. We aim to acknowledge it within <strong>48 hours</strong>; that is our own
+                target, not yet board-approved and not a legal deadline.
               </p>
             </div>
 
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
               <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Ombudsman Escalation Scheme (RBI Paragraph 53)
+                If you are not satisfied: RBI Ombudsman (RBI para 53)
               </span>
               <p>
-                Under Paragraph 53 and the Reserve Bank - Integrated Ombudsman Scheme, 2021 (RB-IOS), if a grievance remains unredressed after 30 calendar days, customers become eligible to escalate to the RBI Integrated Ombudsman upon formal grant of NBFC-P2P Certificate of Registration.
+                If your complaint is not resolved within 30 calendar days, you can take it to the RBI Integrated Ombudsman (Reserve
+                Bank - Integrated Ombudsman Scheme, 2021; RBI para 53). This becomes available once Bankscart receives its NBFC-P2P
+                Certificate of Registration.
               </p>
             </div>
           </div>

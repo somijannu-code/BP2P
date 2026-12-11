@@ -1,11 +1,10 @@
 'use client';
 
 // =============================================================================
-// Bankscart Lender Marketplace Discovery
-// Route: /lender/marketplace
-// Phase 20: Complete Lender Portal Modernization
-// Model A: Manual marketplace & explicit borrower opportunity discovery
-// Regulatory: RBI NBFC-P2P Master Directions 2025 Paragraphs 26, 28, 29, 40, 46
+// Bankscart lender marketplace — Route: /lender/marketplace
+// Phase 20; Phase 66 plain-language pass.
+// Model A (RBI NBFC-P2P Directions 2025, paras 26, 28, 29, 40, 46): lenders browse and choose
+// each loan themselves; nothing is matched or invested automatically.
 // =============================================================================
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -13,7 +12,6 @@ import Link from 'next/link';
 import {
   LenderPageHeader,
   RiskGradeBadge,
-  ModelABanner,
   LenderErrorState,
 } from '@/components/lender/LenderComponents';
 import {
@@ -25,6 +23,9 @@ import {
 import { formatRupees } from '@/lib/utils';
 import { LenderCommitmentWorkflowModal } from '@/components/lender/LenderCommitmentWorkflowModal';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Money } from '@/components/ui/Money';
+import { humanizeCode } from '@/lib/ui/format';
 
 export default function LenderMarketplacePage() {
   const [listings, setListings] = useState<any[]>([]);
@@ -56,7 +57,7 @@ export default function LenderMarketplacePage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || 'Failed to load opportunities');
+        if (!data.success) throw new Error(data.error || "Couldn't load open loans. Please try again.");
         setListings(data.listings || []);
       })
       .catch((err) => {
@@ -76,6 +77,8 @@ export default function LenderMarketplacePage() {
     fetchListingsRequest();
   }, [fetchListingsRequest]);
 
+  const filtersActive = search !== '' || riskGrade !== 'ALL' || tenure !== 'ALL';
+
   const clearFilters = () => {
     setSearch('');
     setRiskGrade('ALL');
@@ -87,11 +90,11 @@ export default function LenderMarketplacePage() {
     <div className="space-y-6">
       {/* Page Header */}
       <LenderPageHeader
-        title="Marketplace Loan Opportunities"
-        description="Select individual eligible borrower loan requests for explicit commitment under Model A. Zero algorithmic matching, zero capital pooling."
+        title="Browse loans"
+        description="Each loan below has been checked by our credit team. Read the details and choose the ones you want to fund. Nothing is invested for you automatically."
         badge={
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-            {listings.length} Active Listings
+          <span className="inline-flex items-center gap-1 rounded-full bg-credit-soft px-2.5 py-0.5 text-xs font-semibold text-credit">
+            {listings.length} open
           </span>
         }
         actions={
@@ -99,85 +102,89 @@ export default function LenderMarketplacePage() {
             <button
               onClick={fetchListings}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Refresh Listings"
+              title="Refresh"
+              aria-label="Refresh loans"
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
             </button>
             <Link
               href="/lender/commitments"
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
+              className="rounded-lg border border-rule bg-white px-3.5 py-2 text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             >
-              My Commitments →
+              My commitments
             </Link>
           </div>
         }
-        breadcrumbs={[{ label: 'Marketplace' }]}
+        breadcrumbs={[{ label: 'Browse loans' }]}
       />
 
-      <ModelABanner />
 
       {/* Filter and Search Bar */}
       <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div>
-          <label className="block text-xs font-bold text-slate-500 mb-1">Search Purpose / Code</label>
+          <label htmlFor="mk-search" className="block text-sm font-medium text-ink-soft mb-1">Search by purpose or code</label>
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
             <input
               type="text"
-              placeholder="e.g. Debt Consolidation"
+              id="mk-search"
+              placeholder="e.g. Debt consolidation"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-500 mb-1">Risk Grade</label>
+          <label htmlFor="mk-grade" className="block text-sm font-medium text-ink-soft mb-1">Risk grade</label>
           <select
+            id="mk-grade"
             value={riskGrade}
             onChange={(e) => setRiskGrade(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
-            <option value="ALL">All Risk Grades</option>
-            <option value="GRADE_A">Grade A (Prime)</option>
-            <option value="GRADE_B">Grade B (Near-Prime)</option>
-            <option value="GRADE_C">Grade C (Moderate Risk)</option>
-            <option value="GRADE_D">Grade D (High Yield)</option>
+            <option value="ALL">All grades</option>
+            <option value="GRADE_A">Grade A (lowest risk)</option>
+            <option value="GRADE_B">Grade B (low risk)</option>
+            <option value="GRADE_C">Grade C (moderate risk)</option>
+            <option value="GRADE_D">Grade D (higher risk)</option>
           </select>
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-500 mb-1">Tenure</label>
+          <label htmlFor="mk-tenure" className="block text-sm font-medium text-ink-soft mb-1">Length</label>
           <select
+            id="mk-tenure"
             value={tenure}
             onChange={(e) => setTenure(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
-            <option value="ALL">All Tenures</option>
-            <option value="12">12 Months</option>
-            <option value="24">24 Months</option>
-            <option value="36">36 Months</option>
+            <option value="ALL">Any length</option>
+            <option value="12">12 months</option>
+            <option value="24">24 months</option>
+            <option value="36">36 months</option>
           </select>
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-500 mb-1">Sort By</label>
+          <label htmlFor="mk-sort" className="block text-sm font-medium text-ink-soft mb-1">Sort by</label>
           <select
+            id="mk-sort"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
-            <option value="created_at">Latest Listings</option>
-            <option value="interest_rate_bps">Highest Interest Rate</option>
-            <option value="target_principal_paise">Target Amount</option>
-            <option value="tenure_months">Loan Tenure</option>
+            <option value="created_at">Newest first</option>
+            <option value="interest_rate_bps">Highest interest rate</option>
+            <option value="target_principal_paise">Loan amount</option>
+            <option value="tenure_months">Loan length</option>
           </select>
         </div>
       </div>
 
       {/* Error state */}
-      {error && <LenderErrorState title="Failed to load marketplace listings" message={error} onRetry={fetchListings} />}
+      {error && <LenderErrorState title="Couldn't load open loans" message={error} onRetry={fetchListings} />}
 
       {/* Loading state */}
       {loading && !error && (
@@ -188,26 +195,22 @@ export default function LenderMarketplacePage() {
         </div>
       )}
 
-      {/* Empty state */}
-      {!loading && !error && listings.length === 0 && (
-        <div className="text-center py-12 px-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
-          <div className="mx-auto w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-3">
-            <Filter className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200">
-            No opportunities match your criteria
-          </h3>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-            Try broadening your filter criteria or check back shortly as new credit-underwritten loan requests are published.
-          </p>
-          <button
-            onClick={clearFilters}
-            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
-          >
-            Clear Filters
-          </button>
-        </div>
-      )}
+      {/* Empty state: say plainly whether nothing is open, or the filters hide everything */}
+      {!loading && !error && listings.length === 0 &&
+        (filtersActive ? (
+          <EmptyState
+            icon={<Filter className="w-6 h-6" />}
+            title="No loans match these filters"
+            description="Try a different grade or length, or clear the filters to see every open loan."
+            action={{ label: 'Clear filters', onClick: clearFilters }}
+          />
+        ) : (
+          <EmptyState
+            icon={<Search className="w-6 h-6" />}
+            title="No loans are open for funding right now"
+            description="New loans appear here after our credit team approves them. Check back soon."
+          />
+        ))}
 
       {/* Listings Grid */}
       {!loading && !error && listings.length > 0 && (
@@ -225,47 +228,45 @@ export default function LenderMarketplacePage() {
             const tenureMonths = Number(l.tenureMonths || 0);
             const borrowerCode = l.anonymizedBorrowerCode || `Opportunity #${l.id}`;
             const grade = l.riskGrade || '';
-            const purpose = l.purposeCategory || 'Personal Loan';
+            const purpose = l.purposeCategory ? humanizeCode(l.purposeCategory) : 'Loan';
 
             return (
               <div
                 key={l.id}
-                className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xs hover:border-indigo-300 dark:hover:border-indigo-800 transition-all flex flex-col justify-between"
+                className="flex flex-col justify-between space-y-4 rounded-xl border border-rule bg-white p-5 hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-800"
               >
                 <div className="space-y-3">
                   {/* Top Bar: Grade & Anonymized Code */}
                   <div className="flex items-center justify-between">
                     <RiskGradeBadge grade={grade} />
-                    <span className="text-xs font-mono font-bold text-slate-500">
+                    <span className="text-xs font-medium text-ink-muted">
                       {borrowerCode}
                     </span>
                   </div>
 
                   {/* Title & Purpose */}
                   <div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    <h3 className="text-lg font-semibold text-ink dark:text-white">
                       {purpose}
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Tenure: {tenureMonths} Months • Monthly Reducing EMI
+                    <p className="text-sm text-ink-muted mt-0.5">
+                      {tenureMonths > 0 ? `${tenureMonths} months · ` : ''}repaid in monthly EMIs
                     </p>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      {l.borrowerIndustry || 'Not disclosed'} • {l.borrowerIncomeBracket || 'Income not assessed'}
+                    <p className="text-sm text-ink-muted mt-0.5">
+                      {l.borrowerIndustry || 'Industry not disclosed'} · {l.borrowerIncomeBracket || 'Income not assessed'}
                     </p>
                   </div>
 
                   {/* Key Financial Badges */}
                   <div className="grid grid-cols-2 gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                     <div>
-                      <span className="text-xs font-bold text-slate-400 block">Target Loan</span>
-                      <span className="text-sm font-bold text-slate-900 dark:text-white">
-                        {formatRupees(targetPrincipal)}
-                      </span>
+                      <span className="text-xs font-medium text-ink-muted block">Loan amount</span>
+                      <Money rupees={targetPrincipal} size="md" />
                     </div>
                     <div>
-                      <span className="text-xs font-bold text-slate-400 block">Contractual Rate</span>
-                      <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                        {interestRate.toFixed(2)}% p.a.
+                      <span className="text-xs font-medium text-ink-muted block">Interest</span>
+                      <span className="money text-lg text-credit">
+                        {interestRate.toFixed(2)}% a year
                       </span>
                     </div>
                   </div>
@@ -273,14 +274,14 @@ export default function LenderMarketplacePage() {
                   {/* Funding Progress Bar */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500">Funded: {fundingPercent.toFixed(1)}%</span>
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        {formatRupees(remainingPrincipal)} left
+                      <span className="text-ink-muted">{fundingPercent.toFixed(1)}% funded</span>
+                      <span className="font-semibold text-ink-soft dark:text-slate-300">
+                        ₹{formatRupees(remainingPrincipal)} still needed
                       </span>
                     </div>
                     <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
                       <div
-                        className="bg-indigo-600 h-2 rounded-full transition-all duration-300"
+                        className="bg-brand-600 h-2 rounded-full transition-all duration-300"
                         style={{ width: `${Math.min(fundingPercent, 100)}%` }}
                       />
                     </div>
@@ -288,8 +289,11 @@ export default function LenderMarketplacePage() {
 
                   {/* Privacy Disclosure Notice */}
                   <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                    <ShieldCheck className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                    <span>Zero Borrower PII Exposed • Internal Sandbox Assessment ({l.internalScore ?? 'not assessed'}{l.assessedAt ? `, ${String(l.assessedAt).slice(0, 10)}` : ''})</span>
+                    <ShieldCheck className="w-3.5 h-3.5 text-brand-600 shrink-0" aria-hidden="true" />
+                    <span>
+                      Borrower identity kept private · Internal score {l.internalScore ?? 'not assessed'}
+                      {l.assessedAt ? ` (assessed ${String(l.assessedAt).slice(0, 10)})` : ''}
+                    </span>
                   </div>
                 </div>
 
@@ -297,9 +301,9 @@ export default function LenderMarketplacePage() {
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
                   <Link
                     href={`/lender/marketplace/${l.id}`}
-                    className="flex-1 py-2 px-3 text-center rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                    className="flex-1 rounded-lg border border-rule px-3 py-2 text-center text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                   >
-                    View Details & KFS
+                    See details and key facts
                   </Link>
                   <button
                     onClick={() =>
@@ -310,9 +314,9 @@ export default function LenderMarketplacePage() {
                         interestRatePercent: interestRate,
                       })
                     }
-                    className="py-2 px-4 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs"
+                    className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
                   >
-                    Commit Funds
+                    Fund this loan
                   </button>
                 </div>
               </div>

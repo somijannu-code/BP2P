@@ -79,11 +79,11 @@ export default function BorrowerLoanDetailPage() {
     return (
       <div className="space-y-4">
         <BorrowerPageHeader
-          title="Loan Account"
+          title="Loan"
           breadcrumbs={[{ label: 'Loans', href: '/borrower/loans' }, { label: `#${loanId}` }]}
         />
         <ErrorState
-          title="Could not find loan"
+          title="We couldn't find this loan"
           message={error || 'Loan record not found or inaccessible.'}
           onRetry={fetchLoanDetails}
         />
@@ -99,7 +99,7 @@ export default function BorrowerLoanDetailPage() {
     <div className="max-w-5xl mx-auto space-y-6">
       <BorrowerPageHeader
         title={`Loan Account #${loanId}`}
-        description="Amortization schedule, payment history, and servicing status for this facility."
+        description="Your EMI schedule and payments for this loan."
         breadcrumbs={[{ label: 'Loans', href: '/borrower/loans' }, { label: `#${loanId}` }]}
         actions={
           <Link
@@ -147,7 +147,7 @@ export default function BorrowerLoanDetailPage() {
           <h4 className="text-xs font-bold text-slate-500">
             Reducing Balance Repayment Schedule
           </h4>
-          <span className="text-xs text-slate-400">Strict Model A Individual Lender Attribution</span>
+          <span className="text-xs text-ink-muted">Each lender funded their share individually</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -155,7 +155,7 @@ export default function BorrowerLoanDetailPage() {
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-xs font-semibold">
                 <th className="py-2.5 px-3">#</th>
-                <th className="py-2.5 px-3">Due Date</th>
+                <th className="py-2.5 px-3">Due date</th>
                 <th className="py-2.5 px-3">Principal</th>
                 <th className="py-2.5 px-3">Interest</th>
                 <th className="py-2.5 px-3">Total EMI</th>

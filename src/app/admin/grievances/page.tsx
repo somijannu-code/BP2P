@@ -8,6 +8,7 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
+  adminLabel
 } from '@/components/admin/AdminComponents';
 
 export default function AdminGrievancesPage() {
@@ -51,22 +52,22 @@ export default function AdminGrievancesPage() {
 
   if (loading) return <AdminLoadingSkeleton />;
   if (error || !data) {
-    return <AdminErrorState title="Grievance Register Restricted" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
+    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
   }
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Grievance Management"
-        description="Institutional complaint register tracking internal 48h acknowledgement target vs RBI NBFC-P2P Directions Para 51 (30-day statutory ceiling) & Para 53 (RB-IOS)."
+        title="Complaints"
+        description="Every customer complaint, with our 48-hour acknowledgement target and the RBI's 30-day resolution limit."
         badge={<AdminStatusBadge status={data.governanceConfig?.config_status || 'PENDING_BOARD_APPOINTMENT'} />}
-        breadcrumbs={[{ label: 'Grievance Management' }]}
+        breadcrumbs={[{ label: 'Complaints' }]}
       />
 
       {feedback && <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900">{feedback}</div>}
 
       {(data.tickets || []).length === 0 ? (
-        <AdminEmptyState title="No grievance tickets logged" description="Submitted borrower and lender complaints appear here." />
+        <AdminEmptyState title="No complaints yet" description="Submitted borrower and lender complaints appear here." />
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -84,7 +85,7 @@ export default function AdminGrievancesPage() {
                   <td className="px-4 py-3 font-mono font-bold">{t.ticket_number}</td>
                   <td className="px-4 py-3">
                     <div className="font-semibold">{t.subject}</div>
-                    <div className="text-xs text-slate-500">{t.category} • Participant #{t.participant_id}</div>
+                    <div className="text-xs text-slate-500">{adminLabel(t.category)} · customer #{t.participant_id}</div>
                   </td>
                   <td className="px-4 py-3 space-x-1">
                     <AdminStatusBadge status={t.priority} />
@@ -98,7 +99,7 @@ export default function AdminGrievancesPage() {
                       <button onClick={() => updateTicket(t.id, 'RESOLVED', 'Reviewed and resolved with documented audit trail.')} className="px-2 py-1 rounded bg-emerald-600 text-white font-semibold">Resolve</button>
                     )}
                     {!['RESOLVED', 'CLOSED', 'ESCALATED_TO_GRO'].includes(t.status) && (
-                      <button onClick={() => updateTicket(t.id, 'ESCALATED_TO_GRO')} className="px-2 py-1 rounded bg-rose-600 text-white font-semibold">Escalate GRO</button>
+                      <button onClick={() => updateTicket(t.id, 'ESCALATED_TO_GRO')} className="px-2 py-1 rounded bg-rose-600 text-white font-semibold">Escalate to grievance officer</button>
                     )}
                   </td>
                 </tr>

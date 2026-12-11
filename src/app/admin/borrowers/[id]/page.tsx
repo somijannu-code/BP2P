@@ -61,7 +61,7 @@ export default function AdminBorrowerDetailPage() {
 
   if (loading) return <AdminLoadingSkeleton />;
   if (error || !data) {
-    return <AdminErrorState title="Borrower Profile Restricted" message={error?.msg || 'Not found'} forbidden={error?.forbidden} onRetry={load} />;
+    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Not found'} forbidden={error?.forbidden} onRetry={load} />;
   }
 
   const b = data.borrower;
@@ -70,7 +70,7 @@ export default function AdminBorrowerDetailPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title={`${b.fullName} (#${b.participantId})`}
-        description="Read-audited borrower record with masked PAN/Aadhaar/mobile. All views and appended operational notes are logged to audit_events."
+        description="Borrower record. PAN, Aadhaar and mobile are masked, and every view and note is logged."
         badge={<AdminStatusBadge status={b.status} />}
         breadcrumbs={[{ label: 'Borrowers', href: '/admin/borrowers' }, { label: `#${b.participantId}` }]}
       />
@@ -88,7 +88,7 @@ export default function AdminBorrowerDetailPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
           <h3 className="font-bold text-slate-900 dark:text-white">KYC &amp; Document Access</h3>
           {data.documentsAccessRestricted ? (
-            <p className="text-amber-700 dark:text-amber-300">Document metadata hidden: role lacks VIEW_BORROWER_DOCUMENTS permission.</p>
+            <p className="text-amber-700 dark:text-amber-300">Documents are hidden because your role can&apos;t view borrower documents.</p>
           ) : (
             <p className="text-slate-500">Permitted document metadata records: {(data.documents || []).length}</p>
           )}

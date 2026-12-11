@@ -1,7 +1,7 @@
 'use client';
 
 // =============================================================================
-// Bankscart Borrower Portal - 7-Step Institutional Loan Application Wizard
+// Bankscart borrower loan application — 7 steps (Phase 66: plain-language copy)
 // Phase 19: Complete Borrower Portal Modernization
 // Model A: Manual Marketplace & Explicit Individual Lender Selection
 // =============================================================================
@@ -39,13 +39,13 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 const WIZARD_STEPS: StepItem[] = [
-  { number: 1, title: 'Loan Requirement' },
-  { number: 2, title: 'Personal & KYC' },
+  { number: 1, title: 'Amount' },
+  { number: 2, title: 'About you' },
   { number: 3, title: 'Employment' },
-  { number: 4, title: 'Obligations' },
+  { number: 4, title: 'Existing EMIs' },
   { number: 5, title: 'Documents' },
-  { number: 6, title: 'Review & Terms' },
-  { number: 7, title: 'RBI Consent' },
+  { number: 6, title: 'Review' },
+  { number: 7, title: 'Declarations' },
 ];
 
 export default function LoanApplyPage() {
@@ -414,11 +414,11 @@ export default function LoanApplyPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Apply for a P2P Loan"
-        description="Complete your institutional loan application. Operating under RBI Model A with explicit individual lender evaluation."
+        title="Apply for a loan"
+        description="Takes about 10 minutes. You can save a draft and come back."
         breadcrumbs={[
           { label: 'Applications', href: '/borrower/applications' },
-          { label: 'New Application' },
+          { label: 'New application' },
         ]}
         actions={
           <button
@@ -427,7 +427,7 @@ export default function LoanApplyPage() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors"
           >
             <Save className="w-3.5 h-3.5 text-blue-600" />
-            <span>{savingDraft ? 'Saving...' : 'Save Draft'}</span>
+            <span>{savingDraft ? 'Saving…' : 'Save draft'}</span>
           </button>
         }
       />
@@ -439,7 +439,7 @@ export default function LoanApplyPage() {
         </div>
       )}
 
-      {error && <ErrorState title="Validation Error" message={error} />}
+      {error && <ErrorState title="Please check your application" message={error} />}
 
       {/* 7-Step Progress Stepper */}
       <LoanApplicationStepper steps={WIZARD_STEPS} currentStep={currentStep} />
@@ -451,8 +451,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 1 && (
           <FormSection
-            title="Step 1: Loan Requirement & Terms"
-            description="Specify how much funding you require, your preferred tenure, and the intended purpose."
+            title="How much do you need?"
+            description="Choose an amount, how long you want to repay it, and what it is for."
           >
             <div className="space-y-5">
               <div>
@@ -506,14 +506,14 @@ export default function LoanApplyPage() {
                     onChange={(e) => handleChange('purpose', e.target.value)}
                     className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="Debt Consolidation">Debt Consolidation</option>
-                    <option value="Medical Emergency">Medical Emergency</option>
-                    <option value="Home Improvement">Home Renovation / Improvement</option>
-                    <option value="Higher Education">Higher Education & Courses</option>
-                    <option value="Business Working Capital">Business Working Capital</option>
-                    <option value="Wedding Expenses">Wedding / Family Function</option>
-                    <option value="Major Purchase">Appliance / Vehicle Down Payment</option>
-                    <option value="Other Personal Needs">Other Personal Needs</option>
+                    <option value="Debt Consolidation">Paying off other debts</option>
+                    <option value="Medical Emergency">Medical emergency</option>
+                    <option value="Home Improvement">Home repairs or improvement</option>
+                    <option value="Higher Education">Education or a course</option>
+                    <option value="Business Working Capital">Running my business</option>
+                    <option value="Wedding Expenses">Wedding or family event</option>
+                    <option value="Major Purchase">Appliance or vehicle down payment</option>
+                    <option value="Other Personal Needs">Something else</option>
                   </select>
                 </div>
               </div>
@@ -534,20 +534,20 @@ export default function LoanApplyPage() {
                     </span>
                   </div>
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
-                    <span className="text-xs text-slate-500 block font-medium">Total Interest</span>
+                    <span className="text-xs text-slate-500 block font-medium">Total interest</span>
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
                       ₹{totalInterest.toLocaleString('en-IN')}
                     </span>
                   </div>
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
-                    <span className="text-xs text-slate-500 block font-medium">Total Repayment</span>
+                    <span className="text-xs text-slate-500 block font-medium">Total to repay</span>
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
                       ₹{totalRepayment.toLocaleString('en-IN')}
                     </span>
                   </div>
                 </div>
                 <p className="text-xs text-slate-500 mt-2 text-center">
-                  *Calculated at benchmark 14.5% reducing balance interest rate. Actual interest rate is decided during underwriting.
+                  Estimate at 14.5% a year on a reducing balance. Your actual rate is set when your application is reviewed.
                 </p>
               </div>
             </div>
@@ -559,8 +559,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 2 && (
           <FormSection
-            title="Step 2: Personal & Identity Information"
-            description="Provide your legal name and identity details for KYC verification and credit underwriting."
+            title="About you"
+            description="Your details as they appear on your PAN. We use them to verify your identity."
           >
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -681,8 +681,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 3 && (
           <FormSection
-            title="Step 3: Employment & Income Details"
-            description="Your professional profile helps institutional underwriters evaluate credit capacity accurately."
+            title="Work and income"
+            description="Tell us what you do and what you earn, so we can work out an affordable EMI."
           >
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -695,10 +695,10 @@ export default function LoanApplyPage() {
                     onChange={(e) => handleChange('employmentType', e.target.value)}
                     className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
                   >
-                    <option value="SALARIED">Salaried Employee</option>
-                    <option value="SELF_EMPLOYED">Self-Employed Professional (Doctor/CA/Lawyer)</option>
-                    <option value="BUSINESS_OWNER">Business Owner / Trader</option>
-                    <option value="FREELANCER">Independent Consultant</option>
+                    <option value="SALARIED">Salaried</option>
+                    <option value="SELF_EMPLOYED">Self-employed professional (doctor, CA, lawyer)</option>
+                    <option value="BUSINESS_OWNER">Business owner or trader</option>
+                    <option value="FREELANCER">Freelancer or consultant</option>
                   </select>
                 </div>
 
@@ -764,8 +764,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 4 && (
           <FormSection
-            title="Step 4: Existing Financial Obligations"
-            description="Declare ongoing debts and credit exposure to assess your Fixed Obligation to Income Ratio (FOIR)."
+            title="Your existing EMIs"
+            description="List the loans and card payments you already pay each month."
           >
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -834,7 +834,7 @@ export default function LoanApplyPage() {
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-slate-900 dark:text-white">
-                    Indicative debt-to-income ratio (FOIR): {foirPercent}% — your own figures, not a credit decision
+                    Share of your income already going to EMIs: {foirPercent}% — your own figures, not a credit decision
                   </span>
                   <span
                     className={`text-xs font-bold px-2 py-0.5 rounded-full ${
@@ -865,8 +865,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 5 && (
           <FormSection
-            title="Step 5: KYC & Financial Document Uploads"
-            description="Upload mandatory documents. All files are securely encrypted in the Document Vault with AES-256-GCM envelope encryption."
+            title="Upload documents"
+            description="Clear photos or PDFs are fine. Every file is stored encrypted."
           >
             <div className="space-y-4">
               <DocumentUploadField
@@ -905,8 +905,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 6 && (
           <FormSection
-            title="Step 6: Review Application & Terms Summary"
-            description="Please review all application details carefully before proceeding to final statutory consent."
+            title="Review your application"
+            description="Check everything is right before you continue to the declarations."
           >
             <div className="space-y-5">
               {/* Terms Overview Grid */}
@@ -916,7 +916,7 @@ export default function LoanApplyPage() {
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div>
-                    <span className="text-slate-500 block">Requested Amount</span>
+                    <span className="text-slate-500 block">Amount</span>
                     <span className="font-bold text-slate-900 dark:text-white text-base">
                       ₹{principal.toLocaleString('en-IN')}
                     </span>
@@ -947,7 +947,7 @@ export default function LoanApplyPage() {
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
                   <h5 className="font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-1.5">
                     <User className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Applicant Identity</span>
+                    <span>About you</span>
                   </h5>
                   <div className="space-y-1 text-slate-600 dark:text-slate-400">
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">Name:</span> {formData.fullName || 'Not specified'}</p>
@@ -980,17 +980,17 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 7 && (
           <FormSection
-            title="Step 7: Mandatory RBI Statutory Declarations & Consent"
-            description="Per RBI Master Directions for NBFC-P2P platforms, you must review and affirm the following conditions."
+            title="Declarations"
+            description="RBI rules for P2P lending require you to read and confirm each of these."
           >
             <div className="space-y-4">
               <div className="p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-xs space-y-3">
                 <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
                   <ShieldCheck className="w-4 h-4 text-amber-600" />
-                  <span>Regulatory Operating Model Disclosure (Model A)</span>
+                  <span>How lending on Bankscart works</span>
                 </div>
                 <p className="text-amber-800/90 dark:text-amber-300 leading-relaxed text-xs">
-                  Bankscart operates strictly as a technology facilitator under Model A (Manual Marketplace & Explicit Individual Lender Selection). The platform does not guarantee loan funding, does not promise returns to lenders, does not underwrite loans with its own capital, and does not operate any credit-enhancement or pooling facilities.
+                  Bankscart is a technology platform. Individual lenders review your request and each decides whether to fund it. We do not guarantee that your loan will be funded, we do not lend our own money, and we do not pool lenders&apos; money or offer any credit guarantee.
                 </p>
               </div>
 
@@ -1069,7 +1069,7 @@ export default function LoanApplyPage() {
                 className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-xs transition-colors"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{submitting ? 'Submitting Application...' : 'Submit Application'}</span>
+                <span>{submitting ? 'Submitting Application...' : 'Submit application'}</span>
               </button>
             )}
           </div>

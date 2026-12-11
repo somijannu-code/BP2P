@@ -527,6 +527,17 @@ export async function runPhase19_1SecurityVerificationTests(): Promise<{
     assert.ok(!after.rows.some((r: any) => r.full_legal_name === 'Typed Over Name'));
   });
 
+  await test('UX-66.3: An empty complaint is rejected instead of filed with invented text', async () => {
+    const req = await createReq('/api/v1/compliance/grievances', 'POST', borrowerA_AuthUserId, 'BORROWER', pAId.toString(), {
+      action: 'SUBMIT',
+      category: 'OTHER',
+    });
+    const res = await postGrievancesRoute(req);
+    assert.strictEqual(res.status, 400);
+    const n = await db.query(`SELECT COUNT(*)::int AS n FROM grievance_tickets WHERE subject = 'Service Inquiry'`);
+    assert.strictEqual(Number(n.rows[0].n), 0);
+  });
+
   await test('TENANT-F-03: Borrower A cannot list or read Borrower B loan requests', async () => {
     const req = await createReq(
       `/api/v1/loan-requests?userId=${borrowerB_AuthUserId}`,

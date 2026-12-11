@@ -37,15 +37,15 @@ export default function AdminLoanOperationsPage() {
 
   if (loading) return <AdminLoadingSkeleton />;
   if (error || !data) {
-    return <AdminErrorState title="Loan Operations Restricted" message={error?.msg || 'Failed to load'} forbidden={error?.forbidden} onRetry={load} />;
+    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed to load'} forbidden={error?.forbidden} onRetry={load} />;
   }
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Loan Operations &amp; Participations"
-        description="Track loan formation readiness, agreement execution completeness, and individual lender participations without fabricating bank disbursement."
-        breadcrumbs={[{ label: 'Loan Operations' }]}
+        title="Loan operations"
+        description="Follow each loan from readiness to signed agreement, with every lender's share."
+        breadcrumbs={[{ label: 'Loan operations' }]}
       />
 
       <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
@@ -53,7 +53,7 @@ export default function AdminLoanOperationsPage() {
       </div>
 
       {(data.agreements || []).length === 0 ? (
-        <AdminEmptyState title="No loan agreements drafted" description="Agreements appear after Maker-Checker readiness approval." />
+        <AdminEmptyState title="No agreements yet" description="Agreements appear after Maker-Checker readiness approval." />
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">

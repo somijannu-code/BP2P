@@ -11,7 +11,6 @@ import React, { useState, useEffect } from 'react';
 import {
   LenderPageHeader,
   KycStatusIndicator,
-  ModelABanner,
   LenderErrorState,
   getLenderCsrfHeaders,
 } from '@/components/lender/LenderComponents';
@@ -23,6 +22,7 @@ import {
   Heart,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { formatPersonName, humanizeCode } from '@/lib/ui/format';
 
 export default function LenderProfilePage() {
   const [loading, setLoading] = useState<boolean>(true);
@@ -47,7 +47,7 @@ export default function LenderProfilePage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || 'Failed to load profile');
+        if (!data.success) throw new Error(data.error || "Couldn't load profile. Please try again.");
         const p = data.profile;
         setProfile(p);
         setPhone(p.phone || '');
@@ -108,13 +108,13 @@ export default function LenderProfilePage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to update profile.');
+        throw new Error(data.error || "Couldn't save your changes. Please try again.");
       }
 
-      setSaveSuccess('Lender preferences and nominee details updated successfully.');
+      setSaveSuccess('Saved. Your nominee and details are up to date.');
       fetchProfile();
     } catch (err: any) {
-      setSaveError(err.message);
+      setSaveError(friendlyErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -132,8 +132,8 @@ export default function LenderProfilePage() {
   if (error || !profile) {
     return (
       <LenderErrorState
-        title="Failed to load profile"
-        message={error || 'Unable to load profile data.'}
+        title="Couldn't load your profile"
+        message={error || 'Something went wrong. Please try again.'}
         onRetry={fetchProfile}
       />
     );
@@ -142,23 +142,22 @@ export default function LenderProfilePage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Lender Profile & Investor Governance"
-        description="Maintain legal identity, statutory investor classification, nominee details, and cross-platform P2P exposure self-declarations."
+        title="Profile"
+        description="Your verified identity, your nominee, and any P2P lending you do on other platforms."
         badge={<KycStatusIndicator status={profile.kycStatus} />}
-        breadcrumbs={[{ label: 'Lender Profile' }]}
+        breadcrumbs={[{ label: 'Profile' }]}
       />
 
-      <ModelABanner />
 
       {saveSuccess && (
-        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+        <div role="status" className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{saveSuccess}</span>
         </div>
       )}
 
       {saveError && (
-        <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2">
+        <div role="alert" className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-sm text-rose-800 dark:text-rose-200 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
           <span>{saveError}</span>
         </div>
@@ -167,63 +166,64 @@ export default function LenderProfilePage() {
       {/* Two Columns: Verified Read-Only vs Editable Preferences */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column: Verified Identity & Bank Account (Read-Only) */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5 shadow-2xs">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <ShieldCheck className="w-4 h-4 text-indigo-600" />
-            Statutory Identity & Escrow Bank Account
+        <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
+          <h2 className="text-base font-semibold text-ink dark:text-white flex items-center gap-2 pb-3 border-b border-rule dark:border-slate-800">
+            <ShieldCheck className="w-4 h-4 text-brand-600" aria-hidden="true" />
+            Verified details
           </h2>
 
-          <div className="space-y-3 text-xs">
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-              <span className="text-slate-500">Legal Name</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">{profile.fullName}</span>
+          <p className="text-sm text-ink-muted">These come from your identity check and can&apos;t be edited here. To correct them, contact Help.</p>
+          <div className="space-y-1 text-sm">
+            <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
+              <span className="text-ink-muted">Legal name</span>
+              <span className="font-semibold text-ink dark:text-slate-200">{formatPersonName(profile.fullName)}</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-              <span className="text-slate-500">Investor Classification</span>
-              <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                {profile.lenderType?.replace(/_/g, ' ') || 'INDIVIDUAL LENDER'}
+            <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
+              <span className="text-ink-muted">Lender type</span>
+              <span className="font-semibold text-ink dark:text-slate-200">
+                {humanizeCode(profile.lenderType) || 'Individual lender'}
               </span>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-              <span className="text-slate-500">Email Address</span>
-              <span className="font-mono text-slate-700 dark:text-slate-300">{profile.email}</span>
+            <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
+              <span className="text-ink-muted">Email</span>
+              <span className="text-ink-soft dark:text-slate-300">{profile.email}</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-              <span className="text-slate-500">PAN Number (Masked)</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white">
-                {profile.panMasked || 'Not Verified'}
+            <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
+              <span className="text-ink-muted">PAN</span>
+              <span className="font-semibold text-ink dark:text-white">
+                {profile.panMasked || 'Not verified yet'}
               </span>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-              <span className="text-slate-500">Aadhaar Last 4</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white">
-                {profile.aadhaarLast4 ? `XXXX-XXXX-${profile.aadhaarLast4}` : 'Not Provided'}
+            <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
+              <span className="text-ink-muted">Aadhaar</span>
+              <span className="font-semibold text-ink dark:text-white">
+                {profile.aadhaarLast4 ? `XXXX-XXXX-${profile.aadhaarLast4}` : 'Not provided'}
               </span>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-              <span className="text-slate-500">Linked Bank Account</span>
+            <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
+              <span className="text-ink-muted">Bank account</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200">
                 {profile.bankAccount?.accountNumberMasked
-                  ? `${profile.bankAccount?.bankName || 'Verified Bank'} (${profile.bankAccount.accountNumberMasked})`
-                  : 'Not Linked'}
+                  ? `${profile.bankAccount?.bankName || 'Bank'} (${profile.bankAccount.accountNumberMasked})`
+                  : 'Not added yet'}
               </span>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-              <span className="text-slate-500">Bank Penny-Drop Status</span>
+            <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
+              <span className="text-ink-muted">Bank account check</span>
               {profile.bankAccount?.isVerified ? (
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">✓ Verified (Sandbox Simulated)</span>
+                <span className="font-semibold text-credit">Verified (sandbox test)</span>
               ) : (
-                <span className="font-semibold text-amber-600 dark:text-amber-400">Pending Verification</span>
+                <span className="font-semibold text-caution">Not checked yet</span>
               )}
             </div>
             <div className="flex justify-between py-2">
-              <span className="text-slate-500">CA Net Worth Certification</span>
+              <span className="text-ink-muted">Net-worth certificate</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">
                 {profile.caCertificate?.hasValidCertificate ? (
-                  <span className="text-emerald-600 dark:text-emerald-400">✓ Verified (Up to ₹50L Cap)</span>
+                  <span className="text-credit">Verified (limit ₹50 lakh)</span>
                 ) : (
-                  <span className="text-slate-500">
-                    {profile.caCertificate?.verificationStatus || 'UNVERIFIED'} (Standard ₹10L Cap)
+                  <span className="text-ink-muted">
+                    {humanizeCode(profile.caCertificate?.verificationStatus) || 'Not submitted'} (limit ₹10 lakh)
                   </span>
                 )}
               </span>
@@ -232,43 +232,46 @@ export default function LenderProfilePage() {
         </div>
 
         {/* Right Column: Editable Nominee & Investor Preferences */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <Heart className="w-4 h-4 text-rose-500" />
-            Nominee Details & Self-Declarations
+        <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+          <h2 className="text-base font-semibold text-ink dark:text-white flex items-center gap-2 pb-3 border-b border-rule dark:border-slate-800">
+            <Heart className="w-4 h-4 text-rose-500" aria-hidden="true" />
+            Nominee and your declarations
           </h2>
 
-          <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveProfile} className="space-y-4 text-sm">
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">Mobile Number</label>
+              <label htmlFor="lp-phone" className="block text-sm font-medium text-ink-soft mb-1">Mobile number</label>
               <input
+                id="lp-phone"
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">Nominee Full Legal Name</label>
+              <label htmlFor="lp-nominee" className="block text-sm font-medium text-ink-soft mb-1">Nominee&apos;s full name</label>
               <input
+                id="lp-nominee"
                 type="text"
                 placeholder="e.g. Priya Sharma"
                 value={nomineeName}
                 onChange={(e) => setNomineeName(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">Relationship</label>
+                <label htmlFor="lp-rel" className="block text-sm font-medium text-ink-soft mb-1">Relationship</label>
                 <select
+                  id="lp-rel"
                   value={nomineeRelationship}
                   onChange={(e) => setNomineeRelationship(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
                 >
-                  <option value="">Select Relationship</option>
+                  <option value="">Choose…</option>
                   <option value="SPOUSE">Spouse</option>
                   <option value="CHILD">Child</option>
                   <option value="PARENT">Parent</option>
@@ -276,55 +279,64 @@ export default function LenderProfilePage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">Nominee Contact</label>
+                <label htmlFor="lp-ncontact" className="block text-sm font-medium text-ink-soft mb-1">Nominee&apos;s phone</label>
                 <input
+                  id="lp-ncontact"
                   type="text"
                   placeholder="+91 98765 43210"
                   value={nomineeContact}
                   onChange={(e) => setNomineeContact(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">
-                Declared Outside P2P Exposure (₹)
+              <label htmlFor="lp-outside" className="block text-sm font-medium text-ink-soft mb-1">
+                P2P lending on other platforms (₹)
               </label>
               <input
+                id="lp-outside"
+                aria-describedby="lp-outside-help"
                 type="number"
                 min={0}
                 value={outsideExposureRupees}
                 onChange={(e) => setOutsideExposureRupees(e.target.value)}
                 placeholder="0"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
               />
-              <span className="text-xs text-slate-400 mt-0.5 block">
-                Unverified self-declaration of active exposure on other NBFC-P2P platforms under RBI Paragraph 26.
+              <span id="lp-outside-help" className="text-sm text-ink-muted mt-0.5 block">
+                How much you currently have lent on other P2P platforms. It counts towards your overall limit (RBI para 26). We
+                don&apos;t verify this; you declare it.
               </span>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">Risk Tolerance Profile</label>
+              <label htmlFor="lp-risk" className="block text-sm font-medium text-ink-soft mb-1">Your risk appetite</label>
               <select
+                id="lp-risk"
+                aria-describedby="lp-risk-help"
                 value={riskProfile}
                 onChange={(e) => setRiskProfile(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
               >
-                <option value="CONSERVATIVE">Conservative (Prime Grade A only)</option>
-                <option value="MODERATE">Moderate (Grades A & B)</option>
-                <option value="AGGRESSIVE">Aggressive (High Yield Across All Grades)</option>
+                <option value="CONSERVATIVE">Cautious (mostly grade A)</option>
+                <option value="MODERATE">Balanced (grades A and B)</option>
+                <option value="AGGRESSIVE">Adventurous (all grades, including higher risk)</option>
               </select>
+              <span id="lp-risk-help" className="text-sm text-ink-muted mt-0.5 block">
+                For your own reference. It never picks or funds loans for you.
+              </span>
             </div>
 
             <div className="pt-2">
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                <Save className="w-3.5 h-3.5" />
-                {saving ? 'Saving Preferences...' : 'Save Profile Preferences'}
+                <Save className="w-4 h-4" aria-hidden="true" />
+                {saving ? 'Saving…' : 'Save changes'}
               </button>
             </div>
           </form>

@@ -35,15 +35,15 @@ export default function AdminSystemConfigPage() {
 
   if (loading) return <AdminLoadingSkeleton />;
   if (error || !data) {
-    return <AdminErrorState title="System Configuration Restricted" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
+    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
   }
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="System Configuration &amp; Execution Gates"
-        description="Inspect platform configuration registry, financial/regulatory safety gates, and external provider connectivity matrix. Regulatory caps are immutable at runtime."
-        breadcrumbs={[{ label: 'System Configuration' }]}
+        title="System settings"
+        description="Platform settings, safety switches and which outside providers are connected. Regulatory limits cannot be changed here."
+        breadcrumbs={[{ label: 'System settings' }]}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">

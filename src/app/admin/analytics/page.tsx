@@ -36,7 +36,7 @@ export default function AdminReportsAnalyticsPage() {
 
   if (loading) return <AdminLoadingSkeleton />;
   if (error || !data) {
-    return <AdminErrorState title="Reports &amp; Analytics Restricted" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
+    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
   }
 
   const m = data.metrics;
@@ -44,9 +44,9 @@ export default function AdminReportsAnalyticsPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Platform Reports &amp; Operational Analytics"
-        description="Consolidated metrics derived strictly from canonical PostgreSQL tables in integer paise. Zero simulated projections are shown as realized performance."
-        breadcrumbs={[{ label: 'Reports & Analytics' }]}
+        title="Reports"
+        description="Platform figures taken straight from the ledger and loan records, in exact paise. Nothing here is a projection."
+        breadcrumbs={[{ label: 'Reports' }]}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

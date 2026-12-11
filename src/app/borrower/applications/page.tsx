@@ -5,6 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
+import { humanizeCode } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -101,8 +102,8 @@ export default function BorrowerApplicationsPage() {
   return (
     <div className="space-y-6">
       <BorrowerPageHeader
-        title="My Loan Applications"
-        description="Track all submitted and historical loan requests under institutional underwriting and marketplace listing."
+        title="My applications"
+        description="Every loan request you have started or sent, and where each one is now."
         breadcrumbs={[{ label: 'Applications' }]}
         actions={
           <div className="flex items-center gap-2">
@@ -111,6 +112,7 @@ export default function BorrowerApplicationsPage() {
               disabled={refreshing || loading}
               className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
               title="Refresh applications"
+              aria-label="Refresh applications"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-600' : ''}`} />
             </button>
@@ -119,7 +121,7 @@ export default function BorrowerApplicationsPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
             >
               <PlusCircle className="w-4 h-4" />
-              <span>New Loan Application</span>
+              <span>New application</span>
             </Link>
           </div>
         }
@@ -128,28 +130,28 @@ export default function BorrowerApplicationsPage() {
       {/* Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <BorrowerStatCard
-          label="Total Applications"
+          label="All applications"
           value={totalCount.toString()}
-          subtext="Lifetime requests"
+          subtext="Since you joined"
           icon={<FileText className="w-5 h-5 text-blue-600" />}
         />
         <BorrowerStatCard
-          label="In Underwriting"
+          label="In review"
           value={inReviewCount.toString()}
-          subtext="Under evaluation"
+          subtext="Being checked by our team"
           icon={<Clock className="w-5 h-5 text-amber-600" />}
         />
         <BorrowerStatCard
-          label="Marketplace Listed"
+          label="Shown to lenders"
           value={listedCount.toString()}
-          subtext="Investor funding stage"
+          subtext="Lenders can fund these"
           icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
           highlight={listedCount > 0}
         />
         <BorrowerStatCard
           label="Drafts"
           value={draftCount.toString()}
-          subtext="Unsubmitted drafts"
+          subtext="Not sent yet"
           icon={<FileText className="w-5 h-5 text-slate-500" />}
         />
       </div>
@@ -160,7 +162,8 @@ export default function BorrowerApplicationsPage() {
           <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
           <input
             type="text"
-            placeholder="Search by ID, purpose..."
+            placeholder="Search by reference or purpose"
+            aria-label="Search applications"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -182,7 +185,7 @@ export default function BorrowerApplicationsPage() {
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
-                {status === 'ALL' ? 'All' : status.replace(/_/g, ' ')}
+                {status === 'ALL' ? 'All' : ({ DRAFT: 'Drafts', SUBMITTED: 'Sent', UNDERWRITING_REVIEW: 'In review', APPROVED_FOR_NEXT_STAGE: 'Approved', WITHDRAWN: 'Withdrawn' } as Record<string, string>)[status] || humanizeCode(status)}
               </button>
             )
           )}
@@ -190,22 +193,22 @@ export default function BorrowerApplicationsPage() {
       </div>
 
       {/* Error State */}
-      {error && <ErrorState title="Failed to load applications" message={error} onRetry={fetchApplications} />}
+      {error && <ErrorState title="We couldn't load your applications" message={error} onRetry={fetchApplications} />}
 
       {/* Applications List */}
       {loading ? (
         <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
-          <p className="text-xs font-semibold">Loading applications from secure registry...</p>
+          <p className="text-xs font-semibold">Loading your applications…</p>
         </div>
       ) : filteredApps.length === 0 ? (
         <div className="p-12 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <FileText className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No applications found</h4>
+          <h2 className="text-base font-semibold text-ink dark:text-slate-200">{filterStatus !== 'ALL' || searchQuery ? 'Nothing matches' : 'No applications yet'}</h2>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
             {filterStatus !== 'ALL' || searchQuery
-              ? 'No applications match your active search or filter criteria.'
-              : 'You do not have any active or past loan applications.'}
+              ? 'Try a different search or choose All.'
+              : 'Start an application and it will appear here.'}
           </p>
           <div className="mt-4">
             <Link
@@ -235,7 +238,7 @@ export default function BorrowerApplicationsPage() {
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2.5">
-                    <span className="font-mono text-xs font-bold text-slate-500">#{refNumber}</span>
+                    <span className="text-xs font-bold text-slate-500">Ref. {refNumber}</span>
                     <ApplicationStatusBadge status={app.status} />
                     {app.riskGrade && (
                       <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
@@ -249,7 +252,7 @@ export default function BorrowerApplicationsPage() {
 
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-6 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-800">
                   <div className="text-left sm:text-right">
-                    <span className="text-xs text-slate-400 font-semibold block">Requested Principal</span>
+                    <span className="text-xs text-slate-400 font-semibold block">Amount</span>
                     <span className="text-base font-bold text-slate-900 dark:text-white">
                       ₹{principalRupees.toLocaleString('en-IN')}
                     </span>
@@ -266,7 +269,7 @@ export default function BorrowerApplicationsPage() {
                     href={`/borrower/applications/${app.id}`}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-800 dark:text-slate-200 transition-colors ml-auto sm:ml-0"
                   >
-                    <span>Track Status</span>
+                    <span>See progress</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>

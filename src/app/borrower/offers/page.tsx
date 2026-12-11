@@ -3,9 +3,10 @@
 // =============================================================================
 // Bankscart Borrower Offers & Marketplace Listings Page
 // Phase 19: Complete Borrower Portal Modernization
-// Model A: Explicit Individual Lender Allocations & Formation Readiness
+// Model A: each lender chooses individually; this page shows their commitments to the borrower's listing.
 // =============================================================================
 
+import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -89,13 +90,14 @@ export default function BorrowerOffersPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Marketplace Listings & Investor Commitments"
-        description="Monitor individual lender commitments under Model A manual marketplace operations. Zero pooling; lenders manually commit funds to your request."
-        breadcrumbs={[{ label: 'Offers & Listings' }]}
+        title="Lender commitments"
+        description="See how much lenders have committed to each of your listed requests."
+        breadcrumbs={[{ label: 'Lender commitments' }]}
         actions={
           <button
             onClick={() => fetchOffers(true)}
             disabled={refreshing || loading}
+            aria-label="Refresh commitments"
             className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-600' : ''}`} />
@@ -103,37 +105,34 @@ export default function BorrowerOffersPage() {
         }
       />
 
-      {error && <ErrorState title="Failed to load offers" message={error} onRetry={() => fetchOffers(false)} />}
+      {error && <ErrorState title="We couldn't load lender commitments" message={error} onRetry={() => fetchOffers(false)} />}
 
-      {/* Model A Explainer Card */}
-      <div className="p-4 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 rounded-xl text-xs space-y-1.5">
-        <div className="flex items-center gap-2 font-bold text-blue-900 dark:text-blue-200">
-          <ShieldCheck className="w-4 h-4 text-blue-600" />
-          <span>Model A Decentralized Funding Transparency</span>
-        </div>
-        <p className="text-blue-800/90 dark:text-blue-300 leading-relaxed text-xs">
-          Under Reserve Bank of India NBFC-P2P Directions, Bankscart enforces Model A (Manual Marketplace & Explicit Individual Lender Selection). Each lender individually reviews your loan profile and voluntarily pledges their capital. When commitments reach 100%, loan formation readiness is verified and a tri-party agreement is published for digital signature.
+      <RulesDisclosure title="How funding works">
+        <p>
+          Each lender reviews your request and decides for themselves whether to commit money to it. Nobody is matched to your loan
+          automatically and lenders&apos; money is never pooled (RBI NBFC-P2P Directions, Model A).
         </p>
-      </div>
+        <p>When commitments reach 100% of your request, we confirm the loan is ready and send you the loan agreement to sign.</p>
+      </RulesDisclosure>
 
       {loading ? (
         <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
-          <p className="text-xs font-semibold">Retrieving marketplace listings & commitments...</p>
+          <p className="text-xs font-semibold">Loading lender commitments…</p>
         </div>
       ) : offers.length === 0 ? (
         <div className="p-12 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <TrendingUp className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No active marketplace listings</h4>
+          <h2 className="text-base font-semibold text-ink dark:text-slate-200">None of your requests is open to lenders yet</h2>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            You do not currently have any loan requests listed on the marketplace. Complete an application to list your requirement.
+            Once your application is approved, it is shown to lenders and their commitments appear here.
           </p>
           <div className="mt-4">
             <Link
               href="/borrower/apply"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
             >
-              <span>Create New Loan Request</span>
+              <span>Apply for a loan</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -160,8 +159,8 @@ export default function BorrowerOffersPage() {
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                   <div>
-                    <span className="text-xs font-mono font-semibold text-slate-500">
-                      Listing #{offer.listingReference || `LR-${offer.id}`}
+                    <span className="text-xs font-semibold text-slate-500">
+                      Listing {offer.listingReference || `LR-${offer.id}`}
                     </span>
                     <h3 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
                       {offer.loanPurpose}
@@ -176,7 +175,7 @@ export default function BorrowerOffersPage() {
                           : 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
                       }`}
                     >
-                      {isFullyFunded ? '100% Funded - Ready' : 'Funding in Progress'}
+                      {isFullyFunded ? 'Fully funded' : 'Funding in progress'}
                     </span>
                   </div>
                 </div>
@@ -200,9 +199,9 @@ export default function BorrowerOffersPage() {
                   <div className="flex items-center justify-between text-xs text-slate-500">
                     <span className="flex items-center gap-1">
                       <Users className="w-3.5 h-3.5 text-slate-400" />
-                      {offer.eligibleLenderCount || 0} Individual Investors Committed
+                      {offer.eligibleLenderCount || 0} {Number(offer.eligibleLenderCount) === 1 ? 'lender has' : 'lenders have'} committed
                     </span>
-                    <span>Tenure: {offer.requestedTenureMonths} Months</span>
+                    <span>{offer.requestedTenureMonths} months</span>
                   </div>
                 </div>
 
@@ -210,8 +209,8 @@ export default function BorrowerOffersPage() {
                 <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
                   <div className="text-slate-500 text-xs">
                     {isFullyFunded
-                      ? 'Loan formation readiness verified. Execute agreement to disburse.'
-                      : 'Marketplace listing active. Lenders are reviewing your loan request.'}
+                      ? 'Fully funded. Sign your loan agreement to receive the money.'
+                      : 'Open to lenders. They are reviewing your request.'}
                   </div>
 
                   {isFullyFunded ? (
@@ -219,7 +218,7 @@ export default function BorrowerOffersPage() {
                       href="/borrower/agreements"
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
                     >
-                      <span>Review & Sign Agreement</span>
+                      <span>Review and sign agreement</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                   ) : (
@@ -227,7 +226,7 @@ export default function BorrowerOffersPage() {
                       href={`/borrower/applications/${offer.id}`}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 transition-colors"
                     >
-                      <span>View Application</span>
+                      <span>View application</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </Link>
                   )}

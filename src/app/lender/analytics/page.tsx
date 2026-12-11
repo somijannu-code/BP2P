@@ -13,7 +13,6 @@ import {
   LenderStatCard,
   LenderEmptyState,
   LenderErrorState,
-  ModelABanner,
 } from '@/components/lender/LenderComponents';
 import {
   PieChart,
@@ -42,7 +41,7 @@ export default function PortfolioAnalyticsPage() {
       fetch('/api/v1/lender/investments', { credentials: 'same-origin' }).then((r) => r.json()),
     ])
       .then(([dash, inv]) => {
-        if (!dash.success) throw new Error(dash.error || 'Failed to load dashboard data');
+        if (!dash.success) throw new Error(dash.error || "Couldn't load your home page. Please try again.");
         setDashboardData(dash.data);
         setInvestments(inv.investments || []);
       })
@@ -79,7 +78,7 @@ export default function PortfolioAnalyticsPage() {
   if (error || !dashboardData) {
     return (
       <LenderErrorState
-        title="Failed to load portfolio analytics"
+        title="Couldn't load your portfolio"
         message={error || 'Unable to compute portfolio metrics.'}
         onRetry={fetchAnalytics}
       />
@@ -110,29 +109,28 @@ export default function PortfolioAnalyticsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Portfolio Analytics & Risk Concentration"
-        description="Comprehensive breakdown of committed capital, tenure exposure, delinquency health, and realized cashflow yield. Derived strictly from verified transactional records."
+        title="Portfolio"
+        description="Where your money is lent, for how long, how repayments are going and what you have actually earned. Built only from recorded transactions."
         actions={
           <button
             onClick={fetchAnalytics}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Refresh Analytics"
+            title="Refresh"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
         }
-        breadcrumbs={[{ label: 'Portfolio Analytics' }]}
+        breadcrumbs={[{ label: 'Portfolio' }]}
       />
 
-      <ModelABanner />
 
-      {/* Sandbox & Truthfulness Notice */}
-      <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50/70 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200">
-        <span className="font-bold block mb-0.5">
-          Sandbox Financial Truthfulness &amp; Classification Notice ({analyticsTruthfulness?.simulatedRepaymentEventsCount || 0} Simulated Repayment Events / {analyticsTruthfulness?.actualSettlementEventsCount || 0} Actual Bank Settlements)
-        </span>
-        Pending commitments (DRAFT / PENDING_CONFIRMATION) are never counted as confirmed commitments or realized investments. Confirmed commitments are separated from Disbursed Principal (ACTIVE agreements). Contractual Scheduled Interest is not Interest Received, and sandbox simulated repayments reflect zero real bank money movement.
-      </div>
+      {/* How to read these figures (truthfulness notice, kept short) */}
+      <p className="rounded-xl border border-rule bg-white p-4 text-sm text-ink-soft dark:border-slate-800 dark:bg-slate-900">
+        <strong className="font-semibold text-ink dark:text-white">How to read these figures. </strong>
+        Commitments you haven&apos;t confirmed are never counted as lent. Money committed is shown apart from money paid out to
+        borrowers, and scheduled interest is shown apart from interest you have received. Repayments here are sandbox tests (
+        {analyticsTruthfulness?.simulatedRepaymentEventsCount || 0} test repayments, {analyticsTruthfulness?.actualSettlementEventsCount || 0} real bank settlements).
+      </p>
 
       {/* Primary Metrics: Pipeline vs Disbursed vs Simulated Cashflows */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -156,11 +154,11 @@ export default function PortfolioAnalyticsPage() {
           icon={<Receipt className="w-5 h-5" />}
         />
         <LenderStatCard
-          label="Simulated Interest Credited"
+          label="Interest received (sandbox)"
           value={formatRupees(Number(interestEarned) / 100)}
           subtext={`Actual bank settlement: ${formatRupees(Number(actualBankSettlementInterest) / 100)} • Pipeline: ${formatRupees(Number(requestedCommitments) / 100)}`}
           icon={<TrendingUp className="w-5 h-5" />}
-          trend={{ value: 'Simulated', positive: true }}
+          trend={{ value: 'Sandbox', positive: true }}
         />
       </div>
 
@@ -180,7 +178,7 @@ export default function PortfolioAnalyticsPage() {
 
           {Object.keys(tenureMapPaise).length === 0 ? (
             <LenderEmptyState
-              title="No active investments to analyze"
+              title="Nothing to show yet"
               description="Tenure breakdown will be generated automatically as participations are formed."
               actionText="Browse Marketplace"
               actionHref="/lender/marketplace"
@@ -222,37 +220,37 @@ export default function PortfolioAnalyticsPage() {
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                Statutory Return & Performance Standards
+                Risks and rules to know
               </h3>
-              <p className="text-xs text-slate-500">Mandated disclosures under RBI NBFC-P2P Directions 2025</p>
+              <p className="text-sm text-ink-muted">Required disclosures under the RBI NBFC-P2P Directions 2025</p>
             </div>
           </div>
 
           <div className="space-y-3 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
               <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Zero Assured Returns Policy (RBI Para 26 & 40)
+                Returns are not guaranteed (RBI paras 26 and 40)
               </span>
               <p>
-                Peer-to-peer lending is uncollateralized and carries credit risk. Bankscart does not guarantee principal recovery or minimum returns. Any historical rate shown reflects borrower contractual rates, not guaranteed yields.
+                P2P loans are unsecured, so you can lose some or all of what you lend. Bankscart does not guarantee that your principal or any minimum return will be repaid. Rates shown are what borrowers agreed to pay, not a promised return.
               </p>
             </div>
 
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
               <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Reducing Balance Amortization Method
+                How repayments shrink what you are owed
               </span>
               <p>
-                All loans amortize on a standard monthly reducing balance formula. As borrowers repay principal, your outstanding exposure decreases correspondingly, reducing the ongoing interest base.
+                Loans are repaid in monthly EMIs on a reducing balance. As borrowers repay principal, the amount you are owed falls, and so does the interest charged on it.
               </p>
             </div>
 
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
               <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Statutory Diversification Mandate (RBI Para 28)
+                Lending limits (RBI paras 26 and 28)
               </span>
               <p>
-                To minimize default impact, no single lender may commit more than ₹50,000 to an individual borrower across all P2P platforms. Total aggregate P2P exposure across platforms is capped at ₹50,00,000 (₹10,00,000 without CA Net-Worth Certificate under Para 26).
+                You can lend at most ₹50,000 to any one borrower across all P2P platforms, which limits the damage if one borrower defaults. Your total P2P lending across platforms is capped at ₹50,00,000, or ₹10,00,000 without a CA net-worth certificate (para 26).
               </p>
             </div>
           </div>

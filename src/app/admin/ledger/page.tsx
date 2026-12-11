@@ -60,15 +60,15 @@ export default function AdminLedgerPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Ledger & Escrow Controls"
+        title="Ledger and controls"
         description="Trial balance of the general ledger and automatic checks that the books agree with the escrow records. Read-only."
-        breadcrumbs={[{ label: 'Ledger & Escrow Controls' }]}
+        breadcrumbs={[{ label: 'Ledger and controls' }]}
       />
 
       {loading ? (
         <AdminLoadingSkeleton />
       ) : error ? (
-        <AdminErrorState title="Ledger Restricted" message={error.msg} forbidden={error.forbidden} onRetry={reload} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={reload} />
       ) : report && (
         <>
           <div role="status" className={`p-3 rounded-lg border text-xs font-semibold ${report.allControlsPassed ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900'}`}>

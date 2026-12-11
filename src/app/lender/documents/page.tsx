@@ -11,7 +11,6 @@ import React, { useState, useEffect } from 'react';
 import {
   LenderPageHeader,
   LenderEmptyState,
-  ModelABanner,
   getLenderCsrfHeaders,
 } from '@/components/lender/LenderComponents';
 import {
@@ -49,7 +48,7 @@ export default function LenderDocumentsPage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || 'Failed to load documents');
+        if (!data.success) throw new Error(data.error || "Couldn't load documents. Please try again.");
         setDocuments(data.documents || []);
         setAgreements(data.agreements || []);
       })
@@ -99,7 +98,7 @@ export default function LenderDocumentsPage() {
       setSelectedFile(null);
       fetchDocuments();
     } catch (err: any) {
-      setUploadError(err.message);
+      setUploadError(friendlyErrorMessage(err));
     } finally {
       setUploading(false);
     }
@@ -108,8 +107,8 @@ export default function LenderDocumentsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Encrypted Document Vault"
-        description="Securely upload and view identity verifications, CA Net Worth certificates, financial statements, and executed multi-party loan contracts."
+        title="Documents"
+        description="Your identity documents, net-worth certificate and signed loan agreements, stored encrypted."
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
             <Lock className="w-3 h-3" /> AES-256-GCM Encrypted
@@ -119,21 +118,20 @@ export default function LenderDocumentsPage() {
           <button
             onClick={fetchDocuments}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Refresh Vault"
+            title="Refresh"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
         }
-        breadcrumbs={[{ label: 'Document Vault' }]}
+        breadcrumbs={[{ label: 'Documents' }]}
       />
 
-      <ModelABanner />
 
       {/* Upload Box */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <UploadCloud className="w-4 h-4 text-indigo-600" />
-          Upload Verified Document to Cryptographic Vault
+          Upload a document
         </h2>
         <p className="text-xs text-slate-500">
           Uploaded files are authenticated via NIST SP 800-38D AES-256-GCM envelope encryption with 12-byte IVs, 16-byte authentication tags, and participant identity AAD binding.
@@ -161,7 +159,7 @@ export default function LenderDocumentsPage() {
               onChange={(e) => setDocumentType(e.target.value)}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
-              <option value="CA_NETWORTH_CERTIFICATE">CA Net Worth Certificate (RBI Para 26)</option>
+              <option value="CA_NETWORTH_CERTIFICATE">CA net-worth certificate (to raise your limit)</option>
               <option value="PAN_CARD">PAN Card Copy</option>
               <option value="BANK_STATEMENT">Bank Statement / Cancelled Cheque</option>
               <option value="ITR_V">Income Tax Return (ITR-V)</option>
@@ -207,8 +205,8 @@ export default function LenderDocumentsPage() {
           </div>
         ) : documents.length === 0 ? (
           <LenderEmptyState
-            title="No documents vaulted yet"
-            description="Upload your practicing CA Net Worth Certificate or identity verifications to increase statutory investment headroom."
+            title="No documents yet"
+            description="Upload your CA net-worth certificate here if you want to raise your limit to ₹50 lakh."
             icon={<FolderLock className="w-6 h-6" />}
           />
         ) : (

@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { IdentityVerificationStep, IdentityVerificationValue } from './IdentityVerificationStep';
 import { KycOutcomePanel } from './KycOutcomePanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 export default function LenderOnboardingWizard() {
   const [step, setStep] = useState(1);
@@ -89,7 +90,7 @@ export default function LenderOnboardingWizard() {
       const res = await fetch('/api/v1/onboarding/lender', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: {
+        headers: { ...csrfHeaders(),
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -144,11 +145,11 @@ export default function LenderOnboardingWizard() {
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       <PageHeader
-        title="Lender Suitability & Exposure Certification"
-        description="RBI Master Direction 2025 Paragraph 26 prudential limits and CA Net Worth certificate verification."
+        title="Set up your lender account"
+        description="Confirm your identity and bank account, tell us how much you plan to lend, and add a nominee. It takes about five minutes."
         badge={
           <Badge variant="brand" size="sm">
-            Model A Investor
+            You choose every loan
           </Badge>
         }
       />
@@ -167,7 +168,7 @@ export default function LenderOnboardingWizard() {
                 className="flex items-center gap-2 shrink-0 text-xs"
               >
                 <div
-                  className={`w-6 h-6 rounded-full flex items-center justify-center font-mono font-bold text-xs ${
+                  className={`w-6 h-6 rounded-full flex items-center justify-center font-semibold text-xs ${
                     isDone
                       ? 'bg-emerald-600 text-white'
                       : isActive
@@ -199,8 +200,8 @@ export default function LenderOnboardingWizard() {
           {step === 1 && (
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Investor Profile & Tax Coordinates</h3>
-                <p className="text-xs text-slate-500">Legal name and direct tax coordinates matching PAN record.</p>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">About you</h3>
+                <p className="text-xs text-slate-500">Enter your name exactly as it appears on your PAN.</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -224,18 +225,18 @@ export default function LenderOnboardingWizard() {
                   required
                 />
                 <Select
-                  label="Occupation / Entity Type"
+                  label="Occupation"
                   value={formData.occupationType}
                   onChange={(e) => setFormData({ ...formData, occupationType: e.target.value })}
                 >
                   <option value="BUSINESS">Business Enterprise</option>
                   <option value="SALARIED">Salaried Corporate</option>
-                  <option value="PROFESSIONAL">Independent Professional</option>
-                  <option value="INSTITUTIONAL">Family Office / Corporate</option>
+                  <option value="PROFESSIONAL">Self-employed professional</option>
+                  <option value="INSTITUTIONAL">Family office or company</option>
                 </Select>
                 <div className="sm:col-span-2">
                   <Input
-                    label="Permanent Account Number (PAN)"
+                    label="PAN"
                     value={formData.pan}
                     onChange={(e) => setFormData({ ...formData, pan: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
                     helperText="Your personal PAN: 5 letters, 4 digits, 1 letter"
@@ -247,13 +248,13 @@ export default function LenderOnboardingWizard() {
                   />
                 </div>
                 <Input
-                  label="Linked Bank Account Number"
+                  label="Bank account number"
                   value={formData.bankAccount}
                   onChange={(e) => setFormData({ ...formData, bankAccount: e.target.value })}
                   required
                 />
                 <Input
-                  label="Bank IFSC Code"
+                  label="IFSC"
                   value={formData.bankIfsc}
                   onChange={(e) => setFormData({ ...formData, bankIfsc: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
                   error={formData.bankIfsc.length === 11 && !ifscValid ? 'This is not a valid IFSC.' : undefined}
@@ -289,7 +290,7 @@ export default function LenderOnboardingWizard() {
                   required
                 />
                 <Input
-                  label="Existing Investment on Other P2P Platforms (₹)"
+                  label="Already lent on other P2P platforms (₹)"
                   type="number"
                   value={formData.outsideExposure}
                   onChange={(e) => setFormData({ ...formData, outsideExposure: e.target.value })}
@@ -300,20 +301,20 @@ export default function LenderOnboardingWizard() {
               {/* Exposure Calculation Box */}
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
                 <div>
-                  <span className="text-slate-500 block">Total Declared Industry P2P Exposure:</span>
-                  <strong className="text-base font-bold font-mono text-slate-900 dark:text-slate-100">
+                  <span className="text-ink-muted block">Your total P2P lending across all platforms</span>
+                  <strong className="money text-lg text-slate-900 dark:text-slate-100">
                     ₹{formatRupees(totalDeclaredExposure, false)}
                   </strong>
                   <span className="text-xs text-slate-400 block mt-0.5">
-                    Statutory Platform Ceiling: ₹50,00,000 (Paragraph 26)
+                    RBI limit: ₹50,00,000 across all P2P platforms (para 26)
                   </span>
                 </div>
                 <Badge variant={totalDeclaredExposure > 5000000 ? 'danger' : requiresCaCert ? 'warning' : 'success'} size="sm" dot>
                   {totalDeclaredExposure > 5000000
-                    ? 'Exceeds ₹50L Cap'
+                    ? 'Above the ₹50 lakh limit'
                     : requiresCaCert
-                    ? 'CA Certificate Required (>₹10L)'
-                    : 'Within Standard Limit (<=₹10L)'}
+                    ? 'Over ₹10 lakh: CA certificate needed'
+                    : 'Within the ₹10 lakh standard limit'}
                 </Badge>
               </div>
 
@@ -323,10 +324,10 @@ export default function LenderOnboardingWizard() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                        Practicing CA Net-Worth Certificate Mandate
+                        You need a CA net-worth certificate
                       </h4>
                       <p className="text-xs text-amber-700 dark:text-amber-400">
-                        Under RBI Directions 2025 Paragraph 26, investments exceeding ₹10L mandate a minimum net worth of ₹50,00,000 certified by a Chartered Accountant.
+                        To lend more than ₹10 lakh across P2P platforms, RBI rules (para 26) require a practising Chartered Accountant to certify a net worth of at least ₹50,00,000.
                       </p>
                     </div>
                   </div>
@@ -338,32 +339,32 @@ export default function LenderOnboardingWizard() {
                       onChange={(e) => setFormData({ ...formData, hasCaCertificate: e.target.checked })}
                       className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                     />
-                    <span>I have a valid Chartered Accountant Net-Worth Certificate ($\ge ₹50,00,000$)</span>
+                    <span>I have a valid CA net-worth certificate showing at least ₹50,00,000</span>
                   </label>
 
                   {formData.hasCaCertificate && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-amber-200 dark:border-amber-900/60">
                       <Input
-                        label="ICAI Unique Document Identification Number (UDIN)"
+                        label="UDIN on the certificate"
                         value={formData.caUdin}
                         onChange={(e) => setFormData({ ...formData, caUdin: e.target.value })}
                         required
                       />
                       <Input
-                        label="CA ICAI Membership Number"
+                        label="CA membership number"
                         value={formData.caMembershipNumber}
                         onChange={(e) => setFormData({ ...formData, caMembershipNumber: e.target.value })}
                         required
                       />
                       <Input
-                        label="Certified Net-Worth Amount (₹)"
+                        label="Net worth on the certificate (₹)"
                         type="number"
                         value={formData.caCertifiedNetWorth}
                         onChange={(e) => setFormData({ ...formData, caCertifiedNetWorth: e.target.value })}
                         required
                       />
                       <Input
-                        label="Certificate Issue Date"
+                        label="Date on the certificate"
                         type="date"
                         value={formData.caCertIssueDate}
                         onChange={(e) => setFormData({ ...formData, caCertIssueDate: e.target.value })}
@@ -381,28 +382,28 @@ export default function LenderOnboardingWizard() {
             <div className="space-y-5">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Escrow Nominee & Statutory Risk Declaration (RBI Paragraph 46)
+                  Nominee and risk declaration
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Beneficiary details and explicit acknowledgment of unsecured peer-to-peer credit risk.
+                  Who should receive your money if something happens to you, and your acceptance of the risks of P2P lending.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Input
-                  label="Nominee Full Name"
+                  label="Nominee's full name"
                   value={formData.nomineeName}
                   onChange={(e) => setFormData({ ...formData, nomineeName: e.target.value })}
                   required
                 />
                 <Input
-                  label="Nominee Relationship"
+                  label="Relationship"
                   value={formData.nomineeRelationship}
                   onChange={(e) => setFormData({ ...formData, nomineeRelationship: e.target.value })}
                   required
                 />
                 <Input
-                  label="Nominee Contact Number"
+                  label="Nominee's phone"
                   value={formData.nomineeContact}
                   onChange={(e) => setFormData({ ...formData, nomineeContact: e.target.value })}
                   required
@@ -413,7 +414,7 @@ export default function LenderOnboardingWizard() {
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 space-y-3">
                 <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  Mandatory Fair Practices Code Risk Declaration (RBI Paragraph 46):
+                  Risk declaration (RBI para 46)
                 </h4>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                   I understand that peer-to-peer lending involves unsecured lending transactions. Bankscart does not assure the return of principal or payment of interest. In case of default by a borrower, there exists a likelihood of loss of entire principal. I acknowledge that Bankscart does not provide any assurance or guarantee for loan recovery and does not promote P2P lending as an assured-return product.

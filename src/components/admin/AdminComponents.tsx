@@ -8,7 +8,53 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ChevronRight, Lock, RefreshCw, ShieldAlert } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { AlertTriangle, ChevronRight, Lock, RefreshCw } from 'lucide-react';
+import { humanizeCode } from '@/lib/ui/format';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+
+// Phase 66: plain words for the system codes staff see most. Anything not listed falls back
+// to humanizeCode ("UNDERWRITING_REVIEW" → "Underwriting review"). Display only — codes sent
+// to the server are unchanged.
+const ADMIN_LABELS: Record<string, string> = {
+  SIMULATED_SANDBOX_PROVIDER: 'Simulated provider (sandbox)',
+  SANDBOX_PENNY_DROP_MOCK: 'Simulated bank check (sandbox)',
+  IDENTITY_SERVICE_SANDBOX: 'Simulated identity service (sandbox)',
+  SANDBOX: 'Sandbox',
+  SIMULATED: 'Simulated',
+  LIVE: 'Live',
+  MANUAL: 'Manual review',
+  PAN: 'PAN check',
+  AADHAAR: 'Aadhaar check',
+  BANK_ACCOUNT: 'Bank account check',
+  CKYC: 'CKYC record check',
+  FACE_MATCH: 'Face match',
+  PENDING: 'Pending',
+  MANUAL_REVIEW: 'Needs manual review',
+  VERIFIED: 'Verified',
+  REJECTED: 'Rejected',
+  FAILED: 'Failed',
+  MAKER_RECOMMENDED: 'Maker recommended',
+  PENDING_APPROVAL: 'Waiting for checker',
+  PRODUCTION_BLOCKED: 'Blocked for live use',
+  ESCALATED_TO_GRO: 'Escalated to grievance officer',
+  ESCALATED_OMBUDSMAN: 'Escalated to RBI Ombudsman',
+  LOCAL_SANDBOX_PRE_REGISTRATION: 'Sandbox (before RBI registration)',
+  NOT_INTEGRATED: 'Not connected',
+  BORROWER: 'Borrower',
+  LENDER: 'Lender',
+  INDIVIDUAL_LENDER: 'Individual lender',
+  INSTITUTIONAL_LENDER: 'Institutional lender',
+  ADMIN: 'Admin',
+  SYSTEM: 'System',
+};
+
+/** Plain-language label for a system code (display only). */
+export function adminLabel(code?: string | null): string {
+  const c = String(code ?? '').trim();
+  if (!c) return '—';
+  return ADMIN_LABELS[c.toUpperCase()] || humanizeCode(c);
+}
 
 export function getAdminCsrfHeaders(): Record<string, string> {
   if (typeof document === 'undefined') return {};
@@ -27,7 +73,7 @@ export function AdminPageHeader({
   breadcrumbs,
 }: {
   title: string;
-  description: string;
+  description?: string;
   badge?: React.ReactNode;
   actions?: React.ReactNode;
   breadcrumbs?: Array<{ label: string; href?: string }>;
@@ -38,7 +84,7 @@ export function AdminPageHeader({
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav className="flex items-center gap-1.5 text-xs text-slate-500">
             <Link href="/admin" className="hover:text-slate-800 dark:hover:text-slate-200">
-              Admin Control Centre
+              Staff console
             </Link>
             {breadcrumbs.map((b, i) => (
               <React.Fragment key={i}>
@@ -55,30 +101,22 @@ export function AdminPageHeader({
           </nav>
         )}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">{title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink dark:text-white">{title}</h1>
           {badge}
         </div>
-        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-3xl leading-relaxed">{description}</p>
+        {description && <p className="text-sm text-ink-muted dark:text-slate-400 max-w-3xl leading-relaxed">{description}</p>}
       </div>
       {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
     </div>
   );
 }
 
+/**
+ * Phase 66: the sandbox status is shown once, in the portal shell's ribbon. This banner is kept
+ * as a no-op so existing imports compile; it no longer repeats the notice on every page.
+ */
 export function AdminSandboxBanner() {
-  return (
-    <div className="p-3.5 rounded-lg border border-amber-300 dark:border-amber-900/80 bg-amber-50/80 dark:bg-amber-950/30 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200">
-      <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-      <div>
-        <span className="font-bold text-xs">
-          Pre-Registration Sandbox Control Plane — Model A Only
-        </span>
-        <p className="mt-0.5 leading-relaxed">
-          Escrow settlement rails, live bank disbursements, UIDAI/NSDL KYC TSPs, KMS/WORM storage, and regulated Aadhaar eSign remain <span className="font-mono font-semibold">NOT_INTEGRATED</span>. Automatic matching and capital pooling are strictly disabled.
-        </p>
-      </div>
-    </div>
-  );
+  return null;
 }
 
 export function AdminStatCard({
@@ -105,7 +143,7 @@ export function AdminStatCard({
       <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
         {label}
       </div>
-      <div className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{value}</div>
+      <div className="money mt-1.5 text-2xl text-ink dark:text-white">{value}</div>
       {subtext && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{subtext}</div>}
     </div>
   );
@@ -138,8 +176,8 @@ export function AdminStatusBadge({ status }: { status: string }) {
   }
 
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide ${cls}`}>
-      {s}
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${cls}`} title={s}>
+      {adminLabel(s)}
     </span>
   );
 }
@@ -165,7 +203,9 @@ export function AdminErrorState({
         )}
         <div className="space-y-1">
           <h3 className="text-sm font-bold text-rose-900 dark:text-rose-200">{title}</h3>
-          <p className="text-xs text-rose-800 dark:text-rose-300">{message}</p>
+          <p className="text-sm text-rose-800 dark:text-rose-300">
+            {forbidden ? "Your role doesn't include this screen. Ask an admin if you need access." : friendlyErrorMessage(message, "This screen couldn't load. Try again.")}
+          </p>
         </div>
       </div>
       {onRetry && !forbidden && (
@@ -173,7 +213,7 @@ export function AdminErrorState({
           onClick={onRetry}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700"
         >
-          <RefreshCw className="w-3.5 h-3.5" /> Retry Request
+          <RefreshCw className="w-3.5 h-3.5" /> Try again
         </button>
       )}
     </div>
@@ -182,10 +222,7 @@ export function AdminErrorState({
 
 export function AdminEmptyState({ title, description }: { title: string; description: string }) {
   return (
-    <div className="p-8 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-1">
-      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{title}</p>
-      <p className="text-xs text-slate-500 dark:text-slate-400">{description}</p>
-    </div>
+    <EmptyState title={title} description={description} />
   );
 }
 

@@ -6,6 +6,7 @@
 // Real-time in-app regulatory notices, repayment reminders & status updates
 // =============================================================================
 
+import { humanizeCode } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -25,6 +26,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 interface NotificationItem {
   id: string;
@@ -75,7 +77,7 @@ export default function BorrowerNotificationsPage() {
       if (id) {
         await fetch('/api/v1/notifications', {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
           body: JSON.stringify({ id }),
         });
         setNotifications((prev) =>
@@ -85,7 +87,7 @@ export default function BorrowerNotificationsPage() {
         // Mark all as read
         await fetch('/api/v1/notifications', {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
           body: JSON.stringify({ all: true }),
         });
         setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
@@ -103,8 +105,8 @@ export default function BorrowerNotificationsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Notifications & Regulatory Disclosures"
-        description="Statutory account communications, servicing alerts, repayment reminders, and loan status updates."
+        title="Notifications"
+        description="Updates about your applications, loans and EMIs, and notices we are required to send you."
         breadcrumbs={[{ label: 'Notifications' }]}
         actions={
           <div className="flex items-center gap-2">
@@ -114,7 +116,7 @@ export default function BorrowerNotificationsPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors"
               >
                 <CheckCheck className="w-3.5 h-3.5 text-blue-600" />
-                <span>Mark All Read</span>
+                <span>Mark all as read</span>
               </button>
             )}
             <button
@@ -128,7 +130,7 @@ export default function BorrowerNotificationsPage() {
         }
       />
 
-      {error && <ErrorState title="Failed to load notifications" message={error} onRetry={fetchNotifications} />}
+      {error && <ErrorState title="We couldn't load your notifications" message={error} onRetry={fetchNotifications} />}
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
@@ -142,7 +144,7 @@ export default function BorrowerNotificationsPage() {
                 : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
             }`}
           >
-            {cat === 'ALL' ? 'All Alerts' : cat.replace(/_/g, ' ')}
+            {cat === 'ALL' ? 'All' : humanizeCode(cat)}
           </button>
         ))}
       </div>

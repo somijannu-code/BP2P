@@ -12,7 +12,6 @@ import {
   LenderPageHeader,
   LenderEmptyState,
   LenderErrorState,
-  ModelABanner,
   getLenderCsrfHeaders,
 } from '@/components/lender/LenderComponents';
 import {
@@ -48,7 +47,7 @@ export default function LenderAgreementsPage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || 'Failed to load agreements');
+        if (!data.success) throw new Error(data.error || "Couldn't load agreements. Please try again.");
         setAgreements(data.agreements || []);
       })
       .catch((err) => {
@@ -76,7 +75,7 @@ export default function LenderAgreementsPage() {
       const res = await fetch(`/api/v1/agreements/${agreementId}`, { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to load agreement contract details.');
+        throw new Error(data.error || "Couldn't load the agreement. Please try again.");
       }
       setDetailModal(data);
     } catch (err: any) {
@@ -114,14 +113,14 @@ export default function LenderAgreementsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to execute agreement acceptance.');
+        throw new Error(data.error || "Couldn't accept the agreement. Please try again.");
       }
 
       setActionMessage(`Agreement #${detailModal.agreement.agreement_number} accepted affirmatively.`);
       setDetailModal(null);
       fetchAgreements();
     } catch (err: any) {
-      setActionError(err.message);
+      setActionError(friendlyErrorMessage(err));
     } finally {
       setAccepting(false);
     }
@@ -130,8 +129,8 @@ export default function LenderAgreementsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Loan Agreements & Execution Center"
-        description="Review legally binding digital loan agreements between participating lenders and verified borrowers under RBI NBFC-P2P Directions 2025."
+        title="Agreements"
+        description="Loan agreements between you, the other lenders and the borrower. Read each one and sign it before the loan can be paid out."
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
             {agreements.length} Contracts
@@ -141,15 +140,14 @@ export default function LenderAgreementsPage() {
           <button
             onClick={fetchAgreements}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Refresh Agreements"
+            title="Refresh"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
         }
-        breadcrumbs={[{ label: 'Loan Agreements' }]}
+        breadcrumbs={[{ label: 'Agreements' }]}
       />
 
-      <ModelABanner />
 
       {actionMessage && (
         <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
@@ -158,7 +156,7 @@ export default function LenderAgreementsPage() {
         </div>
       )}
 
-      {error && <LenderErrorState title="Failed to load agreements" message={error} onRetry={fetchAgreements} />}
+      {error && <LenderErrorState title="Couldn't load your agreements" message={error} onRetry={fetchAgreements} />}
 
       {loading && !error && (
         <div className="space-y-4 animate-pulse">
@@ -170,7 +168,7 @@ export default function LenderAgreementsPage() {
 
       {!loading && !error && agreements.length === 0 && (
         <LenderEmptyState
-          title="No loan agreements drafted yet"
+          title="No agreements yet"
           description="When marketplace commitments reach 100% funding and loan formation is approved by Operations, agreements will be drafted here for individual inspection and execution."
           actionText="Browse Marketplace"
           actionHref="/lender/marketplace"
@@ -185,8 +183,8 @@ export default function LenderAgreementsPage() {
               <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
                 <tr>
                   <th className="px-5 py-3.5">Agreement #</th>
-                  <th className="px-5 py-3.5">Loan Purpose</th>
-                  <th className="px-5 py-3.5">Total Principal</th>
+                  <th className="px-5 py-3.5">Purpose</th>
+                  <th className="px-5 py-3.5">Loan amount</th>
                   <th className="px-5 py-3.5">Terms</th>
                   <th className="px-5 py-3.5">Monthly EMI</th>
                   <th className="px-5 py-3.5">Status</th>
@@ -212,7 +210,7 @@ export default function LenderAgreementsPage() {
                         </div>
                       </td>
                       <td className="px-5 py-4 font-semibold text-slate-700 dark:text-slate-300">
-                        {a.loan_purpose || 'Personal Loan'}
+                        {a.loan_purpose || 'Loan'}
                       </td>
                       <td className="px-5 py-4 font-bold text-slate-900 dark:text-white">
                         {formatRupees(principal)}

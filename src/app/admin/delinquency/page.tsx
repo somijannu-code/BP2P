@@ -37,15 +37,15 @@ export default function AdminDelinquencyPage() {
 
   if (loading) return <AdminLoadingSkeleton />;
   if (error || !data) {
-    return <AdminErrorState title="Delinquency & Collections Restricted" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
+    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
   }
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Delinquency &amp; Collections Monitoring"
-        description="Operational DPD ageing buckets and overdue recovery queue under strict fair-practices separation (collections operators cannot mutate ledgers)."
-        breadcrumbs={[{ label: 'Delinquency & Collections' }]}
+        title="Overdue and collections"
+        description="Overdue repayments grouped by days past due. Collections staff cannot change the ledger."
+        breadcrumbs={[{ label: 'Overdue and collections' }]}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
@@ -68,7 +68,7 @@ export default function AdminDelinquencyPage() {
       </div>
 
       {(data.delinquencyBuckets || []).length === 0 ? (
-        <AdminEmptyState title="No delinquent exposures" description="Delinquency buckets populate when active loan accounts have overdue installments." />
+        <AdminEmptyState title="Nothing is overdue" description="Delinquency buckets populate when active loan accounts have overdue installments." />
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">

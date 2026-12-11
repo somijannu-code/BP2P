@@ -1,7 +1,7 @@
 'use client';
 
 // =============================================================================
-// Bankscart Borrower Secure Document Vault
+// Bankscart borrower documents
 // Phase 19: Complete Borrower Portal Modernization
 // Enforces AES-256-GCM Envelope Encryption & SHA-256 Digest Verification
 // =============================================================================
@@ -71,8 +71,8 @@ export default function BorrowerDocumentsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Document Vault & Cryptographic Storage"
-        description="Every uploaded document is envelope-encrypted with AES-256-GCM and verified with SHA-256 content digests."
+        title="Documents"
+        description="Upload and see the documents you have shared with us. Every file is stored encrypted."
         breadcrumbs={[{ label: 'Documents' }]}
         actions={
           <button
@@ -85,52 +85,37 @@ export default function BorrowerDocumentsPage() {
         }
       />
 
-      {error && <ErrorState title="Vault Retrieval Error" message={error} onRetry={fetchDocuments} />}
+      {error && <ErrorState title="We couldn't load your documents" message={error} onRetry={fetchDocuments} />}
 
-      {/* Security Guarantee Banner */}
-      <div className="p-4 rounded-xl bg-gradient-to-r from-slate-900 to-blue-950 text-white shadow-xs flex items-center justify-between text-xs">
-        <div className="flex items-center gap-3">
-          <FolderLock className="w-6 h-6 text-emerald-400 shrink-0" />
-          <div>
-            <h4 className="font-bold text-white text-sm">Hardware-Grade Envelope Encryption Active</h4>
-            <p className="text-slate-300 text-xs mt-0.5">
-              Unique 256-bit data encryption keys (DEK) wrapped under master platform key. Zero unencrypted storage at rest.
-            </p>
-          </div>
-        </div>
-        <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
-          <ShieldCheck className="w-3.5 h-3.5" /> AES-256-GCM
-        </span>
-      </div>
 
       {/* Upload New Document Box */}
       <FormSection
-        title="Upload Verification File"
-        description="Select a file to securely encrypt and store in your institutional vault."
+        title="Upload a document"
+        description="PDF, PNG or JPG. Choose the type, then the file."
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <DocumentUploadField
             label="1. Identity / PAN Card"
             documentType="PAN_CARD"
-            description="NSDL compliant PAN card scan"
+            description="A clear photo or scan of your PAN card"
             onUploadSuccess={fetchDocuments}
           />
           <DocumentUploadField
             label="2. Address / Aadhaar"
             documentType="AADHAAR_FRONT"
-            description="Front & back or DigiLocker XML"
+            description="Front and back, or your DigiLocker e-Aadhaar"
             onUploadSuccess={fetchDocuments}
           />
           <DocumentUploadField
             label="3. Bank Statement (PDF)"
             documentType="BANK_STATEMENT"
-            description="Latest 3-6 months official e-statement"
+            description="Your latest 3 to 6 months of bank statements"
             onUploadSuccess={fetchDocuments}
           />
           <DocumentUploadField
             label="4. Income Proof / Salary Slips"
             documentType="SALARY_SLIP"
-            description="Consecutive monthly salary slips or ITR-V"
+            description="Your latest salary slips or ITR-V"
             onUploadSuccess={fetchDocuments}
           />
         </div>
@@ -140,7 +125,7 @@ export default function BorrowerDocumentsPage() {
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
         <h4 className="text-xs font-bold text-slate-500 flex items-center gap-2">
           <FileCheck className="w-4 h-4 text-blue-600" />
-          <span>Vaulted Repository Records ({documents.length})</span>
+          <span>Your documents ({documents.length})</span>
         </h4>
 
         {loading ? (
@@ -168,7 +153,7 @@ export default function BorrowerDocumentsPage() {
                     <span className="font-bold text-slate-900 dark:text-white block">
                       {doc.documentType.replace(/_/g, ' ')}
                     </span>
-                    <span className="text-xs text-slate-400 block font-mono">
+                    <span className="text-xs text-slate-400 block">
                       {doc.originalFilename || `doc_${doc.id}.enc`} • Uploaded{' '}
                       {new Date(doc.createdAt).toLocaleDateString('en-IN', {
                         day: '2-digit',
@@ -180,7 +165,7 @@ export default function BorrowerDocumentsPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
                     <Lock className="w-3 h-3" />
                     Encrypted
                   </span>

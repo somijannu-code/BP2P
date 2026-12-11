@@ -82,7 +82,7 @@ export default function AdminLenderDetailPage() {
 
   if (loading) return <AdminLoadingSkeleton />;
   if (error || !data) {
-    return <AdminErrorState title="Lender Profile Unavailable" message={error?.msg || 'Not found'} forbidden={error?.forbidden} onRetry={load} />;
+    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Not found'} forbidden={error?.forbidden} onRetry={load} />;
   }
 
   const l = data.lender;
@@ -92,7 +92,7 @@ export default function AdminLenderDetailPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title={`${l.fullName} (#${l.participantId})`}
-        description="Lender statutory exposure, CA Net-Worth Maker-Checker queue (strict segregation of duties enforced server-side), commitments & notes."
+        description="Investment limits, net-worth certificate review (maker and checker must be different people), commitments and notes."
         badge={<AdminStatusBadge status={l.caCertVerificationStatus} />}
         breadcrumbs={[{ label: 'Lenders', href: '/admin/lenders' }, { label: `#${l.participantId}` }]}
       />
@@ -105,7 +105,7 @@ export default function AdminLenderDetailPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-1.5">
-          <h3 className="font-bold text-slate-900 dark:text-white">RBI Para 26 Exposure Headroom</h3>
+          <h3 className="font-bold text-slate-900 dark:text-white">Investment-limit headroom (across all P2P platforms)</h3>
           <div>Applicable Cap: <strong>{formatRupees(Number(exp.applicableCapPaise) / 100)}</strong></div>
           <div>Current Total Exposure: {formatRupees(Number(exp.totalCurrentP2pExposurePaise) / 100)}</div>
           <div>Remaining Headroom: <strong className="text-emerald-600">{formatRupees(Number(exp.remainingExposureHeadroomPaise) / 100)}</strong></div>

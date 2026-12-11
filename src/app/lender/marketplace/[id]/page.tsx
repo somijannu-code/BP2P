@@ -1,10 +1,9 @@
 'use client';
 
 // =============================================================================
-// Bankscart Marketplace Single Listing Details & Explicit Commitment View
-// Route: /lender/marketplace/[id]
-// Phase 20: Complete Lender Portal Modernization
-// Regulatory: RBI NBFC-P2P Master Directions 2025 Paragraphs 26, 28, 29, 40, 46
+// Bankscart loan details and the lender's own funding decision — Route: /lender/marketplace/[id]
+// Phase 20; Phase 66 plain-language pass. Real data only (no default tenure or industry).
+// Regulatory: RBI NBFC-P2P Master Directions 2025 paras 26, 28, 29, 40, 46 (Model A).
 // =============================================================================
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -26,6 +25,8 @@ import {
 import { formatRupees } from '@/lib/utils';
 import { LenderCommitmentWorkflowModal } from '@/components/lender/LenderCommitmentWorkflowModal';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { Money } from '@/components/ui/Money';
+import { humanizeCode } from '@/lib/ui/format';
 
 export default function OpportunityDetailPage() {
   const params = useParams();
@@ -43,7 +44,7 @@ export default function OpportunityDetailPage() {
         return res.json();
       })
       .then((payload) => {
-        if (!payload.success) throw new Error(payload.error || 'Failed to load opportunity');
+        if (!payload.success) throw new Error(payload.error || "Couldn't load this loan. Please try again.");
         setData(payload);
       })
       .catch((err) => {
@@ -78,8 +79,8 @@ export default function OpportunityDetailPage() {
   if (error || !data) {
     return (
       <LenderErrorState
-        title="Failed to load opportunity"
-        message={error || 'Unable to retrieve opportunity details.'}
+        title="Couldn't load this loan"
+        message={error || 'This loan may have closed or been removed.'}
         onRetry={fetchDetails}
       />
     );
@@ -93,7 +94,8 @@ export default function OpportunityDetailPage() {
   const fundedPrincipal = Number(opp.fundedPrincipalPaise || 0) / 100;
   const remainingPrincipal = Number(opp.remainingPrincipalPaise ?? opp.targetPrincipalPaise ?? 0) / 100;
   const interestRate = Number(opp.interestRateBps || 0) / 100;
-  const tenureMonths = Number(opp.tenureMonths || 24);
+  const tenureMonths = Number(opp.tenureMonths || 0);
+  const purpose = opp.purposeCategory ? humanizeCode(opp.purposeCategory) : 'Loan';
   const monthlyEmi = Number(pricing.monthlyEmiPaise || 0) / 100;
   const totalRepayment = Number(pricing.totalRepaymentPaise || 0) / 100;
   const fundingPercent =
@@ -107,28 +109,22 @@ export default function OpportunityDetailPage() {
     <div className="space-y-6">
       {/* Header */}
       <LenderPageHeader
-        title={`Loan Opportunity #${opp.anonymizedBorrowerCode || opp.id}`}
-        description={`${opp.purposeCategory || 'Personal Loan'} • Explicit selection under RBI NBFC-P2P Directions 2025 Model A.`}
+        title={`${purpose} · ${opp.anonymizedBorrowerCode || `loan ${opp.id}`}`}
+        description="Read the key facts and the borrower's profile, then decide whether to fund this loan and how much."
         badge={<RiskGradeBadge grade={opp.riskGrade || ''} />}
         actions={
           <div className="flex items-center gap-2">
             <Link
               href="/lender/marketplace"
-              className="px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors shadow-2xs flex items-center gap-1.5"
+              className="flex items-center gap-1.5 rounded-lg border border-rule bg-white px-3 py-2 text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Back to Marketplace
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" /> All loans
             </Link>
-            <button
-              onClick={() => setIsCommitModalOpen(true)}
-              className="px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs"
-            >
-              Commit Funds →
-            </button>
           </div>
         }
         breadcrumbs={[
-          { label: 'Marketplace', href: '/lender/marketplace' },
-          { label: `Opportunity #${opp.id}` },
+          { label: 'Browse loans', href: '/lender/marketplace' },
+          { label: `Loan ${opp.id}` },
         ]}
       />
 
@@ -140,95 +136,93 @@ export default function OpportunityDetailPage() {
         <div className="lg:col-span-2 space-y-6">
           {/* Commercial & Key Fact Statement (KFS) */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <FileCheck2 className="w-5 h-5 text-indigo-600" />
-              Key Fact Statement (KFS) & Pricing Terms
+            <h2 className="text-lg font-semibold text-ink dark:text-white flex items-center gap-2">
+              <FileCheck2 className="w-5 h-5 text-brand-600" aria-hidden="true" />
+              Key facts
             </h2>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                <span className="text-xs font-bold text-slate-400 block">Target Loan</span>
-                <span className="text-base font-bold text-slate-900 dark:text-white">
-                  {formatRupees(targetPrincipal)}
-                </span>
+              <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
+                <span className="text-xs font-medium text-ink-muted block">Loan amount</span>
+                <Money rupees={targetPrincipal} size="md" />
               </div>
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                <span className="text-xs font-bold text-slate-400 block">Contractual Rate</span>
-                <span className="text-base font-bold text-emerald-600 dark:text-emerald-400">
-                  {interestRate.toFixed(2)}% p.a.
-                </span>
+              <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
+                <span className="text-xs font-medium text-ink-muted block">Interest</span>
+                <span className="money text-lg text-credit">{interestRate.toFixed(2)}% a year</span>
               </div>
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                <span className="text-xs font-bold text-slate-400 block">Tenure</span>
-                <span className="text-base font-bold text-slate-900 dark:text-white">
-                  {tenureMonths} Months
-                </span>
+              <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
+                <span className="text-xs font-medium text-ink-muted block">Length</span>
+                <span className="money text-lg text-ink dark:text-white">{tenureMonths > 0 ? `${tenureMonths} months` : 'Not available'}</span>
               </div>
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                <span className="text-xs font-bold text-slate-400 block">Borrower EMI</span>
-                <span className="text-base font-bold text-slate-900 dark:text-white">
-                  {monthlyEmi > 0 ? formatRupees(monthlyEmi) : kfs.monthlyEMI || 'Calculated'}
+              <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
+                <span className="text-xs font-medium text-ink-muted block">Borrower&apos;s EMI</span>
+                <span className="money text-lg text-ink dark:text-white">
+                  {monthlyEmi > 0 ? `₹${formatRupees(monthlyEmi)}` : kfs.monthlyEMI || 'Not available'}
                 </span>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-600 dark:text-slate-400">
+            <dl className="pt-3 border-t border-rule dark:border-slate-800 space-y-2 text-sm text-ink-soft dark:text-slate-400">
               <div className="flex justify-between py-1">
-                <span>Repayment Frequency</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200">Monthly Reducing Balance</span>
+                <dt>How it&apos;s repaid</dt>
+                <dd className="font-semibold text-ink dark:text-slate-200">Monthly EMIs on a reducing balance</dd>
               </div>
               <div className="flex justify-between py-1">
-                <span>Total Contractual Repayment</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200">
-                  {totalRepayment > 0 ? formatRupees(totalRepayment) : kfs.totalRepaymentAmount || 'Calculated'}
-                </span>
+                <dt>Total the borrower repays</dt>
+                <dd className="font-semibold text-ink dark:text-slate-200">
+                  {totalRepayment > 0 ? `₹${formatRupees(totalRepayment)}` : kfs.totalRepaymentAmount || 'Not available'}
+                </dd>
               </div>
               <div className="flex justify-between py-1">
-                <span>Effective APR (Including Facilitation Fees)</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200">
-                  {pricing.effectiveAnnualizedCostPercent || kfs.annualPercentageRate || 'Per KFS'}
-                </span>
+                <dt>Borrower&apos;s yearly cost, including fees (APR)</dt>
+                <dd className="font-semibold text-ink dark:text-slate-200">
+                  {pricing.effectiveAnnualizedCostPercent || kfs.annualPercentageRate || 'Not available'}
+                </dd>
               </div>
               <div className="flex justify-between py-1">
-                <span>Statutory Single Borrower Limit (RBI Para 28)</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200">Max ₹50,000 per lender</span>
+                <dt>Most you can lend to one borrower</dt>
+                <dd className="font-semibold text-ink dark:text-slate-200">₹50,000 across all P2P platforms</dd>
               </div>
-            </div>
+            </dl>
           </div>
 
           {/* Anonymized Borrower Assessment & Underwriting */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                Borrower Disclosure & Risk Profile
+              <h2 className="text-lg font-semibold text-ink dark:text-white flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-credit" aria-hidden="true" />
+                About the borrower
               </h2>
-              <span className="text-xs font-mono font-semibold text-slate-500">
-                Code: {opp.anonymizedBorrowerCode || `B-${opp.id}`}
+              <span className="text-sm text-ink-muted">
+                Code {opp.anonymizedBorrowerCode || `B-${opp.id}`}
               </span>
             </div>
 
-            <p className="text-xs text-slate-500 leading-relaxed">
-              In accordance with RBI NBFC-P2P Master Directions 2025 Paragraph 46 and the Digital Personal Data Protection Act 2023, borrower personally identifiable information (PAN, Aadhaar, contact details, residence address) is redacted to protect consumer privacy. {opp.scoreLabel || ''}
+            <p className="text-sm text-ink-muted leading-relaxed">
+              The borrower&apos;s PAN, Aadhaar, contact details and address are kept private, as RBI rules (para 46) and the
+              Digital Personal Data Protection Act 2023 require. {opp.scoreLabel || ''}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-              <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                <span className="text-xs font-bold text-slate-400 block">Industry Segment</span>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  {opp.borrowerIndustry || 'Verified Salaried / Services'}
+              <div className="p-3 rounded-lg border border-rule dark:border-slate-800 bg-paper dark:bg-slate-800/40">
+                <span className="text-xs font-medium text-ink-muted block">Industry</span>
+                <span className="text-sm font-semibold text-ink dark:text-slate-200">
+                  {opp.borrowerIndustry || 'Not disclosed'}
                 </span>
               </div>
-              <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                <span className="text-xs font-bold text-slate-400 block">Income Band / City</span>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+              <div className="p-3 rounded-lg border border-rule dark:border-slate-800 bg-paper dark:bg-slate-800/40">
+                <span className="text-xs font-medium text-ink-muted block">Income band and city</span>
+                <span className="text-sm font-semibold text-ink dark:text-slate-200">
                   {opp.borrowerIncomeBracket || 'Income not assessed'} ({opp.borrowerCityTier || 'Not disclosed'})
                 </span>
               </div>
-              <div className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                <span className="text-xs font-bold text-slate-400 block">Internal Sandbox Score</span>
-                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                  {opp.internalScore ?? 'Not assessed'} (Not Bureau Rating{opp.assessedAt ? `; assessed ${String(opp.assessedAt).slice(0, 10)}` : ''})
+              <div className="p-3 rounded-lg border border-rule dark:border-slate-800 bg-paper dark:bg-slate-800/40">
+                <span className="text-xs font-medium text-ink-muted block">Our internal score</span>
+                <span className="text-sm font-semibold text-ink dark:text-slate-200">
+                  {opp.internalScore ?? 'Not assessed'}
+                </span>
+                <span className="block text-xs text-ink-muted">
+                  Not a credit bureau score{opp.assessedAt ? `; assessed ${String(opp.assessedAt).slice(0, 10)}` : ''}
                 </span>
               </div>
             </div>
@@ -237,56 +231,54 @@ export default function OpportunityDetailPage() {
 
         {/* Right Column (1 col): Commitment Action Card */}
         <div className="space-y-6">
-          <div className="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-white dark:bg-slate-900 p-6 space-y-5 shadow-2xs">
+          <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
             <div>
-              <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 block mb-1">
-                Funding Progress
+              <span className="text-sm font-medium text-ink-muted block mb-1">
+                Funded so far
               </span>
-              <div className="text-2xl font-bold text-slate-900 dark:text-white">
-                {formatRupees(fundedPrincipal)}
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                of {formatRupees(targetPrincipal)} target ({fundingPercent.toFixed(1)}%)
+              <Money rupees={fundedPrincipal} size="xl" />
+              <p className="text-sm text-ink-muted mt-1">
+                of ₹{formatRupees(targetPrincipal)} ({fundingPercent.toFixed(1)}%)
               </p>
             </div>
 
             <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden">
               <div
-                className="bg-indigo-600 h-2.5 rounded-full transition-all duration-300"
+                className="bg-brand-600 h-2.5 rounded-full transition-all duration-300"
                 style={{ width: `${Math.min(fundingPercent, 100)}%` }}
               />
             </div>
 
-            <div className="p-3 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-xs text-indigo-900 dark:text-indigo-200 space-y-1">
+            <dl className="p-3 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-sm text-ink dark:text-brand-100 space-y-1">
               <div className="flex justify-between font-semibold">
-                <span>Available to Commit:</span>
-                <span className="text-indigo-700 dark:text-indigo-300">{formatRupees(remainingPrincipal)}</span>
+                <dt>Still needed</dt>
+                <dd>₹{formatRupees(remainingPrincipal)}</dd>
               </div>
-              <div className="flex justify-between text-xs text-slate-500">
-                <span>Single Lender Cap:</span>
-                <span>₹50,000 (RBI Para 28)</span>
+              <div className="flex justify-between text-ink-muted">
+                <dt>Most you can lend to this borrower</dt>
+                <dd>₹50,000</dd>
               </div>
-            </div>
+            </dl>
 
             <button
               onClick={() => setIsCommitModalOpen(true)}
-              className="w-full py-3 rounded-xl text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-sm flex items-center justify-center gap-2"
+              className="w-full py-3 rounded-xl text-base font-semibold bg-brand-600 text-white hover:bg-brand-700 flex items-center justify-center gap-2"
             >
-              <Coins className="w-4 h-4" />
-              Make Explicit Commitment
+              <Coins className="w-4 h-4" aria-hidden="true" />
+              Fund this loan
             </button>
 
-            <div className="text-xs text-slate-400 space-y-1">
-              <p className="flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Model A: Explicit individual selection
-              </p>
-              <p className="flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Multi-party agreement acceptance required
-              </p>
-              <p className="flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Zero real money movement in sandbox
-              </p>
-            </div>
+            <ul className="text-sm text-ink-muted space-y-1">
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-credit" aria-hidden="true" /> You choose the amount and confirm it yourself
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-credit" aria-hidden="true" /> You and the borrower both sign the agreement
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-credit" aria-hidden="true" /> Sandbox: no real money moves
+              </li>
+            </ul>
           </div>
         </div>
       </div>

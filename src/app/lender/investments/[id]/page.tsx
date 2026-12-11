@@ -13,7 +13,6 @@ import {
   LenderPageHeader,
   LenderStatCard,
   LenderErrorState,
-  ModelABanner,
 } from '@/components/lender/LenderComponents';
 import {
   Wallet,
@@ -45,7 +44,7 @@ export default function InvestmentDetailPage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || 'Failed to load investment');
+        if (!data.success) throw new Error(data.error || "Couldn't load investment. Please try again.");
         setInvestment(data.investment);
       })
       .catch((err) => {
@@ -82,7 +81,7 @@ export default function InvestmentDetailPage() {
   if (error || !investment) {
     return (
       <LenderErrorState
-        title="Failed to load investment"
+        title="Couldn't load this loan"
         message={error || 'Unable to load investment details.'}
         onRetry={fetchDetails}
       />
@@ -97,11 +96,11 @@ export default function InvestmentDetailPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title={`Participation in Agreement #${investment.agreementNumber}`}
-        description={`${investment.loanPurpose} • ${investment.borrowerCode} • Share: ${(investment.shareBps / 100).toFixed(2)}%`}
+        title={`Loan ${investment.agreementNumber}`}
+        description={`${investment.loanPurpose} · borrower ${investment.borrowerCode} · your share ${(investment.shareBps / 100).toFixed(2)}%`}
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-            {investment.currentDpd === 0 ? '✓ Current' : `DPD: ${investment.currentDpd} (${investment.dpdBucket})`}
+            {investment.currentDpd === 0 ? 'On time' : `${investment.currentDpd} days overdue`}
           </span>
         }
         actions={
@@ -118,7 +117,6 @@ export default function InvestmentDetailPage() {
         ]}
       />
 
-      <ModelABanner />
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -138,7 +136,7 @@ export default function InvestmentDetailPage() {
         <LenderStatCard
           label="Principal Recovered"
           value={formatRupees(principalRecoveredRupees)}
-          subtext="Returned to lender escrow"
+          subtext="Paid back to you"
           icon={<Receipt className="w-5 h-5" />}
         />
         <LenderStatCard
@@ -156,10 +154,10 @@ export default function InvestmentDetailPage() {
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Calendar className="w-4 h-4 text-indigo-600" />
-              Reducing-Balance Repayment Schedule & Lender Share Attributions
+              Repayment schedule and your share
             </h2>
             <p className="text-xs text-slate-500">
-              Each monthly EMI installment is split pro-rata based on your {(investment.shareBps / 100).toFixed(2)}% participation.
+              Each monthly EMI is split between lenders in proportion to what they lent. Your share is {(investment.shareBps / 100).toFixed(2)}%.
             </p>
           </div>
           <Link

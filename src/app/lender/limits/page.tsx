@@ -1,9 +1,8 @@
 'use client';
 
 // =============================================================================
-// Bankscart Statutory Investment Limits & CA Net Worth Certification Page
-// Route: /lender/limits
-// Phase 20: Complete Lender Portal Modernization
+// Bankscart lender investment limits and CA net-worth certificate — Route: /lender/limits
+// Phase 20; Phase 66: the remaining limit is the hero; rules kept exact in a disclosure.
 // Regulatory: RBI NBFC-P2P Master Directions 2025 Paragraphs 26, 27, 28
 // =============================================================================
 
@@ -13,7 +12,6 @@ import {
   LenderPageHeader,
   StatutoryExposureMeter,
   LenderErrorState,
-  ModelABanner,
   getLenderCsrfHeaders,
 } from '@/components/lender/LenderComponents';
 import {
@@ -27,6 +25,11 @@ import {
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { Money } from '@/components/ui/Money';
+import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
+import { humanizeCode } from '@/lib/ui/format';
+
+const inr = (rupees: number) => `₹${formatRupees(rupees)}`;
 
 export default function InvestmentLimitsPage() {
   const [loading, setLoading] = useState<boolean>(true);
@@ -36,7 +39,8 @@ export default function InvestmentLimitsPage() {
   // CA Certification Maker-Checker submission form state
   const [caMembershipNumber, setCaMembershipNumber] = useState('');
   const [caUdin, setCaUdin] = useState('');
-  const [netWorthRupees, setNetWorthRupees] = useState('5500000');
+  // Empty until the lender types the figure on their certificate (never pre-filled).
+  const [netWorthRupees, setNetWorthRupees] = useState('');
   const [issueDate, setIssueDate] = useState('');
   const [submittingCa, setSubmittingCa] = useState(false);
   const [caSubmitSuccess, setCaSubmitSuccess] = useState<string | null>(null);
@@ -49,7 +53,7 @@ export default function InvestmentLimitsPage() {
         return res.json();
       })
       .then((payload) => {
-        if (!payload.success) throw new Error(payload.error || 'Failed to load limits');
+        if (!payload.success) throw new Error(payload.error || "Couldn't load limits. Please try again.");
         setData(payload.limits);
       })
       .catch((err) => {
@@ -95,18 +99,18 @@ export default function InvestmentLimitsPage() {
 
       const payload = await res.json();
       if (!res.ok || !payload.success) {
-        throw new Error(payload.error || 'Failed to submit CA certificate verification case.');
+        throw new Error(payload.error || "Couldn't send your certificate for review. Please try again.");
       }
 
       setCaSubmitSuccess(
         payload.message ||
-          'CA Certificate submitted for dual-control Operations Maker-Checker review. Standard ₹10 Lakh cap remains active until approval.'
+          'Certificate sent for review by two members of our operations team. Your limit stays at ₹10 lakh until it is approved.'
       );
       setCaMembershipNumber('');
       setCaUdin('');
       fetchLimits();
     } catch (err: any) {
-      setCaSubmitError(err.message);
+      setCaSubmitError(friendlyErrorMessage(err));
     } finally {
       setSubmittingCa(false);
     }
@@ -125,8 +129,8 @@ export default function InvestmentLimitsPage() {
   if (error || !data) {
     return (
       <LenderErrorState
-        title="Failed to load investment limits"
-        message={error || 'Unable to retrieve statutory exposure data.'}
+        title="Couldn't load your limits"
+        message={error || 'Something went wrong. Please try again.'}
         onRetry={fetchLimits}
       />
     );
@@ -136,137 +140,107 @@ export default function InvestmentLimitsPage() {
   const totalUtilizedRupees = Number(utilization.totalUtilizedPaise) / 100;
   const remainingHeadroomRupees = Number(utilization.remainingHeadroomPaise) / 100;
 
+  const capRupees = Number(statutoryAggregateCapPaise) / 100;
+
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Statutory Investment Limits & Net Worth Governance"
-        description="RBI NBFC-P2P Master Directions 2025 mandated exposure limits, single borrower concentration caps, and Maker-Checker CA Net Worth certificate verification."
-        badge={
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
-            <Coins className="w-3 h-3" /> Headroom: {formatRupees(remainingHeadroomRupees)}
-          </span>
-        }
+        title="Investment limits"
+        description="RBI rules cap how much you can lend across all P2P platforms and to any one borrower. Here's where you stand."
         actions={
           <Link
             href="/lender/documents"
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs flex items-center gap-1.5"
+            className="flex items-center gap-1.5 rounded-lg border border-rule bg-white px-3.5 py-2 text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
           >
-            <UploadCloud className="w-3.5 h-3.5" />
-            Upload CA Certificate PDF
+            <UploadCloud className="w-4 h-4" aria-hidden="true" />
+            Upload certificate PDF
           </Link>
         }
-        breadcrumbs={[{ label: 'Investment Limits' }]}
+        breadcrumbs={[{ label: 'Investment limits' }]}
       />
 
-      <ModelABanner />
+      {/* Hero: what is left to lend */}
+      <section aria-labelledby="headroom" className="space-y-3 rounded-xl border border-rule bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+        <h2 id="headroom" className="text-sm font-medium text-ink-muted">You can still lend</h2>
+        <Money rupees={remainingHeadroomRupees} size="xl" />
+        <p className="text-sm text-ink-muted">
+          {inr(totalUtilizedRupees)} used of your {inr(capRupees)} limit across all P2P platforms.{' '}
+          {hasCaNetWorthCert
+            ? 'Your net-worth certificate is verified, so your limit is ₹50 lakh.'
+            : 'Add a CA net-worth certificate to raise your limit from ₹10 lakh to ₹50 lakh.'}
+        </p>
+        <StatutoryExposureMeter
+          utilizedPaise={utilization.totalUtilizedPaise}
+          maxCapPaise={statutoryAggregateCapPaise}
+          hasCaCert={hasCaNetWorthCert}
+        />
+      </section>
 
-      {/* Exposure Progress Meter */}
-      <StatutoryExposureMeter
-        utilizedPaise={utilization.totalUtilizedPaise}
-        maxCapPaise={statutoryAggregateCapPaise}
-        hasCaCert={hasCaNetWorthCert}
-      />
-
-      {/* Two Columns: Limit Breakdown & Regulatory Rules */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Limit Breakdown */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <Coins className="w-4 h-4 text-indigo-600" />
-            Current Exposure Breakdown
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <section aria-labelledby="breakdown" className="space-y-4 rounded-xl border border-rule bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+          <h2 id="breakdown" className="flex items-center gap-2 border-b border-rule pb-3 text-base font-semibold text-ink dark:border-slate-800 dark:text-white">
+            <Coins className="w-4 h-4 text-brand-600" aria-hidden="true" />
+            How your limit is used
           </h2>
-
-          <div className="space-y-3 text-xs">
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-              <span className="text-slate-500">Active Platform Investments</span>
-              <span className="font-bold text-slate-900 dark:text-white">
-                {formatRupees(Number(utilization.activePlatformPaise) / 100)}
-              </span>
+          <dl className="space-y-1 text-sm">
+            <div className="flex justify-between border-b border-rule py-2 dark:border-slate-800">
+              <dt className="text-ink-muted">Active loans on Bankscart</dt>
+              <dd className="font-semibold text-ink dark:text-white">{inr(Number(utilization.activePlatformPaise) / 100)}</dd>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-              <span className="text-slate-500">In-Flight Commitments (Pending & Committed)</span>
-              <span className="font-bold text-slate-900 dark:text-white">
-                {formatRupees(Number(utilization.inFlightCommitmentsPaise) / 100)}
-              </span>
+            <div className="flex justify-between border-b border-rule py-2 dark:border-slate-800">
+              <dt className="text-ink-muted">Commitments not yet paid out</dt>
+              <dd className="font-semibold text-ink dark:text-white">{inr(Number(utilization.inFlightCommitmentsPaise) / 100)}</dd>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800">
-              <span className="text-slate-500">Declared Outside P2P Exposure (Self-Declaration)</span>
-              <span className="font-bold text-slate-900 dark:text-white">
-                {formatRupees(Number(utilization.declaredOutsideP2pExposurePaise) / 100)}
-              </span>
+            <div className="flex justify-between border-b border-rule py-2 dark:border-slate-800">
+              <dt className="text-ink-muted">P2P lending you declared on other platforms</dt>
+              <dd className="font-semibold text-ink dark:text-white">{inr(Number(utilization.declaredOutsideP2pExposurePaise) / 100)}</dd>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800 font-bold">
-              <span className="text-slate-800 dark:text-slate-200">Total Aggregated P2P Exposure</span>
-              <span className="text-indigo-600 dark:text-indigo-400">
-                {formatRupees(totalUtilizedRupees)}
-              </span>
+            <div className="flex justify-between border-b border-rule py-2 font-semibold dark:border-slate-800">
+              <dt className="text-ink dark:text-slate-200">Total used</dt>
+              <dd className="text-ink dark:text-white">{inr(totalUtilizedRupees)}</dd>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-50 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 font-bold">
-              <span>Remaining Statutory Headroom</span>
-              <span>{formatRupees(remainingHeadroomRupees)}</span>
+            <div className="flex justify-between py-2 font-semibold text-credit">
+              <dt>Left to lend</dt>
+              <dd>{inr(remainingHeadroomRupees)}</dd>
             </div>
             <div className="flex justify-between pt-1">
-              <span className="text-slate-500">CA Net-Worth Certification State</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {hasCaNetWorthCert ? 'VERIFIED (₹50L Cap Active)' : `${caVerificationStatus || 'UNVERIFIED'} (₹10L Cap)`}
-              </span>
+              <dt className="text-ink-muted">Net-worth certificate</dt>
+              <dd className="font-medium text-ink dark:text-slate-200">
+                {hasCaNetWorthCert ? 'Verified (limit ₹50 lakh)' : `${humanizeCode(caVerificationStatus) || 'Not submitted'} (limit ₹10 lakh)`}
+              </dd>
             </div>
-          </div>
-        </div>
+          </dl>
+        </section>
 
-        {/* Regulatory Governance Guidelines */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            RBI NBFC-P2P Master Directions 2025 Rules
-          </h2>
-
-          <div className="space-y-3 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
-              <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Paragraph 26 — Aggregate Lender Exposure Cap
-              </span>
-              <p>
-                The aggregate exposure of a lender across all NBFC-P2P platforms is capped at <strong>₹10,00,000 (₹10 Lakhs)</strong> by default, and cannot exceed <strong>₹50,00,000 (₹50 Lakhs)</strong> at any point in time even with net-worth certification.
-              </p>
-            </div>
-
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
-              <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Paragraph 26 — Practicing CA Net Worth Certificate (&gt; ₹10 Lakhs)
-              </span>
-              <p>
-                Lenders investing more than <strong>₹10,00,000 (₹10 Lakhs)</strong> across all P2P platforms must submit a valid certificate from a practicing Chartered Accountant (with ICAI UDIN) certifying a minimum net worth of <strong>₹50,00,000 (₹50 Lakhs)</strong>. Dual-control Operations Maker-Checker approval unlocks up to the <strong>₹50,00,000 (₹50 Lakhs)</strong> statutory limit.
-              </p>
-            </div>
-
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
-              <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Paragraph 28 — Single Lender-to-Borrower Exposure Cap
-              </span>
-              <p>
-                The total exposure of an individual lender to the same borrower across all NBFC-P2P platforms must never exceed <strong>₹50,000</strong>.
-              </p>
-            </div>
-
-            <div className="p-3 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 space-y-1 text-amber-900 dark:text-amber-200">
-              <span className="font-bold block">
-                Regulatory Approval &amp; Pre-Registration Boundary
-              </span>
-              <p>
-                Displayed thresholds use canonical platform configuration ({data.regulatoryApprovalBoundary?.configSource || 'STATUTORY_LIMITS'}). Production activation and external regulatory disclosures remain subject to formal Legal/Compliance sign-off and RBI Certificate of Registration (CoR).
-              </p>
-            </div>
-          </div>
-        </div>
+        <RulesDisclosure title="The RBI rules behind these limits">
+          <p>
+            <strong>Total across all P2P platforms (para 26).</strong> You can lend up to <strong>₹10,00,000 (₹10 lakh)</strong> by
+            default. It can never exceed <strong>₹50,00,000 (₹50 lakh)</strong> at any time, even with a net-worth certificate.
+          </p>
+          <p>
+            <strong>Above ₹10 lakh (para 26).</strong> To lend more than <strong>₹10,00,000</strong> across all P2P platforms, you need a
+            certificate from a practising Chartered Accountant (with an ICAI UDIN) showing a net worth of at least{' '}
+            <strong>₹50,00,000</strong>. Two members of our operations team check it (maker-checker) before your limit rises to{' '}
+            <strong>₹50,00,000</strong>.
+          </p>
+          <p>
+            <strong>Per borrower (para 28).</strong> Your total lending to the same borrower across all P2P platforms can never exceed{' '}
+            <strong>₹50,000</strong>.
+          </p>
+          <p className="text-ink-muted">
+            Limits come from the platform&apos;s statutory configuration ({data.regulatoryApprovalBoundary?.configSource || 'STATUTORY_LIMITS'}).
+            Going live and any public regulatory disclosures still need legal and compliance sign-off and an RBI Certificate of
+            Registration.
+          </p>
+        </RulesDisclosure>
       </div>
 
       {/* CA Net Worth Verification Submission & Audit Cases */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <FileCheck2 className="w-4 h-4 text-indigo-600" />
-            Submit CA Net-Worth Certificate for Maker-Checker Approval
+          <h2 className="text-base font-semibold text-ink dark:text-white flex items-center gap-2 pb-3 border-b border-rule dark:border-slate-800">
+            <FileCheck2 className="w-4 h-4 text-brand-600" aria-hidden="true" />
+            Raise your limit to ₹50 lakh
           </h2>
 
           {caSubmitSuccess && (
@@ -283,52 +257,60 @@ export default function InvestmentLimitsPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmitCaCase} className="space-y-3 text-xs">
+          <p className="text-sm text-ink-muted">
+            Upload your CA&apos;s certificate in Documents first, then enter its details here. Our team checks it before your limit changes.
+          </p>
+          <form onSubmit={handleSubmitCaCase} className="space-y-3 text-sm">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">CA Membership No.</label>
+                <label htmlFor="ca-member" className="block text-sm font-medium text-ink-soft mb-1">CA membership number</label>
                 <input
+                  id="ca-member"
                   type="text"
                   placeholder="6-digit ICAI number"
                   value={caMembershipNumber}
                   onChange={(e) => setCaMembershipNumber(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">ICAI UDIN (18 chars)</label>
+                <label htmlFor="ca-udin" className="block text-sm font-medium text-ink-soft mb-1">UDIN (18 characters)</label>
                 <input
+                  id="ca-udin"
                   type="text"
                   placeholder="18-character UDIN"
                   value={caUdin}
                   onChange={(e) => setCaUdin(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                  className="w-full px-3 py-2 rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white uppercase"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">Certified Net Worth (₹)</label>
+                <label htmlFor="ca-networth" className="block text-sm font-medium text-ink-soft mb-1">Net worth on the certificate (₹)</label>
                 <input
+                  id="ca-networth"
+                  placeholder="At least 50,00,000"
                   type="number"
                   min={5000000}
                   value={netWorthRupees}
                   onChange={(e) => setNetWorthRupees(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">Certificate Issue Date</label>
+                <label htmlFor="ca-date" className="block text-sm font-medium text-ink-soft mb-1">Date on the certificate</label>
                 <input
+                  id="ca-date"
                   type="date"
                   value={issueDate}
                   onChange={(e) => setIssueDate(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
                 />
               </div>
             </div>
@@ -336,22 +318,22 @@ export default function InvestmentLimitsPage() {
             <button
               type="submit"
               disabled={submittingCa}
-              className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              {submittingCa ? 'Submitting Verification Case...' : 'Submit for Dual-Control Verification'}
+              {submittingCa ? 'Sending for review…' : 'Send certificate for review'}
             </button>
           </form>
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <Clock className="w-4 h-4 text-indigo-600" />
-            CA Certification Audit Queue ({(caCases || []).length})
+          <h2 className="text-base font-semibold text-ink dark:text-white flex items-center gap-2 pb-3 border-b border-rule dark:border-slate-800">
+            <Clock className="w-4 h-4 text-brand-600" aria-hidden="true" />
+            Certificates you&apos;ve sent ({(caCases || []).length})
           </h2>
 
           {!caCases || caCases.length === 0 ? (
-            <p className="text-xs text-slate-500 py-6 text-center">
-              No CA Net-Worth verification cases submitted yet. Upload your CA certificate in Document Vault and submit metadata above to request an enhancement from ₹10L to ₹50L.
+            <p className="text-sm text-ink-muted py-6">
+              You haven&apos;t sent a certificate yet. Upload it in Documents, then enter its details to ask for a ₹50 lakh limit.
             </p>
           ) : (
             <div className="space-y-2.5 text-xs">
@@ -361,15 +343,15 @@ export default function InvestmentLimitsPage() {
                   className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between"
                 >
                   <div>
-                    <div className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                      UDIN: {c.ca_udin}
+                    <div className="font-semibold text-ink dark:text-slate-200">
+                      UDIN {c.ca_udin}
                     </div>
-                    <div className="text-xs text-slate-500">
-                      Net Worth: {formatRupees(Number(c.ca_certified_net_worth_paise || 0) / 100)} • Issued {String(c.ca_cert_issue_date).slice(0, 10)}
+                    <div className="text-sm text-ink-muted">
+                      Net worth {inr(Number(c.ca_certified_net_worth_paise || 0) / 100)} · issued {String(c.ca_cert_issue_date).slice(0, 10)}
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
-                    {c.status}
+                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300">
+                    {humanizeCode(c.status)}
                   </span>
                 </div>
               ))}

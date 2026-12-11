@@ -7,6 +7,7 @@
 // =============================================================================
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 export interface AgreementData {
   id: string;
@@ -113,7 +114,7 @@ export function LoanAgreementManagementConsole({
   const handlePublish = async () => {
     try {
       setActionLoading(true);
-      const res = await fetch(`/api/v1/agreements/${agreementId}/publish`, { method: 'POST' });
+      const res = await fetch(`/api/v1/agreements/${agreementId}/publish`, { method: 'POST', headers: { ...csrfHeaders() } });
       const data = await res.json();
       if (data.success) {
         setMessage({ type: 'success', text: 'Agreement successfully published for participant acceptances.' });
@@ -134,7 +135,7 @@ export function LoanAgreementManagementConsole({
       setActionLoading(true);
       const res = await fetch(`/api/v1/agreements/${agreementId}/accept`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({
           expectedContentHash: activeVersion.content_hash,
           commitmentId,
@@ -163,7 +164,7 @@ export function LoanAgreementManagementConsole({
       setActionLoading(true);
       const res = await fetch(`/api/v1/agreements/${agreementId}/reject`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ rejectionReason: rejectReason.trim() }),
       });
       const data = await res.json();
@@ -185,7 +186,7 @@ export function LoanAgreementManagementConsole({
   const handleEvaluateReadiness = async () => {
     try {
       setActionLoading(true);
-      const res = await fetch(`/api/v1/agreements/${agreementId}/readiness`, { method: 'POST' });
+      const res = await fetch(`/api/v1/agreements/${agreementId}/readiness`, { method: 'POST', headers: { ...csrfHeaders() } });
       const data = await res.json();
       if (data.success) {
         setGateResults(data.report.gateResults);
@@ -211,7 +212,7 @@ export function LoanAgreementManagementConsole({
       setActionLoading(true);
       const res = await fetch(`/api/v1/agreements/${agreementId}/revise`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({
           interestRateBps: reviseRateBps ? parseInt(reviseRateBps, 10) : undefined,
           reason: reviseReason || 'Terms revised due to counterparty request',

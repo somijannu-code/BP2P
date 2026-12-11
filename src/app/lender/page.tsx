@@ -1,10 +1,9 @@
 'use client';
 
 // =============================================================================
-// Bankscart Institutional Lender Portal — Primary Overview Dashboard
-// Route: /lender
-// Phase 20: Complete Lender Portal Modernization
-// Shows real PostgreSQL data: Portfolio metrics, commitments, servicing & statutory caps
+// Bankscart lender home — Route: /lender
+// Phase 20; Phase 66: leads with the remaining limit and the next step. Real data only:
+// no invented tenure, rate or purpose when a value is missing.
 // =============================================================================
 
 import React, { useState, useEffect } from 'react';
@@ -14,7 +13,6 @@ import {
   LenderStatCard,
   CommitmentStatusBadge,
   KycStatusIndicator,
-  ModelABanner,
   StatutoryExposureMeter,
   LenderEmptyState,
   LenderErrorState,
@@ -38,6 +36,10 @@ import {
 import { formatRupees } from '@/lib/utils';
 import { LenderPayinsPanel } from '@/components/lender/LenderPayinsPanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { Money } from '@/components/ui/Money';
+import { formatPersonName } from '@/lib/ui/format';
+
+const inr = (rupees: number) => `₹${formatRupees(rupees)}`;
 
 export default function LenderDashboardPage() {
   const [loading, setLoading] = useState(true);
@@ -51,7 +53,7 @@ export default function LenderDashboardPage() {
         return res.json();
       })
       .then((payload) => {
-        if (!payload.success) throw new Error(payload.error || 'Failed to load dashboard data.');
+        if (!payload.success) throw new Error(payload.error || "Couldn't load your home page. Please try again.");
         setData(payload.data);
       })
       .catch((err) => {
@@ -88,8 +90,8 @@ export default function LenderDashboardPage() {
   if (error || !data) {
     return (
       <LenderErrorState
-        title="Failed to load dashboard"
-        message={error || 'Unknown error occurred'}
+        title="Couldn't load your home page"
+        message={error || 'Something went wrong. Please try again.'}
         onRetry={fetchDashboard}
       />
     );
@@ -105,211 +107,214 @@ export default function LenderDashboardPage() {
   const outstandingRupees = Number(metrics.outstandingPrincipalPaise) / 100;
   const upcomingRepaymentsRupees = Number(metrics.upcomingRepaymentsPaise) / 100;
 
+  const hasPortfolio =
+    totalCommittedRupees > 0 || pendingCommitmentsRupees > 0 || Number(metrics.activeInvestmentsCount || 0) > 0 || principalRecoveredRupees > 0;
+  const openLoans = Number(marketplaceSummary?.totalOpportunitiesAvailable || 0);
+  const pendingSignatures = Number(pendingActions.pendingAgreementSignaturesCount || 0);
+  const pendingConfirmations = Number(pendingActions.pendingConfirmationsCount || 0);
+
   return (
     <div className="space-y-6">
-      {/* Page Header */}
       <LenderPageHeader
-        title={`Welcome, ${lender.fullName}`}
-        description="Monitor individual loan opportunities, affirmative commitments, active loan participations, and repayment schedules under RBI NBFC-P2P Directions."
+        title={`Welcome, ${formatPersonName(lender.fullName) || 'lender'}`}
+        description="See how much you can still lend, the loans you've chosen, and what they've repaid."
         badge={<KycStatusIndicator status={lender.kycStatus} />}
         actions={
-          <div className="flex items-center gap-2">
-            <Link
-              href="/lender/marketplace"
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs flex items-center gap-1.5"
-            >
-              <Search className="w-3.5 h-3.5" />
-              Browse Marketplace ({marketplaceSummary.totalOpportunitiesAvailable})
-            </Link>
-            <button
-              onClick={fetchDashboard}
-              className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Refresh Dashboard"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            onClick={fetchDashboard}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-ink-soft hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
+            Refresh
+          </button>
         }
       />
 
-      {/* Model A Compliance Banner */}
-      <ModelABanner />
+      {/* Hero: what the lender can still lend, and the next step */}
+      <section aria-labelledby="limit-heading" className="grid gap-4 rounded-xl border border-rule bg-white p-5 dark:border-slate-800 dark:bg-slate-900 md:grid-cols-[1fr_auto] md:items-center">
+        <div className="space-y-1">
+          <h2 id="limit-heading" className="text-sm font-medium text-ink-muted">You can still lend</h2>
+          <Money paise={limits.remainingHeadroomPaise} size="xl" />
+          <p className="text-sm text-ink-muted">
+            of your {inr(Number(limits.statutoryAggregateCapPaise) / 100)} limit across all P2P platforms. Up to ₹50,000 per borrower.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/lender/marketplace"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+          >
+            <Search className="w-4 h-4" aria-hidden="true" />
+            {openLoans > 0 ? `Browse ${openLoans} open loan${openLoans === 1 ? '' : 's'}` : 'Browse loans'}
+          </Link>
+          <Link
+            href="/lender/limits"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rule px-4 py-2 text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+          >
+            See my limits
+          </Link>
+        </div>
+      </section>
 
-      {/* Pending Actions Alert (if any) */}
-      {(pendingActions.pendingAgreementSignaturesCount > 0 || pendingActions.pendingConfirmationsCount > 0) && (
-        <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Clock className="w-5 h-5 text-amber-600 shrink-0" />
-            <div className="text-xs text-amber-900 dark:text-amber-200">
-              <span className="font-bold">Pending Actions Required:</span>{' '}
-              {pendingActions.pendingAgreementSignaturesCount > 0 && (
-                <span>{pendingActions.pendingAgreementSignaturesCount} loan agreement(s) await digital execution. </span>
-              )}
-              {pendingActions.pendingConfirmationsCount > 0 && (
-                <span>{pendingActions.pendingConfirmationsCount} commitment draft(s) await affirmative consent. </span>
-              )}
-            </div>
+      {(pendingSignatures > 0 || pendingConfirmations > 0) && (
+        <div className="flex flex-col gap-3 rounded-xl border border-caution/30 bg-caution-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3 text-sm text-ink">
+            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-caution" aria-hidden="true" />
+            <p>
+              <span className="font-semibold">Waiting for you: </span>
+              {pendingSignatures > 0 && <span>{pendingSignatures} loan agreement{pendingSignatures === 1 ? '' : 's'} to sign. </span>}
+              {pendingConfirmations > 0 && <span>{pendingConfirmations} commitment{pendingConfirmations === 1 ? '' : 's'} to confirm. </span>}
+            </p>
           </div>
           <Link
-            href={pendingActions.pendingAgreementSignaturesCount > 0 ? '/lender/agreements' : '/lender/commitments'}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition-colors shrink-0"
+            href={pendingSignatures > 0 ? '/lender/agreements' : '/lender/commitments'}
+            className="shrink-0 rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >
-            Review Now →
+            {pendingSignatures > 0 ? 'Review agreements' : 'Review commitments'}
           </Link>
         </div>
       )}
 
-      {/* Payments due for loans the lender chose to fund (Phase 65E) */}
+      {/* Money to send for loans the lender chose to fund (Phase 65E) */}
       <LenderPayinsPanel />
 
-      {/* Core Financial Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <LenderStatCard
-          label="Confirmed Commitments"
-          value={formatRupees(totalCommittedRupees)}
-          subtext={`Pending: ${formatRupees(pendingCommitmentsRupees)} • ${metrics.activeInvestmentsCount} active loans`}
-          icon={<Coins className="w-5 h-5" />}
-          highlight={true}
-        />
-        <LenderStatCard
-          label="Outstanding Principal"
-          value={formatRupees(outstandingRupees)}
-          subtext={`Disbursed: ${formatRupees(Number(metrics.disbursedPrincipalPaise || 0) / 100)} (excluding pending)`}
-          icon={<Wallet className="w-5 h-5" />}
-        />
-        <LenderStatCard
-          label="Principal Repaid (Simulated)"
-          value={formatRupees(principalRecoveredRupees)}
-          subtext="₹0 actual bank settlement (Sandbox)"
-          icon={<Receipt className="w-5 h-5" />}
-        />
-        <LenderStatCard
-          label="Interest Credited (Simulated)"
-          value={formatRupees(interestEarnedRupees)}
-          subtext={`Scheduled (not received): ${formatRupees(interestScheduledRupees)}`}
-          icon={<TrendingUp className="w-5 h-5" />}
-          trend={{ value: 'Simulated', positive: true }}
-        />
-      </div>
+      {hasPortfolio && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <LenderStatCard
+            label="Committed"
+            value={inr(totalCommittedRupees)}
+            subtext={`${inr(pendingCommitmentsRupees)} waiting to be confirmed · ${metrics.activeInvestmentsCount} active loan${Number(metrics.activeInvestmentsCount) === 1 ? '' : 's'}`}
+            icon={<Coins className="w-5 h-5" />}
+            highlight={true}
+          />
+          <LenderStatCard
+            label="Still owed to you"
+            value={inr(outstandingRupees)}
+            subtext={`${inr(Number(metrics.disbursedPrincipalPaise || 0) / 100)} paid out to borrowers`}
+            icon={<Wallet className="w-5 h-5" />}
+          />
+          <LenderStatCard
+            label="Principal repaid"
+            value={inr(principalRecoveredRupees)}
+            subtext="Sandbox figure — no money reached your bank"
+            icon={<Receipt className="w-5 h-5" />}
+          />
+          <LenderStatCard
+            label="Interest received"
+            value={inr(interestEarnedRupees)}
+            subtext={`${inr(interestScheduledRupees)} scheduled, not yet received`}
+            icon={<TrendingUp className="w-5 h-5" />}
+          />
+        </div>
+      )}
 
-      {/* Statutory Exposure Cap Progress Meter */}
       <StatutoryExposureMeter
         utilizedPaise={limits.totalUtilizedPaise}
         maxCapPaise={limits.statutoryAggregateCapPaise}
         hasCaCert={limits.hasCaNetWorthCert}
       />
 
-      {/* Dual Column: Recent Commitments & Active Loan Participations */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Column: Recent Commitments */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <section aria-labelledby="recent-commitments" className="space-y-4 rounded-xl border border-rule bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between border-b border-rule pb-3 dark:border-slate-800">
             <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <CheckSquare className="w-4 h-4 text-indigo-600" />
-                Recent Commitments
+              <h2 id="recent-commitments" className="flex items-center gap-2 text-base font-semibold text-ink dark:text-white">
+                <CheckSquare className="w-4 h-4 text-brand-600" aria-hidden="true" />
+                Recent commitments
               </h2>
-              <p className="text-xs text-slate-500">Affirmative opportunity selections</p>
+              <p className="text-sm text-ink-muted">Loans you chose to fund</p>
             </div>
-            <Link
-              href="/lender/commitments"
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
-            >
-              View All <ArrowRight className="w-3.5 h-3.5" />
+            <Link href="/lender/commitments" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
+              See all <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
 
           {recentCommitments.length === 0 ? (
             <LenderEmptyState
-              title="No investment commitments yet"
-              description="Explore vetted borrower loan opportunities on the manual marketplace and make your first explicit commitment."
-              actionText="Browse Marketplace"
+              title="You haven't funded a loan yet"
+              description="Browse open loans, read each borrower's details, and choose the ones you want to fund."
+              actionText="Browse loans"
               actionHref="/lender/marketplace"
               icon={<Search className="w-6 h-6" />}
             />
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="divide-y divide-rule dark:divide-slate-800">
               {recentCommitments.map((c: any) => (
-                <div key={c.id} className="py-3 flex items-center justify-between">
+                <li key={c.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                        {c.reference_number || `CMT-${c.id}`}
-                      </span>
+                      <span className="text-sm font-semibold text-ink dark:text-slate-200">{c.reference_number || `Commitment ${c.id}`}</span>
                       {c.borrower_risk_grade && <RiskGradeBadge grade={c.borrower_risk_grade} />}
                     </div>
-                    <p className="text-xs text-slate-500">
-                      {c.loan_purpose || 'Personal Loan'} • {c.loan_tenure_months || 24}M @ {Number(c.annual_interest_rate_bps || 1400) / 100}%
+                    <p className="text-sm text-ink-muted">
+                      {[
+                        c.loan_purpose,
+                        c.loan_tenure_months ? `${c.loan_tenure_months} months` : null,
+                        c.annual_interest_rate_bps ? `${Number(c.annual_interest_rate_bps) / 100}% a year` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'Loan details not available'}
                     </p>
                   </div>
-                  <div className="text-right space-y-1">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white">
-                      {formatRupees(Number(c.commitment_amount_paise) / 100)}
+                  <div className="space-y-1 text-right">
+                    <Money paise={c.commitment_amount_paise} size="sm" />
+                    <div>
+                      <CommitmentStatusBadge status={c.status} />
                     </div>
-                    <CommitmentStatusBadge status={c.status} />
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
 
-        {/* Right Column: Active Loan Participations */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        <section aria-labelledby="active-loans" className="space-y-4 rounded-xl border border-rule bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between border-b border-rule pb-3 dark:border-slate-800">
             <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Wallet className="w-4 h-4 text-emerald-600" />
-                Active Loan Participations
+              <h2 id="active-loans" className="flex items-center gap-2 text-base font-semibold text-ink dark:text-white">
+                <Wallet className="w-4 h-4 text-credit" aria-hidden="true" />
+                Active loans
               </h2>
-              <p className="text-xs text-slate-500">Servicing status & reducing-balance recoveries</p>
+              <p className="text-sm text-ink-muted">Loans that have been paid out and are being repaid</p>
             </div>
-            <Link
-              href="/lender/investments"
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
-            >
-              View All <ArrowRight className="w-3.5 h-3.5" />
+            <Link href="/lender/investments" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
+              See all <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
 
           {activeInvestments.length === 0 ? (
             <LenderEmptyState
-              title="No active loan participations"
-              description="When borrower loan requests reach 100% funding and dual loan agreements are executed, active loans appear here."
-              actionText="View Commitments"
+              title="No active loans yet"
+              description="A loan becomes active once it is fully funded, everyone has signed the agreement and the money is paid out to the borrower."
+              actionText="See my commitments"
               actionHref="/lender/commitments"
               icon={<Wallet className="w-6 h-6" />}
             />
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="divide-y divide-rule dark:divide-slate-800">
               {activeInvestments.map((inv: any) => (
-                <div key={inv.id} className="py-3 flex items-center justify-between">
+                <li key={inv.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                        {inv.agreementNumber}
-                      </span>
-                      <span className="text-xs px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                        {inv.borrowerCode}
-                      </span>
+                      <span className="text-sm font-semibold text-ink dark:text-slate-200">{inv.agreementNumber}</span>
+                      <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-xs text-ink-muted dark:bg-slate-800">{inv.borrowerCode}</span>
                     </div>
-                    <p className="text-xs text-slate-500">
-                      Share: {(inv.shareBps / 100).toFixed(2)}% • DPD: {inv.currentDpd} ({inv.dpdBucket})
+                    <p className="text-sm text-ink-muted">
+                      Your share {(inv.shareBps / 100).toFixed(2)}% ·{' '}
+                      {Number(inv.currentDpd) > 0 ? `${inv.currentDpd} days overdue` : 'On time'}
                     </p>
                   </div>
-                  <div className="text-right space-y-1">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white">
-                      {formatRupees(Number(inv.committedAmountPaise) / 100)}
-                    </div>
-                    <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
-                      +{formatRupees((Number(inv.principalRecoveredPaise) + Number(inv.interestEarnedPaise)) / 100)} recovered
+                  <div className="space-y-1 text-right">
+                    <Money paise={inv.committedAmountPaise} size="sm" />
+                    <div className="text-sm font-semibold text-credit">
+                      {inr((Number(inv.principalRecoveredPaise) + Number(inv.interestEarnedPaise)) / 100)} repaid
                     </div>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

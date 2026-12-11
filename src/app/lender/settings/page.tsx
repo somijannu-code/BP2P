@@ -14,7 +14,6 @@ import DpdpPrivacyPanel from '@/components/privacy/DpdpPrivacyPanel';
 import NotificationPreferencesPanel from '@/components/notifications/NotificationPreferencesPanel';
 import {
   LenderPageHeader,
-  ModelABanner,
   getLenderCsrfHeaders,
 } from '@/components/lender/LenderComponents';
 import {
@@ -81,7 +80,7 @@ export default function LenderSettingsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to initiate password reset.');
+        throw new Error(data.error || "Couldn't start the password reset. Please try again.");
       }
       setRecoveryMsg(data.message);
     } catch (err: any) {
@@ -102,7 +101,7 @@ export default function LenderSettingsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to rotate session token.');
+        throw new Error(data.error || "Couldn't sign out your other devices. Please try again.");
       }
       setSessionMsg(`Session rotated securely (New Session ID: ${String(data.sessionId).slice(0, 10)}...).`);
     } catch (err: any) {
@@ -159,17 +158,16 @@ export default function LenderSettingsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Account & Security Settings"
-        description="Manage institutional session token rotation, password recovery initiation, and DPDP Act 2023 statutory consent records."
+        title="Settings"
+        description="Sign out of other devices, reset your password, and see or withdraw the consents you have given (DPDP Act 2023)."
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
             <ShieldCheck className="w-3.5 h-3.5" /> Server-Verified Sessions
           </span>
         }
-        breadcrumbs={[{ label: 'Account Settings' }]}
+        breadcrumbs={[{ label: 'Settings' }]}
       />
 
-      <ModelABanner />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Security & Session Management */}
@@ -251,7 +249,7 @@ export default function LenderSettingsPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5 shadow-2xs">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <Bell className="w-4 h-4 text-indigo-600" />
-            DPDP Act 2023 Consent Ledger Controls
+            Your consents (DPDP Act 2023)
           </h2>
 
           {consentMsg && (
@@ -270,7 +268,7 @@ export default function LenderSettingsPage() {
 
           <div className="space-y-3 text-xs">
             {purposes.length === 0 ? (
-              <p className="text-slate-500">Loading applicable DPDP statutory consent purposes...</p>
+              <p className="text-ink-muted">Loading your consents…</p>
             ) : (
               purposes.slice(0, 4).map((p: any) => (
                 <div

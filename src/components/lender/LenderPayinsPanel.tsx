@@ -71,7 +71,7 @@ export function LenderPayinsPanel() {
         body: JSON.stringify({ idempotencyKey: `ui-payin-${p.id}-${Date.now()}` }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) setError(json.error || 'Payment could not be completed.');
+      if (!res.ok || !json.success) setError(friendlyErrorMessage(json.error, 'Payment could not be completed. Please try again.'));
       reload();
     } finally {
       setBusy(null);

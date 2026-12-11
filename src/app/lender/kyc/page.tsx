@@ -11,7 +11,6 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   LenderPageHeader,
-  ModelABanner,
   LenderErrorState,
 } from '@/components/lender/LenderComponents';
 import {
@@ -25,6 +24,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { humanizeCode } from '@/lib/ui/format';
 
 function StatusBadge({ status, isSimulated }: { status?: string; isSimulated?: boolean }) {
   if (status === 'VERIFIED') {
@@ -36,7 +36,7 @@ function StatusBadge({ status, isSimulated }: { status?: string; isSimulated?: b
   }
   return (
     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
-      <Clock className="w-3 h-3" /> {(status || 'NOT_STARTED').replace(/_/g, ' ')}
+      <Clock className="w-3 h-3" aria-hidden="true" /> {humanizeCode(status || 'NOT_STARTED')}
     </span>
   );
 }
@@ -53,7 +53,7 @@ export default function LenderKycPage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || 'Failed to load profile');
+        if (!data.success) throw new Error(data.error || "Couldn't load profile. Please try again.");
         setProfile(data.profile);
       })
       .catch((err) => {
@@ -89,7 +89,7 @@ export default function LenderKycPage() {
   if (error || !profile) {
     return (
       <LenderErrorState
-        title="Failed to load KYC verification status"
+        title="Couldn't load your identity check"
         message={error || 'Unable to retrieve verification pillars.'}
         onRetry={fetchProfile}
       />
@@ -105,163 +105,162 @@ export default function LenderKycPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="KYC & Identity Verification Center"
-        description="Inspect individual or institutional lender statutory PAN validation, Aadhaar offline eKYC, bank penny-drop confirmation, and CKYCR registry records under RBI Master Directions."
+        title="Identity check"
+        description="We confirm your PAN, Aadhaar and bank account before you can lend, as RBI KYC rules require."
         badge={<StatusBadge status={profile.kycStatus} isSimulated={true} />}
         actions={
           <div className="flex items-center gap-2">
             <Link
               href="/lender/onboarding"
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+              className="px-3.5 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700"
             >
-              Run Verification Flow →
+              {profile.kycStatus === 'VERIFIED' ? 'Update my details' : 'Start identity check'}
             </Link>
             <button
               onClick={fetchProfile}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Refresh KYC Status"
+              title="Refresh"
+              aria-label="Refresh"
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         }
-        breadcrumbs={[{ label: 'KYC & Verification' }]}
+        breadcrumbs={[{ label: 'Identity check' }]}
       />
 
       {/* Pre-Registration Sandbox Notice Banner */}
-      <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-900 bg-amber-50/80 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
-        <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+      <div role="note" className="flex items-start gap-3 rounded-xl border border-caution/30 bg-caution-soft p-4 text-sm text-ink dark:text-amber-200">
+        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-caution" aria-hidden="true" />
         <div className="space-y-1">
-          <p className="font-bold text-xs text-amber-800 dark:text-amber-300">
-            Pre-Registration Sandbox Notice
-          </p>
+          <p className="font-semibold text-caution">Pre-Registration Sandbox Notice</p>
           <p className="leading-relaxed">
-            Identity verification, banking penny-drop, and CKYCR queries run against simulated sandbox verification providers. Live statutory gateway integrations (NSDL, UIDAI, CERSAI, IMPS banking partner) fail closed in production until formally configured upon grant of Certificate of Registration (CoR) from the Reserve Bank of India.
+            Bankscart is not yet registered with the RBI, so these checks run against test services, not the real Income Tax,
+            UIDAI, CKYC or bank systems. Live checks stay switched off until we receive our RBI Certificate of Registration.
           </p>
         </div>
       </div>
 
-      <ModelABanner />
 
-      {/* Four Statutory Verification Pillars */}
+      {/* The four checks RBI KYC rules require */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* 1. PAN Verification */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
+        <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600">
+              <div className="p-2.5 rounded-lg bg-brand-50 dark:bg-brand-950 text-brand-600">
                 <CreditCard className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">PAN Verification</h3>
-                <p className="text-xs text-slate-500">Income Tax Department NSDL Gateway</p>
+                <h3 className="text-base font-semibold text-ink dark:text-white">PAN</h3>
+                <p className="text-sm text-ink-muted">Checked with the Income Tax Department</p>
               </div>
             </div>
             <StatusBadge status={panPillar.status} isSimulated={panPillar.isSimulated} />
           </div>
 
-          <div className="space-y-2 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-2 text-sm pt-2 border-t border-rule dark:border-slate-800">
             <div className="flex justify-between">
-              <span className="text-slate-500">PAN Number (Masked)</span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                {profile.panMasked || panPillar.maskedRef || 'Not Submitted'}
+              <span className="text-ink-muted">PAN</span>
+              <span className="font-semibold text-ink dark:text-slate-200">
+                {profile.panMasked || panPillar.maskedRef || 'Not added yet'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Provider Adapter</span>
-              <span className="text-slate-600 dark:text-slate-400">
-                {panPillar.provider || 'Not Executed'}
+              <span className="text-ink-muted">Checked by</span>
+              <span className="text-ink-soft dark:text-slate-400">
+                {panPillar.provider || 'Not checked yet'}
               </span>
             </div>
           </div>
         </div>
 
         {/* 2. Aadhaar Offline XML Verification */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
+        <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600">
+              <div className="p-2.5 rounded-lg bg-brand-50 dark:bg-brand-950 text-brand-600">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Aadhaar Offline eKYC</h3>
-                <p className="text-xs text-slate-500">UIDAI Paperless XML / DigiLocker</p>
+                <h3 className="text-base font-semibold text-ink dark:text-white">Aadhaar</h3>
+                <p className="text-sm text-ink-muted">Checked through UIDAI paperless eKYC or DigiLocker</p>
               </div>
             </div>
             <StatusBadge status={aadhaarPillar.status} isSimulated={aadhaarPillar.isSimulated} />
           </div>
 
-          <div className="space-y-2 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-2 text-sm pt-2 border-t border-rule dark:border-slate-800">
             <div className="flex justify-between">
-              <span className="text-slate-500">Aadhaar Last 4 Digits</span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                {profile.aadhaarLast4 ? `XXXX-XXXX-${profile.aadhaarLast4}` : 'Not Submitted'}
+              <span className="text-ink-muted">Aadhaar</span>
+              <span className="font-semibold text-ink dark:text-slate-200">
+                {profile.aadhaarLast4 ? `XXXX-XXXX-${profile.aadhaarLast4}` : 'Not added yet'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Raw Aadhaar Storage</span>
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">Strictly Prohibited (UIDAI §29)</span>
+              <span className="text-ink-muted">Your full Aadhaar number</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">Never stored (Aadhaar Act, section 29)</span>
             </div>
           </div>
         </div>
 
         {/* 3. Bank Penny-Drop Verification */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
+        <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600">
+              <div className="p-2.5 rounded-lg bg-brand-50 dark:bg-brand-950 text-brand-600">
                 <Building className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Bank Account Penny-Drop</h3>
-                <p className="text-xs text-slate-500">NPCI / IMPS Ownership Check</p>
+                <h3 className="text-base font-semibold text-ink dark:text-white">Bank account</h3>
+                <p className="text-sm text-ink-muted">Checked with a small test deposit to confirm it is yours</p>
               </div>
             </div>
             <StatusBadge status={bankPillar.status} isSimulated={bankPillar.isSimulated} />
           </div>
 
-          <div className="space-y-2 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-2 text-sm pt-2 border-t border-rule dark:border-slate-800">
             <div className="flex justify-between">
-              <span className="text-slate-500">Bank Name</span>
+              <span className="text-ink-muted">Bank</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {profile.bankAccount?.bankName || 'Not Linked'}
+                {profile.bankAccount?.bankName || 'Not added yet'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Account Number (Masked)</span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                {profile.bankAccount?.accountNumberMasked || 'Not Linked'}
+              <span className="text-ink-muted">Account</span>
+              <span className="font-semibold text-ink dark:text-slate-200">
+                {profile.bankAccount?.accountNumberMasked || 'Not added yet'}
               </span>
             </div>
           </div>
         </div>
 
         {/* 4. CKYCR Search */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
+        <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600">
+              <div className="p-2.5 rounded-lg bg-brand-50 dark:bg-brand-950 text-brand-600">
                 <FileText className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">CKYCR Registry Access</h3>
-                <p className="text-xs text-slate-500">CERSAI Central KYC Records Registry</p>
+                <h3 className="text-base font-semibold text-ink dark:text-white">Central KYC record</h3>
+                <p className="text-sm text-ink-muted">The national CKYC registry (CERSAI)</p>
               </div>
             </div>
             <StatusBadge status={ckycPillar.status} isSimulated={ckycPillar.isSimulated} />
           </div>
 
-          <div className="space-y-2 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-2 text-sm pt-2 border-t border-rule dark:border-slate-800">
             <div className="flex justify-between">
-              <span className="text-slate-500">KIN / Masked Reference</span>
-              <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                {ckycPillar.maskedRef || 'Pending CKYCR Lookup'}
+              <span className="text-ink-muted">CKYC number</span>
+              <span className="font-semibold text-ink dark:text-slate-200">
+                {ckycPillar.maskedRef || 'Not looked up yet'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Provider Adapter</span>
-              <span className="text-slate-600 dark:text-slate-400">
-                {ckycPillar.provider || 'CERSAI Gateway (Not Executed)'}
+              <span className="text-ink-muted">Checked by</span>
+              <span className="text-ink-soft dark:text-slate-400">
+                {ckycPillar.provider || 'Not checked yet'}
               </span>
             </div>
           </div>

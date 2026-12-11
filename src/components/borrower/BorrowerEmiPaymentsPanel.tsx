@@ -103,20 +103,20 @@ export function BorrowerEmiPaymentsPanel() {
   const nextDue = (installments || []).find((i) => PAYABLE.has(i.status) && BigInt(i.outstanding_total_paise || '0') > 0n);
 
   return (
-    <div id="pay-emi" className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
+    <div id="pay-emi" className="bg-white dark:bg-[#111827] border border-rule dark:border-slate-800 rounded-xl p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h4 className="text-xs font-bold text-slate-500 flex items-center gap-2">
-            <Landmark className="w-4 h-4 text-blue-600" /> Pay your EMI
-          </h4>
-          <p className="text-xs text-slate-500 mt-0.5 max-w-xl">
+          <h2 className="text-lg font-semibold text-ink dark:text-white flex items-center gap-2">
+            <Landmark className="w-5 h-5 text-brand-600" aria-hidden="true" /> Pay your EMI
+          </h2>
+          <p className="text-sm text-ink-muted mt-0.5 max-w-xl">
             Pay from your own verified bank account into the Borrowers&apos; Escrow Account. Under RBI rules the money is paid out to your lenders
             by the next day. Sandbox: payments are simulated — no real money moves.
           </p>
         </div>
         {nextDue && (
           <button type="button" onClick={() => pay(nextDue)} disabled={busy !== null}
-            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs">
+            className="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold text-sm">
             {busy === nextDue.id ? 'Paying…' : `Pay next EMI (${rupees(nextDue.outstanding_total_paise)})`}
           </button>
         )}
@@ -177,7 +177,7 @@ export function BorrowerEmiPaymentsPanel() {
 
       {collections.length > 0 && (
         <div className="space-y-1 border-t border-slate-100 dark:border-slate-800 pt-3">
-          <h5 className="text-xs font-bold text-slate-500">Your repayments</h5>
+          <h3 className="text-sm font-semibold text-ink dark:text-white">Your repayments</h3>
           <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
             {collections.slice(0, 12).map((c) => (
               <li key={c.id} className="py-2 flex flex-wrap justify-between gap-2">

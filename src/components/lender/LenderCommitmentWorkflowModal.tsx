@@ -141,7 +141,7 @@ export function LenderCommitmentWorkflowModal({
   // Submit Commitment (Draft + Affirmative Confirmation)
   const handleConfirmCommitment = async () => {
     if (!consentModelA || !consentRiskDisclosure || !consentSingleBorrowerCap || !consentAggregateCap) {
-      setError('You must affirmatively acknowledge all statutory declarations and risk disclosures to proceed.');
+      setError('Please read and tick every declaration to continue.');
       return;
     }
 
@@ -218,21 +218,21 @@ export function LenderCommitmentWorkflowModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Individual Investment Commitment (Model A)"
-      description={`Step ${step} of 5 • Explicit Individual Lender Selection & Statutory Disclosures`}
+      title="Fund this loan"
+      description={`Step ${step} of 5 · You choose this loan and the amount yourself`}
       maxWidth="2xl"
     >
-      <div className="space-y-4 text-xs">
+      <div className="space-y-4 text-sm">
         {/* Step Indicator */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
           {[
-            { num: 1, title: 'Inspect' },
+            { num: 1, title: 'Loan' },
             { num: 2, title: 'Amount' },
-            { num: 3, title: 'Yield' },
-            { num: 4, title: 'Consents' },
-            { num: 5, title: 'Confirmed' },
+            { num: 3, title: 'Returns' },
+            { num: 4, title: 'Declarations' },
+            { num: 5, title: 'Done' },
           ].map((s) => (
-            <div key={s.num} className="flex items-center gap-1.5">
+            <div key={s.num} className="flex items-center gap-1.5" aria-current={step === s.num ? 'step' : undefined}>
               <div
                 className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
                   step === s.num
@@ -259,7 +259,7 @@ export function LenderCommitmentWorkflowModal({
 
         {/* Global Error Banner */}
         {error && (
-          <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2">
+          <div role="alert" className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-sm flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <div className="flex-1">{error}</div>
           </div>
@@ -271,40 +271,41 @@ export function LenderCommitmentWorkflowModal({
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-xs text-slate-400 font-semibold block">Opportunity Code</span>
-                  <span className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100">{borrowerCode}</span>
+                  <span className="text-xs text-ink-muted font-medium block">Loan code</span>
+                  <span className="text-sm font-semibold text-ink dark:text-slate-100">{borrowerCode}</span>
                 </div>
-                <Badge variant="success" size="sm" dot>Active Listing</Badge>
+                <Badge variant="success" size="sm" dot>Open for funding</Badge>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <div>
-                  <span className="text-xs text-slate-400 block">Target Principal</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">₹{formatRupees(targetPrincipal, false)}</span>
+                  <span className="text-xs text-ink-muted block">Loan amount</span>
+                  <span className="money text-ink dark:text-slate-200">₹{formatRupees(targetPrincipal, false)}</span>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-400 block">Remaining Capacity</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">₹{formatRupees(remainingPrincipal, false)}</span>
+                  <span className="text-xs text-ink-muted block">Still needed</span>
+                  <span className="money text-credit">₹{formatRupees(remainingPrincipal, false)}</span>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-400 block">Tenure</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{tenureMonths} Months</span>
+                  <span className="text-xs text-ink-muted block">Length</span>
+                  <span className="money text-ink dark:text-slate-200">{tenureMonths} months</span>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-400 block">Annual Rate</span>
-                  <span className="font-bold text-brand-600 dark:text-brand-400">{interestRate}% p.a.</span>
+                  <span className="text-xs text-ink-muted block">Interest</span>
+                  <span className="money text-brand-700 dark:text-brand-400">{interestRate}% a year</span>
                 </div>
               </div>
             </div>
 
             {/* Model A Statutory Protection Notice */}
-            <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 text-blue-900 dark:text-blue-200 text-xs space-y-1.5">
-              <div className="flex items-center gap-1.5 font-bold">
-                <ShieldCheck className="w-4 h-4 text-blue-600" />
-                <span>Model A Regulatory Compliance (RBI Paragraph 34):</span>
+            <div className="p-3 rounded-lg bg-brand-50 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-900/50 text-ink dark:text-brand-100 text-sm space-y-1.5">
+              <div className="flex items-center gap-1.5 font-semibold">
+                <ShieldCheck className="w-4 h-4 text-brand-600" aria-hidden="true" />
+                <span>You choose this loan yourself</span>
               </div>
-              <p className="text-xs leading-relaxed text-blue-800 dark:text-blue-300">
-                You are explicitly reviewing an individual borrower opportunity. In compliance with RBI Master Directions 2025, Bankscart enforces manual selection only. Automatic sweeps, algorithmic pooling, and fractional syndication are strictly disabled.
+              <p className="leading-relaxed text-ink-soft dark:text-brand-200">
+                Bankscart only lets you pick loans one by one. Nothing is invested for you automatically, and money is never
+                pooled across loans (RBI NBFC-P2P Directions 2025, para 34).
               </p>
             </div>
 
@@ -315,7 +316,7 @@ export function LenderCommitmentWorkflowModal({
                 onClick={() => setStep(2)}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               >
-                Proceed to Amount Selection
+                Next: choose an amount
               </Button>
             </div>
           </div>
@@ -325,12 +326,14 @@ export function LenderCommitmentWorkflowModal({
         {step === 2 && (
           <div className="space-y-4">
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Enter Investment Commitment Amount (₹)
+              <label htmlFor="commit-amount" className="block text-sm font-semibold text-ink dark:text-slate-300">
+                How much do you want to lend? (₹)
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-slate-400 font-bold">₹</span>
                 <input
+                  id="commit-amount"
+                  aria-describedby="commit-amount-help"
                   type="number"
                   min="100"
                   max="50000"
@@ -340,17 +343,17 @@ export function LenderCommitmentWorkflowModal({
                     setAmountRupees(Number(e.target.value));
                     setError(null);
                   }}
-                  className="w-full pl-8 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono"
+                  className="money w-full pl-8 pr-4 py-2 bg-white dark:bg-slate-900 border border-rule dark:border-slate-700 rounded-lg text-lg text-ink dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
                 />
               </div>
-              <span className="text-xs text-slate-500">
-                Minimum: ₹100 • Maximum per borrower: ₹50,000 (Statutory limit under Paragraph 28)
+              <span id="commit-amount-help" className="text-sm text-ink-muted">
+                Minimum ₹100. Up to ₹50,000 per borrower across all P2P platforms (RBI para 28).
               </span>
             </div>
 
             {/* Quick Amount Chips */}
             <div className="space-y-1.5">
-              <span className="text-xs font-medium text-slate-500">Quick Select:</span>
+              <span className="text-sm font-medium text-ink-muted">Quick amounts</span>
               <div className="flex flex-wrap gap-2">
                 {[1000, 5000, 10000, 25000, 50000].map((amt) => (
                   <button
@@ -360,7 +363,8 @@ export function LenderCommitmentWorkflowModal({
                       setAmountRupees(amt);
                       setError(null);
                     }}
-                    className={`px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-colors ${
+                    aria-pressed={amountRupees === amt}
+                    className={`px-2.5 py-1 rounded-md text-sm font-medium transition-colors ${
                       amountRupees === amt
                         ? 'bg-brand-600 text-white font-bold'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
@@ -375,8 +379,8 @@ export function LenderCommitmentWorkflowModal({
             {/* Real-time Limits Feedback Card */}
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-500">Single-Borrower Statutory Cap (Para 28):</span>
-                <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                <span className="text-ink-muted">Your amount against the ₹50,000 per-borrower limit</span>
+                <span className="font-semibold text-ink dark:text-slate-200">
                   ₹{formatRupees(amountRupees, false)} / ₹50,000
                 </span>
               </div>
@@ -387,8 +391,8 @@ export function LenderCommitmentWorkflowModal({
                 />
               </div>
               {amountRupees > 50000 && (
-                <p className="text-xs text-rose-600 font-medium">
-                  Amount exceeds the RBI statutory single-borrower cap of ₹50,000 across all P2P platforms.
+                <p role="alert" className="text-sm text-rose-600 font-medium">
+                  That&apos;s more than ₹50,000, the most you can lend to one borrower across all P2P platforms.
                 </p>
               )}
             </div>
@@ -404,7 +408,7 @@ export function LenderCommitmentWorkflowModal({
                 disabled={loading || amountRupees <= 0 || amountRupees > 50000}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               >
-                {loading ? 'Evaluating Limits...' : 'Calculate Indicative Yield'}
+                {loading ? 'Checking your limits…' : 'See expected returns'}
               </Button>
             </div>
           </div>
@@ -415,52 +419,52 @@ export function LenderCommitmentWorkflowModal({
           <div className="space-y-4">
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                  Transparent Indicative Calculations
+                <span className="font-semibold text-ink dark:text-slate-200">
+                  Expected returns
                 </span>
-                <Badge variant="info" size="sm">Estimate Only</Badge>
+                <Badge variant="info" size="sm">Estimate only</Badge>
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-slate-400 block">Commitment Principal</span>
-                  <span className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100">
+                  <span className="text-xs text-ink-muted block">You lend</span>
+                  <span className="money text-ink dark:text-slate-100">
                     ₹{formatRupees(amountRupees, false)}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-slate-400 block">Annual Interest Rate</span>
-                  <span className="text-sm font-bold font-mono text-brand-600 dark:text-brand-400">
-                    {previewData.indicativeAnnualRatePercent}% p.a.
+                  <span className="text-xs text-ink-muted block">Interest rate</span>
+                  <span className="money text-brand-700 dark:text-brand-400">
+                    {previewData.indicativeAnnualRatePercent}% a year
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-slate-400 block">Indicative Total Interest</span>
-                  <span className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                  <span className="text-xs text-ink-muted block">Expected interest</span>
+                  <span className="money text-credit">
                     ₹{formatRupees(Number(previewData.indicativeTotalInterestPaise) / 100, false)}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-slate-400 block">Indicative Total Receivable</span>
-                  <span className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100">
+                  <span className="text-xs text-ink-muted block">Expected total back</span>
+                  <span className="money text-ink dark:text-slate-100">
                     ₹{formatRupees(Number(previewData.indicativeTotalReceivablePaise) / 100, false)}
                   </span>
                 </div>
               </div>
 
-              <div className="p-2 rounded bg-slate-100 dark:bg-slate-800/80 text-xs flex justify-between items-center font-mono">
-                <span className="text-slate-500">Indicative Monthly Installment (EMI):</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">
+              <div className="p-2 rounded bg-slate-100 dark:bg-slate-800/80 flex justify-between items-center">
+                <span className="text-ink-muted">Expected monthly instalment</span>
+                <span className="money text-ink dark:text-slate-200">
                   ₹{formatRupees(Number(previewData.indicativeMonthlyEmiPaise) / 100, false)} / month
                 </span>
               </div>
             </div>
 
             {/* Mandatory Disclaimers Alert */}
-            <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-300 text-xs leading-relaxed space-y-1">
-              <div className="flex items-center gap-1.5 font-bold">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Statutory Risk Disclaimer (RBI Paragraph 46):</span>
+            <div className="p-3 rounded-lg bg-caution-soft border border-caution/30 text-ink dark:text-amber-300 leading-relaxed space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold">
+                <AlertTriangle className="w-4 h-4 text-caution shrink-0" aria-hidden="true" />
+                <span>Returns are not guaranteed (RBI para 46)</span>
               </div>
               <p>
                 {previewData.simulationDisclaimer ||
@@ -478,7 +482,7 @@ export function LenderCommitmentWorkflowModal({
                 onClick={() => setStep(4)}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               >
-                Review Statutory Consents
+                Next: read the declarations
               </Button>
             </div>
           </div>
@@ -487,11 +491,12 @@ export function LenderCommitmentWorkflowModal({
         {/* STEP 4: Model A Statutory Disclosures & Affirmative Consents */}
         {step === 4 && (
           <div className="space-y-4">
-            <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-600 dark:text-slate-400">
-              <span className="font-bold text-slate-900 dark:text-slate-100 block mb-1">
-                Mandatory Regulatory Acknowledgment (Model A)
+            <div className="p-3 bg-paper dark:bg-slate-900/60 border border-rule dark:border-slate-800 rounded-lg text-ink-soft dark:text-slate-400">
+              <span className="font-semibold text-ink dark:text-slate-100 block mb-1">
+                Read and accept each declaration
               </span>
-              Under RBI Master Direction – NBFC-P2P Directions, 2025, each declaration below must be affirmatively and un-ambiguously accepted before your sandbox commitment record is created.
+              Under RBI Master Direction – NBFC-P2P Directions, 2025, you must accept each statement below yourself before your
+              commitment is recorded. None of them are ticked for you.
             </div>
 
             {/* Un-prechecked Checkboxes */}
@@ -499,12 +504,21 @@ export function LenderCommitmentWorkflowModal({
               <label 
                 className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/40 cursor-pointer transition-colors"
                 onClick={() => setConsentModelA(!consentModelA)}
+                role="checkbox"
+                aria-checked={consentModelA}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    setConsentModelA(!consentModelA);
+                  }
+                }}
               >
                 <div className="mt-0.5 text-brand-600">
                   {consentModelA ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-slate-400" />}
                 </div>
-                <div className="text-xs leading-relaxed">
-                  <strong className="text-slate-900 dark:text-slate-100 block">
+                <div className="text-sm leading-relaxed">
+                  <strong className="text-ink dark:text-slate-100 block">
                     1. Model A Explicit Affirmative Selection (RBI Paragraph 34)
                   </strong>
                   I confirm that I have independently reviewed and affirmatively selected this specific individual borrower opportunity. I understand that automated portfolio pooling, auto-invest sweeps, and blind allocation are strictly prohibited.
@@ -514,12 +528,21 @@ export function LenderCommitmentWorkflowModal({
               <label 
                 className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/40 cursor-pointer transition-colors"
                 onClick={() => setConsentRiskDisclosure(!consentRiskDisclosure)}
+                role="checkbox"
+                aria-checked={consentRiskDisclosure}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    setConsentRiskDisclosure(!consentRiskDisclosure);
+                  }
+                }}
               >
                 <div className="mt-0.5 text-brand-600">
                   {consentRiskDisclosure ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-slate-400" />}
                 </div>
-                <div className="text-xs leading-relaxed">
-                  <strong className="text-slate-900 dark:text-slate-100 block">
+                <div className="text-sm leading-relaxed">
+                  <strong className="text-ink dark:text-slate-100 block">
                     2. Statutory Risk & Zero Guarantee Disclosure (RBI Paragraph 46)
                   </strong>
                   I acknowledge that peer-to-peer lending does not provide an assured return product and involves the risk of total loss of principal. Bankscart does NOT assure or guarantee return of principal or interest.
@@ -529,12 +552,21 @@ export function LenderCommitmentWorkflowModal({
               <label 
                 className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/40 cursor-pointer transition-colors"
                 onClick={() => setConsentSingleBorrowerCap(!consentSingleBorrowerCap)}
+                role="checkbox"
+                aria-checked={consentSingleBorrowerCap}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    setConsentSingleBorrowerCap(!consentSingleBorrowerCap);
+                  }
+                }}
               >
                 <div className="mt-0.5 text-brand-600">
                   {consentSingleBorrowerCap ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-slate-400" />}
                 </div>
-                <div className="text-xs leading-relaxed">
-                  <strong className="text-slate-900 dark:text-slate-100 block">
+                <div className="text-sm leading-relaxed">
+                  <strong className="text-ink dark:text-slate-100 block">
                     3. Single-Borrower Exposure Cap Certification (RBI Paragraph 28)
                   </strong>
                   I certify that my aggregate exposure to this borrower across all P2P platforms does not exceed ₹50,000 including this proposed commitment.
@@ -544,12 +576,21 @@ export function LenderCommitmentWorkflowModal({
               <label 
                 className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/40 cursor-pointer transition-colors"
                 onClick={() => setConsentAggregateCap(!consentAggregateCap)}
+                role="checkbox"
+                aria-checked={consentAggregateCap}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    setConsentAggregateCap(!consentAggregateCap);
+                  }
+                }}
               >
                 <div className="mt-0.5 text-brand-600">
                   {consentAggregateCap ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-slate-400" />}
                 </div>
-                <div className="text-xs leading-relaxed">
-                  <strong className="text-slate-900 dark:text-slate-100 block">
+                <div className="text-sm leading-relaxed">
+                  <strong className="text-ink dark:text-slate-100 block">
                     4. Aggregate Exposure Cap Certification (RBI Paragraph 26)
                   </strong>
                   I certify that my aggregate P2P exposure across all platforms does not exceed ₹50,00,000, and does not exceed ₹10,00,000 without a practicing CA net-worth certificate.
@@ -574,7 +615,7 @@ export function LenderCommitmentWorkflowModal({
                 }
                 rightIcon={<Lock className="w-3.5 h-3.5" />}
               >
-                {loading ? 'Recording Commitment...' : `Confirm Commitment of ₹${formatRupees(amountRupees, false)}`}
+                {loading ? 'Recording your commitment…' : `Commit ₹${formatRupees(amountRupees, false)}`}
               </Button>
             </div>
           </div>
@@ -587,37 +628,38 @@ export function LenderCommitmentWorkflowModal({
               <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h3 className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
-                Commitment Confirmed Successfully
+              <h3 className="text-base font-semibold text-emerald-900 dark:text-emerald-200">
+                Commitment recorded
               </h3>
-              <p className="text-xs text-emerald-700 dark:text-emerald-300">
-                Your Model A affirmative investment commitment for <strong className="font-mono">₹{formatRupees(amountRupees, false)}</strong> has been recorded in the platform audit ledger.
+              <p className="text-emerald-800 dark:text-emerald-300">
+                You committed <strong className="money">₹{formatRupees(amountRupees, false)}</strong> to this loan. It&apos;s saved in
+                the platform&apos;s audit record.
               </p>
             </div>
 
             {/* Audit Details Card */}
             <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
               <div className="flex justify-between items-center">
-                <span className="text-slate-500">Commitment UUID:</span>
+                <span className="text-ink-muted">Commitment ID</span>
                 <span className="font-mono font-bold text-xs text-slate-800 dark:text-slate-200">
                   {confirmedCommitment.commitmentUuid || confirmedCommitment.id}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-500">Status:</span>
-                <Badge variant="success" size="sm" dot>COMMITTED</Badge>
+                <span className="text-ink-muted">Status</span>
+                <Badge variant="success" size="sm" dot>Committed</Badge>
               </div>
               {confirmedCommitment.consentHash && (
                 <div className="space-y-1 pt-1 border-t border-slate-200 dark:border-slate-800">
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">Cryptographic Consent Hash:</span>
+                    <span className="text-ink-muted">Record of your declarations (hash)</span>
                     <button
                       type="button"
                       onClick={handleCopyHash}
                       className="text-xs text-brand-600 hover:underline flex items-center gap-1"
                     >
                       <Copy className="w-3 h-3" />
-                      {copiedHash ? 'Copied!' : 'Copy Hash'}
+                      {copiedHash ? 'Copied' : 'Copy'}
                     </button>
                   </div>
                   <div className="p-1.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs text-slate-600 dark:text-slate-400 break-all select-all">
@@ -629,11 +671,11 @@ export function LenderCommitmentWorkflowModal({
 
             {/* STRICT FINANCIAL ISOLATION NOTICE */}
             <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs space-y-1">
-              <div className="flex items-center gap-1.5 font-bold">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Sandbox Financial Isolation Notice:</span>
+              <div className="flex items-center gap-1.5 font-semibold">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                <span>Sandbox: no money has moved</span>
               </div>
-              <p className="text-xs leading-relaxed">
+              <p className="leading-relaxed">
                 Sandbox commitment record created. No money has been transferred, reserved, deposited, or disbursed. This is not a production loan or real-money investment.
               </p>
             </div>
@@ -644,7 +686,7 @@ export function LenderCommitmentWorkflowModal({
                 size="sm"
                 onClick={onClose}
               >
-                Close & View Portfolio
+                Close
               </Button>
             </div>
           </div>

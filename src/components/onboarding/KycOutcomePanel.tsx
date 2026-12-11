@@ -11,6 +11,7 @@
 import React from 'react';
 import { CheckCircle2, Clock, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { formatPersonName } from '@/lib/ui/format';
 
 export interface KycOutcome {
   status?: string;
@@ -116,7 +117,7 @@ export function KycOutcomePanel({ outcome }: { outcome: KycOutcome }) {
             {id.fullLegalName && (
               <tr>
                 <th scope="row" className="p-3 text-left font-semibold text-slate-500">Name (verified)</th>
-                <td className="p-3 text-right text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">{id.fullLegalName}</td>
+                <td className="p-3 text-right text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">{formatPersonName(id.fullLegalName)}</td>
               </tr>
             )}
             {id.panMasked && (

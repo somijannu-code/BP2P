@@ -26,6 +26,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 interface BorrowerProfileData {
   participantId?: string;
@@ -131,7 +132,7 @@ export default function BorrowerProfilePage() {
     try {
       const res = await fetch('/api/v1/borrower/profile', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({
           legalName: formData.legalName,
           phone: formData.phone,
@@ -183,8 +184,8 @@ export default function BorrowerProfilePage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Borrower Profile & Identity"
-        description="Manage your institutional personal details, verified residential address, and settlement bank coordinates."
+        title="Profile"
+        description="Your personal details, address, bank account and work information."
         breadcrumbs={[{ label: 'Profile' }]}
         badge={<KycStatusIndicator status={profile?.kycStatus || 'PENDING'} />}
       />
@@ -196,7 +197,7 @@ export default function BorrowerProfilePage() {
         </div>
       )}
 
-      {error && <ErrorState title="Profile Error" message={error} />}
+      {error && <ErrorState title="We couldn't save your profile" message={error} />}
 
       {/* Identity Protection Notice */}
       <div className="p-4 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between text-xs">
@@ -222,8 +223,8 @@ export default function BorrowerProfilePage() {
       <form onSubmit={handleSave} className="space-y-6">
         {/* Personal Details */}
         <FormSection
-          title="Personal Information"
-          description="Your legal name as registered in the national tax and identity databases."
+          title="Personal details"
+          description="Your name comes from your verified PAN and Aadhaar."
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -258,8 +259,8 @@ export default function BorrowerProfilePage() {
 
         {/* Residential Address */}
         <FormSection
-          title="Residential Address"
-          description="Current primary residence used for geographic verification and credit scoring."
+          title="Address"
+          description="Where you live now."
         >
           <div className="space-y-3">
             <div>
@@ -312,8 +313,8 @@ export default function BorrowerProfilePage() {
 
         {/* Bank Account Coordinates */}
         <FormSection
-          title="Bank Settlement Coordinates"
-          description="Designated bank account for loan disbursement and automated NACH / eNACH repayment deductions."
+          title="Bank account"
+          description="Your loan is paid into this account, and EMIs are collected from it."
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
@@ -360,8 +361,8 @@ export default function BorrowerProfilePage() {
 
         {/* Employment & Income */}
         <FormSection
-          title="Employment & Professional Background"
-          description="Capacity indicators used for algorithmic eligibility pre-checks and manual lender assessment."
+          title="Work and income"
+          description="Used to estimate what you can afford, and shown to lenders reviewing your request."
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -373,7 +374,7 @@ export default function BorrowerProfilePage() {
                 onChange={(e) => setFormData((p) => ({ ...p, employmentType: e.target.value }))}
                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
               >
-                <option value="SALARIED">Salaried Employee</option>
+                <option value="SALARIED">Salaried</option>
                 <option value="SELF_EMPLOYED">Self-Employed Professional</option>
                 <option value="BUSINESS_OWNER">Business Owner / Partner</option>
               </select>
@@ -425,7 +426,7 @@ export default function BorrowerProfilePage() {
             className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>{saving ? 'Saving Changes...' : 'Save Profile Changes'}</span>
+            <span>{saving ? 'Saving Changes...' : 'Save changes'}</span>
           </button>
         </div>
       </form>

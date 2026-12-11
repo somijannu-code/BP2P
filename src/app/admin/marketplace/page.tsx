@@ -53,9 +53,9 @@ export default function AdminMarketplaceOversightPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Marketplace Oversight (Model A)"
-        description="Read and supervision queue for individual borrower marketplace listings. Auto-matching and capital pooling are strictly absent."
-        breadcrumbs={[{ label: 'Marketplace Oversight' }]}
+        title="Marketplace"
+        description="Loan listings published by borrowers. Lenders choose each loan themselves; nothing is matched or pooled automatically."
+        breadcrumbs={[{ label: 'Marketplace' }]}
       />
 
       {msg && <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900">{msg}</div>}
@@ -63,7 +63,7 @@ export default function AdminMarketplaceOversightPage() {
       {loading ? (
         <AdminLoadingSkeleton />
       ) : error ? (
-        <AdminErrorState title="Marketplace Oversight Restricted" message={error.msg} forbidden={error.forbidden} onRetry={load} />
+        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={load} />
       ) : listings.length === 0 ? (
         <AdminEmptyState title="No marketplace listings" description="Listings appear when approved loan requests are published." />
       ) : (

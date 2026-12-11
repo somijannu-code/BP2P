@@ -3,28 +3,16 @@
 import React, { useState } from 'react';
 import {
   ShieldCheck,
-  Building,
   Scale,
-  Users,
   ArrowRight,
-  CheckCircle2,
-  AlertTriangle,
-  Lock,
-  Layers,
-  DollarSign,
-  HelpCircle,
-  TrendingUp,
-  FileText,
   ChevronDown,
   Landmark,
-  CreditCard,
   UserCheck,
-  ShieldAlert
+  ShieldAlert,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { PageHeader } from '@/components/layout/PageHeader';
 
 interface PublicLandingViewProps {
   setActiveTab: (tab: string) => void;
@@ -35,24 +23,24 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
 
   const faqs = [
     {
-      q: 'What is Peer-to-Peer (P2P) Lending under RBI regulations?',
-      a: 'P2P lending is an RBI-regulated financial marketplace model governed by the NBFC-P2P Directions, 2025. It enables individual and institutional lenders to directly fund vetted borrower loan applications without traditional commercial bank intermediation, operating through bank-trustee supervised escrow accounts.',
+      q: 'What is peer-to-peer (P2P) lending?',
+      a: 'People with money to lend fund loans for people who want to borrow, through a platform regulated by the Reserve Bank of India. Bankscart is built for the RBI NBFC-P2P Directions, 2025. No bank sits in the middle: money moves through escrow accounts held with a bank trustee.',
     },
     {
-      q: 'What is the Model A operating architecture?',
-      a: 'Under Model A, all loan commitments require explicit, manual matching where the lender affirmatively selects the individual borrower listing and approves the recipient prior to disbursement (RBI Paragraph 34). Automated investment pooling, algorithmic auto-invest sweeps, and blind peer portfolios are strictly prohibited.',
+      q: 'What does "you choose every loan" mean?',
+      a: 'Every lender looks at a borrower\'s listing and decides for themselves whether to fund it. Bankscart never matches lenders to loans automatically, never pools your money with others, and has no auto-invest.',
     },
     {
-      q: 'What are the statutory exposure limits across P2P platforms?',
-      a: 'Under Chapter III (Prudential Norms) of the RBI Master Direction 2025: (1) Single lender to same borrower exposure cannot exceed ₹50,000 (Paragraph 28); (2) Aggregate borrower borrowing across all P2P platforms is capped at ₹10,00,000 (Paragraph 27); (3) Aggregate lender exposure is capped at ₹50,00,000 with mandatory CA Net Worth certification required for investments over ₹10,00,000 (Paragraph 26); (4) Maximum loan tenure cannot exceed 36 months (Paragraph 29).',
+      q: 'How much can I lend or borrow?',
+      a: 'One lender can put at most ₹50,000 into any single borrower. A borrower can owe at most ₹10 lakh across all P2P platforms. A lender can have at most ₹50 lakh lent across all P2P platforms; above ₹10 lakh you need a chartered accountant\'s certificate showing a net worth of at least ₹50 lakh. Loans run for up to 36 months.',
     },
     {
-      q: 'How are lender and borrower funds secured and escrowed?',
-      a: 'Funds never pass through platform company accounts. Funds are segregated into two distinct bank-trustee supervised escrow accounts: Escrow 1 receives lender funds and disburses directly to approved borrowers; Escrow 2 collects repayments from borrowers and remits proceeds directly to lenders.',
+      q: 'Where does the money go?',
+      a: 'Never into Bankscart\'s own accounts. Lenders pay into the lenders\' escrow account, which pays the borrower. Borrowers repay into the borrowers\' escrow account, which pays the lenders. Money must leave escrow within one working day.',
     },
     {
-      q: 'Are returns guaranteed or capital assured?',
-      a: 'No. Under Paragraph 46 of the RBI Fair Practices Code, peer-to-peer lending is strictly unsecured. The platform does not guarantee principal recovery or interest returns. In the event of borrower default, lenders face the risk of total loss of principal.',
+      q: 'Are returns guaranteed?',
+      a: 'No. P2P loans are unsecured. Bankscart does not guarantee your principal or any interest. If a borrower does not repay, you can lose some or all of the money you lent.',
     },
   ];
 
@@ -97,227 +85,164 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
       {/* 2. How it works (borrower and lender journeys) */}
       <section id="how-it-works" className="space-y-4 scroll-mt-24">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            How P2P Lending Works
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Transparent two-sided marketplace journeys under RBI guidelines.
-          </p>
+          <h2 className="text-2xl font-semibold text-ink dark:text-slate-100 tracking-tight">How it works</h2>
+          <p className="text-sm text-ink-muted dark:text-slate-400 mt-1">Four steps on each side. Nothing happens without the person it affects saying yes.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Borrower Flow */}
           <Card>
             <CardHeader>
-              <CardTitle>Borrower Journey</CardTitle>
-              <CardDescription>From application to disbursal and flexible repayments</CardDescription>
+              <CardTitle>If you want to borrow</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex gap-3">
-                <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">1</span>
+            <CardContent>
+              <ol className="space-y-4">
+              <li className="flex gap-3">
+                <span className="w-6 h-6 rounded-full bg-brand-50 text-brand-700 font-semibold text-xs flex items-center justify-center shrink-0" aria-hidden="true">1</span>
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">KYC & Digital Onboarding</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">PAN verification, DigiLocker Aadhaar e-KYC, and penny-drop bank account validation.</p>
+                  <h4 className="text-sm font-semibold text-ink dark:text-slate-200">Verify who you are</h4>
+                  <p className="text-sm text-ink-muted dark:text-slate-400">Confirm your PAN, Aadhaar (through DigiLocker) and bank account.</p>
                 </div>
-              </div>
-
-              <div className="flex gap-3">
-                <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">2</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="w-6 h-6 rounded-full bg-brand-50 text-brand-700 font-semibold text-xs flex items-center justify-center shrink-0" aria-hidden="true">2</span>
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Credit Appraisal & Listing</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Automated underwriting evaluates CIBIL score, FOIR, and assigns risk grade (A to D) for marketplace listing.</p>
+                  <h4 className="text-sm font-semibold text-ink dark:text-slate-200">Get reviewed and listed</h4>
+                  <p className="text-sm text-ink-muted dark:text-slate-400">Two people review your request: one recommends, another decides. Approved requests are listed for lenders.</p>
                 </div>
-              </div>
-
-              <div className="flex gap-3">
-                <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">3</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="w-6 h-6 rounded-full bg-brand-50 text-brand-700 font-semibold text-xs flex items-center justify-center shrink-0" aria-hidden="true">3</span>
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Marketplace Funding</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Lenders manually inspect listing and commit slices up to ₹50,000 each until 100% funded.</p>
+                  <h4 className="text-sm font-semibold text-ink dark:text-slate-200">Lenders choose to fund you</h4>
+                  <p className="text-sm text-ink-muted dark:text-slate-400">Each lender decides on their own and can put in up to ₹50,000. You see every commitment.</p>
                 </div>
-              </div>
-
-              <div className="flex gap-3">
-                <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">4</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="w-6 h-6 rounded-full bg-brand-50 text-brand-700 font-semibold text-xs flex items-center justify-center shrink-0" aria-hidden="true">4</span>
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Disbursement & Repayment</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Funds disburse from Escrow 1. Borrower repays monthly EMIs into Escrow 2 via NACH/e-Mandate.</p>
+                  <h4 className="text-sm font-semibold text-ink dark:text-slate-200">Receive the money and repay</h4>
+                  <p className="text-sm text-ink-muted dark:text-slate-400">The loan is paid from the lenders&apos; escrow account. You repay monthly into the borrowers&apos; escrow account.</p>
                 </div>
-              </div>
+              </li>
+              </ol>
             </CardContent>
           </Card>
 
-          {/* Lender Flow */}
           <Card>
             <CardHeader>
-              <CardTitle>Lender / Investor Journey</CardTitle>
-              <CardDescription>Curating individual loans with transparent risk disclosures</CardDescription>
+              <CardTitle>If you want to lend</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex gap-3">
-                <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">1</span>
+            <CardContent>
+              <ol className="space-y-4">
+              <li className="flex gap-3">
+                <span className="w-6 h-6 rounded-full bg-brand-50 text-brand-700 font-semibold text-xs flex items-center justify-center shrink-0" aria-hidden="true">1</span>
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Registration & CA Net Worth Certification</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Complete e-KYC. Investors lending over ₹10 Lakhs submit practicing CA Net Worth certificate (min ₹50L).</p>
+                  <h4 className="text-sm font-semibold text-ink dark:text-slate-200">Verify who you are</h4>
+                  <p className="text-sm text-ink-muted dark:text-slate-400">Complete identity checks. To lend more than ₹10 lakh in total, add a chartered accountant&apos;s net-worth certificate.</p>
                 </div>
-              </div>
-
-              <div className="flex gap-3">
-                <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">2</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="w-6 h-6 rounded-full bg-brand-50 text-brand-700 font-semibold text-xs flex items-center justify-center shrink-0" aria-hidden="true">2</span>
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Manual Marketplace Discovery</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Inspect anonymized borrower profiles, credit grade, interest rate, tenure, and repayment capacity.</p>
+                  <h4 className="text-sm font-semibold text-ink dark:text-slate-200">Browse loans</h4>
+                  <p className="text-sm text-ink-muted dark:text-slate-400">See each borrower&apos;s request, purpose, rate, term and repayment capacity. Personal details stay private.</p>
                 </div>
-              </div>
-
-              <div className="flex gap-3">
-                <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">3</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="w-6 h-6 rounded-full bg-brand-50 text-brand-700 font-semibold text-xs flex items-center justify-center shrink-0" aria-hidden="true">3</span>
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Affirmative Consent & Commitment</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Explicitly approve recipient under Paragraph 34 and sign Fair Practices risk disclosure under Paragraph 46.</p>
+                  <h4 className="text-sm font-semibold text-ink dark:text-slate-200">Choose and confirm</h4>
+                  <p className="text-sm text-ink-muted dark:text-slate-400">Pick the loans you want and confirm each one yourself, after reading the risk disclosure.</p>
                 </div>
-              </div>
-
-              <div className="flex gap-3">
-                <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">4</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="w-6 h-6 rounded-full bg-brand-50 text-brand-700 font-semibold text-xs flex items-center justify-center shrink-0" aria-hidden="true">4</span>
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Monthly Returns Servicing</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Principal and interest recovered monthly via Escrow 2 with full subledger accounting and statements.</p>
+                  <h4 className="text-sm font-semibold text-ink dark:text-slate-200">Get repaid monthly</h4>
+                  <p className="text-sm text-ink-muted dark:text-slate-400">Repayments reach you from the borrowers&apos; escrow account, with a statement for every rupee.</p>
                 </div>
-              </div>
+              </li>
+              </ol>
             </CardContent>
           </Card>
         </div>
       </section>
 
-      {/* 3. Model A vs Prohibited Auto-Invest Comparison Table */}
+      {/* 3. You choose every loan: Bankscart vs auto-invest (not offered) */}
       <section id="model-a" className="space-y-4 scroll-mt-24">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            You choose every loan — nothing is auto-invested
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Understanding the legal framework governing transparent manual marketplace operations.
+          <h2 className="text-2xl font-semibold text-ink dark:text-slate-100 tracking-tight">You choose every loan</h2>
+          <p className="text-sm text-ink-muted dark:text-slate-400 mt-1">
+            Some platforms invest your money for you. The RBI does not allow that, and Bankscart does not offer it.
           </p>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
-          <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827]">
+          <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19]/60">
-                <th className="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400">Architectural Attribute</th>
-                <th className="px-4 py-3 font-semibold text-brand-700 dark:text-brand-400">Bankscart (Model A Enforced)</th>
-                <th className="px-4 py-3 font-semibold text-rose-700 dark:text-rose-400">Prohibited Auto-Invest (FMPP)</th>
+              <tr className="border-b border-rule dark:border-slate-800 bg-paper dark:bg-[#0B0F19]/60">
+                <th scope="col" className="px-4 py-3 font-semibold text-ink-muted dark:text-slate-400"><span className="sr-only">Question</span></th>
+                <th scope="col" className="px-4 py-3 font-semibold text-brand-700 dark:text-brand-400">On Bankscart</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-debit dark:text-rose-400">Auto-invest (not allowed, not offered)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <tbody className="divide-y divide-rule dark:divide-slate-800/80">
               <tr>
-                <td className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200">Matching Mechanism</td>
-                <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
-                  Manual marketplace inspection with affirmative lender approval before disbursement (Paragraph 34).
-                </td>
-                <td className="px-4 py-3 text-slate-500 dark:text-slate-400">
-                  Algorithmic matching, automatic diversification sweeps, blind portfolio pooling.
-                </td>
+                <th scope="row" className="px-4 py-3 font-semibold text-ink dark:text-slate-200">Who picks the loan?</th>
+                <td className="px-4 py-3 text-ink-soft dark:text-slate-300">You do. You read each listing and confirm each loan yourself before any money moves.</td>
+                <td className="px-4 py-3 text-ink-muted dark:text-slate-400">An algorithm spreads your money across loans you never see.</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200">Risk Disclosure</td>
-                <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
-                  Explicit affirmative declaration of unsecured risk & potential loss of principal (Paragraph 46).
-                </td>
-                <td className="px-4 py-3 text-slate-500 dark:text-slate-400">
-                  Promoted as assured-return or fixed-tenure deposit equivalent.
-                </td>
+                <th scope="row" className="px-4 py-3 font-semibold text-ink dark:text-slate-200">Is my money pooled?</th>
+                <td className="px-4 py-3 text-ink-soft dark:text-slate-300">No. Each commitment is yours, to one borrower, and shown in your statement.</td>
+                <td className="px-4 py-3 text-ink-muted dark:text-slate-400">Money is pooled across loan slices you cannot inspect.</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200">Regulatory Standing</td>
-                <td className="px-4 py-3 text-emerald-600 dark:text-emerald-400 font-semibold">
-                  The model the RBI NBFC-P2P Directions require.
-                </td>
-                <td className="px-4 py-3 text-rose-600 dark:text-rose-400 font-semibold">
-                  Prohibited by the RBI Directions — not offered.
-                </td>
+                <th scope="row" className="px-4 py-3 font-semibold text-ink dark:text-slate-200">How much in one borrower?</th>
+                <td className="px-4 py-3 text-ink-soft dark:text-slate-300">At most ₹50,000 from you to any one borrower.</td>
+                <td className="px-4 py-3 text-ink-muted dark:text-slate-400">Concentration is hidden inside the pool.</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200">Concentration Cap</td>
-                <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
-                  Enforced ₹50,000 maximum per lender per borrower (Paragraph 28).
-                </td>
-                <td className="px-4 py-3 text-slate-500 dark:text-slate-400">
-                  Hidden pooling across uninspected loan tranches.
-                </td>
+                <th scope="row" className="px-4 py-3 font-semibold text-ink dark:text-slate-200">Are returns promised?</th>
+                <td className="px-4 py-3 text-ink-soft dark:text-slate-300">No. You confirm that you understand the loan is unsecured and you can lose principal.</td>
+                <td className="px-4 py-3 text-ink-muted dark:text-slate-400">Often sold like a fixed deposit with an assured return.</td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p className="text-xs text-ink-muted dark:text-slate-400">
+          Rules referred to: RBI NBFC-P2P Directions, 2025 — lender approval of each borrower (paragraph 34), exposure limits (paragraphs 26–29) and risk disclosure (paragraph 46).
+        </p>
       </section>
 
       {/* 4. Safeguards */}
       <section id="safeguards" className="space-y-4 scroll-mt-24">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">Safeguards built in</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Limits, escrow controls and checks that apply to every loan on the platform.</p>
+          <h2 className="text-2xl font-semibold text-ink dark:text-slate-100 tracking-tight">Safeguards</h2>
+          <p className="text-sm text-ink-muted dark:text-slate-400 mt-1">Limits and checks that apply to every loan on the platform.</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="space-y-2 p-5">
-            <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 text-brand-600 dark:text-brand-400 flex items-center justify-center">
-              <Scale className="w-5 h-5" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Prudential Exposure Caps</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Enforces ₹50k single-borrower limit, ₹50L lender limit, and ₹10L borrower borrowing cap under Paragraphs 26–30.
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="space-y-2 p-5">
-            <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <Landmark className="w-5 h-5" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Dual Escrow Control</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Separate Lenders&apos; and Borrowers&apos; escrow accounts, to be held with an independent bank trustee. Money must leave escrow within one day.
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="space-y-2 p-5">
-            <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <UserCheck className="w-5 h-5" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Rigorous Underwriting</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Identity verification, bank-account checks and a two-person credit review before any listing.
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="space-y-2 p-5">
-            <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">DPDP Privacy Ledger</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Itemized purpose-by-purpose consent records and statutory data retention schedules under DPDP Act, 2023.
-            </p>
-          </CardContent>
-        </Card>
+          {[
+            { icon: <Scale className="w-5 h-5" />, t: 'Lending limits', d: '₹50,000 per lender per borrower, ₹10 lakh per borrower and ₹50 lakh per lender across all P2P platforms.' },
+            { icon: <Landmark className="w-5 h-5" />, t: 'Two escrow accounts', d: 'Separate accounts for lenders\' and borrowers\' money, to be held with an independent bank trustee. Money leaves escrow within one working day.' },
+            { icon: <UserCheck className="w-5 h-5" />, t: 'Two-person review', d: 'Identity and bank-account checks, then one person recommends and another decides before anything is listed.' },
+            { icon: <ShieldCheck className="w-5 h-5" />, t: 'Your data, your consent', d: 'We record what you agreed to and why, and keep data only as long as the law requires (DPDP Act, 2023).' },
+          ].map((c) => (
+            <Card key={c.t}>
+              <CardContent className="space-y-2 p-5">
+                <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center" aria-hidden="true">{c.icon}</div>
+                <h3 className="text-base font-semibold text-ink dark:text-slate-100">{c.t}</h3>
+                <p className="text-sm text-ink-muted dark:text-slate-400 leading-relaxed">{c.d}</p>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       </section>
 
       {/* 5. Frequently Asked Questions */}
       <section id="faq" className="space-y-4 scroll-mt-24">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            Frequently Asked Questions
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Clear institutional answers regarding platform operations and regulatory boundaries.
-          </p>
+          <h2 className="text-2xl font-semibold text-ink dark:text-slate-100 tracking-tight">Questions people ask</h2>
         </div>
 
         <div className="space-y-2">
@@ -332,7 +257,7 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
                   type="button"
                   onClick={() => setOpenFaq(isOpen ? null : idx)}
                   aria-expanded={isOpen}
-                  className="w-full flex items-center justify-between p-4 text-left text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  className="w-full flex items-center justify-between p-4 text-left text-sm font-semibold text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   <span>{faq.q}</span>
                   <ChevronDown
@@ -342,7 +267,7 @@ export function PublicLandingView({ setActiveTab }: PublicLandingViewProps) {
                   />
                 </button>
                 {isOpen && (
-                  <div className="px-4 pb-4 pt-1 text-xs text-slate-600 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800/60 leading-relaxed">
+                  <div className="px-4 pb-4 pt-1 text-sm text-ink-soft dark:text-slate-400 border-t border-slate-100 dark:border-slate-800/60 leading-relaxed">
                     {faq.a}
                   </div>
                 )}
