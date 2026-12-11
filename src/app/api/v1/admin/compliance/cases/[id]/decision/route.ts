@@ -5,6 +5,7 @@
 // supplying another user id, which bypassed maker-checker segregation of duties.)
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { MakerCheckerEngine } from '@/lib/compliance/maker-checker';
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     const msg = String(err?.message || 'Compliance decision failed.');
     const selfApproval = msg.includes('Segregation of Duties');
     return NextResponse.json(
-      { success: false, error: msg, code: selfApproval ? 'MAKER_CHECKER_SELF_APPROVAL_BLOCKED' : 'COMPLIANCE_ERROR' },
+      { success: false, error: redactInternal(msg), code: selfApproval ? 'MAKER_CHECKER_SELF_APPROVAL_BLOCKED' : 'COMPLIANCE_ERROR' },
       { status: selfApproval ? 403 : 400 }
     );
   }

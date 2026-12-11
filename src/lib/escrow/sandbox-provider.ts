@@ -1,6 +1,7 @@
 // =============================================================================
 // Sandbox Trustee Escrow Provider Adapter & Simulator
-// Simulates: ICICI Trusteeship Services Limited Dual Escrow API
+// Simulates: a dual escrow (Lenders' / Borrowers') trustee API. No trustee or escrow bank has been
+// appointed yet — names below are explicit placeholders, never a real institution.
 // Enforces: Server-Side Financial Execution Gate & Idempotency
 // =============================================================================
 
@@ -42,9 +43,9 @@ export class SandboxEscrowProvider implements IEscrowProvider {
         id: '1',
         accountUuid: accountUuid,
         accountNumber: isColl ? '999000333444' : '999000111222',
-        ifscCode: 'ICIC0000011',
-        trusteeName: 'ICICI Trusteeship Services Limited',
-        bankName: 'ICICI Bank Limited',
+        ifscCode: 'SBXN0000011', // sandbox placeholder, not a real branch
+        trusteeName: 'Escrow trustee (to be appointed) — sandbox',
+        bankName: 'Escrow bank (to be appointed) — sandbox',
         accountType: isColl ? 'COLLECTION' : 'DISBURSEMENT',
         reportedBalancePaise: 5000000000n, // ₹5,00,00,000 sandbox float
         currency: 'INR',
@@ -104,7 +105,7 @@ export class SandboxEscrowProvider implements IEscrowProvider {
 
     const status = isSyntheticFailure ? 'FAILED' : isSyntheticUnknown ? 'UNKNOWN' : 'SUCCESS';
     const utrNumber = isSyntheticFailure ? undefined : `ICICR5202611${Math.floor(10000000 + Math.random() * 90000000)}`;
-    const providerReference = `ICICI-ESC-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const providerReference = `SBX-ESC-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const failureReason = isSyntheticFailure ? 'BENEFICIARY_ACCOUNT_INVALID_OR_DORMANT' : undefined;
 
     // 4. Record Escrow Transfer Request in Audit Table

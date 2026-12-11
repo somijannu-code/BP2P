@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { redactInternal } from '@/lib/http/safe-error';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { LenderOnboardingService, LenderOnboardingInput } from '@/lib/onboarding/lender';
 
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: err.message,
+        error: redactInternal(err.message),
         code: 'LENDER_ONBOARDING_ERROR',
       },
       { status: 400 }

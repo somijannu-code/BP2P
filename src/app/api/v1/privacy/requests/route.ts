@@ -5,6 +5,7 @@
 // Strict IDOR/BOLA prevention: participantId resolved solely from verified session.
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -108,7 +109,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, code: 'PRIVACY_FETCH_ERROR', error: err.message || 'Unable to load privacy governance records.' },
+      { success: false, code: 'PRIVACY_FETCH_ERROR', error: redactInternal(err.message) || 'Unable to load privacy governance records.' },
       { status: 500 }
     );
   }
@@ -162,7 +163,7 @@ export async function POST(req: NextRequest) {
       return RBACGuard.handleAuthError(err);
     }
     return NextResponse.json(
-      { success: false, code: 'PRIVACY_SUBMIT_ERROR', error: msg || 'Failed to submit privacy request.' },
+      { success: false, code: 'PRIVACY_SUBMIT_ERROR', error: redactInternal(msg) || 'Failed to submit privacy request.' },
       { status: 500 }
     );
   }

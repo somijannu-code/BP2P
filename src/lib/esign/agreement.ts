@@ -72,7 +72,7 @@ export class LoanAgreementService {
     if (lenders.length === 0) {
       lenders.push({
         id: 'LND_SYNDICATE',
-        name: 'LenDenClub Peer Lender Syndicate',
+        name: 'Participating lenders (each named in the agreement schedule)',
         role: 'LENDER',
         pan: 'XXXXX1234X',
         aadhaarLast4: '1234',
@@ -116,19 +116,19 @@ export class LoanAgreementService {
     const statutoryDisclosures = [
       'This digital loan contract is executed under Section 10A of the Information Technology Act, 2000.',
       'The loan is uncollateralized and facilitated through RBI-registered NBFC-P2P guidelines.',
-      'Funds transfer is executed directly through the dual trustee escrow account maintained with ICICI Trusteeship Services Limited.',
-      'Default in monthly EMI repayment will be reported to TransUnion CIBIL, Equifax, and CRIF High Mark.',
+      'Funds move only through the dual escrow accounts (Lenders\' and Borrowers\') operated by an escrow trustee, to be appointed before any live operation.',
+      'Repayment conduct will be reported to Credit Information Companies only after Bankscart is registered with the RBI and holds CIC membership.',
     ];
 
     const contractText = `
 PEER-TO-PEER MASTER LOAN AGREEMENT
-Contract Ref: LDC-LOAN-${loanId} • Document Version: 1
+Contract Ref: BC-LOAN-${loanId} • Document Version: 1
 Template: ${this.DEFAULT_TEMPLATE_ID}
 
 1. PARTIES:
 Borrower: ${borrowerParty.name} (PAN: ${borrowerParty.pan}, Aadhaar Ref: XXXX-${borrowerParty.aadhaarLast4})
-Facilitator: Innofin Solutions Private Limited (LenDenClub)
-Trustee Escrow: ICICI Trusteeship Services Limited
+Facilitator: Bankscart (sandbox; not yet registered with the RBI)
+Escrow trustee: to be appointed
 
 2. LOAN TERMS & DISCLOSURES:
 - Sanctioned Principal: ${Money.toRupeesString(terms.sanctionedPrincipalPaise)}

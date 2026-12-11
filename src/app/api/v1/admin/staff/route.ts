@@ -6,6 +6,7 @@
 //                               display name (Phase 65P: SET_DISPLAY_NAME; staff only; audit-logged)
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { ADMIN_ROLE_DEFINITIONS, AdminRbacService } from '@/lib/admin/admin-rbac';
@@ -16,7 +17,7 @@ import { normalizeDisplayName } from '@/lib/admin/staff-names';
 
 function invalidName(err: unknown) {
   const msg = err instanceof Error ? err.message : '';
-  return /^INVALID_DISPLAY_NAME/.test(msg) ? NextResponse.json({ success: false, code: 'INVALID_DISPLAY_NAME', error: msg }, { status: 400 }) : null;
+  return /^INVALID_DISPLAY_NAME/.test(msg) ? NextResponse.json({ success: false, code: 'INVALID_DISPLAY_NAME', error: redactInternal(msg) }, { status: 400 }) : null;
 }
 
 export const dynamic = 'force-dynamic';

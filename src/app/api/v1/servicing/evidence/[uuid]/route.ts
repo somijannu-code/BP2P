@@ -5,6 +5,7 @@
 // DELETE /api/v1/servicing/evidence/[uuid] -> Lawful post-retention deletion (enforces Legal Hold & PMLA 5-yr)
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -139,15 +140,15 @@ export async function GET(
     }
     const msg = err?.message || 'Unable to retrieve servicing evidence.';
     if (msg.includes('UNAUTHORIZED_EVIDENCE_ACCESS')) {
-      return NextResponse.json({ success: false, code: 'UNAUTHORIZED_EVIDENCE_ACCESS', error: msg }, { status: 403 });
+      return NextResponse.json({ success: false, code: 'UNAUTHORIZED_EVIDENCE_ACCESS', error: redactInternal(msg) }, { status: 403 });
     }
     if (msg.includes('TAMPERED_EVIDENCE') || msg.includes('ERR_CORRUPT_EVIDENCE_OBJECT')) {
-      return NextResponse.json({ success: false, code: 'TAMPERED_OR_CORRUPT_EVIDENCE', error: msg }, { status: 422 });
+      return NextResponse.json({ success: false, code: 'TAMPERED_OR_CORRUPT_EVIDENCE', error: redactInternal(msg) }, { status: 422 });
     }
     if (msg.includes('ERR_EVIDENCE_FILE_NOT_FOUND')) {
-      return NextResponse.json({ success: false, code: 'ERR_EVIDENCE_FILE_NOT_FOUND', error: msg }, { status: 404 });
+      return NextResponse.json({ success: false, code: 'ERR_EVIDENCE_FILE_NOT_FOUND', error: redactInternal(msg) }, { status: 404 });
     }
-    return NextResponse.json({ success: false, code: 'EVIDENCE_READ_FAILED', error: msg }, { status: 500 });
+    return NextResponse.json({ success: false, code: 'EVIDENCE_READ_FAILED', error: redactInternal(msg) }, { status: 500 });
   }
 }
 
@@ -210,9 +211,9 @@ export async function PATCH(
     }
     const msg = err?.message || 'Unable to update Legal Hold status.';
     if (msg.includes('CSRF') || msg.includes('UNAUTHORIZED_LEGAL_HOLD_MUTATION')) {
-      return NextResponse.json({ success: false, code: 'UNAUTHORIZED_LEGAL_HOLD_MUTATION', error: msg }, { status: 403 });
+      return NextResponse.json({ success: false, code: 'UNAUTHORIZED_LEGAL_HOLD_MUTATION', error: redactInternal(msg) }, { status: 403 });
     }
-    return NextResponse.json({ success: false, code: 'LEGAL_HOLD_UPDATE_FAILED', error: msg }, { status: 400 });
+    return NextResponse.json({ success: false, code: 'LEGAL_HOLD_UPDATE_FAILED', error: redactInternal(msg) }, { status: 400 });
   }
 }
 
@@ -282,7 +283,7 @@ export async function DELETE(
     }
     const msg = err?.message || 'Unable to delete servicing evidence.';
     if (msg.includes('CSRF') || msg.includes('UNAUTHORIZED_EVIDENCE_DELETION')) {
-      return NextResponse.json({ success: false, code: 'UNAUTHORIZED_EVIDENCE_DELETION', error: msg }, { status: 403 });
+      return NextResponse.json({ success: false, code: 'UNAUTHORIZED_EVIDENCE_DELETION', error: redactInternal(msg) }, { status: 403 });
     }
     if (
       msg.includes('LEGAL_HOLD_DELETION_PROHIBITED') ||
@@ -290,11 +291,11 @@ export async function DELETE(
       msg.includes('ERR_EVIDENCE_REFERENCED_BY_ACTIVE_CASE')
     ) {
       const code = msg.includes(':') ? msg.split(':')[0] : 'RETENTION_OR_LEGAL_HOLD_BLOCKED';
-      return NextResponse.json({ success: false, code, error: msg }, { status: 409 });
+      return NextResponse.json({ success: false, code, error: redactInternal(msg) }, { status: 409 });
     }
     if (msg.includes('ERR_EVIDENCE_FILE_NOT_FOUND')) {
-      return NextResponse.json({ success: false, code: 'ERR_EVIDENCE_FILE_NOT_FOUND', error: msg }, { status: 404 });
+      return NextResponse.json({ success: false, code: 'ERR_EVIDENCE_FILE_NOT_FOUND', error: redactInternal(msg) }, { status: 404 });
     }
-    return NextResponse.json({ success: false, code: 'EVIDENCE_DELETE_FAILED', error: msg }, { status: 500 });
+    return NextResponse.json({ success: false, code: 'EVIDENCE_DELETE_FAILED', error: redactInternal(msg) }, { status: 500 });
   }
 }

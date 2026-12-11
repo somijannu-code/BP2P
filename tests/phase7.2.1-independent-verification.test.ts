@@ -105,7 +105,7 @@ export async function runPhase721VerificationTests(): Promise<{ passed: number; 
 
       // A.2: Fabricating environment variables alone fails closed without database record
       process.env.RBI_REGISTRATION_STATUS = 'GRANTED';
-      process.env.RBI_COR_NUMBER = 'N-13.02324';
+      process.env.RBI_COR_NUMBER = 'N-99.99999'; // synthetic
       process.env.RBI_COMMENCEMENT_APPROVAL = 'GRANTED';
       RbiRegistrationGovernance.clearCache();
 
@@ -222,12 +222,13 @@ export async function runPhase721VerificationTests(): Promise<{ passed: number; 
         maker_user_id: 1,
         checker_user_id: 2,
         effective_date: '2026-01-01',
-        cor_number: 'N-13.02324',
-        cin: 'U65999MH2015PTC261672',
-        legal_entity_name: 'Innofin Solutions Private Limited',
-        board_resolution_reference: 'BR-2026-01-10',
+        // Synthetic fixture values only (no real company, CIN or RBI certificate).
+        cor_number: 'N-99.99999',
+        cin: 'U99999MH2026PTC999999',
+        legal_entity_name: 'Synthetic Test Entity Private Limited',
+        board_resolution_reference: 'BR-TEST-0001',
         board_resolution_date: '2026-01-10',
-        rbi_commencement_letter_ref: 'CO.DNBS.No.S1042/13.02.001/2025-26',
+        rbi_commencement_letter_ref: 'TEST/LETTER/0001',
         rbi_commencement_letter_date: '2026-01-15',
         independent_verification_evidence: { audit_verified: true },
       });

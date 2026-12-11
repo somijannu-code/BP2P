@@ -104,7 +104,7 @@ export class FinancialExecutionGate {
   }
 
   /**
-   * Gate: Live Escrow Transfers (ICICI Trustee)
+   * Gate: Live Escrow Transfers (escrow trustee — to be appointed)
    * Must fail closed unless environment is strictly 'production', RBI CoR is granted, NOF >= ₹2 Cr, AND LIVE_ESCROW_ENABLED is 'true'
    */
   public static isLiveEscrowAllowed(): boolean {

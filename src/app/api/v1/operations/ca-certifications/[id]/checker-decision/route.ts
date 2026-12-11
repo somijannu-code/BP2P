@@ -4,6 +4,7 @@
 // Phase 22.1: Independent Commitment Integrity & CA Certification Audit
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { CaCertificationService } from '@/lib/compliance/ca-certification-service';
@@ -98,7 +99,7 @@ export async function POST(
       {
         success: false,
         code,
-        error: err.message || 'Failed to record checker decision.',
+        error: redactInternal(err.message) || 'Failed to record checker decision.',
       },
       { status }
     );

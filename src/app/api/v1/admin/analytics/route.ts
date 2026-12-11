@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { redactInternal } from '@/lib/http/safe-error';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
 
@@ -162,7 +163,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error('Error fetching admin analytics:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to aggregate analytics' },
+      { success: false, error: redactInternal(error.message) || 'Failed to aggregate analytics' },
       { status: 500 }
     );
   }

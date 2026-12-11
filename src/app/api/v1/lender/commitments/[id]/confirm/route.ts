@@ -6,6 +6,7 @@
 // Scope Boundary: TOTAL FINANCIAL ISOLATION (Zero real loans, zero escrow movements)
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { LenderCommitmentService } from '@/lib/lender-commitment/service';
@@ -117,7 +118,7 @@ export async function POST(
       {
         success: false,
         code,
-        error: err.message || 'Failed to confirm investment commitment.',
+        error: redactInternal(err.message) || 'Failed to confirm investment commitment.',
       },
       { status }
     );

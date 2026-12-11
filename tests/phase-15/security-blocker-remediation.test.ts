@@ -730,7 +730,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
   await test('SEC-12: TOTP auth URI respects TOTP_ISSUER environment override without breaking RFC 6238 math', async () => {
     const secret = TotpMfa.generateSecret();
     const defaultUri = TotpMfa.buildOtpAuthUri('test@bankscart.com', secret);
-    assert(defaultUri.includes('issuer=LenDenClub-Staging'));
+    assert(defaultUri.includes('issuer=Bankscart-Sandbox'));
 
     const origIssuer = process.env.TOTP_ISSUER;
     process.env.TOTP_ISSUER = 'Bankscart';

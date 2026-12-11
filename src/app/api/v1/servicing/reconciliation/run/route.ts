@@ -4,6 +4,7 @@
 // Phase 26: Servicing Reconciliation Run & Anomaly Detection
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { ReconciliationService } from '@/lib/servicing/reconciliation-service';
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
       {
         success: false,
         code: error.message.includes(':') ? error.message.split(':')[0] : 'RECONCILIATION_FAILED',
-        error: error.message,
+        error: redactInternal(error.message),
       },
       { status: 400 }
     );

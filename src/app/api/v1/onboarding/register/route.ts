@@ -5,6 +5,7 @@
 // Terms Consent & Email Verification Initiation
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/db/client';
 import { StagingAuthService } from '@/lib/auth/staging-auth-service';
@@ -165,13 +166,13 @@ export async function POST(req: NextRequest) {
     const msg = err.message || 'Registration failed';
     if (msg.includes('PRIVILEGED_SELF_REGISTRATION_FORBIDDEN')) {
       return NextResponse.json(
-        { success: false, code: 'PRIVILEGED_SELF_REGISTRATION_FORBIDDEN', error: msg },
+        { success: false, code: 'PRIVILEGED_SELF_REGISTRATION_FORBIDDEN', error: redactInternal(msg) },
         { status: 403 }
       );
     }
     if (msg.includes('WEAK_PASSWORD') || msg.includes('INVALID_EMAIL')) {
       return NextResponse.json(
-        { success: false, code: 'VALIDATION_ERROR', error: msg },
+        { success: false, code: 'VALIDATION_ERROR', error: redactInternal(msg) },
         { status: 400 }
       );
     }

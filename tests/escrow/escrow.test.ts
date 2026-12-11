@@ -38,7 +38,7 @@ export async function runEscrowTests(): Promise<{ passed: number; failed: number
     // 1. Account Info Retrieval
     const disbAcc = await provider.getAccountInfo('ESC_DISB_01');
     assert(disbAcc.accountType === 'DISBURSEMENT', 'Disbursement escrow account type verified');
-    assert(disbAcc.trusteeName.includes('ICICI Trusteeship'), 'ICICI Trusteeship assigned as trustee');
+    assert(/to be appointed/i.test(disbAcc.trusteeName) && !/ICICI|Trusteeship Services/i.test(disbAcc.trusteeName), 'No real trustee is named until one is appointed');
 
     const collAcc = await provider.getAccountInfo('ESC_COLL_01');
     assert(collAcc.accountType === 'COLLECTION', 'Collection escrow account type verified');

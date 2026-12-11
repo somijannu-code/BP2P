@@ -4,6 +4,7 @@
 // Phase 26: Model A Repayment Schedule & Installment Progress
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
@@ -104,7 +105,7 @@ export async function GET(
       {
         success: false,
         code: error.message.includes(':') ? error.message.split(':')[0] : 'RETRIEVAL_FAILED',
-        error: error.message,
+        error: redactInternal(error.message),
       },
       { status: 400 }
     );

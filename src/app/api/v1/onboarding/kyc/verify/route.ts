@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { redactInternal } from '@/lib/http/safe-error';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PanVerificationAdapter } from '@/lib/kyc/adapters/pan-adapter';
 import { BankAccountVerificationAdapter } from '@/lib/kyc/adapters/bank-adapter';
@@ -40,6 +41,6 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 400 });
+    return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 400 });
   }
 }

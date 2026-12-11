@@ -158,7 +158,7 @@ export async function GET(req: NextRequest) {
 
   checks.escrow_trustee = {
     status: 'SIMULATED',
-    notes: 'Dual Escrow (ICICI Trustee Services Limited) simulated; live bank credentials & trustee agreements pending',
+    notes: 'Dual escrow simulated; trustee and escrow bank not yet appointed; live bank credentials and trustee agreements pending',
   };
 
   const notifStatus = NotificationProviderService.getProviderStatus();

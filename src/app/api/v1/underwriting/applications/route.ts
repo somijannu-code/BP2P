@@ -5,7 +5,7 @@
 // Phase 19: Borrower Underwriting, Credit Assessment & Rule Engine Foundation
 // =============================================================================
 
-import { internalErrorMessage } from '@/lib/http/safe-error';
+import { internalErrorMessage, redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { UnderwritingService } from '@/lib/underwriting/service';
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
       msg.includes('Statutory Limit Breach') ||
       msg.includes('PROFILE_REQUIRED');
     return NextResponse.json(
-      { success: false, code: isClientError ? 'VALIDATION_ERROR' : 'INTERNAL_ERROR', error: msg },
+      { success: false, code: isClientError ? 'VALIDATION_ERROR' : 'INTERNAL_ERROR', error: redactInternal(msg) },
       { status: isClientError ? 400 : 500 }
     );
   }

@@ -4,6 +4,7 @@
 // Phase 18: Segregation of Duties (Maker != Checker) for Compliance & Operations
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
@@ -118,7 +119,7 @@ export async function POST(req: NextRequest) {
           : isConcurrent
           ? 'CONCURRENT_MODIFICATION'
           : 'REVIEW_ERROR',
-        error: err.message || 'Review action failed.',
+        error: redactInternal(err.message) || 'Review action failed.',
       },
       { status }
     );

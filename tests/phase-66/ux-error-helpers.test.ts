@@ -1,6 +1,6 @@
 // Phase 66 (UX audit): error text shown to customers and returned by APIs never leaks internals.
 import { friendlyErrorMessage } from '../../src/lib/ui/friendly-error';
-import { internalErrorMessage, isInternalErrorText } from '../../src/lib/http/safe-error';
+import { internalErrorMessage, isInternalErrorText, looksLikeInternalLeak, redactInternal } from '../../src/lib/http/safe-error';
 import fs from 'fs';
 import path from 'path';
 
@@ -37,6 +37,7 @@ export async function runPhase66UxErrorHelperTests(): Promise<SuiteResult> {
     // 66.12: every state-changing request a screen sends carries the CSRF token (sign-in is the only exemption).
     const root = path.resolve(__dirname, '../../src');
     const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.tsx') ? [path.join(d, e.name)] : []));
+    const walkTs = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkTs(path.join(d, e.name)) : e.name.endsWith('.ts') ? [path.join(d, e.name)] : []));
     const missing: string[] = [];
     for (const file of walk(root)) {
       if (file.endsWith(path.join('app', 'login', 'page.tsx'))) continue;
@@ -57,6 +58,18 @@ export async function runPhase66UxErrorHelperTests(): Promise<SuiteResult> {
       }
     }
     check('66.12 every screen write request sends the CSRF token', missing.length === 0, missing);
+
+    // 66.13–66.15: route error text and invented institutions
+    check('66.13 leak detector: SQL text is redacted, a plain not-found sentence is kept',
+      looksLikeInternalLeak('column mu.display_name does not exist') && !looksLikeInternalLeak('Loan request does not exist.')
+        && redactInternal('Loan request does not exist.') === 'Loan request does not exist.'
+        && /reference [a-f0-9]{8}/.test(String(redactInternal('invalid input syntax for type uuid: "0"'))));
+    const apiRoot = path.join(root, 'app', 'api');
+    const routeFiles = walkTs(apiRoot);
+    const rawReturns = routeFiles.filter((f) => /\berror: (msg|message|errorMessage|err\.message|error\.message|e\.message)\b(?!\.replace)/.test(fs.readFileSync(f, 'utf8')));
+    check('66.14 no API route returns raw error text without redactInternal', rawReturns.length === 0, rawReturns.map((f) => path.relative(root, f)));
+    const invented = [...walk(root), ...walkTs(root)].filter((f) => /ICICI|LenDenClub|Innofin/.test(fs.readFileSync(f, 'utf8')));
+    check('66.15 no real bank, trustee or other company is named as Bankscart\'s partner in the code', invented.length === 0, invented.map((f) => path.relative(root, f)));
   } finally {
     console.error = origError;
   }

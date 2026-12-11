@@ -4,6 +4,7 @@
 // Phase 23: Commitment Aggregation, Loan Formation Readiness & Dual Control
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { LoanFormationReadinessService } from '@/lib/loan-formation/readiness-service';
@@ -77,7 +78,7 @@ export async function POST(
     const msg = err.message || 'Revocation failed.';
     const isNotFound = msg.includes('not found');
     return NextResponse.json(
-      { success: false, code: isNotFound ? 'NOT_FOUND' : 'INTERNAL_ERROR', error: msg },
+      { success: false, code: isNotFound ? 'NOT_FOUND' : 'INTERNAL_ERROR', error: redactInternal(msg) },
       { status: isNotFound ? 404 : 500 }
     );
   }

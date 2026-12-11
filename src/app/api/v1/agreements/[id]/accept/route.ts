@@ -4,6 +4,7 @@
 // Phase 25: Model A Explicit Individual Acceptance (Borrower / Lender)
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { LoanAgreementService } from '@/lib/agreements/agreement-service';
@@ -125,7 +126,7 @@ export async function POST(
   } catch (err: any) {
     const status = err.message.includes('NOT_FOUND') ? 404 : err.message.includes('DUPLICATE') || err.message.includes('MISMATCH') || err.message.includes('INVALID_STATE') ? 409 : 400;
     return NextResponse.json(
-      { success: false, code: 'ACCEPTANCE_FAILED', error: err.message },
+      { success: false, code: 'ACCEPTANCE_FAILED', error: redactInternal(err.message) },
       { status }
     );
   }

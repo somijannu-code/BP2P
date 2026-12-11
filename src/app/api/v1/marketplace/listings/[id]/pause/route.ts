@@ -4,6 +4,7 @@
 // Operations action to temporarily halt lender commitments
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { MarketplaceService } from '@/lib/marketplace/service';
@@ -45,7 +46,7 @@ export async function POST(
   } catch (err: any) {
     const isClientError = err.message?.includes('not found') || err.message?.includes('status');
     return NextResponse.json(
-      { success: false, error: err.message || 'Failed to pause listing' },
+      { success: false, error: redactInternal(err.message) || 'Failed to pause listing' },
       { status: isClientError ? 400 : 500 }
     );
   }

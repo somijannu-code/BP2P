@@ -4,6 +4,7 @@
 // Phase 26: Servicing Queue, Overdue Tracking, Exceptions & Payment Events
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { DashboardService } from '@/lib/servicing/dashboard-service';
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
       {
         success: false,
         code: error.message.includes(':') ? error.message.split(':')[0] : 'DASHBOARD_ERROR',
-        error: error.message,
+        error: redactInternal(error.message),
       },
       { status: 400 }
     );

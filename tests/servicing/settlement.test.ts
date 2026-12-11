@@ -170,7 +170,7 @@ export async function runServicingSettlementTests(): Promise<{ passed: number; f
     assert(closureRecord.closure_type === 'EARLY_SETTLEMENT', 'Closure record issued under EARLY_SETTLEMENT');
     assert(closureRecord.certificate_hash.length === 64, 'Generated 64-character SHA-256 cryptographic certificate hash');
     assert(closureRecord.noc_document_json?.loan_id === testLoanId, 'NOC document metadata linked to loan ID');
-    assert(closureRecord.noc_document_json?.issuer.includes('LenDenClub'), 'NOC issued under LenDenClub platform name');
+    assert(closureRecord.noc_document_json?.issuer.includes('Bankscart'), 'NOC issued under the Bankscart platform name');
 
     // Verify servicing account and loans status are CLOSED
     const srvClosed = await LoanServicingService.getServicingAccount(BigInt(testLoanId), client);

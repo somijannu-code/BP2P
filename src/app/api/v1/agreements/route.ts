@@ -5,6 +5,7 @@
 // Phase 25: Model A Manual Marketplace & Explicit Agreement Lifecycle
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { LoanAgreementService } from '@/lib/agreements/agreement-service';
@@ -79,7 +80,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, code: 'LIST_AGREEMENTS_FAILED', error: err.message },
+      { success: false, code: 'LIST_AGREEMENTS_FAILED', error: redactInternal(err.message) },
       { status: 500 }
     );
   }
@@ -131,7 +132,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     const status = err.message.includes('NOT_FOUND') ? 404 : err.message.includes('CAP_EXCEEDED') || err.message.includes('EXISTS') ? 409 : 400;
     return NextResponse.json(
-      { success: false, code: 'CREATE_DRAFT_FAILED', error: err.message },
+      { success: false, code: 'CREATE_DRAFT_FAILED', error: redactInternal(err.message) },
       { status }
     );
   }

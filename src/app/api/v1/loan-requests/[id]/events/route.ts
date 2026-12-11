@@ -4,6 +4,7 @@
 // Phase 20: Audit Logging, IDOR Protection & Note Redaction
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
@@ -48,7 +49,7 @@ export async function GET(
     const msg = err.message || 'Failed to fetch events';
     const isIdor = msg.includes('FORBIDDEN_IDOR');
     return NextResponse.json(
-      { success: false, code: isIdor ? 'FORBIDDEN_IDOR' : 'INTERNAL_ERROR', error: msg },
+      { success: false, code: isIdor ? 'FORBIDDEN_IDOR' : 'INTERNAL_ERROR', error: redactInternal(msg) },
       { status: isIdor ? 403 : 500 }
     );
   }

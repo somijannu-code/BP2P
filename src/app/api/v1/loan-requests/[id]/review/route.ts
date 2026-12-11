@@ -4,6 +4,7 @@
 // Phase 20: Maker-Checker Dual Control, Anti-Self-Review & Overwrite Protection
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
@@ -165,7 +166,7 @@ export async function POST(
           : isAlreadyDecided
           ? 'ALREADY_DECIDED'
           : 'REVIEW_ERROR',
-        error: msg,
+        error: redactInternal(msg),
       },
       { status }
     );

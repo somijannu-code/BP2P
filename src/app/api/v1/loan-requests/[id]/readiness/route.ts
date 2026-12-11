@@ -5,6 +5,7 @@
 // Phase 23: Commitment Aggregation, Loan Formation Readiness & Dual Control
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { LoanFormationReadinessService } from '@/lib/loan-formation/readiness-service';
@@ -121,7 +122,7 @@ export async function GET(
   } catch (err: any) {
     const msg = err.message || 'Failed to fetch readiness evaluation.';
     return NextResponse.json(
-      { success: false, code: 'INTERNAL_ERROR', error: msg },
+      { success: false, code: 'INTERNAL_ERROR', error: redactInternal(msg) },
       { status: 500 }
     );
   }
@@ -223,7 +224,7 @@ export async function POST(
   } catch (err: any) {
     const msg = err.message || 'Failed to evaluate loan formation readiness.';
     return NextResponse.json(
-      { success: false, code: 'EVALUATION_ERROR', error: msg },
+      { success: false, code: 'EVALUATION_ERROR', error: redactInternal(msg) },
       { status: 500 }
     );
   }

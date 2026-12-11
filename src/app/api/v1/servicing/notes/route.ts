@@ -4,6 +4,7 @@
 // Phase 26: Fair Practices Code Internal Servicing Notes & Follow-Ups
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { DelinquencyService } from '@/lib/servicing/delinquency-service';
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
       {
         success: false,
         code: error.message.includes(':') ? error.message.split(':')[0] : 'NOTE_CREATION_FAILED',
-        error: error.message,
+        error: redactInternal(error.message),
       },
       { status: 400 }
     );

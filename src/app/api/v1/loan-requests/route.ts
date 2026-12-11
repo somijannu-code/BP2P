@@ -5,7 +5,7 @@
 // Phase 20: Borrower Loan Request & Application Lifecycle Foundation
 // =============================================================================
 
-import { internalErrorMessage } from '@/lib/http/safe-error';
+import { internalErrorMessage, redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
       msg.includes('greater than zero') ||
       msg.includes('loan purpose');
     return NextResponse.json(
-      { success: false, code: isClientError ? 'VALIDATION_ERROR' : 'INTERNAL_ERROR', error: msg },
+      { success: false, code: isClientError ? 'VALIDATION_ERROR' : 'INTERNAL_ERROR', error: redactInternal(msg) },
       { status: isClientError ? 400 : 500 }
     );
   }

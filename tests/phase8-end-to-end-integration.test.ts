@@ -298,7 +298,7 @@ export async function runPhase8EndToEndIntegrationTests(): Promise<{ passed: num
       { client: db }
     );
     assert(closureRecord.certificate_hash.length === 64, '15b. Cryptographic SHA-256 NOC certificate generated upon closure');
-    assert(closureRecord.noc_document_json?.issuer.includes('LenDenClub'), '15c. NOC issued under LenDenClub platform name');
+    assert(closureRecord.noc_document_json?.issuer.includes('Bankscart'), '15c. NOC issued under the Bankscart platform name');
 
     // =========================================================================
     // DOMAIN 2: LENDER END-TO-END SANDBOX JOURNEY & MODEL A INVARIANTS (STEPS 1–17)

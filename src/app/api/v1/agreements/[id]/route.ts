@@ -4,6 +4,7 @@
 // Phase 25: Strict BOLA/IDOR Protected Loan Agreement Retrieval
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
@@ -177,7 +178,7 @@ export async function GET(
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, code: 'GET_AGREEMENT_FAILED', error: err.message },
+      { success: false, code: 'GET_AGREEMENT_FAILED', error: redactInternal(err.message) },
       { status: 500 }
     );
   }

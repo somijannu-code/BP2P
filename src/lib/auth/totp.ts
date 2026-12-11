@@ -51,7 +51,7 @@ export class TotpMfa {
   }
 
   public static buildOtpAuthUri(email: string, secret: string, issuer?: string): string {
-    const effectiveIssuer = issuer || process.env.TOTP_ISSUER || 'LenDenClub-Staging';
+    const effectiveIssuer = issuer || process.env.TOTP_ISSUER || 'Bankscart-Sandbox';
     const label = encodeURIComponent(`${effectiveIssuer}:${email}`);
     return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(effectiveIssuer)}&algorithm=SHA1&digits=6&period=30`;
   }

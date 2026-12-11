@@ -990,7 +990,7 @@ export class LoanSettlementService {
       total_interest_cleared_paise: servicingAccount.totalInterestPaidPaise.toString(),
       closure_type: closureType,
       closed_date: new Date().toISOString().split('T')[0],
-      issuer: 'LenDenClub NBFC-P2P Platform (Development Architecture Testbed)',
+      issuer: 'Bankscart P2P lending platform (sandbox — not yet registered with the RBI)',
       regulatory_declaration:
         'This certificate confirms full liquidation of loan dues in development sandbox. The SHA-256 digest validates internal database record integrity and does not constitute a statutory PKI digital signature under Information Technology Act Section 10A.',
       lender_payout_status: pendingPayoutsCount > 0 ? 'PENDING_ESCROW_DISPATCH' : 'DISPATCHED_TO_LENDERS',

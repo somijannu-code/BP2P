@@ -4,6 +4,7 @@
 // Phase 20: Borrower Loan Request & Application Lifecycle Foundation
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
@@ -77,7 +78,7 @@ export async function POST(
       {
         success: false,
         code: isIdor ? 'FORBIDDEN_IDOR' : isState ? 'INVALID_STATE' : isClient ? 'VALIDATION_ERROR' : 'INTERNAL_ERROR',
-        error: msg,
+        error: redactInternal(msg),
       },
       { status: isIdor ? 403 : isState ? 409 : isClient ? 400 : 500 }
     );

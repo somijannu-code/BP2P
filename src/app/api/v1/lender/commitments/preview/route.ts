@@ -5,6 +5,7 @@
 // Regulatory Baseline: RBI NBFC-P2P Master Directions 2025 (Paragraphs 26, 28, 34, 46)
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { LenderCommitmentService } from '@/lib/lender-commitment/service';
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, code: 'PREVIEW_ERROR', error: err.message || 'Failed to preview commitment.' },
+      { success: false, code: 'PREVIEW_ERROR', error: redactInternal(err.message) || 'Failed to preview commitment.' },
       { status: 400 }
     );
   }

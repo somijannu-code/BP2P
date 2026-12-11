@@ -5,6 +5,7 @@
 //                              are restricted to owner borrower and operations.
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { MarketplaceService } from '@/lib/marketplace/service';
@@ -54,7 +55,7 @@ export async function GET(
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, error: err.message || 'Failed to fetch listing details' },
+      { success: false, error: redactInternal(err.message) || 'Failed to fetch listing details' },
       { status: 400 }
     );
   }

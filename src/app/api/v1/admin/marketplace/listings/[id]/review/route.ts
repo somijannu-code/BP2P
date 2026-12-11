@@ -4,6 +4,7 @@
 // Enforces Segregation of Duties: Maker != Checker
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { IdentityDisclosureConsentService } from '@/lib/consent/identity-disclosure-consent';
@@ -117,7 +118,7 @@ export async function POST(
       {
         success: false,
         code: isSegregationViolation ? 'SEGREGATION_OF_DUTIES_VIOLATION' : 'REVIEW_FAILED',
-        error: err.message || 'Listing review action failed',
+        error: redactInternal(err.message) || 'Listing review action failed',
       },
       { status: isSegregationViolation ? 403 : isClientError ? 400 : 500 }
     );

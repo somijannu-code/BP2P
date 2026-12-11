@@ -5,6 +5,7 @@
 // Phase 20: Borrower Loan Request & Application Lifecycle Foundation
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
@@ -56,7 +57,7 @@ export async function GET(
     const msg = err.message || 'Failed to fetch loan request';
     const isIdor = msg.includes('FORBIDDEN_IDOR');
     return NextResponse.json(
-      { success: false, code: isIdor ? 'FORBIDDEN_IDOR' : 'INTERNAL_ERROR', error: msg },
+      { success: false, code: isIdor ? 'FORBIDDEN_IDOR' : 'INTERNAL_ERROR', error: redactInternal(msg) },
       { status: isIdor ? 403 : 500 }
     );
   }
@@ -117,7 +118,7 @@ export async function PATCH(
       {
         success: false,
         code: isIdor ? 'FORBIDDEN_IDOR' : isClient ? 'VALIDATION_ERROR' : 'INTERNAL_ERROR',
-        error: msg,
+        error: redactInternal(msg),
       },
       { status: isIdor ? 403 : isClient ? 400 : 500 }
     );

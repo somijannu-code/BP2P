@@ -6,6 +6,7 @@
 // Signed out → 401; signed in but not a lender → 403; both attempts are logged. Responses are no-store.
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { MarketplaceService } from '@/lib/marketplace/service';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -72,9 +73,9 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
   } catch (err: any) {
     const msg = String(err?.message || err);
     if (/^LISTING_NOT_FOUND|not found/i.test(msg)) return json({ success: false, code: 'LISTING_NOT_FOUND' }, 404);
-    if (/^BORROWER_CONSENT_NOT_GRANTED/.test(msg)) return json({ success: false, code: 'BORROWER_CONSENT_NOT_GRANTED', error: msg }, 403);
-    if (/Access Denied|Unauthorized|BOLA_IDOR_VIOLATION|Authentication Required/.test(msg)) return json({ success: false, code: 'IDENTITY_ACCESS_DENIED', error: msg }, 403);
-    if (/^BORROWER_IDENTITY_UNAVAILABLE/.test(msg)) return json({ success: false, code: 'BORROWER_IDENTITY_UNAVAILABLE', error: msg }, 409);
+    if (/^BORROWER_CONSENT_NOT_GRANTED/.test(msg)) return json({ success: false, code: 'BORROWER_CONSENT_NOT_GRANTED', error: redactInternal(msg) }, 403);
+    if (/Access Denied|Unauthorized|BOLA_IDOR_VIOLATION|Authentication Required/.test(msg)) return json({ success: false, code: 'IDENTITY_ACCESS_DENIED', error: redactInternal(msg) }, 403);
+    if (/^BORROWER_IDENTITY_UNAVAILABLE/.test(msg)) return json({ success: false, code: 'BORROWER_IDENTITY_UNAVAILABLE', error: redactInternal(msg) }, 409);
     return json({ success: false, code: 'DISCLOSURE_ERROR', error: 'Borrower details could not be loaded.' }, 500);
   }
 }

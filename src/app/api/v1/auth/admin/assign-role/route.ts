@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { redactInternal } from '@/lib/http/safe-error';
 import { getDb } from '@/db/client';
 import { RBACGuard, UserRole } from '@/lib/auth/rbac';
 import { StagingAuthService } from '@/lib/auth/staging-auth-service';
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     if (err.message?.includes('USER_NOT_FOUND')) {
-      return NextResponse.json({ success: false, error: err.message }, { status: 404 });
+      return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 404 });
     }
     return RBACGuard.handleAuthError(err);
   }

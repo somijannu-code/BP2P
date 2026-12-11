@@ -5,6 +5,7 @@
 // Phase 26.1.3.2: Maker-Checker Historical Chronology Governance
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { ChronologyReconciliationService } from '@/lib/servicing/chronology-reconciliation-service';
@@ -93,7 +94,7 @@ export async function POST(req: NextRequest) {
       {
         success: false,
         code: err.message.includes(':') ? err.message.split(':')[0] : 'CASE_CREATION_FAILED',
-        error: err.message,
+        error: redactInternal(err.message),
       },
       { status: 400 }
     );
@@ -139,7 +140,7 @@ export async function GET(req: NextRequest) {
       if (denied) return denied;
     }
     return NextResponse.json(
-      { success: false, error: err.message },
+      { success: false, error: redactInternal(err.message) },
       { status: 400 }
     );
   }

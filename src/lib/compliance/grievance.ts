@@ -102,7 +102,7 @@ export class GrievanceRedressalService {
       configStatus: 'PENDING_BOARD_APPOINTMENT',
       officerName: 'Pending Formal Board Appointment upon NBFC-P2P CoR Grant',
       designation: 'Principal Grievance Redressal Officer (Designate)',
-      officeAddress: 'LenDenClub Compliance Office, Mumbai, India (Pending Final Registration)',
+      officeAddress: 'Bankscart grievance office — address to be published on registration with the RBI',
       telephone: '+91-22-0000-0000 (Placeholder)',
       email: 'grievance.designate@lendenclub.internal',
       ombudsmanEligible: false,

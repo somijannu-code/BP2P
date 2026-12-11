@@ -358,7 +358,7 @@ export class ProviderStatusService {
     entries.push(
       {
         providerKey: 'escrow_trustee',
-        providerName: 'ICICI Trusteeship Services (Dual Escrow 1 & 2)',
+        providerName: 'Escrow trustee — not yet appointed (dual escrow simulated)',
         category: 'REGULATED_FINANCIAL',
         environment: finEnv,
         status: 'SIMULATED',

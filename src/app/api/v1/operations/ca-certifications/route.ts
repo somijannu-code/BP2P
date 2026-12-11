@@ -5,6 +5,7 @@
 // Phase 22.1: Independent Commitment Integrity & CA Certification Audit
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { CaCertificationService } from '@/lib/compliance/ca-certification-service';
@@ -69,7 +70,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, code: 'FETCH_FAILED', error: err.message || 'Failed to list CA certification cases.' },
+      { success: false, code: 'FETCH_FAILED', error: redactInternal(err.message) || 'Failed to list CA certification cases.' },
       { status: 500 }
     );
   }
@@ -151,7 +152,7 @@ export async function POST(req: NextRequest) {
       {
         success: false,
         code: isValidationError ? 'VALIDATION_ERROR' : 'SUBMISSION_FAILED',
-        error: err.message || 'Failed to submit CA certificate.',
+        error: redactInternal(err.message) || 'Failed to submit CA certificate.',
       },
       { status: isValidationError ? 400 : 500 }
     );

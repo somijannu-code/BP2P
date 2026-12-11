@@ -5,7 +5,7 @@
 // Phase 18: Synthetic PAN Verification with Data Minimization & Consent Guard
 // =============================================================================
 
-import { internalErrorMessage } from '@/lib/http/safe-error';
+import { internalErrorMessage, redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
       {
         success: false,
         code: isAadhaarErr ? 'AADHAAR_STORAGE_PROHIBITED' : isConsentErr ? 'CONSENT_REQUIRED' : isRetryErr ? 'MAX_RETRIES_EXCEEDED' : 'VERIFICATION_ERROR',
-        error: err.message || 'PAN verification failed.',
+        error: redactInternal(err.message) || 'PAN verification failed.',
       },
       { status }
     );

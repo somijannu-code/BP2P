@@ -4,6 +4,7 @@
 // Phase 26: Simulated Repayment Reversal (Operations Checker / Admin Only)
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { RepaymentService } from '@/lib/servicing/repayment-service';
@@ -87,7 +88,7 @@ export async function POST(
       {
         success: false,
         code: error.message.includes(':') ? error.message.split(':')[0] : 'REVERSAL_FAILED',
-        error: error.message,
+        error: redactInternal(error.message),
       },
       { status: 400 }
     );

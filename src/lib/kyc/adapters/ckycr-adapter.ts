@@ -68,7 +68,7 @@ export class CkycrAdapter {
         pincode: '400001',
         ovdType: 'AADHAAR_MASKED',
         kycDate: '2023-08-20',
-        reportingEntity: 'ICICI Bank Ltd',
+        reportingEntity: 'Sandbox reporting entity (simulated record)',
       },
       providerReference: `CERSAI-RESP-${Date.now()}`,
       verificationMode: 'SANDBOX',

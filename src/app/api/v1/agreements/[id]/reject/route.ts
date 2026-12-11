@@ -4,6 +4,7 @@
 // Phase 25.1: Model A Explicit Individual Participant Rejection (Borrower / Lender)
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { LoanAgreementService } from '@/lib/agreements/agreement-service';
@@ -96,7 +97,7 @@ export async function POST(
       ? 409
       : 400;
     return NextResponse.json(
-      { success: false, code: 'REJECTION_FAILED', error: err.message },
+      { success: false, code: 'REJECTION_FAILED', error: redactInternal(err.message) },
       { status }
     );
   }

@@ -1,7 +1,7 @@
 // =============================================================================
 // Trustee Escrow Provider Contracts & Types
 // Conforms to: RBI NBFC-P2P Directions Section 9 (Dual Escrow Mechanism)
-// Target Provider: ICICI Trusteeship Services Limited
+// Target provider: escrow trustee and bank to be appointed (none appointed yet)
 // =============================================================================
 
 export type EscrowAccountType = 'DISBURSEMENT' | 'COLLECTION';

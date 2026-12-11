@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { redactInternal } from '@/lib/http/safe-error';
 import { getDb } from '@/db/client';
 import { StagingAuthService } from '@/lib/auth/staging-auth-service';
 
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     const msg = err.message || 'Recovery failed';
     if (msg.includes('INVALID_RECOVERY_TOKEN') || msg.includes('EXPIRED_OR_USED') || msg.includes('WEAK_PASSWORD')) {
-      return NextResponse.json({ success: false, error: msg }, { status: 400 });
+      return NextResponse.json({ success: false, error: redactInternal(msg) }, { status: 400 });
     }
     return NextResponse.json({ success: false, error: 'Recovery request failed.' }, { status: 500 });
   }

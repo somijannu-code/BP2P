@@ -5,6 +5,7 @@
 // Enforces AdminRbacService permissions, CSRF, Maker-Checker dual control & audit trail.
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { PostgresConnectionManager } from '@/db/client';
@@ -175,15 +176,15 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     if (err.message?.includes('MAKER_CHECKER_SELF_APPROVAL_PROHIBITED')) {
       return NextResponse.json(
-        { success: false, code: 'MAKER_CHECKER_SELF_APPROVAL_PROHIBITED', error: err.message },
+        { success: false, code: 'MAKER_CHECKER_SELF_APPROVAL_PROHIBITED', error: redactInternal(err.message) },
         { status: 403 }
       );
     }
     if (err.message?.includes('ERASURE_BLOCKED_')) {
-      return NextResponse.json({ success: false, code: 'ERASURE_BLOCKED', error: err.message }, { status: 409 });
+      return NextResponse.json({ success: false, code: 'ERASURE_BLOCKED', error: redactInternal(err.message) }, { status: 409 });
     }
     if (err.message?.includes('NOT_FOUND')) {
-      return NextResponse.json({ success: false, code: 'NOT_FOUND', error: err.message }, { status: 404 });
+      return NextResponse.json({ success: false, code: 'NOT_FOUND', error: redactInternal(err.message) }, { status: 404 });
     }
     return AdminRbacService.handleError(err);
   }

@@ -5,7 +5,7 @@
 // Phase 19: Borrower Underwriting, Credit Assessment & Rule Engine Foundation
 // =============================================================================
 
-import { internalErrorMessage } from '@/lib/http/safe-error';
+import { internalErrorMessage, redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { UnderwritingService } from '@/lib/underwriting/service';
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, code: 'ASSESSMENT_ERROR', error: err.message || 'Failed to execute assessment.' },
+      { success: false, code: 'ASSESSMENT_ERROR', error: redactInternal(err.message) || 'Failed to execute assessment.' },
       { status: 400 }
     );
   }

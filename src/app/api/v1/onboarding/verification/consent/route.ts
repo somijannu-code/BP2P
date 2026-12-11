@@ -5,6 +5,7 @@
 // Phase 18 / 18.1: DPDP Act 2023 Explicit Affirmative Verification Consent Lifecycle
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
     try {
       canonical = await canonicalConsentText(db, purposeCode);
     } catch (e: any) {
-      return NextResponse.json({ success: false, code: 'UNKNOWN_CONSENT_PURPOSE', error: e.message }, { status: 400 });
+      return NextResponse.json({ success: false, code: 'UNKNOWN_CONSENT_PURPOSE', error: redactInternal(e.message) }, { status: 400 });
     }
 
     const result = await db.withTransaction(async (tx: any) => {
@@ -103,7 +104,7 @@ export async function POST(req: NextRequest) {
       {
         success: false,
         code: isAadhaarErr ? 'AADHAAR_STORAGE_PROHIBITED' : 'CONSENT_ERROR',
-        error: err.message || 'Failed to record consent.',
+        error: redactInternal(err.message) || 'Failed to record consent.',
       },
       { status: 400 }
     );
@@ -165,7 +166,7 @@ export async function DELETE(req: NextRequest) {
       {
         success: false,
         code: isStatutoryRequired ? 'STATUTORY_OBLIGATION_NON_WITHDRAWABLE' : 'WITHDRAWAL_ERROR',
-        error: err.message || 'Failed to withdraw consent.',
+        error: redactInternal(err.message) || 'Failed to withdraw consent.',
       },
       { status: 400 }
     );

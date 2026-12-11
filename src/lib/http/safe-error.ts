@@ -24,3 +24,16 @@ export function internalErrorMessage(err: unknown, fallback = 'Something went wr
   console.error(`[internal-error ref=${ref}]`, err instanceof Error ? err.stack || err.message : err);
   return `${fallback.replace(/\s*$/, '')} Please try again. If it keeps happening, contact support with reference ${ref}.`;
 }
+
+// Narrow leak detector for any status code: database / driver / runtime text only. Ordinary validation
+// and not-found sentences ("Loan request does not exist") pass through unchanged.
+const LEAK_HINTS = /(\bcolumn\b|\brelation\b|constraint|syntax error|invalid input syntax|violates|duplicate key|ECONN|ETIMEDOUT|ENOTFOUND|deadlock detected|\bpg_|SQLSTATE|TypeError|ReferenceError|Cannot read propert|is not a function|at \S+:\d+:\d+)/i;
+
+export function looksLikeInternalLeak(message: unknown): boolean {
+  return typeof message === 'string' && LEAK_HINTS.test(message);
+}
+
+/** Use for any error text returned to the browser: leaks are logged with a reference and replaced. */
+export function redactInternal<T>(message: T): T | string {
+  return looksLikeInternalLeak(message) ? internalErrorMessage(new Error(String(message))) : message;
+}

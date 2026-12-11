@@ -4,6 +4,7 @@
 // Phase 25: 10 Comprehensive Pre-Disbursement Readiness Gates
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PreDisbursementReadinessService } from '@/lib/agreements/readiness-service';
@@ -54,7 +55,7 @@ export async function POST(
   } catch (err: any) {
     const status = err.message.includes('NOT_FOUND') ? 404 : 400;
     return NextResponse.json(
-      { success: false, code: 'READINESS_EVALUATION_FAILED', error: err.message },
+      { success: false, code: 'READINESS_EVALUATION_FAILED', error: redactInternal(err.message) },
       { status }
     );
   }

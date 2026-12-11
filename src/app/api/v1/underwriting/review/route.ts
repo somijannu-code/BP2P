@@ -4,6 +4,7 @@
 // Phase 19: Dual Control, Segregation of Duties & Overwrite Protection
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { UnderwritingService } from '@/lib/underwriting/service';
@@ -188,7 +189,7 @@ export async function POST(req: NextRequest) {
     const status = isConflict ? 403 : isStateError ? 409 : 400;
 
     return NextResponse.json(
-      { success: false, code: 'REVIEW_ERROR', error: msg },
+      { success: false, code: 'REVIEW_ERROR', error: redactInternal(msg) },
       { status }
     );
   }

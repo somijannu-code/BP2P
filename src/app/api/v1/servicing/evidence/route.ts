@@ -4,6 +4,7 @@
 // POST /api/v1/servicing/evidence -> Upload & AES-256-GCM encrypt servicing evidence
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { authErrorResponse } from '@/lib/auth/route-auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -109,7 +110,7 @@ export async function GET(req: NextRequest) {
     }
     const msg = err?.message || 'Unable to list servicing evidence.';
     const status = msg.includes('UNAUTHORIZED_EVIDENCE_ACCESS') ? 403 : 500;
-    return NextResponse.json({ success: false, code: 'EVIDENCE_LIST_FAILED', error: msg }, { status });
+    return NextResponse.json({ success: false, code: 'EVIDENCE_LIST_FAILED', error: redactInternal(msg) }, { status });
   }
 }
 
@@ -260,7 +261,7 @@ export async function POST(req: NextRequest) {
     }
     const msg = err?.message || 'Failed to store servicing evidence.';
     if (msg.includes('CSRF')) {
-      return NextResponse.json({ success: false, code: 'CSRF_INVALID', error: msg }, { status: 403 });
+      return NextResponse.json({ success: false, code: 'CSRF_INVALID', error: redactInternal(msg) }, { status: 403 });
     }
     if (
       msg.includes('ERR_EMPTY_FILE') ||
@@ -273,8 +274,8 @@ export async function POST(req: NextRequest) {
       msg.includes('AADHAAR_STORAGE_PROHIBITED')
     ) {
       const code = msg.includes(':') ? msg.split(':')[0] : 'INVALID_EVIDENCE_FILE';
-      return NextResponse.json({ success: false, code, error: msg }, { status: 400 });
+      return NextResponse.json({ success: false, code, error: redactInternal(msg) }, { status: 400 });
     }
-    return NextResponse.json({ success: false, code: 'EVIDENCE_UPLOAD_FAILED', error: msg }, { status: 500 });
+    return NextResponse.json({ success: false, code: 'EVIDENCE_UPLOAD_FAILED', error: redactInternal(msg) }, { status: 500 });
   }
 }

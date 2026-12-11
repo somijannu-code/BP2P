@@ -7,6 +7,7 @@
 //  - authErrorResponse: authorization failures are 401/403, never 400/500.
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextResponse } from 'next/server';
 import { RBACGuard, type AuthContext, type UserRole } from './rbac';
 
@@ -43,7 +44,7 @@ export function authErrorResponse(err: unknown): NextResponse | null {
   for (const rule of RULES) {
     const m = rule.pattern.exec(msg);
     if (m) {
-      return NextResponse.json({ success: false, code: rule.code || m[1], error: msg }, { status: rule.status });
+      return NextResponse.json({ success: false, code: rule.code || m[1], error: redactInternal(msg) }, { status: rule.status });
     }
   }
   return null;

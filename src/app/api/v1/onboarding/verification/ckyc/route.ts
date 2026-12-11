@@ -4,6 +4,7 @@
 // Phase 18: Simulated CKYC Search with Consent Guard
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
       {
         success: false,
         code: isAadhaarErr ? 'AADHAAR_STORAGE_PROHIBITED' : isConsentErr ? 'CONSENT_REQUIRED' : 'VERIFICATION_ERROR',
-        error: err.message || 'CKYC search failed.',
+        error: redactInternal(err.message) || 'CKYC search failed.',
       },
       { status: isConsentErr ? 403 : 400 }
     );

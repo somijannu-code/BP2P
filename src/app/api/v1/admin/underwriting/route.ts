@@ -4,6 +4,7 @@
 // POST /api/v1/admin/underwriting -> Controlled workflow transitions via BorrowerLoanRequestService
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
@@ -172,7 +173,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     const msg = String(err?.message || '');
     if (msg.includes('ANTI_SELF_REVIEW_VIOLATION') || msg.includes('DUAL_CONTROL_VIOLATION') || msg.includes('SEGREGATION_OF_DUTIES_VIOLATION')) {
-      return NextResponse.json({ success: false, code: 'SEGREGATION_OF_DUTIES_VIOLATION', error: msg }, { status: 403 });
+      return NextResponse.json({ success: false, code: 'SEGREGATION_OF_DUTIES_VIOLATION', error: redactInternal(msg) }, { status: 403 });
     }
     return AdminRbacService.handleError(err);
   }

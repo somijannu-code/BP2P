@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { redactInternal } from '@/lib/http/safe-error';
 import { BorrowerApplicationService } from '@/lib/borrower/application';
 import { MarketplaceService } from '@/lib/marketplace/service';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
     ) {
       return RBACGuard.handleAuthError(err);
     }
-    return NextResponse.json({ success: false, error: err.message }, { status: 400 });
+    return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 400 });
   }
 }
 
@@ -102,6 +103,6 @@ export async function GET(req: NextRequest) {
     ) {
       return RBACGuard.handleAuthError(err);
     }
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 500 });
   }
 }

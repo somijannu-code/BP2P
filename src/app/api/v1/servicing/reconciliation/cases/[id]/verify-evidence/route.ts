@@ -4,6 +4,7 @@
 // Phase 26.1.3.3: Checker Evidence Authenticity Dual Control
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { ChronologyReconciliationService } from '@/lib/servicing/chronology-reconciliation-service';
@@ -94,7 +95,7 @@ export async function POST(
       {
         success: false,
         code: err.message.includes(':') ? err.message.split(':')[0] : 'EVIDENCE_VERIFICATION_FAILED',
-        error: err.message,
+        error: redactInternal(err.message),
       },
       { status: 400 }
     );

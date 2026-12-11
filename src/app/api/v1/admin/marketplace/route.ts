@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { redactInternal } from '@/lib/http/safe-error';
 import { PostgresConnectionManager } from '@/db/client';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { requireExactRole } from '@/lib/auth/route-auth';
@@ -104,6 +105,6 @@ export async function GET(req: NextRequest) {
       err.message?.includes('EMAIL_VERIFICATION_REQUIRED') || err.message?.includes('Unauthorized')) {
       return RBACGuard.handleAuthError(err);
     }
-    return NextResponse.json({ success: false, error: err.message, approvedLoans: [], listings: [] }, { status: 500 });
+    return NextResponse.json({ success: false, error: redactInternal(err.message), approvedLoans: [], listings: [] }, { status: 500 });
   }
 }

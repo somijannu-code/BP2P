@@ -5,6 +5,7 @@
 // Regulatory Baseline: RBI NBFC-P2P Master Directions 2025 (Paragraph 26)
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { LenderExposureService } from '@/lib/lender-commitment/exposure-service';
@@ -55,7 +56,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, code: 'EXPOSURE_ERROR', error: err.message || 'Failed to calculate lender exposure.' },
+      { success: false, code: 'EXPOSURE_ERROR', error: redactInternal(err.message) || 'Failed to calculate lender exposure.' },
       { status: 500 }
     );
   }

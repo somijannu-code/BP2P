@@ -5,7 +5,7 @@
 // Phase 17: Multi-Step Persistence, Ownership Enforcement & Tenant Isolation
 // =============================================================================
 
-import { internalErrorMessage } from '@/lib/http/safe-error';
+import { internalErrorMessage, redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { OnboardingService } from '@/lib/onboarding/onboarding-service';
@@ -69,12 +69,12 @@ export async function POST(req: NextRequest) {
     const msg = err.message || 'Failed to save progress';
     if (msg.includes('FORBIDDEN_TRANSITION') || msg.includes('INVALID_STATE_TRANSITION')) {
       return NextResponse.json(
-        { success: false, code: 'FORBIDDEN_TRANSITION', error: msg },
+        { success: false, code: 'FORBIDDEN_TRANSITION', error: redactInternal(msg) },
         { status: 403 }
       );
     }
     return NextResponse.json(
-      { success: false, code: 'INTERNAL_ERROR', error: msg },
+      { success: false, code: 'INTERNAL_ERROR', error: redactInternal(msg) },
       { status: 500 }
     );
   }

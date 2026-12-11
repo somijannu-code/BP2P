@@ -4,6 +4,7 @@
 // Phase 20: Pre-flight Eligibility Gates, Versioning & Statutory Consent Capture
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
@@ -96,7 +97,7 @@ export async function POST(
       {
         success: false,
         code: isIdor ? 'FORBIDDEN_IDOR' : isCap ? 'STATUTORY_CAP_EXCEEDED' : isGate ? 'ELIGIBILITY_GATE_FAILED' : 'INTERNAL_ERROR',
-        error: msg,
+        error: redactInternal(msg),
       },
       { status: isIdor ? 403 : isGate ? 400 : 500 }
     );

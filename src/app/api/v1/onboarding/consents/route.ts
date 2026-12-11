@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { redactInternal } from '@/lib/http/safe-error';
 import crypto from 'crypto';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { ConsentManagementService } from '@/lib/consent/manager';
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
       purposes,
     });
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 500 });
   }
 }
 
@@ -43,7 +44,7 @@ export async function POST(req: NextRequest) {
     try {
       canonical = await canonicalConsentText(db, body.purposeCode, { allowInactive: action === 'WITHDRAW' });
     } catch (e: any) {
-      return NextResponse.json({ success: false, code: 'UNKNOWN_CONSENT_PURPOSE', error: e.message }, { status: 400 });
+      return NextResponse.json({ success: false, code: 'UNKNOWN_CONSENT_PURPOSE', error: redactInternal(e.message) }, { status: 400 });
     }
 
     const ipAddress = (req.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1').slice(0, 45);
@@ -118,6 +119,6 @@ export async function POST(req: NextRequest) {
     ) {
       return RBACGuard.handleAuthError(err);
     }
-    return NextResponse.json({ success: false, error: err.message }, { status: 400 });
+    return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 400 });
   }
 }

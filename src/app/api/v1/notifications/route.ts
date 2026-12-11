@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { redactInternal } from '@/lib/http/safe-error';
 import { PostgresConnectionManager } from '@/db/client';
 import { RBACGuard } from '@/lib/auth/rbac';
 
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest) {
       })),
     });
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 500 });
   }
 }
 
@@ -113,7 +114,7 @@ export async function PATCH(request: NextRequest) {
     await db.query(`UPDATE in_app_notifications SET is_read = TRUE WHERE id = $1;`, [notifId]);
     return NextResponse.json({ success: true, message: 'Notification marked as read' });
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 500 });
   }
 }
 
@@ -156,6 +157,6 @@ export async function POST(request: NextRequest) {
       notification: res.rows[0],
     });
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 500 });
   }
 }

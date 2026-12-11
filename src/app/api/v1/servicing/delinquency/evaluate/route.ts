@@ -4,6 +4,7 @@
 // Phase 26: DPD Calculation & Operational Ageing Classification
 // =============================================================================
 
+import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { DelinquencyService } from '@/lib/servicing/delinquency-service';
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
       {
         success: false,
         code: error.message.includes(':') ? error.message.split(':')[0] : 'EVALUATION_FAILED',
-        error: error.message,
+        error: redactInternal(error.message),
       },
       { status: 400 }
     );
