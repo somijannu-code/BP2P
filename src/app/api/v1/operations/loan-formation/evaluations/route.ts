@@ -8,6 +8,7 @@
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { LoanFormationReadinessService } from '@/lib/loan-formation/readiness-service';
 import { PostgresConnectionManager } from '@/db/client';
 
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    if (!auth.isOperations && auth.role !== 'ADMIN') {
+    if (!auth.isOperations && auth.role !== 'ADMIN' && !AdminRbacService.hasPermission(auth, 'VIEW_LOAN_OPERATIONS')) {
       return NextResponse.json(
         { success: false, code: 'FORBIDDEN', error: 'Operations role required.' },
         { status: 403 }
@@ -48,9 +49,15 @@ export async function GET(req: NextRequest) {
     const offset = Math.max(0, parseInt(searchParams.get('offset') || '0', 10));
 
     let query = `
-      SELECT e.*, blr.reference_number
+      SELECT e.*, blr.reference_number, ml.anonymized_borrower_code,
+             agr.id AS agreement_id, agr.agreement_number, agr.status AS agreement_status
       FROM loan_formation_readiness_evaluations e
       LEFT JOIN borrower_loan_requests blr ON blr.id = e.loan_request_id
+      LEFT JOIN marketplace_listings ml ON ml.id = e.marketplace_listing_id
+      LEFT JOIN LATERAL (
+        SELECT a.id, a.agreement_number, a.status FROM p2p_loan_agreements a
+        WHERE a.loan_request_id = e.loan_request_id ORDER BY a.created_at DESC LIMIT 1
+      ) agr ON TRUE
       WHERE 1=1
     `;
     const params: any[] = [];
@@ -91,6 +98,11 @@ export async function GET(req: NextRequest) {
       makerRecommendation: row.maker_recommendation,
       checkerUserId: row.checker_user_id ? row.checker_user_id.toString() : null,
       checkerDecision: row.checker_decision,
+      anonymizedBorrowerCode: row.anonymized_borrower_code || null,
+      blockers: Array.isArray(row.blockers) ? row.blockers : typeof row.blockers === 'string' ? (() => { try { return JSON.parse(row.blockers); } catch { return []; } })() : [],
+      agreementId: row.agreement_id ? row.agreement_id.toString() : null,
+      agreementNumber: row.agreement_number || null,
+      agreementStatus: row.agreement_status || null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
@@ -120,7 +132,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!auth.isOperations && auth.role !== 'ADMIN') {
+    if (!auth.isOperations && auth.role !== 'ADMIN' && !AdminRbacService.hasPermission(auth, 'MANAGE_LOAN_FORMATION_MAKER')) {
       return NextResponse.json(
         { success: false, code: 'FORBIDDEN', error: 'Operations role required.' },
         { status: 403 }

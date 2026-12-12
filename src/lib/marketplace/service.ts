@@ -1378,7 +1378,8 @@ export class MarketplaceService {
         minSlicePaise.toString(),
         maxSlicePaise.toString(),
         params.actorUserId,
-        params.options?.notes || 'Staged for Maker review',
+        // No automatic text: the maker's own note, or nothing (the listing then still needs a maker review).
+        params.options?.notes?.trim() || null,
       ]
     );
 
@@ -1538,8 +1539,10 @@ export class MarketplaceService {
         publishedAt: new Date().toISOString(),
       };
     } else {
-      const rejectionReason =
-        params.rejectionReason || params.notes || 'Rejected during Operations Checker review';
+      const rejectionReason = (params.rejectionReason || params.notes || '').trim();
+      if (!rejectionReason) {
+        throw new Error('REJECTION_REASON_REQUIRED: Write why this listing is rejected.');
+      }
       await client.query(
         `UPDATE marketplace_listings
          SET status = 'REJECTED',

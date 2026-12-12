@@ -7,6 +7,7 @@
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { LoanFormationReadinessService } from '@/lib/loan-formation/readiness-service';
 import { PostgresConnectionManager } from '@/db/client';
 
@@ -35,9 +36,10 @@ export async function POST(
       );
     }
 
-    if (!auth.isMaker && !auth.isOperations && auth.role !== 'ADMIN') {
+    // Phase 70: the named permission decides (OPERATIONS, OPERATIONS_MAKER, FINANCE_OPERATOR, ADMIN).
+    if (!AdminRbacService.hasPermission(auth, 'MANAGE_LOAN_FORMATION_MAKER')) {
       return NextResponse.json(
-        { success: false, code: 'FORBIDDEN', error: 'Operations role required.' },
+        { success: false, code: 'FORBIDDEN', error: 'Your role cannot record the maker review for loan formation.' },
         { status: 403 }
       );
     }
@@ -62,9 +64,10 @@ export async function POST(
       );
     }
 
-    if (!notes || typeof notes !== 'string' || notes.trim().length === 0) {
+    // The maker writes their own reason; no default text is ever substituted.
+    if (!notes || typeof notes !== 'string' || notes.trim().length < 10) {
       return NextResponse.json(
-        { success: false, code: 'INVALID_INPUT', error: 'Review notes are required.' },
+        { success: false, code: 'VALIDATION_ERROR', error: 'VALIDATION_ERROR: Write the reason for your recommendation in your own words (at least 10 characters).' },
         { status: 400 }
       );
     }

@@ -9,6 +9,8 @@ import {
   AdminLoadingSkeleton,
 } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
+import { CollectionsDistributionPanel } from '@/components/admin/CollectionsDistributionPanel';
+import { JobRunPanel } from '@/components/admin/JobRunPanel';
 
 export default function AdminDelinquencyPage() {
   const [data, setData] = useState<any>(null);
@@ -35,18 +37,37 @@ export default function AdminDelinquencyPage() {
     loadRequest();
   }, [loadRequest]);
 
-  if (loading) return <AdminLoadingSkeleton />;
+  const header = (
+    <AdminPageHeader
+      title="Overdue and collections"
+      description="Overdue repayments grouped by days past due, and repayments waiting to be paid out to lenders."
+      breadcrumbs={[{ label: 'Overdue and collections' }]}
+    />
+  );
+  // Phase 70: payouts to lenders and the daily jobs show for the roles allowed to use them,
+  // even when the overdue statistics cannot be loaded for this role.
+  const panels = (
+    <>
+      <CollectionsDistributionPanel />
+      <JobRunPanel />
+    </>
+  );
+
+  if (loading) return <div className="space-y-6">{header}<AdminLoadingSkeleton /></div>;
   if (error || !data) {
-    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
+    return (
+      <div className="space-y-6">
+        {header}
+        {panels}
+        <AdminErrorState title="Couldn&apos;t load the overdue figures" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6">
-      <AdminPageHeader
-        title="Overdue and collections"
-        description="Overdue repayments grouped by days past due. Collections staff cannot change the ledger."
-        breadcrumbs={[{ label: 'Overdue and collections' }]}
-      />
+      {header}
+      {panels}
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
         <div className="p-4 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">

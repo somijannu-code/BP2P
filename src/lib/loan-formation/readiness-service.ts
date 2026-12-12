@@ -37,6 +37,7 @@ import {
   RevokeReadinessParams,
 } from './types';
 import crypto from 'crypto';
+import { AdminRbacService } from '../admin/admin-rbac';
 
 export class LoanFormationReadinessService {
   /**
@@ -531,7 +532,10 @@ export class LoanFormationReadinessService {
       const record = evalRes.rows[0];
 
       // 2. Validate Maker Role
-      if (params.makerRole !== 'OPERATIONS' && params.makerRole !== 'ADMIN' && params.makerRole !== 'OPERATIONS_MAKER') {
+      if (
+        params.makerRole !== 'OPERATIONS' && params.makerRole !== 'ADMIN' && params.makerRole !== 'OPERATIONS_MAKER' &&
+        !AdminRbacService.getPermissionsForRole(params.makerRole).includes('MANAGE_LOAN_FORMATION_MAKER')
+      ) {
         throw new Error(`Unauthorized: Only OPERATIONS, OPERATIONS_MAKER, or ADMIN roles can submit maker reviews.`);
       }
 
@@ -664,7 +668,11 @@ export class LoanFormationReadinessService {
       }
 
       // 2. Validate Checker Role
-      if (params.checkerRole !== 'OPERATIONS' && params.checkerRole !== 'ADMIN' && params.checkerRole !== 'OPERATIONS_CHECKER') {
+      if (
+        params.checkerRole === 'OPERATIONS_MAKER' ||
+        (params.checkerRole !== 'OPERATIONS' && params.checkerRole !== 'ADMIN' && params.checkerRole !== 'OPERATIONS_CHECKER' &&
+          !AdminRbacService.getPermissionsForRole(params.checkerRole).includes('DECIDE_LOAN_FORMATION_CHECKER'))
+      ) {
         throw new Error(`Unauthorized: Only OPERATIONS, OPERATIONS_CHECKER, or ADMIN roles can submit checker decisions.`);
       }
 

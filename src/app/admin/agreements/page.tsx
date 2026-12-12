@@ -16,6 +16,14 @@ export default function AdminAgreementsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // Phase 70: only roles holding PUBLISH_AGREEMENT see the publish button (the server still enforces it).
+  const [canPublish, setCanPublish] = useState(false);
+  useEffect(() => {
+    fetch('/api/v1/admin/me', { credentials: 'same-origin' })
+      .then(async (r) => (r.ok ? r.json() : null))
+      .then((j) => setCanPublish(Boolean(j?.staff?.permissions?.includes('PUBLISH_AGREEMENT'))))
+      .catch(() => setCanPublish(false));
+  }, []);
 
   const loadRequest = useCallback(() => {
     fetch('/api/v1/admin/loan-operations', { credentials: 'same-origin' })
@@ -46,8 +54,8 @@ export default function AdminAgreementsPage() {
       credentials: 'same-origin',
       body: JSON.stringify({}),
     });
-    const j = await res.json();
-    setMsg(res.ok && j.success ? `Agreement #${agreementId} published for sandbox execution.` : `Failed: ${j.error}`);
+    const j = await res.json().catch(() => ({}));
+    setMsg(res.ok && j.success ? `Agreement #${agreementId} published. The borrower and lenders can now accept it.` : `Not published: ${j.error || res.status}`);
     load();
   };
 
@@ -71,7 +79,7 @@ export default function AdminAgreementsPage() {
       ) : error ? (
         <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={load} />
       ) : agreements.length === 0 ? (
-        <AdminEmptyState title="No agreements available" description="Agreements appear once loan formation readiness clears Maker-Checker verification." />
+        <AdminEmptyState title="No agreements yet" description="Create an agreement on the Ready to disburse page once the checker approves loan formation." />
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -92,9 +100,9 @@ export default function AdminAgreementsPage() {
                   <td className="px-4 py-3">{a.is_pre_disbursement_ready ? 'READY (Sandbox Only)' : 'NOT READY'}</td>
                   <td className="px-4 py-3"><AdminStatusBadge status={a.status} /></td>
                   <td className="px-4 py-3 text-right">
-                    {a.status === 'AGREEMENT_DRAFT' && (
+                    {a.status === 'AGREEMENT_DRAFT' && canPublish && (
                       <button onClick={() => publishAgreement(String(a.id))} className="px-2.5 py-1 rounded bg-indigo-600 text-white font-semibold">
-                        Publish for Acceptance
+                        Publish for acceptance
                       </button>
                     )}
                   </td>
