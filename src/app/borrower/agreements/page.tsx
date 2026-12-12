@@ -6,6 +6,7 @@
 // Loan agreements between the borrower, each funding lender and Bankscart; review and e-sign.
 // =============================================================================
 
+import { humanizeCode } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
@@ -37,6 +38,7 @@ interface AgreementItem {
   createdAt: string;
   loanRequestId?: string | number;
   loanRequestRef?: string;
+  borrowerAccepted?: boolean;
 }
 
 export default function BorrowerAgreementsPage() {
@@ -56,7 +58,15 @@ export default function BorrowerAgreementsPage() {
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to fetch loan agreements.');
       }
-      setAgreements(data.agreements || []);
+      // The API returns raw agreement rows (snake_case); normalise the fields this page uses.
+      setAgreements(
+        (Array.isArray(data.agreements) ? data.agreements : []).map((a: any) => ({
+          ...a,
+          agreementNumber: a.agreementNumber ?? a.agreement_number,
+          createdAt: a.createdAt ?? a.created_at,
+          borrowerAccepted: Boolean(a.borrowerAccepted ?? a.borrower_accepted),
+        }))
+      );
     })
       .catch((err: any) => {
       setError(friendlyErrorMessage(err));
@@ -177,8 +187,10 @@ export default function BorrowerAgreementsPage() {
       ) : (
         <div className="space-y-3">
           {agreements.map((ag) => {
-            const isExecuted = ag.status === 'EXECUTED' || ag.status === 'PUBLISHED';
-            const isPending = ag.status === 'DRAFT' || ag.status === 'PENDING_BORROWER_SIGNATURE';
+            // Statuses per migration 044: the borrower signs while acceptance is open and they haven't yet.
+            const isExecuted = ['ALL_PARTIES_ACCEPTED', 'PRE_DISBURSEMENT_READY', 'DISBURSED'].includes(ag.status);
+            const isPending = ['AGREEMENT_PENDING_ACCEPTANCE', 'PARTIAL_ACCEPTANCE'].includes(ag.status) && !ag.borrowerAccepted;
+            const waitingForOthers = !isExecuted && !isPending && ['AGREEMENT_PENDING_ACCEPTANCE', 'PARTIAL_ACCEPTANCE'].includes(ag.status);
 
             return (
               <div
@@ -197,7 +209,7 @@ export default function BorrowerAgreementsPage() {
                           : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                       }`}
                     >
-                      {ag.status.replace(/_/g, ' ')}
+                      {humanizeCode(ag.status)}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500">
@@ -206,7 +218,7 @@ export default function BorrowerAgreementsPage() {
                       month: 'short',
                       year: 'numeric',
                     })}
-                    {ag.contractualMaturityDate && ` • Contractual Maturity: ${ag.contractualMaturityDate}`}
+
                   </p>
                 </div>
 
@@ -222,10 +234,14 @@ export default function BorrowerAgreementsPage() {
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Sign agreement</span>
                     </button>
-                  ) : (
+                  ) : isExecuted ? (
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
                       <Lock className="w-3.5 h-3.5" />
-                      Executed & Active
+                      Signed by everyone
+                    </span>
+                  ) : (
+                    <span className="text-xs font-semibold text-ink-muted">
+                      {waitingForOthers ? 'You signed. Waiting for lenders.' : humanizeCode(ag.status)}
                     </span>
                   )}
                 </div>

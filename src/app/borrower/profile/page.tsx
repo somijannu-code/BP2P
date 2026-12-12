@@ -34,8 +34,8 @@ interface BorrowerProfileData {
   legalName?: string;
   email?: string;
   phone?: string;
-  maskedPan?: string;
-  maskedAadhaar?: string;
+  panMasked?: string;
+  aadhaarLast4?: string;
   kycStatus?: string;
   bankAccount?: {
     accountNumber?: string;
@@ -100,9 +100,9 @@ export default function BorrowerProfilePage() {
         accountNumber: data.profile.bankAccount?.accountNumber || '',
         ifscCode: data.profile.bankAccount?.ifscCode || '',
         bankName: data.profile.bankAccount?.bankName || '',
-        employmentType: data.profile.employment?.type || 'SALARIED',
+        employmentType: data.profile.employment?.employmentType || 'SALARIED',
         employerName: data.profile.employment?.employerName || '',
-        monthlyIncome: data.profile.employment?.monthlyIncome ? String(data.profile.employment.monthlyIncome) : '',
+        monthlyIncome: Number(data.profile.employment?.monthlyIncomePaise || 0) > 0 ? String(Number(data.profile.employment.monthlyIncomePaise) / 100) : '',
         experienceYears: data.profile.employment?.workExperienceYears ? String(data.profile.employment.workExperienceYears) : '',
       });
     })
@@ -133,27 +133,12 @@ export default function BorrowerProfilePage() {
       const res = await fetch('/api/v1/borrower/profile', {
         method: 'PUT',
         headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
+        // The fields the profile API saves (it ignores anything else).
         body: JSON.stringify({
-          legalName: formData.legalName,
           phone: formData.phone,
-          residentialAddress: {
-            addressLine: formData.addressLine,
-            city: formData.city,
-            state: formData.state,
-            pincode: formData.pincode,
-          },
-          bankAccount: {
-            accountNumber: formData.accountNumber,
-            ifscCode: formData.ifscCode,
-            bankName: formData.bankName,
-            accountHolderName: formData.legalName,
-          },
-          employment: {
-            type: formData.employmentType,
-            employerName: formData.employerName,
-            monthlyIncome: parseFloat(formData.monthlyIncome) || 0,
-            workExperienceYears: parseInt(formData.experienceYears, 10) || 0,
-          },
+          employmentType: formData.employmentType,
+          employerName: formData.employerName,
+          monthlyIncomePaise: formData.monthlyIncome ? Math.round(parseFloat(formData.monthlyIncome) * 100) : undefined,
         }),
       });
 
@@ -162,7 +147,7 @@ export default function BorrowerProfilePage() {
         throw new Error(data.error || 'Failed to update profile.');
       }
 
-      setSuccessMessage('Profile and banking coordinates successfully updated.');
+      setSuccessMessage('Profile saved.');
       setTimeout(() => setSuccessMessage(null), 4000);
       await fetchProfile();
     } catch (err: any) {
@@ -185,7 +170,7 @@ export default function BorrowerProfilePage() {
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
         title="Profile"
-        description="Your personal details, address, bank account and work information."
+        description="Your personal and work details."
         breadcrumbs={[{ label: 'Profile' }]}
         badge={<KycStatusIndicator status={profile?.kycStatus || 'PENDING'} />}
       />
@@ -208,7 +193,7 @@ export default function BorrowerProfilePage() {
               Your ID numbers are hidden
             </span>
             <span className="text-slate-500 text-xs">
-              PAN ({profile?.maskedPan || 'XXXXX0000X'}) and Aadhaar ({profile?.maskedAadhaar || 'XXXX-XXXX-0000'}) are stored securely and shown masked.
+              PAN {profile?.panMasked || '—'} · Aadhaar {profile?.aadhaarLast4 ? `XXXX XXXX ${profile.aadhaarLast4}` : '—'}. Stored securely and shown masked.
             </span>
           </div>
         </div>
@@ -257,106 +242,14 @@ export default function BorrowerProfilePage() {
           </div>
         </FormSection>
 
-        {/* Residential Address */}
-        <FormSection
-          title="Address"
-          description="Where you live now."
-        >
-          <div className="space-y-3">
-            <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Address Line
-              </label>
-              <input
-                type="text"
-                placeholder="Apartment, Street Address"
-                value={formData.addressLine}
-                onChange={(e) => setFormData((p) => ({ ...p, addressLine: e.target.value }))}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">City</label>
-                <input
-                  type="text"
-                  value={formData.city}
-                  onChange={(e) => setFormData((p) => ({ ...p, city: e.target.value }))}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">State</label>
-                <input
-                  type="text"
-                  value={formData.state}
-                  onChange={(e) => setFormData((p) => ({ ...p, state: e.target.value }))}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">PIN Code</label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={formData.pincode}
-                  onChange={(e) => setFormData((p) => ({ ...p, pincode: e.target.value }))}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
-          </div>
-        </FormSection>
-
-        {/* Bank Account Coordinates */}
-        <FormSection
-          title="Bank account"
-          description="Your loan is paid into this account, and EMIs are collected from it."
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Account Number
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. 5010023456789"
-                value={formData.accountNumber}
-                onChange={(e) => setFormData((p) => ({ ...p, accountNumber: e.target.value }))}
-                className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                IFSC Code
-              </label>
-              <input
-                type="text"
-                maxLength={11}
-                placeholder="HDFC0001234"
-                value={formData.ifscCode}
-                onChange={(e) => setFormData((p) => ({ ...p, ifscCode: e.target.value.toUpperCase() }))}
-                className="w-full px-3 py-2 text-xs font-mono uppercase rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Bank Name
-              </label>
-              <input
-                type="text"
-                placeholder="HDFC Bank"
-                value={formData.bankName}
-                onChange={(e) => setFormData((p) => ({ ...p, bankName: e.target.value }))}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-              />
-            </div>
-          </div>
+        {/* Address and bank account are not edited here: the address comes from the identity check and a
+            new bank account must be verified before use. */}
+        <FormSection title="Address and bank account" description="Taken from your identity check and bank verification.">
+          <p className="text-sm text-ink-soft dark:text-slate-300">
+            To change your address or the bank account your loan is paid into, raise a request in{' '}
+            <Link href="/borrower/support" className="font-semibold text-brand-700 underline">Help and complaints</Link>.
+            We verify the new details before using them.
+          </p>
         </FormSection>
 
         {/* Employment & Income */}
@@ -404,17 +297,6 @@ export default function BorrowerProfilePage() {
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Total Experience (Years)
-              </label>
-              <input
-                type="number"
-                value={formData.experienceYears}
-                onChange={(e) => setFormData((p) => ({ ...p, experienceYears: e.target.value }))}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-              />
-            </div>
           </div>
         </FormSection>
 

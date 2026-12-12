@@ -33,7 +33,7 @@ interface LoanRequestItem {
   referenceNumber?: string;
   requestedAmountPaise: string;
   requestedTenureMonths: number;
-  purpose: string;
+  loanPurpose: string;
   status: string;
   createdAt: string;
   riskGrade?: string;
@@ -80,10 +80,15 @@ export default function BorrowerApplicationsPage() {
 
   // Filter & Search
   const filteredApps = applications.filter((app) => {
-    const matchesStatus = filterStatus === 'ALL' || app.status === filterStatus;
+    const REVIEW = ['SUBMITTED', 'RESUBMITTED', 'UNDER_OPERATIONS_REVIEW', 'ADDITIONAL_INFORMATION_REQUIRED', 'RETURNED_TO_BORROWER'];
+    const matchesStatus =
+      filterStatus === 'ALL' ||
+      app.status === filterStatus ||
+      (filterStatus === 'UNDER_OPERATIONS_REVIEW' && REVIEW.slice(2).includes(app.status)) ||
+      (filterStatus === 'SUBMITTED' && app.status === 'RESUBMITTED');
     const matchesSearch =
       searchQuery === '' ||
-      app.purpose?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      app.loanPurpose?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       String(app.id).includes(searchQuery) ||
       (app.referenceNumber && app.referenceNumber.toLowerCase().includes(searchQuery.toLowerCase()));
     return matchesStatus && matchesSearch;
@@ -92,7 +97,7 @@ export default function BorrowerApplicationsPage() {
   // Aggregated Stats
   const totalCount = applications.length;
   const inReviewCount = applications.filter((a) =>
-    ['SUBMITTED', 'UNDERWRITING_REVIEW', 'INFO_REQUESTED'].includes(a.status)
+    ['SUBMITTED', 'RESUBMITTED', 'UNDERWRITING_REVIEW', 'UNDER_OPERATIONS_REVIEW', 'ADDITIONAL_INFORMATION_REQUIRED', 'RETURNED_TO_BORROWER', 'INFO_REQUESTED'].includes(a.status)
   ).length;
   const listedCount = applications.filter((a) =>
     ['APPROVED_FOR_NEXT_STAGE', 'LISTED', 'FUNDED'].includes(a.status)
@@ -142,9 +147,9 @@ export default function BorrowerApplicationsPage() {
           icon={<Clock className="w-5 h-5 text-amber-600" />}
         />
         <BorrowerStatCard
-          label="Shown to lenders"
+          label="Approved"
           value={listedCount.toString()}
-          subtext="Lenders can fund these"
+          subtext="Approved for lenders, or already listed"
           icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
           highlight={listedCount > 0}
         />
@@ -174,7 +179,7 @@ export default function BorrowerApplicationsPage() {
           <span className="text-xs font-bold text-slate-400 flex items-center gap-1 mr-1">
             <Filter className="w-3 h-3" /> Status:
           </span>
-          {['ALL', 'DRAFT', 'SUBMITTED', 'UNDERWRITING_REVIEW', 'APPROVED_FOR_NEXT_STAGE', 'WITHDRAWN'].map(
+          {['ALL', 'DRAFT', 'SUBMITTED', 'UNDER_OPERATIONS_REVIEW', 'APPROVED_FOR_NEXT_STAGE', 'WITHDRAWN'].map(
             (status) => (
               <button
                 key={status}
@@ -185,7 +190,7 @@ export default function BorrowerApplicationsPage() {
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
-                {status === 'ALL' ? 'All' : ({ DRAFT: 'Drafts', SUBMITTED: 'Sent', UNDERWRITING_REVIEW: 'In review', APPROVED_FOR_NEXT_STAGE: 'Approved', WITHDRAWN: 'Withdrawn' } as Record<string, string>)[status] || humanizeCode(status)}
+                {status === 'ALL' ? 'All' : ({ DRAFT: 'Drafts', SUBMITTED: 'Sent', UNDER_OPERATIONS_REVIEW: 'In review', APPROVED_FOR_NEXT_STAGE: 'Approved', WITHDRAWN: 'Withdrawn' } as Record<string, string>)[status] || humanizeCode(status)}
               </button>
             )
           )}
@@ -246,7 +251,7 @@ export default function BorrowerApplicationsPage() {
                       </span>
                     )}
                   </div>
-                  <h4 className="text-base font-bold text-slate-900 dark:text-white">{app.purpose}</h4>
+                  <h4 className="text-base font-bold text-slate-900 dark:text-white">{app.loanPurpose}</h4>
                   <p className="text-xs text-slate-500">Created on {formattedDate}</p>
                 </div>
 

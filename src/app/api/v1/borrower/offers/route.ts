@@ -27,9 +27,13 @@ export async function GET(req: NextRequest) {
       `SELECT r.id, r.reference_number, r.requested_amount_paise, r.requested_tenure_months,
               r.loan_purpose, r.status, r.created_at, r.updated_at,
               e.aggregation_state, e.eligible_committed_paise,
-              e.commitment_progress_bps, e.eligible_lender_count
+              e.commitment_progress_bps, e.eligible_lender_count,
+              ml.id AS listing_id, ml.status AS listing_status, ml.anonymized_borrower_code,
+              ml.target_principal_paise, ml.funded_principal_paise,
+              (SELECT COUNT(*)::int FROM lender_commitments c WHERE c.marketplace_listing_id = ml.id AND c.status = 'COMMITTED') AS listing_lender_count
        FROM borrower_loan_requests r
        LEFT JOIN loan_formation_readiness_evaluations e ON e.loan_request_id = r.id
+       LEFT JOIN marketplace_listings ml ON ml.loan_request_id = r.id
        WHERE (r.borrower_id = $1 OR r.auth_user_id = $2)
        ORDER BY r.created_at DESC;`,
       [ctx.borrowerId.toString(), ctx.authUserId.toString()]
@@ -48,8 +52,15 @@ export async function GET(req: NextRequest) {
 
     const offers = requestsRes.rows.map((r) => {
       const matchingAgreement = agRes.rows.find((a) => a.loan_request_id?.toString() === r.id?.toString());
-      const progressBps = r.commitment_progress_bps ? Number(r.commitment_progress_bps) : 0;
-      const progressPercent = Math.min(100, Math.round(progressBps / 100));
+      // Before a formation evaluation exists, progress comes from the live listing itself.
+      const listingTarget = r.target_principal_paise ? Number(r.target_principal_paise) : 0;
+      const listingFunded = r.funded_principal_paise ? Number(r.funded_principal_paise) : 0;
+      const progressBps = r.commitment_progress_bps
+        ? Number(r.commitment_progress_bps)
+        : listingTarget > 0
+        ? Math.floor((listingFunded * 10000) / listingTarget)
+        : 0;
+      const progressPercent = Math.min(100, Math.floor(progressBps / 100));
 
       return {
         loanRequestId: r.id.toString(),
@@ -58,10 +69,15 @@ export async function GET(req: NextRequest) {
         requestedTenureMonths: r.requested_tenure_months,
         purpose: r.loan_purpose,
         requestStatus: r.status,
-        listingReference: null,
+        listingReference: r.anonymized_borrower_code || null,
+        listingStatus: r.listing_status || null,
         fundingProgressPercent: progressPercent,
-        committedAmountPaise: r.eligible_committed_paise ? r.eligible_committed_paise.toString() : '0',
-        lenderCount: r.eligible_lender_count || 0,
+        committedAmountPaise: r.eligible_committed_paise
+          ? r.eligible_committed_paise.toString()
+          : r.funded_principal_paise
+          ? r.funded_principal_paise.toString()
+          : '0',
+        lenderCount: r.eligible_lender_count || r.listing_lender_count || 0,
         formationReady: r.aggregation_state === 'ALL_COMMITMENTS_SATISFIED' || r.aggregation_state === 'FORMATION_READY',
         readinessStatus: r.aggregation_state || 'COLLECTING_COMMITMENTS',
         agreement: matchingAgreement

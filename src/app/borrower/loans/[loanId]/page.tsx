@@ -5,6 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
+import { humanizeCode } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -46,8 +47,9 @@ export default function BorrowerLoanDetailPage() {
       if (!res.ok) {
         throw new Error(data.error || 'Failed to load loan details.');
       }
-      setLoanData(data);
-      setSchedules(data.repaymentSchedules || []);
+      // Response: { success, data: { servicingAccount (camelCase), repaymentSchedule (rows), allocations, ... } }
+      setLoanData(data.data || null);
+      setSchedules(Array.isArray(data.data?.repaymentSchedule) ? data.data.repaymentSchedule : []);
     })
       .catch((err: any) => {
       setError(friendlyErrorMessage(err));
@@ -92,8 +94,8 @@ export default function BorrowerLoanDetailPage() {
   }
 
   const servicing = loanData.servicingAccount || {};
-  const outstandingRupees = Number(servicing.principal_outstanding_paise || '0') / 100;
-  const paidRupees = Number(servicing.total_principal_paid_paise || '0') / 100;
+  const outstandingRupees = Number(servicing.currentPrincipalOutstandingPaise || '0') / 100;
+  const paidRupees = Number(servicing.totalPrincipalPaidPaise || '0') / 100;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -128,8 +130,8 @@ export default function BorrowerLoanDetailPage() {
         />
         <BorrowerStatCard
           label="Servicing Status"
-          value={servicing.account_status || 'ACTIVE'}
-          subtext={`Bucket: ${servicing.dpd_bucket || 'CURRENT'}`}
+          value={humanizeCode(servicing.status || 'ACTIVE')}
+          subtext={servicing.currentDpd ? `${servicing.currentDpd} days overdue` : 'Up to date'}
           icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />}
           highlight={true}
         />
@@ -165,8 +167,8 @@ export default function BorrowerLoanDetailPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {schedules.map((row: any) => {
                 const isPaid = row.status === 'PAID';
-                const pRupees = Number(row.principal_amount_paise || '0') / 100;
-                const iRupees = Number(row.interest_amount_paise || '0') / 100;
+                const pRupees = Number(row.principal_due_paise || '0') / 100;
+                const iRupees = Number(row.interest_due_paise || '0') / 100;
                 const tRupees = Number(row.total_installment_paise || '0') / 100;
 
                 return (

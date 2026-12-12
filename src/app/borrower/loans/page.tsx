@@ -26,16 +26,18 @@ import {
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
+// Row shape returned by GET /api/v1/servicing/loans (loan_servicing_accounts + loans).
 interface ServicingLoan {
   id: string | number;
   loan_id: string | number;
-  principal_outstanding_paise: string;
+  current_principal_outstanding_paise: string;
   total_principal_paid_paise: string;
   interest_rate_bps?: number;
   tenure_months?: number;
   emi_amount_paise?: string;
-  account_status: string;
+  status: string;
   dpd_bucket?: string;
+  disbursed_at?: string | null;
   created_at: string;
 }
 
@@ -52,7 +54,7 @@ export default function BorrowerLoansPage() {
       if (!res.ok) {
         throw new Error(data.error || 'Failed to retrieve servicing loans.');
       }
-      setLoans(data.loans || data.servicingAccounts || []);
+      setLoans(Array.isArray(data.data) ? data.data : []);
     })
       .catch((err: any) => {
       setError(friendlyErrorMessage(err));
@@ -72,9 +74,9 @@ export default function BorrowerLoansPage() {
   }, []);
 
   // Compute metrics
-  const activeLoans = loans.filter((l) => l.account_status !== 'CLOSED');
+  const activeLoans = loans.filter((l) => !['CLOSED', 'SETTLED', 'CANCELLED'].includes(l.status));
   const totalOutstandingPaise = activeLoans.reduce(
-    (sum, l) => sum + BigInt(l.principal_outstanding_paise || '0'),
+    (sum, l) => sum + BigInt(l.current_principal_outstanding_paise || '0'),
     0n
   );
   const totalPaidPaise = loans.reduce(
@@ -168,7 +170,7 @@ export default function BorrowerLoansPage() {
         <div className="space-y-3">
           {loans.map((loan) => {
             const loanId = loan.loan_id || loan.id;
-            const outstandingRupees = Number(loan.principal_outstanding_paise || '0') / 100;
+            const outstandingRupees = Number(loan.current_principal_outstanding_paise || '0') / 100;
             const paidRupees = Number(loan.total_principal_paid_paise || '0') / 100;
             const emiRupees = Number(loan.emi_amount_paise || '0') / 100;
             const ratePercent = loan.interest_rate_bps ? loan.interest_rate_bps / 100 : null;
@@ -185,12 +187,12 @@ export default function BorrowerLoansPage() {
                     </span>
                     <span
                       className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                        loan.account_status === 'ACTIVE'
+                        ['ACTIVE', 'REPAYMENT_IN_PROGRESS'].includes(loan.status)
                           ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                           : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                       }`}
                     >
-                      {humanizeCode(loan.account_status || 'ACTIVE')}
+                      {humanizeCode(loan.status || 'ACTIVE')}
                     </span>
                     {loan.dpd_bucket && (
                       <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
@@ -199,7 +201,7 @@ export default function BorrowerLoansPage() {
                     )}
                   </div>
                   <p className="text-xs text-slate-500">
-                    Disbursed on {new Date(loan.created_at).toLocaleDateString('en-IN', {
+                    Disbursed on {new Date(loan.disbursed_at || loan.created_at).toLocaleDateString('en-IN', {
                       day: '2-digit',
                       month: 'short',
                       year: 'numeric',

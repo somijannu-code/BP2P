@@ -48,8 +48,11 @@ interface ApplicationDetail {
   referenceNumber?: string;
   requestedAmountPaise: string;
   requestedTenureMonths: number;
-  purpose: string;
+  loanPurpose: string;
   status: string;
+  makerNotes?: string | null;
+  returnReason?: string | null;
+  informationRequestedItems?: string[] | null;
   riskGrade?: string;
   cibilScore?: number;
   createdAt: string;
@@ -79,6 +82,7 @@ export default function ApplicationDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [withdrawReason, setWithdrawReason] = useState('Change of financial plans');
+  const [replyText, setReplyText] = useState('');
 
   const fetchApplicationDetailsRequest = useCallback(() => {
     if (!applicationId) return;
@@ -125,18 +129,22 @@ export default function ApplicationDetailPage() {
     fetchApplicationDetailsRequest();
   }, [fetchApplicationDetailsRequest]);
 
-  const handleSubmitDraft = async () => {
+  // Reply to a "more information" request, or explain corrections on a returned application.
+  const handleReply = async (kind: 'respond-info' | 'resubmit') => {
     setActionInProgress(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v1/loan-requests/${applicationId}/submit`, {
+      const body = kind === 'respond-info' ? { responseNotes: replyText.trim() } : { correctionExplanation: replyText.trim() };
+      const res = await fetch(`/api/v1/loan-requests/${applicationId}/${kind}`, {
         method: 'POST',
         headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to submit loan application.');
+        throw new Error(data.error || 'Your reply could not be sent.');
       }
+      setReplyText('');
       await fetchApplicationDetails();
     } catch (err: any) {
       setError(friendlyErrorMessage(err));
@@ -208,6 +216,8 @@ export default function ApplicationDetailPage() {
       case 'SUBMITTED': return 1;
       case 'UNDERWRITING_REVIEW':
       case 'UNDER_OPERATIONS_REVIEW':
+      case 'RESUBMITTED':
+      case 'RETURNED_TO_BORROWER':
       case 'ADDITIONAL_INFORMATION_REQUIRED':
       case 'INFO_REQUESTED': return 2;
       // Approved but not live yet stays on "In review"; live listing = "Shown to lenders".
@@ -222,7 +232,8 @@ export default function ApplicationDetailPage() {
   };
 
   const currentStageIndex = getStageIndex(application.status);
-  const isTerminal = ['REJECTED', 'WITHDRAWN'].includes(application.status);
+  const isTerminal = ['REJECTED', 'WITHDRAWN', 'CANCELLED'].includes(application.status);
+  const needsReply = application.status === 'ADDITIONAL_INFORMATION_REQUIRED' || application.status === 'RETURNED_TO_BORROWER';
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -241,14 +252,14 @@ export default function ApplicationDetailPage() {
         actions={
           <div className="flex items-center gap-2">
             {application.status === 'DRAFT' && (
-              <button
-                onClick={handleSubmitDraft}
-                disabled={actionInProgress}
+              // Submission needs the declarations, which the application form collects.
+              <Link
+                href="/borrower/apply"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-xs"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{actionInProgress ? 'Submitting...' : 'Submit for Review'}</span>
-              </button>
+                <span>Continue application</span>
+              </Link>
             )}
 
             {!isTerminal && (
@@ -337,7 +348,7 @@ export default function ApplicationDetailPage() {
           <LoanSummaryCard
             amountPaise={application.requestedAmountPaise}
             tenureMonths={application.requestedTenureMonths}
-            purpose={application.purpose}
+            purpose={application.loanPurpose}
             status={application.status}
             referenceNumber={refNumber}
           />
@@ -372,6 +383,46 @@ export default function ApplicationDetailPage() {
                 </span>
               </div>
             </div>
+
+            {needsReply && (
+              <div className="p-4 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-900 space-y-3">
+                <div>
+                  <span className="font-semibold text-sm text-amber-900 dark:text-amber-200 block">
+                    {application.status === 'RETURNED_TO_BORROWER' ? 'Your application needs changes' : 'We need a little more information'}
+                  </span>
+                  {application.status === 'RETURNED_TO_BORROWER' && application.returnReason && (
+                    <p className="text-sm text-amber-900 dark:text-amber-200 mt-1">{application.returnReason}</p>
+                  )}
+                  {application.status === 'ADDITIONAL_INFORMATION_REQUIRED' &&
+                    (Array.isArray(application.informationRequestedItems) && application.informationRequestedItems.length > 0 ? (
+                      <ul className="list-disc pl-5 text-sm text-amber-900 dark:text-amber-200 mt-1">
+                        {application.informationRequestedItems.map((item, i) => (
+                          <li key={i}>{String(item)}</li>
+                        ))}
+                      </ul>
+                    ) : application.makerNotes ? (
+                      <p className="text-sm text-amber-900 dark:text-amber-200 mt-1">{application.makerNotes}</p>
+                    ) : null)}
+                </div>
+                <textarea
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  rows={3}
+                  aria-label="Your reply"
+                  placeholder={application.status === 'RETURNED_TO_BORROWER' ? 'Explain what you changed' : 'Your answer'}
+                  className="w-full rounded-lg border border-rule dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                />
+                <div className="flex justify-end">
+                  <button
+                    onClick={() => handleReply(application.status === 'RETURNED_TO_BORROWER' ? 'resubmit' : 'respond-info')}
+                    disabled={actionInProgress || replyText.trim().length < 5}
+                    className="px-4 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white disabled:opacity-50"
+                  >
+                    {actionInProgress ? 'Sending…' : application.status === 'RETURNED_TO_BORROWER' ? 'Send back for review' : 'Send reply'}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* F65-27: identity-disclosure consent is required before the loan can be listed */}
             {application.status !== 'DRAFT' && <BorrowerIdentityConsentPanel context="application" />}
