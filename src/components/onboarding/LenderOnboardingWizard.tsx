@@ -50,7 +50,7 @@ export default function LenderOnboardingWizard() {
     nomineeContact: '',
     riskAcknowledged: false,
   });
-  // DPDP Act 2023: itemised purpose consents, none pre-ticked.
+  // DPDP Act 2023: itemised purposes, shown in the popup; one never-pre-ticked box accepts them all (all are required).
   const LENDER_CONSENTS = [
     { key: 'TERMS', label: 'Platform terms of service and Model A lending rules' },
     { key: 'PRIVACY', label: 'Privacy notice and my data principal rights' },
@@ -428,21 +428,20 @@ export default function LenderOnboardingWizard() {
                 <p>This declaration is required under paragraph 46 of the RBI NBFC-P2P Directions, 2025.</p>
               </AgreeToTerms>
 
-              <fieldset className="space-y-2.5">
-                <legend className="text-xs font-semibold text-slate-900 dark:text-slate-100 mb-1">Your consents (all required)</legend>
-                {LENDER_CONSENTS.map((c) => (
-                  <label key={c.key} className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-700 dark:text-slate-300">
-                    <input
-                      type="checkbox"
-                      name={`consent-${c.key}`}
-                      checked={consents[c.key] === true}
-                      onChange={(e) => setConsents({ ...consents, [c.key]: e.target.checked })}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
-                    />
-                    <span>{c.label}</span>
-                  </label>
-                ))}
-              </fieldset>
+              <AgreeToTerms
+                checked={allConsentsGiven}
+                onChange={(v) => setConsents(Object.fromEntries(LENDER_CONSENTS.map((c) => [c.key, v])))}
+                linkLabel="terms and data consents"
+                title="Terms and data consents"
+              >
+                <p>By ticking the box, you give each of these consents. All of them are needed to open a lender account.</p>
+                <ul>
+                  {LENDER_CONSENTS.map((c) => (
+                    <li key={c.key}>{c.label}</li>
+                  ))}
+                </ul>
+                <p>You can withdraw a consent later from Settings; some are needed to keep your account and loans running.</p>
+              </AgreeToTerms>
             </div>
           )}
 
