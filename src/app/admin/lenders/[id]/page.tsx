@@ -10,6 +10,9 @@ import {
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
+import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
 
 export default function AdminLenderDetailPage() {
   const params = useParams();
@@ -19,6 +22,7 @@ export default function AdminLenderDetailPage() {
   const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
   const [noteText, setNoteText] = useState('');
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const { can } = useStaffPermissions();
 
   const loadRequest = useCallback(() => {
     fetch(`/api/v1/admin/lenders/${id}`, { credentials: 'same-origin' })
@@ -40,25 +44,28 @@ export default function AdminLenderDetailPage() {
     if (id) loadRequest();
   }, [id, loadRequest]);
 
-  const handleCaAction = async (caseId: string, step: 'MAKER' | 'APPROVE' | 'REJECT') => {
+  // Maker recommends and a different checker decides; both write their own note.
+  const handleCaAction = async (caseId: string, step: 'RECOMMEND_APPROVE' | 'RECOMMEND_REJECT' | 'APPROVED' | 'REJECTED', notes: string) => {
     setActionMsg(null);
-    const endpoint =
-      step === 'MAKER'
-        ? `/api/v1/operations/ca-certifications/${caseId}/maker-review`
-        : `/api/v1/operations/ca-certifications/${caseId}/checker-decision`;
-    const body =
-      step === 'MAKER'
-        ? { recommendation: 'RECOMMEND_APPROVAL', notes: 'Maker verified UDIN & CA PDF in Admin Portal.' }
-        : { decision: step === 'APPROVE' ? 'APPROVE' : 'REJECT', decisionReason: `Checker ${step} via Admin Portal.` };
-
+    const isMaker = step === 'RECOMMEND_APPROVE' || step === 'RECOMMEND_REJECT';
+    const endpoint = isMaker
+      ? `/api/v1/operations/ca-certifications/${caseId}/maker-review`
+      : `/api/v1/operations/ca-certifications/${caseId}/checker-decision`;
+    const body = isMaker ? { recommendation: step, notes } : { decision: step, notes };
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAdminCsrfHeaders() },
       credentials: 'same-origin',
       body: JSON.stringify(body),
     });
-    const j = await res.json();
-    setActionMsg(res.ok && j.success ? `CA Certification updated (${step}).` : `Blocked: ${j.error}`);
+    const j = await res.json().catch(() => ({}));
+    const done: Record<string, string> = {
+      RECOMMEND_APPROVE: 'Recommendation saved. A different person (checker) decides next.',
+      RECOMMEND_REJECT: 'Recommendation saved. A different person (checker) decides next.',
+      APPROVED: 'Certificate approved. The lender\'s higher limit now applies.',
+      REJECTED: 'Certificate rejected.',
+    };
+    setActionMsg(res.ok && j.success ? done[step] : friendlyErrorMessage(new Error(j.error || `HTTP ${res.status}`)));
     load();
   };
 
@@ -132,17 +139,24 @@ export default function AdminLenderDetailPage() {
                   <div className="font-mono font-bold">UDIN: {c.ca_udin} • Net Worth: {formatRupees(Number(c.ca_certified_net_worth_paise) / 100)}</div>
                   <div className="text-xs text-slate-500">Status: <AdminStatusBadge status={c.status} /> • Submitted by {c.submitter_label || c.maker_label || '-'}{c.checker_label ? ` • Checker: ${c.checker_label}` : ''}</div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => handleCaAction(String(c.id), 'MAKER')} className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 font-semibold">
-                    Maker Review
-                  </button>
-                  <button onClick={() => handleCaAction(String(c.id), 'APPROVE')} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">
-                    Checker Approve
-                  </button>
-                  <button onClick={() => handleCaAction(String(c.id), 'REJECT')} className="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold">
-                    Checker Reject
-                  </button>
-                </div>
+                {c.status === 'PENDING_MAKER' && can('SUBMIT_CA_CERT_MAKER') && (
+                  <ReviewNoteBox
+                    hint="Check the UDIN and the certificate. A different person (checker) decides."
+                    actions={[
+                      { label: 'Recommend reject', tone: 'danger', run: (n) => handleCaAction(String(c.id), 'RECOMMEND_REJECT', n) },
+                      { label: 'Recommend approval', tone: 'primary', run: (n) => handleCaAction(String(c.id), 'RECOMMEND_APPROVE', n) },
+                    ]}
+                  />
+                )}
+                {c.status === 'PENDING_CHECKER' && can('DECIDE_CA_CERT_CHECKER') && (
+                  <ReviewNoteBox
+                    hint="The maker has reviewed this. You must be a different person to decide."
+                    actions={[
+                      { label: 'Reject', tone: 'danger', run: (n) => handleCaAction(String(c.id), 'REJECTED', n) },
+                      { label: 'Approve', tone: 'primary', run: (n) => handleCaAction(String(c.id), 'APPROVED', n) },
+                    ]}
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -151,6 +165,7 @@ export default function AdminLenderDetailPage() {
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 text-xs">
         <h3 className="font-bold text-slate-900 dark:text-white">Append-Only Lender Notes</h3>
+        {can('ADD_LENDER_NOTE') && (
         <form onSubmit={handleAddNote} className="flex gap-2">
           <input
             type="text"
@@ -162,6 +177,7 @@ export default function AdminLenderDetailPage() {
           />
           <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold">Save</button>
         </form>
+        )}
         {(data.notes || []).map((n: any) => (
           <div key={n.id} className="p-2 rounded bg-slate-50 dark:bg-slate-800/50">
             <span className="text-xs text-slate-500">{n.author_label || n.author_role} • {String(n.created_at).slice(0, 19).replace('T', ' ')}: </span>

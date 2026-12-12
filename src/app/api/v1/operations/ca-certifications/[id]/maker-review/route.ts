@@ -8,6 +8,8 @@ import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { CaCertificationService } from '@/lib/compliance/ca-certification-service';
+import { AdminRbacService } from '@/lib/admin/admin-rbac';
+import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-note';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,8 +36,8 @@ export async function POST(
       );
     }
 
-    // Role check: Maker role required
-    if (!auth.isMaker && !auth.isOperations && auth.role !== 'ADMIN' && auth.role !== 'OPERATIONS_MAKER') {
+    // Role check: the maker permission (ADMIN, OPERATIONS, OPERATIONS_MAKER) — a checker cannot act as maker.
+    if (!AdminRbacService.hasPermission(auth, 'SUBMIT_CA_CERT_MAKER')) {
       return NextResponse.json(
         { success: false, code: 'FORBIDDEN', error: 'Operations Maker role required to submit review recommendation.' },
         { status: 403 }
@@ -51,7 +53,8 @@ export async function POST(
     const caseId = BigInt(params.id);
     const body = await req.json().catch(() => ({}));
     const recommendation = body.recommendation;
-    const notes = body.notes || 'Maker reviewed UDIN and certified net worth.';
+    const notes = reviewNoteText(body.notes);
+    const noteError = missingReviewNoteResponse(notes, 'what you checked (UDIN, certificate, net worth)');
 
     if (recommendation !== 'RECOMMEND_APPROVE' && recommendation !== 'RECOMMEND_REJECT') {
       return NextResponse.json(
@@ -63,6 +66,7 @@ export async function POST(
         { status: 400 }
       );
     }
+    if (noteError) return noteError;
 
     const updatedCase = await CaCertificationService.submitMakerReview({
       caseId,

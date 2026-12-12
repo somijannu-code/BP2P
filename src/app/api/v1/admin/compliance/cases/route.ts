@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-note';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
 import { MakerCheckerEngine } from '@/lib/compliance/maker-checker';
@@ -80,7 +81,9 @@ export async function POST(req: NextRequest) {
 
     if (action === 'RECOMMEND') {
       const recommendation = body.recommendation; // 'APPROVE' | 'REJECT' | 'REQUEST_MORE_DOCS'
-      const notes = body.notes || 'Maker evaluation completed.';
+      const notes = reviewNoteText(body.notes);
+      const noteError = missingReviewNoteResponse(notes);
+      if (noteError) return noteError;
       await MakerCheckerEngine.submitMakerRecommendation(caseId, sessionActorId, recommendation, notes);
       return NextResponse.json({
         success: true,

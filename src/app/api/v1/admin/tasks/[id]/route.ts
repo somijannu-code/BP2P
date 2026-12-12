@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-note';
 import { redactInternal } from '@/lib/http/safe-error';
 import { UnderwritingEngine } from '@/lib/underwriting/engine';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -19,11 +20,13 @@ export async function POST(
     const body = await req.json();
     const action = body.action; // 'APPROVE' | 'REJECT' | 'REQUEST_INFO'
     const reviewerId = String(auth.userId);
-    const notes = body.notes || 'Reviewed by operations';
+    const notes = reviewNoteText(body.notes);
 
     if (!['APPROVE', 'REJECT', 'REQUEST_INFO'].includes(action)) {
       return NextResponse.json({ success: false, error: 'Invalid action. Must be APPROVE, REJECT, or REQUEST_INFO' }, { status: 400 });
     }
+    const noteError = missingReviewNoteResponse(notes);
+    if (noteError) return noteError;
 
     const result = await UnderwritingEngine.resolveManualReview(
       taskId,

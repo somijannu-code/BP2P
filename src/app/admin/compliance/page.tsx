@@ -8,6 +8,9 @@ import {
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
+import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
 
 export default function AdminComplianceCentrePage() {
   const [data, setData] = useState<any>(null);
@@ -35,16 +38,17 @@ export default function AdminComplianceCentrePage() {
     loadRequest();
   }, [loadRequest]);
 
-  const approveTask = async (taskId: number) => {
+  const { can } = useStaffPermissions();
+  const approveTask = async (taskId: number, notes: string) => {
     setMsg(null);
     const res = await fetch('/api/v1/admin/compliance-centre', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAdminCsrfHeaders() },
       credentials: 'same-origin',
-      body: JSON.stringify({ action: 'APPROVE', taskId }),
+      body: JSON.stringify({ action: 'APPROVE', taskId, notes }),
     });
-    const j = await res.json();
-    setMsg(res.ok && j.success ? `Task #${taskId} formally approved.` : `Blocked: ${j.error}`);
+    const j = await res.json().catch(() => ({}));
+    setMsg(res.ok && j.success ? 'Task approved.' : friendlyErrorMessage(new Error(j.error || `HTTP ${res.status}`)));
     load();
   };
 
@@ -89,10 +93,12 @@ export default function AdminComplianceCentrePage() {
                 </td>
                 <td className="px-4 py-3 font-mono">{String(t.due_date).slice(0, 10)}</td>
                 <td className="px-4 py-3 text-right">
-                  {t.formal_approval_status === 'PENDING_COMPLIANCE_APPROVAL' && (
-                    <button onClick={() => approveTask(t.id)} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">
-                      Formal Approval
-                    </button>
+                  {t.formal_approval_status === 'PENDING_COMPLIANCE_APPROVAL' && can('APPROVE_COMPLIANCE_TASK') && (
+                    <ReviewNoteBox
+                      hint="You can't approve a task you created."
+                      placeholder="What evidence did you check? (at least 10 characters)"
+                      actions={[{ label: 'Approve', tone: 'primary', run: (n) => approveTask(t.id, n) }]}
+                    />
                   )}
                 </td>
               </tr>

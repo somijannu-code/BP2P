@@ -128,9 +128,10 @@ export async function PATCH(req: NextRequest) {
       ? String(body.resolutionSummary).trim()
       : current.resolution_summary;
 
-    if ((nextStatus === 'RESOLVED' || nextStatus === 'CLOSED') && !resolutionSummary) {
+    // The officer writes the actual resolution for the customer (10+ characters); no canned text.
+    if ((nextStatus === 'RESOLVED' || nextStatus === 'CLOSED') && String(resolutionSummary || '').trim().length < 10) {
       return NextResponse.json(
-        { success: false, code: 'INVALID_INPUT', error: 'resolutionSummary is required to resolve or close a grievance.' },
+        { success: false, code: 'INVALID_INPUT', error: 'Write how the complaint was resolved, in your own words (at least 10 characters).' },
         { status: 400 }
       );
     }

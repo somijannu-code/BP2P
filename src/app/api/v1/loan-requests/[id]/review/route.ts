@@ -6,6 +6,7 @@
 
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
+import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-note';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
 
@@ -93,12 +94,15 @@ export async function POST(
         );
       }
 
+      const makerNote = reviewNoteText(notes);
+      const makerNoteError = missingReviewNoteResponse(makerNote);
+      if (makerNoteError) return makerNoteError;
       const updated = await BorrowerLoanRequestService.submitMakerRecommendation({
         loanRequestId: params.id,
         makerUserId: authUserId,
         makerRole: auth.role,
         recommendation: body.recommendation,
-        notes: notes || '',
+        notes: makerNote,
         requestedItems: body.requestedItems,
         returnReason: reason || body.returnReason,
       });
@@ -127,13 +131,16 @@ export async function POST(
         );
       }
 
+      const checkerNote = reviewNoteText(notes);
+      const checkerNoteError = missingReviewNoteResponse(checkerNote);
+      if (checkerNoteError) return checkerNoteError;
       const updated = await BorrowerLoanRequestService.submitCheckerDecision({
         loanRequestId: params.id,
         checkerUserId: authUserId,
         checkerRole: auth.role,
         decision: body.decision,
-        notes: notes || '',
-        decisionReason: reason || body.decisionReason || 'Decision recorded under operations review.',
+        notes: checkerNote,
+        decisionReason: reviewNoteText(reason || body.decisionReason) || checkerNote,
       });
 
       return NextResponse.json({

@@ -345,8 +345,13 @@ export async function runPhase21AdminPortalTests(): Promise<{
         assert.strictEqual((await postComplianceCentre(selfApp)).status, 403);
 
         // Independent ADMIN approves
-        const indApp = await createStaffReq('/api/v1/admin/compliance-centre', 'POST', staffIds.admin, 'ADMIN', {
+        // Phase 70: approval without the approver's own note is refused (400).
+        const noNote = await createStaffReq('/api/v1/admin/compliance-centre', 'POST', staffIds.admin, 'ADMIN', {
           body: { action: 'APPROVE', taskId },
+        });
+        assert.strictEqual((await postComplianceCentre(noNote)).status, 400);
+        const indApp = await createStaffReq('/api/v1/admin/compliance-centre', 'POST', staffIds.admin, 'ADMIN', {
+          body: { action: 'APPROVE', taskId, notes: 'Evidence register checked against the task reference.' },
         });
         assert.strictEqual((await postComplianceCentre(indApp)).status, 200);
       } finally {

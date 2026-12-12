@@ -26,7 +26,7 @@ const adminActionSchema = z.discriminatedUnion('action', [
       'DENY_LEGAL_HOLD',
       'REJECT',
     ]),
-    notes: z.string().trim().min(3).max(1000),
+    notes: z.string().trim().min(10, 'Write the reason for your decision in your own words (at least 10 characters).').max(1000),
   }),
   z.object({
     action: z.literal('CHECKER_DECIDE'),
@@ -38,7 +38,7 @@ const adminActionSchema = z.discriminatedUnion('action', [
       'DENY_LEGAL_HOLD',
       'REJECT',
     ]),
-    notes: z.string().trim().min(3).max(1000),
+    notes: z.string().trim().min(10, 'Write the reason for your decision in your own words (at least 10 characters).').max(1000),
   }),
   z.object({
     action: z.literal('PLACE_LEGAL_HOLD'),
@@ -48,7 +48,7 @@ const adminActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('RELEASE_LEGAL_HOLD'),
     entryId: z.string().uuid(),
-    releaseNote: z.string().trim().min(5).max(500),
+    releaseNote: z.string().trim().min(10, 'Write why the hold can be released (at least 10 characters).').max(500),
   }),
 ]);
 

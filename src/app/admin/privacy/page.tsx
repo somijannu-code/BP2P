@@ -17,6 +17,9 @@ import {
   getAdminCsrfHeaders,
   adminLabel
 } from '@/components/admin/AdminComponents';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
+import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
 
 export default function AdminPrivacyGovernancePage() {
   const [data, setData] = useState<any>(null);
@@ -25,6 +28,7 @@ export default function AdminPrivacyGovernancePage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [holdParticipantId, setHoldParticipantId] = useState('');
   const [holdReason, setHoldReason] = useState('');
+  const { can } = useStaffPermissions();
 
   const loadRequest = useCallback(() => {
     fetch('/api/v1/admin/privacy', { credentials: 'same-origin' })
@@ -57,7 +61,7 @@ export default function AdminPrivacyGovernancePage() {
       body: JSON.stringify(payload),
     });
     const j = await res.json().catch(() => ({}));
-    setMsg(res.ok && j.success ? successLabel : `Blocked: ${j.error || `HTTP ${res.status}`}`);
+    setMsg(res.ok && j.success ? successLabel : friendlyErrorMessage(new Error(j.error || `HTTP ${res.status}`)));
     load();
   };
 
@@ -91,6 +95,7 @@ export default function AdminPrivacyGovernancePage() {
       )}
 
       {/* Place Statutory Legal Hold */}
+      {can('MANAGE_PRIVACY_GOVERNANCE') && (
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
         <div className="text-xs font-bold text-slate-500">
           Place Statutory Legal Hold (Freezes DPDP Erasure)
@@ -106,13 +111,14 @@ export default function AdminPrivacyGovernancePage() {
           />
           <input
             type="text"
-            placeholder="Regulatory / investigation reason (min 5 chars)"
+            placeholder="Why the records must be kept (at least 5 characters)"
             value={holdReason}
             onChange={(e) => setHoldReason(e.target.value)}
             className="px-3 py-2 rounded-lg border bg-slate-50 dark:bg-slate-800"
           />
           <button
             type="button"
+            disabled={!holdParticipantId || holdReason.trim().length < 5}
             onClick={() =>
               postAction(
                 {
@@ -123,12 +129,13 @@ export default function AdminPrivacyGovernancePage() {
                 `Legal hold placed on Participant #${holdParticipantId}.`
               )
             }
-            className="px-4 py-2 rounded-lg font-semibold bg-rose-600 hover:bg-rose-700 text-white"
+            className="px-4 py-2 rounded-lg font-semibold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
           >
             Place Legal Hold
           </button>
         </div>
       </div>
+      )}
 
       {/* DPDP Data Subject Requests */}
       {(data.requests || []).length === 0 ? (
@@ -165,44 +172,32 @@ export default function AdminPrivacyGovernancePage() {
                   <td className="px-4 py-3">
                     <AdminStatusBadge status={r.status} />
                   </td>
-                  <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                    {(r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW') && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          postAction(
-                            {
-                              action: 'MAKER_RECOMMEND',
-                              requestId: Number(r.id),
-                              recommendation: r.request_type === 'ERASURE_REQUEST' ? 'APPROVE_ERASURE' : 'APPROVE_CORRECTION',
-                              notes: 'Maker verified identity and statutory retention prerequisites.',
-                            },
-                            `Maker recommendation recorded for request #${r.id}.`
-                          )
-                        }
-                        className="px-2.5 py-1 rounded bg-amber-600 text-white font-semibold"
-                      >
-                        Maker Recommend
-                      </button>
+                  <td className="px-4 py-3 text-right space-y-2 align-top">
+                    {(r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW') && can('RECOMMEND_PRIVACY_GOVERNANCE') && (
+                      <ReviewNoteBox
+                        hint="Check the customer's identity and whether any record must be kept by law. A different person decides."
+                        actions={[
+                          { label: 'Recommend refusing', tone: 'danger', run: (notes) => postAction({ action: 'MAKER_RECOMMEND', requestId: Number(r.id), recommendation: 'REJECT', notes }, 'Recommendation saved. A checker decides next.') },
+                          {
+                            label: 'Recommend approval',
+                            tone: 'primary',
+                            run: (notes) =>
+                              postAction(
+                                { action: 'MAKER_RECOMMEND', requestId: Number(r.id), recommendation: r.request_type === 'ERASURE_REQUEST' ? 'APPROVE_ERASURE' : 'APPROVE_CORRECTION', notes },
+                                'Recommendation saved. A checker decides next.'
+                              ),
+                          },
+                        ]}
+                      />
                     )}
-                    {r.status !== 'COMPLETED' && r.status !== 'APPROVED_FOR_ANONYMIZATION' && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          postAction(
-                            {
-                              action: 'CHECKER_DECIDE',
-                              requestId: Number(r.id),
-                              decision: 'APPROVE',
-                              notes: 'Checker independent verification completed.',
-                            },
-                            `Checker decision recorded for request #${r.id}.`
-                          )
-                        }
-                        className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold"
-                      >
-                        Checker Approve
-                      </button>
+                    {r.status !== 'COMPLETED' && r.status !== 'APPROVED_FOR_ANONYMIZATION' && can('MANAGE_PRIVACY_GOVERNANCE') && (
+                      <ReviewNoteBox
+                        hint="You must be a different person from the maker and the requester."
+                        actions={[
+                          { label: 'Refuse', tone: 'danger', run: (notes) => postAction({ action: 'CHECKER_DECIDE', requestId: Number(r.id), decision: 'REJECT', notes }, 'Request refused.') },
+                          { label: 'Approve', tone: 'primary', run: (notes) => postAction({ action: 'CHECKER_DECIDE', requestId: Number(r.id), decision: 'APPROVE', notes }, 'Request approved.') },
+                        ]}
+                      />
                     )}
                   </td>
                 </tr>
@@ -243,23 +238,12 @@ export default function AdminPrivacyGovernancePage() {
                     <AdminStatusBadge status={e.retention_status} />
                   </td>
                   <td className="px-4 py-3 text-right">
-                    {e.is_legal_hold && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          postAction(
-                            {
-                              action: 'RELEASE_LEGAL_HOLD',
-                              entryId: e.id,
-                              releaseNote: 'Compliance review completed; legal hold lifted.',
-                            },
-                            `Legal hold released for entry ${String(e.id).slice(0, 8)}.`
-                          )
-                        }
-                        className="px-2.5 py-1 rounded border border-slate-300 font-semibold hover:bg-slate-50"
-                      >
-                        Release Hold
-                      </button>
+                    {e.is_legal_hold && can('MANAGE_PRIVACY_GOVERNANCE') && (
+                      <ReviewNoteBox
+                        label="Release note"
+                        placeholder="Why can this hold be released? (at least 10 characters)"
+                        actions={[{ label: 'Release hold', tone: 'plain', run: (releaseNote) => postAction({ action: 'RELEASE_LEGAL_HOLD', entryId: e.id, releaseNote }, 'Legal hold released.') }]}
+                      />
                     )}
                   </td>
                 </tr>

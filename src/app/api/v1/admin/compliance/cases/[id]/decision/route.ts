@@ -51,12 +51,13 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     return NextResponse.json({ success: false, code: 'INVALID_DECISION', error: 'decision must be APPROVED, OVERRULED_REJECT or RETURNED_TO_MAKER.' }, { status: 400 });
   }
   const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 2000) : '';
-  if (decision === 'OVERRULED_REJECT' && notes.length < 10) {
-    return NextResponse.json({ success: false, code: 'REASON_REQUIRED', error: 'A rejection must include the reason (at least 10 characters).' }, { status: 400 });
+  // Every checker decision carries the checker's own reason (no canned note).
+  if (notes.length < 10) {
+    return NextResponse.json({ success: false, code: 'REASON_REQUIRED', error: 'Write the reason for your decision in your own words (at least 10 characters).' }, { status: 400 });
   }
 
   try {
-    const result = await MakerCheckerEngine.executeCheckerDecision(params.id, checkerUserId, decision as any, notes || 'Checker final evaluation.');
+    const result = await MakerCheckerEngine.executeCheckerDecision(params.id, checkerUserId, decision as any, notes);
     return NextResponse.json({ success: true, message: `Checker decision '${decision}' executed successfully.`, result });
   } catch (err: any) {
     const msg = String(err?.message || 'Compliance decision failed.');

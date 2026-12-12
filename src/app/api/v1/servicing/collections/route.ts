@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-note';
 import { CollectionsService } from '@/lib/servicing/collections';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { requireExactRole, authErrorResponse } from '@/lib/auth/route-auth';
@@ -52,13 +53,14 @@ export async function POST(request: NextRequest) {
     requireExactRole(auth, ['OPERATIONS', 'ADMIN', 'COLLECTIONS', 'SYSTEM']);
 
     const body = await request.json();
-    const { actionType, caseId, officerId, notes, payload } = body;
+    const { actionType, caseId, notes, payload } = body;
 
     if (!caseId) {
       return NextResponse.json({ success: false, error: 'caseId is required' }, { status: 400 });
     }
 
-    const actor = officerId || auth.userId || 'COLLECTIONS_AGENT';
+    // The acting officer is always the signed-in user (a body-supplied officerId is ignored).
+    const actor = String(auth.userId);
 
     if (actionType === 'ASSIGN_OFFICER') {
       const updatedCase = await CollectionsService.assignOfficer(caseId, actor);
@@ -69,11 +71,14 @@ export async function POST(request: NextRequest) {
     }
 
     if (actionType === 'RECORD_ACTION') {
+      const actionNote = reviewNoteText(notes || payload?.notes);
+      const actionNoteError = missingReviewNoteResponse(actionNote, 'what happened on this contact');
+      if (actionNoteError) return actionNoteError;
       const action = await CollectionsService.recordAction(caseId, {
         actionType: payload.actionType || 'PHONE_CALL',
         contactChannel: payload.contactChannel,
         borrowerResponse: payload.borrowerResponse,
-        notes: notes || payload.notes || 'Routine follow-up',
+        notes: actionNote,
         officerId: actor,
       });
       return NextResponse.json({ success: true, data: action });
@@ -93,7 +98,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (actionType === 'RESOLVE') {
-      const resolved = await CollectionsService.resolveCase(caseId, notes || 'Resolved', actor);
+      const resolveNote = reviewNoteText(notes);
+      const resolveNoteError = missingReviewNoteResponse(resolveNote, 'how this case was resolved');
+      if (resolveNoteError) return resolveNoteError;
+      const resolved = await CollectionsService.resolveCase(caseId, resolveNote, actor);
       const safeResolved = JSON.parse(
         JSON.stringify(resolved, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
       );

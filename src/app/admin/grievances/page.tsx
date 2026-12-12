@@ -10,12 +10,16 @@ import {
   getAdminCsrfHeaders,
   adminLabel
 } from '@/components/admin/AdminComponents';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
+import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
 
 export default function AdminGrievancesPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const { can } = useStaffPermissions();
 
   const loadRequest = useCallback(() => {
     fetch('/api/v1/admin/grievances', { credentials: 'same-origin' })
@@ -45,8 +49,13 @@ export default function AdminGrievancesPage() {
       credentials: 'same-origin',
       body: JSON.stringify({ ticketId, status, assignToSelf: true, resolutionSummary }),
     });
-    const j = await res.json();
-    setFeedback(res.ok && j.success ? `Ticket updated to ${status}.` : `Blocked: ${j.error}`);
+    const j = await res.json().catch(() => ({}));
+    const done: Record<string, string> = {
+      ACKNOWLEDGED: 'Complaint acknowledged.',
+      RESOLVED: 'Complaint resolved. The customer sees your resolution.',
+      ESCALATED_TO_GRO: 'Escalated to the grievance officer.',
+    };
+    setFeedback(res.ok && j.success ? done[status] || 'Saved.' : friendlyErrorMessage(new Error(j.error || `HTTP ${res.status}`)));
     load();
   };
 
@@ -92,13 +101,19 @@ export default function AdminGrievancesPage() {
                     <AdminStatusBadge status={t.status} />
                   </td>
                   <td className="px-4 py-3 text-right space-x-1.5">
-                    {t.status === 'SUBMITTED' && (
+                    {t.status === 'SUBMITTED' && can('MANAGE_GRIEVANCES') && (
                       <button onClick={() => updateTicket(t.id, 'ACKNOWLEDGED')} className="px-2 py-1 rounded bg-indigo-600 text-white font-semibold">Acknowledge</button>
                     )}
-                    {['ACKNOWLEDGED', 'IN_INVESTIGATION', 'ESCALATED_TO_GRO'].includes(t.status) && (
-                      <button onClick={() => updateTicket(t.id, 'RESOLVED', 'Reviewed and resolved with documented audit trail.')} className="px-2 py-1 rounded bg-emerald-600 text-white font-semibold">Resolve</button>
+                    {['ACKNOWLEDGED', 'IN_INVESTIGATION', 'ESCALATED_TO_GRO'].includes(t.status) && can('MANAGE_GRIEVANCES') && (
+                      <div className="inline-block align-top text-left">
+                        <ReviewNoteBox
+                          label="Resolution"
+                          placeholder="How was this resolved? The customer sees this (at least 10 characters)"
+                          actions={[{ label: 'Resolve', tone: 'primary', run: (note) => updateTicket(t.id, 'RESOLVED', note) }]}
+                        />
+                      </div>
                     )}
-                    {!['RESOLVED', 'CLOSED', 'ESCALATED_TO_GRO'].includes(t.status) && (
+                    {!['RESOLVED', 'CLOSED', 'ESCALATED_TO_GRO'].includes(t.status) && can('ESCALATE_GRIEVANCE') && (
                       <button onClick={() => updateTicket(t.id, 'ESCALATED_TO_GRO')} className="px-2 py-1 rounded bg-rose-600 text-white font-semibold">Escalate to grievance officer</button>
                     )}
                   </td>

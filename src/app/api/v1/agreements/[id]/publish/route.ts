@@ -7,6 +7,7 @@
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { LoanAgreementService } from '@/lib/agreements/agreement-service';
 import { PostgresConnectionManager } from '@/db/client';
 
@@ -34,9 +35,10 @@ export async function POST(
       );
     }
 
-    if (!auth.isOperations && auth.role !== 'ADMIN') {
+    // PUBLISH_AGREEMENT: ADMIN, OPERATIONS, OPERATIONS_CHECKER, FINANCE_OPERATOR (not OPERATIONS_MAKER).
+    if (!AdminRbacService.hasPermission(auth, 'PUBLISH_AGREEMENT')) {
       return NextResponse.json(
-        { success: false, code: 'FORBIDDEN', error: 'Only Operations or Admin can publish loan agreements.' },
+        { success: false, code: 'FORBIDDEN', error: 'Your role cannot publish loan agreements.' },
         { status: 403 }
       );
     }

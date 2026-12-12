@@ -7,6 +7,7 @@
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { CaCertificationService } from '@/lib/compliance/ca-certification-service';
 
 export const dynamic = 'force-dynamic';
@@ -34,9 +35,10 @@ export async function POST(
       );
     }
 
-    if (!auth.isOperations && auth.role !== 'ADMIN') {
+    // Revoking a verified certificate is a checker-level decision (DECIDE_CA_CERT_CHECKER).
+    if (!AdminRbacService.hasPermission(auth, 'DECIDE_CA_CERT_CHECKER')) {
       return NextResponse.json(
-        { success: false, code: 'FORBIDDEN', error: 'Operations or Admin role required to revoke CA certificate.' },
+        { success: false, code: 'FORBIDDEN', error: 'Only a checker (Operations Checker, Compliance or Admin) can revoke a CA certificate.' },
         { status: 403 }
       );
     }

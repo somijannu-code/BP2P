@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);
-    requireExactRole(auth, ['OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'OPERATIONS', 'ADMIN', 'COMPLIANCE', 'AUDITOR']);
+    requireExactRole(auth, ['OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'OPERATIONS', 'ADMIN', 'COMPLIANCE', 'AUDITOR', 'FINANCE_OPERATOR']); // read-only for FINANCE_OPERATOR
     return NextResponse.json(serialize({ success: true, viewerRole: auth.role, rows: await loadDisbursementDesk(100, resolveActorUserId(auth)) }));
   } catch (err) {
     return disbursementErrorResponse(err);

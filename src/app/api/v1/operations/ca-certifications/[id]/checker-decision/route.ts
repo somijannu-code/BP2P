@@ -8,6 +8,8 @@ import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { CaCertificationService } from '@/lib/compliance/ca-certification-service';
+import { AdminRbacService } from '@/lib/admin/admin-rbac';
+import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-note';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,8 +36,8 @@ export async function POST(
       );
     }
 
-    // Role check: Checker role required (OPERATIONS or ADMIN)
-    if (!auth.isOperations && auth.role !== 'ADMIN') {
+    // Role check: the checker permission (ADMIN, OPERATIONS_CHECKER, COMPLIANCE). The maker role never decides.
+    if (auth.role === 'OPERATIONS_MAKER' || !AdminRbacService.hasPermission(auth, 'DECIDE_CA_CERT_CHECKER')) {
       return NextResponse.json(
         { success: false, code: 'FORBIDDEN', error: 'Operations Checker or Admin role required to decide on CA certificate.' },
         { status: 403 }
@@ -51,7 +53,8 @@ export async function POST(
     const caseId = BigInt(params.id);
     const body = await req.json().catch(() => ({}));
     const decision = body.decision;
-    const notes = body.notes || 'Checker verified UDIN authenticity against ICAI records.';
+    const notes = reviewNoteText(body.notes);
+    const noteError = missingReviewNoteResponse(notes);
 
     if (decision !== 'APPROVED' && decision !== 'REJECTED') {
       return NextResponse.json(
@@ -63,6 +66,7 @@ export async function POST(
         { status: 400 }
       );
     }
+    if (noteError) return noteError;
 
     const decidedCase = await CaCertificationService.submitCheckerDecision({
       caseId,

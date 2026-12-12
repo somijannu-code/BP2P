@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-note';
 import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
@@ -84,6 +85,10 @@ export async function POST(req: NextRequest) {
           { status: 403 }
         );
       }
+      // The approver records what they checked; it is kept in the audit record.
+      const approvalNote = reviewNoteText(body.notes);
+      const noteError = missingReviewNoteResponse(approvalNote, 'what evidence you checked');
+      if (noteError) return noteError;
 
       const upd = await db.query<any>(
         `UPDATE compliance_task_register
@@ -102,7 +107,7 @@ export async function POST(req: NextRequest) {
         actionType: 'COMPLIANCE_TASK_APPROVED',
         targetEntityType: 'COMPLIANCE_TASK',
         targetEntityId: String(taskId),
-        details: { title: task.title, evidenceSummary: task.evidence_summary },
+        details: { title: task.title, evidenceSummary: task.evidence_summary, approvalNote },
         client: db,
       });
 

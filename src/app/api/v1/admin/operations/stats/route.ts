@@ -3,11 +3,16 @@ import { PostgresConnectionManager } from '@/db/client';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { requireExactRole } from '@/lib/auth/route-auth';
+import { AdminRbacService } from '@/lib/admin/admin-rbac';
 
 export async function GET(request: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(request);
-    requireExactRole(auth, ['OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'ADMIN', 'SYSTEM']);
+    // Read-only figures: operations roles, plus every role allowed to see overdue & collections
+    // (COLLECTIONS, COMPLIANCE, AUDITOR via VIEW_DELINQUENCY_COLLECTIONS).
+    if (!AdminRbacService.hasPermission(auth, 'VIEW_DELINQUENCY_COLLECTIONS')) {
+      requireExactRole(auth, ['OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'ADMIN', 'SYSTEM']);
+    }
 
     const db = await PostgresConnectionManager.getClient();
 

@@ -6,6 +6,7 @@
 
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
+import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-note';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
 import { SecurityCrypto } from '@/lib/security/crypto';
@@ -49,11 +50,14 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const makerNote = reviewNoteText(notes);
+      const makerNoteError = missingReviewNoteResponse(makerNote);
+      if (makerNoteError) return makerNoteError;
       const res = await VerificationService.submitMakerReview({
         caseId,
         makerUserId: authUserId,
         recommendation,
-        notes: notes || 'Maker recommendation submitted.',
+        notes: makerNote,
       });
 
       return NextResponse.json({
@@ -79,11 +83,14 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const checkerNote = reviewNoteText(notes);
+      const checkerNoteError = missingReviewNoteResponse(checkerNote);
+      if (checkerNoteError) return checkerNoteError;
       const res = await VerificationService.submitCheckerDecision({
         caseId,
         checkerUserId: authUserId,
         decision,
-        notes: notes || 'Checker final decision recorded.',
+        notes: checkerNote,
       });
 
       return NextResponse.json({

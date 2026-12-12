@@ -280,6 +280,7 @@ export async function runPhase18_1IndependentSecurityAuditTests(): Promise<{ pas
           action: 'MAKER_RECOMMEND',
           caseId: selfCase.rows[0].id,
           recommendation: 'APPROVE',
+          notes: 'Self-review attempt on my own case.',
         },
       })
     );

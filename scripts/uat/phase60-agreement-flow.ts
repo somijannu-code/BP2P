@@ -120,7 +120,10 @@ export async function runPhase60AgreementUat(options: {
     rec.step('AGREEMENT_DRAFTED', (ag.status === 200 || ag.status === 201) && agreementId !== '', { status: ag.status, agreementStatus: ag.json?.agreement?.status, error: ag.json?.error });
     if (!agreementId) throw new Error(`Agreement draft failed: ${ag.json?.error || ag.status}`);
 
-    const pub = await call(publishAgreement, `/api/v1/agreements/${agreementId}/publish`, maker.token, {}, { id: agreementId });
+    // Phase 70: publishing needs PUBLISH_AGREEMENT (checker-level); the maker who drafted it cannot publish.
+    const makerPub = await call(publishAgreement, `/api/v1/agreements/${agreementId}/publish`, maker.token, {}, { id: agreementId });
+    rec.step('AGREEMENT_PUBLISH_BY_MAKER_REFUSED', makerPub.status === 403, { status: makerPub.status });
+    const pub = await call(publishAgreement, `/api/v1/agreements/${agreementId}/publish`, checker.token, {}, { id: agreementId });
     rec.step('AGREEMENT_PUBLISHED', pub.status === 200, { status: pub.status, error: pub.json?.error });
 
     const contentHash = (await db.query(
