@@ -291,7 +291,7 @@ export default function OpportunityDetailPage() {
             interestRatePercent: interestRate,
           }}
           onCommitmentSuccess={() => {
-            setIsCommitModalOpen(false);
+            // Keep the window open on its "Done" step; just refresh funding progress behind it.
             fetchDetails();
           }}
         />

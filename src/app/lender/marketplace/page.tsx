@@ -332,7 +332,7 @@ export default function LenderMarketplacePage() {
           onClose={() => setCommitmentListing(null)}
           listing={commitmentListing}
           onCommitmentSuccess={() => {
-            setCommitmentListing(null);
+            // Keep the window open on its "Done" step; just refresh funding progress behind it.
             fetchListings();
           }}
         />

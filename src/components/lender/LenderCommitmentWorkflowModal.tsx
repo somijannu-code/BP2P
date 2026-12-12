@@ -22,7 +22,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { AgreeToTerms } from '@/components/ui/TermsConsent';
+import { AgreeToTerms, TermsLink } from '@/components/ui/TermsConsent';
 
 export interface LenderCommitmentWorkflowModalProps {
   isOpen: boolean;
@@ -465,8 +465,12 @@ export function LenderCommitmentWorkflowModal({
                 <span>Returns are not guaranteed</span>
               </div>
               <p>
-                {previewData.simulationDisclaimer ||
-                  'This is an estimate. Your money is at risk and returns are not guaranteed.'}
+                These figures are estimates. If the borrower doesn&apos;t repay, you can lose some or all of your money.{' '}
+                {previewData.simulationDisclaimer && (
+                  <TermsLink label="Read the full notice" title="About these estimates">
+                    <p>{previewData.simulationDisclaimer}</p>
+                  </TermsLink>
+                )}
               </p>
             </div>
 
