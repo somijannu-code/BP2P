@@ -60,5 +60,7 @@ async function main() {
 
 main().catch((e) => {
   console.error('Deepvue workflows smoke failed:', String(e?.message || e).replace(/postgres(ql)?:\/\/\S+/gi, '<redacted>'));
+  if (e?.providerReason) console.error('Deepvue says:', e.providerReason);
+  if (e?.httpStatus === 403) console.error('403 means Deepvue refused access: the API IP allowlist, or the account not yet enabled for the Workflows API (ask Deepvue).');
   process.exit(1);
 });

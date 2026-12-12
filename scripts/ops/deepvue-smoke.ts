@@ -1,7 +1,7 @@
 // =============================================================================
 // Deepvue smoke test (Phase 65) — OWNER-RUN on the Mac. Live calls, billed to your Deepvue wallet.
-//   npx tsx scripts/ops/deepvue-smoke.ts          # authorize + name match on made-up names (no personal data)
-//   npx tsx scripts/ops/deepvue-smoke.ts --pan    # also a PAN check for YOUR OWN PAN (PAN Basic or PAN Plus per DEEPVUE_PAN_MODE; one billed call)
+//   npx tsx scripts/ops/deepvue-smoke.ts          # authorize only (add --name-match for a synthetic name match)
+//   npx tsx scripts/ops/deepvue-smoke.ts --pan    # also PAN Basic for YOUR OWN PAN (one billed call; --plus uses PAN Plus instead)
 // Prints only the response SHAPE: field names and types; status-type values are shown, every other
 // value is masked. Writes docs/implementation/phase-65/deepvue-smoke-shape.json (shape only).
 // Refuses unless FINANCIAL_ENVIRONMENT=sandbox and APP_ENV is not production.
@@ -32,14 +32,17 @@ async function main() {
   console.log('authorize: OK (token received; not printed)');
   evidence.authorize = 'OK';
 
-  const nm = await client.nameMatch({ name1: 'RAHUL KUMAR SHARMA', name2: 'RAHUL K SHARMA' });
-  console.log(`name-match (synthetic names): score ${nm.score}`);
-  evidence.nameMatch = { score: nm.score };
+  if (process.argv.includes('--name-match')) {
+    const nm = await client.nameMatch({ name1: 'RAHUL KUMAR SHARMA', name2: 'RAHUL K SHARMA' });
+    console.log(`name-match (synthetic names): score ${nm.score}`);
+    evidence.nameMatch = { score: nm.score };
+  }
 
   if (process.argv.includes('--pan')) {
     const pan = (await ask('Your own PAN (internal tester, with consent; not stored): ')).toUpperCase();
     if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(pan)) throw new Error('Not a valid PAN format');
-    const mode = (process.env.DEEPVUE_PAN_MODE || 'auto').toLowerCase();
+    // PAN Basic only unless --plus is passed (owner decision 12 Dec 2026).
+    const mode = process.argv.includes('--plus') ? 'plus' : 'basic';
     if (mode === 'basic') {
       // PAN Basic through the app's own mapping (DEEPVUE_PAN_MODE=basic).
       const r = await client.verifyPan({ pan, consentRecorded: true });
@@ -69,6 +72,8 @@ async function main() {
 if (require.main === module) {
   main().catch((e) => {
     console.error('Deepvue smoke failed:', String(e?.message || e));
+    if (e?.providerReason) console.error('Deepvue says:', e.providerReason);
+    if (e?.subCode === 'IP_NOT_ALLOWLISTED') console.error('Fix: add this computer\'s public IP address to the API IP allowlist in the Deepvue dashboard (or ask Deepvue to).');
     process.exit(1);
   });
 }

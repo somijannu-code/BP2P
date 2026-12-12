@@ -50,7 +50,9 @@ export class ProviderError extends Error {
     message: string,
     public readonly httpStatus?: number,
     public readonly subCode?: string,
-    public readonly retryable = false
+    public readonly retryable = false,
+    /** The provider's own short reason (e.g. "invalid Deepvue credentials"); URLs stripped, max 160 chars. For operators, not end users. */
+    public readonly providerReason?: string
   ) {
     super(`${code}: ${message}`);
     this.name = 'ProviderError';
@@ -162,6 +164,14 @@ export async function callProvider(spec: ProviderCallSpec): Promise<ProviderCall
     `${spec.provider} ${spec.operation} failed${last.httpStatus ? ` with HTTP ${last.httpStatus}` : ''}${subCode ? ` (${subCode})` : ''}`,
     last.httpStatus,
     subCode,
-    retryable
+    retryable,
+    safeReason(last.json)
   );
+}
+
+/** Provider's short error text for operators: {error}|{detail}|{message}, URLs and long tokens removed. */
+function safeReason(json: any): string | undefined {
+  const raw = json && (typeof json.error === 'string' ? json.error : typeof json.detail === 'string' ? json.detail : typeof json.message === 'string' ? json.message : '');
+  if (!raw) return undefined;
+  return raw.replace(/https?:\/\/\S+/g, '<url>').replace(/[A-Za-z0-9_-]{32,}/g, '<redacted>').slice(0, 160);
 }

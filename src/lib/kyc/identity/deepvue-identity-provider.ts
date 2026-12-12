@@ -26,17 +26,18 @@ export class DeepvueIdentityProvider implements IdentityProvider {
 
   /**
    * Which Deepvue PAN API to use (DEEPVUE_PAN_MODE):
-   *  - basic: PAN Basic only (/v1/verification/panbasic) — name, status, category. No DOB or Aadhaar link,
+   *  - basic (default): PAN Basic only (/v1/verification/panbasic) — name, status, category. No DOB or Aadhaar link,
    *           so those checks go to manual review.
    *  - plus:  PAN Plus only (/v2/verification/pan-plus) — adds DOB and the PAN–Aadhaar link.
-   *  - auto (default): PAN Plus, falling back to PAN Basic when PAN Plus is unavailable
+   *  - auto: PAN Plus, falling back to PAN Basic when PAN Plus is unavailable
    *           (e.g. SOURCE_FAILURE — unbilled, per Deepvue). Never bills both for one success.
    */
   private readonly panMode: 'basic' | 'plus' | 'auto';
 
   constructor(private readonly client: DeepvueClient, private readonly participantId?: number, panMode?: string) {
-    const m = (panMode ?? process.env.DEEPVUE_PAN_MODE ?? 'auto').trim().toLowerCase();
-    this.panMode = m === 'basic' || m === 'plus' ? m : 'auto';
+    // Owner decision (12 Dec 2026): PAN Basic only by default; 'plus' / 'auto' must be chosen explicitly.
+    const m = (panMode ?? process.env.DEEPVUE_PAN_MODE ?? 'basic').trim().toLowerCase();
+    this.panMode = m === 'plus' || m === 'auto' ? m : 'basic';
   }
 
   private ref(txn?: string | null, tag = '') {
