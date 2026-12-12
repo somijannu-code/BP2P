@@ -132,7 +132,7 @@ export class BorrowerLoanRequestService {
 
     // 2. Fetch active loans on Bankscart platform
     const borrowerProfRes = await db.query(
-      `SELECT participant_id FROM borrower_profiles WHERE participant_id = $1;`,
+      `SELECT bp.participant_id FROM borrower_profiles bp JOIN auth_users u ON u.participant_id = bp.participant_id WHERE u.id = $1;`,
       [authUserId]
     );
     const borrowerId = borrowerProfRes.rows[0]?.participant_id || null;
@@ -572,7 +572,7 @@ export class BorrowerLoanRequestService {
       const verificationCaseId = verRes.rows[0]?.id || null;
 
       const borrowerProfRes = await tx.query(
-        `SELECT participant_id FROM borrower_profiles WHERE participant_id = $1;`,
+        `SELECT bp.participant_id FROM borrower_profiles bp JOIN auth_users u ON u.participant_id = bp.participant_id WHERE u.id = $1;`,
         [params.authUserId]
       );
       const borrowerId = borrowerProfRes.rows[0]?.participant_id || null;
@@ -916,6 +916,11 @@ export class BorrowerLoanRequestService {
              borrower_consent_text = $2,
              declared_other_p2p_exposure_paise = $3,
              total_projected_p2p_exposure_paise = $4,
+             -- Lineage is refreshed at submission: the draft may predate the assessment/profile.
+             borrower_id = COALESCE(borrower_id, (SELECT bp.participant_id FROM borrower_profiles bp JOIN auth_users u ON u.participant_id = bp.participant_id WHERE u.id = borrower_loan_requests.auth_user_id)),
+             financial_profile_id = COALESCE((SELECT id FROM borrower_financial_profiles WHERE auth_user_id = borrower_loan_requests.auth_user_id), financial_profile_id),
+             underwriting_assessment_id = COALESCE((SELECT a.id FROM underwriting_assessments a WHERE a.auth_user_id = borrower_loan_requests.auth_user_id AND a.is_latest = true ORDER BY a.created_at DESC LIMIT 1), underwriting_assessment_id),
+             underwriting_application_id = COALESCE((SELECT a.application_id FROM underwriting_assessments a WHERE a.auth_user_id = borrower_loan_requests.auth_user_id AND a.is_latest = true ORDER BY a.created_at DESC LIMIT 1), underwriting_application_id),
              version = version + 1,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = $5 AND (status = 'DRAFT' OR status = 'READY_FOR_SUBMISSION') AND version = $6
@@ -1198,6 +1203,7 @@ export class BorrowerLoanRequestService {
       `UPDATE borrower_loan_requests
        SET status = 'UNDER_OPERATIONS_REVIEW',
            assigned_reviewer_id = $1,
+           borrower_id = COALESCE(borrower_id, (SELECT bp.participant_id FROM borrower_profiles bp JOIN auth_users u ON u.participant_id = bp.participant_id WHERE u.id = borrower_loan_requests.auth_user_id)),
            version = version + 1,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $2

@@ -10,6 +10,67 @@ import {
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { humanizeCode } from '@/lib/ui/format';
+
+/** Only the next valid step for this request; every decision needs the reviewer's own note. */
+function ReviewActions({ q, act }: { q: any; act: (id: string, body: Record<string, any>) => Promise<void> }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = async (body: Record<string, any>) => {
+    setBusy(true);
+    try {
+      await act(q.id, body);
+      setNote('');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const status = String(q.status || '');
+  const noteOk = note.trim().length >= 10;
+  if (status === 'SUBMITTED' || status === 'RESUBMITTED') {
+    return (
+      <button disabled={busy} onClick={() => run({ action: 'START_REVIEW' })} className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold disabled:opacity-50">
+        Start review
+      </button>
+    );
+  }
+  if (status !== 'UNDER_OPERATIONS_REVIEW') {
+    return <span className="text-ink-muted">No action needed</span>;
+  }
+  const isChecker = Boolean(q.maker_recommendation);
+  return (
+    <div className="space-y-2 text-left min-w-[260px]">
+      <p className="text-ink-muted">
+        {isChecker
+          ? `Maker recommended: ${humanizeCode(String(q.maker_recommendation))}. A different person must decide.`
+          : 'Your recommendation goes to a different person (checker) to decide.'}
+      </p>
+      <textarea
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        rows={2}
+        placeholder="Your reason, in your own words (at least 10 characters)"
+        aria-label="Review note"
+        className="w-full rounded-lg border border-rule dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-xs"
+      />
+      <div className="flex flex-wrap gap-1.5 justify-end">
+        {isChecker ? (
+          <>
+            <button disabled={busy || !noteOk} onClick={() => run({ action: 'CHECKER_DECISION', decision: 'REJECT', notes: note.trim() })} className="px-3 py-1.5 rounded-lg border border-red-300 text-red-700 font-semibold disabled:opacity-50">Reject</button>
+            <button disabled={busy || !noteOk} onClick={() => run({ action: 'CHECKER_DECISION', decision: 'APPROVE_FOR_NEXT_STAGE', notes: note.trim() })} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold disabled:opacity-50">Approve</button>
+          </>
+        ) : (
+          <>
+            <button disabled={busy || !noteOk} onClick={() => run({ action: 'MAKER_RECOMMENDATION', recommendation: 'REQUEST_MORE_INFORMATION', notes: note.trim() })} className="px-3 py-1.5 rounded-lg border border-rule font-semibold disabled:opacity-50">Ask for more info</button>
+            <button disabled={busy || !noteOk} onClick={() => run({ action: 'MAKER_RECOMMENDATION', recommendation: 'DECLINE_RECOMMENDATION', notes: note.trim() })} className="px-3 py-1.5 rounded-lg border border-red-300 text-red-700 font-semibold disabled:opacity-50">Recommend decline</button>
+            <button disabled={busy || !noteOk} onClick={() => run({ action: 'MAKER_RECOMMENDATION', recommendation: 'APPROVE_RECOMMENDATION', notes: note.trim() })} className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold disabled:opacity-50">Recommend approval</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function AdminUnderwritingPage() {
   const [queue, setQueue] = useState<any[]>([]);
@@ -47,8 +108,13 @@ export default function AdminUnderwritingPage() {
       credentials: 'same-origin',
       body: JSON.stringify({ loanRequestId, ...body }),
     });
-    const j = await res.json();
-    setMsg(res.ok && j.success ? `Underwriting action ${body.action} completed.` : `Blocked: ${j.error}`);
+    const j = await res.json().catch(() => ({}));
+    const done: Record<string, string> = {
+      START_REVIEW: 'Review started.',
+      MAKER_RECOMMENDATION: 'Recommendation saved. A checker will decide next.',
+      CHECKER_DECISION: 'Decision saved.',
+    };
+    setMsg(res.ok && j.success ? done[body.action] || 'Saved.' : friendlyErrorMessage(new Error(j.error || `HTTP ${res.status}`)));
     load();
   };
 
@@ -79,10 +145,10 @@ export default function AdminUnderwritingPage() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Request #</th>
-                <th className="px-4 py-3">Borrower Profile</th>
+                <th className="px-4 py-3">Borrower</th>
                 <th className="px-4 py-3">Amount &amp; Tenure</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Underwriting Decision</th>
+                <th className="px-4 py-3 text-right">Next step</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -93,20 +159,26 @@ export default function AdminUnderwritingPage() {
                     <div className="text-xs text-slate-500">{q.loan_purpose}</div>
                   </td>
                   <td className="px-4 py-3">
-                    <div>{q.full_legal_name || `Borrower #${q.borrower_id}`} ({q.pan_masked || 'UNVERIFIED'})</div>
+                    <div className="font-semibold">{q.full_legal_name || 'Name not on file'}</div>
                     <div className="text-xs text-slate-500">
-                      Income: {formatRupees(Number(q.verified_monthly_income_paise || 0) / 100)} • FOIR: {q.calculated_foir_bps ? `${(q.calculated_foir_bps / 100).toFixed(1)}%` : 'N/A'}
+                      {q.pan_masked ? `PAN ${q.pan_masked} · identity verified` : 'Identity not verified'}
                     </div>
+                    <div className="text-xs text-slate-500">
+                      Income {formatRupees(Number(q.verified_monthly_income_paise || 0) / 100)}/month
+                      {q.income_verification_status === 'SELF_DECLARED' || q.income_verification_status === 'UNVERIFIED' ? ' (self-declared)' : ''}
+                      {' · '}EMI burden {q.calculated_foir_bps ? `${(q.calculated_foir_bps / 100).toFixed(1)}%` : 'not assessed'}
+                    </div>
+                    {q.assessment_recommendation && (
+                      <div className="text-xs text-slate-500">Policy check: {humanizeCode(String(q.assessment_recommendation))}</div>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="font-bold">{formatRupees(Number(q.requested_amount_paise) / 100)}</div>
                     <div className="text-xs text-slate-500">{q.requested_tenure_months} months</div>
                   </td>
                   <td className="px-4 py-3"><AdminStatusBadge status={q.status} /></td>
-                  <td className="px-4 py-3 text-right space-x-1.5">
-                    <button onClick={() => act(q.id, { action: 'START_REVIEW' })} className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 font-semibold">Start</button>
-                    <button onClick={() => act(q.id, { action: 'MAKER_RECOMMENDATION', recommendation: 'APPROVE_RECOMMENDATION', notes: 'FOIR and KYC verified.' })} className="px-2 py-1 rounded bg-indigo-600 text-white font-semibold">Maker Approve</button>
-                    <button onClick={() => act(q.id, { action: 'CHECKER_DECISION', decision: 'APPROVE_FOR_NEXT_STAGE', notes: 'Approved for listing.', reason: 'Credit policy satisfied.' })} className="px-2 py-1 rounded bg-emerald-600 text-white font-semibold">Checker Approve</button>
+                  <td className="px-4 py-3 text-right align-top">
+                    <ReviewActions q={q} act={act} />
                   </td>
                 </tr>
               ))}

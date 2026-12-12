@@ -13,6 +13,17 @@ import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
 
 export const dynamic = 'force-dynamic';
 
+// Maker and checker write their own reason; the server never substitutes a canned note.
+const MIN_REVIEW_NOTE = 10;
+function missingReviewNote(notes: string) {
+  return notes.length < MIN_REVIEW_NOTE
+    ? NextResponse.json(
+        { success: false, code: 'VALIDATION_ERROR', error: `VALIDATION_ERROR: Write the reason for your decision in your own words (at least ${MIN_REVIEW_NOTE} characters).` },
+        { status: 400 }
+      )
+    : null;
+}
+
 function serializeBigInt(data: any): any {
   return JSON.parse(
     JSON.stringify(data, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
@@ -45,11 +56,19 @@ export async function GET(req: NextRequest) {
                 lr.requested_tenure_months, lr.loan_purpose, lr.status, lr.maker_recommendation,
                 lr.maker_user_id, lr.checker_decision, lr.checker_user_id, lr.decision_reason,
                 lr.created_at, lr.updated_at,
-                bp.employment_type, bp.verified_monthly_income_paise, bp.bureau_score, bp.calculated_foir_bps,
+                COALESCE(lr.borrower_id, u.participant_id) AS borrower_participant_id,
+                bp.employment_type, bp.bureau_score,
+                COALESCE(NULLIF(bp.verified_monthly_income_paise, 0), fp.net_monthly_income_paise) AS verified_monthly_income_paise,
+                fp.income_verification_status,
+                COALESCE(ua.post_loan_dti_ratio_bps, bp.calculated_foir_bps) AS calculated_foir_bps,
+                ua.recommendation AS assessment_recommendation, ua.risk_classification,
                 i.full_legal_name, i.pan_masked
          FROM borrower_loan_requests lr
-         LEFT JOIN borrower_profiles bp ON bp.participant_id = lr.borrower_id
-         LEFT JOIN identity_records i ON i.participant_id = lr.borrower_id
+         LEFT JOIN auth_users u ON u.id = lr.auth_user_id
+         LEFT JOIN borrower_profiles bp ON bp.participant_id = COALESCE(lr.borrower_id, u.participant_id)
+         LEFT JOIN borrower_financial_profiles fp ON fp.auth_user_id = lr.auth_user_id
+         LEFT JOIN underwriting_assessments ua ON ua.id = lr.underwriting_assessment_id
+         LEFT JOIN identity_records i ON i.participant_id = COALESCE(lr.borrower_id, u.participant_id)
          WHERE ${whereClause}
          ORDER BY CASE WHEN lr.status IN ('SUBMITTED', 'UNDER_REVIEW', 'MAKER_RECOMMENDED', 'INFO_REQUESTED') THEN 1 ELSE 2 END, lr.created_at DESC
          LIMIT $${params.length + 1} OFFSET $${params.length + 2};`,
@@ -79,13 +98,27 @@ export async function GET(req: NextRequest) {
   }
 }
 
+async function canPerformReview(req: NextRequest): Promise<boolean> {
+  try {
+    await AdminRbacService.authorize(req, 'PERFORM_UNDERWRITING_REVIEW', { isMutation: false });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const auth = await AdminRbacService.authorize(req, 'PERFORM_UNDERWRITING_REVIEW');
-    const actorId = auth.authUserId || Number(auth.userId);
     const body = await req.json().catch(() => ({}));
-    const loanRequestId = String(body.loanRequestId || '').trim();
     const action = String(body.action || '').toUpperCase();
+    // The checker decision has its own permission (held by OPERATIONS_CHECKER); starting a review
+    // and the maker recommendation need PERFORM_UNDERWRITING_REVIEW.
+    const auth = await AdminRbacService.authorize(
+      req,
+      action === 'CHECKER_DECISION' && !(await canPerformReview(req)) ? 'DECIDE_UNDERWRITING_CHECKER' : 'PERFORM_UNDERWRITING_REVIEW'
+    );
+    const actorId = auth.authUserId || Number(auth.userId);
+    const loanRequestId = String(body.loanRequestId || '').trim();
     const notes = String(body.notes || '').trim();
     const reason = String(body.reason || '').trim();
 
@@ -115,12 +148,14 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+      const makerNoteError = missingReviewNote(notes);
+      if (makerNoteError) return makerNoteError;
       const updated = await BorrowerLoanRequestService.submitMakerRecommendation({
         loanRequestId,
         makerUserId: actorId,
         makerRole: auth.role,
         recommendation: recommendation as any,
-        notes: notes || 'Underwriting review recommendation recorded.',
+        notes,
         requestedItems: body.requestedItems,
         returnReason: reason || undefined,
       });
@@ -148,13 +183,15 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+      const checkerNoteError = missingReviewNote(notes);
+      if (checkerNoteError) return checkerNoteError;
       const updated = await BorrowerLoanRequestService.submitCheckerDecision({
         loanRequestId,
         checkerUserId: actorId,
         checkerRole: auth.role,
         decision: decision as any,
-        notes: notes || 'Underwriting checker decision recorded.',
-        decisionReason: reason || 'Underwriting evaluation finalized.',
+        notes,
+        decisionReason: reason || notes,
       });
       await recordAdminAuditEvent({
         auth,
