@@ -9,6 +9,7 @@ import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
+import { PostgresConnectionManager } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,9 +50,22 @@ export async function GET(
       );
     }
 
+    // The request's own status stays APPROVED_FOR_NEXT_STAGE once listed; the listing tells the
+    // borrower whether lenders can actually see it and how far funding has got.
+    const db = await PostgresConnectionManager.getClient();
+    const listingRes = await db.query(
+      `SELECT status, target_principal_paise, funded_principal_paise FROM marketplace_listings WHERE loan_request_id = $1 LIMIT 1;`,
+      [params.id]
+    );
+    const l = listingRes.rows[0];
+    const listing = l
+      ? { status: String(l.status), targetPaise: String(l.target_principal_paise), fundedPaise: String(l.funded_principal_paise || 0) }
+      : null;
+
     return NextResponse.json({
       success: true,
       loanRequest: serializeWithBigInt(loanRequest),
+      listing,
     });
   } catch (err: any) {
     const msg = err.message || 'Failed to fetch loan request';

@@ -10,6 +10,7 @@ import {
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
+import { ListingPipeline } from '@/components/admin/ListingPipeline';
 
 export default function AdminMarketplaceOversightPage() {
   const [listings, setListings] = useState<any[]>([]);
@@ -43,7 +44,7 @@ export default function AdminMarketplaceOversightPage() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAdminCsrfHeaders() },
       credentials: 'same-origin',
-      body: JSON.stringify({ reason: `Operations supervision ${action}` }),
+      body: JSON.stringify({ reason: `Paused or resumed from the staff marketplace screen (${action})` }),
     });
     const j = await res.json();
     setMsg(res.ok && j.success ? `Listing #${id} ${action}d.` : `Failed: ${j.error}`);
@@ -54,9 +55,11 @@ export default function AdminMarketplaceOversightPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Marketplace"
-        description="Loan listings published by borrowers. Lenders choose each loan themselves; nothing is matched or pooled automatically."
+        description="List approved loans and supervise live listings. Lenders choose each loan themselves; nothing is matched or pooled automatically."
         breadcrumbs={[{ label: 'Marketplace' }]}
       />
+
+      <ListingPipeline onChanged={load} />
 
       {msg && <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900">{msg}</div>}
 

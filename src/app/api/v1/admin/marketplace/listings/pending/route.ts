@@ -8,6 +8,8 @@ import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { MarketplaceService } from '@/lib/marketplace/service';
+import { PostgresConnectionManager } from '@/db/client';
+import { IdentityDisclosureConsentService } from '@/lib/consent/identity-disclosure-consent';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,10 +41,41 @@ export async function GET(req: NextRequest) {
 
     const pending = await MarketplaceService.getPendingReviewListings();
 
+    // Approved loan requests that have no listing yet, with the borrower's identity-disclosure
+    // consent status (a listing cannot be created without it).
+    const db = await PostgresConnectionManager.getClient();
+    const readyRes = await db.query(
+      `SELECT lr.id, lr.reference_number, lr.requested_amount_paise, lr.requested_tenure_months, lr.loan_purpose,
+              lr.updated_at, COALESCE(lr.borrower_id, u.participant_id) AS borrower_participant_id
+       FROM borrower_loan_requests lr
+       LEFT JOIN auth_users u ON u.id = lr.auth_user_id
+       LEFT JOIN marketplace_listings m ON m.loan_request_id = lr.id
+       WHERE lr.status = 'APPROVED_FOR_NEXT_STAGE' AND m.id IS NULL
+       ORDER BY lr.updated_at DESC
+       LIMIT 50;`
+    );
+    const readyToList = await Promise.all(
+      readyRes.rows.map(async (r: any) => {
+        const consent = r.borrower_participant_id
+          ? await IdentityDisclosureConsentService.status(String(r.borrower_participant_id)).catch(() => null)
+          : null;
+        return {
+          loanRequestId: String(r.id),
+          reference: r.reference_number,
+          amountPaise: String(r.requested_amount_paise),
+          tenureMonths: Number(r.requested_tenure_months),
+          purpose: r.loan_purpose,
+          approvedAt: r.updated_at ? new Date(r.updated_at).toISOString() : null,
+          disclosureConsentGiven: consent?.status === 'GRANTED' && consent.textMatchesRecord === true,
+        };
+      })
+    );
+
     return NextResponse.json({
       success: true,
       count: pending.length,
       listings: serializeWithBigInt(pending),
+      readyToList,
     });
   } catch (err: any) {
     return NextResponse.json(

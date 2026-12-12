@@ -117,6 +117,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, code: 'BORROWER_DISCLOSURE_CONSENT_REQUIRED', error: consentErr.message }, { status: 409 });
     }
 
+    // Creating the listing is the maker step: the maker writes their own reason (no canned note).
+    const makerNote = typeof notes === 'string' ? notes.trim() : '';
+    if (makerNote.length < 10) {
+      return NextResponse.json(
+        { success: false, code: 'VALIDATION_ERROR', error: 'VALIDATION_ERROR: Write why this loan can be listed, in your own words (at least 10 characters).' },
+        { status: 400 }
+      );
+    }
     const listing = await MarketplaceService.createListingFromLoanRequest({
       loanRequestId,
       actorUserId: authUserId,
@@ -125,7 +133,7 @@ export async function POST(req: NextRequest) {
         borrowerCityTier,
         borrowerIndustry,
         borrowerIncomeBracket,
-        notes,
+        notes: makerNote,
       },
     });
 

@@ -120,7 +120,8 @@ export async function runPhase65FinancialProfileSaveTests(): Promise<SuiteResult
   const page = fs.readFileSync(path.resolve(__dirname, '../../src/app/borrower/apply/page.tsx'), 'utf8');
   const submitFn = page.slice(page.indexOf('const handleSubmitApplication'));
   const saveIdx = submitFn.indexOf('saveFinancialProfile()');
-  const createIdx = submitFn.indexOf("fetch('/api/v1/loan-requests'");
+  // Phase 69: the draft is created/updated by saveDraftRequest(); it must still run after the profile save.
+  const createIdx = Math.max(submitFn.indexOf("fetch('/api/v1/loan-requests'"), submitFn.indexOf('saveDraftRequest()'));
   check('65T.7 wizard POSTs the profile API and saves before creating/submitting the request; no prefilled income',
     /fetch\('\/api\/v1\/underwriting\/profile', \{\s*method: 'POST'/.test(page) && saveIdx > 0 && createIdx > saveIdx
       && !/monthlyIncome: '75000'|monthlyExpenses: '25000'/.test(page) && /Self-declared/.test(page) && !/[Aa]pproval [Ll]ikelihood/.test(page),

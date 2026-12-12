@@ -43,8 +43,17 @@ export async function POST(
     }
 
     const body = await req.json();
-    const { action, recommendation, decision, notes, rejectionReason } = body;
+    const { action, recommendation, decision, rejectionReason } = body;
+    const notes = String(body.notes || '').trim();
     const listingId = params.id;
+
+    // Maker and checker write their own reason (no canned notes).
+    if (notes.length < 10) {
+      return NextResponse.json(
+        { success: false, code: 'VALIDATION_ERROR', error: 'VALIDATION_ERROR: Write the reason for your decision in your own words (at least 10 characters).' },
+        { status: 400 }
+      );
+    }
 
     if (action === 'RECOMMEND' || recommendation) {
       const rec = (recommendation || body.action).toUpperCase();

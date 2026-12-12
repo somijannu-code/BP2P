@@ -60,7 +60,7 @@ const LIFECYCLE_STAGES = [
   { key: 'DRAFT', label: 'Draft started' },
   { key: 'SUBMITTED', label: 'Submitted' },
   { key: 'UNDERWRITING_REVIEW', label: 'In review' },
-  { key: 'APPROVED_FOR_NEXT_STAGE', label: 'Shown to lenders' },
+  { key: 'LISTED', label: 'Shown to lenders' },
   { key: 'FUNDED', label: 'Fully funded' },
   { key: 'AGREEMENT_EXECUTED', label: 'Agreement signed' },
   { key: 'DISBURSED', label: 'Paid out' },
@@ -72,6 +72,7 @@ export default function ApplicationDetailPage() {
   const applicationId = params?.applicationId as string;
 
   const [application, setApplication] = useState<ApplicationDetail | null>(null);
+  const [listing, setListing] = useState<{ status: string; targetPaise: string; fundedPaise: string } | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionInProgress, setActionInProgress] = useState(false);
@@ -92,6 +93,7 @@ export default function ApplicationDetailPage() {
         throw new Error(data.error || 'Failed to load application details.');
       }
       setApplication(data.loanRequest);
+      setListing(data.listing || null);
 
       // 2. Fetch Lifecycle Audit Events
       try {
@@ -205,8 +207,13 @@ export default function ApplicationDetailPage() {
       case 'DRAFT': return 0;
       case 'SUBMITTED': return 1;
       case 'UNDERWRITING_REVIEW':
+      case 'UNDER_OPERATIONS_REVIEW':
+      case 'ADDITIONAL_INFORMATION_REQUIRED':
       case 'INFO_REQUESTED': return 2;
-      case 'APPROVED_FOR_NEXT_STAGE': return 3;
+      // Approved but not live yet stays on "In review"; live listing = "Shown to lenders".
+      case 'APPROVED_FOR_NEXT_STAGE':
+        if (listing?.status === 'FULLY_FUNDED') return 4;
+        return listing && ['ACTIVE', 'PAUSED'].includes(listing.status) ? 3 : 2;
       case 'FUNDED': return 4;
       case 'AGREEMENT_EXECUTED': return 5;
       case 'DISBURSED': return 6;
@@ -361,7 +368,7 @@ export default function ApplicationDetailPage() {
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
                 <span className="text-xs text-slate-400 font-semibold block">Lender visibility</span>
                 <span className="text-sm font-bold text-blue-600 dark:text-blue-400 mt-0.5 block">
-                  {application.status === 'APPROVED_FOR_NEXT_STAGE' ? 'Open to lenders' : 'Not shown to lenders yet'}
+                  {listing?.status === 'ACTIVE' ? 'Open to lenders' : listing?.status === 'FULLY_FUNDED' ? 'Fully funded' : 'Not shown to lenders yet'}
                 </span>
               </div>
             </div>
@@ -369,17 +376,26 @@ export default function ApplicationDetailPage() {
             {/* F65-27: identity-disclosure consent is required before the loan can be listed */}
             {application.status !== 'DRAFT' && <BorrowerIdentityConsentPanel context="application" />}
 
-            {application.status === 'APPROVED_FOR_NEXT_STAGE' && (
+            {application.status === 'APPROVED_FOR_NEXT_STAGE' && !(listing && ['ACTIVE', 'FULLY_FUNDED'].includes(listing.status)) && (
+              <div className="p-4 bg-paper dark:bg-slate-900/60 border border-rule dark:border-slate-800 rounded-lg text-sm text-ink-soft dark:text-slate-300">
+                <span className="font-semibold text-ink dark:text-white block">Approved</span>
+                Your loan has been approved. Our team is preparing the listing; you&apos;ll be told when lenders can see it.
+              </div>
+            )}
+
+            {listing && ['ACTIVE', 'FULLY_FUNDED'].includes(listing.status) && (
               <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
                 <div>
-                  <span className="font-bold block">Application is listed on P2P Marketplace!</span>
-                  <span className="text-xs opacity-90">Individual lenders are currently reviewing and committing funds.</span>
+                  <span className="font-bold block">{listing.status === 'FULLY_FUNDED' ? 'Fully funded' : 'Lenders can now see your loan'}</span>
+                  <span className="text-xs opacity-90">
+                    ₹{(Number(listing.fundedPaise) / 100).toLocaleString('en-IN')} of ₹{(Number(listing.targetPaise) / 100).toLocaleString('en-IN')} committed so far. Each lender decides for themselves.
+                  </span>
                 </div>
                 <Link
                   href="/borrower/offers"
                   className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold text-xs hover:bg-emerald-700 transition-colors shrink-0"
                 >
-                  View Marketplace Offers
+                  See lender commitments
                 </Link>
               </div>
             )}
