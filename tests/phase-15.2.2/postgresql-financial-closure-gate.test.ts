@@ -631,6 +631,7 @@ export async function runPhase15_2_2FinancialClosureGateTests(): Promise<{
       body: {
         action: 'PROPOSE_WAIVER',
         waiverPaise: 15000,
+        waiverReason: 'Hardship concession for spoofing test',
         makerUserId: 'SPOOFED_ATTACKER_999',
         actorRole: 'SUPER_ADMIN_SPOOFED',
       },

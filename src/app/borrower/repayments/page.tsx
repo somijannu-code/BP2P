@@ -22,6 +22,8 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { BorrowerEmiPaymentsPanel } from '@/components/borrower/BorrowerEmiPaymentsPanel';
+import { BorrowerPayoffPanel } from '@/components/borrower/BorrowerPayoffPanel';
+import { BorrowerNoDuesPanel } from '@/components/borrower/BorrowerNoDuesPanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface ServicingDashboard {
@@ -52,7 +54,34 @@ export default function BorrowerRepaymentsPage() {
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to load servicing repayment dashboard.');
       }
-      setDashboard(data.dashboard);
+      // API: { success, data: { activeSchedulesCount, totalOutstandingPrincipalPaise, nextInstallment,
+      //   schedules: [{ agreementNumber, installments: [...] }] } } — adapt it to this page's view.
+      const d = data.data || {};
+      const rows = (Array.isArray(d.schedules) ? d.schedules : []).flatMap((sch: any) =>
+        (Array.isArray(sch.installments) ? sch.installments : []).map((inst: any) => ({
+          loan_id: sch.agreementNumber,
+          installment_number: inst.installment_number,
+          due_date: inst.due_date,
+          principal_amount_paise: inst.scheduled_principal_paise,
+          interest_amount_paise: inst.scheduled_interest_paise,
+          total_installment_paise: inst.total_installment_paise,
+          status: inst.status,
+        }))
+      );
+      setDashboard({
+        activeLoansCount: Number(d.activeSchedulesCount || 0),
+        totalOutstandingPrincipalPaise: d.totalOutstandingPrincipalPaise,
+        nextDueInstallment: d.nextInstallment
+          ? {
+              loanId: d.nextInstallment.agreementNumber,
+              installmentNumber: d.nextInstallment.installmentNumber,
+              dueDate: d.nextInstallment.dueDate,
+              totalAmountPaise: d.nextInstallment.amountPaise,
+            }
+          : undefined,
+        overdueInstallmentsCount: rows.filter((r: any) => r.status === 'OVERDUE').length,
+        schedules: rows,
+      });
     })
       .catch((err: any) => {
       setError(friendlyErrorMessage(err));
@@ -101,6 +130,10 @@ export default function BorrowerRepaymentsPage() {
 
       {/* Phase 65K: borrower pays into the Borrowers' Escrow Account */}
       <BorrowerEmiPaymentsPanel />
+
+      <BorrowerPayoffPanel />
+
+      <BorrowerNoDuesPanel />
 
       {error && <ErrorState title="We couldn't load your EMIs" message={error} onRetry={fetchServicingData} />}
 
@@ -201,7 +234,7 @@ export default function BorrowerRepaymentsPage() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {dashboard.schedules.map((row: any) => {
                   const isPaid = row.status === 'PAID';
-                  const isPending = row.status === 'PENDING' || row.status === 'OVERDUE';
+                  const isPending = ['PENDING', 'SCHEDULED', 'DUE', 'PARTIALLY_PAID', 'OVERDUE'].includes(row.status);
                   const pRupees = Number(row.principal_amount_paise || '0') / 100;
                   const iRupees = Number(row.interest_amount_paise || '0') / 100;
                   const tRupees = Number(row.total_installment_paise || '0') / 100;

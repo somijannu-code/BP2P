@@ -37,19 +37,29 @@ export async function POST(
     const { action, waiverPaise = 0, quoteUuid, paymentAmountPaise, transactionId, proposalUuid, decision, decisionNotes, waiverReason } = body;
 
     const clientIp = request.headers.get('x-client-ip') || '127.0.0.1';
+    // Phase 70: concessions and decisions carry the staff member's own reason (no canned text).
+    const ownWords = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+    const reasonText = ownWords(waiverReason);
+    const notesText = ownWords(decisionNotes);
+    const tooShort = (what: string) =>
+      NextResponse.json(
+        { success: false, code: 'VALIDATION_ERROR', error: `VALIDATION_ERROR: Write ${what} in your own words (at least 10 characters).` },
+        { status: 400 }
+      );
 
     if (action === 'GENERATE_QUOTE') {
       if (!auth.isOperations && BigInt(waiverPaise || 0) > 0n) {
         throw new Error('UNAUTHORIZED_WAIVER: Borrowers cannot grant concessions or waivers on their own loans.');
       }
 
+      if (BigInt(waiverPaise || 0) > 0n && reasonText.length < 10) return tooShort('the reason for the concession');
       const quote = await LoanSettlementService.generateSettlementQuote(
         loanId,
         BigInt(waiverPaise),
         7,
         {
           makerUserId: auth.userId,
-          waiverReason: waiverReason || 'Discretionary early settlement concession',
+          waiverReason: reasonText || undefined,
         }
       );
       const safeQuote = JSON.parse(
@@ -73,10 +83,11 @@ export async function POST(
         );
       }
 
+      if (reasonText.length < 10) return tooShort('the reason for the waiver');
       const result = await LoanSettlementService.proposeSettlementWaiver({
         loanId,
         waiverPaise: BigInt(waiverPaise),
-        waiverReason: waiverReason || 'Discretionary early settlement waiver proposal',
+        waiverReason: reasonText,
         makerUserId: auth.userId,
         validityDays: body.validityDays || 7,
       });
@@ -121,11 +132,12 @@ export async function POST(
         );
       }
 
+      if (notesText.length < 10) return tooShort('the reason for your decision');
       const proposal = await LoanSettlementService.decideSettlementWaiver({
         proposalUuid,
         decision,
         checkerUserId: auth.userId,
-        decisionNotes,
+        decisionNotes: notesText,
       });
 
       // Record immutable audit event with authoritative actor identity
@@ -142,7 +154,7 @@ export async function POST(
             proposalUuid,
             decision,
             checkerUserId: auth.userId,
-            decisionNotes: decisionNotes || null,
+            decisionNotes: notesText,
             loanId: proposal.loan_id,
           }),
         ]

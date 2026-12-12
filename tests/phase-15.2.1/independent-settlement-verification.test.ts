@@ -233,6 +233,7 @@ export async function runPhase15_2_1SettlementVerificationTests(): Promise<{ pas
       body: {
         action: 'PROPOSE_WAIVER',
         waiverPaise: 25000,
+        waiverReason: 'Hardship concession for spoofing test',
         makerUserId: '999_SPOOFED',
         checkerUserId: '999_SPOOFED',
       },

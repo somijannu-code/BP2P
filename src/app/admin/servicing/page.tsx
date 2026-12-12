@@ -11,6 +11,7 @@ import {
   adminLabel
 } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
+import { LoanClosurePanel } from '@/components/admin/LoanClosurePanel';
 
 export default function AdminServicingPage() {
   const [data, setData] = useState<any>(null);
@@ -49,9 +50,11 @@ export default function AdminServicingPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Repayments"
-        description="Repayment schedules and recorded payments. Read-only: the ledger cannot be changed from this screen."
+        description="Repayment schedules and recorded payments, and closing loans that are fully repaid."
         breadcrumbs={[{ label: 'Repayments' }]}
       />
+
+      <LoanClosurePanel />
 
       <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
         {data.dashboard?.simulationNotice || 'Repayment data here is simulated.'} Escrow bank connection: <strong>{adminLabel(data.settlementTruthfulness?.escrowRailStatus)}</strong>. Real bank settlements recorded: {data.settlementTruthfulness?.actualBankSettlementsCount ?? 0}.

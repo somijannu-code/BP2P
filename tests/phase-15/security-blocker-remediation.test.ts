@@ -421,6 +421,7 @@ export async function runPhase15SecurityTests(): Promise<{ passed: number; faile
       body: {
         action: 'GENERATE_QUOTE',
         waiverPaise: 10000, // ₹100 authorized concession
+        waiverReason: 'Hardship concession approved by operations', // Phase 70: staff write their own reason
       },
     });
     const res = await postSettlement(req, { params: Promise.resolve({ id: '9001' }) });

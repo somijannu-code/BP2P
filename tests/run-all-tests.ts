@@ -139,6 +139,11 @@ import { runPhase66UxErrorHelperTests } from './phase-66/ux-error-helpers.test';
 import { runPhase67DeviceIntelligenceTests } from './phase-67/device-intelligence.test';
 import { runPhase68IdentityWorkflowTests } from './phase-68/identity-workflow.test';
 import { runPhase69ConsentAndApplyTests } from './phase-69/consent-and-apply-flow.test';
+import { runPhase70BorrowerScreensTests } from './phase-70/borrower-screens.test';
+import { runPhase70EndOfLoanTests } from './phase-70/end-of-loan.test';
+import { runPhase70JourneyTests } from './phase-70/journey-after-funding.test';
+import { runPhase70LiveIdentityTests } from './phase-70/live-identity-checks.test';
+import { runPhase70NotesAccessTests } from './phase-70/notes-and-access.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -289,6 +294,11 @@ async function main() {
     { name: 'Phase 67 Deepvue Device Intelligence', fn: runPhase67DeviceIntelligenceTests },
     { name: 'Phase 68 Deepvue hosted identity workflow', fn: runPhase68IdentityWorkflowTests },
     { name: 'Phase 69 one-tick consent and apply flow', fn: runPhase69ConsentAndApplyTests },
+    { name: 'Phase 70 borrower screens', fn: runPhase70BorrowerScreensTests },
+    { name: 'Phase 70 end of loan', fn: runPhase70EndOfLoanTests },
+    { name: 'Phase 70 journey after funding', fn: runPhase70JourneyTests },
+    { name: 'Phase 70 live PAN and bank checks', fn: runPhase70LiveIdentityTests },
+    { name: 'Phase 70 review notes and access', fn: runPhase70NotesAccessTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

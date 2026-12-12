@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LoanSettlementService } from '@/lib/servicing/settlement';
 import { RBACGuard } from '@/lib/auth/rbac';
-import { requireExactRole, authErrorResponse } from '@/lib/auth/route-auth';
+import { requireExactRole, authErrorResponse, resolveActorUserId } from '@/lib/auth/route-auth';
 
 export async function POST(
   request: NextRequest,
@@ -19,8 +19,9 @@ export async function POST(
     requireExactRole(auth, ['OPERATIONS', 'ADMIN', 'SYSTEM']);
 
     const body = await request.json();
-    const { closureType = 'EARLY_SETTLEMENT', closedByUserId } = body;
-    const actor = closedByUserId || auth.userId || 'OPERATIONS_OFFICER';
+    const { closureType = 'EARLY_SETTLEMENT' } = body;
+    // Phase 70: the closing officer is always the signed-in user (a body-supplied id could misattribute it).
+    const actor = String(resolveActorUserId(auth));
 
     const record = await LoanSettlementService.issueClosureCertificate(
       loanId,
