@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       case: verificationCase,
-      disclaimer: 'SIMULATED — NOT A REAL VERIFICATION',
+      disclaimer: 'SIMULATED — no live CKYC registry is connected; this is a sandbox result.',
     });
   } catch (err: any) {
     const isConsentErr = err.message?.includes('CONSENT_REQUIRED');

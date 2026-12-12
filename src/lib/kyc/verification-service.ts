@@ -9,6 +9,7 @@
 //   - Zero Ledger / Escrow Mutations during Penny-Drop Simulation
 // =============================================================================
 
+import { liveKycActive, participantEmailFor, PAN_UNAVAILABLE_MESSAGE, BANK_UNAVAILABLE_MESSAGE } from './providers/live-checks';
 import crypto from 'crypto';
 import { getDb, DatabaseClient } from '@/db/client';
 import { SecurityCrypto } from '@/lib/security/crypto';
@@ -217,8 +218,9 @@ export class VerificationService {
     const blindIndex = SecurityCrypto.generateBlindIndex(panClean);
     const encryptedData = SecurityCrypto.encrypt(panClean);
 
-    // 3. Dispatch to Provider Abstraction
-    const provider = VerificationProviderRegistry.getPANProvider();
+    // 3. Dispatch to Provider Abstraction (Phase 70: live Deepvue PAN Basic when the pilot applies)
+    const live = liveKycActive(await participantEmailFor(db, { authUserId }));
+    const provider = VerificationProviderRegistry.getPANProvider({ live, participantId, db });
     const result: PANProviderResult = await provider.verifyPAN({
       pan: panClean,
       declaredName: params.declaredName,
@@ -247,7 +249,7 @@ export class VerificationService {
         encrypted_data, match_score, retry_count, review_status,
         normalized_result, error_code, is_simulated, updated_at,
         completed_at
-      ) VALUES ($1, $2, 'PAN', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, TRUE, CURRENT_TIMESTAMP, $14)
+      ) VALUES ($1, $2, 'PAN', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, CURRENT_TIMESTAMP, $14)
       ON CONFLICT (auth_user_id, verification_type) DO UPDATE SET
         provider_name = EXCLUDED.provider_name,
         provider_reference = EXCLUDED.provider_reference,
@@ -260,6 +262,7 @@ export class VerificationService {
         review_status = CASE WHEN verification_cases.status = 'VERIFIED' THEN verification_cases.review_status ELSE EXCLUDED.review_status END,
         normalized_result = EXCLUDED.normalized_result,
         error_code = EXCLUDED.error_code,
+        is_simulated = CASE WHEN verification_cases.status = 'VERIFIED' THEN verification_cases.is_simulated ELSE EXCLUDED.is_simulated END,
         updated_at = CURRENT_TIMESTAMP,
         completed_at = CASE WHEN verification_cases.status = 'VERIFIED' THEN verification_cases.completed_at ELSE EXCLUDED.completed_at END
       RETURNING *;`,
@@ -273,15 +276,20 @@ export class VerificationService {
         blindIndex,
         JSON.stringify(encryptedData),
         result.nameMatchScore,
-        currentRetryCount,
+        // A live provider outage doesn't use up one of the customer's attempts.
+        result.status === 'UNAVAILABLE' && result.isSimulated === false ? (existingCase?.retryCount ?? 0) : currentRetryCount,
         reviewStatus,
         JSON.stringify(result),
         lifecycleStatus === 'FAILED' ? result.status : null,
         lifecycleStatus === 'VERIFIED' ? new Date() : null,
+        result.isSimulated !== false,
       ]
     );
 
     const savedCase = this.mapRowToCase(upsertRes.rows[0]);
+    if (result.status === 'UNAVAILABLE' && result.isSimulated === false) {
+      throw new Error(PAN_UNAVAILABLE_MESSAGE);
+    }
 
     // 6. Update onboarding state machine progress if verified
     // CRITICAL INVARIANT: Verification != Approval. State advances to KYC_VERIFIED, NOT APPROVED.
@@ -336,8 +344,9 @@ export class VerificationService {
     const blindIndex = SecurityCrypto.generateBlindIndex(accountClean);
     const encryptedData = SecurityCrypto.encrypt(accountClean);
 
-    // 3. Dispatch to Provider Abstraction
-    const provider = VerificationProviderRegistry.getBankProvider();
+    // 3. Dispatch to Provider Abstraction (Phase 70: live Deepvue penny drop when the pilot applies)
+    const live = liveKycActive(await participantEmailFor(db, { authUserId }));
+    const provider = VerificationProviderRegistry.getBankProvider({ live, participantId });
     const result: BankProviderResult = await provider.verifyBankAccount({
       accountNumber: accountClean,
       ifscCode: ifscClean,
@@ -366,7 +375,7 @@ export class VerificationService {
         encrypted_data, match_score, retry_count, review_status,
         normalized_result, error_code, is_simulated, updated_at,
         completed_at
-      ) VALUES ($1, $2, 'BANK_ACCOUNT', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, TRUE, CURRENT_TIMESTAMP, $14)
+      ) VALUES ($1, $2, 'BANK_ACCOUNT', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, CURRENT_TIMESTAMP, $14)
       ON CONFLICT (auth_user_id, verification_type) DO UPDATE SET
         provider_name = EXCLUDED.provider_name,
         provider_reference = EXCLUDED.provider_reference,
@@ -379,6 +388,7 @@ export class VerificationService {
         review_status = CASE WHEN verification_cases.status = 'VERIFIED' THEN verification_cases.review_status ELSE EXCLUDED.review_status END,
         normalized_result = EXCLUDED.normalized_result,
         error_code = EXCLUDED.error_code,
+        is_simulated = CASE WHEN verification_cases.status = 'VERIFIED' THEN verification_cases.is_simulated ELSE EXCLUDED.is_simulated END,
         updated_at = CURRENT_TIMESTAMP,
         completed_at = CASE WHEN verification_cases.status = 'VERIFIED' THEN verification_cases.completed_at ELSE EXCLUDED.completed_at END
       RETURNING *;`,
@@ -392,15 +402,20 @@ export class VerificationService {
         blindIndex,
         JSON.stringify(encryptedData),
         result.nameMatchScore,
-        currentRetryCount,
+        // A live provider outage doesn't use up one of the customer's attempts.
+        result.status === 'UNAVAILABLE' && result.isSimulated === false ? (existingCase?.retryCount ?? 0) : currentRetryCount,
         reviewStatus,
         JSON.stringify(result),
         lifecycleStatus === 'FAILED' ? result.status : null,
         lifecycleStatus === 'VERIFIED' ? new Date() : null,
+        result.isSimulated !== false,
       ]
     );
 
     const savedCase = this.mapRowToCase(upsertRes.rows[0]);
+    if (result.status === 'UNAVAILABLE' && result.isSimulated === false) {
+      throw new Error(BANK_UNAVAILABLE_MESSAGE);
+    }
 
     // 6. Update onboarding progress if verified
     // CRITICAL INVARIANT: Verification != Approval. State advances to BANK_VERIFIED, NOT APPROVED.

@@ -78,7 +78,7 @@ export class DeepvueIdentityProvider implements IdentityProvider {
   async verifyPanDetailed(pan: string): Promise<PanDetailedResult> {
     const unavailable = (e: unknown): PanDetailedResult => ({
       status: 'UNAVAILABLE',
-      providerReference: this.ref(null, `${e instanceof ProviderError ? e.code : 'ERROR'}:`),
+      providerReference: this.ref(null, `${e instanceof ProviderError ? `${e.code}${e.subCode ? `/${e.subCode}` : ''}` : 'ERROR'}:`),
       mode: this.mode,
     });
     if (this.panMode === 'basic') {

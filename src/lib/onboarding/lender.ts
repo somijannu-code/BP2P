@@ -12,8 +12,7 @@ import { IdentityVerificationService, VerifiedIdentitySummary } from '../kyc/ide
 import { finalizeKycDecision } from './kyc-finalization';
 import { PostgresConnectionManager } from '../../db/client';
 import { OnboardingLifecycleManager } from './lifecycle';
-import { PanVerificationAdapter } from '../kyc/adapters/pan-adapter';
-import { BankAccountVerificationAdapter } from '../kyc/adapters/bank-adapter';
+import { submitTimePanCheck, submitTimeBankCheck, panFailureMessage, bankFailureMessage } from './submit-time-checks';
 import { ConsentManagementService } from '../consent/manager';
 import { AmlComplianceEngine } from '../compliance/screening';
 
@@ -70,6 +69,32 @@ export interface ExposureValidationResult {
     expiryDate: string;
     isValid: boolean;
   };
+}
+
+/**
+ * Phase 70: live (Deepvue) submit-time checks are recorded so staff can see the outcome and the
+ * provider's reason; masked identifiers only. Simulated checks keep their previous behaviour (not recorded).
+ */
+async function recordSubmitCheck(db: any, participantId: number, kind: 'PAN' | 'BANK', providerName: string, r: any): Promise<void> {
+  if (!providerName.startsWith('DEEPVUE')) return;
+  if (kind === 'PAN') {
+    await db.query(
+      `INSERT INTO identity_verification_requests
+       (participant_id, verification_type, provider_name, provider_reference_id,
+        status, match_score, input_identifier_masked, response_summary)
+       VALUES ($1, 'PAN', $2, $3, $4, $5, $6, $7);`,
+      [participantId, providerName, r.providerReference, r.status === 'PROVIDER_UNAVAILABLE' ? 'FAILED' : r.status, r.nameMatchScore, r.panMasked, JSON.stringify(r)]
+    );
+  } else {
+    await db.query(
+      `INSERT INTO bank_verification_requests
+       (participant_id, account_number_masked, ifsc_code, declared_holder_name,
+        provider_name, provider_reference_id, penny_drop_status, penny_drop_utr,
+        registered_account_name, name_match_score)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);`,
+      [participantId, r.accountNumberMasked, r.ifscCode, r.declaredHolderName, providerName, r.providerReference, r.status, r.pennyDropUtr || '', r.registeredAccountName, r.nameMatchScore]
+    );
+  }
 }
 
 export class LenderOnboardingService {
@@ -257,21 +282,22 @@ export class LenderOnboardingService {
 
     // 3. PAN Verification
     const fullName = `${input.firstName} ${input.lastName}`.trim();
-    const panResult = await PanVerificationAdapter.verifyPan(input.pan, fullName);
+    // Phase 70: live Deepvue PAN Basic when the pilot applies; simulated adapter otherwise.
+    const panCheck = await submitTimePanCheck(db, input.participantId, input.pan, fullName);
+    const panResult = panCheck.result;
+    await recordSubmitCheck(db, input.participantId, 'PAN', panCheck.providerName, panResult);
 
     if (panResult.status !== 'SUCCESS') {
-      throw new Error(`PAN Verification Failed for Lender: ${panResult.status}.`);
+      throw new Error(panCheck.live ? panFailureMessage(panResult) : `PAN Verification Failed for Lender: ${panResult.status}.`);
     }
 
-    // 4. Bank Account Verification
-    const bankResult = await BankAccountVerificationAdapter.verifyAccount(
-      input.bankAccountNumber,
-      input.bankIfsc,
-      fullName
-    );
+    // 4. Bank Account Verification (Phase 70: live Deepvue penny drop when the pilot applies)
+    const bankCheck = await submitTimeBankCheck(db, input.participantId, input.bankAccountNumber, input.bankIfsc, fullName);
+    const bankResult = bankCheck.result;
+    await recordSubmitCheck(db, input.participantId, 'BANK', bankCheck.providerName, bankResult);
 
     if (bankResult.status !== 'SUCCESS') {
-      throw new Error(`Bank Account Verification Failed for Lender: ${bankResult.status}.`);
+      throw new Error(bankCheck.live ? bankFailureMessage(bankResult) : `Bank Account Verification Failed for Lender: ${bankResult.status}.`);
     }
 
     // 5. Capture Mandatory Lender Consents
@@ -357,6 +383,7 @@ export class LenderOnboardingService {
         pan: input.pan,
         aadhaarConsent: Boolean(input.aadhaarConsent),
         livePhotoCaptureRef: input.livePhotoCaptureRef,
+        precheckedPan: panCheck.prechecked,
       },
       db
     );

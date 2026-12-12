@@ -51,6 +51,11 @@ export interface IdentityVerificationInput {
   aadhaarConsent: boolean;
   /** Reference to a live selfie captured in the app (required for the e-document route). */
   livePhotoCaptureRef?: string;
+  /**
+   * Phase 70: PAN result already obtained from the SAME live provider earlier in this request
+   * (onboarding submit), so the PAN is not checked — and billed — twice.
+   */
+  precheckedPan?: PanDetailedResult;
 }
 
 export interface VerifiedIdentitySummary {
@@ -113,7 +118,7 @@ export class IdentityVerificationService {
     }
     const provider = getIdentityProvider({ participantId: input.participantId, participantEmail });
 
-    const panRes: PanDetailedResult = await provider.verifyPanDetailed(pan);
+    const panRes: PanDetailedResult = input.precheckedPan ?? (await provider.verifyPanDetailed(pan));
     const aadhaar: AadhaarEDocumentResult = await provider.fetchAadhaarEDocument({
       pan,
       consentGranted: Boolean(input.aadhaarConsent),
@@ -272,7 +277,8 @@ export class IdentityVerificationService {
             panBlindIndex,
             JSON.stringify({ source: 'IDENTITY_VERIFICATION', panStatus: panRes.panStatus || null, holderType: panRes.holderType || null, aadhaarSeeded: panRes.aadhaarSeeded ?? null, reasons: panReasons }),
             panReasons[0] || null,
-            mode === 'SANDBOX',
+            // Live Deepvue checks (sandbox financial environment) are real checks, not simulations.
+            mode === 'SANDBOX' && !String(panRes.providerReference || '').startsWith('DEEPVUE-PILOT:'),
           ]
         );
       }

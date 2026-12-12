@@ -18,22 +18,39 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // The customer's own details are required; the server never fills in placeholder data
+    // (no default address, income or gender).
+    const missing: string[] = [];
+    const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+    if (!text(body.addressLine1)) missing.push('address');
+    if (!text(body.city)) missing.push('city');
+    if (!text(body.state)) missing.push('state');
+    if (!/^\d{6}$/.test(text(body.pincode))) missing.push('a 6-digit pincode');
+    if (!['MALE', 'FEMALE', 'TRANSGENDER', 'OTHER'].includes(text(body.gender))) missing.push('gender');
+    if (!/^\d+$/.test(String(body.annualIncomePaise ?? '')) || BigInt(String(body.annualIncomePaise)) <= 0n) missing.push('annual income');
+    if (missing.length) {
+      return NextResponse.json(
+        { success: false, code: 'VALIDATION_ERROR', error: `Please enter your ${missing.join(', ')}.` },
+        { status: 400 }
+      );
+    }
+
     const input: BorrowerOnboardingInput = {
       participantId,
       firstName: body.firstName,
       lastName: body.lastName,
       dateOfBirth: body.dateOfBirth,
-      gender: body.gender || 'MALE',
+      gender: text(body.gender) as BorrowerOnboardingInput['gender'],
       occupationType: body.occupationType || 'SALARIED',
       sourceOfFunds: body.sourceOfFunds || 'SALARY',
-      annualIncomePaise: BigInt(body.annualIncomePaise || 60000000n), // Default ₹6L
+      annualIncomePaise: BigInt(String(body.annualIncomePaise)),
       pan: body.pan,
       bankAccountNumber: body.bankAccountNumber,
       bankIfsc: body.bankIfsc,
-      addressLine1: body.addressLine1 || 'Flat 101, Residency Towers',
-      city: body.city || 'Mumbai',
-      state: body.state || 'Maharashtra',
-      pincode: body.pincode || '400001',
+      addressLine1: text(body.addressLine1),
+      city: text(body.city),
+      state: text(body.state),
+      pincode: text(body.pincode),
       isPoliticallyExposed: Boolean(body.isPoliticallyExposed),
       aadhaarConsent: body.aadhaarConsent === true,
       livePhotoCaptureRef: typeof body.livePhotoCaptureRef === 'string' ? body.livePhotoCaptureRef.slice(0, 128) : undefined,

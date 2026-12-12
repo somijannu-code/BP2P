@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       case: verificationCase,
-      disclaimer: 'SIMULATED — NOT A REAL VERIFICATION',
+      disclaimer: verificationCase?.isSimulated === false ? 'Checked live with the verification provider (sandbox pilot).' : 'SIMULATED — NOT A REAL VERIFICATION',
     });
   } catch (err: any) {
     const isConsentErr = err.message?.includes('CONSENT_REQUIRED');

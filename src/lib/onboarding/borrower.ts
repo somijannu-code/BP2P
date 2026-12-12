@@ -7,8 +7,7 @@
 
 import { PostgresConnectionManager } from '../../db/client';
 import { OnboardingLifecycleManager } from './lifecycle';
-import { PanVerificationAdapter } from '../kyc/adapters/pan-adapter';
-import { BankAccountVerificationAdapter } from '../kyc/adapters/bank-adapter';
+import { submitTimePanCheck, submitTimeBankCheck, panFailureMessage, bankFailureMessage } from './submit-time-checks';
 import { ConsentManagementService } from '../consent/manager';
 import { AmlComplianceEngine } from '../compliance/screening';
 import { IdentityVerificationService, VerifiedIdentitySummary } from '../kyc/identity/identity-verification-service';
@@ -122,20 +121,24 @@ export class BorrowerOnboardingService {
 
     // 4. PAN Verification
     const fullName = `${input.firstName} ${input.lastName}`.trim();
-    const panResult = await PanVerificationAdapter.verifyPan(input.pan, fullName);
+    // Phase 70: live Deepvue PAN Basic when the pilot applies; simulated adapter otherwise.
+    const panCheck = await submitTimePanCheck(db, input.participantId, input.pan, fullName);
+    const panResult = panCheck.result;
 
     await db.query(
       `INSERT INTO identity_verification_requests
        (participant_id, verification_type, provider_name, provider_reference_id,
         status, match_score, input_identifier_masked, response_summary)
-       VALUES ($1, 'PAN', 'NSDL_SANDBOX_ADAPTER', $2, $3, $4, $5, $6);`,
+       VALUES ($1, 'PAN', $7, $2, $3, $4, $5, $6);`,
       [
         input.participantId,
         panResult.providerReference,
-        panResult.status,
+        // The table's status check has no PROVIDER_UNAVAILABLE; the reason stays in response_summary.
+        panResult.status === 'PROVIDER_UNAVAILABLE' ? 'FAILED' : panResult.status,
         panResult.nameMatchScore,
         panResult.panMasked,
         JSON.stringify(panResult),
+        panCheck.providerName,
       ]
     );
 
@@ -146,22 +149,20 @@ export class BorrowerOnboardingService {
         { panError: panResult.status },
         db
       );
-      throw new Error(`PAN Verification Failed: ${panResult.status}. Identity cannot be verified.`);
+      throw new Error(panCheck.live ? panFailureMessage(panResult) : `PAN Verification Failed: ${panResult.status}. Identity cannot be verified.`);
     }
 
     // 5. Bank Account Penny-Drop Verification
-    const bankResult = await BankAccountVerificationAdapter.verifyAccount(
-      input.bankAccountNumber,
-      input.bankIfsc,
-      fullName
-    );
+    // Phase 70: live Deepvue penny drop when the pilot applies; simulated adapter otherwise.
+    const bankCheck = await submitTimeBankCheck(db, input.participantId, input.bankAccountNumber, input.bankIfsc, fullName);
+    const bankResult = bankCheck.result;
 
     await db.query(
       `INSERT INTO bank_verification_requests
        (participant_id, account_number_masked, ifsc_code, declared_holder_name,
         provider_name, provider_reference_id, penny_drop_status, penny_drop_utr,
         registered_account_name, name_match_score)
-       VALUES ($1, $2, $3, $4, 'IMPS_SANDBOX_ADAPTER', $5, $6, $7, $8, $9);`,
+       VALUES ($1, $2, $3, $4, $10, $5, $6, $7, $8, $9);`,
       [
         input.participantId,
         bankResult.accountNumberMasked,
@@ -172,6 +173,7 @@ export class BorrowerOnboardingService {
         bankResult.pennyDropUtr,
         bankResult.registeredAccountName,
         bankResult.nameMatchScore,
+        bankCheck.providerName,
       ]
     );
 
@@ -179,10 +181,10 @@ export class BorrowerOnboardingService {
       await OnboardingLifecycleManager.saveDraft(
         app.id,
         'BANK_VERIFICATION',
-        { bankError: bankResult.status },
+        { bankError: bankResult.status, ...(bankResult.staffReason ? { bankStaffReason: bankResult.staffReason } : {}) },
         db
       );
-      throw new Error(`Bank Account Verification Failed: ${bankResult.status}. Account holder name mismatch.`);
+      throw new Error(bankCheck.live ? bankFailureMessage(bankResult) : `Bank Account Verification Failed: ${bankResult.status}. Account holder name mismatch.`);
     }
 
     // 6. Capture Mandatory Borrower Consents
@@ -205,6 +207,7 @@ export class BorrowerOnboardingService {
         pan: input.pan,
         aadhaarConsent: Boolean(input.aadhaarConsent),
         livePhotoCaptureRef: input.livePhotoCaptureRef,
+        precheckedPan: panCheck.prechecked,
       },
       db
     );
