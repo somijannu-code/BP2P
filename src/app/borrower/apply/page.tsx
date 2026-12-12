@@ -40,7 +40,7 @@ import { AgreeToTerms } from '@/components/ui/TermsConsent';
 
 const WIZARD_STEPS: StepItem[] = [
   { number: 1, title: 'Amount' },
-  { number: 2, title: 'About you' },
+  { number: 2, title: 'Identity' },
   { number: 3, title: 'Employment' },
   { number: 4, title: 'Existing EMIs' },
   { number: 5, title: 'Documents' },
@@ -74,16 +74,7 @@ export default function LoanApplyPage() {
     purpose: 'Debt Consolidation',
     maxInterestRate: '14.5',
 
-    // Step 2: Personal
-    fullName: '',
-    dob: '',
-    gender: 'MALE',
-    panNumber: '',
-    aadhaarLast4: '',
-    addressLine: '',
-    city: '',
-    state: 'Maharashtra',
-    pincode: '',
+    // Step 2: identity is read from the verified record (no fields here)
 
     // Step 3: Employment
     employmentType: 'SALARIED',
@@ -105,6 +96,18 @@ export default function LoanApplyPage() {
     incomeProofUploaded: false,
 
   });
+
+  // Identity comes from the verified PAN/Aadhaar record (ADR-001), never retyped.
+  const [identity, setIdentity] = useState<{ fullName?: string; panMasked?: string; aadhaarLast4?: string; kycStatus?: string } | null>(null);
+  useEffect(() => {
+    fetch('/api/v1/borrower/profile', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setIdentity(data?.success && data.profile ? data.profile : {}))
+      .catch(() => setIdentity({}));
+  }, []);
+
+  // The borrower's single server-side draft; Save draft and Submit update it instead of creating new ones.
+  const [draftId, setDraftId] = useState<string | null>(null);
 
   // Pre-load non-sensitive parameters from URL or server-side drafts on mount;
   // Strictly purge any legacy localStorage data to prevent client-side PII exposure (DPDP Act §8)
@@ -145,6 +148,7 @@ export default function LoanApplyPage() {
       .then((data) => {
         if (data && data.success && data.loanRequests && data.loanRequests.length > 0) {
           const draft = data.loanRequests[0];
+          if (draft.id) setDraftId(String(draft.id));
           setFormData((prev) => ({
             ...prev,
             amount: draft.requestedAmountPaise ? (Number(draft.requestedAmountPaise) / 100).toString() : prev.amount,
@@ -271,12 +275,8 @@ export default function LoanApplyPage() {
         return;
       }
     } else if (currentStep === 2) {
-      if (!formData.fullName.trim() || formData.fullName.length < 3) {
-        setError('Please enter your full legal name as per PAN.');
-        return;
-      }
-      if (formData.panNumber && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(formData.panNumber.toUpperCase())) {
-        setError('Please enter a valid 10-character PAN (e.g. ABCDE1234F).');
+      if (identity?.kycStatus !== 'VERIFIED') {
+        setError('Verify your identity with your PAN and Aadhaar before you apply.');
         return;
       }
     } else if (currentStep === 3) {
@@ -317,21 +317,7 @@ export default function LoanApplyPage() {
     setError(null);
     setDraftSavedMessage(null);
     try {
-      const paise = BigInt(Math.round(principal * 100)).toString();
-      const res = await fetch('/api/v1/loan-requests', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
-        body: JSON.stringify({
-          requestedAmountPaise: paise,
-          requestedTenureMonths: tenure,
-          purpose: formData.purpose,
-          maxInterestRateBps: Math.round(annualRate * 100),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to save draft application.');
-      }
+      await saveDraftRequest();
       setDraftSavedMessage('Draft saved securely to your account.');
       setTimeout(() => setDraftSavedMessage(null), 4000);
     } catch (err: any) {
@@ -339,6 +325,28 @@ export default function LoanApplyPage() {
     } finally {
       setSavingDraft(false);
     }
+  };
+
+  /** Creates the draft once, then updates the same draft. Returns its id. */
+  const saveDraftRequest = async (): Promise<string> => {
+    const payload = JSON.stringify({
+      requestedAmountPaise: BigInt(Math.round(principal * 100)).toString(),
+      requestedTenureMonths: tenure,
+      loanPurpose: formData.purpose,
+    });
+    const res = await fetch(draftId ? `/api/v1/loan-requests/${draftId}` : '/api/v1/loan-requests', {
+      method: draftId ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+      body: payload,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Your draft could not be saved.');
+    }
+    const id = String(data.loanRequest?.id || draftId || '');
+    if (!id) throw new Error('Your draft could not be saved.');
+    setDraftId(id);
+    return id;
   };
 
   const handleSubmitApplication = async () => {
@@ -354,28 +362,23 @@ export default function LoanApplyPage() {
       // 0. Save the latest self-declared financial profile first (submission requires it).
       if (!(await saveFinancialProfile())) return;
 
-      const paise = BigInt(Math.round(principal * 100)).toString();
+      // 1. Save the draft (create it once, then update it)
+      const loanRequestId = await saveDraftRequest();
 
-      // 1. Create or ensure loan request exists
-      const createRes = await fetch('/api/v1/loan-requests', {
+      // 1b. Run the credit assessment on the saved financial profile (internal policy rules,
+      // no bureau call). Submission is gated on a current assessment.
+      const uwRes = await fetch('/api/v1/underwriting/applications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
         body: JSON.stringify({
-          requestedAmountPaise: paise,
+          requestedAmountPaise: BigInt(Math.round(principal * 100)).toString(),
           requestedTenureMonths: tenure,
-          purpose: formData.purpose,
-          maxInterestRateBps: Math.round(annualRate * 100),
+          loanPurpose: formData.purpose,
         }),
       });
-
-      const createData = await createRes.json();
-      if (!createRes.ok || !createData.success) {
-        throw new Error(createData.error || 'Failed to initialize loan application.');
-      }
-
-      const loanRequestId = createData.loanRequest?.id;
-      if (!loanRequestId) {
-        throw new Error('Loan request ID not returned from server.');
+      const uwData = await uwRes.json().catch(() => ({}));
+      if (!uwRes.ok || !uwData.success) {
+        throw new Error(uwData.error || 'We could not run your credit assessment. Please try again.');
       }
 
       // 2. Submit the loan request for underwriting
@@ -559,120 +562,32 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 2 && (
           <FormSection
-            title="About you"
-            description="Your details as they appear on your PAN. We use them to verify your identity."
+            title="Your verified identity"
+            description="Taken from your verified PAN and Aadhaar. You don't need to type them again."
           >
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Full Legal Name (as on PAN) *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Rahul Sharma"
-                    value={formData.fullName}
-                    onChange={(e) => handleChange('fullName', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+            {identity === null ? (
+              <p className="text-sm text-ink-muted">Loading your details…</p>
+            ) : identity.kycStatus === 'VERIFIED' ? (
+              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+                <div className="rounded-lg border border-rule dark:border-slate-800 p-3">
+                  <dt className="text-xs text-ink-muted">Name on PAN</dt>
+                  <dd className="font-semibold text-ink dark:text-white">{identity.fullName || '—'}</dd>
                 </div>
-
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Date of Birth *
-                  </label>
-                  <input
-                    type="date"
-                    value={formData.dob}
-                    onChange={(e) => handleChange('dob', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                <div className="rounded-lg border border-rule dark:border-slate-800 p-3">
+                  <dt className="text-xs text-ink-muted">PAN</dt>
+                  <dd className="font-semibold text-ink dark:text-white">{identity.panMasked || '—'}</dd>
                 </div>
+                <div className="rounded-lg border border-rule dark:border-slate-800 p-3">
+                  <dt className="text-xs text-ink-muted">Aadhaar</dt>
+                  <dd className="font-semibold text-ink dark:text-white">{identity.aadhaarLast4 ? `XXXX XXXX ${identity.aadhaarLast4}` : '—'}</dd>
+                </div>
+              </dl>
+            ) : (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-900 p-4 text-sm text-amber-900 dark:text-amber-200">
+                Verify your identity first. It takes about 5 minutes with your PAN and Aadhaar.{' '}
+                <Link href="/borrower/kyc" className="font-semibold underline">Verify identity</Link>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Gender
-                  </label>
-                  <select
-                    value={formData.gender}
-                    onChange={(e) => handleChange('gender', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="MALE">Male</option>
-                    <option value="FEMALE">Female</option>
-                    <option value="OTHER">Other</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Permanent Account Number (PAN) *
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={10}
-                    placeholder="ABCDE1234F"
-                    value={formData.panNumber}
-                    onChange={(e) => handleChange('panNumber', e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 text-xs font-mono uppercase rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Aadhaar (Last 4 Digits)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={4}
-                    placeholder="XXXX"
-                    value={formData.aadhaarLast4}
-                    onChange={(e) => handleChange('aadhaarLast4', e.target.value.replace(/\D/g, ''))}
-                    className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Current Residential Address
-                </label>
-                <input
-                  type="text"
-                  placeholder="Flat / House No., Building Name, Street Address"
-                  value={formData.addressLine}
-                  onChange={(e) => handleChange('addressLine', e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white mb-3"
-                />
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input
-                    type="text"
-                    placeholder="City"
-                    value={formData.city}
-                    onChange={(e) => handleChange('city', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="State"
-                    value={formData.state}
-                    onChange={(e) => handleChange('state', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                  />
-                  <input
-                    type="text"
-                    maxLength={6}
-                    placeholder="PIN Code"
-                    value={formData.pincode}
-                    onChange={(e) => handleChange('pincode', e.target.value.replace(/\D/g, ''))}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-            </div>
+            )}
           </FormSection>
         )}
 
@@ -950,9 +865,8 @@ export default function LoanApplyPage() {
                     <span>About you</span>
                   </h5>
                   <div className="space-y-1 text-slate-600 dark:text-slate-400">
-                    <p><span className="font-semibold text-slate-800 dark:text-slate-200">Name:</span> {formData.fullName || 'Not specified'}</p>
-                    <p><span className="font-semibold text-slate-800 dark:text-slate-200">PAN:</span> {formData.panNumber || 'Not specified'}</p>
-                    <p><span className="font-semibold text-slate-800 dark:text-slate-200">Address:</span> {formData.city ? `${formData.city}, ${formData.state} - ${formData.pincode}` : 'Not specified'}</p>
+                    <p><span className="font-semibold text-slate-800 dark:text-slate-200">Name:</span> {identity?.fullName || 'Not specified'}</p>
+                    <p><span className="font-semibold text-slate-800 dark:text-slate-200">PAN:</span> {identity?.panMasked || 'Not specified'}</p>
                   </div>
                 </div>
 

@@ -138,6 +138,7 @@ import { runPhase65DeepvuePanAndPilotTests } from './phase-65/deepvue-pan-and-pi
 import { runPhase66UxErrorHelperTests } from './phase-66/ux-error-helpers.test';
 import { runPhase67DeviceIntelligenceTests } from './phase-67/device-intelligence.test';
 import { runPhase68IdentityWorkflowTests } from './phase-68/identity-workflow.test';
+import { runPhase69ConsentAndApplyTests } from './phase-69/consent-and-apply-flow.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -287,6 +288,7 @@ async function main() {
     { name: 'Phase 66 Customer-safe error messages', fn: runPhase66UxErrorHelperTests },
     { name: 'Phase 67 Deepvue Device Intelligence', fn: runPhase67DeviceIntelligenceTests },
     { name: 'Phase 68 Deepvue hosted identity workflow', fn: runPhase68IdentityWorkflowTests },
+    { name: 'Phase 69 one-tick consent and apply flow', fn: runPhase69ConsentAndApplyTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

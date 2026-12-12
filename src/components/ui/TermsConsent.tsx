@@ -163,6 +163,7 @@ export function AgreeToTerms({
       <input
         id={id}
         type="checkbox"
+        aria-label={`${prefix} ${linkLabel}`}
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
