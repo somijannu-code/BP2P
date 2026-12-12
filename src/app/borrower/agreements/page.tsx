@@ -8,6 +8,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 import {
   BorrowerPageHeader,
   ErrorState,
@@ -16,7 +17,6 @@ import {
   FileText,
   CheckCircle2,
   Clock,
-  ShieldCheck,
   Download,
   Eye,
   AlertTriangle,
@@ -153,18 +153,13 @@ export default function BorrowerAgreementsPage() {
 
       {error && <ErrorState title="We couldn't load your agreements" message={error} onRetry={fetchAgreements} />}
 
-      {/* Tri-Party Legal Framework Banner */}
-      <div className="p-4 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between text-xs">
-        <div className="flex items-center gap-3">
-          <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0" />
-          <div>
-            <h4 className="font-bold text-slate-900 dark:text-white">Tri-Party Legal Enforceability</h4>
-            <p className="text-slate-500 text-xs mt-0.5">
-              Governed by the Information Technology Act, 2000 and RBI NBFC-P2P Directions. Digitally signed agreements carry full statutory evidentiary weight.
-            </p>
-          </div>
-        </div>
-      </div>
+      <RulesDisclosure title="How signed agreements are governed">
+        <p>
+          Your loan agreement is between you, each lender who funded it, and Bankscart as the platform. It is governed by the
+          Information Technology Act, 2000 and the RBI NBFC-P2P Directions. Digitally signed agreements carry full statutory
+          evidentiary weight.
+        </p>
+      </RulesDisclosure>
 
       {loading ? (
         <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">

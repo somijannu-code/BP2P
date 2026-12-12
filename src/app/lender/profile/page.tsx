@@ -306,8 +306,7 @@ export default function LenderProfilePage() {
                 className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
               />
               <span id="lp-outside-help" className="text-sm text-ink-muted mt-0.5 block">
-                How much you currently have lent on other P2P platforms. It counts towards your overall limit (RBI para 26). We
-                don&apos;t verify this; you declare it.
+                What you have lent on other P2P platforms. It counts towards your overall limit.
               </span>
             </div>
 

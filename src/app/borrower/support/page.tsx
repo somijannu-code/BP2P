@@ -120,11 +120,11 @@ export default function BorrowerSupportPage() {
     },
     {
       q: 'Is my loan reported to credit bureaus?',
-      a: 'Yes. As RBI rules require, your account status and repayment history are reported to the four credit bureaus (TransUnion CIBIL, Equifax, Experian and CRIF High Mark). Paying on time helps your credit score.',
+      a: 'Yes. Your account status and repayment history are reported to the four credit bureaus (TransUnion CIBIL, Equifax, Experian and CRIF High Mark). Paying on time helps your credit score.',
     },
     {
       q: 'What if my complaint is not resolved?',
-      a: 'We must resolve complaints within 30 days (RBI NBFC-P2P Directions, 2025, paragraph 51). We aim to acknowledge them within 48 hours; this is an internal target, not yet board-approved. If your complaint is still unresolved after 30 days, you can escalate it to the Reserve Bank – Integrated Ombudsman Scheme, 2021 at https://cms.rbi.org.in. That route applies once Bankscart receives its Certificate of Registration (paragraph 53).',
+      a: 'We resolve every complaint within 30 days and aim to acknowledge it within 48 hours. If it is still unresolved after 30 days, you can escalate it to the RBI Ombudsman at https://cms.rbi.org.in once Bankscart is registered.',
     },
   ];
 
@@ -242,35 +242,27 @@ export default function BorrowerSupportPage() {
         )}
       </section>
 
-      <section aria-labelledby="gro" className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
+      <section aria-labelledby="gro" className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-2">
         <h2 id="gro" className="text-lg font-semibold text-ink dark:text-white">Grievance Redressal Officer</h2>
-        <p className="text-sm text-ink-soft dark:text-slate-300">
-          You have the right to a fair, time-bound resolution of complaints (RBI NBFC-P2P Directions, paragraphs 51–53). The
-          officer&apos;s name and a dedicated helpline will be published when Bankscart receives its Certificate of Registration;
-          the appointment is pending until then.
+        <p className="text-sm text-ink-soft dark:text-slate-300 flex items-center gap-1.5">
+          <Clock className="w-4 h-4 text-ink-muted" aria-hidden="true" />
+          Every complaint is resolved within 30 days. Raise it on this page.
         </p>
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
-          <div>
-            <dt className="text-ink-muted flex items-center gap-1.5"><Mail className="w-4 h-4" aria-hidden="true" />Email</dt>
-            <dd className="text-ink dark:text-white">Not yet published. Please raise a request on this page.</dd>
-          </div>
-          <div>
-            <dt className="text-ink-muted flex items-center gap-1.5"><Phone className="w-4 h-4" aria-hidden="true" />Phone</dt>
-            <dd className="text-ink dark:text-white">Not yet allocated (sandbox)</dd>
-          </div>
-          <div>
-            <dt className="text-ink-muted flex items-center gap-1.5"><Clock className="w-4 h-4" aria-hidden="true" />Resolution time</dt>
-            <dd className="text-ink dark:text-white">Within 30 days at most (paragraph 51). We aim to acknowledge within 48 hours (internal target, not yet board-approved).</dd>
-          </div>
-          <div>
-            <dt className="text-ink-muted flex items-center gap-1.5"><ShieldCheck className="w-4 h-4" aria-hidden="true" />If unresolved</dt>
-            <dd className="text-ink dark:text-white">RBI Integrated Ombudsman Scheme (RB-IOS 2021), once our registration is granted and notified (paragraph 53).</dd>
-          </div>
-        </dl>
-        <RulesDisclosure title="Regulatory status">
-          <ul className="list-disc pl-5 space-y-1">
+        <RulesDisclosure title="Complaint rules and escalation">
+          <p>
+            You have the right to a fair, time-bound resolution of complaints (RBI NBFC-P2P Directions, paragraphs 51–53). The
+            officer&apos;s name and a dedicated helpline will be published when Bankscart receives its Certificate of Registration;
+            the appointment is pending until then.
+          </p>
+          <ul>
+            <li className="flex items-start gap-1.5"><Mail className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />Email: not yet published. Please raise a request on this page.</li>
+            <li className="flex items-start gap-1.5"><Phone className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />Phone: not yet allocated (sandbox).</li>
+            <li className="flex items-start gap-1.5"><ShieldCheck className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />If unresolved: RBI Integrated Ombudsman Scheme (RB-IOS 2021), once our registration is granted and notified (paragraph 53).</li>
+          </ul>
+          <h3>Regulatory status</h3>
+          <ul>
             <li>Grievance Redressal Officer: Pending Board Appointment upon CoR Grant</li>
-            <li>Resolution deadline: Max 30 Days (RBI Para 51)</li>
+            <li>Resolution deadline: Max 30 Days (RBI Para 51). We aim to acknowledge within 48 hours (internal target, not yet board-approved).</li>
             <li>Ombudsman Scheme (RB-IOS): Contingent on CoR Grant & RBI Notification (Para 53)</li>
           </ul>
         </RulesDisclosure>

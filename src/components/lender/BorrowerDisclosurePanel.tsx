@@ -31,7 +31,7 @@ export function BorrowerDisclosurePanel({ listingId }: { listingId: string | num
 
   return (
     <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
-      <div className="text-xs text-slate-400 font-semibold">Borrower details (disclosed to committed lenders)</div>
+      <div className="text-xs text-slate-400 font-semibold">Borrower details</div>
       {state.kind === 'loading' && <p className="text-slate-500">Loading…</p>}
       {state.kind === 'refused' && <p className="text-slate-600 dark:text-slate-300">{state.message}</p>}
       {state.kind === 'ok' && (

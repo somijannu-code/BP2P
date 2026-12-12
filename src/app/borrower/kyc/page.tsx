@@ -85,12 +85,6 @@ export default function BorrowerKycPage() {
         ))}
       </ul>
 
-      <p className="text-xs text-ink-muted">
-        <strong className="font-semibold">Pre-Registration Notice — Simulated (Sandbox):</strong> Bankscart is not yet registered with the RBI.
-        These checks are simulated and no real government, registry or bank system is contacted. Connecting the live services is a
-        tracked release blocker.
-      </p>
-
       <RulesDisclosure title="How these checks work">
         <p>
           Under the RBI KYC Master Direction, we must complete customer due diligence before your loan request is listed or any
@@ -102,7 +96,11 @@ export default function BorrowerKycPage() {
           <li>Your bank account is confirmed with a small test credit (penny drop) that checks the account holder&apos;s name.</li>
           <li>The Central KYC Registry (CKYCR, run by CERSAI) is searched for an existing KYC record.</li>
         </ul>
-        <p>In this sandbox, live connections to these systems are turned off.</p>
+        <p>
+          <strong className="font-semibold">Pre-Registration Notice — Simulated (Sandbox):</strong> Bankscart is not yet registered
+          with the RBI. These checks are simulated and no real government, registry or bank system is contacted. Connecting the live
+          services is a tracked release blocker.
+        </p>
       </RulesDisclosure>
 
       <FormSection

@@ -8,6 +8,7 @@
 // =============================================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { AgreeToTerms } from '@/components/ui/TermsConsent';
 import { ShieldCheck, ShieldAlert } from 'lucide-react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
@@ -81,7 +82,7 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
           <h2 id="identity-consent-title" className="text-sm font-bold text-slate-900 dark:text-white">Sharing your identity with lenders who fund your loan</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {context === 'application'
-              ? 'Required before your loan can be listed for lenders (RBI NBFC-P2P Directions, Paragraph 40(1)(i)).'
+              ? 'Required before your loan can be listed for lenders.'
               : 'Required for your loans to be listed. You can withdraw it at any time.'}
           </p>
         </div>
@@ -101,14 +102,16 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
 
           {!granted && (
             <div className="space-y-3">
-              <blockquote className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg p-3">
-                {consent.currentText}
-                <span className="block mt-1 text-xs text-slate-500">Consent text version {consent.currentVersion}</span>
-              </blockquote>
-              <label className="flex items-start gap-2 text-xs text-slate-800 dark:text-slate-200">
-                <input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} className="mt-0.5" />
-                <span>I have read this and I give my consent.</span>
-              </label>
+              <AgreeToTerms
+                checked={ticked}
+                onChange={setTicked}
+                prefix="I have read and agree to the"
+                linkLabel="identity sharing consent"
+                title="Sharing your identity with lenders"
+              >
+                <p>{consent.currentText}</p>
+                <p className="text-xs text-ink-muted">Consent text version {consent.currentVersion}</p>
+              </AgreeToTerms>
               <button type="button" disabled={!ticked || busy} onClick={() => send('POST')}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50">
                 {busy ? 'Saving…' : 'Give consent'}

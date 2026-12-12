@@ -114,10 +114,10 @@ export default function BorrowerSettingsPage() {
         <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-xs">
           <div>
             <span className="font-bold text-slate-900 dark:text-white block">
-              Current Active Session
+              This browser
             </span>
             <span className="text-xs text-slate-500">
-              Authenticated via HTTP-only secure cookie • Role: BORROWER
+              Signed in on this browser
             </span>
           </div>
           <Link

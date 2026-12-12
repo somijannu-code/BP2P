@@ -23,6 +23,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 
 export default function LenderSupportPage() {
   const [tickets, setTickets] = useState<any[]>([]);
@@ -98,7 +99,7 @@ export default function LenderSupportPage() {
     <div className="space-y-6">
       <LenderPageHeader
         title="Help and complaints"
-        description="Ask a question or raise a complaint. We reply within the time limits RBI sets, and you can escalate if you are not satisfied."
+        description="Ask a question or raise a complaint."
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
             <HelpCircle className="w-3 h-3" /> Dedicated Lender Desk
@@ -218,47 +219,28 @@ export default function LenderSupportPage() {
           </h2>
 
           <div className="space-y-3 text-sm text-ink-soft dark:text-slate-400 leading-relaxed">
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2">
-              <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Grievance Redressal Officer
-              </span>
-              <div className="space-y-1 text-sm">
-                <p>
-                  <strong>Name:</strong> To be appointed by the board once Bankscart is registered with the RBI
-                </p>
-                <p>
-                  <strong>Email:</strong> Not published yet. Please raise a ticket on this page.
-                </p>
-                <p>
-                  <strong>Phone:</strong> Not available yet (sandbox)
-                </p>
-                <p>
-                  <strong>Address:</strong> To be published when the officer is appointed
-                </p>
-              </div>
-            </div>
-
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
-              <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                We resolve every complaint within 1 month (RBI para 51)
-              </span>
+            <p>
+              We resolve every complaint within <strong>30 days</strong> and aim to acknowledge it within 48 hours. If you are not
+              satisfied, you can escalate it.
+            </p>
+            <RulesDisclosure title="View the complaint rules">
+              <h3>Grievance Redressal Officer</h3>
+              <ul>
+                <li>Name: to be appointed by the board once Bankscart is registered with the RBI.</li>
+                <li>Email and phone: not published yet. Please raise a ticket on this page.</li>
+                <li>Address: to be published when the officer is appointed.</li>
+              </ul>
+              <h3>Resolution within 1 month (para 51)</h3>
               <p>
-                RBI rules (para 51 of the NBFC-P2P Master Directions 2025) require every complaint to be resolved within{' '}
-                <strong>1 month (30 calendar days)</strong>. We aim to acknowledge it within <strong>48 hours</strong>; that is our own
-                target, not yet board-approved and not a legal deadline.
+                RBI rules (para 51 of the NBFC-P2P Master Directions 2025) require every complaint to be resolved within 1 month (30
+                calendar days). The 48-hour acknowledgement is our own target, not yet board-approved and not a legal deadline.
               </p>
-            </div>
-
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
-              <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                If you are not satisfied: RBI Ombudsman (RBI para 53)
-              </span>
+              <h3>RBI Ombudsman (para 53)</h3>
               <p>
-                If your complaint is not resolved within 30 calendar days, you can take it to the RBI Integrated Ombudsman (Reserve
-                Bank - Integrated Ombudsman Scheme, 2021; RBI para 53). This becomes available once Bankscart receives its NBFC-P2P
-                Certificate of Registration.
+                If your complaint is not resolved within 30 calendar days, you can take it to the Reserve Bank - Integrated Ombudsman
+                Scheme, 2021. This becomes available once Bankscart receives its NBFC-P2P Certificate of Registration.
               </p>
-            </div>
+            </RulesDisclosure>
           </div>
         </div>
       </div>

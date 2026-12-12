@@ -110,8 +110,7 @@ export function BorrowerEmiPaymentsPanel() {
             <Landmark className="w-5 h-5 text-brand-600" aria-hidden="true" /> Pay your EMI
           </h2>
           <p className="text-sm text-ink-muted mt-0.5 max-w-xl">
-            Pay from your own verified bank account into the Borrowers&apos; Escrow Account. Under RBI rules the money is paid out to your lenders
-            by the next day. Sandbox: payments are simulated — no real money moves.
+            Pay from your own verified bank account. The money reaches your lenders by the next day.
           </p>
         </div>
         {nextDue && (

@@ -17,13 +17,12 @@ import {
   Coins, 
   TrendingUp, 
   Calendar, 
-  CheckSquare, 
-  Square,
   AlertCircle,
   Copy,
   ExternalLink
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { AgreeToTerms } from '@/components/ui/TermsConsent';
 
 export interface LenderCommitmentWorkflowModalProps {
   isOpen: boolean;
@@ -229,7 +228,7 @@ export function LenderCommitmentWorkflowModal({
             { num: 1, title: 'Loan' },
             { num: 2, title: 'Amount' },
             { num: 3, title: 'Returns' },
-            { num: 4, title: 'Declarations' },
+            { num: 4, title: 'Agree' },
             { num: 5, title: 'Done' },
           ].map((s) => (
             <div key={s.num} className="flex items-center gap-1.5" aria-current={step === s.num ? 'step' : undefined}>
@@ -304,8 +303,7 @@ export function LenderCommitmentWorkflowModal({
                 <span>You choose this loan yourself</span>
               </div>
               <p className="leading-relaxed text-ink-soft dark:text-brand-200">
-                Bankscart only lets you pick loans one by one. Nothing is invested for you automatically, and money is never
-                pooled across loans (RBI NBFC-P2P Directions 2025, para 34).
+                Nothing is invested for you automatically, and money is never pooled across loans.
               </p>
             </div>
 
@@ -347,7 +345,7 @@ export function LenderCommitmentWorkflowModal({
                 />
               </div>
               <span id="commit-amount-help" className="text-sm text-ink-muted">
-                Minimum ₹100. Up to ₹50,000 per borrower across all P2P platforms (RBI para 28).
+                Minimum ₹100. Up to ₹50,000 per borrower across all P2P platforms.
               </span>
             </div>
 
@@ -464,11 +462,11 @@ export function LenderCommitmentWorkflowModal({
             <div className="p-3 rounded-lg bg-caution-soft border border-caution/30 text-ink dark:text-amber-300 leading-relaxed space-y-1">
               <div className="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle className="w-4 h-4 text-caution shrink-0" aria-hidden="true" />
-                <span>Returns are not guaranteed (RBI para 46)</span>
+                <span>Returns are not guaranteed</span>
               </div>
               <p>
                 {previewData.simulationDisclaimer ||
-                  'Indicative Yield: Estimate only under sandbox simulation. Not guaranteed under RBI Master Direction 2025 Paragraph 46.'}
+                  'This is an estimate. Your money is at risk and returns are not guaranteed.'}
               </p>
             </div>
 
@@ -482,121 +480,37 @@ export function LenderCommitmentWorkflowModal({
                 onClick={() => setStep(4)}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               >
-                Next: read the declarations
+                Next: review and agree
               </Button>
             </div>
           </div>
         )}
 
-        {/* STEP 4: Model A Statutory Disclosures & Affirmative Consents */}
+        {/* STEP 4: one consent covering the four lender declarations (full text in the popup) */}
         {step === 4 && (
           <div className="space-y-4">
-            <div className="p-3 bg-paper dark:bg-slate-900/60 border border-rule dark:border-slate-800 rounded-lg text-ink-soft dark:text-slate-400">
-              <span className="font-semibold text-ink dark:text-slate-100 block mb-1">
-                Read and accept each declaration
-              </span>
-              Under RBI Master Direction – NBFC-P2P Directions, 2025, you must accept each statement below yourself before your
-              commitment is recorded. None of them are ticked for you.
-            </div>
-
-            {/* Un-prechecked Checkboxes */}
-            <div className="space-y-3">
-              <label 
-                className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/40 cursor-pointer transition-colors"
-                onClick={() => setConsentModelA(!consentModelA)}
-                role="checkbox"
-                aria-checked={consentModelA}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === ' ' || e.key === 'Enter') {
-                    e.preventDefault();
-                    setConsentModelA(!consentModelA);
-                  }
-                }}
-              >
-                <div className="mt-0.5 text-brand-600">
-                  {consentModelA ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-slate-400" />}
-                </div>
-                <div className="text-sm leading-relaxed">
-                  <strong className="text-ink dark:text-slate-100 block">
-                    1. Model A Explicit Affirmative Selection (RBI Paragraph 34)
-                  </strong>
-                  I confirm that I have independently reviewed and affirmatively selected this specific individual borrower opportunity. I understand that automated portfolio pooling, auto-invest sweeps, and blind allocation are strictly prohibited.
-                </div>
-              </label>
-
-              <label 
-                className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/40 cursor-pointer transition-colors"
-                onClick={() => setConsentRiskDisclosure(!consentRiskDisclosure)}
-                role="checkbox"
-                aria-checked={consentRiskDisclosure}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === ' ' || e.key === 'Enter') {
-                    e.preventDefault();
-                    setConsentRiskDisclosure(!consentRiskDisclosure);
-                  }
-                }}
-              >
-                <div className="mt-0.5 text-brand-600">
-                  {consentRiskDisclosure ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-slate-400" />}
-                </div>
-                <div className="text-sm leading-relaxed">
-                  <strong className="text-ink dark:text-slate-100 block">
-                    2. Statutory Risk & Zero Guarantee Disclosure (RBI Paragraph 46)
-                  </strong>
-                  I acknowledge that peer-to-peer lending does not provide an assured return product and involves the risk of total loss of principal. Bankscart does NOT assure or guarantee return of principal or interest.
-                </div>
-              </label>
-
-              <label 
-                className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/40 cursor-pointer transition-colors"
-                onClick={() => setConsentSingleBorrowerCap(!consentSingleBorrowerCap)}
-                role="checkbox"
-                aria-checked={consentSingleBorrowerCap}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === ' ' || e.key === 'Enter') {
-                    e.preventDefault();
-                    setConsentSingleBorrowerCap(!consentSingleBorrowerCap);
-                  }
-                }}
-              >
-                <div className="mt-0.5 text-brand-600">
-                  {consentSingleBorrowerCap ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-slate-400" />}
-                </div>
-                <div className="text-sm leading-relaxed">
-                  <strong className="text-ink dark:text-slate-100 block">
-                    3. Single-Borrower Exposure Cap Certification (RBI Paragraph 28)
-                  </strong>
-                  I certify that my aggregate exposure to this borrower across all P2P platforms does not exceed ₹50,000 including this proposed commitment.
-                </div>
-              </label>
-
-              <label 
-                className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/40 cursor-pointer transition-colors"
-                onClick={() => setConsentAggregateCap(!consentAggregateCap)}
-                role="checkbox"
-                aria-checked={consentAggregateCap}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === ' ' || e.key === 'Enter') {
-                    e.preventDefault();
-                    setConsentAggregateCap(!consentAggregateCap);
-                  }
-                }}
-              >
-                <div className="mt-0.5 text-brand-600">
-                  {consentAggregateCap ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-slate-400" />}
-                </div>
-                <div className="text-sm leading-relaxed">
-                  <strong className="text-ink dark:text-slate-100 block">
-                    4. Aggregate Exposure Cap Certification (RBI Paragraph 26)
-                  </strong>
-                  I certify that my aggregate P2P exposure across all platforms does not exceed ₹50,00,000, and does not exceed ₹10,00,000 without a practicing CA net-worth certificate.
-                </div>
-              </label>
-            </div>
+            <AgreeToTerms
+              checked={consentModelA && consentRiskDisclosure && consentSingleBorrowerCap && consentAggregateCap}
+              onChange={(v) => {
+                setConsentModelA(v);
+                setConsentRiskDisclosure(v);
+                setConsentSingleBorrowerCap(v);
+                setConsentAggregateCap(v);
+              }}
+              linkLabel="lending terms"
+              title="Lending terms"
+              suffix="for this commitment."
+            >
+              <p>By agreeing, you confirm each of the following for this commitment. RBI NBFC-P2P Directions, 2025 require you to accept them yourself; nothing is ticked for you.</p>
+              <h3>1. You chose this loan yourself (Model A, para 34)</h3>
+              <p>I have independently reviewed and affirmatively selected this specific individual borrower. I understand that automated portfolio pooling, auto-invest and blind allocation are not allowed.</p>
+              <h3>2. Risk and no guarantee (para 46)</h3>
+              <p>Peer-to-peer lending is not an assured-return product and I may lose all of my principal. Bankscart does not assure or guarantee return of principal or interest.</p>
+              <h3>3. Limit per borrower (para 28)</h3>
+              <p>My total exposure to this borrower across all P2P platforms, including this commitment, does not exceed ₹50,000.</p>
+              <h3>4. Overall limit (para 26)</h3>
+              <p>My total P2P exposure across all platforms does not exceed ₹50,00,000, and does not exceed ₹10,00,000 without a certificate from a practising Chartered Accountant confirming my net worth.</p>
+            </AgreeToTerms>
 
             <div className="flex justify-between items-center pt-2">
               <Button variant="ghost" size="sm" onClick={() => setStep(3)} leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
@@ -652,7 +566,7 @@ export function LenderCommitmentWorkflowModal({
               {confirmedCommitment.consentHash && (
                 <div className="space-y-1 pt-1 border-t border-slate-200 dark:border-slate-800">
                   <div className="flex justify-between items-center">
-                    <span className="text-ink-muted">Record of your declarations (hash)</span>
+                    <span className="text-ink-muted">Record of your agreement</span>
                     <button
                       type="button"
                       onClick={handleCopyHash}
@@ -676,7 +590,7 @@ export function LenderCommitmentWorkflowModal({
                 <span>Sandbox: no money has moved</span>
               </div>
               <p className="leading-relaxed">
-                Sandbox commitment record created. No money has been transferred, reserved, deposited, or disbursed. This is not a production loan or real-money investment.
+                This is a test commitment. No money was transferred or reserved.
               </p>
             </div>
 

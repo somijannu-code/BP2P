@@ -27,6 +27,7 @@ import {
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { AgreeToTerms } from '@/components/ui/TermsConsent';
 
 interface VerificationCase {
   id: string;
@@ -291,10 +292,10 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
         <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
         <div className="space-y-0.5">
           <span className="font-bold text-amber-900 dark:text-amber-200">
-            SANDBOX / SIMULATED VERIFICATION ENVIRONMENT
+            Test mode
           </span>
           <p className="text-amber-800 dark:text-amber-300">
-            This module evaluates verification lifecycle workflows using synthetic test data only. No live queries are dispatched to NSDL, UIDAI, CERSAI, or payment gateways. Zero real money is transferred.
+            These checks use test data only. No real money moves.
           </p>
         </div>
       </div>
@@ -385,7 +386,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 <div>
                   <CardTitle className="text-base font-bold">Identity & Verification Progress</CardTitle>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Stage 5 of 6: Statutory Customer Identification Procedures (RBI KYC Directions 2025)
+                    Step 5 of 6: confirm your identity
                   </p>
                 </div>
                 <Badge
@@ -424,7 +425,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                   <p className="text-xs text-slate-500">
                     {panCase?.status === 'VERIFIED'
                       ? `Format valid. Score: ${panCase.matchScore}%`
-                      : 'Income Tax §139A validation & name matching.'}
+                      : 'Checks your PAN and the name on it.'}
                   </p>
                   <Button
                     variant="outline"
@@ -496,10 +497,10 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
               {/* Critical Invariant Callout */}
               <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-400 space-y-1">
                 <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                  Statutory Rule: Verification ≠ Final Credit or Platform Approval
+                  Verification is not loan approval
                 </span>
                 <p>
-                  Under Model A guidelines and platform policy, completing PAN or Bank verification validates identity attributes only. Credit approval, underwriting limits, and marketplace participation require separate risk scoring and administrator sign-off.
+                  These checks confirm who you are. Credit approval and limits are decided separately.
                 </p>
               </div>
 
@@ -526,7 +527,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
             <CardTitle className="text-base font-bold flex items-center gap-2">
               <FileText className="w-5 h-5 text-brand-600" />
-              PAN Verification Sandbox (Income Tax Act §139A)
+              PAN verification
             </CardTitle>
             <p className="text-xs text-slate-500">
               Validates 10-character alphanumeric PAN format, entity classification, and fuzzy name matching.
@@ -617,18 +618,16 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
               </div>
 
               {/* Explicit Consent Requirement */}
-              <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-lg border border-slate-200 dark:border-slate-800 flex items-start gap-2.5 text-xs">
-                <input
-                  type="checkbox"
-                  id="panConsentCheck"
-                  checked={panConsentChecked || Boolean(overview?.consents?.PAN_VERIFICATION)}
-                  onChange={(e) => setPanConsentChecked(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-                />
-                <label htmlFor="panConsentCheck" className="text-slate-600 dark:text-slate-300 text-xs leading-tight">
-                  <span className="font-bold">Affirmative Statutory Consent (DPDP Act §6):</span> I authorize Bankscart to verify my PAN coordinates against the issuing registry for Customer Identification Procedures.
-                </label>
-              </div>
+              <AgreeToTerms
+                checked={panConsentChecked || Boolean(overview?.consents?.PAN_VERIFICATION)}
+                onChange={setPanConsentChecked}
+                prefix="I agree to the"
+                linkLabel="PAN check consent"
+                title="PAN check consent"
+              >
+                <p>I authorise Bankscart to verify my PAN details with the issuing registry as part of customer identification.</p>
+                <p>This consent is given under Section 6 of the Digital Personal Data Protection Act, 2023. You can withdraw it at any time.</p>
+              </AgreeToTerms>
 
               <div className="flex justify-end gap-2">
                 <Button
@@ -812,18 +811,16 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
               </div>
 
               {/* Explicit Bank Consent */}
-              <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-lg border border-slate-200 dark:border-slate-800 flex items-start gap-2.5 text-xs">
-                <input
-                  type="checkbox"
-                  id="bankConsentCheck"
-                  checked={bankConsentChecked || Boolean(overview?.consents?.BANK_VERIFICATION)}
-                  onChange={(e) => setBankConsentChecked(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                />
-                <label htmlFor="bankConsentCheck" className="text-slate-600 dark:text-slate-300 text-xs leading-tight">
-                  <span className="font-bold">Affirmative Statutory Consent (DPDP Act §6):</span> I authorize Bankscart to execute an automated penny-drop validation instruction to confirm my bank account ownership for dual escrow servicing.
-                </label>
-              </div>
+              <AgreeToTerms
+                checked={bankConsentChecked || Boolean(overview?.consents?.BANK_VERIFICATION)}
+                onChange={setBankConsentChecked}
+                prefix="I agree to the"
+                linkLabel="bank check consent"
+                title="Bank account check consent"
+              >
+                <p>I authorise Bankscart to send a small automated penny-drop test to confirm that I own this bank account, so it can be used for escrow payments.</p>
+                <p>This consent is given under Section 6 of the Digital Personal Data Protection Act, 2023. You can withdraw it at any time.</p>
+              </AgreeToTerms>
 
               <div className="flex justify-end gap-2">
                 <Button
@@ -940,18 +937,16 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 </div>
               </div>
 
-              <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-lg border border-slate-200 dark:border-slate-800 flex items-start gap-2.5 text-xs">
-                <input
-                  type="checkbox"
-                  id="ckycConsentCheck"
-                  checked={ckycConsentChecked || Boolean(overview?.consents?.CKYC_PROCESSING)}
-                  onChange={(e) => setCkycConsentChecked(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                />
-                <label htmlFor="ckycConsentCheck" className="text-slate-600 dark:text-slate-300 text-xs leading-tight">
-                  <span className="font-bold">Affirmative Statutory Consent (DPDP Act §6):</span> I authorize Bankscart to search CERSAI Central KYC Registry to retrieve my verified KYC records.
-                </label>
-              </div>
+              <AgreeToTerms
+                checked={ckycConsentChecked || Boolean(overview?.consents?.CKYC_PROCESSING)}
+                onChange={setCkycConsentChecked}
+                prefix="I agree to the"
+                linkLabel="CKYC search consent"
+                title="CKYC search consent"
+              >
+                <p>I authorise Bankscart to search the CERSAI Central KYC Registry and retrieve my verified KYC records.</p>
+                <p>This consent is given under Section 6 of the Digital Personal Data Protection Act, 2023. You can withdraw it at any time.</p>
+              </AgreeToTerms>
 
               <div className="flex justify-end">
                 <Button

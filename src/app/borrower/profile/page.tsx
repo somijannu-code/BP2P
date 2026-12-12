@@ -205,10 +205,10 @@ export default function BorrowerProfilePage() {
           <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
           <div>
             <span className="font-bold text-slate-900 dark:text-white block">
-              Identity Masking & Data Protection Active
+              Your ID numbers are hidden
             </span>
             <span className="text-slate-500 text-xs">
-              PAN ({profile?.maskedPan || 'XXXXX0000X'}) and Aadhaar ({profile?.maskedAadhaar || 'XXXX-XXXX-0000'}) are securely tokenized per RBI confidentiality norms.
+              PAN ({profile?.maskedPan || 'XXXXX0000X'}) and Aadhaar ({profile?.maskedAadhaar || 'XXXX-XXXX-0000'}) are stored securely and shown masked.
             </span>
           </div>
         </div>

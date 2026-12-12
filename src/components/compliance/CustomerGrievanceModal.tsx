@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ShieldAlert, CheckCircle2, Clock, HelpCircle, AlertCircle, FileText, X, Scale } from 'lucide-react';
+import { ShieldAlert, CheckCircle2, Clock, HelpCircle, AlertCircle, FileText, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Input, Select } from '@/components/ui/Input';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
+import { AgreeToTerms, TermsLink } from '@/components/ui/TermsConsent';
 
 interface CustomerGrievanceModalProps {
   isOpen: boolean;
@@ -117,7 +118,7 @@ export function CustomerGrievanceModal({
       case 'ACKNOWLEDGED':
         return <Badge variant="info" size="sm" dot>In Review</Badge>;
       case 'ESCALATED_OMBUDSMAN':
-        return <Badge variant="danger" size="sm" dot>Escalated (RBI Ombudsman)</Badge>;
+        return <Badge variant="danger" size="sm" dot>Escalated to Ombudsman</Badge>;
       default:
         return <Badge variant="warning" size="sm" dot>Submitted</Badge>;
     }
@@ -131,16 +132,14 @@ export function CustomerGrievanceModal({
       maxWidth="xl"
     >
       <div className="space-y-5">
-        {/* Statutory Regulatory Header Notice */}
-        <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
-          <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100 mb-1">
-            <Scale className="w-4 h-4 text-brand-600 dark:text-brand-400" />
-            <span>RBI Customer Grievance Redressal Framework (NBFC-P2P Directions 2025 Paragraphs 51–53)</span>
-          </div>
-          <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Complaints are acknowledged within our 48-hour internal service target (not a statutory deadline) and disposed by the Grievance Redressal Officer within the statutory maximum of one month (30 calendar days) under Paragraph 51. Escalation details are published under Paragraph 52, and eligible unresolved disputes beyond one month may be referred to the Reserve Bank – Integrated Ombudsman Scheme (RB-IOS) subject to applicability criteria under Paragraph 53.
-          </p>
-        </div>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          We reply within 48 hours and resolve every complaint within 30 days.{' '}
+          <TermsLink label="How complaints are handled" title="How complaints are handled">
+            <p>We aim to acknowledge every complaint within 48 hours. This is our own service target, not a legal deadline.</p>
+            <p>The Grievance Redressal Officer resolves every complaint within one month (30 calendar days), as required by paragraph 51 of the RBI NBFC-P2P Directions, 2025. Escalation details are published under paragraph 52.</p>
+            <p>If an eligible complaint is not resolved within one month, you may take it to the Reserve Bank – Integrated Ombudsman Scheme (RB-IOS), subject to its eligibility rules (paragraph 53).</p>
+          </TermsLink>
+        </p>
 
         {/* Tab Switcher */}
         <div className="flex border-b border-slate-200 dark:border-slate-800 text-xs">
@@ -212,7 +211,7 @@ export function CustomerGrievanceModal({
                     <option value="REPAYMENT_ALLOCATION">Disputed Charges / Escrow 2 Repayment Allocation</option>
                     <option value="KYC_VERIFICATION">KYC & Onboarding Verification</option>
                     <option value="ESCROW_DISBURSEMENT">Trustee Escrow 1 Funding & Disbursement</option>
-                    <option value="COLLECTIONS_CONDUCT">Collection / Recovery Conduct (RBI Directions §47)</option>
+                    <option value="COLLECTIONS_CONDUCT">Collection or recovery conduct</option>
                     <option value="DATA_PRIVACY_DPDP">Data Privacy, Correction & Retention Inquiry</option>
                     <option value="FRAUD_UNAUTHORIZED">Unauthorized Access / Security Concern</option>
                     <option value="OTHER">General Platform / Escrow Service Inquiry</option>
@@ -230,15 +229,30 @@ export function CustomerGrievanceModal({
                 </div>
 
                 {category === 'DATA_PRIVACY_DPDP' && (
-                  <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-900 dark:text-indigo-300 leading-relaxed">
-                    <strong>Data Privacy & Statutory Retention Notice:</strong> You may submit requests regarding your personal data. Under the Central Government commencement schedule for the DPDP Act, 2023 (as of 17 November 2026), Sections 6(9) and 27(1)(d) commenced on 13 November 2026, while most substantive Data Principal provisions (Sections 3–17, including statutory erasure rights) are scheduled to commence on 13 May 2027. Data deletion requests are evaluated subject to differentiated statutory retention requirements: PMLA §12(1)(a) transaction records (5 years from transaction date), PMLA §12(1)(c) & RBI KYC identity records (5 years after end of business relationship), and Companies Act §128 financial books (8 years). Non-statutory data (e.g., marketing preferences or expired tokens) may be deleted once its purpose expires.
-                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Some records must be kept by law even after a deletion request.{' '}
+                    <TermsLink label="Data privacy and retention" title="Data privacy and retention">
+                      <p>You may send us requests about your personal data.</p>
+                      <p>Under the Central Government&apos;s commencement schedule for the DPDP Act, 2023 (as of 17 November 2026), Sections 6(9) and 27(1)(d) commenced on 13 November 2026. Most Data Principal provisions (Sections 3–17, including statutory erasure rights) are scheduled to commence on 13 May 2027.</p>
+                      <p>Deletion requests are assessed against legal retention periods:</p>
+                      <ul>
+                        <li>PMLA §12(1)(a) transaction records: 5 years from the transaction date.</li>
+                        <li>PMLA §12(1)(c) and RBI KYC identity records: 5 years after the business relationship ends.</li>
+                        <li>Companies Act §128 financial books: 8 years.</li>
+                      </ul>
+                      <p>Data with no legal retention requirement (for example marketing preferences or expired tokens) may be deleted once its purpose ends.</p>
+                    </TermsLink>
+                  </p>
                 )}
 
                 {category === 'COLLECTIONS_CONDUCT' && (
-                  <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-300 leading-relaxed">
-                    <strong>Code of Conduct for Recovery Notice (RBI Directions 2025 Paragraph 47):</strong> Bankscart enforces strict compliance with Paragraph 47 recovery conduct rules (distinct from broader Fair Practices Code obligations under Paragraphs 44–46). Coercive tactics, harassment, uncivil conduct, and contacting borrowers outside permitted hours (08:00 to 19:00 IST) are strictly prohibited.
-                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Harassment, coercion and calls outside 8 am – 7 pm are not allowed.{' '}
+                    <TermsLink label="Recovery code of conduct" title="Recovery code of conduct">
+                      <p>Bankscart follows the recovery conduct rules in paragraph 47 of the RBI NBFC-P2P Directions, 2025 (separate from the wider Fair Practices Code duties in paragraphs 44–46).</p>
+                      <p>Coercive tactics, harassment, uncivil conduct and contacting borrowers outside 08:00–19:00 IST are prohibited.</p>
+                    </TermsLink>
+                  </p>
                 )}
 
                 <Input
@@ -263,17 +277,16 @@ export function CustomerGrievanceModal({
                   />
                 </div>
 
-                <label className="flex items-start gap-2.5 cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={declared}
-                    onChange={(e) => setDeclared(e.target.checked)}
-                    className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-                  />
-                  <span className="text-xs text-slate-600 dark:text-slate-400 leading-normal">
-                    I affirm that the facts stated above are accurate and request formal review by the designated Grievance Redressal Officer pursuant to Paragraphs 51–53 of RBI NBFC-P2P Master Directions, 2025.
-                  </span>
-                </label>
+                <AgreeToTerms
+                  checked={declared}
+                  onChange={setDeclared}
+                  prefix="I confirm the facts above are accurate and agree to the"
+                  linkLabel="complaint declaration"
+                  title="Complaint declaration"
+                >
+                  <p>I affirm that the facts stated in this complaint are accurate.</p>
+                  <p>I request a formal review by the designated Grievance Redressal Officer under paragraphs 51–53 of the RBI NBFC-P2P Master Directions, 2025.</p>
+                </AgreeToTerms>
 
                 <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                   <Button variant="ghost" size="sm" type="button" onClick={onClose}>
@@ -331,7 +344,7 @@ export function CustomerGrievanceModal({
 
                     <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
                       <span>Submitted: {new Date(t.created_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                      <span>SLA: 30 Days (RBI Mandate)</span>
+                      <span>Resolved within 30 days</span>
                     </div>
                   </div>
                 ))}

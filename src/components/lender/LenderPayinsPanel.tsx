@@ -94,8 +94,7 @@ export function LenderPayinsPanel() {
             Payments for loans you chose to fund
           </h2>
           <p className="text-xs text-slate-500 max-w-xl">
-            Pay each amount from your own verified bank account. Under RBI rules, money in the Lenders&apos; Escrow Account is sent to the
-            borrower or returned to you by the day after it arrives — there is no wallet balance.
+            Pay from your own verified bank account. The money goes to the borrower, or back to you, by the next day.
           </p>
         </div>
         <div className="text-right text-xs text-slate-600 dark:text-slate-400 space-y-0.5">

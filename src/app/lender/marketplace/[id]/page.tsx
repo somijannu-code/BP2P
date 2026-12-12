@@ -199,8 +199,7 @@ export default function OpportunityDetailPage() {
             </div>
 
             <p className="text-sm text-ink-muted leading-relaxed">
-              The borrower&apos;s PAN, Aadhaar, contact details and address are kept private, as RBI rules (para 46) and the
-              Digital Personal Data Protection Act 2023 require. {opp.scoreLabel || ''}
+              The borrower&apos;s PAN, Aadhaar, contact details and address are kept private. {opp.scoreLabel || ''}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
@@ -274,9 +273,6 @@ export default function OpportunityDetailPage() {
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-credit" aria-hidden="true" /> You and the borrower both sign the agreement
-              </li>
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-credit" aria-hidden="true" /> Sandbox: no real money moves
               </li>
             </ul>
           </div>

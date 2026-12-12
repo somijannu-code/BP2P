@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 
 export default function PortfolioAnalyticsPage() {
   const [loading, setLoading] = useState<boolean>(true);
@@ -222,37 +223,29 @@ export default function PortfolioAnalyticsPage() {
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />
                 Risks and rules to know
               </h3>
-              <p className="text-sm text-ink-muted">Required disclosures under the RBI NBFC-P2P Directions 2025</p>
             </div>
           </div>
 
-          <div className="space-y-3 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
-              <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Returns are not guaranteed (RBI paras 26 and 40)
-              </span>
+          <div className="space-y-3 text-sm text-ink-soft dark:text-slate-400 leading-relaxed">
+            <p>Returns are not guaranteed: P2P loans are unsecured and you can lose some or all of what you lend.</p>
+            <RulesDisclosure title="View risks and limits">
+              <h3>Returns are not guaranteed (paras 26 and 40)</h3>
               <p>
-                P2P loans are unsecured, so you can lose some or all of what you lend. Bankscart does not guarantee that your principal or any minimum return will be repaid. Rates shown are what borrowers agreed to pay, not a promised return.
+                P2P loans are unsecured, so you can lose some or all of what you lend. Bankscart does not guarantee that your principal or
+                any minimum return will be repaid. Rates shown are what borrowers agreed to pay, not a promised return.
               </p>
-            </div>
-
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
-              <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                How repayments shrink what you are owed
-              </span>
+              <h3>How repayments shrink what you are owed</h3>
               <p>
-                Loans are repaid in monthly EMIs on a reducing balance. As borrowers repay principal, the amount you are owed falls, and so does the interest charged on it.
+                Loans are repaid in monthly EMIs on a reducing balance. As borrowers repay principal, the amount you are owed falls, and so
+                does the interest charged on it.
               </p>
-            </div>
-
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
-              <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                Lending limits (RBI paras 26 and 28)
-              </span>
+              <h3>Lending limits (paras 26 and 28)</h3>
               <p>
-                You can lend at most ₹50,000 to any one borrower across all P2P platforms, which limits the damage if one borrower defaults. Your total P2P lending across platforms is capped at ₹50,00,000, or ₹10,00,000 without a CA net-worth certificate (para 26).
+                You can lend at most ₹50,000 to any one borrower across all P2P platforms. Your total P2P lending across platforms is
+                capped at ₹50,00,000, or ₹10,00,000 without a CA net-worth certificate. These rules come from the RBI NBFC-P2P
+                Directions, 2025.
               </p>
-            </div>
+            </RulesDisclosure>
           </div>
         </div>
       </div>

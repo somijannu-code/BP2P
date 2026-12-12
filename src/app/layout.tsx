@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_BASE_URL || 'https://app.bankscart.com'),
   title: 'Bankscart | Transparent P2P Lending Marketplace',
   description:
-    'Bankscart is a financial technology software architecture designed for transparent Model A Peer-to-Peer lending marketplaces, adhering to the technical specifications of RBI NBFC-P2P Directions, 2025. Featuring double-entry ledger accounting and dual escrow governance.',
+    'Bankscart is lending software architecture designed for transparent Model A peer-to-peer marketplaces, where lenders choose each loan themselves.',
   icons: {
     icon: [
       { url: '/favicon.ico' },

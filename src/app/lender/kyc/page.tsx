@@ -15,7 +15,6 @@ import {
 } from '@/components/lender/LenderComponents';
 import {
   ShieldCheck,
-  ShieldAlert,
   CheckCircle2,
   Clock,
   Building,
@@ -26,6 +25,7 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { humanizeCode } from '@/lib/ui/format';
 import { IdentityWorkflowPanel } from '@/components/onboarding/IdentityWorkflowPanel';
+import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 
 function StatusBadge({ status, isSimulated }: { status?: string; isSimulated?: boolean }) {
   if (status === 'VERIFIED') {
@@ -107,7 +107,7 @@ export default function LenderKycPage() {
     <div className="space-y-6">
       <LenderPageHeader
         title="Identity check"
-        description="We confirm your PAN, Aadhaar and bank account before you can lend, as RBI KYC rules require."
+        description="We confirm your PAN, Aadhaar and bank account before you can lend."
         badge={<StatusBadge status={profile.kycStatus} isSimulated={true} />}
         actions={
           <div className="flex items-center gap-2">
@@ -132,20 +132,16 @@ export default function LenderKycPage() {
 
       <IdentityWorkflowPanel />
 
-      {/* Pre-Registration Sandbox Notice Banner */}
-      <div role="note" className="flex items-start gap-3 rounded-xl border border-caution/30 bg-caution-soft p-4 text-sm text-ink dark:text-amber-200">
-        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-caution" aria-hidden="true" />
-        <div className="space-y-1">
-          <p className="font-semibold text-caution">Pre-Registration Sandbox Notice</p>
-          <p className="leading-relaxed">
-            Bankscart is not yet registered with the RBI, so these checks run against test services, not the real Income Tax,
-            UIDAI, CKYC or bank systems. Live checks stay switched off until we receive our RBI Certificate of Registration.
-          </p>
-        </div>
-      </div>
+      <RulesDisclosure title="How these checks work">
+        <h3>Pre-Registration Sandbox Notice</h3>
+        <p>
+          Bankscart is not yet registered with the RBI, so these checks run against test services, not the real Income Tax,
+          UIDAI, CKYC or bank systems. Live checks stay switched off until we receive our RBI Certificate of Registration.
+        </p>
+        <p>RBI KYC rules require us to confirm your PAN, Aadhaar, bank account and CKYC record before you can lend.</p>
+      </RulesDisclosure>
 
-
-      {/* The four checks RBI KYC rules require */}
+      {/* The four checks */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* 1. PAN Verification */}
         <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">

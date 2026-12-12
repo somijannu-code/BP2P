@@ -146,7 +146,7 @@ export default function InvestmentLimitsPage() {
     <div className="space-y-6">
       <LenderPageHeader
         title="Investment limits"
-        description="RBI rules cap how much you can lend across all P2P platforms and to any one borrower. Here's where you stand."
+        description="How much you can still lend, across all P2P platforms and per borrower."
         actions={
           <Link
             href="/lender/documents"
@@ -174,9 +174,30 @@ export default function InvestmentLimitsPage() {
           maxCapPaise={statutoryAggregateCapPaise}
           hasCaCert={hasCaNetWorthCert}
         />
+        <RulesDisclosure title="View the limit rules">
+          <p>
+            <strong>Total across all P2P platforms (para 26).</strong> You can lend up to <strong>₹10,00,000 (₹10 lakh)</strong> by
+            default. It can never exceed <strong>₹50,00,000 (₹50 lakh)</strong> at any time, even with a net-worth certificate.
+          </p>
+          <p>
+            <strong>Above ₹10 lakh (para 26).</strong> To lend more than <strong>₹10,00,000</strong> across all P2P platforms, you need a
+            certificate from a practising Chartered Accountant (with an ICAI UDIN) showing a net worth of at least{' '}
+            <strong>₹50,00,000</strong>. Two members of our operations team check it (maker-checker) before your limit rises to{' '}
+            <strong>₹50,00,000</strong>.
+          </p>
+          <p>
+            <strong>Per borrower (para 28).</strong> Your total lending to the same borrower across all P2P platforms can never exceed{' '}
+            <strong>₹50,000</strong>.
+          </p>
+          <p className="text-ink-muted">
+            Limits come from the platform&apos;s statutory configuration ({data.regulatoryApprovalBoundary?.configSource || 'STATUTORY_LIMITS'}).
+            Going live and any public regulatory disclosures still need legal and compliance sign-off and an RBI Certificate of
+            Registration.
+          </p>
+        </RulesDisclosure>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6">
         <section aria-labelledby="breakdown" className="space-y-4 rounded-xl border border-rule bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
           <h2 id="breakdown" className="flex items-center gap-2 border-b border-rule pb-3 text-base font-semibold text-ink dark:border-slate-800 dark:text-white">
             <Coins className="w-4 h-4 text-brand-600" aria-hidden="true" />
@@ -212,27 +233,6 @@ export default function InvestmentLimitsPage() {
           </dl>
         </section>
 
-        <RulesDisclosure title="The RBI rules behind these limits">
-          <p>
-            <strong>Total across all P2P platforms (para 26).</strong> You can lend up to <strong>₹10,00,000 (₹10 lakh)</strong> by
-            default. It can never exceed <strong>₹50,00,000 (₹50 lakh)</strong> at any time, even with a net-worth certificate.
-          </p>
-          <p>
-            <strong>Above ₹10 lakh (para 26).</strong> To lend more than <strong>₹10,00,000</strong> across all P2P platforms, you need a
-            certificate from a practising Chartered Accountant (with an ICAI UDIN) showing a net worth of at least{' '}
-            <strong>₹50,00,000</strong>. Two members of our operations team check it (maker-checker) before your limit rises to{' '}
-            <strong>₹50,00,000</strong>.
-          </p>
-          <p>
-            <strong>Per borrower (para 28).</strong> Your total lending to the same borrower across all P2P platforms can never exceed{' '}
-            <strong>₹50,000</strong>.
-          </p>
-          <p className="text-ink-muted">
-            Limits come from the platform&apos;s statutory configuration ({data.regulatoryApprovalBoundary?.configSource || 'STATUTORY_LIMITS'}).
-            Going live and any public regulatory disclosures still need legal and compliance sign-off and an RBI Certificate of
-            Registration.
-          </p>
-        </RulesDisclosure>
       </div>
 
       {/* CA Net Worth Verification Submission & Audit Cases */}

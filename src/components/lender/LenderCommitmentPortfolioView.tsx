@@ -220,9 +220,6 @@ export function LenderCommitmentPortfolioView() {
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               My Investment Commitments
             </h3>
-            <p className="text-xs text-slate-500">
-              Audited sandbox commitments under RBI NBFC-P2P Directions, 2025
-            </p>
           </div>
           <Button
             variant="ghost"
@@ -417,10 +414,6 @@ export function LenderCommitmentPortfolioView() {
               )}
             </div>
 
-            {/* Financial Isolation Notice */}
-            <div className="p-2.5 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-300 text-xs">
-              <strong>Sandbox Isolation:</strong> No real funds were moved or reserved for this commitment.
-            </div>
           </div>
         </Modal>
       )}

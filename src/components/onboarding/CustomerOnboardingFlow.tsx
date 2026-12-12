@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  ShieldCheck,
   Lock,
   Mail,
   ArrowRight,
@@ -24,6 +23,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import VerificationDashboard from './VerificationDashboard';
+import { AgreeToTerms } from '@/components/ui/TermsConsent';
 
 export type OnboardingScreen =
   | 'ENTRY'
@@ -373,8 +373,7 @@ export function CustomerOnboardingFlow({
           Welcome to Bankscart Marketplace
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-          Transparent Indian Peer-to-Peer lending platform engineered under RBI NBFC-P2P Directions, 2025.
-          Choose your role to begin your dedicated onboarding journey.
+          Choose how you want to start.
         </p>
       </div>
 
@@ -765,27 +764,16 @@ export function CustomerOnboardingFlow({
 
         {/* Lender-specific Model A Risk Acknowledgement */}
         {selectedRole === 'LENDER' && (
-          <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2">
-            <h4 className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-amber-600" />
-              Statutory Model A Risk Notice (RBI Directions 2025 §46)
-            </h4>
-            <p className="text-xs text-amber-800 dark:text-amber-400 leading-relaxed">
-              Peer-to-peer lending is uncollateralized and carries risk of capital loss. The platform does not guarantee principal returns or interest payments.
-            </p>
-            <label className="flex items-start gap-2 pt-1 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={riskAcknowledged}
-                onChange={(e) => setRiskAcknowledged(e.target.checked)}
-                className="mt-0.5 rounded border-amber-300 text-brand-600 focus:ring-brand-500"
-                required
-              />
-              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                I understand that returns are not assured and capital is at risk.
-              </span>
-            </label>
-          </div>
+          <AgreeToTerms
+            checked={riskAcknowledged}
+            onChange={setRiskAcknowledged}
+            linkLabel="risk notice"
+            title="Risk notice for lenders"
+          >
+            <p>Peer-to-peer lending is unsecured and carries the risk of losing your capital.</p>
+            <p>Bankscart does not guarantee the return of principal or the payment of interest. Returns are not assured (RBI NBFC-P2P Directions, 2025, paragraph 46).</p>
+            <p>You choose each loan yourself; your money is never pooled or invested automatically.</p>
+          </AgreeToTerms>
         )}
 
         <Button

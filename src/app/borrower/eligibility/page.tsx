@@ -151,7 +151,7 @@ export default function BorrowerEligibilityPage() {
             />
             <div className="flex justify-between text-xs text-slate-400">
               <span>₹25,000</span>
-              <span>₹10,00,000 (RBI Cap)</span>
+              <span>₹10,00,000</span>
             </div>
           </div>
 

@@ -25,6 +25,7 @@ import { KycOutcomePanel } from './KycOutcomePanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 import { checkDevice } from '@/lib/client/device-risk';
+import { AgreeToTerms } from '@/components/ui/TermsConsent';
 
 export default function LenderOnboardingWizard() {
   const [step, setStep] = useState(1);
@@ -89,11 +90,11 @@ export default function LenderOnboardingWizard() {
 
     try {
       if (totalDeclaredExposure > 5000000) {
-        throw new Error("Statutory Limit Breach: Aggregate P2P investment cannot exceed ₹50,00,000 across all platforms (RBI Paragraph 26).");
+        throw new Error("Your total P2P lending across all platforms cannot be more than ₹50,00,000.");
       }
 
       if (requiresCaCert && !formData.hasCaCertificate) {
-        throw new Error("CA Net-Worth Certificate is mandatory for investments exceeding ₹10,00,000 (RBI Paragraph 26).");
+        throw new Error("To lend more than ₹10,00,000 in total, add your CA net-worth certificate details.");
       }
 
       const res = await fetch('/api/v1/onboarding/lender', {
@@ -283,10 +284,10 @@ export default function LenderOnboardingWizard() {
             <div className="space-y-5">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Prudential Limits & Net Worth Suitability (RBI Paragraph 26)
+                  How much you plan to lend
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Aggregate P2P lending is capped at ₹50 Lakhs across all platforms. Lending over ₹10 Lakhs mandates a practicing CA certificate.
+                  Up to ₹50 lakh across all P2P platforms; above ₹10 lakh you need a CA certificate.
                 </p>
               </div>
 
@@ -314,9 +315,6 @@ export default function LenderOnboardingWizard() {
                   <strong className="money text-lg text-slate-900 dark:text-slate-100">
                     ₹{formatRupees(totalDeclaredExposure, false)}
                   </strong>
-                  <span className="text-xs text-slate-400 block mt-0.5">
-                    RBI limit: ₹50,00,000 across all P2P platforms (para 26)
-                  </span>
                 </div>
                 <Badge variant={totalDeclaredExposure > 5000000 ? 'danger' : requiresCaCert ? 'warning' : 'success'} size="sm" dot>
                   {totalDeclaredExposure > 5000000
@@ -336,7 +334,7 @@ export default function LenderOnboardingWizard() {
                         You need a CA net-worth certificate
                       </h4>
                       <p className="text-xs text-amber-700 dark:text-amber-400">
-                        To lend more than ₹10 lakh across P2P platforms, RBI rules (para 26) require a practising Chartered Accountant to certify a net worth of at least ₹50,00,000.
+                        A practising Chartered Accountant must certify a net worth of at least ₹50,00,000.
                       </p>
                     </div>
                   </div>
@@ -394,7 +392,7 @@ export default function LenderOnboardingWizard() {
                   Nominee and risk declaration
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Who should receive your money if something happens to you, and your acceptance of the risks of P2P lending.
+                  Who should receive your money if something happens to you.
                 </p>
               </div>
 
@@ -419,25 +417,16 @@ export default function LenderOnboardingWizard() {
                 />
               </div>
 
-              {/* Statutory Risk Notice under Paragraph 46 */}
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 space-y-3">
-                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  Risk declaration (RBI para 46)
-                </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  I understand that peer-to-peer lending involves unsecured lending transactions. Bankscart does not assure the return of principal or payment of interest. In case of default by a borrower, there exists a likelihood of loss of entire principal. I acknowledge that Bankscart does not provide any assurance or guarantee for loan recovery and does not promote P2P lending as an assured-return product.
-                </p>
-                <label className="flex items-center gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800 cursor-pointer text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  <input
-                    type="checkbox"
-                    checked={formData.riskAcknowledged}
-                    onChange={(e) => setFormData({ ...formData, riskAcknowledged: e.target.checked })}
-                    className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-                  />
-                  <span>I explicitly confirm and accept the statutory risk declaration under Paragraph 46.</span>
-                </label>
-              </div>
+              <AgreeToTerms
+                checked={formData.riskAcknowledged}
+                onChange={(v) => setFormData({ ...formData, riskAcknowledged: v })}
+                linkLabel="risk declaration"
+                title="Risk declaration"
+              >
+                <p>I understand that peer-to-peer lending involves unsecured lending transactions. Bankscart does not assure the return of principal or payment of interest.</p>
+                <p>If a borrower defaults, I may lose my entire principal. Bankscart does not provide any assurance or guarantee for loan recovery and does not promote P2P lending as an assured-return product.</p>
+                <p>This declaration is required under paragraph 46 of the RBI NBFC-P2P Directions, 2025.</p>
+              </AgreeToTerms>
 
               <fieldset className="space-y-2.5">
                 <legend className="text-xs font-semibold text-slate-900 dark:text-slate-100 mb-1">Your consents (all required)</legend>

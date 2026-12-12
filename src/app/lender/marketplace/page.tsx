@@ -91,7 +91,7 @@ export default function LenderMarketplacePage() {
       {/* Page Header */}
       <LenderPageHeader
         title="Browse loans"
-        description="Each loan below has been checked by our credit team. Read the details and choose the ones you want to fund. Nothing is invested for you automatically."
+        description="Loans checked by our credit team. Choose the ones you want to fund."
         badge={
           <span className="inline-flex items-center gap-1 rounded-full bg-credit-soft px-2.5 py-0.5 text-xs font-semibold text-credit">
             {listings.length} open

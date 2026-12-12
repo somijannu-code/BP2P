@@ -26,7 +26,6 @@ import {
   Briefcase,
   CreditCard,
   FileText,
-  ShieldCheck,
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
@@ -37,6 +36,7 @@ import {
   Percent,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { AgreeToTerms } from '@/components/ui/TermsConsent';
 
 const WIZARD_STEPS: StepItem[] = [
   { number: 1, title: 'Amount' },
@@ -475,7 +475,7 @@ export default function LoanApplyPage() {
                 />
                 <div className="flex justify-between text-xs text-slate-500 mt-1">
                   <span>Min: ₹25,000</span>
-                  <span>Max: ₹10,00,000 (RBI P2P Cap)</span>
+                  <span>Max ₹10,00,000</span>
                 </div>
               </div>
 
@@ -981,19 +981,9 @@ export default function LoanApplyPage() {
         {currentStep === 7 && (
           <FormSection
             title="Declarations"
-            description="RBI rules for P2P lending require you to read and confirm each of these."
+            description="Tell us what you owe elsewhere, then confirm the declarations."
           >
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-xs space-y-3">
-                <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
-                  <ShieldCheck className="w-4 h-4 text-amber-600" />
-                  <span>How lending on Bankscart works</span>
-                </div>
-                <p className="text-amber-800/90 dark:text-amber-300 leading-relaxed text-xs">
-                  Bankscart is a technology platform. Individual lenders review your request and each decides whether to fund it. We do not guarantee that your loan will be funded, we do not lend our own money, and we do not pool lenders&apos; money or offer any credit guarantee.
-                </p>
-              </div>
-
               {/* Declarations (F65-24): texts come from the server's canonical list; all unticked by default */}
               <div className="space-y-3 pt-2">
                 <label className="block p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-1.5">
@@ -1011,23 +1001,31 @@ export default function LoanApplyPage() {
                   />
                   <span className="block text-xs text-slate-500">Used with your request to check the ₹10,00,000 limit across all P2P platforms.</span>
                 </label>
-                {BORROWER_DECLARATIONS.map((d) => (
-                  <label key={d.code} className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
-                    <input
-                      type="checkbox"
-                      checked={accepted[d.code] === true}
-                      onChange={(e) => setAccepted((prev) => ({ ...prev, [d.code]: e.target.checked }))}
-                      className="mt-0.5 rounded text-blue-600 focus:ring-blue-500"
-                    />
-                    <span className="text-xs text-slate-700 dark:text-slate-300 space-y-0.5">
-                      <strong className="block">{d.title}</strong>
-                      <span className="block">{d.text}</span>
-                      <span className="block text-xs text-slate-500">{d.reference}</span>
-                    </span>
-                  </label>
-                ))}
+                {/* One tick accepts every declaration (all unticked by default); the full texts open in a popup. */}
+                <AgreeToTerms
+                  checked={BORROWER_DECLARATIONS.every((d) => accepted[d.code] === true)}
+                  onChange={(on) => setAccepted(on ? Object.fromEntries(BORROWER_DECLARATIONS.map((d) => [d.code, true])) : {})}
+                  linkLabel="borrower declarations"
+                  title="Borrower declarations"
+                >
+                  <p>
+                    Bankscart is a technology platform. Individual lenders review your request and each decides whether to fund it. We do
+                    not guarantee that your loan will be funded, we do not lend our own money, and we do not pool lenders&apos; money or
+                    offer any credit guarantee.
+                  </p>
+                  <p>By ticking the box you confirm each of the following:</p>
+                  <ol>
+                    {BORROWER_DECLARATIONS.map((d) => (
+                      <li key={d.code}>
+                        <strong className="block text-ink dark:text-slate-100">{d.title}</strong>
+                        <span className="block">{d.text}</span>
+                        <span className="block text-xs text-ink-muted">{d.reference}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </AgreeToTerms>
                 <p className="text-xs text-slate-500">
-                  Sandbox: no real loan is created and no money moves. Any eligibility shown is indicative only, not a credit decision.
+                  Any eligibility shown is indicative only, not a credit decision.
                 </p>
               </div>
             </div>

@@ -110,7 +110,7 @@ export default function BorrowerOffersPage() {
       <RulesDisclosure title="How funding works">
         <p>
           Each lender reviews your request and decides for themselves whether to commit money to it. Nobody is matched to your loan
-          automatically and lenders&apos; money is never pooled (RBI NBFC-P2P Directions, Model A).
+          automatically and lenders&apos; money is never pooled.
         </p>
         <p>When commitments reach 100% of your request, we confirm the loan is ready and send you the loan agreement to sign.</p>
       </RulesDisclosure>

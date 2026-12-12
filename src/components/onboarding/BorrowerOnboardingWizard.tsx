@@ -24,6 +24,7 @@ import { KycOutcomePanel } from './KycOutcomePanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 import { checkDevice } from '@/lib/client/device-risk';
+import { AgreeToTerms } from '@/components/ui/TermsConsent';
 
 export default function BorrowerOnboardingWizard() {
   const [step, setStep] = useState(1);
@@ -154,7 +155,7 @@ export default function BorrowerOnboardingWizard() {
     <div className="space-y-6 max-w-3xl mx-auto">
       <PageHeader
         title="Verify your identity"
-        description="A few details to confirm who you are, as RBI rules require. It takes about 5 minutes."
+        description="A few details to confirm who you are. It takes about 5 minutes."
       />
 
       {/* Progress Stepper */}
@@ -319,7 +320,7 @@ export default function BorrowerOnboardingWizard() {
                   <div className="text-xs text-slate-700 dark:text-slate-300">
                     <span className="font-semibold block">Politically Exposed Person (PEP) Declaration</span>
                     <span className="text-slate-500 block text-xs mt-0.5">
-                      Check this box if you or any close relative holds a prominent public function (RBI Master Direction on KYC).
+                      Tick if you or a close relative holds a prominent public office.
                     </span>
                   </div>
                 </label>
@@ -378,35 +379,34 @@ export default function BorrowerOnboardingWizard() {
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-base font-semibold text-ink dark:text-slate-100">Your consents</h3>
-                <p className="text-sm text-ink-muted">Under the Digital Personal Data Protection Act, 2023, we ask for each use of your data separately. Tick each one to continue.</p>
+                <p className="text-sm text-ink-muted">One tick covers the uses of your data listed in the consent. Open it to read each one.</p>
               </div>
 
-              <div className="space-y-3 text-xs">
-                {[
-                  { key: 'TERMS', label: 'I accept the Terms of Service and how borrowing works on Bankscart (Model A)' },
-                  { key: 'PRIVACY', label: 'I have read the Privacy Notice and my rights under the DPDP Act, 2023' },
-                  { key: 'KYC', label: 'You may verify my identity, including a search of the Central KYC (CKYC) registry' },
-                  { key: 'PAN', label: 'You may check my PAN and name with the Income Tax Department (via NSDL)' },
-                  { key: 'BANK', label: 'You may confirm my bank account with a small test credit (IMPS penny drop) and a name match' },
-                  { key: 'BUREAU', label: 'You may get my credit report from CIBIL or Experian (Credit Information Companies (Regulation) Act, 2005)' },
-                  { key: 'LISTING', label: 'You may show my loan request to lenders without my name (anonymised listing, Model A)' },
-                ].map((item) => (
-                  <label key={item.key} className="flex items-start gap-2.5 cursor-pointer text-sm">
-                    <input
-                      type="checkbox"
-                      checked={(formData.consents as any)[item.key]}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          consents: { ...formData.consents, [item.key]: e.target.checked },
-                        })
-                      }
-                      className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-                    />
-                    <span className="text-slate-700 dark:text-slate-300 font-medium">{item.label}</span>
-                  </label>
-                ))}
-              </div>
+              {/* One affirmative tick (never pre-ticked) accepts every mandatory consent; each purpose is listed in the popup. */}
+              <AgreeToTerms
+                checked={allConsentsGiven}
+                onChange={(on) =>
+                  setFormData({
+                    ...formData,
+                    consents: { ...formData.consents, ...Object.fromEntries(MANDATORY_CONSENTS.map((k) => [k, on])) },
+                  })
+                }
+                prefix="I have read and agree to the"
+                linkLabel="terms and data consents"
+                title="Terms and data consents"
+              >
+                <p>By ticking the box you confirm each of the following (Digital Personal Data Protection Act, 2023):</p>
+                <ol>
+                  <li>I accept the Terms of Service and how borrowing works on Bankscart (Model A).</li>
+                  <li>I have read the Privacy Notice and my rights under the DPDP Act, 2023.</li>
+                  <li>You may verify my identity, including a search of the Central KYC (CKYC) registry.</li>
+                  <li>You may check my PAN and name with the Income Tax Department (via NSDL).</li>
+                  <li>You may confirm my bank account with a small test credit (IMPS penny drop) and a name match.</li>
+                  <li>You may get my credit report from CIBIL or Experian (Credit Information Companies (Regulation) Act, 2005).</li>
+                  <li>You may show my loan request to lenders without my name (anonymised listing, Model A).</li>
+                </ol>
+                <p>You can withdraw a consent later from Settings; some uses are needed to keep your account and loans running.</p>
+              </AgreeToTerms>
             </div>
           )}
 
