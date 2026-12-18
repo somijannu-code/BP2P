@@ -11,8 +11,8 @@
 //    address in the response are never read. PAN is treated as operative only when Deepvue verified it
 //    AND reports it Aadhaar-linked: under CBDT rules an unlinked individual PAN is inoperative.
 //    Any missing field stays undefined, so the matching check fails → manual review.
-//  - Aadhaar e-document and face match: UNAVAILABLE here. They need the DigiLocker browser
-//    redirect and selfie capture screens, which are not built yet. Fail closed: no auto-verify.
+//  - Aadhaar e-document and face match (Phase 72): read from the customer's DigiLocker session and
+//    selfie check (digilocker-selfie-service). None recorded → UNAVAILABLE → officer review (fail closed).
 // Mode is reported as SANDBOX because the financial environment is sandbox; the provider
 // reference is prefixed DEEPVUE-PILOT so the record can never be mistaken for production KYC.
 // =============================================================================
@@ -92,11 +92,41 @@ export class DeepvueIdentityProvider implements IdentityProvider {
     }
   }
 
+  /**
+   * Phase 72: the e-Aadhaar the customer fetched from DigiLocker in this onboarding (within 24 hours).
+   * None yet → UNAVAILABLE, which routes the case to an officer (as before).
+   */
   async fetchAadhaarEDocument(params: { pan: string; consentGranted: boolean }): Promise<AadhaarEDocumentResult> {
-    return { status: params.consentGranted ? 'UNAVAILABLE' : 'CONSENT_DECLINED', mode: this.mode };
+    if (!params.consentGranted) return { status: 'CONSENT_DECLINED', mode: this.mode };
+    if (!this.participantId) return { status: 'UNAVAILABLE', mode: this.mode };
+    try {
+      const { latestRetrievedAadhaar } = await import('./digilocker-selfie-service');
+      const a = await latestRetrievedAadhaar(this.participantId);
+      if (!a) return { status: 'UNAVAILABLE', mode: this.mode };
+      return {
+        status: 'RETRIEVED', issuedViaDigiLocker: true, aadhaarLast4: a.aadhaarLast4, fullName: a.fullName, dateOfBirth: a.dateOfBirth,
+        gender: a.gender, addressSummary: a.addressSummary, photoSha256: a.photoSha256,
+        referenceToken: `DEEPVUE-PILOT-DIGILOCKER-${a.sessionId}`, mode: this.mode,
+      };
+    } catch {
+      return { status: 'UNAVAILABLE', mode: this.mode };
+    }
   }
 
-  async matchFace(): Promise<FaceMatchResult> {
-    return { status: 'UNAVAILABLE', mode: this.mode };
+  /** Phase 72: the selfie liveness + face match result recorded for this capture reference. */
+  async matchFace(params?: { pan: string; aadhaarPhotoSha256?: string; livePhotoCaptureRef?: string }): Promise<FaceMatchResult> {
+    if (!this.participantId) return { status: 'UNAVAILABLE', mode: this.mode };
+    try {
+      const { selfieCheckFor } = await import('./digilocker-selfie-service');
+      const c = await selfieCheckFor(this.participantId, params?.livePhotoCaptureRef);
+      if (!c) return { status: params?.livePhotoCaptureRef ? 'UNAVAILABLE' : 'NOT_CAPTURED', mode: this.mode };
+      if (c.liveness === 'NO_FACE' || c.face === 'NO_FACE') return { status: 'NOT_CAPTURED', mode: this.mode };
+      if (c.liveness === 'UNAVAILABLE' || c.face === 'UNAVAILABLE') return { status: 'UNAVAILABLE', mode: this.mode };
+      // Compared (or liveness failed): score 0 when the faces didn't match or no comparison ran.
+      const score = c.face === 'MATCH' ? (c.faceScore ?? 100) : 0;
+      return { status: 'MATCHED', score, livenessPassed: c.liveness === 'LIVE', mode: this.mode };
+    } catch {
+      return { status: 'UNAVAILABLE', mode: this.mode };
+    }
   }
 }

@@ -4,13 +4,22 @@
 // Phase 58.6 (ADR-001): Identity verification step (DigiLocker consent + live photo)
 // - Aadhaar is voluntary: leaving consent unticked routes the customer to an
 //   officer-reviewed alternative (another document or video KYC).
-// - The live photo is captured from the camera on explicit user action. In this
-//   sandbox it never leaves the device: only a one-time capture reference is sent.
+// - The live photo is captured from the camera on explicit user action. Without live checks it never
+//   leaves the device: only a one-time capture reference is sent.
+// - Phase 72: when live checks are on (Deepvue pilot + https APP_BASE_URL), "Verify Aadhaar with
+//   DigiLocker" opens DigiLocker in a new tab (the wizard keeps its answers), and the selfie is sent
+//   once for liveness + face match against the Aadhaar photo (the image itself is not stored).
 // =============================================================================
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, RefreshCw, ShieldCheck, VideoOff } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
+
+interface DigiLockerState {
+  available: boolean;
+  aadhaar: { aadhaarMasked: string; fullName: string | null } | null;
+}
 
 export interface IdentityVerificationValue {
   aadhaarConsent: boolean;
@@ -37,6 +46,84 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
   const streamRef = useRef<MediaStream | null>(null);
   const [camera, setCamera] = useState<CameraState>(value.livePhotoCaptureRef ? 'captured' : 'idle');
   const [preview, setPreview] = useState<string | null>(null);
+  const [dl, setDl] = useState<DigiLockerState>({ available: false, aadhaar: null });
+  const [dlBusy, setDlBusy] = useState(false);
+  const [dlWaiting, setDlWaiting] = useState(false);
+  const [dlMessage, setDlMessage] = useState<string | null>(null);
+  const [selfieMessage, setSelfieMessage] = useState<string | null>(null);
+  const [selfieBusy, setSelfieBusy] = useState(false);
+
+  const loadDigiLocker = useCallback(() => {
+    fetch('/api/v1/onboarding/digilocker', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j?.success) setDl({ available: Boolean(j.available), aadhaar: j.aadhaar || null });
+        if (j?.aadhaar) setDlWaiting(false);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    loadDigiLocker();
+  }, [loadDigiLocker]);
+
+  // While the customer is in DigiLocker (another tab), check back on focus and every few seconds.
+  useEffect(() => {
+    if (!dlWaiting) return;
+    const t = window.setInterval(loadDigiLocker, 5000);
+    const onFocus = () => loadDigiLocker();
+    window.addEventListener('focus', onFocus);
+    const stop = window.setTimeout(() => setDlWaiting(false), 15 * 60 * 1000);
+    return () => {
+      window.clearInterval(t);
+      window.clearTimeout(stop);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [dlWaiting, loadDigiLocker]);
+
+  const startDigiLocker = async () => {
+    setDlBusy(true);
+    setDlMessage(null);
+    try {
+      const r = await fetch('/api/v1/onboarding/digilocker', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+        body: JSON.stringify({ consent: true }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.authorizationUrl) {
+        setDlMessage(j.error || "We couldn't open DigiLocker right now. Please try again.");
+        return;
+      }
+      const tab = window.open(j.authorizationUrl, '_blank', 'noopener');
+      if (!tab) window.location.assign(j.authorizationUrl);
+      setDlWaiting(true);
+    } finally {
+      setDlBusy(false);
+    }
+  };
+
+  const sendSelfie = async (dataUrl: string): Promise<string | null> => {
+    setSelfieBusy(true);
+    setSelfieMessage(null);
+    try {
+      const r = await fetch('/api/v1/onboarding/selfie', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+        body: JSON.stringify({ image: dataUrl }),
+      });
+      const j = await r.json().catch(() => ({}));
+      setSelfieMessage(j.customerMessage || j.error || null);
+      return r.ok && j.captureRef ? String(j.captureRef) : null;
+    } catch {
+      setSelfieMessage("We couldn't complete this check right now. Our team will review your details instead.");
+      return null;
+    } finally {
+      setSelfieBusy(false);
+    }
+  };
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -75,14 +162,21 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext('2d')?.drawImage(video, 0, 0);
-    setPreview(canvas.toDataURL('image/jpeg', 0.8)); // kept in memory for the preview only
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+    setPreview(dataUrl); // kept in memory for the preview
     stopCamera();
     setCamera('captured');
-    onChange({ ...value, livePhotoCaptureRef: newCaptureRef() });
+    if (dl.available && dl.aadhaar) {
+      // Live checks: liveness + face match on the server; the reference points at that result.
+      void sendSelfie(dataUrl).then((ref) => onChange({ ...value, livePhotoCaptureRef: ref || newCaptureRef() }));
+    } else {
+      onChange({ ...value, livePhotoCaptureRef: newCaptureRef() });
+    }
   };
 
   const retake = () => {
     setPreview(null);
+    setSelfieMessage(null);
     onChange({ ...value, livePhotoCaptureRef: undefined });
     void startCamera();
   };
@@ -112,6 +206,28 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
             Aadhaar number are stored.
           </span>
         </label>
+        {value.aadhaarConsent && dl.available && (
+          <div className="pl-7 space-y-2" aria-live="polite">
+            {dl.aadhaar ? (
+              <p className="text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                Aadhaar {dl.aadhaar.aadhaarMasked} fetched from DigiLocker.
+              </p>
+            ) : (
+              <>
+                <Button type="button" variant="primary" size="sm" onClick={startDigiLocker} disabled={dlBusy}>
+                  {dlBusy ? 'Opening DigiLocker…' : 'Verify Aadhaar with DigiLocker'}
+                </Button>
+                {dlWaiting && (
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    DigiLocker opened in a new tab. Sign in there and allow access, then come back to this page.
+                  </p>
+                )}
+              </>
+            )}
+            {dlMessage && <p className="text-xs text-red-700 dark:text-red-300">{dlMessage}</p>}
+          </div>
+        )}
         {!value.aadhaarConsent && (
           <p className="text-xs text-slate-600 dark:text-slate-400 pl-7" role="note">
             Using Aadhaar is optional. If you leave this unticked, a KYC officer will contact you to verify another
@@ -147,6 +263,9 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Photo taken
               </p>
             </div>
+          )}
+          {camera === 'captured' && (selfieBusy || selfieMessage) && (
+            <p className="text-xs text-slate-700 dark:text-slate-300">{selfieBusy ? 'Checking your selfie…' : selfieMessage}</p>
           )}
           {camera === 'denied' && (
             <p role="alert" className="flex items-start gap-1.5 text-xs text-rose-700 dark:text-rose-300">

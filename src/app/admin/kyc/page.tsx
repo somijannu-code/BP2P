@@ -154,6 +154,22 @@ export default function AdminKycOperationsPage() {
                   <td className="px-4 py-3">
                     <div>{adminLabel(c.verificationMode)}</div>
                     <div className="text-xs text-ink-muted" title={c.provider_name}>{adminLabel(c.provider_name)}</div>
+                    {c.identityDocChecks?.digilocker && (
+                      <div className="text-xs text-ink-muted">
+                        DigiLocker Aadhaar: {c.identityDocChecks.digilocker.status === 'RETRIEVED'
+                          ? `fetched (XXXX ${c.identityDocChecks.digilocker.aadhaarLast4})`
+                          : `${adminLabel(c.identityDocChecks.digilocker.status)}${c.identityDocChecks.digilocker.failureCode ? ` (${c.identityDocChecks.digilocker.failureCode})` : ''}`}
+                      </div>
+                    )}
+                    {c.identityDocChecks?.selfie && (
+                      <div className="text-xs text-ink-muted">
+                        Selfie: liveness {adminLabel(c.identityDocChecks.selfie.liveness)}
+                        {c.identityDocChecks.selfie.livenessScore !== null ? ` (${c.identityDocChecks.selfie.livenessScore})` : ''}, face match{' '}
+                        {adminLabel(c.identityDocChecks.selfie.face)}
+                        {c.identityDocChecks.selfie.faceScore !== null ? ` (${c.identityDocChecks.selfie.faceScore})` : ''}
+                        {c.identityDocChecks.selfie.failureCode ? ` · ${c.identityDocChecks.selfie.failureCode}` : ''}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3"><AdminStatusBadge status={c.status} /></td>
                   <td className="px-4 py-3">

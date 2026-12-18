@@ -11,6 +11,7 @@ import { VerificationService } from '@/lib/kyc/verification-service';
 import { SecurityCrypto } from '@/lib/security/crypto';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
 import { kycPilotState } from '@/lib/infra/provider-status';
+import { identityDocChecksForStaff } from '@/lib/kyc/identity/digilocker-selfie-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,14 +80,18 @@ export async function GET(req: NextRequest) {
       providerNotice: (() => {
         const k = kycPilotState();
         return k.live
-          ? `PAN (PAN Basic) and bank account checks run live through Deepvue${k.testersOnly ? ' for internal testers' : ''}. DigiLocker/Aadhaar and CKYC are not connected yet, so those cases come here for review.`
+          ? `PAN (PAN Basic) and bank account checks run live through Deepvue${k.testersOnly ? ' for internal testers' : ''}. Aadhaar via DigiLocker and selfie liveness / face match run live when the app has an https address; their results show on each case. CKYC is not connected, so those cases come here for review.`
           : 'Identity checks run on the sandbox simulator (live Deepvue checks are switched off). Simulated cases are marked below.';
       })(),
       pagination: { page, limit, total: Number(countRes.rows[0]?.total || 0) },
-      cases: casesRes.rows.map((r: any) => ({
-        ...r,
-        verificationMode: r.is_simulated ? 'SIMULATED_SANDBOX_PROVIDER' : 'MANUAL_OPERATIONS_REVIEW',
-      })),
+      // Phase 72: which DigiLocker / selfie checks ran for each customer (no images, no full Aadhaar).
+      cases: await Promise.all(
+        casesRes.rows.map(async (r: any) => ({
+          ...r,
+          verificationMode: r.is_simulated ? 'SIMULATED_SANDBOX_PROVIDER' : 'MANUAL_OPERATIONS_REVIEW',
+          identityDocChecks: r.participant_id ? await identityDocChecksForStaff(Number(r.participant_id)) : null,
+        }))
+      ),
     });
   } catch (err: any) {
     return AdminRbacService.handleError(err);

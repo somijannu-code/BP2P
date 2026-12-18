@@ -353,15 +353,23 @@ export class IdentityVerificationService {
     let aadhaarReason = 'AADHAAR_EDOCUMENT_NOT_AVAILABLE';
     if (aadhaar.status === 'CONSENT_DECLINED') aadhaarReason = 'ALTERNATE_KYC_ROUTE_REQUIRED';
     else if (aadhaar.status === 'UNAVAILABLE') aadhaarReason = 'AADHAAR_PROVIDER_UNAVAILABLE';
-    else if (aadhaar.status === 'RETRIEVED' && aadhaar.issuerSignatureValid !== true) aadhaarReason = 'AADHAAR_SIGNATURE_INVALID';
+    // Authentic source: issuer signature validated, or pulled from the customer's own DigiLocker (issuer UIDAI).
+    const aadhaarAuthentic = aadhaar.issuerSignatureValid === true || aadhaar.issuedViaDigiLocker === true;
+    if (aadhaar.status === 'RETRIEVED' && !aadhaarAuthentic) aadhaarReason = 'AADHAAR_SIGNATURE_INVALID';
     add(
       'AADHAAR_EDOCUMENT_VERIFIED',
-      aadhaar.status === 'RETRIEVED' && aadhaar.issuerSignatureValid === true,
+      aadhaar.status === 'RETRIEVED' && aadhaarAuthentic,
       aadhaarReason,
-      `DigiLocker e-document: ${aadhaar.status}${aadhaar.status === 'RETRIEVED' ? `, signature ${aadhaar.issuerSignatureValid ? 'valid' : 'invalid'}` : ''}`
+      `DigiLocker e-document: ${aadhaar.status}${
+        aadhaar.status === 'RETRIEVED'
+          ? aadhaar.issuedViaDigiLocker
+            ? ', fetched from the customer\'s DigiLocker (issuer UIDAI)'
+            : `, signature ${aadhaar.issuerSignatureValid ? 'valid' : 'invalid'}`
+          : ''
+      }`
     );
 
-    const aadhaarUsable = aadhaar.status === 'RETRIEVED' && aadhaar.issuerSignatureValid === true;
+    const aadhaarUsable = aadhaar.status === 'RETRIEVED' && aadhaarAuthentic;
     const notPerformed = (id: IdentityCheckId) =>
       add(id, false, aadhaarReason, 'Not performed: verified Aadhaar e-document unavailable');
 

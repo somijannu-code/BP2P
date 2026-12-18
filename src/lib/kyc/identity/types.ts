@@ -25,6 +25,11 @@ export interface AadhaarEDocumentResult {
   status: 'RETRIEVED' | 'CONSENT_DECLINED' | 'NOT_AVAILABLE' | 'UNAVAILABLE';
   /** Digital signature of the issuer validated (UIDAI / DigiLocker). */
   issuerSignatureValid?: boolean;
+  /**
+   * Phase 72: pulled directly from the customer's DigiLocker (issuer: UIDAI) through their own
+   * consented session — an authentic issued document even where we don't re-validate the XML signature.
+   */
+  issuedViaDigiLocker?: boolean;
   aadhaarLast4?: string;
   fullName?: string;
   dateOfBirth?: string; // YYYY-MM-DD

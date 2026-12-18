@@ -115,8 +115,10 @@ export async function runPhase65DeepvuePanAndPilotTests(): Promise<SuiteResult> 
     const a10 = await idp.fetchAadhaarEDocument({ pan: PAN, consentGranted: true });
     const a10b = await idp.fetchAadhaarEDocument({ pan: PAN, consentGranted: false });
     const f10 = await idp.matchFace();
-    check('65Z.13 Aadhaar e-document and face match stay UNAVAILABLE until the DigiLocker/selfie screens exist',
-      a10.status === 'UNAVAILABLE' && a10b.status === 'CONSENT_DECLINED' && f10.status === 'UNAVAILABLE', { a10, a10b, f10 });
+    // Phase 72: e-Aadhaar comes from the customer's DigiLocker session and the face result from their selfie check.
+    // With neither on record: Aadhaar UNAVAILABLE and no selfie NOT_CAPTURED — both route to manual review, never a reject.
+    check('65Z.13 with no DigiLocker fetch or selfie on record: Aadhaar UNAVAILABLE, face NOT_CAPTURED (manual review)',
+      a10.status === 'UNAVAILABLE' && a10b.status === 'CONSENT_DECLINED' && f10.status === 'NOT_CAPTURED', { a10, a10b, f10 });
 
     // PAN mode: basic, and auto fallback from PAN Plus to PAN Basic
     resetProviderCircuitsForTesting(); calls.length = 0;
