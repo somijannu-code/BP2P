@@ -491,6 +491,9 @@ export async function runPhase19_1SecurityVerificationTests(): Promise<{
   await test('TENANT-F-02: Borrower A cannot update Borrower B profile via client-supplied ID', async () => {
     const req = await createReq('/api/v1/borrower/profile', 'PUT', borrowerA_AuthUserId, 'BORROWER', pAId.toString(), {
       participantId: pBId.toString(),
+      employmentType: 'SALARIED',
+      monthlyIncomePaise: '8000000',
+      residentialStatus: 'RENTED',
       employerName: 'Malicious Injected Corp',
     });
 
@@ -517,6 +520,9 @@ export async function runPhase19_1SecurityVerificationTests(): Promise<{
     const before = await db.query(`SELECT full_legal_name FROM identity_records WHERE participant_id = $1`, [pAId.toString()]);
     const req = await createReq('/api/v1/borrower/profile', 'PUT', borrowerA_AuthUserId, 'BORROWER', pAId.toString(), {
       fullName: 'Typed Over Name',
+      employmentType: 'SALARIED',
+      monthlyIncomePaise: '8000000',
+      residentialStatus: 'RENTED',
       employerName: 'Synthetic Employer',
     });
     const res = await putProfileRoute(req);

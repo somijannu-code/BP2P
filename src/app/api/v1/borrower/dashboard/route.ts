@@ -178,7 +178,7 @@ export async function GET(req: NextRequest) {
             phone: profile.phone || '',
             kycStatus: ctx.kycStatus,
             profileCompletionPercent,
-            employmentType: profile.employment_type || 'SALARIED',
+            employmentType: profile.employment_type || null,
             employerName: profile.employer_name || '',
             monthlyIncomePaise: profile.monthly_income_paise?.toString() || '0',
           },

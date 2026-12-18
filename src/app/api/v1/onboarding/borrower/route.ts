@@ -27,6 +27,8 @@ export async function POST(req: NextRequest) {
     if (!text(body.state)) missing.push('state');
     if (!/^\d{6}$/.test(text(body.pincode))) missing.push('a 6-digit pincode');
     if (!['MALE', 'FEMALE', 'TRANSGENDER', 'OTHER'].includes(text(body.gender))) missing.push('gender');
+    if (!text(body.occupationType)) missing.push('occupation');
+    if (!text(body.sourceOfFunds)) missing.push('source of income');
     if (!/^\d+$/.test(String(body.annualIncomePaise ?? '')) || BigInt(String(body.annualIncomePaise)) <= 0n) missing.push('annual income');
     if (missing.length) {
       return NextResponse.json(
@@ -41,8 +43,8 @@ export async function POST(req: NextRequest) {
       lastName: body.lastName,
       dateOfBirth: body.dateOfBirth,
       gender: text(body.gender) as BorrowerOnboardingInput['gender'],
-      occupationType: body.occupationType || 'SALARIED',
-      sourceOfFunds: body.sourceOfFunds || 'SALARY',
+      occupationType: text(body.occupationType),
+      sourceOfFunds: text(body.sourceOfFunds),
       annualIncomePaise: BigInt(String(body.annualIncomePaise)),
       pan: body.pan,
       bankAccountNumber: body.bankAccountNumber,

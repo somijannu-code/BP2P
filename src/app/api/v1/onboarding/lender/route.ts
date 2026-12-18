@@ -18,24 +18,47 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Phase 71: the lender's own details are required; the server never fills in placeholder
+    // values (no default occupation, source of funds, planned amount or certified net worth).
+    const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+    const positivePaise = (v: unknown) => /^\d+$/.test(String(v ?? '').trim()) && BigInt(String(v).trim()) > 0n;
+    const wholePaise = (v: unknown) => /^\d+$/.test(String(v ?? '').trim());
+    const missing: string[] = [];
+    if (!text(body.occupationType)) missing.push('occupation');
+    if (!text(body.sourceOfFunds)) missing.push('source of the money you will lend');
+    if (!positivePaise(body.plannedP2pExposurePaise)) missing.push('how much you plan to lend');
+    if (body.declaredOutsideP2pExposurePaise !== undefined && body.declaredOutsideP2pExposurePaise !== null && !wholePaise(body.declaredOutsideP2pExposurePaise)) {
+      missing.push('how much you lend on other P2P platforms');
+    }
+    if (body.caCertificate && !positivePaise(body.caCertificate.certifiedNetWorthPaise)) {
+      missing.push('the net worth shown on your CA certificate');
+    }
+    if (body.hasCaNetWorthCert === true && !body.caCertificate) missing.push('your CA certificate details');
+    if (missing.length) {
+      return NextResponse.json(
+        { success: false, code: 'VALIDATION_ERROR', error: `Please enter ${missing.join(', ')}.` },
+        { status: 400 }
+      );
+    }
+
     const input: LenderOnboardingInput = {
       participantId,
       firstName: body.firstName,
       lastName: body.lastName,
       dateOfBirth: body.dateOfBirth,
-      occupationType: body.occupationType || 'BUSINESS',
-      sourceOfFunds: body.sourceOfFunds || 'BUSINESS_PROFITS',
+      occupationType: text(body.occupationType),
+      sourceOfFunds: text(body.sourceOfFunds),
       pan: body.pan,
       bankAccountNumber: body.bankAccountNumber,
       bankIfsc: body.bankIfsc,
-      plannedP2pExposurePaise: BigInt(body.plannedP2pExposurePaise || 50000000n), // Default ₹5L
-      declaredOutsideP2pExposurePaise: BigInt(body.declaredOutsideP2pExposurePaise || 0n),
+      plannedP2pExposurePaise: BigInt(String(body.plannedP2pExposurePaise).trim()),
+      declaredOutsideP2pExposurePaise: BigInt(String(body.declaredOutsideP2pExposurePaise ?? '0').trim() || '0'),
       hasCaNetWorthCert: Boolean(body.hasCaNetWorthCert),
       caCertificate: body.caCertificate ? {
         caMembershipNumber: body.caCertificate.caMembershipNumber,
         caFirmRegistrationNumber: body.caCertificate.caFirmRegistrationNumber,
         caUdin: body.caCertificate.caUdin,
-        certifiedNetWorthPaise: BigInt(body.caCertificate.certifiedNetWorthPaise || 500000000n),
+        certifiedNetWorthPaise: BigInt(String(body.caCertificate.certifiedNetWorthPaise).trim()),
         issueDate: body.caCertificate.issueDate,
         documentId: body.caCertificate.documentId,
       } : undefined,

@@ -73,7 +73,7 @@ export default function AdminDocumentsPage() {
                     <div className="text-xs text-slate-500">{d.file_name} • {d.mime_type}</div>
                   </td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{String(d.file_hash_sha256).slice(0, 18)}...</td>
-                  <td className="px-4 py-3">{d.encryption_algorithm} • {d.malware_scan_status}</td>
+                  <td className="px-4 py-3">{d.encryption_algorithm} • {({ CLEAN: 'Virus scan clean', INFECTED: 'Virus found', PENDING: 'Virus scan pending', SKIPPED: 'Not virus-scanned' } as Record<string, string>)[d.malware_scan_status] || d.malware_scan_status}</td>
                   <td className="px-4 py-3"><AdminStatusBadge status={d.verification_status} /></td>
                 </tr>
               ))}

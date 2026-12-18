@@ -74,12 +74,20 @@ export class UnderwritingEngine {
     const requestedAmountPaise = BigInt(app.requested_amount_paise);
     const requestedTenureMonths = Number(app.requested_tenure_months);
     const monthlyIncomePaise = BigInt(app.verified_monthly_income_paise);
-    const bureauScore = app.bureau_score ? Number(app.bureau_score) : 720; // Default simulated score if not set
+    // Phase 71: no invented inputs. A missing bureau score means "credit report not checked"
+    // (never a default score), and missing existing obligations are not assumed; either one
+    // sends the application to manual review instead of an automatic decision.
+    const bureauChecked = app.bureau_score !== null && app.bureau_score !== undefined;
+    const bureauScore = bureauChecked ? Number(app.bureau_score) : 0;
+    const obligationsKnown = app.calculated_foir_bps !== null && app.calculated_foir_bps !== undefined;
 
     // 3. Compute Indicative EMI to calculate true FOIR
-    // Use conservative 18.00% p.a. for indicative FOIR check
-    const indicativeEMI = Money.calculateMonthlyEMI(requestedAmountPaise, 1800, requestedTenureMonths);
-    const existingObligationsPaise = (monthlyIncomePaise * BigInt(app.calculated_foir_bps || 2500)) / 10000n;
+    // Policy assumption (not borrower data): affordability is stress-tested at 18.00% p.a.
+    const AFFORDABILITY_STRESS_RATE_BPS = 1800;
+    const indicativeEMI = Money.calculateMonthlyEMI(requestedAmountPaise, AFFORDABILITY_STRESS_RATE_BPS, requestedTenureMonths);
+    const existingObligationsPaise = obligationsKnown
+      ? (monthlyIncomePaise * BigInt(app.calculated_foir_bps)) / 10000n
+      : 0n;
     const totalObligationsPaise = existingObligationsPaise + indicativeEMI;
     
     let calculatedFoirBps = 0;
@@ -105,8 +113,8 @@ export class UnderwritingEngine {
       adverseReasons.push('Requested tenure exceeds statutory maximum permissible tenure of 36 months');
     }
 
-    // KO-BUR-001: Credit Bureau Score < 620
-    if (bureauScore < 620) {
+    // KO-BUR-001: Credit Bureau Score < 620 (only when a score was actually obtained)
+    if (bureauChecked && bureauScore < 620) {
       knockouts.push('KO-BUR-001');
       adverseReasons.push(`Credit bureau score (${bureauScore}) is below minimum threshold of 620`);
     }
@@ -129,6 +137,9 @@ export class UnderwritingEngine {
     let decision: UnderwritingDecision = 'APPROVED';
     if (knockouts.length > 0) {
       decision = 'REJECTED';
+    } else if (!bureauChecked || !obligationsKnown) {
+      // Never approve or reject on inputs that were never obtained.
+      decision = 'MANUAL_REVIEW';
     } else if (scorecard.totalCreditScore < 600 || scorecard.assignedRiskGrade === 'REJECT') {
       decision = 'REJECTED';
       adverseReasons.push(`Total credit assessment score (${scorecard.totalCreditScore}/1,000) is below minimum approval threshold of 600`);
@@ -136,11 +147,20 @@ export class UnderwritingEngine {
       // Borderline score (Grade D) or high FOIR (50-55%) -> Manual review
       decision = 'MANUAL_REVIEW';
     }
+    if (!bureauChecked) {
+      adverseReasons.push('Credit report not checked: no bureau score on file. Manual review required.');
+    }
+    if (!obligationsKnown) {
+      adverseReasons.push('Existing monthly obligations not on file. Manual review required.');
+    }
 
     // 7. Persist Evaluation in Database
     const evaluationUuid = crypto.randomUUID();
     const inputSnapshot = JSON.stringify({
-      bureauScore,
+      bureauScore: bureauChecked ? bureauScore : null,
+      bureauChecked,
+      existingObligationsKnown: obligationsKnown,
+      affordabilityStressRateBps: AFFORDABILITY_STRESS_RATE_BPS,
       monthlyIncomePaise: monthlyIncomePaise.toString(),
       requestedAmountPaise: requestedAmountPaise.toString(),
       requestedTenureMonths,
@@ -260,7 +280,11 @@ export class UnderwritingEngine {
         [
           applicationId.toString(),
           evaluationId.toString(),
-          scorecard.totalCreditScore < 680 ? 'Score in Grade D Range (600-679)' : 'Borderline FOIR (50-55%)',
+          !bureauChecked
+            ? 'Credit report not checked (no bureau score on file)'
+            : !obligationsKnown
+            ? 'Existing monthly obligations not on file'
+            : scorecard.totalCreditScore < 680 ? 'Score in Grade D Range (600-679)' : 'Borderline FOIR (50-55%)',
         ]
       );
       manualTaskId = BigInt(taskRes.rows[0].id);

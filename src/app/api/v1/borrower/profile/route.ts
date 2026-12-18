@@ -51,10 +51,10 @@ export async function GET(req: NextRequest) {
           kycStatus: ctx.kycStatus,
           accountStatus: profile.account_status || 'ACTIVE',
           employment: {
-            employmentType: profile.employment_type || 'SALARIED',
+            employmentType: profile.employment_type || null,
             employerName: profile.employer_name || '',
-            monthlyIncomePaise: profile.verified_monthly_income_paise?.toString() || '0',
-            residentialStatus: profile.residential_status || 'RENTED',
+            monthlyIncomePaise: profile.verified_monthly_income_paise?.toString() || null,
+            residentialStatus: profile.residential_status || null,
             bureauScore: profile.bureau_score ?? null, // F65-28: no invented score
             calculatedFoirBps: profile.calculated_foir_bps ?? null,
           },
@@ -94,25 +94,48 @@ export async function PUT(req: NextRequest) {
     // 2. The legal name is NOT editable here (ADR-001): identity_records.full_legal_name comes only from
     //    verified sources (PAN issuer / Aadhaar e-document). A typed fullName is ignored.
 
-    // 3. Upsert Borrower Profile
-    if (employmentType || employerName || monthlyIncomePaise || residentialStatus) {
-      await db.query(
-        `INSERT INTO borrower_profiles (
-          participant_id, employment_type, employer_name, verified_monthly_income_paise, residential_status
-        ) VALUES ($1, $2, $3, $4, $5)
-        ON CONFLICT (participant_id) DO UPDATE SET
-          employment_type = COALESCE(EXCLUDED.employment_type, borrower_profiles.employment_type),
-          employer_name = COALESCE(EXCLUDED.employer_name, borrower_profiles.employer_name),
-          verified_monthly_income_paise = COALESCE(EXCLUDED.verified_monthly_income_paise, borrower_profiles.verified_monthly_income_paise),
-          residential_status = COALESCE(EXCLUDED.residential_status, borrower_profiles.residential_status);`,
-        [
-          ctx.borrowerId.toString(),
-          employmentType || 'SALARIED',
-          employerName || 'Organization',
-          monthlyIncomePaise ? BigInt(monthlyIncomePaise).toString() : '5000000',
-          residentialStatus || 'RENTED',
-        ]
-      );
+    // 3. Save only what the borrower actually entered (Phase 71: no invented employer, income,
+    //    employment type or home status, and absent fields never overwrite saved ones).
+    const EMPLOYMENT = ['SALARIED', 'SELF_EMPLOYED_PROFESSIONAL', 'BUSINESS_OWNER'];
+    const HOME = ['OWNED', 'RENTED', 'PARENTAL'];
+    const emp = typeof employmentType === 'string' && employmentType.trim() ? employmentType.trim() : null;
+    const employer = typeof employerName === 'string' && employerName.trim() ? employerName.trim().slice(0, 255) : null;
+    const home = typeof residentialStatus === 'string' && residentialStatus.trim() ? residentialStatus.trim() : null;
+    const incomeRaw = monthlyIncomePaise === undefined || monthlyIncomePaise === null || monthlyIncomePaise === '' ? null : String(monthlyIncomePaise).trim();
+    if (emp && !EMPLOYMENT.includes(emp)) {
+      return NextResponse.json({ success: false, code: 'VALIDATION_ERROR', error: 'Choose a valid employment type.' }, { status: 400 });
+    }
+    if (home && !HOME.includes(home)) {
+      return NextResponse.json({ success: false, code: 'VALIDATION_ERROR', error: 'Choose whether you own, rent or live with family.' }, { status: 400 });
+    }
+    if (incomeRaw !== null && (!/^\d+$/.test(incomeRaw) || BigInt(incomeRaw) <= 0n)) {
+      return NextResponse.json({ success: false, code: 'VALIDATION_ERROR', error: 'Enter your monthly income in rupees.' }, { status: 400 });
+    }
+    if (emp || employer || home || incomeRaw) {
+      const existing = await db.query(`SELECT 1 FROM borrower_profiles WHERE participant_id = $1;`, [ctx.borrowerId.toString()]);
+      if (existing.rows.length > 0) {
+        await db.query(
+          `UPDATE borrower_profiles SET
+             employment_type = COALESCE($2, employment_type),
+             employer_name = COALESCE($3, employer_name),
+             verified_monthly_income_paise = COALESCE($4::bigint, verified_monthly_income_paise),
+             residential_status = COALESCE($5, residential_status)
+           WHERE participant_id = $1;`,
+          [ctx.borrowerId.toString(), emp, employer, incomeRaw, home]
+        );
+      } else {
+        if (!emp || !incomeRaw || !home) {
+          return NextResponse.json(
+            { success: false, code: 'VALIDATION_ERROR', error: 'To save your work details, add your employment type, monthly income and whether you own or rent your home.' },
+            { status: 400 }
+          );
+        }
+        await db.query(
+          `INSERT INTO borrower_profiles (participant_id, employment_type, employer_name, verified_monthly_income_paise, residential_status)
+           VALUES ($1, $2, $3, $4::bigint, $5);`,
+          [ctx.borrowerId.toString(), emp, employer, incomeRaw, home]
+        );
+      }
     }
 
     return NextResponse.json({

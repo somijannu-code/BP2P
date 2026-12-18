@@ -37,7 +37,14 @@ export async function POST(req: NextRequest) {
     const requestedAmountPaise = BigInt(body.requestedAmountPaise);
     const requestedTenureMonths = Number(body.requestedTenureMonths);
     const productId = (!body.productId || body.productId === 'PRIME_PERSONAL_V1') ? 'PERSONAL_P2P' : body.productId;
-    const loanPurpose = body.loanPurpose || body.purpose || 'Personal Use';
+    // Phase 71: the purpose is the borrower's own answer; never a default.
+    const loanPurpose = String(body.loanPurpose || body.purpose || '').trim();
+    if (!loanPurpose) {
+      return NextResponse.json(
+        { success: false, code: 'VALIDATION_ERROR', error: 'Please tell us what the loan is for.' },
+        { status: 400 }
+      );
+    }
 
     const draft = await BorrowerApplicationService.createDraftApplication({
       borrowerId,

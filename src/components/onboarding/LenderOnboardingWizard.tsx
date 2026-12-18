@@ -97,6 +97,14 @@ export default function LenderOnboardingWizard() {
         throw new Error("To lend more than ₹10,00,000 in total, add your CA net-worth certificate details.");
       }
 
+      // The certified net worth is the figure on the CA's certificate; it is never assumed.
+      if (formData.hasCaCertificate && !/^\d+$/.test(String(formData.caCertifiedNetWorth).trim())) {
+        throw new Error("Enter the net worth shown on your CA certificate, in whole rupees.");
+      }
+      if (formData.hasCaCertificate && BigInt(String(formData.caCertifiedNetWorth).trim()) <= 0n) {
+        throw new Error("Enter the net worth shown on your CA certificate, in whole rupees.");
+      }
+
       const res = await fetch('/api/v1/onboarding/lender', {
         method: 'POST',
         credentials: 'same-origin',
@@ -118,7 +126,7 @@ export default function LenderOnboardingWizard() {
           caCertificate: formData.hasCaCertificate ? {
             caMembershipNumber: formData.caMembershipNumber,
             caUdin: formData.caUdin,
-            certifiedNetWorthPaise: (BigInt(formData.caCertifiedNetWorth || 5000000) * 100n).toString(),
+            certifiedNetWorthPaise: (BigInt(String(formData.caCertifiedNetWorth).trim()) * 100n).toString(),
             issueDate: formData.caCertIssueDate,
           } : undefined,
           nomineeName: formData.nomineeName,
@@ -243,6 +251,15 @@ export default function LenderOnboardingWizard() {
                   <option value="SALARIED">Salaried Corporate</option>
                   <option value="PROFESSIONAL">Self-employed professional</option>
                   <option value="INSTITUTIONAL">Family office or company</option>
+                </Select>
+                <Select
+                  label="Main source of the money you'll lend"
+                  value={formData.sourceOfFunds}
+                  onChange={(e) => setFormData({ ...formData, sourceOfFunds: e.target.value })}
+                >
+                  <option value="SALARY">Salary</option>
+                  <option value="BUSINESS_PROFITS">Business income</option>
+                  <option value="INVESTMENT_INCOME">Investments or savings</option>
                 </Select>
                 <div className="sm:col-span-2">
                   <Input

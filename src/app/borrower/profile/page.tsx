@@ -75,7 +75,8 @@ export default function BorrowerProfilePage() {
     accountNumber: '',
     ifscCode: '',
     bankName: '',
-    employmentType: 'SALARIED',
+    employmentType: '',
+    residentialStatus: '',
     employerName: '',
     monthlyIncome: '',
     experienceYears: '',
@@ -100,7 +101,9 @@ export default function BorrowerProfilePage() {
         accountNumber: data.profile.bankAccount?.accountNumber || '',
         ifscCode: data.profile.bankAccount?.ifscCode || '',
         bankName: data.profile.bankAccount?.bankName || '',
-        employmentType: data.profile.employment?.employmentType || 'SALARIED',
+        // Phase 71: show only what is on file; never assume an employment type.
+        employmentType: data.profile.employment?.employmentType || '',
+        residentialStatus: data.profile.employment?.residentialStatus || '',
         employerName: data.profile.employment?.employerName || '',
         monthlyIncome: Number(data.profile.employment?.monthlyIncomePaise || 0) > 0 ? String(Number(data.profile.employment.monthlyIncomePaise) / 100) : '',
         experienceYears: data.profile.employment?.workExperienceYears ? String(data.profile.employment.workExperienceYears) : '',
@@ -136,7 +139,8 @@ export default function BorrowerProfilePage() {
         // The fields the profile API saves (it ignores anything else).
         body: JSON.stringify({
           phone: formData.phone,
-          employmentType: formData.employmentType,
+          employmentType: formData.employmentType || undefined,
+          residentialStatus: formData.residentialStatus || undefined,
           employerName: formData.employerName,
           monthlyIncomePaise: formData.monthlyIncome ? Math.round(parseFloat(formData.monthlyIncome) * 100) : undefined,
         }),
@@ -267,9 +271,26 @@ export default function BorrowerProfilePage() {
                 onChange={(e) => setFormData((p) => ({ ...p, employmentType: e.target.value }))}
                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
               >
+                <option value="">— Not given —</option>
                 <option value="SALARIED">Salaried</option>
-                <option value="SELF_EMPLOYED">Self-Employed Professional</option>
+                <option value="SELF_EMPLOYED_PROFESSIONAL">Self-Employed Professional</option>
                 <option value="BUSINESS_OWNER">Business Owner / Partner</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                Your home
+              </label>
+              <select
+                value={formData.residentialStatus}
+                onChange={(e) => setFormData((p) => ({ ...p, residentialStatus: e.target.value }))}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+              >
+                <option value="">— Not given —</option>
+                <option value="OWNED">I own it</option>
+                <option value="RENTED">I rent it</option>
+                <option value="PARENTAL">I live with family</option>
               </select>
             </div>
 

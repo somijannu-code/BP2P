@@ -271,12 +271,14 @@ export class DocumentVaultService {
     const vaultPath = `vault/${params.participantId}/${params.documentType}-${Date.now()}-${fileHash.slice(0, 8)}.enc`;
 
     // 5. Store Metadata in Database
+    // Phase 71: no malware scanner is connected, so the record says so ('SKIPPED') instead of
+    // claiming the file was scanned clean. Type and signature checks above still apply.
     const res = await db.query(
       `INSERT INTO kyc_documents
        (participant_id, document_type, file_name, mime_type, file_size_bytes,
         file_hash_sha256, storage_vault_path, is_encrypted, encryption_algorithm,
         malware_scan_status, verification_status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, 'AES-256-GCM', 'CLEAN', 'PENDING')
+       VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, 'AES-256-GCM', 'SKIPPED', 'PENDING')
        RETURNING *;`,
       [
         params.participantId,
