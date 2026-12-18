@@ -7,6 +7,7 @@
 // =============================================================================
 
 import { redactInternal } from '@/lib/http/safe-error';
+import { isEmailDeliveryConfigured, sendPasswordResetEmail } from '@/lib/notifications/auth-emails';
 import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { ADMIN_ROLE_DEFINITIONS, AdminRbacService } from '@/lib/admin/admin-rbac';
@@ -75,7 +76,25 @@ export async function POST(req: NextRequest) {
         targetEntityId: email,
         client: db,
       });
-      return NextResponse.json({ success: true, recoveryIssued: res.issued });
+      // Phase 71: the reset link goes to the staff member by email; never returned here.
+      const emailDelivery = !isEmailDeliveryConfigured()
+        ? 'NOT_CONFIGURED'
+        : res.issued && res.recoveryToken
+        ? await sendPasswordResetEmail(db, { email, rawToken: res.recoveryToken })
+        : 'NOT_SENT';
+      return NextResponse.json({
+        success: true,
+        recoveryIssued: res.issued,
+        emailDelivery,
+        message:
+          emailDelivery === 'SENT'
+            ? 'A password reset link was emailed to this staff member.'
+            : emailDelivery === 'NOT_CONFIGURED'
+            ? "Email isn't set up yet, so no reset link could be sent."
+            : emailDelivery === 'NOT_SENT'
+            ? 'No account matches that email.'
+            : "We couldn't send the reset email right now. Please try again.",
+      });
     }
 
     const email = String(body.email || '').trim().toLowerCase();

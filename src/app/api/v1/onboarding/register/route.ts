@@ -134,7 +134,20 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json(
       {
         success: true,
-        message: 'Account created successfully. Please verify your email address.',
+        // Phase 71: say what actually happened to the verification email.
+        message:
+          tokenResult.emailDelivery === 'SENT'
+            ? `Account created. We've emailed a verification link to ${email}.`
+            : tokenResult.emailDelivery === 'NOT_CONFIGURED'
+            ? "Account created. We couldn't send the verification email because email isn't set up yet."
+            : "Account created, but we couldn't send the verification email right now. Please use \"Resend\" in a few minutes.",
+        emailDelivery: tokenResult.emailDelivery || 'NOT_CONFIGURED',
+        ...(tokenResult.sandboxVerificationLink
+          ? {
+              sandboxVerificationLink: tokenResult.sandboxVerificationLink,
+              sandboxNotice: 'Sandbox only: email is not set up, so you can confirm your address with this link.',
+            }
+          : {}),
         user: {
           id: String(authUserId),
           authUserId,

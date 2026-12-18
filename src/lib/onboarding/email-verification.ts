@@ -8,12 +8,29 @@ import crypto from 'crypto';
 import { getDb, DatabaseClient } from '@/db/client';
 import { isProduction, isDevelopment, isTest, isDevVerificationSimulationAllowed } from '@/config/environment';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
+import { sendVerificationEmail, verificationLinkPath, type EmailDelivery } from '@/lib/notifications/auth-emails';
+
+/**
+ * Phase 71: when the email could not be sent and this is a sandbox (non-production) deployment,
+ * the verification link may be shown to the person who just registered so testing can continue.
+ * Never in production, never outside FINANCIAL_ENVIRONMENT=sandbox.
+ */
+export function isSandboxVerificationLinkAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  const appEnv = (env.APP_ENV || '').trim().toLowerCase();
+  const nodeEnv = (env.NODE_ENV || '').trim().toLowerCase();
+  const financial = (env.FINANCIAL_ENVIRONMENT || '').trim().toLowerCase();
+  return financial === 'sandbox' && appEnv !== 'production' && appEnv !== 'prod' && !(appEnv === '' && nodeEnv === 'production') && !isProduction(env);
+}
 
 export interface VerificationTokenResult {
   tokenHash: string;
   expiresAt: Date;
   rawToken?: string;
   devVerificationLink?: string;
+  /** Phase 71: what actually happened to the verification email. */
+  emailDelivery?: EmailDelivery;
+  /** Phase 71: sandbox-only link for the registering user when the email wasn't sent. */
+  sandboxVerificationLink?: string;
 }
 
 export interface VerifyEmailResult {
@@ -113,11 +130,16 @@ export class EmailVerificationService {
       reqMeta?.ipAddress
     );
 
-    const devLink = `/verify-email?token=${rawToken}`;
+    // Phase 71: actually send the email when a provider is configured; report the real outcome.
+    const emailDelivery = await sendVerificationEmail(db, { email: normalizedEmail, rawToken });
+    const devLink = verificationLinkPath(rawToken);
+    const sandboxVerificationLink =
+      emailDelivery !== 'SENT' && isSandboxVerificationLinkAllowed() ? devLink : undefined;
 
     // Strictly prohibit raw verification token leakage in production, staging, or ambiguous environments
+    // (the sandbox link above is the only exception, for the registering user, and only when unsent).
     if (!isDevVerificationSimulationAllowed()) {
-      return { tokenHash, expiresAt };
+      return { tokenHash, expiresAt, emailDelivery, ...(sandboxVerificationLink ? { sandboxVerificationLink } : {}) };
     }
 
     return {
@@ -125,6 +147,8 @@ export class EmailVerificationService {
       expiresAt,
       rawToken,
       devVerificationLink: devLink,
+      emailDelivery,
+      ...(sandboxVerificationLink ? { sandboxVerificationLink } : {}),
     };
   }
 

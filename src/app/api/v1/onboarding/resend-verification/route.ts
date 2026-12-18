@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
         // Generic response to mitigate account enumeration
         return NextResponse.json({
           success: true,
-          message: 'If an account exists with this email, a verification link has been resent.',
+          message: 'If an account exists with this email and email is set up, a verification link has been sent.',
         });
       }
       if (userRes.rows[0].email_verified) {
@@ -92,9 +92,24 @@ export async function POST(req: NextRequest) {
       db
     );
 
+    // Phase 71: the sandbox link is only shown to the signed-in account owner (never to someone
+    // who merely typed an email address), and only when the email wasn't actually sent.
+    const showSandboxLink = Boolean(auth.authUserId) && Boolean(tokenResult.sandboxVerificationLink);
     return NextResponse.json({
       success: true,
-      message: 'Verification link resent successfully.',
+      message:
+        tokenResult.emailDelivery === 'SENT'
+          ? 'We sent you a new verification link.'
+          : tokenResult.emailDelivery === 'NOT_CONFIGURED'
+          ? "We couldn't send the verification email because email isn't set up yet."
+          : "We couldn't send the verification email right now. Please try again in a few minutes.",
+      emailDelivery: tokenResult.emailDelivery || 'NOT_CONFIGURED',
+      ...(showSandboxLink
+        ? {
+            sandboxVerificationLink: tokenResult.sandboxVerificationLink,
+            sandboxNotice: 'Sandbox only: email is not set up, so you can confirm your address with this link.',
+          }
+        : {}),
       ...(tokenResult.devVerificationLink && isDevVerificationSimulationAllowed()
         ? {
             devNotice: 'DEVELOPMENT SIMULATION: Real email delivery is disabled in sandbox mode.',

@@ -44,6 +44,39 @@ export interface NotificationProviderStatus {
 
 const localRateWindow = new Map<string, { count: number; resetAt: number }>();
 
+const RESEND_DEFAULT_URL = 'https://api.resend.com/emails';
+const PROVIDER_TIMEOUT_MS = 10_000;
+
+/**
+ * Email transport settings (Phase 71). Two shapes are supported:
+ *  - Resend: EMAIL_PROVIDER_NAME=resend, EMAIL_PROVIDER_API_KEY, EMAIL_FROM_ADDRESS
+ *    (EMAIL_PROVIDER_API_URL optional; defaults to Resend's API).
+ *  - Generic HTTPS gateway: EMAIL_PROVIDER_API_URL + EMAIL_PROVIDER_API_KEY
+ *    (EMAIL_FROM_ADDRESS optional), JSON body {channel,to,from,subject,text,templateCode}.
+ */
+export function resolveEmailTransport(env: NodeJS.ProcessEnv = process.env): {
+  configured: boolean;
+  kind: 'resend' | 'generic' | 'none';
+  apiUrl: string;
+  apiKey: string;
+  from: string;
+  providerName: string;
+} {
+  const name = (env.EMAIL_PROVIDER_NAME || '').trim().toLowerCase();
+  const rawUrl = (env.EMAIL_PROVIDER_API_URL || '').trim();
+  const apiKey = (env.EMAIL_PROVIDER_API_KEY || '').trim();
+  const from = (env.EMAIL_FROM_ADDRESS || '').trim();
+  const isResend = name === 'resend' || /(^|\.)resend\.com/i.test(rawUrl.replace(/^https?:\/\//, '').split('/')[0] || '');
+  if (isResend) {
+    const apiUrl = rawUrl || RESEND_DEFAULT_URL;
+    return { configured: Boolean(apiKey && from), kind: 'resend', apiUrl, apiKey, from, providerName: 'resend' };
+  }
+  if (rawUrl && apiKey) {
+    return { configured: true, kind: 'generic', apiUrl: rawUrl, apiKey, from, providerName: env.EMAIL_PROVIDER_NAME || 'http_email_gateway' };
+  }
+  return { configured: false, kind: 'none', apiUrl: '', apiKey: '', from: '', providerName: 'email_provider_unconfigured' };
+}
+
 function maskEmail(email: string): string {
   const [local, domain] = (email || '').split('@');
   if (!domain) return '***';
@@ -77,9 +110,8 @@ export class NotificationProviderService {
   }
 
   public static getProviderStatus(env: NodeJS.ProcessEnv = process.env): NotificationProviderStatus {
-    const emailConfigured = Boolean(
-      (env.EMAIL_PROVIDER_API_URL || '').trim() && (env.EMAIL_PROVIDER_API_KEY || '').trim()
-    );
+    const emailTransport = resolveEmailTransport(env);
+    const emailConfigured = emailTransport.configured;
     const smsConfigured = Boolean(
       (env.SMS_PROVIDER_API_URL || '').trim() && (env.SMS_PROVIDER_API_KEY || '').trim()
     );
@@ -88,7 +120,7 @@ export class NotificationProviderService {
       email: {
         configured: emailConfigured,
         status: emailConfigured ? 'CONFIGURED' : 'NOT_CONFIGURED',
-        provider: emailConfigured ? env.EMAIL_PROVIDER_NAME || 'http_email_gateway' : 'NONE',
+        provider: emailConfigured ? emailTransport.providerName : 'NONE',
       },
       sms: {
         configured: smsConfigured,
@@ -101,7 +133,7 @@ export class NotificationProviderService {
         provider: smsConfigured
           ? env.SMS_PROVIDER_NAME || 'http_sms_gateway'
           : emailConfigured
-          ? env.EMAIL_PROVIDER_NAME || 'http_email_gateway'
+          ? emailTransport.providerName
           : 'NONE',
       },
       webhookSecretConfigured,
@@ -228,20 +260,19 @@ export class NotificationProviderService {
 
     const deliveryUuid = `ntf_${crypto.randomBytes(12).toString('hex')}`;
 
-    const apiUrl = isEmail
-      ? (process.env.EMAIL_PROVIDER_API_URL || '').trim()
-      : (process.env.SMS_PROVIDER_API_URL || '').trim();
-    const apiKey = isEmail
-      ? (process.env.EMAIL_PROVIDER_API_KEY || '').trim()
-      : (process.env.SMS_PROVIDER_API_KEY || '').trim();
+    const emailTransport = isEmail ? resolveEmailTransport() : null;
+    const apiUrl = isEmail ? emailTransport!.apiUrl : (process.env.SMS_PROVIDER_API_URL || '').trim();
+    const apiKey = isEmail ? emailTransport!.apiKey : (process.env.SMS_PROVIDER_API_KEY || '').trim();
     const providerName = isEmail
-      ? process.env.EMAIL_PROVIDER_NAME || (apiUrl ? 'http_email_gateway' : 'email_provider_unconfigured')
+      ? emailTransport!.providerName
       : process.env.SMS_PROVIDER_NAME || (apiUrl ? 'http_sms_gateway' : 'sms_provider_unconfigured');
 
     // 2. Honest NOT_CONFIGURED check before attempting dispatch
-    if (!apiUrl || !apiKey) {
+    if (isEmail ? !emailTransport!.configured : !apiUrl || !apiKey) {
       const reason = isEmail
-        ? 'EMAIL_PROVIDER_NOT_CONFIGURED: Missing EMAIL_PROVIDER_API_URL / EMAIL_PROVIDER_API_KEY.'
+        ? emailTransport!.kind === 'resend'
+          ? 'EMAIL_PROVIDER_NOT_CONFIGURED: Resend needs EMAIL_PROVIDER_API_KEY and EMAIL_FROM_ADDRESS.'
+          : 'EMAIL_PROVIDER_NOT_CONFIGURED: Missing EMAIL_PROVIDER_API_URL / EMAIL_PROVIDER_API_KEY.'
         : 'SMS_PROVIDER_NOT_CONFIGURED: Missing SMS_PROVIDER_API_URL / SMS_PROVIDER_API_KEY.';
 
       await this.persistAuditLog({
@@ -319,13 +350,19 @@ export class NotificationProviderService {
             Authorization: `Bearer ${apiKey}`,
             'Idempotency-Key': params.idempotencyKey || deliveryUuid,
           },
-          body: JSON.stringify({
-            channel: params.channel,
-            to: params.recipient,
-            subject: params.subject,
-            text: params.bodyText,
-            templateCode: params.templateCode,
-          }),
+          body: JSON.stringify(
+            emailTransport?.kind === 'resend'
+              ? { from: emailTransport.from, to: [params.recipient], subject: params.subject || 'Bankscart', text: params.bodyText }
+              : {
+                  channel: params.channel,
+                  to: params.recipient,
+                  ...(emailTransport?.from ? { from: emailTransport.from } : {}),
+                  subject: params.subject,
+                  text: params.bodyText,
+                  templateCode: params.templateCode,
+                }
+          ),
+          signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
         });
 
         if (res.ok) {

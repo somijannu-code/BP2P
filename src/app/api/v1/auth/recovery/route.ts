@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { redactInternal } from '@/lib/http/safe-error';
 import { getDb } from '@/db/client';
 import { StagingAuthService } from '@/lib/auth/staging-auth-service';
+import { isEmailDeliveryConfigured, sendPasswordResetEmail } from '@/lib/notifications/auth-emails';
 
 /**
  * POST /api/v1/auth/recovery
@@ -15,11 +16,23 @@ export async function POST(req: NextRequest) {
     const authService = new StagingAuthService(db);
 
     if (action === 'REQUEST') {
-      await authService.requestPasswordRecovery(body.email);
-      // Always return a generic response to avoid email enumeration
+      // Phase 71: the reset link only ever travels by email. It is never returned in a response.
+      // Messages never reveal whether an account exists for the email.
+      if (!isEmailDeliveryConfigured()) {
+        return NextResponse.json({
+          success: true,
+          emailDelivery: 'NOT_CONFIGURED',
+          message: "Password reset by email isn't available yet. Please contact support.",
+        });
+      }
+      const issued = await authService.requestPasswordRecovery(String(body.email || ''));
+      if (issued.issued && issued.recoveryToken) {
+        await sendPasswordResetEmail(db, { email: String(body.email || '').trim().toLowerCase(), rawToken: issued.recoveryToken });
+      }
       return NextResponse.json({
         success: true,
-        message: 'If an active account matches that email, a single-use recovery token has been issued.',
+        message:
+          "If an active account matches that email, we've sent a password reset link. It works once, for 15 minutes. If it doesn't arrive, try again or contact support.",
       });
     }
 

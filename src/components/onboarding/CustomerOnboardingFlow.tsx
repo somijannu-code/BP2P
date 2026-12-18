@@ -160,6 +160,14 @@ export function CustomerOnboardingFlow({
       if (data.devVerificationLink) {
         setDevVerificationLink(data.devVerificationLink);
         setDevToken(data.devToken);
+      } else if (data.sandboxVerificationLink) {
+        // Phase 71: email isn't set up; sandbox lets the registering user confirm directly.
+        setDevVerificationLink(data.sandboxVerificationLink);
+        setDevToken(new URL(data.sandboxVerificationLink, window.location.origin).searchParams.get('token'));
+      }
+      // Say truthfully whether the email went out.
+      if (data.emailDelivery && data.emailDelivery !== 'SENT' && data.message) {
+        setErrorMessage(data.message);
       }
 
       setCurrentScreen('EMAIL_PENDING');
@@ -295,10 +303,17 @@ export function CustomerOnboardingFlow({
         throw new Error(data.error || 'Failed to resend verification link.');
       }
 
-      setSuccessMessage('A fresh verification link has been issued.');
+      if (data.emailDelivery && data.emailDelivery !== 'SENT') {
+        setErrorMessage(data.message || "We couldn't send the verification email.");
+      } else {
+        setSuccessMessage(data.message || 'We sent you a new verification link.');
+      }
       if (data.devVerificationLink) {
         setDevVerificationLink(data.devVerificationLink);
         setDevToken(data.devToken);
+      } else if (data.sandboxVerificationLink) {
+        setDevVerificationLink(data.sandboxVerificationLink);
+        setDevToken(new URL(data.sandboxVerificationLink, window.location.origin).searchParams.get('token'));
       }
       setResendCooldown(60); // 60-second client cooldown
     } catch (err: any) {
@@ -572,10 +587,10 @@ export function CustomerOnboardingFlow({
         <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-left space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-300">
             <AlertTriangle className="w-4 h-4 text-amber-600" />
-            Sandbox Environment Simulation
+            Sandbox only
           </div>
           <p className="text-xs text-amber-800 dark:text-amber-400 leading-normal">
-            Real SMTP delivery is disabled in sandbox mode. You may simulate clicking the verification link directly:
+            Email isn&apos;t set up yet, so no email was sent. In the sandbox you can confirm your address here:
           </p>
           <Button
             type="button"
@@ -586,7 +601,7 @@ export function CustomerOnboardingFlow({
               if (devToken) handleExecuteVerification(devToken);
             }}
           >
-            Simulate Click: Confirm Email Verification
+            Confirm my email (sandbox)
           </Button>
         </div>
       )}
