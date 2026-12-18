@@ -6,6 +6,8 @@
 // Regulatory: RBI NBFC-P2P Master Directions 2025 paras 26, 28, 29, 40, 46 (Model A).
 // =============================================================================
 
+import { useLenderKycVerified } from '@/lib/client/use-lender-kyc';
+import { PRICING_POLICY_NOTICE } from '@/lib/pricing/draft-pricing-policy';
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -34,6 +36,7 @@ export default function OpportunityDetailPage() {
 
   const [loading, setLoading] = useState<boolean>(true);
   const [data, setData] = useState<any | null>(null);
+  const kycVerified = useLenderKycVerified();
   const [error, setError] = useState<string | null>(null);
   const [isCommitModalOpen, setIsCommitModalOpen] = useState<boolean>(false);
 
@@ -149,6 +152,7 @@ export default function OpportunityDetailPage() {
               <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
                 <span className="text-xs font-medium text-ink-muted block">Interest</span>
                 <span className="money text-lg text-credit">{interestRate.toFixed(2)}% a year</span>
+                <span className="text-xs text-ink-muted block">{PRICING_POLICY_NOTICE}</span>
               </div>
               <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
                 <span className="text-xs font-medium text-ink-muted block">Length</span>
@@ -259,6 +263,14 @@ export default function OpportunityDetailPage() {
               </div>
             </dl>
 
+            {kycVerified === false ? (
+              <Link
+                href="/lender/kyc"
+                className="w-full py-3 rounded-xl text-base font-semibold border border-brand-600 text-brand-700 hover:bg-brand-50 flex items-center justify-center"
+              >
+                Finish your identity check to fund loans
+              </Link>
+            ) : (
             <button
               onClick={() => setIsCommitModalOpen(true)}
               className="w-full py-3 rounded-xl text-base font-semibold bg-brand-600 text-white hover:bg-brand-700 flex items-center justify-center gap-2"
@@ -266,6 +278,7 @@ export default function OpportunityDetailPage() {
               <Coins className="w-4 h-4" aria-hidden="true" />
               Fund this loan
             </button>
+            )}
 
             <ul className="text-sm text-ink-muted space-y-1">
               <li className="flex items-center gap-1.5">

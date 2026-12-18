@@ -10,6 +10,7 @@ import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
 import { SecurityCrypto } from '@/lib/security/crypto';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
+import { kycPilotState } from '@/lib/infra/provider-status';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,8 +76,12 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      providerNotice:
-        'Live external KYC APIs (UIDAI/NSDL/CKYCR/Bank Penny-Drop) are NOT_INTEGRATED in local sandbox. Automated cases execute via simulated adapters.',
+      providerNotice: (() => {
+        const k = kycPilotState();
+        return k.live
+          ? `PAN (PAN Basic) and bank account checks run live through Deepvue${k.testersOnly ? ' for internal testers' : ''}. DigiLocker/Aadhaar and CKYC are not connected yet, so those cases come here for review.`
+          : 'Identity checks run on the sandbox simulator (live Deepvue checks are switched off). Simulated cases are marked below.';
+      })(),
       pagination: { page, limit, total: Number(countRes.rows[0]?.total || 0) },
       cases: casesRes.rows.map((r: any) => ({
         ...r,

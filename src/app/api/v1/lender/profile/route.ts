@@ -69,6 +69,19 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // Phase 71: when no bank_accounts row exists yet, show the account from the latest passed
+    // bank check (masked number and IFSC only) instead of blanks.
+    let bankFallback: { account_number_masked: string; ifsc_code: string } | null = null;
+    if (!profile.account_number_masked) {
+      const bv = await db.query<any>(
+        `SELECT account_number_masked, ifsc_code FROM bank_verification_requests
+          WHERE participant_id = $1 AND penny_drop_status = 'SUCCESS'
+          ORDER BY COALESCE(completed_at, created_at) DESC LIMIT 1;`,
+        [ctx.lenderId.toString()]
+      );
+      bankFallback = bv.rows[0] || null;
+    }
+
     // Derive Maker-Checker verified CA certification status via canonical LenderExposureService
     const exposure = await LenderExposureService.calculateLenderExposure(
       ctx.lenderId,
@@ -110,9 +123,9 @@ export async function GET(req: NextRequest) {
           },
           bankAccount: {
             bankName: profile.bank_name || null,
-            accountNumberMasked: profile.account_number_masked || null,
-            ifscCode: profile.ifsc_code || null,
-            isVerified: Boolean(profile.is_penny_drop_verified || verificationPillars.BANK_ACCOUNT?.status === 'VERIFIED'),
+            accountNumberMasked: profile.account_number_masked || bankFallback?.account_number_masked || null,
+            ifscCode: profile.ifsc_code || bankFallback?.ifsc_code || null,
+            isVerified: Boolean(profile.is_penny_drop_verified || bankFallback || verificationPillars.BANK_ACCOUNT?.status === 'VERIFIED'),
           },
           caCertificate: {
             hasValidCertificate: exposure.hasValidCaNetWorthCert,

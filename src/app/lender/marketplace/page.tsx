@@ -7,6 +7,8 @@
 // each loan themselves; nothing is matched or invested automatically.
 // =============================================================================
 
+import { useLenderKycVerified } from '@/lib/client/use-lender-kyc';
+import { PRICING_POLICY_NOTICE } from '@/lib/pricing/draft-pricing-policy';
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
@@ -29,6 +31,7 @@ import { humanizeCode } from '@/lib/ui/format';
 
 export default function LenderMarketplacePage() {
   const [listings, setListings] = useState<any[]>([]);
+  const kycVerified = useLenderKycVerified();
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,7 +94,7 @@ export default function LenderMarketplacePage() {
       {/* Page Header */}
       <LenderPageHeader
         title="Browse loans"
-        description="Loans checked by our credit team. Choose the ones you want to fund."
+        description={`Loans checked by our credit team. Choose the ones you want to fund. Interest rates: ${PRICING_POLICY_NOTICE.toLowerCase()}`}
         badge={
           <span className="inline-flex items-center gap-1 rounded-full bg-credit-soft px-2.5 py-0.5 text-xs font-semibold text-credit">
             {listings.length} open
@@ -305,6 +308,14 @@ export default function LenderMarketplacePage() {
                   >
                     See details and key facts
                   </Link>
+                  {kycVerified === false ? (
+                    <Link
+                      href="/lender/kyc"
+                      className="rounded-lg border border-brand-600 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+                    >
+                      Finish your identity check to fund loans
+                    </Link>
+                  ) : (
                   <button
                     onClick={() =>
                       setCommitmentListing({
@@ -318,6 +329,7 @@ export default function LenderMarketplacePage() {
                   >
                     Fund this loan
                   </button>
+                  )}
                 </div>
               </div>
             );

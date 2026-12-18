@@ -419,7 +419,7 @@ export function DocumentUploadField({
 export function LoanSummaryCard({
   amountPaise,
   tenureMonths,
-  interestRateBps = 1350,
+  interestRateBps,
   purpose,
   status,
   referenceNumber,
@@ -432,12 +432,16 @@ export function LoanSummaryCard({
   referenceNumber: string;
 }) {
   const principalRupees = Number(amountPaise) / 100;
-  const annualRate = interestRateBps / 100;
+  // No invented rate: the rate is set when the loan is approved and listed.
+  const hasRate = typeof interestRateBps === 'number' && interestRateBps > 0;
+  const annualRate = hasRate ? interestRateBps / 100 : 0;
   const monthlyRate = annualRate / 12 / 100;
-  const emiRupees = Math.round(
-    (principalRupees * monthlyRate * Math.pow(1 + monthlyRate, tenureMonths)) /
-      (Math.pow(1 + monthlyRate, tenureMonths) - 1)
-  );
+  const emiRupees = hasRate
+    ? Math.round(
+        (principalRupees * monthlyRate * Math.pow(1 + monthlyRate, tenureMonths)) /
+          (Math.pow(1 + monthlyRate, tenureMonths) - 1)
+      )
+    : null;
 
   return (
     <div className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
@@ -461,13 +465,15 @@ export function LoanSummaryCard({
           <span className="font-semibold text-ink dark:text-white text-sm">{tenureMonths} months</span>
         </div>
         <div>
-          <span className="text-ink-muted block">Estimated interest rate</span>
-          <span className="font-bold text-slate-900 dark:text-white text-sm">{annualRate}% p.a.</span>
+          <span className="text-ink-muted block">Interest rate</span>
+          <span className="font-bold text-slate-900 dark:text-white text-sm">
+            {hasRate ? `${annualRate}% p.a.` : 'Set when approved'}
+          </span>
         </div>
         <div>
-          <span className="text-ink-muted block">Estimated EMI</span>
+          <span className="text-ink-muted block">EMI</span>
           <span className="money text-brand-700 dark:text-brand-300 text-sm">
-            ₹{emiRupees.toLocaleString('en-IN')}/mo
+            {emiRupees !== null ? `₹${emiRupees.toLocaleString('en-IN')}/mo` : 'After approval'}
           </span>
         </div>
       </div>

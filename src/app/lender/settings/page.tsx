@@ -8,6 +8,7 @@
 // /api/v1/auth/logout, and /api/v1/onboarding/consents
 // =============================================================================
 
+import { humanizeCode } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DpdpPrivacyPanel from '@/components/privacy/DpdpPrivacyPanel';
@@ -135,7 +136,7 @@ export default function LenderSettingsPage() {
       if (!res.ok || !data.success) {
         throw new Error(data.error || `Failed to ${action.toLowerCase()} consent.`);
       }
-      setConsentMsg(`Consent updated (${action}) for ${purposeCode}.`);
+      setConsentMsg(action === 'GRANT' ? 'Consent given.' : 'Consent withdrawn.');
     } catch (err: any) {
       setConsentErr(err.message);
     }
@@ -272,30 +273,30 @@ export default function LenderSettingsPage() {
             ) : (
               purposes.slice(0, 4).map((p: any) => (
                 <div
-                  key={p.purpose_code}
+                  key={p.purposeCode}
                   className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-2"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-800 dark:text-slate-200">
-                      {p.purpose_code}
+                      {p.title || humanizeCode(p.purposeCode)}
                     </span>
                     <span className="text-xs font-semibold text-slate-500">
-                      {p.legal_basis || 'CONSENT'}
+                      {p.isMandatory ? 'Required' : 'Optional'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 leading-snug">{p.description}</p>
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => handleConsentAction(p.purpose_code, 'GRANT')}
+                      onClick={() => handleConsentAction(p.purposeCode, 'GRANT')}
                       className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
                     >
                       Grant / Renew
                     </button>
-                    {!p.is_mandatory && (
+                    {!p.isMandatory && (
                       <button
                         type="button"
-                        onClick={() => handleConsentAction(p.purpose_code, 'WITHDRAW')}
+                        onClick={() => handleConsentAction(p.purposeCode, 'WITHDRAW')}
                         className="px-2.5 py-1 rounded text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
                       >
                         Withdraw

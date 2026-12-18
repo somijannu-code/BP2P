@@ -9,6 +9,18 @@ import { MigrationRunner } from '../../src/db/migrate';
 import { MarketplaceService } from '../../src/lib/marketplace/service';
 import path from 'path';
 
+/** Phase 71: commitments require a real preview row; tests store one for the exact lender, listing and amount. */
+async function seedPreview(dbc: any, listingId: bigint, lenderId: bigint, amountPaise: bigint): Promise<string> {
+  const uuid = `tp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  await dbc.query(
+    `INSERT INTO lender_investment_previews (preview_uuid, listing_id, lender_id, proposed_amount_paise,
+       indicative_net_irr_bps, estimated_monthly_payout_paise, disclosures_version, expires_at, kfs_hash)
+     VALUES ($1, $2, $3, $4, 0, 0, 'test', NOW() + INTERVAL '10 minutes', NULL);`,
+    [uuid, listingId.toString(), lenderId.toString(), amountPaise.toString()]
+  );
+  return uuid;
+}
+
 export async function runMarketplaceTests(): Promise<{ passed: number; failed: number; errors: string[] }> {
   let passed = 0;
   let failed = 0;
@@ -198,7 +210,7 @@ export async function runMarketplaceTests(): Promise<{ passed: number; failed: n
     try {
       await MarketplaceService.commitInvestmentWithConsent(
         {
-          previewUuid: 'dummy_preview',
+          previewUuid: await seedPreview(db, listingId, 712n, 2500000n),
           lenderId: 712n,
           listingId,
           amountPaise: 2500000n, // ₹25,000 requested but only ₹20,000 remains!
@@ -223,7 +235,7 @@ export async function runMarketplaceTests(): Promise<{ passed: number; failed: n
   try {
     const commit2 = await MarketplaceService.commitInvestmentWithConsent(
       {
-        previewUuid: 'preview_712',
+        previewUuid: await seedPreview(db, listingId, 712n, 2000000n),
         lenderId: 712n,
         listingId,
         amountPaise: 2000000n, // Exactly ₹20,000

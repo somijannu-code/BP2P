@@ -92,7 +92,8 @@ export class LenderAuthHelper {
     }
 
     let lenderId: bigint;
-    let fullName = 'Institutional Lender';
+    // Phase 71: no invented name; the verified legal name is used once identity is checked.
+    let fullName = '';
     let kycStatus = 'PENDING';
     let hasCaNetWorthCert = Boolean(row.has_valid_ca_net_worth_cert);
 
@@ -145,7 +146,7 @@ export class LenderAuthHelper {
       lenderId,
       role: auth.role || 'LENDER',
       fullName,
-      email: row.email || `${fullName.toLowerCase().replace(/\s+/g, '.')}@bankscart.internal`,
+      email: row.email || '',
       kycStatus,
       isOperations: Boolean(auth.isOperations || auth.role === 'ADMIN'),
       hasCaNetWorthCert,

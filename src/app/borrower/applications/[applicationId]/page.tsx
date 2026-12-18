@@ -75,7 +75,7 @@ export default function ApplicationDetailPage() {
   const applicationId = params?.applicationId as string;
 
   const [application, setApplication] = useState<ApplicationDetail | null>(null);
-  const [listing, setListing] = useState<{ status: string; targetPaise: string; fundedPaise: string } | null>(null);
+  const [listing, setListing] = useState<{ status: string; targetPaise: string; fundedPaise: string; interestRateBps?: number } | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionInProgress, setActionInProgress] = useState(false);
@@ -351,6 +351,7 @@ export default function ApplicationDetailPage() {
             purpose={application.loanPurpose}
             status={application.status}
             referenceNumber={refNumber}
+            interestRateBps={listing?.interestRateBps}
           />
 
           {/* Institutional Underwriting Status */}

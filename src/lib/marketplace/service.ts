@@ -8,6 +8,7 @@ import { PostgresConnectionManager } from '../../db/client';
 import { Money } from '../financial/money';
 import { P2PSubledgerService } from '../financial/subledger';
 import { LoanPricingService } from '../pricing/pricing';
+import { priceForScore, aprBpsFor, PRICING_POLICY_VERSION } from '../pricing/draft-pricing-policy';
 import { RedisService } from '../infra/redis';
 import { SecurityCrypto } from '../security/crypto';
 import { mapIncomeToBracket, mapOccupationToIndustry } from './taxonomy';
@@ -584,13 +585,9 @@ export class MarketplaceService {
     const client = db || (await PostgresConnectionManager.getClient());
 
     // 2. Validate Preview Token (Tamper-proofing, expiry and BOLA protection)
-    const isMockTestPreview =
-      !params.previewUuid ||
-      params.previewUuid.startsWith('test_') ||
-      params.previewUuid.startsWith('dummy_') ||
-      params.previewUuid.startsWith('preview_') ||
-      params.previewUuid === 'direct_preview';
-    if (!isMockTestPreview) {
+    // Phase 71: every commitment must carry a real, unexpired preview for this lender, listing and
+    // amount. (There used to be a bypass for 'test_' / 'dummy_' / 'preview_' tokens.)
+    {
       const prevRes = await client.query(
         `SELECT * FROM lender_investment_previews WHERE preview_uuid = $1;`,
         [params.previewUuid]
@@ -1293,22 +1290,10 @@ export class MarketplaceService {
 
     // Score and Risk Category
     const internalScore = Number(uwAssessment.internal_score);
-    let riskGrade: 'GRADE_A' | 'GRADE_B' | 'GRADE_C' | 'GRADE_D' = 'GRADE_B';
-    let indicativeInterestRateBps = 1650;
-
-    if (internalScore >= 850) {
-      riskGrade = 'GRADE_A';
-      indicativeInterestRateBps = 1350;
-    } else if (internalScore >= 750) {
-      riskGrade = 'GRADE_B';
-      indicativeInterestRateBps = 1650;
-    } else if (internalScore >= 680) {
-      riskGrade = 'GRADE_C';
-      indicativeInterestRateBps = 2000;
-    } else {
-      riskGrade = 'GRADE_D';
-      indicativeInterestRateBps = 2500;
-    }
+    // Phase 71: grade and rate from the versioned (draft) pricing policy.
+    const priced = priceForScore(internalScore);
+    const riskGrade = priced.grade;
+    const indicativeInterestRateBps = priced.interestRateBps;
 
     const allowedRiskCategories = new Set([
       'LOW_RISK',
@@ -1328,9 +1313,10 @@ export class MarketplaceService {
       : riskGrade === 'GRADE_B'
       ? 'MODERATE_RISK'
       : 'HIGH_RISK';
-    const aprBps = indicativeInterestRateBps + 200;
     const principalPaise = eligibility.requestedAmountPaise;
     const tenureMonths = eligibility.requestedTenureMonths;
+    // APR from the fees actually charged (platform fee + GST), not an invented markup.
+    const aprBps = aprBpsFor(principalPaise, indicativeInterestRateBps, tenureMonths);
     const listingUuid = SecurityCrypto.generatePublicUuid();
 
     const minSlicePaise = 50000n;
@@ -1394,7 +1380,7 @@ export class MarketplaceService {
         listing.id.toString(),
         params.loanRequestId,
         params.actorUserId.toString(),
-        'Staged from approved borrower loan request for Operations Maker review',
+        `Staged from approved borrower loan request for Operations Maker review; pricing policy ${PRICING_POLICY_VERSION} (draft, pending board approval)`,
       ]
     );
 

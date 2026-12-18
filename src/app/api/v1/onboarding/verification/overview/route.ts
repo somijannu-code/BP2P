@@ -8,6 +8,8 @@ import { internalErrorMessage } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
+import { PostgresConnectionManager } from '@/db/client';
+import { liveKycActive, participantEmailFor } from '@/lib/kyc/providers/live-checks';
 
 export async function GET(req: NextRequest) {
   try {
@@ -23,9 +25,15 @@ export async function GET(req: NextRequest) {
 
     const overview = await VerificationService.getVerificationOverview(authUserId);
 
+    // Phase 71: tell the screen whether PAN/bank checks run live (Deepvue) or simulated, so sandbox
+    // test presets are only offered when nothing real is called.
+    const db = await PostgresConnectionManager.getClient();
+    const liveChecksActive = liveKycActive(await participantEmailFor(db, { authUserId }));
+
     return NextResponse.json({
       success: true,
       overview,
+      liveChecksActive,
     });
   } catch (err: any) {
     return NextResponse.json(

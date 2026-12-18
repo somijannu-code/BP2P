@@ -54,12 +54,17 @@ export async function GET(
     // borrower whether lenders can actually see it and how far funding has got.
     const db = await PostgresConnectionManager.getClient();
     const listingRes = await db.query(
-      `SELECT status, target_principal_paise, funded_principal_paise FROM marketplace_listings WHERE loan_request_id = $1 LIMIT 1;`,
+      `SELECT status, target_principal_paise, funded_principal_paise, interest_rate_bps FROM marketplace_listings WHERE loan_request_id = $1 LIMIT 1;`,
       [params.id]
     );
     const l = listingRes.rows[0];
     const listing = l
-      ? { status: String(l.status), targetPaise: String(l.target_principal_paise), fundedPaise: String(l.funded_principal_paise || 0) }
+      ? {
+          status: String(l.status),
+          targetPaise: String(l.target_principal_paise),
+          fundedPaise: String(l.funded_principal_paise || 0),
+          interestRateBps: l.interest_rate_bps === null || l.interest_rate_bps === undefined ? undefined : Number(l.interest_rate_bps),
+        }
       : null;
 
     return NextResponse.json({

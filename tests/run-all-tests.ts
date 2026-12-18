@@ -144,6 +144,9 @@ import { runPhase70EndOfLoanTests } from './phase-70/end-of-loan.test';
 import { runPhase70JourneyTests } from './phase-70/journey-after-funding.test';
 import { runPhase70LiveIdentityTests } from './phase-70/live-identity-checks.test';
 import { runPhase70NotesAccessTests } from './phase-70/notes-and-access.test';
+import { runPhase71EmailTests } from './phase-71/email-delivery.test';
+import { runPhase71NoInventedValuesTests } from './phase-71/no-invented-values.test';
+import { runPhase71RatesLabelsTests } from './phase-71/rates-and-labels.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -299,6 +302,9 @@ async function main() {
     { name: 'Phase 70 journey after funding', fn: runPhase70JourneyTests },
     { name: 'Phase 70 live PAN and bank checks', fn: runPhase70LiveIdentityTests },
     { name: 'Phase 70 review notes and access', fn: runPhase70NotesAccessTests },
+    { name: 'Phase 71 email delivery', fn: runPhase71EmailTests },
+    { name: 'Phase 71 no invented values', fn: runPhase71NoInventedValuesTests },
+    { name: 'Phase 71 rates and labels', fn: runPhase71RatesLabelsTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

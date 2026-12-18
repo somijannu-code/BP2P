@@ -13,6 +13,18 @@ import { MarketplaceService } from '../src/lib/marketplace/service';
 import { BorrowerApplicationService } from '../src/lib/borrower/application';
 import { LedgerService } from '../src/lib/financial/ledger';
 
+/** Phase 71: commitments require a real preview row; tests store one for the exact lender, listing and amount. */
+async function seedPreview(dbc: any, listingId: bigint, lenderId: bigint, amountPaise: bigint): Promise<string> {
+  const uuid = `tp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  await dbc.query(
+    `INSERT INTO lender_investment_previews (preview_uuid, listing_id, lender_id, proposed_amount_paise,
+       indicative_net_irr_bps, estimated_monthly_payout_paise, disclosures_version, expires_at, kfs_hash)
+     VALUES ($1, $2, $3, $4, 0, 0, 'test', NOW() + INTERVAL '10 minutes', NULL);`,
+    [uuid, listingId.toString(), lenderId.toString(), amountPaise.toString()]
+  );
+  return uuid;
+}
+
 export async function runPhase11RetailMarketplaceTests(): Promise<{ passed: number; failed: number; errors: string[] }> {
   console.log('\n--- Running Phase 11 Retail P2P Marketplace Product Tests ---');
   let passed = 0;
@@ -82,6 +94,7 @@ export async function runPhase11RetailMarketplaceTests(): Promise<{ passed: numb
   await client.query(`DELETE FROM loan_allocations WHERE loan_id = 9101;`);
   await client.query(`DELETE FROM lender_approvals WHERE loan_id = 9101;`);
   await client.query(`DELETE FROM lender_consent_records WHERE listing_id = 9101;`);
+  await client.query(`DELETE FROM lender_investment_previews WHERE listing_id = 9101;`);
   await client.query(`DELETE FROM marketplace_listings WHERE id = 9101;`);
 
   await client.query(`
@@ -103,7 +116,7 @@ export async function runPhase11RetailMarketplaceTests(): Promise<{ passed: numb
     let consentRejected = false;
     try {
       await MarketplaceService.commitInvestmentWithConsent({
-        previewUuid: 'test_preview_1',
+        previewUuid: await seedPreview(client, 9101n, testLender1, 1000000n),
         lenderId: testLender1,
         listingId: 9101n,
         amountPaise: 1000000n,
@@ -138,7 +151,7 @@ export async function runPhase11RetailMarketplaceTests(): Promise<{ passed: numb
   await test('Mkt 3: Cumulative allocations to same borrower exceeding ₹50,000 are rejected', async () => {
     // Slice 1: ₹30,000 from Lender 1
     const slice1Result = await MarketplaceService.commitInvestmentWithConsent({
-      previewUuid: 'test_preview_slice1',
+      previewUuid: await seedPreview(client, 9101n, testLender1, 3000000n),
       lenderId: testLender1,
       listingId: 9101n,
       amountPaise: 3000000n, // ₹30,000
@@ -153,7 +166,7 @@ export async function runPhase11RetailMarketplaceTests(): Promise<{ passed: numb
     let cumulativeCapRejected = false;
     try {
       await MarketplaceService.commitInvestmentWithConsent({
-        previewUuid: 'test_preview_slice2_excess',
+        previewUuid: await seedPreview(client, 9101n, testLender1, 2500000n),
         lenderId: testLender1,
         listingId: 9101n,
         amountPaise: 2500000n, // ₹25,000
@@ -171,7 +184,7 @@ export async function runPhase11RetailMarketplaceTests(): Promise<{ passed: numb
   await test('Mkt 4: Multi-lender fractional slices fund loan to exactly 100% (3 independent lenders)', async () => {
     // Lender 2 commits ₹10,000
     const slice2Result = await MarketplaceService.commitInvestmentWithConsent({
-      previewUuid: 'test_preview_slice2_lender2',
+      previewUuid: await seedPreview(client, 9101n, testLender2, 1000000n),
       lenderId: testLender2,
       listingId: 9101n,
       amountPaise: 1000000n,
@@ -184,7 +197,7 @@ export async function runPhase11RetailMarketplaceTests(): Promise<{ passed: numb
 
     // Lender 3 commits remaining ₹10,000 -> 100%
     const slice3Result = await MarketplaceService.commitInvestmentWithConsent({
-      previewUuid: 'test_preview_slice3_lender3',
+      previewUuid: await seedPreview(client, 9101n, testLender3, 1000000n),
       lenderId: testLender3,
       listingId: 9101n,
       amountPaise: 1000000n,
@@ -202,7 +215,7 @@ export async function runPhase11RetailMarketplaceTests(): Promise<{ passed: numb
     let overfundRejected = false;
     try {
       await MarketplaceService.commitInvestmentWithConsent({
-        previewUuid: 'test_preview_overfund',
+        previewUuid: await seedPreview(client, 9101n, testLender2, 50000n),
         lenderId: testLender2,
         listingId: 9101n,
         amountPaise: 50000n,
@@ -319,6 +332,7 @@ export async function runPhase11RetailMarketplaceTests(): Promise<{ passed: numb
   // Cleanup test records
   await client.query(`DELETE FROM listing_state_history WHERE listing_id = 9101;`);
   await client.query(`DELETE FROM lender_consent_records WHERE listing_id = 9101;`);
+  await client.query(`DELETE FROM lender_investment_previews WHERE listing_id = 9101;`);
   await client.query(`DELETE FROM lender_approvals WHERE loan_id = 9101;`);
   await client.query(`DELETE FROM loan_allocations WHERE loan_id = 9101;`);
   await client.query(`DELETE FROM marketplace_listings WHERE id = 9101;`);

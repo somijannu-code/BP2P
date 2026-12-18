@@ -57,7 +57,7 @@ export default function AdminServicingPage() {
       <LoanClosurePanel />
 
       <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
-        {data.dashboard?.simulationNotice || 'Repayment data here is simulated.'} Escrow bank connection: <strong>{adminLabel(data.settlementTruthfulness?.escrowRailStatus)}</strong>. Real bank settlements recorded: {data.settlementTruthfulness?.actualBankSettlementsCount ?? 0}.
+        Sandbox: repayment data here is simulated and no real money moves. Escrow bank connection: <strong>{adminLabel(data.settlementTruthfulness?.escrowRailStatus)}</strong>. Real bank settlements recorded: {data.settlementTruthfulness?.actualBankSettlementsCount ?? 0}.
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">

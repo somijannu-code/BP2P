@@ -116,7 +116,7 @@ export default function LenderDashboardPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title={`Welcome, ${formatPersonName(lender.fullName) || 'lender'}`}
+        title={formatPersonName(lender.fullName) ? `Welcome, ${formatPersonName(lender.fullName)}` : 'Welcome'}
         description="See how much you can still lend, the loans you've chosen, and what they've repaid."
         badge={<KycStatusIndicator status={lender.kycStatus} />}
         actions={

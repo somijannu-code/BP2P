@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { AgreeToTerms } from '@/components/ui/TermsConsent';
+import { DRAFT_RATE_RANGE_BPS } from '@/lib/pricing/draft-pricing-policy';
 
 const WIZARD_STEPS: StepItem[] = [
   { number: 1, title: 'Amount' },
@@ -72,7 +73,6 @@ export default function LoanApplyPage() {
     amount: '100000',
     tenureMonths: '12',
     purpose: 'Debt Consolidation',
-    maxInterestRate: '14.5',
 
     // Step 2: identity is read from the verified record (no fields here)
 
@@ -247,17 +247,23 @@ export default function LoanApplyPage() {
   // Financial calculations
   const principal = parseFloat(formData.amount) || 0;
   const tenure = parseInt(formData.tenureMonths, 10) || 12;
-  const annualRate = parseFloat(formData.maxInterestRate) || 14;
-  const monthlyRate = annualRate / 12 / 100;
-  const estimatedEmi =
-    principal > 0 && tenure > 0 && monthlyRate > 0
-      ? Math.round(
-          (principal * monthlyRate * Math.pow(1 + monthlyRate, tenure)) /
-            (Math.pow(1 + monthlyRate, tenure) - 1)
-        )
+  // The rate is set by the (draft) pricing policy once the application is assessed, so the
+  // estimate is shown as a range across the policy's rates, not a single invented rate.
+  const emiAt = (rateBps: number) => {
+    const r = rateBps / 100 / 12 / 100;
+    return principal > 0 && tenure > 0 && r > 0
+      ? Math.round((principal * r * Math.pow(1 + r, tenure)) / (Math.pow(1 + r, tenure) - 1))
       : 0;
-  const totalRepayment = estimatedEmi * tenure;
-  const totalInterest = totalRepayment - principal;
+  };
+  const rateLowPct = DRAFT_RATE_RANGE_BPS.min / 100;
+  const rateHighPct = DRAFT_RATE_RANGE_BPS.max / 100;
+  const emiLow = emiAt(DRAFT_RATE_RANGE_BPS.min);
+  const emiHigh = emiAt(DRAFT_RATE_RANGE_BPS.max);
+  // Affordability is checked against the highest possible EMI (the cautious figure).
+  const estimatedEmi = emiHigh;
+  const totalInterestLow = emiLow * tenure - principal;
+  const totalInterestHigh = emiHigh * tenure - principal;
+  const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
   // FOIR calculation
   const monthlyIncomeVal = parseFloat(formData.monthlyIncome) || 0;
@@ -526,31 +532,31 @@ export default function LoanApplyPage() {
                 <div className="flex items-center gap-2 mb-3">
                   <Percent className="w-4 h-4 text-blue-600" />
                   <span className="text-xs font-bold text-blue-900 dark:text-blue-300">
-                    Estimated Repayment Schedule
+                    What you might repay
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
-                    <span className="text-xs text-slate-500 block font-medium">Estimated EMI</span>
+                    <span className="text-xs text-slate-500 block font-medium">EMI</span>
                     <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
-                      ₹{estimatedEmi.toLocaleString('en-IN')}/mo
+                      {rupees(emiLow)}–{rupees(emiHigh)}/mo
                     </span>
                   </div>
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
                     <span className="text-xs text-slate-500 block font-medium">Total interest</span>
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
-                      ₹{totalInterest.toLocaleString('en-IN')}
+                      {rupees(totalInterestLow)}–{rupees(totalInterestHigh)}
                     </span>
                   </div>
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
                     <span className="text-xs text-slate-500 block font-medium">Total to repay</span>
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
-                      ₹{totalRepayment.toLocaleString('en-IN')}
+                      {rupees(emiLow * tenure)}–{rupees(emiHigh * tenure)}
                     </span>
                   </div>
                 </div>
                 <p className="text-xs text-slate-500 mt-2 text-center">
-                  Estimate at 14.5% a year on a reducing balance. Your actual rate is set when your application is reviewed.
+                  Your rate will be between {rateLowPct}% and {rateHighPct}% a year, depending on your assessment. Draft pricing, pending board approval.
                 </p>
               </div>
             </div>
@@ -849,9 +855,9 @@ export default function LoanApplyPage() {
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">Estimated EMI</span>
+                    <span className="text-slate-500 block">EMI (depends on your rate)</span>
                     <span className="font-bold text-blue-600 dark:text-blue-400 text-base">
-                      ₹{estimatedEmi.toLocaleString('en-IN')}/mo
+                      {rupees(emiLow)}–{rupees(emiHigh)}/mo
                     </span>
                   </div>
                 </div>

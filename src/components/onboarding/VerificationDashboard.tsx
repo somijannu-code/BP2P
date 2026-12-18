@@ -77,6 +77,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
   // Overview data
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<VerificationOverviewData | null>(null);
+  const [showTestPresets, setShowTestPresets] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // PAN Sandbox Form States
@@ -118,6 +119,8 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
       const data = await res.json();
       if (res.ok && data.success) {
         setOverview(data.overview);
+        // Sandbox test presets only when the checks are simulated (never against live Deepvue).
+        setShowTestPresets(data.liveChecksActive === false);
       }
     })
       .catch((err: any) => {
@@ -536,6 +539,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
 
           <CardContent className="p-5 space-y-5">
             {/* Quick Test Scenarios */}
+            {showTestPresets && (
             <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 Quick Synthetic Test Presets
@@ -583,6 +587,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 </button>
               </div>
             </div>
+            )}
 
             <form onSubmit={handleExecutePAN} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -712,6 +717,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
 
           <CardContent className="p-5 space-y-5">
             {/* Quick Test Presets */}
+            {showTestPresets && (
             <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 Quick Synthetic Test Presets
@@ -761,6 +767,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 </button>
               </div>
             </div>
+            )}
 
             <form onSubmit={handleExecuteBank} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

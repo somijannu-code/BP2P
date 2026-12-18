@@ -3,6 +3,7 @@
 // 1) An operations maker creates the listing; 2) a maker recommends it; 3) a different checker
 // publishes or rejects it. Every decision needs the reviewer's own note. Lenders then choose each
 // listing themselves (Model A): nothing is matched or allocated automatically.
+import { PRICING_POLICY_NOTICE } from '@/lib/pricing/draft-pricing-policy';
 import React, { useCallback, useEffect, useState } from 'react';
 import { getAdminCsrfHeaders } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
@@ -174,7 +175,9 @@ export function ListingPipeline({ onChanged }: { onChanged?: () => void }) {
 
       {pending.length > 0 && (
         <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-rule dark:divide-slate-800">
-          <p className="px-4 py-3 text-sm font-semibold text-ink dark:text-white">Listings waiting for review</p>
+          <p className="px-4 py-3 text-sm font-semibold text-ink dark:text-white">
+            Listings waiting for review <span className="font-normal text-xs text-ink-muted">· Rates: {PRICING_POLICY_NOTICE}</span>
+          </p>
           {pending.map((l) => (
             <div key={l.id} className="px-4 py-3 flex flex-wrap items-start justify-between gap-3 text-sm">
               <div>

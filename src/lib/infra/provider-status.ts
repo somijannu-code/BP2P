@@ -20,6 +20,7 @@ import { NotificationProviderService } from '../notifications/provider';
 import { CloudBackupService } from './cloud-backup';
 import { FinancialExecutionGate } from '../safety/execution-gate';
 import { SessionManager } from '../auth/session';
+import { evaluateKycProviderPilot } from '../kyc/providers/provider-pilot';
 
 export type ProviderConnectionStatus =
   | 'CONNECTED_AND_VERIFIED'
@@ -161,6 +162,7 @@ export class ProviderStatusService {
       // Optional table fallback
     }
 
+    const kycPilotLive = kycPilotState();
     const entries: ProviderStatusEntry[] = [];
 
     // 1. PostgreSQL 16 Database
@@ -402,9 +404,26 @@ export class ProviderStatusService {
         },
         liveExecutionGateLocked: !gate.liveESignEnabled,
       },
+      // Phase 71: identity checks (PAN Basic + bank penny drop) run live through the Deepvue pilot
+      // when it is switched on; DigiLocker, CKYCR and the credit bureaus stay simulated.
+      {
+        providerKey: 'kyc_identity_live',
+        providerName: 'Identity checks: PAN Basic and bank account (Deepvue)',
+        category: 'REGULATED_FINANCIAL',
+        environment: finEnv,
+        status: kycPilotLive.live ? 'CONNECTED_NOT_VERIFIED' : 'SIMULATED',
+        lastVerifiedAt: null,
+        lastFailureAt: null,
+        errorSummary: kycPilotLive.live ? null : kycPilotLive.reason,
+        healthCheckResult: {
+          mode: kycPilotLive.live ? (kycPilotLive.testersOnly ? 'DEEPVUE_LIVE_INTERNAL_TESTERS' : 'DEEPVUE_LIVE_ALL_PARTICIPANTS') : 'SANDBOX_SIMULATOR',
+          checks: kycPilotLive.live ? 'PAN_BASIC, BANK_PENNY_DROP' : null,
+        },
+        liveExecutionGateLocked: !kycPilotLive.live,
+      },
       {
         providerKey: 'kyc_cicra_bureaus',
-        providerName: 'PAN / DigiLocker / CKYCR / 4 CICRA Credit Bureaus',
+        providerName: 'DigiLocker / CKYCR / 4 CICRA Credit Bureaus',
         category: 'REGULATED_FINANCIAL',
         environment: finEnv,
         status: 'SIMULATED',
@@ -426,4 +445,12 @@ export class ProviderStatusService {
 
     return entries;
   }
+}
+
+/** Whether the Deepvue identity-check pilot is live (for everyone, or for internal testers only). */
+export function kycPilotState(env: NodeJS.ProcessEnv = process.env): { live: boolean; testersOnly: boolean; reason: string } {
+  const d = evaluateKycProviderPilot(env, null);
+  if (d.allowed) return { live: true, testersOnly: false, reason: d.reason };
+  if (d.reason === 'participant is not an internal pilot tester') return { live: true, testersOnly: true, reason: 'live for internal testers only' };
+  return { live: false, testersOnly: false, reason: d.reason };
 }
