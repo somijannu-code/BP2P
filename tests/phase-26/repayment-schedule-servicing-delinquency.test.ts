@@ -846,7 +846,7 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     const l1Dashboard = await DashboardService.getLenderDashboard(sc.lender1Id, db);
 
     assert.strictEqual(l1Dashboard.lenderId, sc.lender1Id);
-    assert.strictEqual(l1Dashboard.simulationNotice, 'SIMULATED_REPAYMENT_ATTRIBUTION — NO LENDER PAYOUT EXECUTED');
+    assert.strictEqual(l1Dashboard.simulationNotice, 'Sandbox: no real money moves. Repayments and lender payouts here are simulated.');
     assert.strictEqual(l1Dashboard.participations.length, 1);
     assert.strictEqual(l1Dashboard.participations[0].shareBps, 6000);
     assert.strictEqual(l1Dashboard.participations[0].borrowerPseudonym, `Borrower #B-${sc.borrowerId}`);
@@ -6558,9 +6558,9 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     }
   });
 
-  await test('PHASE-26.1.3.5-AUDIT-07: Full 56 migrations inventory audit (001 to 056 verified)', async () => {
+  await test('PHASE-26.1.3.5-AUDIT-07: Full 58 migrations inventory audit (001 to 058 verified)', async () => {
     const migRes = await db.query<any>(`SELECT version FROM schema_migrations ORDER BY version ASC;`);
-    assert.strictEqual(migRes.rows.length, 56, 'Exact migration count is 56 (001 through 056)');
+    assert.strictEqual(migRes.rows.length, 58, 'Exact migration count is 58 (001 through 058)');
     assert.strictEqual(migRes.rows[0].version, '001');
     assert.strictEqual(migRes.rows[35].version, '036');
     assert.strictEqual(migRes.rows[36].version, '037');
@@ -6583,6 +6583,8 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     assert.strictEqual(migRes.rows[53].version, '054');
     assert.strictEqual(migRes.rows[54].version, '055');
     assert.strictEqual(migRes.rows[55].version, '056');
+    assert.strictEqual(migRes.rows[56].version, '057');
+    assert.strictEqual(migRes.rows[57].version, '058');
   });
 
   return { passed, failed, errors };

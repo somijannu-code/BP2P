@@ -192,7 +192,7 @@ export class DashboardService {
 
     return {
       lenderId,
-      simulationNotice: 'SIMULATED_REPAYMENT_ATTRIBUTION — NO LENDER PAYOUT EXECUTED',
+      simulationNotice: 'Sandbox: no real money moves. Repayments and lender payouts here are simulated.',
       totalCommittedPaise: totalCommitted,
       totalPrincipalReceivedPaise: totalPrincipalReceived,
       totalInterestReceivedPaise: totalInterestReceived,

@@ -23,6 +23,15 @@ import {
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { humanizeCode } from '@/lib/ui/format';
+
+// Plain labels for the internal transaction codes (the CSV export keeps the codes).
+const LABELS: Record<string, string> = {
+  SIMULATED_REPAYMENT_ATTRIBUTION: 'Repayment received',
+  ATTRIBUTED_SIMULATED: 'Sandbox',
+  COMMITMENT_RECORDED: 'Commitment',
+};
+const label = (code: string) => LABELS[code] || humanizeCode(code);
 
 export default function LenderTransactionsPage() {
   const [loading, setLoading] = useState<boolean>(true);
@@ -218,7 +227,7 @@ export default function LenderTransactionsPage() {
                     </td>
                     <td className="px-5 py-4">
                       <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        {t.type.replace(/_/g, ' ')}
+                        {label(t.type)}
                       </span>
                     </td>
                     <td className="px-5 py-4 text-slate-500">
@@ -234,7 +243,7 @@ export default function LenderTransactionsPage() {
                     </td>
                     <td className="px-5 py-4 text-right">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                        {t.status.replace(/_/g, ' ')}
+                        {label(t.status)}
                       </span>
                     </td>
                   </tr>

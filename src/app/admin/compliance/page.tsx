@@ -9,6 +9,11 @@ import {
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { humanizeCode } from '@/lib/ui/format';
+
+/** Shows stored codes inside free text (e.g. NOT_INTEGRATED) as plain words; stored data is unchanged. */
+const plainCodes = (text?: string | null) =>
+  String(text || '').replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, (code) => humanizeCode(code).toLowerCase());
 import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
 import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
 
@@ -85,7 +90,7 @@ export default function AdminComplianceCentrePage() {
               <tr key={t.id}>
                 <td className="px-4 py-3">
                   <div className="font-bold">{t.title}</div>
-                  <div className="text-xs text-slate-500">{t.regulatory_reference || t.category} • {t.evidence_summary}</div>
+                  <div className="text-xs text-slate-500">{plainCodes(t.regulatory_reference || t.category)} • {plainCodes(t.evidence_summary)}</div>
                 </td>
                 <td className="px-4 py-3 space-x-1">
                   <AdminStatusBadge status={t.status} />

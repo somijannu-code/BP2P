@@ -188,7 +188,7 @@ export default function LenderAgreementsPage() {
                   <th className="px-5 py-3.5">Terms</th>
                   <th className="px-5 py-3.5">Monthly EMI</th>
                   <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-5 py-3.5 text-right sticky right-0 bg-slate-50 dark:bg-slate-800">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -235,13 +235,14 @@ export default function LenderAgreementsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-4 text-right">
+                      {/* Kept visible on narrow screens: the action column sticks to the right edge. */}
+                      <td className="px-5 py-4 text-right sticky right-0 bg-white dark:bg-slate-900 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.15)]">
                         <button
                           onClick={() => handleInspect(a.id)}
                           disabled={inspectLoading}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors inline-flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
                         >
-                          <Eye className="w-3.5 h-3.5" /> Inspect & Execute
+                          <Eye className="w-3.5 h-3.5" /> Review and sign
                         </button>
                       </td>
                     </tr>

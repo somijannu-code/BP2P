@@ -215,7 +215,7 @@ export function LoanAgreementManagementConsole({
         headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({
           interestRateBps: reviseRateBps ? parseInt(reviseRateBps, 10) : undefined,
-          reason: reviseReason || 'Terms revised due to counterparty request',
+          reason: reviseReason.trim(),
         }),
       });
       const data = await res.json();
@@ -442,13 +442,13 @@ export function LoanAgreementManagementConsole({
                   type="text"
                   value={reviseReason}
                   onChange={(e) => setReviseReason(e.target.value)}
-                  placeholder="e.g. Counterparty negotiation"
+                  placeholder="Your reason, in your own words (at least 10 characters)"
                   className="w-full text-xs p-2 border border-gray-300 rounded"
                 />
               </div>
               <button
                 onClick={handleRevise}
-                disabled={actionLoading || (!reviseRateBps && !reviseReason)}
+                disabled={actionLoading || reviseReason.trim().length < 10}
                 className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium rounded transition disabled:opacity-50"
               >
                 Invalidate & Generate New Version

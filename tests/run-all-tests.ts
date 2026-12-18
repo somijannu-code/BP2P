@@ -148,6 +148,9 @@ import { runPhase71EmailTests } from './phase-71/email-delivery.test';
 import { runPhase71NoInventedValuesTests } from './phase-71/no-invented-values.test';
 import { runPhase71RatesLabelsTests } from './phase-71/rates-and-labels.test';
 import { runPhase71JourneyFixTests } from './phase-71/journey-fixes.test';
+import { runPhase72IdentityTests } from './phase-72/digilocker-selfie.test';
+import { runPhase72LeftoversTests } from './phase-72/leftovers.test';
+import { runPhase72OpsTests } from './phase-72/ops-plumbing.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -307,6 +310,9 @@ async function main() {
     { name: 'Phase 71 no invented values', fn: runPhase71NoInventedValuesTests },
     { name: 'Phase 71 rates and labels', fn: runPhase71RatesLabelsTests },
     { name: 'Phase 71 end-to-end journey fixes', fn: runPhase71JourneyFixTests },
+    { name: 'Phase 72 DigiLocker Aadhaar and selfie checks', fn: runPhase72IdentityTests },
+    { name: 'Phase 72 CI and leftovers', fn: runPhase72LeftoversTests },
+    { name: 'Phase 72 scheduled jobs, alerts, sanctions', fn: runPhase72OpsTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

@@ -607,7 +607,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
     assert.strictEqual(res.status, 200);
 
     const json = await res.json();
-    assert.strictEqual(json.data.simulationNotice, 'SIMULATED_REPAYMENT_ATTRIBUTION — NO LENDER PAYOUT EXECUTED');
+    assert.strictEqual(json.data.simulationNotice, 'Sandbox: no real money moves. Repayments and lender payouts here are simulated.');
   });
 
   await test('SRV-I-03: Participation detail & reducing-balance installment schedule query succeeds with BOLA isolation', async () => {

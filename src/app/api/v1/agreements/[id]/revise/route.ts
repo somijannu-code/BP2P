@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { redactInternal } from '@/lib/http/safe-error';
+import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-note';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { LoanAgreementService } from '@/lib/agreements/agreement-service';
@@ -42,7 +43,11 @@ export async function POST(
     }
 
     const body = await req.json();
-    const { interestRateBps, originationFeePaise, disclosuresNote, reason } = body;
+    const { interestRateBps, originationFeePaise, disclosuresNote } = body;
+    // Phase 72: the staff member writes the revision reason; no canned default.
+    const reason = reviewNoteText(body.reason);
+    const reasonError = missingReviewNoteResponse(reason, 'the reason for this revision');
+    if (reasonError) return reasonError;
 
     const db = await PostgresConnectionManager.getClient();
     const result = await LoanAgreementService.invalidateAndReviseAgreement(
@@ -54,7 +59,7 @@ export async function POST(
       },
       BigInt(authUserId),
       auth.role,
-      reason || 'Terms revised by operations'
+      reason
     );
 
     return NextResponse.json({

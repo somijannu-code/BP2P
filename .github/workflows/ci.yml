@@ -1,5 +1,13 @@
 name: Pre-Production Security, Financial Integrity & Quality Gate
 
+# History: run 47495255554 (Phase 56.6) failed with zero jobs because step names like
+# `name: Gate 1: ...` contained an unquoted colon, which is invalid YAML; GitHub rejects such a
+# workflow before starting any job. Fixed in 5f83d51 (names quoted). Phase 72 splits the gates
+# into parallel jobs and shards the regression suite.
+#
+# Everything here runs offline against PGlite: no Neon, Deepvue or other provider secrets are
+# used, and the financial environment is forced to sandbox.
+
 on:
   push:
     branches: [main, 'phase-*/**']
@@ -7,40 +15,71 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FINANCIAL_ENVIRONMENT: sandbox
+  NODE_OPTIONS: --max-old-space-size=4096
+
 jobs:
-  verify:
-    name: Build, Security & Financial Invariant Audit
+  static:
+    name: "Gate 1–2: Types, lint and dependency audit"
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
     steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup Node.js Toolchain (v22)
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
-
-      - name: Install Locked Dependencies
+      - name: Install locked dependencies
         run: npm ci
-
-      - name: "Gate 1: TypeScript Static Type Analysis"
+      - name: "Gate 1: TypeScript"
         run: npx tsc --noEmit
-
-      - name: "Gate 2: ESLint Code Quality & Regulatory Checks"
+      - name: "Gate 2: ESLint"
         run: npm run lint
+      - name: "Gate 6: Production dependency audit (fails on high/critical)"
+        run: npm audit --omit=dev --audit-level=high
 
-      - name: "Gate 3: Master Automated Regression Suite"
+  tests:
+    name: "Gate 3: Regression suite (shard ${{ matrix.shard }}/8)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run shard
+        env:
+          TEST_SHARD: ${{ matrix.shard }}/8
         run: npm run test
 
-      - name: "Gate 4: Database Migration Integrity & Backup/Restore Proof"
+  build:
+    name: "Gate 4–5: Backup/restore proof and production build"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      - name: Install locked dependencies
+        run: npm ci
+      - name: "Gate 4: Migration integrity and backup/restore proof"
         run: npx tsx scripts/verify-backup-restore.ts
-
-      - name: "Gate 5: Production Next.js Compilation & Bundle Optimization"
+      - name: "Gate 5: Next.js production build"
         run: npm run build
-
-      - name: "Gate 6: Production Dependency Vulnerability Audit (fails on high/critical)"
-        run: npm audit --omit=dev --audit-level=high

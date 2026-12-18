@@ -104,7 +104,7 @@ export class SandboxEscrowProvider implements IEscrowProvider {
     const isSyntheticUnknown = instruction.beneficiaryIfsc === 'UNKN0000000';
 
     const status = isSyntheticFailure ? 'FAILED' : isSyntheticUnknown ? 'UNKNOWN' : 'SUCCESS';
-    const utrNumber = isSyntheticFailure ? undefined : `ICICR5202611${Math.floor(10000000 + Math.random() * 90000000)}`;
+    const utrNumber = isSyntheticFailure ? undefined : `SBXUTR${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`; // obviously synthetic: never resembles a real bank UTR
     const providerReference = `SBX-ESC-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const failureReason = isSyntheticFailure ? 'BENEFICIARY_ACCOUNT_INVALID_OR_DORMANT' : undefined;
 
