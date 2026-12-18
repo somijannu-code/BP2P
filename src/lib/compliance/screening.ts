@@ -9,9 +9,11 @@
 // =============================================================================
 
 import { PostgresConnectionManager } from '../../db/client';
+import { findSanctionsMatches } from './un-sanctions-refresh';
 import { RegulatoryExecutionGate } from '../safety/regulatory-gate';
 
 export type ScreeningSourceCode =
+  | 'UNSC_OTHER' // other UN Security Council regimes in the consolidated list (Phase 72)
   | 'UNSC_1267'
   | 'UNSC_1988'
   | 'UNSC_1718'
@@ -266,6 +268,42 @@ export class AmlComplianceEngine {
         referenceNumber: 'MHA-UAPA-SIM-42',
         confidenceScore: 65,
       });
+    }
+
+    // Phase 72: also check the loaded UN Security Council list (names and aliases, word order
+    // ignored). A hit is a POTENTIAL_MATCH for human review, never an automatic rejection.
+    // A database error here fails closed: the screening cannot be treated as clear.
+    try {
+      const listHits = await findSanctionsMatches(fullName, db);
+      for (const h of listHits) {
+        matches.push({
+          matchedName: h.primary_name,
+          listSource: h.source_code as ScreeningSourceCode,
+          designation: `UN Security Council list${h.list_type ? ` (${h.list_type})` : ''}`,
+          referenceNumber: h.reference_number,
+          confidenceScore: 85,
+        });
+      }
+      if (listHits.length && matchStatus === 'NO_MATCH') {
+        matchStatus = 'POTENTIAL_MATCH';
+        outcomeStatus = 'POTENTIAL_MATCH';
+        confidenceScore = 85;
+      }
+    } catch {
+      return {
+        screeningRequestId: `REQ-ERR-${Date.now()}`,
+        participantId,
+        screeningType: 'SANCTIONS',
+        matchStatus: 'POTENTIAL_MATCH',
+        outcomeStatus: 'SCREENING_FAILED',
+        confidenceScore: 0,
+        matchedDetails: [],
+        sourcesQueried: sources,
+        isSourceStale: false,
+        screeningMode: 'SANDBOX',
+        timestamp: new Date().toISOString(),
+        disclaimer: 'FAIL-SAFE TRIGGERED: The sanctions list could not be searched. Clearance prohibited.',
+      };
     }
 
     const res = await db.query(

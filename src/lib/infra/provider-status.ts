@@ -14,6 +14,7 @@
 
 import type { DatabaseClient } from '@/db/client';
 import { RedisService } from './redis';
+import { alertsConfigured } from './alerts';
 import { OidcProviderAdapter } from '../auth/oidc-adapter';
 import { FineractSyncService } from '../fineract/sync';
 import { NotificationProviderService } from '../notifications/provider';
@@ -216,12 +217,44 @@ export class ProviderStatusService {
       status: redisStatus,
       lastVerifiedAt: redisStatus === 'CONNECTED_AND_VERIFIED' ? nowIso : toIsoOrNull(redisPrev?.last_verified_at),
       lastFailureAt: redisStatus === 'DEGRADED' ? nowIso : toIsoOrNull(redisPrev?.last_failure_at),
-      errorSummary: redisStatus === 'DEGRADED' ? sanitizeProviderError(redisHealth.notes) : null,
+      errorSummary:
+        redisStatus === 'DEGRADED'
+          ? `Using in-memory fallback — limits are per server. ${sanitizeProviderError(redisHealth.notes) || ''}`.trim()
+          : null,
       healthCheckResult: {
+        state: redisStatus === 'CONNECTED_AND_VERIFIED' ? 'Connected' : redisStatus === 'DEGRADED' ? 'Using in-memory fallback — limits are per server' : 'Not configured (in-memory, single server)',
         mode: redisHealth.mode,
         reachable: redisHealth.connected,
         latencyMs: redisHealth.latencyMs ?? null,
       },
+      liveExecutionGateLocked: false,
+    });
+
+    // Phase 72: operator alerts and the job scheduler (configured by env; nothing to verify remotely).
+    const alertsOn = alertsConfigured();
+    entries.push({
+      providerKey: 'ops_alerts',
+      providerName: 'Error alerts (webhook)',
+      category: 'INFRASTRUCTURE',
+      environment: appEnv,
+      status: alertsOn ? 'CONNECTED_NOT_VERIFIED' : 'NOT_CONFIGURED',
+      lastVerifiedAt: null,
+      lastFailureAt: null,
+      errorSummary: alertsOn ? null : 'ALERT_WEBHOOK_URL not set: nobody is alerted about server errors or failed jobs.',
+      healthCheckResult: { configured: alertsOn },
+      liveExecutionGateLocked: false,
+    });
+    const cronOn = (process.env.CRON_SECRET || '').trim().length >= 24;
+    entries.push({
+      providerKey: 'job_scheduler',
+      providerName: 'Scheduled jobs (escrow sweep, overdue check, sanctions refresh)',
+      category: 'INFRASTRUCTURE',
+      environment: appEnv,
+      status: cronOn ? 'CONNECTED_NOT_VERIFIED' : 'NOT_CONFIGURED',
+      lastVerifiedAt: null,
+      lastFailureAt: null,
+      errorSummary: cronOn ? null : 'CRON_SECRET not set: jobs only run when staff press Run now.',
+      healthCheckResult: { configured: cronOn },
       liveExecutionGateLocked: false,
     });
 

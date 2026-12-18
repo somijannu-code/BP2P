@@ -13,6 +13,7 @@ import crypto from 'crypto';
 import Redis from 'ioredis';
 import RedisMock from 'ioredis-mock';
 import { StructuredLogger } from './structured-logger';
+import { sendAlert } from './alerts';
 
 export type RedisMode = 'REAL_REDIS' | 'DEGRADED_DISCONNECTED' | 'MOCK_DEV_ONLY';
 
@@ -78,7 +79,29 @@ export class RedisService {
   private static readonly DEFAULT_COMMAND_TIMEOUT_MS = 1500;
   private static client: Redis | null = null;
   private static isRealRedis = false;
-  private static lastKnownConnected = false;
+  // Phase 72: track fallback episodes. When a configured Redis stops answering, rate limits and
+  // session-revocation checks fall back to this server's memory; log (and alert) once per episode.
+  private static connectedState = false;
+  private static inFallbackEpisode = false;
+  private static get lastKnownConnected(): boolean {
+    return this.connectedState;
+  }
+  private static set lastKnownConnected(v: boolean) {
+    this.connectedState = v;
+    if (!this.isLiveRedisConfigured()) return;
+    if (!v && !this.inFallbackEpisode) {
+      this.inFallbackEpisode = true;
+      StructuredLogger.warn('REDIS_FALLBACK_STARTED', { note: 'Redis unreachable: limits and revocation checks are per server until it recovers.' });
+      sendAlert({ kind: 'REDIS_FALLBACK', key: 'redis', summary: 'Redis unreachable: using in-memory fallback (limits are per server)' });
+    } else if (v && this.inFallbackEpisode) {
+      this.inFallbackEpisode = false;
+      StructuredLogger.info('REDIS_FALLBACK_ENDED', { note: 'Redis reachable again.' });
+    }
+  }
+  /** True while a configured Redis is unreachable and the in-memory fallback is in use. */
+  public static isUsingFallback(): boolean {
+    return this.isLiveRedisConfigured() && this.inFallbackEpisode;
+  }
 
   public static isLiveRedisConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
     const url = (env.REDIS_URL || '').trim();

@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { randomUUID } from 'crypto';
+import { sendAlert } from '@/lib/infra/alerts';
 
 const APP_ERROR = /^[A-Z][A-Z0-9_]{2,}(:|\b)/;
 const INTERNAL_HINTS = /(column|relation|table|constraint|syntax error|invalid input syntax|violates|duplicate key|does not exist|ECONN|ETIMEDOUT|ENOTFOUND|deadlock|pg_|postgres|SQLSTATE|TypeError|ReferenceError|Cannot read propert|undefined is not|at \S+:\d+:\d+)/i;
@@ -22,6 +23,13 @@ export function internalErrorMessage(err: unknown, fallback = 'Something went wr
   const ref = randomUUID().slice(0, 8);
   // Server log only — the browser gets the reference, never the detail.
   console.error(`[internal-error ref=${ref}]`, err instanceof Error ? err.stack || err.message : err);
+  // Phase 72: alert operators (no personal data: error class and reference only).
+  sendAlert({
+    kind: 'API_INTERNAL_ERROR',
+    key: err instanceof Error ? err.name : 'unknown',
+    summary: `Unhandled server error (${err instanceof Error ? err.name : 'Error'})`,
+    reference: ref,
+  });
   return `${fallback.replace(/\s*$/, '')} Please try again. If it keeps happening, contact support with reference ${ref}.`;
 }
 

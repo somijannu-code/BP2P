@@ -55,8 +55,10 @@ export async function runPhase70JourneyTests(): Promise<SuiteResult> {
       && /'OPERATIONS_CHECKER', 'ADMIN'/.test(panel));
   const jobs = read('src/app/api/v1/admin/jobs/run/route.ts');
   check('70.10 Run-now for daily jobs: Admin/Operations only, sandbox only, audited',
-    /ALLOWED_ROLES = \['ADMIN', 'OPERATIONS'\]/.test(jobs) && /FINANCIAL_ENVIRONMENT/.test(jobs) && /recordAdminAuditEvent/.test(jobs)
-      && /runLenderPayinSweepJob/.test(jobs) && /runDailyDelinquencyJob/.test(jobs));
+    // Phase 72: jobs run through the shared job runner; money jobs stay Admin/Operations and sandbox-only.
+    /LENDER_PAYIN_T1_SWEEP: \['ADMIN', 'OPERATIONS'\]/.test(jobs) && /DAILY_DELINQUENCY: \['ADMIN', 'OPERATIONS'\]/.test(jobs)
+      && /FINANCIAL_ENVIRONMENT/.test(jobs) && /recordAdminAuditEvent/.test(jobs)
+      && /runLenderPayinSweepJob/.test(read('src/lib/jobs/job-runner.ts')) && /runDailyDelinquencyJob/.test(read('src/lib/jobs/job-runner.ts')));
   const delinquency = read('src/app/admin/delinquency/page.tsx');
   check('70.11 Overdue page shows the payout and job panels', /<CollectionsDistributionPanel \/>/.test(delinquency) && /<JobRunPanel \/>/.test(delinquency));
 
