@@ -17,14 +17,16 @@ export async function runPhase70BorrowerScreensTests(): Promise<SuiteResult> {
 
   const loans = read('src/app/borrower/loans/page.tsx');
   const loansApi = read('src/app/api/v1/servicing/loans/route.ts');
-  check('70.1 My loans reads data.data (what /servicing/loans returns) and real column names',
-    /data: safeRows/.test(loansApi) && /setLoans\(Array\.isArray\(data\.data\)/.test(loans)
+  // Phase 71: loans from the current journey live in p2p_loan_agreements; the pages read
+  // /api/v1/borrower/loans (the legacy /servicing/loans table is never written by this journey).
+  check('70.1 My loans reads the borrower loans API and real column names',
+    /setLoans\(Array\.isArray\(data\.loans\)/.test(loans) && /\/api\/v1\/borrower\/loans'/.test(loans)
       && /current_principal_outstanding_paise/.test(loans) && !/account_status/.test(loans) && !/data\.servicingAccounts/.test(loans));
 
   const detail = read('src/app/borrower/loans/[loanId]/page.tsx');
-  check('70.2 Loan detail reads data.data.servicingAccount (camelCase) and repaymentSchedule rows',
-    /setLoanData\(data\.data/.test(detail) && /data\.data\?\.repaymentSchedule/.test(detail)
-      && /currentPrincipalOutstandingPaise/.test(detail) && /principal_due_paise/.test(detail) && !/repaymentSchedules/.test(detail));
+  check('70.2 Loan detail maps the borrower loan into servicingAccount and reads schedule rows',
+    /currentPrincipalOutstandingPaise: l\.current_principal_outstanding_paise/.test(detail) && /data\.schedule/.test(detail)
+      && /principal_due_paise/.test(detail) && !/repaymentSchedules/.test(detail));
 
   const offers = read('src/app/borrower/offers/page.tsx');
   const offersApi = read('src/app/api/v1/borrower/offers/route.ts');

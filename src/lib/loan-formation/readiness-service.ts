@@ -558,11 +558,11 @@ export class LoanFormationReadinessService {
       const borrowerParticipantId = blrRes.rows[0]?.borrower_id?.toString();
 
       if (
+        // Compare like with like: login id with login id, participant id with participant id.
+        // (Login and participant ids are different number sequences and can coincide.)
         makerUserId.toString() === borrowerAuthUserId ||
-        makerUserId.toString() === borrowerParticipantId ||
         (makerParticipantId && makerParticipantId === borrowerParticipantId) ||
-        (record.borrower_id && record.borrower_id.toString() === makerUserId.toString()) ||
-        (snapshotObj?.borrowerId && snapshotObj.borrowerId.toString() === makerUserId.toString())
+        (makerParticipantId && record.borrower_id && record.borrower_id.toString() === makerParticipantId)
       ) {
         throw new Error(
           `MAKER_IDENTITY_CONFLICT: Maker cannot be the borrower of the loan request (Internal Governance Policy: Board-approved operational risk dual control).`
@@ -574,7 +574,6 @@ export class LoanFormationReadinessService {
       if (
         participatingLenders.some(
           (c: any) =>
-            c.lenderId === makerUserId.toString() ||
             c.authUserId === makerUserId.toString() ||
             (makerParticipantId && c.lenderId === makerParticipantId)
         )
@@ -715,11 +714,11 @@ export class LoanFormationReadinessService {
       const checkerBorrowerParticipantId = checkerBlrRes.rows[0]?.borrower_id?.toString();
 
       if (
+        // Compare like with like: login id with login id, participant id with participant id.
+        // (Login and participant ids are different number sequences and can coincide.)
         checkerUserId.toString() === checkerBorrowerAuthUserId ||
-        checkerUserId.toString() === checkerBorrowerParticipantId ||
         (checkerParticipantId && checkerParticipantId === checkerBorrowerParticipantId) ||
-        (record.borrower_id && record.borrower_id.toString() === checkerUserId.toString()) ||
-        (checkerSnapshotObj?.borrowerId && checkerSnapshotObj.borrowerId.toString() === checkerUserId.toString())
+        (checkerParticipantId && record.borrower_id && record.borrower_id.toString() === checkerParticipantId)
       ) {
         throw new Error(
           `CHECKER_IDENTITY_CONFLICT: Checker cannot be the borrower of the loan request (Internal Governance Policy: Board-approved operational risk dual control).`
@@ -731,7 +730,6 @@ export class LoanFormationReadinessService {
       if (
         checkerParticipatingLenders.some(
           (c: any) =>
-            c.lenderId === checkerUserId.toString() ||
             c.authUserId === checkerUserId.toString() ||
             (checkerParticipantId && c.lenderId === checkerParticipantId)
         )

@@ -49,12 +49,12 @@ export default function BorrowerLoansPage() {
   const fetchLoansRequest = () => {
     return Promise.resolve()
       .then(async () => {
-      const res = await fetch('/api/v1/servicing/loans', { credentials: 'same-origin' });
+      const res = await fetch('/api/v1/borrower/loans', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'Failed to retrieve servicing loans.');
       }
-      setLoans(Array.isArray(data.data) ? data.data : []);
+      setLoans(Array.isArray(data.loans) ? data.loans : []);
     })
       .catch((err: any) => {
       setError(friendlyErrorMessage(err));
@@ -169,7 +169,8 @@ export default function BorrowerLoansPage() {
       ) : (
         <div className="space-y-3">
           {loans.map((loan) => {
-            const loanId = loan.loan_id || loan.id;
+            const loanId = loan.id;
+            const loanLabel = loan.loan_id || loan.id;
             const outstandingRupees = Number(loan.current_principal_outstanding_paise || '0') / 100;
             const paidRupees = Number(loan.total_principal_paid_paise || '0') / 100;
             const emiRupees = Number(loan.emi_amount_paise || '0') / 100;
@@ -183,7 +184,7 @@ export default function BorrowerLoansPage() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-ink dark:text-slate-300">
-                      Loan {loanId}
+                      Loan {loanLabel}
                     </span>
                     <span
                       className={`text-xs font-bold px-2 py-0.5 rounded-full ${

@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { PostgresConnectionManager } from '@/db/client';
+import { indiaDate } from '@/lib/time/india-date';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
 import { staffLabel } from '@/lib/admin/staff-names';
 
@@ -21,7 +22,7 @@ export type DeskStage =
 // Staff labels: display name when set (migration 051), else role + staff number. Re-exported for callers.
 export { staffLabel };
 
-const d = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
+const d = (v: unknown) => indiaDate(v);
 
 export async function loadDisbursementDesk(limit = 100, viewerUserId?: number) {
   const db = await PostgresConnectionManager.getClient();

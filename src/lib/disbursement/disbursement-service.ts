@@ -11,6 +11,7 @@
 // =============================================================================
 
 import crypto from 'crypto';
+import { indiaDate } from '@/lib/time/india-date';
 import { PostgresConnectionManager, DatabaseClient } from '@/db/client';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { SandboxEscrowProvider } from '@/lib/escrow/sandbox-provider';
@@ -200,7 +201,7 @@ export class DisbursementService {
 
     if (outcome.disbursement.status !== 'SETTLED') return { ...outcome, schedule: null };
     const vd = outcome.disbursement.value_date;
-    const anchorDate = vd instanceof Date ? vd.toISOString().slice(0, 10) : String(vd).slice(0, 10);
+    const anchorDate = indiaDate(vd) as string;
     const schedule = await RepaymentScheduleService.generateRepaymentSchedule(
       BigInt(outcome.disbursement.agreement_id), BigInt(p.actorUserId), p.actorRole, undefined, { anchorDate }
     );

@@ -147,6 +147,7 @@ import { runPhase70NotesAccessTests } from './phase-70/notes-and-access.test';
 import { runPhase71EmailTests } from './phase-71/email-delivery.test';
 import { runPhase71NoInventedValuesTests } from './phase-71/no-invented-values.test';
 import { runPhase71RatesLabelsTests } from './phase-71/rates-and-labels.test';
+import { runPhase71JourneyFixTests } from './phase-71/journey-fixes.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -305,6 +306,7 @@ async function main() {
     { name: 'Phase 71 email delivery', fn: runPhase71EmailTests },
     { name: 'Phase 71 no invented values', fn: runPhase71NoInventedValuesTests },
     { name: 'Phase 71 rates and labels', fn: runPhase71RatesLabelsTests },
+    { name: 'Phase 71 end-to-end journey fixes', fn: runPhase71JourneyFixTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

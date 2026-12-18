@@ -11,6 +11,7 @@
 // =============================================================================
 
 import crypto from 'crypto';
+import { indiaDate } from '@/lib/time/india-date';
 import { PostgresConnectionManager, DatabaseClient } from '@/db/client';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
@@ -34,7 +35,7 @@ export interface StatementLineInput {
   balancePaise: string;
 }
 
-const d10 = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? '').slice(0, 10));
+const d10 = (v: unknown) => indiaDate(v) ?? '';
 
 async function tx<T>(fn: (c: DatabaseClient) => Promise<T>): Promise<T> {
   const client = await PostgresConnectionManager.getClient();

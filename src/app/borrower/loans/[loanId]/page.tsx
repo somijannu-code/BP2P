@@ -42,14 +42,23 @@ export default function BorrowerLoanDetailPage() {
     if (!loanId) return;
     return Promise.resolve()
       .then(async () => {
-      const res = await fetch(`/api/v1/servicing/loans/${loanId}`, { credentials: 'same-origin' });
+      const res = await fetch(`/api/v1/borrower/loans/${loanId}`, { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'Failed to load loan details.');
       }
-      // Response: { success, data: { servicingAccount (camelCase), repaymentSchedule (rows), allocations, ... } }
-      setLoanData(data.data || null);
-      setSchedules(Array.isArray(data.data?.repaymentSchedule) ? data.data.repaymentSchedule : []);
+      // Response: { success, loan, schedule } from the borrower's disbursed P2P loan.
+      const l = data.loan || {};
+      setLoanData({
+        servicingAccount: {
+          currentPrincipalOutstandingPaise: l.current_principal_outstanding_paise,
+          totalPrincipalPaidPaise: l.total_principal_paid_paise,
+          status: l.status,
+          currentDpd: l.dpd ?? 0,
+        },
+        loan: l,
+      });
+      setSchedules(Array.isArray(data.schedule) ? data.schedule : []);
     })
       .catch((err: any) => {
       setError(friendlyErrorMessage(err));

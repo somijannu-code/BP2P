@@ -7,7 +7,10 @@ import { requireExactRole } from '@/lib/auth/route-auth';
 import { PostgresConnectionManager } from '@/db/client';
 import { disbursementErrorResponse, serialize } from '@/lib/disbursement/http';
 
+import { indiaDate } from '@/lib/time/india-date';
+
 export const dynamic = 'force-dynamic';
+
 
 export async function GET(req: NextRequest) {
   try {
@@ -28,8 +31,9 @@ export async function GET(req: NextRequest) {
         LIMIT 100;`
     )).rows.map((r: any) => ({
       ...r,
-      received_on: r.received_on ? new Date(r.received_on).toISOString().slice(0, 10) : null,
-      must_clear_by: r.must_clear_by ? new Date(r.must_clear_by).toISOString().slice(0, 10) : null,
+      // DATE columns: show the India calendar date (converting through UTC shifted them back a day).
+      received_on: indiaDate(r.received_on),
+      must_clear_by: indiaDate(r.must_clear_by),
     }));
     return NextResponse.json(serialize({ success: true, collections: rows, viewerRole: auth.role }));
   } catch (err) {
