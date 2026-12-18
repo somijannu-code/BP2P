@@ -33,8 +33,8 @@ export default function LenderOnboardingWizard() {
     firstName: '',
     lastName: '',
     dateOfBirth: '',
-    occupationType: 'SALARIED',
-    sourceOfFunds: 'SALARY',
+    occupationType: '', // chosen by the customer; never preselected
+    sourceOfFunds: '',
     pan: '',
     bankAccount: '',
     bankIfsc: '',
@@ -72,7 +72,8 @@ export default function LenderOnboardingWizard() {
   const ifscValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(formData.bankIfsc);
   const step1Complete =
     formData.firstName.trim() !== '' && formData.lastName.trim() !== '' && formData.dateOfBirth !== '' &&
-    panValid && formData.bankAccount.trim().length >= 6 && ifscValid;
+    panValid && formData.bankAccount.trim().length >= 6 && ifscValid &&
+    formData.occupationType !== '' && formData.sourceOfFunds !== '';
   const exposureComplete = Number(formData.plannedExposure) > 0;
   const canAdvance = step === 1 ? step1Complete : step === 3 ? exposureComplete : true;
 
@@ -247,6 +248,7 @@ export default function LenderOnboardingWizard() {
                   value={formData.occupationType}
                   onChange={(e) => setFormData({ ...formData, occupationType: e.target.value })}
                 >
+                  <option value="" disabled>Choose one</option>
                   <option value="BUSINESS">Business Enterprise</option>
                   <option value="SALARIED">Salaried Corporate</option>
                   <option value="PROFESSIONAL">Self-employed professional</option>
@@ -257,6 +259,7 @@ export default function LenderOnboardingWizard() {
                   value={formData.sourceOfFunds}
                   onChange={(e) => setFormData({ ...formData, sourceOfFunds: e.target.value })}
                 >
+                  <option value="" disabled>Choose one</option>
                   <option value="SALARY">Salary</option>
                   <option value="BUSINESS_PROFITS">Business income</option>
                   <option value="INVESTMENT_INCOME">Investments or savings</option>

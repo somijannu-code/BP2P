@@ -124,7 +124,7 @@ export class SandboxDocumentProvider implements DocumentVerificationProvider {
       fileHashSha256: req.fileHashSha256,
       isAuthenticDigest: true,
       rawResponse: {
-        malwareScanStatus: 'CLEAN',
+        malwareScanStatus: 'SKIPPED', // the sandbox does not scan files
         envelopeEncryption: 'AES-256-GCM',
         vaultPath: req.storageVaultPath,
       },

@@ -33,8 +33,8 @@ export default function BorrowerOnboardingWizard() {
     lastName: '',
     dateOfBirth: '',
     gender: 'MALE',
-    occupationType: 'SALARIED',
-    sourceOfFunds: 'SALARY',
+    occupationType: '', // chosen by the customer; never preselected
+    sourceOfFunds: '',
     annualIncome: '',
     pan: '',
     bankAccount: '',
@@ -72,7 +72,7 @@ export default function BorrowerOnboardingWizard() {
     step === 1
       ? formData.firstName.trim() !== '' && formData.lastName.trim() !== '' && formData.dateOfBirth !== ''
       : step === 2
-      ? Number(formData.annualIncome) > 0
+      ? Number(formData.annualIncome) > 0 && formData.occupationType !== '' && formData.sourceOfFunds !== ''
       : step === 3
       ? panValid && ifscValid && formData.bankAccount.trim().length >= 6
       : true;
@@ -282,6 +282,7 @@ export default function BorrowerOnboardingWizard() {
                   value={formData.occupationType}
                   onChange={(e) => setFormData({ ...formData, occupationType: e.target.value })}
                 >
+                  <option value="" disabled>Choose one</option>
                   <option value="SALARIED">Salaried Employee</option>
                   <option value="SELF_EMPLOYED_PROFESSIONAL">Self Employed Professional</option>
                   <option value="BUSINESS">Business / Trader</option>
@@ -293,6 +294,7 @@ export default function BorrowerOnboardingWizard() {
                   value={formData.sourceOfFunds}
                   onChange={(e) => setFormData({ ...formData, sourceOfFunds: e.target.value })}
                 >
+                  <option value="" disabled>Choose one</option>
                   <option value="SALARY">Salary / Wages</option>
                   <option value="BUSINESS_PROFITS">Business Revenue</option>
                   <option value="INVESTMENT_INCOME">Investment Income</option>
