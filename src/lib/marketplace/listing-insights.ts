@@ -14,6 +14,7 @@ import { LENDER_FEE_SCHEDULE } from '@/lib/lender/portfolio-service';
 import { LenderExposureService } from '@/lib/lender-commitment/exposure-service';
 import { STATUTORY_LIMITS } from '@/lib/lender-commitment/types';
 import { indiaDate } from '@/lib/time/india-date';
+import { penalChargeDisclosure } from '@/lib/pricing/servicing-policy';
 
 type Db = { query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> };
 
@@ -94,6 +95,8 @@ export async function getListingInsights(db: Db, listingId: string, viewer?: { l
     remainingPaise: (target > committed ? target - committed : 0n).toString(),
     fundedPct: target > 0n ? Math.min(100, Number((committed * 10000n) / target) / 100) : 0,
     entries: commits.map((c) => ({ date: indiaDate(c.committed_at || c.created_at), amountPaise: String(c.commitment_amount_paise) })),
+    /** Phase 74: funding closes on this India date; unfunded listings then expire and commitments lapse. */
+    fundingClosesOn: l.expires_at ? indiaDate(l.expires_at) : null,
   };
 
   // ---- Fees, ab initio ----
@@ -114,6 +117,8 @@ export async function getListingInsights(db: Db, listingId: string, viewer?: { l
       amountPaise: pricing.upfrontPlatformFeePaise.toString(),
       when: 'Deducted from the loan amount when it is paid out to the borrower. It does not reduce what the borrower repays to lenders.',
     },
+    /** Phase 74: late-payment (penal) charge the borrower would pay; draft until Board-approved. */
+    borrowerLatePayment: penalChargeDisclosure(),
     notes: [
       'Returns are not assured. You may lose part or all of the money you lend.',
       'There is no assured liquidity: your money comes back only as the borrower repays.',

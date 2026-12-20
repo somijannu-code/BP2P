@@ -30,6 +30,8 @@ export interface LoanFacts {
   disbursedOn: string;
   installments: { id: string; dueDate: string; totalPaise: bigint; principalPaise: bigint; waived: boolean }[];
   payments: { installmentId: string; date: string; amountPaise: bigint; principalPaise: bigint }[];
+  /** Set when the loan was written off (Phase 74): the lenders' recorded loss on that date. */
+  writeOff?: { on: string; principalPaise: bigint; interestPaise: bigint } | null;
 }
 export interface CollectionFacts { receivedOn: string; mustClearBy: string; distributedOn: string | null }
 
@@ -57,6 +59,18 @@ export function snapshot(loans: LoanFacts[], collections: CollectionFacts[], asO
     count++;
     disbursedPaise += l.principalPaise;
     const pays = l.payments.filter((p) => p.date <= asOn);
+    if (l.writeOff && l.writeOff.on <= asOn) {
+      // Written off: off the outstanding book. The loss is what was written off, less anything
+      // recovered from the borrower after the write-off date.
+      const recovered = pays.filter((p) => p.date > (l.writeOff as { on: string }).on).reduce((t, p) => t + p.amountPaise, 0n);
+      const loss = l.writeOff.principalPaise + l.writeOff.interestPaise - recovered;
+      losses += loss > 0n ? loss : 0n;
+      const ck = l.disbursedOn.slice(0, 7);
+      const cw = cohorts.get(ck) || { disbursedPaise: 0n, loans: 0, outstandingPaise: 0n, npaPaise: 0n };
+      cw.loans++; cw.disbursedPaise += l.principalPaise;
+      cohorts.set(ck, cw);
+      continue;
+    }
     const paidPrincipal = pays.reduce((t, p) => t + p.principalPaise, 0n);
     let lost = 0n;
     let oldestUnpaid: string | null = null;
@@ -136,6 +150,15 @@ export async function loadPerformanceFacts(db: Db): Promise<{ loans: LoanFacts[]
       amountPaise: BigInt(p.amount_paise), principalPaise: BigInt(p.principal_component_paise || 0),
     })),
   }));
+  // Write-offs (migration 063). Before 063 is applied the table does not exist: treat as none.
+  const hasWriteOffs = (await db.query(`SELECT to_regclass('public.p2p_loan_write_offs') IS NOT NULL AS ok;`)).rows[0]?.ok === true;
+  const wos = hasWriteOffs ? (await db.query(
+    `SELECT agreement_id, written_off_on, principal_paise, interest_paise FROM p2p_loan_write_offs
+      WHERE status = 'WRITTEN_OFF' AND agreement_id::text = ANY($1::text[]);`, [ids])).rows : [];
+  for (const w of wos) {
+    const l = loans.find((x) => x.id === String(w.agreement_id));
+    if (l) l.writeOff = { on: indiaDate(w.written_off_on) as string, principalPaise: BigInt(w.principal_paise), interestPaise: BigInt(w.interest_paise) };
+  }
   const collections = (await db.query(`SELECT received_on, must_clear_by, distributed_on FROM p2p_borrower_collections;`)).rows.map((c) => ({
     receivedOn: indiaDate(c.received_on) as string, mustClearBy: indiaDate(c.must_clear_by) as string, distributedOn: indiaDate(c.distributed_on),
   }));
@@ -148,12 +171,17 @@ export async function portfolioPerformance(db: Db, opts: { months?: number; toda
   const months = Math.min(24, Math.max(1, opts.months ?? 12));
   const facts = await loadPerformanceFacts(db);
   const first = facts.loans.reduce<string | null>((m, l) => (!m || l.disbursedOn < m ? l.disbursedOn : m), null);
-  const monthly: ReturnType<typeof snapshot>[] = [];
-  if (first) {
+  const monthly: (ReturnType<typeof snapshot> & { source: 'STORED' | 'COMPUTED' })[] = [];
+  const stored = await loadStoredSnapshots(db);
+  if (first || stored.size > 0) {
     const thisMonth = today.slice(0, 7);
+    const earliest = [first ? first.slice(0, 7) : null, ...[...stored.keys()].map((d) => d.slice(0, 7))].filter(Boolean).sort()[0] as string;
     let ym = addMonth(thisMonth, -1);
-    while (monthly.length < months && ym >= first.slice(0, 7)) {
-      monthly.push(snapshot(facts.loans, facts.collections, monthEnd(ym)));
+    while (monthly.length < months && ym >= earliest) {
+      const asOn = monthEnd(ym);
+      // Published month-end figures are read back as stored, so history does not change afterwards.
+      const s = stored.get(asOn);
+      monthly.push(s ? { ...s, source: 'STORED' } : { ...snapshot(facts.loans, facts.collections, asOn), source: 'COMPUTED' });
       ym = addMonth(ym, -1);
     }
   }
@@ -166,4 +194,45 @@ export async function portfolioPerformance(db: Db, opts: { months?: number; toda
     rbiCaveat: RBI_CAVEAT,
     registeredNameLine: REGISTERED_NAME_LINE,
   };
+}
+
+async function hasSnapshotTable(db: Db): Promise<boolean> {
+  return (await db.query(`SELECT to_regclass('public.p2p_portfolio_snapshots') IS NOT NULL AS ok;`)).rows[0]?.ok === true;
+}
+
+async function loadStoredSnapshots(db: Db): Promise<Map<string, ReturnType<typeof snapshot>>> {
+  const out = new Map<string, ReturnType<typeof snapshot>>();
+  if (!(await hasSnapshotTable(db))) return out;
+  for (const r of (await db.query(`SELECT as_on, snapshot FROM p2p_portfolio_snapshots ORDER BY as_on DESC LIMIT 36;`)).rows) {
+    const snap = typeof r.snapshot === 'string' ? JSON.parse(r.snapshot) : r.snapshot;
+    out.set(indiaDate(r.as_on) as string, snap);
+  }
+  return out;
+}
+
+/**
+ * PORTFOLIO_SNAPSHOT job: store the month-end figures for every month that has ended since the first
+ * loan was paid out and is not stored yet (at most the last 12). Each month is stored once and never
+ * rewritten (ON CONFLICT DO NOTHING), so re-running the job is harmless. Nothing is stored for the
+ * current month until it has ended.
+ */
+export async function storeMonthEndSnapshots(db: Db, opts: { today?: string; by?: string } = {}): Promise<{ stored: string[]; alreadyStored: number; skipped?: string }> {
+  const today = opts.today || todayIndia();
+  if (!(await hasSnapshotTable(db))) return { stored: [], alreadyStored: 0, skipped: 'MIGRATION_063_NOT_APPLIED' };
+  const facts = await loadPerformanceFacts(db);
+  const first = facts.loans.reduce<string | null>((m, l) => (!m || l.disbursedOn < m ? l.disbursedOn : m), null);
+  if (!first) return { stored: [], alreadyStored: 0, skipped: 'NO_LOANS_PAID_OUT' };
+  const stored: string[] = [];
+  let already = 0;
+  let ym = addMonth(today.slice(0, 7), -1);
+  for (let n = 0; n < 12 && ym >= first.slice(0, 7); n++, ym = addMonth(ym, -1)) {
+    const asOn = monthEnd(ym);
+    if (asOn >= today) continue;
+    const snap = snapshot(facts.loans, facts.collections, asOn);
+    const r = await db.query(
+      `INSERT INTO p2p_portfolio_snapshots (as_on, period_month, snapshot, computed_by) VALUES ($1, $2, $3::jsonb, $4)
+       ON CONFLICT (as_on) DO NOTHING RETURNING id;`, [asOn, ym, JSON.stringify(snap), opts.by || 'PORTFOLIO_SNAPSHOT']);
+    if (r.rows.length) stored.push(asOn); else already++;
+  }
+  return { stored, alreadyStored: already };
 }

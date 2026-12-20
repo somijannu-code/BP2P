@@ -286,7 +286,8 @@ export type RepaymentScheduleStatus =
   | 'COMPLETED'
   | 'SETTLED'
   | 'CANCELLED'
-  | 'IN_DEFAULT';
+  | 'IN_DEFAULT'
+  | 'WRITTEN_OFF';
 
 export const STATUTORY_NPA_CLASSIFICATION_STATUS = {
   isImplemented: false,

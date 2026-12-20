@@ -9,6 +9,7 @@ import { internalErrorMessage, redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
+import { parseEmiDay } from '@/lib/pricing/servicing-policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -109,6 +110,7 @@ export async function POST(req: NextRequest) {
 
     const requestedAmountPaise = BigInt(Math.round(Number(body.requestedAmountPaise)));
     const requestedTenureMonths = parseInt(body.requestedTenureMonths, 10);
+    const preferredEmiDay = parseEmiDay(body.preferredEmiDay);
 
     const draft = await BorrowerLoanRequestService.createDraft({
       authUserId,
@@ -117,6 +119,7 @@ export async function POST(req: NextRequest) {
       loanPurpose: body.loanPurpose.trim(),
       loanDescription: body.loanDescription,
       supportingDocuments: body.supportingDocuments,
+      preferredEmiDay: preferredEmiDay ?? null,
     });
 
     return NextResponse.json(
@@ -132,7 +135,9 @@ export async function POST(req: NextRequest) {
     const isClientError =
       msg.includes('Statutory Limit Breach') ||
       msg.includes('greater than zero') ||
-      msg.includes('loan purpose');
+      msg.includes('loan purpose') ||
+      msg.includes('INVALID_EMI_DAY') ||
+      msg.includes('Preferred EMI day');
     return NextResponse.json(
       { success: false, code: isClientError ? 'VALIDATION_ERROR' : 'INTERNAL_ERROR', error: redactInternal(msg) },
       { status: isClientError ? 400 : 500 }

@@ -5,7 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
-import { humanizeCode } from '@/lib/ui/format';
+import { formatIndiaDate, statusLabel } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -140,7 +140,7 @@ export default function BorrowerLoanDetailPage() {
         />
         <BorrowerStatCard
           label="Servicing Status"
-          value={humanizeCode(servicing.status || 'ACTIVE')}
+          value={statusLabel(servicing.status || 'ACTIVE')}
           subtext={servicing.currentDpd ? `${servicing.currentDpd} days overdue` : 'Up to date'}
           icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />}
           highlight={true}
@@ -189,11 +189,7 @@ export default function BorrowerLoanDetailPage() {
                       #{row.installment_number}
                     </td>
                     <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
-                      {new Date(row.due_date).toLocaleDateString('en-IN', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
+                      {formatIndiaDate(row.due_date)}
                     </td>
                     <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
                       ₹{pRupees.toLocaleString('en-IN')}
@@ -212,7 +208,7 @@ export default function BorrowerLoanDetailPage() {
                             : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                         }`}
                       >
-                        {row.status}
+                        {statusLabel(row.status)}
                       </span>
                     </td>
                   </tr>

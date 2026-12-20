@@ -7,7 +7,10 @@ export type Kfs = {
   hash: string; agreementNumber: string; principalPaise: string; processingFeePaise: string; netDisbursedPaise: string;
   interestRateBps: number; aprBps: number; tenureMonths: number; numberOfInstalments: number; monthlyEmiPaise: string;
   totalInterestPaise: string; totalCostOfCreditPaise: string; totalRepaymentPaise: string; participatingLenders: number;
-  coolingOffDays: number; grievance: { configured: boolean; name: string; email: string | null; telephone: string | null };
+  coolingOffDays: number;
+  preferredEmiDay?: number | null;
+  penalCharges?: { levied: boolean; perMissedInstalmentPaise: string; graceDays: number; gstApplies: boolean; summary: string; notice: string };
+  grievance: { configured: boolean; name: string; email: string | null; telephone: string | null };
   warnings: string[];
 };
 
@@ -71,6 +74,21 @@ export function KeyFactStatement({ agreementId, onLoaded }: { agreementId: strin
           <dt className="text-ink-muted">Lenders funding this loan</dt>
           <dd className="font-semibold text-ink dark:text-white">{kfs.participatingLenders}</dd>
         </div>
+        <div className="flex justify-between gap-3 py-1.5">
+          <dt className="text-ink-muted">EMI date</dt>
+          <dd className="font-semibold text-ink dark:text-white text-right">
+            {kfs.preferredEmiDay ? `Day ${kfs.preferredEmiDay} of each month` : 'Same date each month as the payout date'}
+          </dd>
+        </div>
+        {kfs.penalCharges && (
+          <div className="flex justify-between gap-3 py-1.5">
+            <dt className="text-ink-muted">Late payment charge</dt>
+            <dd className="font-semibold text-ink dark:text-white text-right">
+              {inr(kfs.penalCharges.perMissedInstalmentPaise)}{kfs.penalCharges.gstApplies ? ' + GST' : ''} per late EMI
+              {!kfs.penalCharges.levied && <span className="block font-normal text-ink-muted">Draft, not charged today</span>}
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between gap-3 py-1.5">
           <dt className="text-ink-muted">Cooling-off period</dt>
           <dd className="font-semibold text-ink dark:text-white text-right">{kfs.coolingOffDays} days after disbursement, no penalty</dd>

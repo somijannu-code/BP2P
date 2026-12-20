@@ -7,6 +7,7 @@
 // Account. Also lists past repayments (received → paid out to lenders). Sandbox: simulated.
 // =============================================================================
 
+import { statusLabel } from '@/lib/ui/format';
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Landmark } from 'lucide-react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
@@ -155,7 +156,7 @@ export function BorrowerEmiPaymentsPanel() {
                     <td className="py-2 px-3">
                       <span className="inline-flex items-center gap-1">
                         {i.status === 'PAID' ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Clock className="w-3.5 h-3.5 text-amber-600" />}
-                        {i.status}
+                        {statusLabel(i.status)}
                       </span>
                     </td>
                     <td className="py-2 px-3 text-right">

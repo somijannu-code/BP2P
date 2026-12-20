@@ -73,6 +73,8 @@ export default function LoanApplyPage() {
     amount: '100000',
     tenureMonths: '12',
     purpose: 'Debt Consolidation',
+    // Phase 74: preferred EMI day (1-10), '' = same date each month as the payout date.
+    emiDay: '',
 
     // Step 2: identity is read from the verified record (no fields here)
 
@@ -154,6 +156,7 @@ export default function LoanApplyPage() {
             amount: draft.requestedAmountPaise ? (Number(draft.requestedAmountPaise) / 100).toString() : prev.amount,
             tenureMonths: draft.requestedTenureMonths ? draft.requestedTenureMonths.toString() : prev.tenureMonths,
             purpose: draft.loanPurpose || prev.purpose,
+            emiDay: draft.preferredEmiDay ? String(draft.preferredEmiDay) : prev.emiDay,
           }));
         }
       })
@@ -339,6 +342,7 @@ export default function LoanApplyPage() {
       requestedAmountPaise: BigInt(Math.round(principal * 100)).toString(),
       requestedTenureMonths: tenure,
       loanPurpose: formData.purpose,
+      preferredEmiDay: formData.emiDay ? Number(formData.emiDay) : null,
     });
     const res = await fetch(draftId ? `/api/v1/loan-requests/${draftId}` : '/api/v1/loan-requests', {
       method: draftId ? 'PATCH' : 'POST',
@@ -524,6 +528,26 @@ export default function LoanApplyPage() {
                     <option value="Major Purchase">Appliance or vehicle down payment</option>
                     <option value="Other Personal Needs">Something else</option>
                   </select>
+                </div>
+
+                <div>
+                  <label htmlFor="emi-day" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    EMI date
+                  </label>
+                  <select
+                    id="emi-day"
+                    value={formData.emiDay}
+                    onChange={(e) => handleChange('emiDay', e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Same date each month as the payout</option>
+                    {Array.from({ length: 10 }, (_, i) => i + 1).map((d) => (
+                      <option key={d} value={String(d)}>{`${d}${d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th'} of every month`}</option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Pick a day soon after your salary arrives. Your first EMI is on that day in the first month at least 15 days after the loan is paid out.
+                  </p>
                 </div>
               </div>
 

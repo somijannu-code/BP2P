@@ -62,13 +62,16 @@ export async function GET(req: NextRequest) {
                 fp.income_verification_status,
                 COALESCE(ua.post_loan_dti_ratio_bps, bp.calculated_foir_bps) AS calculated_foir_bps,
                 ua.recommendation AS assessment_recommendation, ua.risk_classification,
-                i.full_legal_name, i.pan_masked
+                COALESCE(NULLIF(i.full_legal_name, ''),
+                         NULLIF(btrim(concat_ws(' ', cp.first_name, cp.middle_name, cp.last_name)), '')) AS full_legal_name,
+                i.pan_masked
          FROM borrower_loan_requests lr
          LEFT JOIN auth_users u ON u.id = lr.auth_user_id
          LEFT JOIN borrower_profiles bp ON bp.participant_id = COALESCE(lr.borrower_id, u.participant_id)
          LEFT JOIN borrower_financial_profiles fp ON fp.auth_user_id = lr.auth_user_id
          LEFT JOIN underwriting_assessments ua ON ua.id = lr.underwriting_assessment_id
          LEFT JOIN identity_records i ON i.participant_id = COALESCE(lr.borrower_id, u.participant_id)
+         LEFT JOIN customer_profiles cp ON cp.participant_id = COALESCE(lr.borrower_id, u.participant_id)
          WHERE ${whereClause}
          ORDER BY CASE WHEN lr.status IN ('SUBMITTED', 'UNDER_REVIEW', 'MAKER_RECOMMENDED', 'INFO_REQUESTED') THEN 1 ELSE 2 END, lr.created_at DESC
          LIMIT $${params.length + 1} OFFSET $${params.length + 2};`,

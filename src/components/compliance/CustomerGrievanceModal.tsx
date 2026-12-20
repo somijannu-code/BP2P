@@ -1,5 +1,6 @@
 'use client';
 
+import { statusLabel } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import { ShieldAlert, CheckCircle2, Clock, HelpCircle, AlertCircle, FileText, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
@@ -322,7 +323,7 @@ export function CustomerGrievanceModal({
                           {t.ticket_number || t.ticketNumber}
                         </span>
                         <Badge variant="neutral" size="sm">
-                          {t.category}
+                          {statusLabel(t.category)}
                         </Badge>
                       </div>
                       {getStatusBadge(t.status)}

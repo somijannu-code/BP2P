@@ -51,6 +51,14 @@ export async function buildBorrowerStatement(borrowerParticipantId: string, agre
     [String(agreementId), String(borrowerParticipantId)]
   )).rows;
 
+  // A settled cooling-off exit: the borrower repaid principal + proportionate cost in one payment and the remaining EMIs
+  // were cancelled. Shown as its own line; cancelled instalments carry nothing outstanding.
+  const exit = (await db.query(
+    `SELECT payment_recorded_at, settled_at, principal_paise, proportionate_cost_paise, total_payable_paise, payment_reference
+       FROM p2p_cooling_off_exits WHERE agreement_id = $1 AND borrower_id = $2 AND status = 'SETTLED' ORDER BY id DESC LIMIT 1;`,
+    [String(agreementId), String(borrowerParticipantId)]
+  ).catch(() => ({ rows: [] as any[] }))).rows[0];
+
   const entries: StatementEntry[] = [];
   const disbursedOn = d ? indiaDate(d.settled_at) : null;
   if (d) {
@@ -77,7 +85,24 @@ export async function buildBorrowerStatement(borrowerParticipantId: string, agre
       creditPaise: amount.toString(),
     });
   }
-  const outstanding = inst.reduce((s: bigint, i: any) => s + BigInt(i.outstanding_total_paise), 0n);
+  if (exit) {
+    const date = indiaDate(exit.payment_recorded_at || exit.settled_at)!;
+    const amount = BigInt(exit.total_payable_paise);
+    totalPaid += amount;
+    const fy = financialYearOf(date);
+    const acc = byYear.get(fy) || { interestPaise: 0n, principalPaise: 0n };
+    acc.interestPaise += BigInt(exit.proportionate_cost_paise);
+    acc.principalPaise += BigInt(exit.principal_paise);
+    byYear.set(fy, acc);
+    entries.push({
+      date,
+      description: `Cooling-off exit: loan repaid in full (principal plus cost for the days used${exit.payment_reference ? `, ref ${exit.payment_reference}` : ''}); remaining EMIs cancelled`,
+      debitPaise: '0',
+      creditPaise: amount.toString(),
+    });
+  }
+  const owed = (i: any) => (i.status === 'CANCELLED' || i.status === 'WAIVED' ? 0n : BigInt(i.outstanding_total_paise));
+  const outstanding = inst.reduce((s: bigint, i: any) => s + owed(i), 0n);
   return {
     loan: {
       id: String(a.id), agreementNumber: a.agreement_number, principalPaise: String(a.principal_amount_paise),
@@ -90,9 +115,10 @@ export async function buildBorrowerStatement(borrowerParticipantId: string, agre
       installmentNumber: Number(i.installment_number), dueDate: indiaDate(i.due_date),
       principalPaise: String(i.scheduled_principal_paise), interestPaise: String(i.scheduled_interest_paise),
       emiPaise: String(i.total_installment_paise), paidPaise: String(i.paid_total_paise),
-      outstandingPaise: String(i.outstanding_total_paise), status: i.status,
+      outstandingPaise: owed(i).toString(), status: i.status,
     })),
     totals: { paidPaise: totalPaid.toString(), outstandingPaise: outstanding.toString() },
+    coolingOffExit: exit ? { settledOn: indiaDate(exit.settled_at), totalPaidPaise: String(exit.total_payable_paise) } : null,
     byFinancialYear: [...byYear.entries()].sort(([x], [y]) => x.localeCompare(y)).map(([fy, v]) => ({
       financialYear: fy, interestPaidPaise: v.interestPaise.toString(), principalPaidPaise: v.principalPaise.toString(),
     })),

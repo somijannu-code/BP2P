@@ -6,7 +6,7 @@
 // Real-time in-app regulatory notices, repayment reminders & status updates
 // =============================================================================
 
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatIndiaDate } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -194,13 +194,7 @@ export default function BorrowerNotificationsPage() {
                     {notif.message}
                   </p>
                   <span className="text-xs text-slate-400 block mt-2">
-                    {new Date(notif.createdAt).toLocaleDateString('en-IN', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    {formatIndiaDate(notif.createdAt)}
                   </span>
                 </div>
               </div>

@@ -9,6 +9,7 @@ import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
+import { parseEmiDay } from '@/lib/pricing/servicing-policy';
 import { PostgresConnectionManager } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
@@ -54,7 +55,7 @@ export async function GET(
     // borrower whether lenders can actually see it and how far funding has got.
     const db = await PostgresConnectionManager.getClient();
     const listingRes = await db.query(
-      `SELECT status, target_principal_paise, funded_principal_paise, interest_rate_bps FROM marketplace_listings WHERE loan_request_id = $1 LIMIT 1;`,
+      `SELECT status, target_principal_paise, funded_principal_paise, interest_rate_bps, published_at, fully_funded_at FROM marketplace_listings WHERE loan_request_id = $1 LIMIT 1;`,
       [params.id]
     );
     const l = listingRes.rows[0];
@@ -67,10 +68,38 @@ export async function GET(
         }
       : null;
 
+    // Where the loan is after funding: the latest live agreement, when everyone signed it and when the money was paid out.
+    // Read from the agreement, acceptance and disbursement records, so the borrower's timeline shows real dates only.
+    const agreementRow = (await db.query(
+      `SELECT a.id, a.status,
+              (SELECT MAX(x.accepted_at) FROM p2p_loan_agreement_acceptances x WHERE x.agreement_id = a.id) AS last_accepted_at,
+              (SELECT d.settled_at FROM p2p_disbursements d WHERE d.agreement_id = a.id AND d.status = 'SETTLED' ORDER BY d.id DESC LIMIT 1) AS paid_out_at
+         FROM p2p_loan_agreements a
+        WHERE a.loan_request_id = $1 AND a.status NOT IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
+        ORDER BY a.id DESC LIMIT 1;`,
+      [params.id]
+    ).catch(() => ({ rows: [] as any[] }))).rows[0];
+    const signedStatuses = ['ALL_PARTIES_ACCEPTED', 'PRE_DISBURSEMENT_READY', 'DISBURSED'];
+    const iso = (v: any) => (v ? new Date(v).toISOString() : null);
+    const lr: any = loanRequest;
+    const journey = {
+      submittedAt: iso(lr.submittedAt ?? lr.submitted_at),
+      listedAt: iso(l?.published_at),
+      fullyFundedAt: iso(l?.fully_funded_at),
+      fundedPercent: l && BigInt(l.target_principal_paise || 0) > 0n
+        ? Number((BigInt(l.funded_principal_paise || 0) * 100n) / BigInt(l.target_principal_paise))
+        : null,
+      agreementId: agreementRow ? String(agreementRow.id) : null,
+      agreementStatus: agreementRow ? String(agreementRow.status) : null,
+      agreementSignedAt: agreementRow && signedStatuses.includes(String(agreementRow.status)) ? iso(agreementRow.last_accepted_at) : null,
+      paidOutAt: iso(agreementRow?.paid_out_at),
+    };
+
     return NextResponse.json({
       success: true,
       loanRequest: serializeWithBigInt(loanRequest),
       listing,
+      journey,
     });
   } catch (err: any) {
     const msg = err.message || 'Failed to fetch loan request';
@@ -110,6 +139,7 @@ export async function PATCH(
     const requestedTenureMonths = body.requestedTenureMonths
       ? parseInt(body.requestedTenureMonths, 10)
       : undefined;
+    const preferredEmiDay = parseEmiDay(body.preferredEmiDay);
 
     const updated = await BorrowerLoanRequestService.updateDraft({
       loanRequestId: params.id,
@@ -119,6 +149,7 @@ export async function PATCH(
       loanPurpose: body.loanPurpose,
       loanDescription: body.loanDescription,
       supportingDocuments: body.supportingDocuments,
+      preferredEmiDay,
     });
 
     return NextResponse.json({
@@ -131,7 +162,9 @@ export async function PATCH(
     const isClient =
       msg.includes('Statutory') ||
       msg.includes('Cannot modify') ||
-      msg.includes('violates');
+      msg.includes('violates') ||
+      msg.includes('INVALID_EMI_DAY') ||
+      msg.includes('Preferred EMI day');
     const isIdor = msg.includes('FORBIDDEN_IDOR') || msg.includes('Unauthorized');
     return NextResponse.json(
       {

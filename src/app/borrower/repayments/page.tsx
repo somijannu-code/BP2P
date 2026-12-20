@@ -6,7 +6,7 @@
 // Enforces Model A Escrow Segregation & Reducing Balance Amortization
 // =============================================================================
 
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatIndiaDate } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import {
   BorrowerPageHeader,
@@ -24,6 +24,7 @@ import {
 import { BorrowerEmiPaymentsPanel } from '@/components/borrower/BorrowerEmiPaymentsPanel';
 import { BorrowerPayoffPanel } from '@/components/borrower/BorrowerPayoffPanel';
 import { BorrowerNoDuesPanel } from '@/components/borrower/BorrowerNoDuesPanel';
+import { LatePaymentChargeNotice } from '@/components/borrower/LatePaymentChargeNotice';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface ServicingDashboard {
@@ -130,6 +131,7 @@ export default function BorrowerRepaymentsPage() {
 
       {/* Phase 65K: borrower pays into the Borrowers' Escrow Account */}
       <BorrowerEmiPaymentsPanel />
+      <LatePaymentChargeNotice />
 
       <BorrowerPayoffPanel />
 
@@ -144,10 +146,7 @@ export default function BorrowerRepaymentsPage() {
           value={nextDue ? `₹${nextDueRupees.toLocaleString('en-IN')}` : '₹0'}
           subtext={
             nextDue
-              ? `Due ${new Date(nextDue.dueDate).toLocaleDateString('en-IN', {
-                  day: '2-digit',
-                  month: 'short',
-                })}`
+              ? `Due ${formatIndiaDate(nextDue.dueDate)}`
               : 'Nothing due right now'
           }
           icon={<Calendar className="w-5 h-5 text-blue-600" />}
@@ -248,11 +247,7 @@ export default function BorrowerRepaymentsPage() {
                         {row.installment_number}
                       </td>
                       <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
-                        {new Date(row.due_date).toLocaleDateString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
+                        {formatIndiaDate(row.due_date)}
                       </td>
                       <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
                         ₹{pRupees.toLocaleString('en-IN')}

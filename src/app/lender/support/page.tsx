@@ -7,6 +7,7 @@
 // Regulatory: RBI NBFC-P2P Master Directions 2025 Paragraphs 51 & 53
 // =============================================================================
 
+import { formatIndiaDate, statusLabel } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import {
   LenderPageHeader,
@@ -270,11 +271,11 @@ export default function LenderSupportPage() {
                     <span className="font-bold text-slate-900 dark:text-white">{t.subject}</span>
                   </div>
                   <span className="text-xs text-slate-500 block mt-0.5">
-                    {t.category} • Priority: {t.priority} • {t.created_at ? new Date(t.created_at).toLocaleDateString() : ''}
+                    {statusLabel(t.category)} • Priority: {statusLabel(t.priority)} • {t.created_at ? formatIndiaDate(t.created_at) : ''}
                   </span>
                 </div>
                 <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
-                  {t.status}
+                  {statusLabel(t.status)}
                 </span>
               </div>
             ))}

@@ -6,6 +6,7 @@
 // Enforces AES-256-GCM Envelope Encryption & SHA-256 Digest Verification
 // =============================================================================
 
+import { formatIndiaDate } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import {
   BorrowerPageHeader,
@@ -155,11 +156,7 @@ export default function BorrowerDocumentsPage() {
                     </span>
                     <span className="text-xs text-slate-400 block">
                       {doc.originalFilename || `doc_${doc.id}.enc`} • Uploaded{' '}
-                      {new Date(doc.createdAt).toLocaleDateString('en-IN', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
+                      {formatIndiaDate(doc.createdAt)}
                     </span>
                   </div>
                 </div>

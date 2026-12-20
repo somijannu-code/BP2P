@@ -159,7 +159,7 @@ export async function runPhase73NotificationTests(): Promise<SuiteResult> {
     (StructuredLogger as any).warn = realWarn;
     check('73N.19 reminder, delinquency and refund queries run without error', typeof dn.overdue === 'number' && typeof dn.npa === 'number' && warnings.length === 0, warnings);
     const cron = read('src/app/api/v1/internal/cron/run/route.ts');
-    check('73N.20 the DAILY schedule includes reminders', /DAILY_DELINQUENCY_JOB, CUSTOMER_REMINDERS_JOB\]/.test(cron));
+    check('73N.20 the DAILY schedule includes reminders', /DAILY_DELINQUENCY_JOB, CUSTOMER_REMINDERS_JOB[\],]/.test(cron));
   } catch (e: any) {
     errors.push(`73N suite crashed: ${String(e?.stack || e).slice(0, 400)}`);
     console.log('  ✗ suite crashed', e);

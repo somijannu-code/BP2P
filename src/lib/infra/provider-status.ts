@@ -149,6 +149,18 @@ export class ProviderStatusService {
     const finEnv = FinancialExecutionGate.getEnvironment();
     const nowIso = new Date().toISOString();
 
+    // Network health probes are independent: start them together instead of one after another
+    // (they used to run serially and made the compliance and provider screens slow to open).
+    const redisHealthP = RedisService.checkHealth();
+    const oidcCfgEarly = OidcProviderAdapter.getConfig();
+    const oidcDiscoveryP = oidcCfgEarly
+      ? OidcProviderAdapter.fetchDiscovery(oidcCfgEarly.issuerUrl).then((d) => ({ ok: true as const, d }), (e) => ({ ok: false as const, e }))
+      : null;
+    const fineractProbeP = new FineractSyncService().verifyLiveConnectivity();
+    // Mark as handled now; the real await below still sees any rejection.
+    redisHealthP.catch(() => undefined);
+    fineractProbeP.catch(() => undefined);
+
     // Load historical telemetry timestamps if available
     const telemetryMap = new Map<string, TelemetryRow>();
     try {
@@ -201,7 +213,7 @@ export class ProviderStatusService {
     });
 
     // 2. Redis Multi-Instance Coordination
-    const redisHealth = await RedisService.checkHealth();
+    const redisHealth = await redisHealthP;
     const redisPrev = telemetryMap.get('redis');
     const redisStatus: ProviderConnectionStatus =
       redisHealth.mode === 'REAL_REDIS'
@@ -267,7 +279,9 @@ export class ProviderStatusService {
     if (oidcCfg) {
       try {
         oidcIssuerHost = new URL(oidcCfg.issuerUrl).host;
-        const discovery = await OidcProviderAdapter.fetchDiscovery(oidcCfg.issuerUrl);
+        const res = oidcDiscoveryP ? await oidcDiscoveryP : { ok: false as const, e: new Error('OIDC discovery check failed') };
+        if (!res.ok) throw res.e;
+        const discovery = res.d;
         oidcStatus = discovery.jwks_uri ? 'CONNECTED_AND_VERIFIED' : 'CONNECTED_NOT_VERIFIED';
       } catch (err: any) {
         oidcStatus = 'DEGRADED';
@@ -293,7 +307,7 @@ export class ProviderStatusService {
     });
 
     // 4. Apache Fineract Core Banking
-    const fineractProbe = await new FineractSyncService().verifyLiveConnectivity();
+    const fineractProbe = await fineractProbeP;
     const finPrev = telemetryMap.get('apache_fineract');
     const finStatus: ProviderConnectionStatus =
       fineractProbe.status === 'CONNECTED'
@@ -472,9 +486,7 @@ export class ProviderStatusService {
     );
 
     // Persist updated telemetry rows best-effort
-    for (const entry of entries) {
-      await this.upsertTelemetry(db, entry);
-    }
+    await Promise.all(entries.map((entry) => this.upsertTelemetry(db, entry)));
 
     return entries;
   }

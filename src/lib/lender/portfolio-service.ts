@@ -139,6 +139,12 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
       paid_out: (big(prev?.paid_out) + big(r.paid_out)).toString(),
     });
   }
+  // Write-offs (Phase 74, migration 063): the lender's recorded loss on loans written off.
+  const woRows = (await db.query(
+    `SELECT l.agreement_id, l.principal_loss_paise, l.interest_loss_paise, w.written_off_on
+       FROM p2p_write_off_lender_losses l JOIN p2p_loan_write_offs w ON w.id = l.write_off_id AND w.status = 'WRITTEN_OFF'
+      WHERE l.lender_id = $1 AND l.agreement_id::text = ANY($2::text[]);`, [lid, ids]).catch(() => ({ rows: [] as any[] }))).rows;
+  const writeOffs = new Map(woRows.map((r: any) => [String(r.agreement_id), r]));
   const inst = (await db.query(
     `SELECT i.agreement_id, i.due_date, i.status, i.outstanding_total_paise FROM p2p_repayment_installments i
       WHERE i.agreement_id::text = ANY($1::text[]) AND i.status NOT IN ('PAID','WAIVED','CANCELLED') AND i.outstanding_total_paise > 0;`, [ids])).rows;
@@ -161,7 +167,9 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
     const outstanding = lent > principal ? lent - principal : 0n;
     const due = oldestUnpaid.get(k);
     const dpd = due && due < asOf ? daysBetween(due, asOf) : 0;
-    const isClosed = !!p.noc_issued_at || ['COMPLETED', 'SETTLED'].includes(p.schedule_status);
+    const wo = writeOffs.get(k);
+    const isWrittenOff = !!wo || p.schedule_status === 'WRITTEN_OFF';
+    const isClosed = isWrittenOff || !!p.noc_issued_at || ['COMPLETED', 'SETTLED'].includes(p.schedule_status);
     const row = {
       participationId: String(p.participation_id),
       agreementId: k,
@@ -182,7 +190,10 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
       outstandingPrincipalPaise: s(isClosed ? 0n : outstanding),
       dpd: isClosed ? 0 : dpd,
       isNpa: !isClosed && dpd > NPA_DPD_THRESHOLD,
-      status: isClosed ? 'CLOSED' : dpd > NPA_DPD_THRESHOLD ? 'NPA' : dpd > 0 ? 'OVERDUE' : 'ON_TIME',
+      status: isWrittenOff ? 'WRITTEN_OFF' : isClosed ? 'CLOSED' : dpd > NPA_DPD_THRESHOLD ? 'NPA' : dpd > 0 ? 'OVERDUE' : 'ON_TIME',
+      writtenOffOn: wo ? indiaDate(wo.written_off_on) : null,
+      writtenOffPrincipalPaise: s(big(wo?.principal_loss_paise)),
+      writtenOffInterestPaise: s(big(wo?.interest_loss_paise)),
     };
     (isClosed ? closed : active).push(row);
     totals.principalLentPaise += lent;
@@ -190,6 +201,7 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
     totals.interestReceivedPaise += interest;
     if (!isClosed) totals.outstandingPrincipalPaise += outstanding;
     if (row.isNpa) totals.npaOutstandingPaise += outstanding;
+    totals.writtenOffPaise += big(wo?.principal_loss_paise) + big(wo?.interest_loss_paise);
   }
   return {
     active,
@@ -199,12 +211,12 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
 }
 
 function emptyTotals() {
-  return { principalLentPaise: 0n, principalReceivedPaise: 0n, interestReceivedPaise: 0n, outstandingPrincipalPaise: 0n, npaOutstandingPaise: 0n, feesDeductedPaise: 0n };
+  return { principalLentPaise: 0n, principalReceivedPaise: 0n, interestReceivedPaise: 0n, outstandingPrincipalPaise: 0n, npaOutstandingPaise: 0n, feesDeductedPaise: 0n, writtenOffPaise: 0n };
 }
 
 export interface StatementEntry {
   date: string;
-  type: 'COMMITMENT' | 'PAY_IN' | 'REFUND' | 'REPAYMENT_PAYOUT' | 'COOLING_OFF_PAYBACK';
+  type: 'COMMITMENT' | 'PAY_IN' | 'REFUND' | 'REPAYMENT_PAYOUT' | 'COOLING_OFF_PAYBACK' | 'WRITE_OFF';
   reference: string;
   loan: string;
   moneyOutPaise: string;
@@ -265,7 +277,19 @@ export async function lenderStatement(db: Db, lenderId: bigint | string, from: s
     out.push({ date: d, type: 'COOLING_OFF_PAYBACK', reference: p.utr_number || '', loan: p.agreement_number, moneyOutPaise: '0', moneyInPaise: s(big(p.amount_paise)),
       principalPaise: s(big(p.principal_paise)), interestPaise: s(big(p.cost_paise)), feePaise: '0', note: 'Borrower exited within the cooling-off period; your principal and interest for the days used, paid to your bank account' });
   }
-  const order: Record<string, number> = { COMMITMENT: 0, PAY_IN: 1, REFUND: 2, REPAYMENT_PAYOUT: 3, COOLING_OFF_PAYBACK: 4 };
+  const lossRows = (await db.query(
+    `SELECT l.principal_loss_paise, l.interest_loss_paise, w.written_off_on, a.agreement_number
+       FROM p2p_write_off_lender_losses l JOIN p2p_loan_write_offs w ON w.id = l.write_off_id AND w.status = 'WRITTEN_OFF'
+       JOIN p2p_loan_agreements a ON a.id = l.agreement_id
+      WHERE l.lender_id = $1;`, [lid]).catch(() => ({ rows: [] as any[] }))).rows;
+  for (const r of lossRows) {
+    const d = indiaDate(r.written_off_on) as string;
+    if (d < from || d > to) continue;
+    out.push({ date: d, type: 'WRITE_OFF', reference: '', loan: r.agreement_number, moneyOutPaise: '0', moneyInPaise: '0',
+      principalPaise: s(big(r.principal_loss_paise)), interestPaise: s(big(r.interest_loss_paise)), feePaise: '0',
+      note: 'Loan written off after more than 90 days overdue: your unpaid share is recorded as a loss (no money moved). Any later recovery is paid to you' });
+  }
+  const order: Record<string, number> = { COMMITMENT: 0, PAY_IN: 1, REFUND: 2, REPAYMENT_PAYOUT: 3, COOLING_OFF_PAYBACK: 4, WRITE_OFF: 5 };
   return out.sort((x, y) => (x.date === y.date ? order[x.type] - order[y.type] : x.date < y.date ? -1 : 1));
 }
 

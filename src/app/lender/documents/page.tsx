@@ -7,6 +7,7 @@
 // Ingests & stores lender documents using AES-256-GCM envelope encryption
 // =============================================================================
 
+import { formatIndiaDate } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import {
   LenderPageHeader,
@@ -221,7 +222,7 @@ export default function LenderDocumentsPage() {
                     <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200">{d.file_name}</h3>
                     <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
                       <span>{d.displayTitle}</span> • <span>{(d.file_size_bytes / 1024).toFixed(1)} KB</span> •{' '}
-                      <span>{new Date(d.created_at).toLocaleDateString()}</span>
+                      <span>{formatIndiaDate(d.created_at)}</span>
                     </div>
                   </div>
                 </div>

@@ -9,6 +9,7 @@
 //                      Model A: Manual Marketplace & Explicit Individual Lender Selection
 // =============================================================================
 
+import { isValidEmiDay, EMI_DAY_MIN, EMI_DAY_MAX } from '@/lib/pricing/servicing-policy';
 import crypto from 'crypto';
 import { notify, participantForAuthUser, type LifecycleEvent } from '@/lib/notifications/lifecycle';
 import { getDb, DatabaseClient } from '../../db/client';
@@ -618,7 +619,10 @@ export class BorrowerLoanRequestService {
         ]
       );
 
-      const record = this.mapRow(insertRes.rows[0]);
+      let record = this.mapRow(insertRes.rows[0]);
+      if (params.preferredEmiDay != null) {
+        record = await this.setPreferredEmiDay(record.id, params.preferredEmiDay, tx);
+      }
 
       // Record lifecycle event
       await this.recordLifecycleEvent(
@@ -802,7 +806,10 @@ export class BorrowerLoanRequestService {
         throw new Error('CONCURRENCY_CONFLICT: Loan request was concurrently modified.');
       }
 
-      const record = this.mapRow(updateRes.rows[0]);
+      let record = this.mapRow(updateRes.rows[0]);
+      if (params.preferredEmiDay !== undefined) {
+        record = await this.setPreferredEmiDay(record.id, params.preferredEmiDay, tx);
+      }
 
       await this.recordLifecycleEvent(
         {
@@ -1511,6 +1518,18 @@ export class BorrowerLoanRequestService {
     }
   }
 
+  /** Phase 74: store the borrower's preferred EMI day (1–10) or clear it. */
+  private static async setPreferredEmiDay(id: string, day: number | null, tx: DatabaseClient): Promise<BorrowerLoanRequest> {
+    if (day !== null && !isValidEmiDay(day)) {
+      throw new Error(`Preferred EMI day must be a whole number from ${EMI_DAY_MIN} to ${EMI_DAY_MAX}.`);
+    }
+    const res = await tx.query(
+      `UPDATE borrower_loan_requests SET preferred_emi_day = $1 WHERE id = $2 RETURNING *;`,
+      [day, id]
+    );
+    return this.mapRow(res.rows[0]);
+  }
+
   private static mapRow(row: any): BorrowerLoanRequest {
     return {
       id: row.id,
@@ -1519,6 +1538,7 @@ export class BorrowerLoanRequestService {
       borrowerId: row.borrower_id ? Number(row.borrower_id) : null,
       requestedAmountPaise: BigInt(row.requested_amount_paise),
       requestedTenureMonths: Number(row.requested_tenure_months),
+      preferredEmiDay: row.preferred_emi_day == null ? null : Number(row.preferred_emi_day),
       loanPurpose: row.loan_purpose,
       loanDescription: row.loan_description || null,
       supportingDocuments: Array.isArray(row.supporting_documents)

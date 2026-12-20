@@ -13,6 +13,7 @@ import {
 import { formatRupees } from '@/lib/utils';
 import { LoanClosurePanel } from '@/components/admin/LoanClosurePanel';
 import { CoolingOffExitPanel } from '@/components/admin/CoolingOffExitPanel';
+import { WriteOffPanel } from '@/components/admin/WriteOffPanel';
 
 export default function AdminServicingPage() {
   const [data, setData] = useState<any>(null);
@@ -58,6 +59,7 @@ export default function AdminServicingPage() {
       <LoanClosurePanel />
 
       <CoolingOffExitPanel />
+      <WriteOffPanel />
 
       <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
         Sandbox: repayment data here is simulated and no real money moves. Escrow bank connection: <strong>{adminLabel(data.settlementTruthfulness?.escrowRailStatus)}</strong>. Real bank settlements recorded: {data.settlementTruthfulness?.actualBankSettlementsCount ?? 0}.

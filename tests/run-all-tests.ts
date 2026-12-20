@@ -155,6 +155,9 @@ import { runPhase73NotificationTests } from './phase-73/notifications.test';
 import { runPhase73BorrowerTests } from './phase-73/borrower-kfs-cooling-off.test';
 import { runPhase73LenderTests } from './phase-73/lender-and-performance.test';
 import { runPhase73SettlementTests } from './phase-73/cooling-off-settlement-and-reminders.test';
+import { runPhase74PolishTests } from './phase-74/polish.test';
+import { runPhase74FundingTests } from './phase-74/funding-window-emi-day.test';
+import { runPhase74HelpTests } from './phase-74/help-snapshots-writeoff.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -321,6 +324,9 @@ async function main() {
     { name: 'Phase 73 borrower KFS, cooling-off, statements', fn: runPhase73BorrowerTests },
     { name: 'Phase 73 lender portfolio and public performance', fn: runPhase73LenderTests },
     { name: 'Phase 73 cooling-off settlement, reminders and overdue alerts', fn: runPhase73SettlementTests },
+    { name: 'Phase 74 polish and borrower follow-ups', fn: runPhase74PolishTests },
+    { name: 'Phase 74 funding window, EMI day, penal charges', fn: runPhase74FundingTests },
+    { name: 'Phase 74 help centre, snapshots, write-off', fn: runPhase74HelpTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

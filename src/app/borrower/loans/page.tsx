@@ -5,7 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatIndiaDate } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -202,11 +202,7 @@ export default function BorrowerLoansPage() {
                     )}
                   </div>
                   <p className="text-xs text-slate-500">
-                    Disbursed on {new Date(loan.disbursed_at || loan.created_at).toLocaleDateString('en-IN', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    })}{ratePercent != null ? ` · ${ratePercent}% a year, reducing balance` : ''}
+                    Disbursed on {formatIndiaDate(loan.disbursed_at || loan.created_at)}{ratePercent != null ? ` · ${ratePercent}% a year, reducing balance` : ''}
                   </p>
                 </div>
 

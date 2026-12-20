@@ -8,6 +8,7 @@
 import { createHash } from 'crypto';
 import { PostgresConnectionManager } from '@/db/client';
 import { GrievanceRedressalService } from '@/lib/compliance/grievance';
+import { penalChargeDisclosure, hasPhase74Schema, MIN_DAYS_TO_FIRST_EMI, type PenalChargeDisclosure } from '@/lib/pricing/servicing-policy';
 
 export const KFS_VERSION = 'KFS-P2P-2026-V1';
 export const COOLING_OFF_DAYS = 3;
@@ -32,6 +33,10 @@ export interface AgreementKfs {
   totalRepaymentPaise: string;
   participatingLenders: number;
   coolingOffDays: number;
+  /** Phase 74: borrower's chosen EMI day (1-10), or null when EMIs fall on the payout date each month. */
+  preferredEmiDay: number | null;
+  /** Phase 74: penal charges for late EMIs (RBI penal charges rules: fixed charge, not interest). */
+  penalCharges: PenalChargeDisclosure;
   grievance: { configured: boolean; name: string; email: string | null; telephone: string | null };
   warnings: string[];
 }
@@ -52,12 +57,19 @@ export function computeAprBps(netPaise: bigint, emiPaise: bigint, months: number
   return Math.round(((lo + hi) / 2) * 12 * 10000);
 }
 
-export function kfsTermsHash(t: Omit<AgreementKfs, 'hash' | 'grievance' | 'warnings'>): string {
-  const canonical = JSON.stringify([
+export function kfsTermsHash(t: Omit<AgreementKfs, 'hash' | 'grievance' | 'warnings' | 'preferredEmiDay' | 'penalCharges'> & Partial<Pick<AgreementKfs, 'preferredEmiDay' | 'penalCharges'>>): string {
+  const base: unknown[] = [
     t.version, t.agreementId, t.agreementVersionNumber, t.borrowerId, t.principalPaise, t.processingFeePaise,
     t.netDisbursedPaise, t.interestRateBps, t.aprBps, t.tenureMonths, t.monthlyEmiPaise, t.totalRepaymentPaise,
     t.coolingOffDays,
-  ]);
+  ];
+  // Phase 74: the EMI day and the penal-charge terms are part of what the borrower reads, so they are part of the hash.
+  if (t.preferredEmiDay !== undefined || t.penalCharges !== undefined) {
+    base.push(t.preferredEmiDay ?? null, t.penalCharges
+      ? [t.penalCharges.policyVersion, t.penalCharges.status, t.penalCharges.perMissedInstalmentPaise, t.penalCharges.graceDays]
+      : null);
+  }
+  const canonical = JSON.stringify(base);
   return createHash('sha256').update(canonical).digest('hex');
 }
 
@@ -79,6 +91,14 @@ export async function buildAgreementKfs(agreementId: string, dbClient?: any): Pr
   const totalInterest = totalRepayment - principal;
   const rateBps = Number(a.interest_rate_bps);
   const aprBps = fee === 0n ? rateBps : computeAprBps(principal - fee, emi, tenure, rateBps);
+  let preferredEmiDay: number | null = null;
+  if (await hasPhase74Schema(db)) {
+    const pr = (await db.query(
+      `SELECT lr.preferred_emi_day FROM p2p_loan_agreements a JOIN borrower_loan_requests lr ON lr.id = a.loan_request_id WHERE a.id = $1;`,
+      [String(a.id)]
+    )).rows[0];
+    preferredEmiDay = pr?.preferred_emi_day == null ? null : Number(pr.preferred_emi_day);
+  }
   const terms = {
     version: KFS_VERSION,
     agreementId: String(a.id),
@@ -98,6 +118,8 @@ export async function buildAgreementKfs(agreementId: string, dbClient?: any): Pr
     totalRepaymentPaise: totalRepayment.toString(),
     participatingLenders: Number(a.participating_lenders_count),
     coolingOffDays: COOLING_OFF_DAYS,
+    preferredEmiDay,
+    penalCharges: penalChargeDisclosure(),
   };
   const g = await GrievanceRedressalService.getGovernanceConfig(db);
   const configured = g.configStatus === 'CONFIGURED';
@@ -111,7 +133,10 @@ export async function buildAgreementKfs(agreementId: string, dbClient?: any): Pr
     warnings: [
       'Bankscart is a platform: the money comes from the individual lenders named in your agreement, not from Bankscart.',
       `You can exit this loan within ${COOLING_OFF_DAYS} days of disbursement by repaying the principal and the proportionate APR for the days used, with no penalty.`,
-      'Paying EMIs late can affect your credit record. Read the loan agreement for any charges on late payment.',
+      `Late payment: ${terms.penalCharges.summary} ${terms.penalCharges.notice} Paying late can also affect your credit record.`,
+      ...(preferredEmiDay
+        ? [`Your EMIs fall on day ${preferredEmiDay} of each month. The first EMI is on that day in the first month at least ${MIN_DAYS_TO_FIRST_EMI} days after the loan is paid out.`]
+        : []),
     ],
   };
 }

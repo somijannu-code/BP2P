@@ -32,6 +32,7 @@ export type LifecycleEvent =
   | 'EMI_DUE_TODAY'
   | 'BORROWER_LOAN_CLOSED'
   | 'BORROWER_COOLING_OFF_CLOSED'
+  | 'LISTING_EXPIRED'
   // lender
   | 'COMMITMENT_RECORDED'
   | 'LENDER_FULLY_FUNDED'
@@ -44,7 +45,9 @@ export type LifecycleEvent =
   | 'LOAN_OVERDUE'
   | 'LOAN_NPA'
   | 'LENDER_LOAN_CLOSED'
-  | 'LENDER_COOLING_OFF_REPAID';
+  | 'LENDER_COOLING_OFF_REPAID'
+  | 'COMMITMENT_LAPSED'
+  | 'LENDER_LOAN_WRITTEN_OFF';
 
 export interface LifecycleData {
   /** Identifies the thing the event is about, e.g. "agreement:12" or "installment:40:due-soon". Used for de-duplication. */
@@ -105,6 +108,8 @@ export const LIFECYCLE_TEMPLATES: Record<LifecycleEvent, Template> = {
   BORROWER_LOAN_CLOSED: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/borrower/loans', title: () => 'Loan closed — no-dues certificate ready', body: (d) => `Your loan${ref(d)} is fully repaid and closed. Your no-dues certificate is ready to view in My loans.` },
   BORROWER_COOLING_OFF_CLOSED: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/borrower/loans', title: () => 'Loan closed after your cooling-off exit', body: (d) => `Your exit from loan${ref(d)} is complete and the loan is closed. Your no-dues certificate is ready to view in My loans.` },
 
+  LISTING_EXPIRED: { inApp: 'MARKETPLACE', pref: 'KYC_AND_ONBOARDING', url: '/borrower/applications', title: () => 'Your listing closed before it was fully funded', body: (d) => `Lenders committed less than the full amount for your loan${ref(d)} before funding closed, so the listing has closed. No money was taken from anyone. You can contact support about applying again.` },
+
   COMMITMENT_RECORDED: { inApp: 'INVESTMENT', pref: 'DISBURSEMENT', url: '/lender/commitments', title: () => 'Commitment recorded', body: (d) => `Your commitment${amt(d)} to loan${ref(d)} is recorded. You will be asked to pay it in only if the loan is fully funded and the agreement is signed.` },
   LENDER_FULLY_FUNDED: { inApp: 'FUNDING', pref: 'DISBURSEMENT', url: '/lender/investments', title: () => 'A loan you chose is fully funded', body: (d) => `Loan${ref(d)} has reached its full amount. The loan agreement will be sent to you to accept.` },
   LENDER_AGREEMENT_READY: { inApp: 'AGREEMENT', pref: 'AGREEMENTS', url: '/lender/agreements', title: () => 'Loan agreement ready to accept', body: (d) => `The agreement for loan${ref(d)} is ready. Please read and accept it${due(d)}.` },
@@ -116,7 +121,9 @@ export const LIFECYCLE_TEMPLATES: Record<LifecycleEvent, Template> = {
   LOAN_OVERDUE: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'A borrower is behind on payments', body: (d) => `The borrower on loan${ref(d)} has missed a payment${d.daysPastDue ? ` (${d.daysPastDue} days overdue)` : ''}. We are following up. Your capital is at risk; losses are borne by lenders.` },
   LOAN_NPA: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'Loan classified as non-performing', body: (d) => `Loan${ref(d)} is now more than 90 days overdue and is classified as non-performing. Recovery continues; losses, if any, are borne by lenders.` },
   LENDER_LOAN_CLOSED: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'Loan fully repaid and closed', body: (d) => `Loan${ref(d)} has been fully repaid and closed.` },
+  COMMITMENT_LAPSED: { inApp: 'INVESTMENT', pref: 'DISBURSEMENT', url: '/lender/commitments', title: () => 'A loan you chose was not fully funded', body: (d) => `Loan${ref(d)} did not reach its full amount before funding closed, so your commitment${amt(d)} has lapsed. No money was taken from you, so there is nothing to refund.` },
   LENDER_COOLING_OFF_REPAID: { inApp: 'REPAYMENT', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'Borrower exited the loan — your money is returned', body: (d) => `The borrower left loan${ref(d)} within the cooling-off period. We have paid${amt(d)} to your bank account: your principal plus interest for the days the loan ran. The loan is now closed.` },
+  LENDER_LOAN_WRITTEN_OFF: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'A loan you funded has been written off', body: (d) => `Loan${ref(d)} has been more than 90 days overdue and has been written off. Your unpaid share${amt(d)} is recorded as a loss. The borrower still owes this money: if anything is recovered later, your share will be paid to your bank account.` },
 };
 
 export type NotifyOutcome = { recipientId: string; inApp: 'CREATED' | 'DUPLICATE' | 'SKIPPED_BY_PREFERENCE' | 'FAILED'; email: 'SENT' | 'NOT_CONFIGURED' | 'NO_VERIFIED_EMAIL' | 'SKIPPED_BY_PREFERENCE' | 'DUPLICATE' | 'FAILED' };

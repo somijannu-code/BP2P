@@ -22,6 +22,16 @@ const JOBS = [
     help: 'Reminds borrowers of EMIs due in 3 days or today, and lenders of pay-ins due today. Sends each reminder once.',
   },
   {
+    job: 'LISTING_EXPIRY',
+    label: 'Close unfunded listings',
+    help: 'Closes listings whose funding window has ended without full funding. Open commitments lapse; no lender money is held, so nothing needs refunding.',
+  },
+  {
+    job: 'PORTFOLIO_SNAPSHOT',
+    label: 'Month-end performance figures',
+    help: 'Saves the public portfolio-performance figures for each month that has ended. Each month is saved once and not changed afterwards.',
+  },
+  {
     job: 'UN_SANCTIONS_REFRESH',
     label: 'Sanctions list refresh',
     help: 'Reloads the UN Security Council sanctions list used to screen customers. Normally weekly.',

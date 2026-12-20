@@ -62,6 +62,24 @@ export const LifecycleHooks = {
     });
   },
 
+  /** Phase 74: listing expired unfunded → borrower; each lapsed commitment → its lender. */
+  async listingExpired(listingId: string | number | bigint, lapsedCommitmentIds: Array<string | number | bigint>, client?: DatabaseClient) {
+    await guard('listingExpired', async () => {
+      const c = await db(client);
+      const l = (await c.query<any>(`SELECT id, borrower_id, auth_user_id, target_principal_paise, status FROM marketplace_listings WHERE id = $1;`, [String(listingId)])).rows[0];
+      if (!l || l.status !== 'EXPIRED') return;
+      await notify('LISTING_EXPIRED', [await listingBorrower(c, l)], { entityKey: `listing:${l.id}`, reference: listingRef(l.id), amountPaise: l.target_principal_paise }, c);
+      if (lapsedCommitmentIds.length === 0) return;
+      const rows = (await c.query<any>(
+        `SELECT id, lender_id, commitment_amount_paise FROM lender_commitments WHERE id = ANY($1::bigint[]) AND status = 'EXPIRED';`,
+        [lapsedCommitmentIds.map(String)]
+      )).rows;
+      for (const r of rows) {
+        await notify('COMMITMENT_LAPSED', [r.lender_id], { entityKey: `commitment:${r.id}`, reference: listingRef(l.id), amountPaise: r.commitment_amount_paise }, c);
+      }
+    });
+  },
+
   /** Lender confirmed a commitment → lender; and when the listing became fully funded → borrower and every committed lender. */
   async commitmentConfirmed(commitmentId: string | number | bigint, client?: DatabaseClient) {
     await guard('commitmentConfirmed', async () => {

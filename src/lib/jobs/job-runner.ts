@@ -9,12 +9,14 @@ import { PostgresConnectionManager } from '@/db/client';
 import { runLenderPayinSweepJob, LENDER_PAYIN_SWEEP_JOB } from '@/lib/jobs/lender-payin-sweep-job';
 import { runDailyDelinquencyJob, DAILY_DELINQUENCY_JOB } from '@/lib/jobs/daily-delinquency-job';
 import { runCustomerRemindersJob, CUSTOMER_REMINDERS_JOB } from '@/lib/jobs/customer-reminders-job';
+import { runPortfolioSnapshotJob, PORTFOLIO_SNAPSHOT_JOB } from '@/lib/jobs/portfolio-snapshot-job';
+import { runListingExpiryJob, LISTING_EXPIRY_JOB } from '@/lib/jobs/listing-expiry-job';
 import { refreshUnSanctionsList } from '@/lib/compliance/un-sanctions-refresh';
 import { sendAlert } from '@/lib/infra/alerts';
 import { indiaDate } from '@/lib/time/india-date';
 
 export const UN_SANCTIONS_REFRESH_JOB = 'UN_SANCTIONS_REFRESH';
-export const KNOWN_JOBS = [LENDER_PAYIN_SWEEP_JOB, DAILY_DELINQUENCY_JOB, CUSTOMER_REMINDERS_JOB, UN_SANCTIONS_REFRESH_JOB] as const;
+export const KNOWN_JOBS = [LENDER_PAYIN_SWEEP_JOB, DAILY_DELINQUENCY_JOB, CUSTOMER_REMINDERS_JOB, LISTING_EXPIRY_JOB, PORTFOLIO_SNAPSHOT_JOB, UN_SANCTIONS_REFRESH_JOB] as const;
 export type JobName = (typeof KNOWN_JOBS)[number];
 
 export function isKnownJob(v: string): v is JobName {
@@ -57,6 +59,8 @@ export async function runJob(job: JobName, host: string): Promise<{ outcome: str
     if (job === LENDER_PAYIN_SWEEP_JOB) result = await runLenderPayinSweepJob({ host });
     else if (job === DAILY_DELINQUENCY_JOB) result = await runDailyDelinquencyJob({ host });
     else if (job === CUSTOMER_REMINDERS_JOB) result = await runCustomerRemindersJob({ host });
+    else if (job === PORTFOLIO_SNAPSHOT_JOB) result = await runPortfolioSnapshotJob({ host });
+    else if (job === LISTING_EXPIRY_JOB) result = await runListingExpiryJob({ host });
     else result = await runSanctionsRefresh(host);
   } catch (e: any) {
     result = { outcome: 'FAILED', error: String(e?.message || 'The job could not run.').slice(0, 200) };

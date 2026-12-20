@@ -5,6 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
+import { formatIndiaDate, statusLabel } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -76,6 +77,10 @@ export default function ApplicationDetailPage() {
 
   const [application, setApplication] = useState<ApplicationDetail | null>(null);
   const [listing, setListing] = useState<{ status: string; targetPaise: string; fundedPaise: string; interestRateBps?: number } | null>(null);
+  const [journey, setJourney] = useState<{
+    submittedAt: string | null; listedAt: string | null; fullyFundedAt: string | null; fundedPercent: number | null;
+    agreementId: string | null; agreementStatus: string | null; agreementSignedAt: string | null; paidOutAt: string | null;
+  } | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionInProgress, setActionInProgress] = useState(false);
@@ -98,6 +103,7 @@ export default function ApplicationDetailPage() {
       }
       setApplication(data.loanRequest);
       setListing(data.listing || null);
+      setJourney(data.journey || null);
 
       // 2. Fetch Lifecycle Audit Events
       try {
@@ -210,7 +216,11 @@ export default function ApplicationDetailPage() {
   const refNumber = application.referenceNumber || `LR-${application.id}`;
 
   // Determine active stage index
+  // After approval the request's own status stops moving; the listing, agreement and payout records say how far it got.
   const getStageIndex = (status: string) => {
+    if (journey?.paidOutAt) return LIFECYCLE_STAGES.length; // every step done
+    if (journey?.agreementSignedAt) return 6; // signed, waiting for the payout
+    if (journey?.agreementId || journey?.fullyFundedAt || listing?.status === 'FULLY_FUNDED') return 5; // agreement to sign
     switch (status) {
       case 'DRAFT': return 0;
       case 'SUBMITTED': return 1;
@@ -222,9 +232,8 @@ export default function ApplicationDetailPage() {
       case 'INFO_REQUESTED': return 2;
       // Approved but not live yet stays on "In review"; live listing = "Shown to lenders".
       case 'APPROVED_FOR_NEXT_STAGE':
-        if (listing?.status === 'FULLY_FUNDED') return 4;
         return listing && ['ACTIVE', 'PAUSED'].includes(listing.status) ? 3 : 2;
-      case 'FUNDED': return 4;
+      case 'FUNDED': return 5;
       case 'AGREEMENT_EXECUTED': return 5;
       case 'DISBURSED': return 6;
       default: return 1;
@@ -239,11 +248,7 @@ export default function ApplicationDetailPage() {
     <div className="max-w-5xl mx-auto space-y-6">
       <BorrowerPageHeader
         title={`Application #${refNumber}`}
-        description={`Created on ${new Date(application.createdAt).toLocaleDateString('en-IN', {
-          day: '2-digit',
-          month: 'long',
-          year: 'numeric',
-        })}`}
+        description={`Created on ${formatIndiaDate(application.createdAt)}`}
         badge={<ApplicationStatusBadge status={application.status} />}
         breadcrumbs={[
           { label: 'Applications', href: '/borrower/applications' },
@@ -300,6 +305,20 @@ export default function ApplicationDetailPage() {
                 {LIFECYCLE_STAGES.map((stage, idx) => {
                   const isDone = idx < currentStageIndex;
                   const isCurrent = idx === currentStageIndex;
+                  const stageDate = ({
+                    SUBMITTED: journey?.submittedAt ?? application.submittedAt,
+                    LISTED: journey?.listedAt,
+                    FUNDED: journey?.fullyFundedAt,
+                    AGREEMENT_EXECUTED: journey?.agreementSignedAt,
+                    DISBURSED: journey?.paidOutAt,
+                  } as Record<string, string | null | undefined>)[stage.key];
+                  const stageNote = isDone && stageDate
+                    ? formatIndiaDate(stageDate)
+                    : stage.key === 'FUNDED' && currentStageIndex === 3 && journey?.fundedPercent != null
+                    ? `${journey.fundedPercent}% funded`
+                    : stage.key === 'AGREEMENT_EXECUTED' && isCurrent
+                    ? 'Waiting for signatures'
+                    : '';
 
                   return (
                     <div key={stage.key} className="flex flex-col items-center text-center relative z-10 w-24">
@@ -325,6 +344,7 @@ export default function ApplicationDetailPage() {
                       >
                         {stage.label}
                       </span>
+                      {stageNote && <span className="text-[11px] text-slate-500 mt-0.5">{stageNote}</span>}
                     </div>
                   );
                 })}
@@ -336,7 +356,7 @@ export default function ApplicationDetailPage() {
         <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-center gap-3">
           <AlertCircle className="w-5 h-5 text-slate-500 shrink-0" />
           <span>
-            This application is in a terminal state (<strong>{application.status}</strong>). No further lifecycle transitions can occur.
+            This application is in a terminal state (<strong>{statusLabel(application.status)}</strong>). No further lifecycle transitions can occur.
           </span>
         </div>
       )}
@@ -365,7 +385,7 @@ export default function ApplicationDetailPage() {
                 <span className="text-xs text-slate-400 font-semibold block">Risk category</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <Award className="w-4 h-4 text-purple-600" />
-                  {application.riskGrade ? `Grade ${application.riskGrade}` : 'Not assessed yet'}
+                  {application.riskGrade ? statusLabel(String(application.riskGrade).startsWith('GRADE_') ? application.riskGrade : `GRADE_${application.riskGrade}`) : 'Not assessed yet'}
                 </span>
               </div>
 

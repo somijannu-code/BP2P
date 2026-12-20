@@ -7,6 +7,7 @@
 // Supports inspection of canonical versions & explicit Model A lender acceptance
 // =============================================================================
 
+import { formatIndiaDate, statusLabel } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import {
   LenderPageHeader,
@@ -206,7 +207,7 @@ export default function LenderAgreementsPage() {
                           <span>{a.agreement_number}</span>
                         </div>
                         <div className="text-xs text-slate-400 mt-0.5">
-                          Created: {new Date(a.created_at).toLocaleDateString()}
+                          Created: {formatIndiaDate(a.created_at)}
                         </div>
                       </td>
                       <td className="px-5 py-4 font-semibold text-slate-700 dark:text-slate-300">
@@ -316,7 +317,7 @@ export default function LenderAgreementsPage() {
             ) : (
               <div className="flex items-center justify-between pt-2 text-xs text-slate-500">
                 <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
-                  <Lock className="w-3.5 h-3.5" /> Agreement Status: {detailModal.agreement.status}
+                  <Lock className="w-3.5 h-3.5" /> Agreement status: {statusLabel(detailModal.agreement.status)}
                 </span>
                 <button
                   onClick={() => setDetailModal(null)}

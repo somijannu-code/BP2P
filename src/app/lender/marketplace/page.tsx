@@ -377,6 +377,11 @@ export default function LenderMarketplacePage() {
                     <p className="text-sm text-ink-muted mt-0.5">
                       {l.borrowerIndustry || 'Industry not disclosed'} · {l.borrowerIncomeBracket || 'Income not assessed'}
                     </p>
+                    {l.expiresAt && (
+                      <p className="text-xs text-ink-muted mt-0.5">
+                        Funding closes {new Date(l.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}
+                      </p>
+                    )}
                   </div>
 
                   {/* Key Financial Badges */}

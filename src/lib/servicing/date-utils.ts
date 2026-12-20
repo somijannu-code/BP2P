@@ -81,6 +81,12 @@ export function validateContractualMaturity(params: {
   tenureMonths: number;
   frequency?: string;
   scheduleLegs: Array<{ installmentNumber: number; dueDate: string }>;
+  /**
+   * Phase 74: the borrower chose an EMI day, so the first EMI may fall 15–45 days after payout.
+   * Maturity is then the first EMI date plus (tenure - 1) months. The 36-month statutory cap
+   * from the execution date is unchanged.
+   */
+  preferredEmiDay?: number | null;
 }): {
   contractualMaturityDate: string;
   maxStatutoryMaturityDate: string;
@@ -114,7 +120,16 @@ export function validateContractualMaturity(params: {
 
   // 3. Execution date anchor
   const execDateOnly = executionDate.split('T')[0];
-  const contractualMaturityDate = addCalendarMonths(execDateOnly, tenureMonths);
+  let contractualMaturityDate = addCalendarMonths(execDateOnly, tenureMonths);
+  if (params.preferredEmiDay && scheduleLegs.length > 0) {
+    const first = scheduleLegs[0].dueDate.split('T')[0];
+    const gapDays = Math.round((Date.parse(`${first}T00:00:00Z`) - Date.parse(`${execDateOnly}T00:00:00Z`)) / 86_400_000);
+    if (gapDays > 45) {
+      throw new Error(`INVALID_FIRST_DUE_DATE: First installment (${first}) is more than 45 days after execution (${execDateOnly}).`);
+    }
+    const fromFirst = addCalendarMonths(first, tenureMonths - 1);
+    if (fromFirst > contractualMaturityDate) contractualMaturityDate = fromFirst;
+  }
   const maxStatutoryMaturityDate = addCalendarMonths(execDateOnly, 36);
 
   // 4. First installment validation

@@ -6,6 +6,7 @@
 // Phase 20: Complete Lender Portal Modernization
 // =============================================================================
 
+import { formatIndiaDate } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -195,7 +196,7 @@ export default function InvestmentDetailPage() {
                       {leg.installment_number}
                     </td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
-                      {leg.due_date ? new Date(leg.due_date).toLocaleDateString() : 'N/A'}
+                      {leg.due_date ? formatIndiaDate(leg.due_date) : 'N/A'}
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
                       {formatRupees(totalInst)}

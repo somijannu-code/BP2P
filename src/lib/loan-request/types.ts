@@ -46,6 +46,8 @@ export interface BorrowerLoanRequest {
   borrowerId?: number | null;
   requestedAmountPaise: bigint;
   requestedTenureMonths: number;
+  /** Phase 74: preferred EMI day of the month (1–10), or null for the default (payout date). */
+  preferredEmiDay?: number | null;
   loanPurpose: string;
   loanDescription?: string | null;
   supportingDocuments: SupportingDocument[];
@@ -186,6 +188,7 @@ export interface CreateLoanRequestParams {
   loanPurpose: string;
   loanDescription?: string;
   supportingDocuments?: SupportingDocument[];
+  preferredEmiDay?: number | null;
 }
 
 export interface UpdateLoanRequestParams {
@@ -196,6 +199,8 @@ export interface UpdateLoanRequestParams {
   loanPurpose?: string;
   loanDescription?: string;
   supportingDocuments?: SupportingDocument[];
+  /** undefined = unchanged, null = clear, 1–10 = set. */
+  preferredEmiDay?: number | null;
 }
 
 export interface SubmitLoanRequestParams {

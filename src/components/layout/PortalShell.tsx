@@ -199,6 +199,8 @@ export function PortalShell({
             <p className="mt-1">{RBI_CAVEAT}</p>
             <p className="mt-1">
               <Link href="/portfolio-performance" className="font-medium text-brand-700 hover:underline dark:text-brand-300">Portfolio performance</Link>
+              {' · '}
+              <Link href="/help" className="font-medium text-brand-700 hover:underline dark:text-brand-300">Help centre</Link>
             </p>
           </footer>
         </main>

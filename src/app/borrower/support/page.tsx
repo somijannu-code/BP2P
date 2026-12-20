@@ -14,7 +14,7 @@ import {
   ErrorState,
 } from '@/components/borrower/BorrowerComponents';
 import { ShieldCheck, Send, Clock, CheckCircle2, Mail, Phone, ChevronDown, ChevronUp } from 'lucide-react';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatIndiaDate } from '@/lib/ui/format';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 
@@ -226,7 +226,7 @@ export default function BorrowerSupportPage() {
                   <p className="text-sm font-medium text-ink dark:text-white truncate">{t.subject}</p>
                   <p className="text-xs text-ink-muted">
                     Ref. {t.ticket_number || `TICK-${t.id}`} · {humanizeCode(t.category)} · Raised{' '}
-                    {new Date(t.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                    {formatIndiaDate(t.created_at)}
                   </p>
                 </div>
                 <span

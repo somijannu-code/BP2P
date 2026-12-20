@@ -1,5 +1,6 @@
 'use client';
 
+import { formatIndiaDate } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -288,7 +289,7 @@ export function LenderCommitmentPortfolioView() {
                           {getStatusBadge(c.status)}
                         </td>
                         <td className="py-3 px-4 text-slate-500 text-xs">
-                          {c.committedAt ? new Date(c.committedAt).toLocaleDateString() : new Date(c.createdAt).toLocaleDateString()}
+                          {c.committedAt ? formatIndiaDate(c.committedAt) : formatIndiaDate(c.createdAt)}
                         </td>
                         <td className="py-3 px-4 text-right space-x-2">
                           <Button

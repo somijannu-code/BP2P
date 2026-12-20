@@ -11,6 +11,7 @@ import { P2PSubledgerService } from '../financial/subledger';
 import { LoanPricingService } from '../pricing/pricing';
 import { priceForScore, aprBpsFor, PRICING_POLICY_VERSION } from '../pricing/draft-pricing-policy';
 import { RedisService } from '../infra/redis';
+import { LISTING_FUNDING_WINDOW_DAYS, SERVICING_POLICY_VERSION, fundingDeadline, hasPhase74Schema } from '../pricing/servicing-policy';
 import { SecurityCrypto } from '../security/crypto';
 import { mapIncomeToBracket, mapOccupationToIndustry } from './taxonomy';
 import {
@@ -1486,7 +1487,8 @@ export class MarketplaceService {
     }
 
     if (params.decision === 'PUBLISH') {
-      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30-day listing tenure
+      // Phase 74: funding window from the (draft) servicing policy. Unfunded listings expire at this time.
+      const expiresAt = fundingDeadline(new Date(), LISTING_FUNDING_WINDOW_DAYS);
       await client.query(
         `UPDATE marketplace_listings
          SET status = 'ACTIVE',
@@ -1506,6 +1508,12 @@ export class MarketplaceService {
           params.listingId.toString(),
         ]
       );
+      if (await hasPhase74Schema(client)) {
+        await client.query(
+          `UPDATE marketplace_listings SET funding_window_days = $1, funding_policy_version = $2 WHERE id = $3;`,
+          [LISTING_FUNDING_WINDOW_DAYS, SERVICING_POLICY_VERSION, params.listingId.toString()]
+        );
+      }
 
       await client.query(
         `INSERT INTO listing_state_history (

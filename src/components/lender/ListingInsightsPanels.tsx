@@ -66,6 +66,11 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
             : `${f.lendersCommitted} ${f.lendersCommitted === 1 ? 'lender has' : 'lenders have'} committed ${rupees(f.committedPaise)} of ${rupees(f.targetPaise)} (${Number(f.fundedPct).toFixed(1)}%).`}
           {' '}Lenders are not named.
         </p>
+        {f.fundingClosesOn && (
+          <p className="text-sm text-ink-soft">
+            Funding closes on {new Date(`${f.fundingClosesOn}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}. If the loan is not fully funded by then, the listing closes and every commitment lapses. No money is taken from you before a loan is fully funded and signed.
+          </p>
+        )}
         {f.entries.length > 0 && (
           <table className="w-full text-sm">
             <caption className="sr-only">Commitments on this loan by date</caption>
@@ -84,6 +89,12 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
         <dl className="divide-y divide-rule dark:divide-slate-800">
           <Row label="Fee charged to you" value={fees.lender.amountText} />
           <Row label="Fee charged to the borrower" value={`${(fees.borrower.feeBps / 100).toFixed(2)}% + ${fees.borrower.gstPct}% GST = ${rupees(fees.borrower.amountPaise)}`} />
+          {fees.borrowerLatePayment && (
+            <Row
+              label="Late payment charge (borrower)"
+              value={`${rupees(fees.borrowerLatePayment.perMissedInstalmentPaise)}${fees.borrowerLatePayment.gstApplies ? ' + GST' : ''} per late EMI${fees.borrowerLatePayment.levied ? '' : ' (draft, not charged today)'}`}
+            />
+          )}
         </dl>
         <p className="text-sm text-ink-soft">{fees.lender.description} The borrower&apos;s fee is {fees.borrower.when.charAt(0).toLowerCase() + fees.borrower.when.slice(1)}</p>
         <ul className="text-sm text-ink-muted list-disc pl-5 space-y-0.5">

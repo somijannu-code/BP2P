@@ -6,7 +6,7 @@
 // Loan agreements between the borrower, each funding lender and Bankscart; review and e-sign.
 // =============================================================================
 
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatIndiaDate } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
@@ -217,11 +217,7 @@ export default function BorrowerAgreementsPage() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Generated on {new Date(ag.createdAt).toLocaleDateString('en-IN', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
+                    Generated on {formatIndiaDate(ag.createdAt)}
 
                   </p>
                 </div>

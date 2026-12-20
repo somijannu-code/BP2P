@@ -3,6 +3,7 @@
 // 1) An operations maker creates the listing; 2) a maker recommends it; 3) a different checker
 // publishes or rejects it. Every decision needs the reviewer's own note. Lenders then choose each
 // listing themselves (Model A): nothing is matched or allocated automatically.
+import { statusLabel } from '@/lib/ui/format';
 import { PRICING_POLICY_NOTICE } from '@/lib/pricing/draft-pricing-policy';
 import React, { useCallback, useEffect, useState } from 'react';
 import { getAdminCsrfHeaders } from '@/components/admin/AdminComponents';
@@ -186,7 +187,7 @@ export function ListingPipeline({ onChanged }: { onChanged?: () => void }) {
                 </div>
                 <div className="text-xs text-ink-muted">
                   {l.loanRequestReference} · {formatRupees(Number(l.targetPrincipalPaise) / 100)} · {l.tenureMonths} months ·{' '}
-                  {(l.interestRateBps / 100).toFixed(2)}% · grade {l.riskGrade}
+                  {(l.interestRateBps / 100).toFixed(2)}% · {statusLabel(String(l.riskGrade).startsWith('GRADE_') ? l.riskGrade : `GRADE_${l.riskGrade}`)}
                 </div>
                 {l.makerNotes && l.makerNotes !== 'Staged for Maker review' && (
                   <div className="text-xs text-ink-muted mt-1">Maker note: {l.makerNotes}</div>

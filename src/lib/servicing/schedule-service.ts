@@ -9,6 +9,7 @@
 //   - Initializes servicing cases in STANDARD_SERVICING state.
 // =============================================================================
 
+import { emiDueDates, isValidEmiDay } from '@/lib/pricing/servicing-policy';
 import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
 import {
   P2pRepaymentScheduleRecord,
@@ -146,9 +147,29 @@ export class RepaymentScheduleService {
       }
 
       // Phase 65C: re-date instalments monthly from the disbursement value date (amounts unchanged).
+      // Phase 74: if the borrower chose an EMI day (1–10), instalments fall on that day from the first
+      // month at least 15 days after payout — unless that would cross the 36-month statutory cap, in
+      // which case the default dating from the value date is kept.
+      let preferredEmiDay: number | null = null;
       if (anchorDate) {
         const anchor = anchorDate;
         scheduleLegs = scheduleLegs.map((l: any) => ({ ...l, dueDate: addCalendarMonths(anchor, Number(l.installmentNumber)) }));
+        // Guard: before migration 062 the column does not exist; never break schedule creation.
+        const hasCol = (await client.query<any>(
+          `SELECT COUNT(*)::int AS n FROM information_schema.columns
+            WHERE table_name IN ('borrower_loan_requests', 'p2p_repayment_schedules') AND column_name = 'preferred_emi_day';`
+        )).rows[0]?.n >= 2;
+        const pref = hasCol && agreement.loan_request_id
+          ? await client.query<any>(`SELECT preferred_emi_day FROM borrower_loan_requests WHERE id = $1;`, [agreement.loan_request_id])
+          : { rows: [] as any[] };
+        const day = pref.rows[0]?.preferred_emi_day == null ? null : Number(pref.rows[0].preferred_emi_day);
+        if (day !== null && isValidEmiDay(day)) {
+          const dates = emiDueDates(anchor, day, scheduleLegs.length);
+          if (dates[dates.length - 1] <= addCalendarMonths(anchor, 36)) {
+            scheduleLegs = scheduleLegs.map((l: any, i: number) => ({ ...l, dueDate: dates[i] }));
+            preferredEmiDay = day;
+          }
+        }
       }
 
       // Contractual maturity & calendar due date validation
@@ -164,6 +185,7 @@ export class RepaymentScheduleService {
         executionDate,
         tenureMonths,
         frequency: 'MONTHLY',
+        preferredEmiDay,
         scheduleLegs: scheduleLegs.map((l) => ({
           installmentNumber: l.installmentNumber,
           dueDate: l.dueDate,
@@ -200,6 +222,9 @@ export class RepaymentScheduleService {
       );
 
       const schedule = this.mapScheduleRow(insertScheduleRes.rows[0]);
+      if (preferredEmiDay !== null) {
+        await client.query(`UPDATE p2p_repayment_schedules SET preferred_emi_day = $1 WHERE id = $2;`, [preferredEmiDay, schedule.id.toString()]);
+      }
 
       // 5. Insert each installment
       const installments: P2pRepaymentInstallmentRecord[] = [];

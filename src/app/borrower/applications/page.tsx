@@ -5,7 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
-import { humanizeCode } from '@/lib/ui/format';
+import { formatIndiaDate, humanizeCode, statusLabel } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -230,11 +230,7 @@ export default function BorrowerApplicationsPage() {
           {filteredApps.map((app) => {
             const principalRupees = Number(app.requestedAmountPaise) / 100;
             const refNumber = app.referenceNumber || `LR-${app.id}`;
-            const formattedDate = new Date(app.createdAt).toLocaleDateString('en-IN', {
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric',
-            });
+            const formattedDate = formatIndiaDate(app.createdAt);
 
             return (
               <div
@@ -247,7 +243,7 @@ export default function BorrowerApplicationsPage() {
                     <ApplicationStatusBadge status={app.status} />
                     {app.riskGrade && (
                       <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
-                        Grade {app.riskGrade}
+                        {statusLabel(String(app.riskGrade).startsWith('GRADE_') ? app.riskGrade : `GRADE_${app.riskGrade}`)}
                       </span>
                     )}
                   </div>
