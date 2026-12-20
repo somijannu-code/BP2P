@@ -1,8 +1,8 @@
 'use client';
 // Phase 73: borrowers' cooling-off exit requests (maker-checker, own notes, sandbox only).
 // Maker recommends or rejects → a different checker approves or rejects → staff record the borrower's
-// sandbox repayment with its reference. Returning money to lenders and closing the loan are not yet
-// automated from here; after recording the payment, close the loan through the usual closure steps.
+// sandbox repayment with its reference → a maker proposes the settlement → a different checker approves,
+// which pays each lender back (sandbox rail) and closes the loan with its no-dues certificate.
 import React, { useCallback, useEffect, useState } from 'react';
 import { getAdminCsrfHeaders } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
@@ -13,6 +13,7 @@ type Req = {
   id: string; agreementNumber: string; status: string; disbursedOn: string | null; requestedOn: string | null; daysUsed: number;
   principalPaise: string; aprBps: number; proportionateCostPaise: string; totalPayablePaise: string;
   borrowerReason: string | null; makerNotes: string | null; checkerNotes: string | null; paymentReference: string | null;
+  settlementMakerNotes?: string | null; settlementCheckerNotes?: string | null; nocNumber?: string | null;
 };
 
 function Action({ hint, withReference, buttons, onRun }: {
@@ -88,7 +89,8 @@ export function CoolingOffExitPanel() {
         <h3 className="text-sm font-bold text-ink dark:text-white">Cooling-off exits</h3>
         <p className="text-xs text-ink-muted">
           Borrowers who asked to leave a loan within the cooling-off period. They repay the loan amount plus APR for the days used, with no penalty.
-          Sandbox: no real money moves. After recording the payment, return the lenders&apos; money and close the loan through the usual steps.
+          After the payment is recorded, one person proposes the settlement and another approves it: that pays each lender back
+          (their principal plus their share of the interest for the days used) and closes the loan. Sandbox: no real money moves.
         </p>
       </div>
       {error && <p role="alert" className="text-xs text-debit">{error}</p>}
@@ -115,6 +117,9 @@ export function CoolingOffExitPanel() {
                   {r.makerNotes && <p className="text-ink-muted">Maker: {r.makerNotes}</p>}
                   {r.checkerNotes && <p className="text-ink-muted">Checker: {r.checkerNotes}</p>}
                   {r.paymentReference && <p className="text-ink-muted">Ref: {r.paymentReference}</p>}
+                  {r.settlementMakerNotes && <p className="text-ink-muted">Settlement maker: {r.settlementMakerNotes}</p>}
+                  {r.settlementCheckerNotes && <p className="text-ink-muted">Settlement checker: {r.settlementCheckerNotes}</p>}
+                  {r.nocNumber && <p className="text-ink-muted">No-dues certificate: {r.nocNumber}</p>}
                 </td>
                 <td>
                   {r.status === 'REQUESTED' && (
@@ -128,6 +133,15 @@ export function CoolingOffExitPanel() {
                   {r.status === 'AWAITING_BORROWER_PAYMENT' && (
                     <Action hint="Record the borrower's sandbox repayment." withReference buttons={[{ label: 'Record payment', value: 'RECORD' }]}
                       onRun={(v, n, ref) => act(r.id, 'PAYMENT', v, n, ref)} />
+                  )}
+                  {r.status === 'PAYMENT_RECORDED' && (
+                    <Action hint="Maker: propose paying the lenders back and closing the loan." buttons={[{ label: 'Propose settlement', value: 'PROPOSE' }]}
+                      onRun={(v, n) => act(r.id, 'SETTLE_PROPOSE', v, n, '')} />
+                  )}
+                  {r.status === 'SETTLEMENT_PROPOSED' && (
+                    <Action hint="Checker (not the settlement maker): approve to pay the lenders and close the loan, or send it back."
+                      buttons={[{ label: 'Approve and close', value: 'APPROVE' }, { label: 'Send back', value: 'REJECT', danger: true }]}
+                      onRun={(v, n) => act(r.id, 'SETTLE_DECIDE', v, n, '')} />
                   )}
                 </td>
               </tr>

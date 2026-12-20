@@ -46,7 +46,7 @@ async function eligibility(db: any, agreementId: string): Promise<ClosureEligibi
   return { eligible: reasons.length === 0, reasons, agreement: ag };
 }
 
-function nocNumber(agreementNumber: string, agreementId: string): string {
+export function nocNumber(agreementNumber: string, agreementId: string): string {
   const safe = String(agreementNumber || agreementId).replace(/[^A-Za-z0-9-]/g, '').slice(0, 32);
   return `NOC-${safe}`;
 }

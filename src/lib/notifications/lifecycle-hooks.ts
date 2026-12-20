@@ -178,6 +178,22 @@ export const LifecycleHooks = {
     });
   },
 
+  /** Cooling-off exit settled → borrower (loan closed) and each lender (amount paid back). */
+  async coolingOffSettled(exitId: string, client?: DatabaseClient) {
+    await guard('coolingOffSettled', async () => {
+      const c = await db(client);
+      const x = (await c.query<any>(
+        `SELECT x.id, x.agreement_id, x.borrower_id, x.status, a.agreement_number FROM p2p_cooling_off_exits x
+           JOIN p2p_loan_agreements a ON a.id = x.agreement_id WHERE x.id = $1;`, [exitId])).rows[0];
+      if (!x || x.status !== 'SETTLED') return;
+      await notify('BORROWER_COOLING_OFF_CLOSED', [x.borrower_id], { entityKey: `cooling-off:${x.id}`, reference: x.agreement_number }, c);
+      const payouts = (await c.query<any>(`SELECT id, lender_id, amount_paise FROM p2p_cooling_off_lender_payouts WHERE exit_id = $1 AND status = 'PAID' ORDER BY id;`, [x.id])).rows;
+      for (const po of payouts) {
+        await notify('LENDER_COOLING_OFF_REPAID', [po.lender_id], { entityKey: `cooling-off-payout:${po.id}`, reference: x.agreement_number, amountPaise: po.amount_paise }, c);
+      }
+    });
+  },
+
   /**
    * Daily: tells lenders when a loan they funded falls behind (once per overdue stage) and when it
    * becomes non-performing (90+ days, once).

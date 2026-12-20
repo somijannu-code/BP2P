@@ -124,6 +124,21 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
       WHERE at.lender_id = $1 AND at.attribution_status = 'ATTRIBUTED' AND at.agreement_id::text = ANY($2::text[])
       GROUP BY at.agreement_id;`, [lid, ids])).rows;
   const byAg = new Map(attr.map((r) => [String(r.agreement_id), r]));
+  // Money paid back when a borrower exited within the cooling-off period (principal + interest for the days used).
+  const coolOff = (await db.query(
+    `SELECT agreement_id, SUM(principal_paise) AS principal, SUM(cost_paise) AS interest, SUM(amount_paise) AS paid_out
+       FROM p2p_cooling_off_lender_payouts WHERE lender_id = $1 AND status = 'PAID' AND agreement_id::text = ANY($2::text[])
+      GROUP BY agreement_id;`, [lid, ids]).catch(() => ({ rows: [] as any[] }))).rows;
+  for (const r of coolOff) {
+    const k = String(r.agreement_id);
+    const prev = byAg.get(k);
+    byAg.set(k, {
+      agreement_id: k,
+      principal: (big(prev?.principal) + big(r.principal)).toString(),
+      interest: (big(prev?.interest) + big(r.interest)).toString(),
+      paid_out: (big(prev?.paid_out) + big(r.paid_out)).toString(),
+    });
+  }
   const inst = (await db.query(
     `SELECT i.agreement_id, i.due_date, i.status, i.outstanding_total_paise FROM p2p_repayment_installments i
       WHERE i.agreement_id::text = ANY($1::text[]) AND i.status NOT IN ('PAID','WAIVED','CANCELLED') AND i.outstanding_total_paise > 0;`, [ids])).rows;
@@ -189,7 +204,7 @@ function emptyTotals() {
 
 export interface StatementEntry {
   date: string;
-  type: 'COMMITMENT' | 'PAY_IN' | 'REFUND' | 'REPAYMENT_PAYOUT';
+  type: 'COMMITMENT' | 'PAY_IN' | 'REFUND' | 'REPAYMENT_PAYOUT' | 'COOLING_OFF_PAYBACK';
   reference: string;
   loan: string;
   moneyOutPaise: string;
@@ -240,7 +255,17 @@ export async function lenderStatement(db: Db, lenderId: bigint | string, from: s
     out.push({ date: d, type: 'REPAYMENT_PAYOUT', reference: p.utr_number || '', loan: p.agreement_number, moneyOutPaise: '0', moneyInPaise: s(big(p.amount_paise)),
       principalPaise: s(big(p.principal_share_paise)), interestPaise: s(big(p.interest_share_paise)), feePaise: '0', note: 'Your share of a borrower repayment, paid to your bank account' });
   }
-  const order: Record<string, number> = { COMMITMENT: 0, PAY_IN: 1, REFUND: 2, REPAYMENT_PAYOUT: 3 };
+  const backs = (await db.query(
+    `SELECT po.amount_paise, po.principal_paise, po.cost_paise, po.paid_on, po.utr_number, a.agreement_number
+       FROM p2p_cooling_off_lender_payouts po JOIN p2p_loan_agreements a ON a.id = po.agreement_id
+      WHERE po.lender_id = $1 AND po.status = 'PAID';`, [lid]).catch(() => ({ rows: [] as any[] }))).rows;
+  for (const p of backs) {
+    const d = indiaDate(p.paid_on) as string;
+    if (d < from || d > to) continue;
+    out.push({ date: d, type: 'COOLING_OFF_PAYBACK', reference: p.utr_number || '', loan: p.agreement_number, moneyOutPaise: '0', moneyInPaise: s(big(p.amount_paise)),
+      principalPaise: s(big(p.principal_paise)), interestPaise: s(big(p.cost_paise)), feePaise: '0', note: 'Borrower exited within the cooling-off period; your principal and interest for the days used, paid to your bank account' });
+  }
+  const order: Record<string, number> = { COMMITMENT: 0, PAY_IN: 1, REFUND: 2, REPAYMENT_PAYOUT: 3, COOLING_OFF_PAYBACK: 4 };
   return out.sort((x, y) => (x.date === y.date ? order[x.type] - order[y.type] : x.date < y.date ? -1 : 1));
 }
 
@@ -283,7 +308,7 @@ export function currentFinancialYear(today: string = todayIndia()): string {
 /** Interest actually paid to the lender's bank in a financial year, loan by loan. */
 export async function interestCertificate(db: Db, lenderId: bigint | string, fy: string) {
   const range = financialYearRange(fy);
-  const entries = (await lenderStatement(db, lenderId, range.from, range.to)).filter((e) => e.type === 'REPAYMENT_PAYOUT');
+  const entries = (await lenderStatement(db, lenderId, range.from, range.to)).filter((e) => e.type === 'REPAYMENT_PAYOUT' || e.type === 'COOLING_OFF_PAYBACK');
   const byLoan = new Map<string, { loan: string; interestPaise: bigint; principalPaise: bigint; payouts: number }>();
   for (const e of entries) {
     const cur = byLoan.get(e.loan) || { loan: e.loan, interestPaise: 0n, principalPaise: 0n, payouts: 0 };

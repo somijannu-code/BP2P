@@ -32,7 +32,7 @@ async function tx<T>(fn: (c: DatabaseClient) => Promise<T>): Promise<T> {
   catch (e) { await client.query('ROLLBACK;').catch(() => {}); throw e; }
 }
 
-async function verifiedBank(c: DatabaseClient, participantId: string) {
+export async function verifiedBank(c: DatabaseClient, participantId: string) {
   const b = (await c.query(
     `SELECT input_identifier_masked, normalized_result FROM verification_cases
       WHERE participant_id = $1 AND verification_type = 'BANK_ACCOUNT' AND status = 'VERIFIED' ORDER BY updated_at DESC LIMIT 1;`, [participantId])).rows[0];

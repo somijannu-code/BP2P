@@ -154,6 +154,7 @@ import { runPhase72OpsTests } from './phase-72/ops-plumbing.test';
 import { runPhase73NotificationTests } from './phase-73/notifications.test';
 import { runPhase73BorrowerTests } from './phase-73/borrower-kfs-cooling-off.test';
 import { runPhase73LenderTests } from './phase-73/lender-and-performance.test';
+import { runPhase73SettlementTests } from './phase-73/cooling-off-settlement-and-reminders.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -319,6 +320,7 @@ async function main() {
     { name: 'Phase 73 lifecycle notifications', fn: runPhase73NotificationTests },
     { name: 'Phase 73 borrower KFS, cooling-off, statements', fn: runPhase73BorrowerTests },
     { name: 'Phase 73 lender portfolio and public performance', fn: runPhase73LenderTests },
+    { name: 'Phase 73 cooling-off settlement, reminders and overdue alerts', fn: runPhase73SettlementTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 
