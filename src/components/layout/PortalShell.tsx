@@ -7,6 +7,7 @@
 // =============================================================================
 
 import React, { useEffect, useState } from 'react';
+import { RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/rbi-disclosures';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Bell, LogOut, Menu, X } from 'lucide-react';
@@ -191,7 +192,16 @@ export function PortalShell({
           </div>
         )}
 
-        <main id="main" className="min-w-0 flex-1 p-4 pb-24 sm:p-8 md:pb-10">{children}</main>
+        <main id="main" className="min-w-0 flex-1 p-4 pb-24 sm:p-8 md:pb-10">
+          {children}
+          <footer className="mt-10 border-t border-rule pt-4 text-xs leading-relaxed text-ink-muted dark:border-slate-800 dark:text-slate-400">
+            <p>{REGISTERED_NAME_LINE}</p>
+            <p className="mt-1">{RBI_CAVEAT}</p>
+            <p className="mt-1">
+              <Link href="/portfolio-performance" className="font-medium text-brand-700 hover:underline dark:text-brand-300">Portfolio performance</Link>
+            </p>
+          </footer>
+        </main>
       </div>
 
       {mobileTabs && mobileTabs.length > 0 && (

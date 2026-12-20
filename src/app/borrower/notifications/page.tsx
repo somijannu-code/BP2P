@@ -98,7 +98,7 @@ export default function BorrowerNotificationsPage() {
   };
 
   const filteredNotifs = notifications.filter(
-    (n) => filterCategory === 'ALL' || n.category === filterCategory
+    (n) => filterCategory === 'ALL' || n.category === filterCategory || (filterCategory === 'APPLICATION' && ['UNDERWRITING', 'MARKETPLACE'].includes(n.category))
   );
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -134,7 +134,7 @@ export default function BorrowerNotificationsPage() {
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-        {['ALL', 'SERVICING', 'LOAN_APPLICATION', 'COMPLIANCE', 'SYSTEM'].map((cat) => (
+        {['ALL', 'APPLICATION', 'AGREEMENT', 'FUNDING', 'REPAYMENT', 'SERVICING'].map((cat) => (
           <button
             key={cat}
             onClick={() => setFilterCategory(cat)}

@@ -10,6 +10,7 @@
 // Only masked account numbers are used or stored.
 // =============================================================================
 
+import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import crypto from 'crypto';
 import { PostgresConnectionManager, DatabaseClient } from '@/db/client';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
@@ -80,7 +81,7 @@ export async function assertAgreementFunded(c: DatabaseClient, agreementId: stri
 export class LenderPayinService {
   static async openFundingCall(p: { agreementId: string; actorUserId: number; actorRole: string }) {
     if (!MAKER_ROLES.has(p.actorRole)) throw new Error(`UNAUTHORIZED_ACTOR_ROLE: Role '${p.actorRole}' cannot open funding calls.`);
-    return tx(async (c) => {
+    const opened = await tx(async (c) => {
       const ag = (await c.query(`SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`, [p.agreementId])).rows[0];
       if (!ag) throw new Error(`AGREEMENT_NOT_FOUND: agreement ${p.agreementId} does not exist.`);
       const existing = (await c.query(`SELECT * FROM p2p_funding_calls WHERE agreement_id = $1 AND status IN ('OPEN', 'FUNDED', 'CONSUMED');`, [p.agreementId])).rows[0];
@@ -112,6 +113,8 @@ export class LenderPayinService {
       await event(c, call.id, null, 'FUNDING_CALL_OPENED', null, 'OPEN', p.actorUserId, p.actorRole, `pay by ${dateStr(call.pay_by_date)}; ${parts.length} lender(s)`);
       return { fundingCall: call, isExisting: false };
     });
+    if (!opened.isExisting) await LifecycleHooks.fundingCallOpened(opened.fundingCall.id);
+    return opened;
   }
 
   /** The lender's own explicit payment of their own pay-in. Sandbox: simulated receipt. Live: blocked. */
@@ -267,6 +270,7 @@ export class LenderPayinService {
         if (late) summary.t1Breaches++;
       });
     }
+    if (toRefund.length > 0) await LifecycleHooks.payinsRefunded(toRefund.map((r: any) => r.id));
     return { asOf, ...summary };
   }
 }

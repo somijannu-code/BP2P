@@ -37,6 +37,13 @@ export async function GET(req: NextRequest) {
     const riskCategory = searchParams.get('riskCategory') || undefined;
     const purposeCategory = searchParams.get('purposeCategory') || undefined;
     const search = searchParams.get('search') || undefined;
+    const incomeBracket = searchParams.get('incomeBracket') || undefined;
+    const pctParam = (k: string) => {
+      const v = searchParams.get(k);
+      if (v === null || v === '') return undefined;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : undefined;
+    };
     const sortBy = (searchParams.get('sortBy') as any) || 'created_at';
     const sortOrder = (searchParams.get('sortOrder')?.toUpperCase() as any) || 'DESC';
     const page = searchParams.get('page') ? parseInt(searchParams.get('page')!, 10) : 1;
@@ -53,6 +60,9 @@ export async function GET(req: NextRequest) {
       riskCategory,
       purposeCategory,
       search,
+      incomeBracket,
+      minFundingPct: pctParam('minFundingPct'),
+      maxFundingPct: pctParam('maxFundingPct'),
       sortBy,
       sortOrder,
       page,

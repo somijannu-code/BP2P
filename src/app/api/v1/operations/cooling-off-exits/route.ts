@@ -1,0 +1,53 @@
+// GET  /api/v1/operations/cooling-off-exits — borrowers' cooling-off exit requests (staff, read)
+// POST /api/v1/operations/cooling-off-exits — { id, stage, decision, notes, reference? } (Phase 73)
+//   stage MAKER:   decision RECOMMEND | REJECT   (ADMIN, OPERATIONS, OPERATIONS_MAKER)
+//   stage CHECKER: decision APPROVE | REJECT     (ADMIN, OPERATIONS_CHECKER; never the maker)
+//   stage PAYMENT: record the borrower's sandbox repayment with its reference (ADMIN, OPERATIONS, FINANCE_OPERATOR)
+// Every step needs the reviewer's own note (10+ characters). Sandbox only; no money moves.
+import { NextRequest } from 'next/server';
+import { RBACGuard } from '@/lib/auth/rbac';
+import { requireExactRole, resolveActorUserId } from '@/lib/auth/route-auth';
+import {
+  checkerDecideCoolingOff, listCoolingOffExitsForStaff, makerReviewCoolingOff, recordCoolingOffPayment,
+} from '@/lib/borrower/cooling-off';
+import { borrowerFeatureErrorResponse, json } from '@/lib/borrower/http';
+
+export const dynamic = 'force-dynamic';
+
+const READERS = ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'COMPLIANCE', 'AUDITOR', 'FINANCE_OPERATOR'] as const;
+
+export async function GET(req: NextRequest) {
+  try {
+    const auth = await RBACGuard.extractAuthVerified(req);
+    requireExactRole(auth, [...READERS]);
+    return json({ success: true, requests: await listCoolingOffExitsForStaff() });
+  } catch (err) {
+    return borrowerFeatureErrorResponse(err);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = await RBACGuard.extractAuthVerified(req);
+    RBACGuard.requireCsrfForCookieMutation(req, auth);
+    const b = await req.json().catch(() => ({}));
+    const id = String(b.id ?? '');
+    const notes = typeof b.notes === 'string' ? b.notes : '';
+    let row: any;
+    if (b.stage === 'MAKER') {
+      requireExactRole(auth, ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER']);
+      row = await makerReviewCoolingOff({ id, makerUserId: resolveActorUserId(auth), decision: b.decision, notes });
+    } else if (b.stage === 'CHECKER') {
+      requireExactRole(auth, ['ADMIN', 'OPERATIONS_CHECKER']);
+      row = await checkerDecideCoolingOff({ id, checkerUserId: resolveActorUserId(auth), decision: b.decision, notes });
+    } else if (b.stage === 'PAYMENT') {
+      requireExactRole(auth, ['ADMIN', 'OPERATIONS', 'FINANCE_OPERATOR']);
+      row = await recordCoolingOffPayment({ id, userId: resolveActorUserId(auth), reference: String(b.reference ?? ''), notes });
+    } else {
+      throw new Error('VALIDATION_ERROR: stage must be MAKER, CHECKER or PAYMENT.');
+    }
+    return json({ success: true, request: { id: String(row.id), status: row.status } });
+  } catch (err) {
+    return borrowerFeatureErrorResponse(err);
+  }
+}

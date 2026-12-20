@@ -2,7 +2,7 @@
 // POST /api/v1/internal/cron/run — machine trigger for the scheduled jobs (Phase 72).
 // Auth: header `x-cron-secret` must equal CRON_SECRET (constant-time compare). No cookies, so the
 // cookie CSRF check does not apply. CRON_SECRET unset → 503 (scheduling not set up).
-// Body: { job: 'DAILY' }                → T+1 pay-in sweep, then daily overdue check
+// Body: { job: 'DAILY' }                → T+1 pay-in sweep, daily overdue check, then customer reminders
 //       { job: 'UN_SANCTIONS_REFRESH' } → weekly UN list reload (or either daily job by name)
 // Jobs are idempotent per business date; repeated calls are safe. Audited as SYSTEM.
 // See docs/operations/SCHEDULED_JOBS.md.
@@ -13,6 +13,7 @@ import { PostgresConnectionManager } from '@/db/client';
 import { runJob, isKnownJob, JobName } from '@/lib/jobs/job-runner';
 import { LENDER_PAYIN_SWEEP_JOB } from '@/lib/jobs/lender-payin-sweep-job';
 import { DAILY_DELINQUENCY_JOB } from '@/lib/jobs/daily-delinquency-job';
+import { CUSTOMER_REMINDERS_JOB } from '@/lib/jobs/customer-reminders-job';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const requested = String(body.job || '').toUpperCase();
   const jobs: JobName[] =
-    requested === 'DAILY' ? [LENDER_PAYIN_SWEEP_JOB, DAILY_DELINQUENCY_JOB] as JobName[] : isKnownJob(requested) ? [requested] : [];
+    requested === 'DAILY' ? [LENDER_PAYIN_SWEEP_JOB, DAILY_DELINQUENCY_JOB, CUSTOMER_REMINDERS_JOB] as JobName[] : isKnownJob(requested) ? [requested] : [];
   if (!jobs.length) {
     return NextResponse.json({ success: false, code: 'INVALID_INPUT', error: 'job must be DAILY or a known job name.' }, { status: 400 });
   }

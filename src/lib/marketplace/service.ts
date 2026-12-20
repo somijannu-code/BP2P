@@ -4,6 +4,7 @@
 // Integrates dedicated Phase 3 P2P Participant Subledger with Concurrency Protection
 // =============================================================================
 
+import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import { PostgresConnectionManager } from '../../db/client';
 import { Money } from '../financial/money';
 import { P2PSubledgerService } from '../financial/subledger';
@@ -751,7 +752,7 @@ export class MarketplaceService {
       // 9. Notifications
       await client.query(
         `INSERT INTO in_app_notifications (recipient_id, title, message, category, action_url)
-         VALUES ($1, 'Investment Confirmed', 'You have successfully committed ' || $2 || ' to Opportunity #' || $3, 'INVESTMENT', '/lender/portfolio');`,
+         VALUES ($1, 'Investment Confirmed', 'You have successfully committed ' || $2 || ' to Opportunity #' || $3, 'INVESTMENT', '/lender/commitments');`,
         [
           params.lenderId.toString(),
           Money.toRupeesString(params.amountPaise),
@@ -1518,6 +1519,8 @@ export class MarketplaceService {
         ]
       );
 
+      if (!db) await LifecycleHooks.listingPublished(listing.id);
+
       return {
         listingId: listing.id.toString(),
         status: 'ACTIVE',
@@ -1753,6 +1756,20 @@ export class MarketplaceService {
       params.push(filters.purposeCategory);
       sqlWhere += ` AND purpose_category = $${params.length}`;
     }
+    if (filters?.incomeBracket) {
+      params.push(filters.incomeBracket);
+      // Only assessed listings carry a real income band (see assessmentView).
+      sqlWhere += ` AND underwriting_assessment_id IS NOT NULL AND borrower_income_bracket = $${params.length}`;
+    }
+    const fundedPctSql = `(CASE WHEN target_principal_paise > 0 THEN (COALESCE(funded_principal_paise, 0) * 100.0 / target_principal_paise) ELSE 0 END)`;
+    if (filters?.minFundingPct !== undefined && Number.isFinite(filters.minFundingPct)) {
+      params.push(Math.max(0, Math.min(100, filters.minFundingPct)));
+      sqlWhere += ` AND ${fundedPctSql} >= $${params.length}`;
+    }
+    if (filters?.maxFundingPct !== undefined && Number.isFinite(filters.maxFundingPct)) {
+      params.push(Math.max(0, Math.min(100, filters.maxFundingPct)));
+      sqlWhere += ` AND ${fundedPctSql} <= $${params.length}`;
+    }
     if (filters?.search && filters.search.trim()) {
       const escaped = this.escapeSqlWildcards(filters.search.trim());
       params.push(`%${escaped}%`);
@@ -1776,6 +1793,8 @@ export class MarketplaceService {
       interest_rate_bps: 'interest_rate_bps',
       tenure_months: 'tenure_months',
       target_principal_paise: 'target_principal_paise',
+      funding_pct: fundedPctSql,
+      internal_score: 'internal_score',
     };
     const sortField =
       filters?.sortBy && sortFieldMap[filters.sortBy] ? sortFieldMap[filters.sortBy] : 'created_at';
@@ -1790,7 +1809,7 @@ export class MarketplaceService {
     const dataSql = `
       SELECT * FROM marketplace_listings
       ${sqlWhere}
-      ORDER BY ${sortField} ${sortOrder}
+      ORDER BY ${sortField} ${sortOrder} NULLS LAST, id DESC
       LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length};
     `;
 

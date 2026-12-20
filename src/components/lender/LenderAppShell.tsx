@@ -40,7 +40,7 @@ const GROUPS: PortalNavGroup[] = [
     items: [
       BROWSE,
       COMMITMENTS,
-      { label: 'Active loans', href: '/lender/investments', icon: <Wallet /> },
+      { label: 'My loans', href: '/lender/investments', icon: <Wallet /> },
       REPAYMENTS,
       { label: 'Portfolio', href: '/lender/analytics', icon: <PieChart /> },
       { label: 'Statements', href: '/lender/transactions', icon: <FileText /> },

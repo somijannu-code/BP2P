@@ -1,10 +1,9 @@
 'use client';
 
 // =============================================================================
-// Bankscart Active Loan Investments Page
-// Route: /lender/investments
-// Phase 20: Complete Lender Portal Modernization
-// Shows executed loan participations, reducing-balance recoveries, and delinquency status
+// Bankscart lender loans — Route: /lender/investments
+// Phase 20; Phase 73: active and closed loans from the lender portfolio API with principal and
+// interest received, fees, outstanding principal, days past due and NPA flag. Own loans only.
 // =============================================================================
 
 import React, { useState, useEffect } from 'react';
@@ -15,227 +14,159 @@ import {
   LenderEmptyState,
   LenderErrorState,
 } from '@/components/lender/LenderComponents';
-import {
-  Wallet,
-  Receipt,
-  TrendingUp,
-  Coins,
-  ChevronRight,
-  ShieldCheck,
-  AlertTriangle,
-  RefreshCw,
-  Clock,
-  ArrowRight,
-  CheckCircle2,
-} from 'lucide-react';
+import { Wallet, Receipt, TrendingUp, Coins, ChevronRight, RefreshCw } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { humanizeCode } from '@/lib/ui/format';
 
-export default function ActiveInvestmentsPage() {
-  const [investments, setInvestments] = useState<any[]>([]);
+const rs = (paise: string | number | null | undefined) => `₹${formatRupees(Number(paise || 0) / 100)}`;
+
+const STATUS_STYLE: Record<string, string> = {
+  ON_TIME: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300',
+  OVERDUE: 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300',
+  NPA: 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300',
+  CLOSED: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+};
+
+function statusText(l: any): string {
+  if (l.status === 'CLOSED') return 'Closed';
+  if (l.status === 'NPA') return `NPA · ${l.dpd} days overdue`;
+  if (l.status === 'OVERDUE') return `${l.dpd} days overdue`;
+  return 'On time';
+}
+
+export default function LenderLoansPage() {
+  const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'active' | 'closed'>('active');
 
-  const fetchInvestmentsRequest = () => {
-    fetch('/api/v1/lender/investments', { credentials: 'same-origin' })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch active investments.`);
-        return res.json();
+  const request = () =>
+    fetch('/api/v1/lender/portfolio', { credentials: 'same-origin' })
+      .then((res) => res.json().then((j) => ({ ok: res.ok, j })))
+      .then(({ ok, j }) => {
+        if (!ok || !j.success) throw new Error(j.error || "Couldn't load your loans. Please try again.");
+        setData(j);
       })
-      .then((data) => {
-        if (!data.success) throw new Error(data.error || "Couldn't load investments. Please try again.");
-        setInvestments(data.investments || []);
-      })
-      .catch((err) => {
-        setError(friendlyErrorMessage(err));
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  };
-  const fetchInvestments = () => {
+      .catch((err) => setError(friendlyErrorMessage(err)))
+      .finally(() => setLoading(false));
+  const load = () => {
     setLoading(true);
     setError(null);
-    return fetchInvestmentsRequest();
+    request();
   };
 
   useEffect(() => {
-    fetchInvestmentsRequest();
+    request();
   }, []);
 
-  let totalCommitted = 0n;
-  let totalRecovered = 0n;
-  let totalInterest = 0n;
-  let totalOutstanding = 0n;
-
-  for (const inv of investments) {
-    totalCommitted += BigInt(inv.committedAmountPaise || 0);
-    totalRecovered += BigInt(inv.principalRecoveredPaise || 0);
-    totalInterest += BigInt(inv.interestEarnedPaise || 0);
-    totalOutstanding += BigInt(inv.outstandingPrincipalPaise || 0);
-  }
+  const active: any[] = data?.active || [];
+  const closed: any[] = data?.closed || [];
+  const rows = tab === 'active' ? active : closed;
+  const t = data?.totals || {};
 
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Active loans"
-        description="Loans that have been paid out to borrowers: what each has repaid, the interest you have received, and any that are overdue."
-        badge={
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-            {investments.length} Active Loans
-          </span>
-        }
+        title="My loans"
+        description="Loans paid out to borrowers that you chose to fund: what has come back to you, what is still outstanding, and any that are overdue."
         actions={
           <div className="flex items-center gap-2">
-            <button
-              onClick={fetchInvestments}
-              className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Refresh"
-            >
-              <RefreshCw className="w-4 h-4" />
+            <button onClick={load} className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Refresh" aria-label="Refresh loans">
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
             </button>
-            <Link
-              href="/lender/repayments"
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs"
-            >
-              See repayments
+            <Link href="/lender/transactions" className="px-3.5 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700">
+              Statements
             </Link>
           </div>
         }
-        breadcrumbs={[{ label: 'Active loans' }]}
+        breadcrumbs={[{ label: 'My loans' }]}
       />
 
-
-      {/* Summary Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <LenderStatCard
-          label="Total Invested Principal"
-          value={formatRupees(Number(totalCommitted) / 100)}
-          subtext={`${investments.length} active agreements`}
-          icon={<Wallet className="w-5 h-5" />}
-          highlight={true}
-        />
-        <LenderStatCard
-          label="Principal Recovered"
-          value={formatRupees(Number(totalRecovered) / 100)}
-          subtext="Paid back to you"
-          icon={<Receipt className="w-5 h-5" />}
-        />
-        <LenderStatCard
-          label="Interest Earned"
-          value={formatRupees(Number(totalInterest) / 100)}
-          subtext="Net realized yield"
-          icon={<TrendingUp className="w-5 h-5" />}
-          trend={{ value: 'Realized', positive: true }}
-        />
-        <LenderStatCard
-          label="Outstanding Principal"
-          value={formatRupees(Number(totalOutstanding) / 100)}
-          subtext="Current credit exposure"
-          icon={<Coins className="w-5 h-5" />}
-        />
+        <LenderStatCard label="Principal lent" value={rs(t.principalLentPaise)} subtext={`${active.length} active · ${closed.length} closed`} icon={<Wallet className="w-5 h-5" />} highlight />
+        <LenderStatCard label="Principal received" value={rs(t.principalReceivedPaise)} subtext="Paid back to you" icon={<Receipt className="w-5 h-5" />} />
+        <LenderStatCard label="Interest received" value={rs(t.interestReceivedPaise)} subtext="Fees deducted: ₹0" icon={<TrendingUp className="w-5 h-5" />} />
+        <LenderStatCard label="Outstanding principal" value={rs(t.outstandingPrincipalPaise)} subtext={`In NPA: ${rs(t.npaOutstandingPaise)}`} icon={<Coins className="w-5 h-5" />} />
       </div>
 
-      {/* Error state */}
-      {error && <LenderErrorState title="Couldn't load your active loans" message={error} onRetry={fetchInvestments} />}
+      <div role="tablist" aria-label="Loan status" className="inline-flex rounded-lg border border-rule dark:border-slate-800 p-1 bg-white dark:bg-slate-900">
+        {(['active', 'closed'] as const).map((k) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`px-4 py-1.5 rounded-md text-sm font-medium ${tab === k ? 'bg-brand-600 text-white' : 'text-ink-soft hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
+            {k === 'active' ? `Active (${active.length})` : `Closed (${closed.length})`}
+          </button>
+        ))}
+      </div>
 
-      {/* Loading state */}
-      {loading && !error && (
-        <div className="space-y-4 animate-pulse">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-          ))}
-        </div>
-      )}
+      {error && <LenderErrorState title="Couldn't load your loans" message={error} onRetry={load} />}
+      {loading && !error && <div className="h-40 rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" aria-hidden="true" />}
 
-      {/* Empty state */}
-      {!loading && !error && investments.length === 0 && (
+      {!loading && !error && rows.length === 0 && (
         <LenderEmptyState
-          title="No active loans yet"
-          description="When marketplace commitments reach 100% funding and loan agreements are executed by both parties, your active loans will appear here."
-          actionText="Browse Marketplace"
-          actionHref="/lender/marketplace"
+          title={tab === 'active' ? 'No active loans yet' : 'No closed loans yet'}
+          description={tab === 'active'
+            ? 'A loan appears here once it is fully funded, everyone has signed, and the money is paid out to the borrower.'
+            : 'Loans appear here once the borrower has repaid everything and the loan is closed.'}
+          actionText={tab === 'active' ? 'Browse loans' : undefined}
+          actionHref={tab === 'active' ? '/lender/marketplace' : undefined}
           icon={<Wallet className="w-6 h-6" />}
         />
       )}
 
-      {/* Investments Table / Cards */}
-      {!loading && !error && investments.length > 0 && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+      {!loading && !error && rows.length > 0 && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
+            <table className="w-full text-left text-sm">
+              <caption className="sr-only">{tab === 'active' ? 'Active loans' : 'Closed loans'}</caption>
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold text-ink-muted">
                 <tr>
-                  <th className="px-5 py-3.5">Agreement #</th>
-                  <th className="px-5 py-3.5">Borrower (Masked)</th>
-                  <th className="px-5 py-3.5">Committed Amount</th>
-                  <th className="px-5 py-3.5">Terms</th>
-                  <th className="px-5 py-3.5">Recovered / Outstanding</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-4 py-3">Loan</th>
+                  <th className="px-4 py-3">Terms</th>
+                  <th className="px-4 py-3 text-right">Lent</th>
+                  <th className="px-4 py-3 text-right">Principal back</th>
+                  <th className="px-4 py-3 text-right">Interest</th>
+                  <th className="px-4 py-3 text-right">Fees</th>
+                  <th className="px-4 py-3 text-right">Outstanding</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 sticky right-0 bg-slate-50 dark:bg-slate-800/60"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {investments.map((inv) => {
-                  const committed = Number(inv.committedAmountPaise) / 100;
-                  const recovered = Number(inv.principalRecoveredPaise) / 100;
-                  const outstanding = Number(inv.outstandingPrincipalPaise) / 100;
-                  const interestEarned = Number(inv.interestEarnedPaise) / 100;
-
-                  return (
-                    <tr key={inv.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="px-5 py-4">
-                        <div className="font-bold text-slate-900 dark:text-white">{inv.agreementNumber}</div>
-                        <div className="text-xs text-slate-500">{inv.loanPurpose}</div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className="text-slate-700 dark:text-slate-300 font-semibold">
-                          {inv.borrowerCode}
-                        </span>
-                        <div className="text-xs text-slate-400">Share: {(inv.shareBps / 100).toFixed(2)}%</div>
-                      </td>
-                      <td className="px-5 py-4 font-bold text-slate-900 dark:text-white">
-                        {formatRupees(committed)}
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="font-semibold text-emerald-600 dark:text-emerald-400">
-                          {(inv.interestRateBps / 100).toFixed(2)}% p.a.
-                        </div>
-                        <div className="text-xs text-slate-500">{inv.tenureMonths} Months EMI</div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="font-semibold text-slate-800 dark:text-slate-200">
-                          {formatRupees(outstanding)} outst.
-                        </div>
-                        <div className="text-xs text-emerald-600 dark:text-emerald-400">
-                          +{formatRupees(recovered + interestEarned)} total rec.
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${
-                            inv.currentDpd === 0
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
-                          }`}
-                        >
-                          {inv.currentDpd === 0 ? 'On time' : `${inv.currentDpd} days overdue`}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-right">
-                        <Link
-                          href={`/lender/investments/${inv.id}`}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-slate-700 transition-colors inline-flex items-center gap-1"
-                        >
-                          Schedule <ChevronRight className="w-3.5 h-3.5" />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {rows.map((l) => (
+                  <tr key={l.participationId}>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-ink dark:text-white">{l.agreementNumber}</div>
+                      <div className="text-xs text-ink-muted">{l.borrowerCode || 'Borrower'} · {l.purpose ? humanizeCode(l.purpose) : 'Loan'}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div>{(l.interestRateBps / 100).toFixed(2)}% a year</div>
+                      <div className="text-xs text-ink-muted">{l.tenureMonths} months · paid out {l.disbursedOn}</div>
+                    </td>
+                    <td className="px-4 py-3 text-right money">{rs(l.principalLentPaise)}</td>
+                    <td className="px-4 py-3 text-right money">{rs(l.principalReceivedPaise)}</td>
+                    <td className="px-4 py-3 text-right money">{rs(l.interestReceivedPaise)}</td>
+                    <td className="px-4 py-3 text-right money">{rs(l.feesDeductedPaise)}</td>
+                    <td className="px-4 py-3 text-right money">{rs(l.outstandingPrincipalPaise)}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex px-2 py-0.5 rounded-md text-xs font-semibold ${STATUS_STYLE[l.status] || STATUS_STYLE.ON_TIME}`}>{statusText(l)}</span>
+                      {BigInt(l.awaitingPayoutPaise || '0') > 0n && (
+                        <div className="text-xs text-ink-muted mt-1">{rs(l.awaitingPayoutPaise)} on its way to your bank</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right sticky right-0 bg-white dark:bg-slate-900">
+                      <Link href={`/lender/investments/${l.participationId}`} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200">
+                        Schedule <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
+          <p className="px-4 py-3 text-xs text-ink-muted border-t border-rule dark:border-slate-800">
+            A loan is an NPA (non-performing asset) when an EMI is more than {data?.npaDpdThreshold ?? 90} days overdue. Returns are not assured, and money comes back only as the borrower repays.
+          </p>
         </div>
       )}
     </div>

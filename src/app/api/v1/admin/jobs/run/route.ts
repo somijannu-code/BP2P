@@ -17,6 +17,7 @@ export const dynamic = 'force-dynamic';
 const ROLES_FOR: Record<string, string[]> = {
   LENDER_PAYIN_T1_SWEEP: ['ADMIN', 'OPERATIONS'],
   DAILY_DELINQUENCY: ['ADMIN', 'OPERATIONS'],
+  CUSTOMER_REMINDERS: ['ADMIN', 'OPERATIONS'],
   UN_SANCTIONS_REFRESH: ['ADMIN', 'COMPLIANCE'],
 };
 

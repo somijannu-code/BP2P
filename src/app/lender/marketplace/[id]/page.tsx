@@ -29,6 +29,7 @@ import { LenderCommitmentWorkflowModal } from '@/components/lender/LenderCommitm
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Money } from '@/components/ui/Money';
 import { humanizeCode } from '@/lib/ui/format';
+import { ListingInsightsPanels } from '@/components/lender/ListingInsightsPanels';
 
 export default function OpportunityDetailPage() {
   const params = useParams();
@@ -39,6 +40,7 @@ export default function OpportunityDetailPage() {
   const kycVerified = useLenderKycVerified();
   const [error, setError] = useState<string | null>(null);
   const [isCommitModalOpen, setIsCommitModalOpen] = useState<boolean>(false);
+  const [insightsKey, setInsightsKey] = useState<number>(0);
 
   const fetchDetailsRequest = useCallback(() => {
     fetch(`/api/v1/marketplace/listings/${id}`, { credentials: 'same-origin' })
@@ -230,6 +232,8 @@ export default function OpportunityDetailPage() {
               </div>
             </div>
           </div>
+
+          <ListingInsightsPanels listingId={id} refreshKey={insightsKey} />
         </div>
 
         {/* Right Column (1 col): Commitment Action Card */}
@@ -306,6 +310,7 @@ export default function OpportunityDetailPage() {
           onCommitmentSuccess={() => {
             // Keep the window open on its "Done" step; just refresh funding progress behind it.
             fetchDetails();
+            setInsightsKey((k) => k + 1);
           }}
         />
       )}

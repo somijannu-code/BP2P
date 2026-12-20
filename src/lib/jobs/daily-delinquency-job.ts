@@ -7,6 +7,7 @@
 // - Never evaluates a future date. Moves no money; touches no live rails.
 // =============================================================================
 
+import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import os from 'os';
 import { PostgresConnectionManager } from '@/db/client';
 import { DelinquencyService } from '@/lib/servicing/delinquency-service';
@@ -22,6 +23,8 @@ export interface DailyDelinquencyJobResult {
   businessDate: string;
   attempt?: number;
   summary?: { totalInstallmentsUpdated: number; totalCasesUpdated: number; bucketCounts: Record<string, number> };
+  /** Phase 73: lender notices created after the run (overdue / non-performing). */
+  notices?: { overdue: number; npa: number };
   error?: string;
 }
 
@@ -81,7 +84,9 @@ export async function runDailyDelinquencyJob(opts: { businessDate?: string; host
       `UPDATE scheduled_job_runs SET status = 'SUCCEEDED', finished_at = CURRENT_TIMESTAMP, result_summary = $2::jsonb WHERE id = $1;`,
       [runId, JSON.stringify(summary)]
     );
-    return { outcome: 'SUCCEEDED', businessDate, attempt, summary };
+    // Phase 73: after the run has committed, tell lenders about loans that fell behind or became non-performing.
+    const notices = await LifecycleHooks.delinquencyNotices();
+    return { outcome: 'SUCCEEDED', businessDate, attempt, summary, notices };
   } catch (err: any) {
     const message = String(err?.message || err).replace(/postgres(ql)?:\/\/\S+/gi, '<redacted>').slice(0, 1000);
     await db.query(

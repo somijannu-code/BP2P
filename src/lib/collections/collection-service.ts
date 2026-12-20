@@ -9,6 +9,7 @@
 // Sandbox: simulated. Production: blocked (no live collection or escrow adapter).
 // =============================================================================
 
+import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import crypto from 'crypto';
 import { PostgresConnectionManager, DatabaseClient } from '@/db/client';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
@@ -56,7 +57,7 @@ export class CollectionService {
       FinancialExecutionGate.assertOperationAllowed('COLLECTION');
       throw new Error('LIVE_COLLECTION_NOT_CONFIGURED: no licensed collection (eNACH / virtual account) adapter is configured; live repayment collection is blocked.');
     }
-    return tx(async (c) => {
+    const paid = await tx(async (c) => {
       const dup = (await c.query(`SELECT * FROM p2p_borrower_collections WHERE idempotency_key = $1;`, [p.idempotencyKey])).rows[0];
       if (dup) {
         if (String(dup.borrower_id) !== String(p.borrowerParticipantId) || String(dup.installment_id) !== String(p.installmentId)
@@ -104,6 +105,8 @@ export class CollectionService {
       }
       return { collection: coll, isExisting: false };
     });
+    if (!paid.isExisting) await LifecycleHooks.collectionReceived(paid.collection.id);
+    return paid;
   }
 
   /**
@@ -170,6 +173,7 @@ export class CollectionService {
         if (next === 'DISTRIBUTED') summary.distributed++;
       });
     }
+    await LifecycleHooks.payoutsPaid(ids);
     return summary;
   }
 

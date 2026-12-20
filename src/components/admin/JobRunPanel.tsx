@@ -17,6 +17,11 @@ const JOBS = [
     help: 'Updates days past due and the overdue category of every unpaid EMI.',
   },
   {
+    job: 'CUSTOMER_REMINDERS',
+    label: 'Customer reminders',
+    help: 'Reminds borrowers of EMIs due in 3 days or today, and lenders of pay-ins due today. Sends each reminder once.',
+  },
+  {
     job: 'UN_SANCTIONS_REFRESH',
     label: 'Sanctions list refresh',
     help: 'Reloads the UN Security Council sanctions list used to screen customers. Normally weekly.',

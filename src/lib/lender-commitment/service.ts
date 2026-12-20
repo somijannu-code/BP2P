@@ -16,6 +16,7 @@
 //   zero ledger entries, zero disbursements.
 // =============================================================================
 
+import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
 import { Money } from '../financial/money';
 import { LenderExposureService } from './exposure-service';
@@ -582,7 +583,7 @@ export class LenderCommitmentService {
       throw new Error('Database client does not support transaction management.');
     }
 
-    return await client.withTransaction(async (tx) => {
+    const confirmed = await client.withTransaction(async (tx) => {
       // 1. Fetch commitment metadata without locking to determine listing ID and verify ownership
       const preCheckRes = await tx.query(
         `SELECT id, lender_id, auth_user_id, marketplace_listing_id, commitment_amount_paise, status
@@ -937,6 +938,9 @@ export class LenderCommitmentService {
 
       return this.mapCommitmentRow(updateCommitRes.rows[0]);
     });
+    // Phase 73: after commit — tell the lender, and everyone if the loan is now fully funded.
+    await LifecycleHooks.commitmentConfirmed(commitmentId);
+    return confirmed;
   }
 
   /**

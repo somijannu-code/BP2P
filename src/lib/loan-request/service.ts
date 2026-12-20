@@ -10,6 +10,7 @@
 // =============================================================================
 
 import crypto from 'crypto';
+import { notify, participantForAuthUser, type LifecycleEvent } from '@/lib/notifications/lifecycle';
 import { getDb, DatabaseClient } from '../../db/client';
 import { UnderwritingRuleEngine } from '../underwriting/rule-engine';
 import { Money } from '../financial/money';
@@ -828,7 +829,7 @@ export class BorrowerLoanRequestService {
     params: SubmitLoanRequestParams,
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
-    return await this.withBorrowerLock(params.authUserId, dbClient, async (tx) => {
+    const submitted = await this.withBorrowerLock(params.authUserId, dbClient, async (tx) => {
       const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, tx);
       if (!existing) {
         throw new Error('Loan request not found.');
@@ -962,6 +963,8 @@ export class BorrowerLoanRequestService {
 
       return record;
     });
+    if (!dbClient) await this.notifyBorrower('REQUEST_SUBMITTED', submitted);
+    return submitted;
   }
 
   // ---------------------------------------------------------------------------
@@ -1307,6 +1310,10 @@ export class BorrowerLoanRequestService {
       db
     );
 
+    if (!dbClient) {
+      if (record.status === 'ADDITIONAL_INFORMATION_REQUIRED') await this.notifyBorrower('INFO_REQUESTED', record);
+      else if (record.status === 'RETURNED_TO_BORROWER') await this.notifyBorrower('REQUEST_RETURNED', record);
+    }
     return record;
   }
 
@@ -1409,6 +1416,9 @@ export class BorrowerLoanRequestService {
       db
     );
 
+    if (!dbClient) {
+      await this.notifyBorrower(record.status === 'APPROVED_FOR_NEXT_STAGE' ? 'REQUEST_APPROVED' : 'REQUEST_DECLINED', record);
+    }
     return record;
   }
 
@@ -1486,6 +1496,21 @@ export class BorrowerLoanRequestService {
   // ---------------------------------------------------------------------------
   // HELPER: Map Database Row to Domain Object
   // ---------------------------------------------------------------------------
+  /** Phase 73: tells the borrower about a status change. Called only after the change has committed; never throws. */
+  private static async notifyBorrower(event: LifecycleEvent, record: BorrowerLoanRequest): Promise<void> {
+    try {
+      const pid = record.borrowerId ? String(record.borrowerId) : await participantForAuthUser(record.authUserId);
+      await notify(event, [pid], {
+        entityKey: `loan-request:${record.id}:v${record.version}`,
+        reference: record.referenceNumber,
+        amountPaise: record.requestedAmountPaise,
+        actionUrl: `/borrower/applications`,
+      });
+    } catch {
+      /* notifications never affect the loan request */
+    }
+  }
+
   private static mapRow(row: any): BorrowerLoanRequest {
     return {
       id: row.id,

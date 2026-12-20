@@ -151,6 +151,9 @@ import { runPhase71JourneyFixTests } from './phase-71/journey-fixes.test';
 import { runPhase72IdentityTests } from './phase-72/digilocker-selfie.test';
 import { runPhase72LeftoversTests } from './phase-72/leftovers.test';
 import { runPhase72OpsTests } from './phase-72/ops-plumbing.test';
+import { runPhase73NotificationTests } from './phase-73/notifications.test';
+import { runPhase73BorrowerTests } from './phase-73/borrower-kfs-cooling-off.test';
+import { runPhase73LenderTests } from './phase-73/lender-and-performance.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -313,6 +316,9 @@ async function main() {
     { name: 'Phase 72 DigiLocker Aadhaar and selfie checks', fn: runPhase72IdentityTests },
     { name: 'Phase 72 CI and leftovers', fn: runPhase72LeftoversTests },
     { name: 'Phase 72 scheduled jobs, alerts, sanctions', fn: runPhase72OpsTests },
+    { name: 'Phase 73 lifecycle notifications', fn: runPhase73NotificationTests },
+    { name: 'Phase 73 borrower KFS, cooling-off, statements', fn: runPhase73BorrowerTests },
+    { name: 'Phase 73 lender portfolio and public performance', fn: runPhase73LenderTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

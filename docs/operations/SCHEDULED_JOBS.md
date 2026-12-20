@@ -6,7 +6,8 @@ Three jobs keep the platform current. Until a scheduler is set up they only run 
 | Job | What it does | When (IST) |
 |---|---|---|
 | `LENDER_PAYIN_T1_SWEEP` | Returns lender money not paid out to a borrower by T+1 and pays borrower repayments on to lenders (sandbox escrow) | Daily 17:30, before the T+1 cut-off |
-| `DAILY_DELINQUENCY` | Updates days past due and SMA/NPA status for unpaid EMIs | Daily 00:30 |
+| `DAILY_DELINQUENCY` | Updates days past due and SMA/NPA status for unpaid EMIs, then tells lenders when a loan they funded falls behind or becomes non-performing | Daily 00:30 |
+| `CUSTOMER_REMINDERS` | Reminds borrowers of EMIs due in 3 days or today, and lenders of pay-ins due today (in-app, plus email when configured). Each reminder is sent once | Daily, with `DAILY` |
 | `UN_SANCTIONS_REFRESH` | Reloads the UN Security Council consolidated sanctions list | Weekly, Monday 06:00 |
 
 Each daily job runs at most once per business date; calling it again the same day is a no-op, so a
@@ -28,7 +29,7 @@ Without `CRON_SECRET` the endpoint answers 503 and nothing runs.
 ```
 curl -fsS -X POST "$APP_BASE_URL/api/v1/internal/cron/run" \
   -H "x-cron-secret: $CRON_SECRET" -H "Content-Type: application/json" \
-  -d '{"job":"DAILY"}'                     # sweep + overdue check
+  -d '{"job":"DAILY"}'                     # sweep + overdue check + reminders
 
 curl -fsS -X POST "$APP_BASE_URL/api/v1/internal/cron/run" \
   -H "x-cron-secret: $CRON_SECRET" -H "Content-Type: application/json" \

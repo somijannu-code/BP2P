@@ -24,6 +24,7 @@ import {
 import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { humanizeCode } from '@/lib/ui/format';
+import { LenderStatementDownload } from '@/components/lender/LenderStatementDownload';
 
 // Plain labels for the internal transaction codes (the CSV export keeps the codes).
 const LABELS: Record<string, string> = {
@@ -144,12 +145,14 @@ export default function LenderTransactionsPage() {
               className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors shadow-2xs flex items-center gap-1.5 disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5" />
-              Export Statement (CSV)
+              Export this list (CSV)
             </button>
           </div>
         }
         breadcrumbs={[{ label: 'Statements' }]}
       />
+
+      <LenderStatementDownload />
 
 
 

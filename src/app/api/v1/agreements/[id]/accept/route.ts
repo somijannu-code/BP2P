@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { LoanAgreementService } from '@/lib/agreements/agreement-service';
 import { PostgresConnectionManager } from '@/db/client';
+import { recordKfsAcknowledgement } from '@/lib/borrower/kfs';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +36,7 @@ export async function POST(
     }
 
     const body = await req.json();
-    const { expectedContentHash, commitmentId, acceptanceMethod } = body;
+    const { expectedContentHash, commitmentId, acceptanceMethod, kfsHash } = body;
 
     if (acceptanceMethod && acceptanceMethod !== 'EXPLICIT_AFFIRMATIVE_CLICK') {
       return NextResponse.json(
@@ -76,6 +77,26 @@ export async function POST(
     const userAgent = req.headers.get('user-agent') || 'Bankscart-Browser/1.0';
 
     if (auth.isBorrower) {
+      // Phase 73: the borrower must have read the Key Fact Statement for these exact terms before signing.
+      if (!kfsHash || typeof kfsHash !== 'string') {
+        return NextResponse.json(
+          { success: false, code: 'KFS_ACKNOWLEDGEMENT_REQUIRED', error: 'Read the Key Fact Statement and tick that you have read it before signing.' },
+          { status: 400 }
+        );
+      }
+      try {
+        await recordKfsAcknowledgement({
+          agreementId: String(params.id), borrowerParticipantId: participantId.toString(), authUserId,
+          kfsHash, ipAddress, userAgent,
+        }, db);
+      } catch (kfsErr: any) {
+        const m = String(kfsErr?.message || '');
+        const code = m.startsWith('KFS_CHANGED') ? 'KFS_CHANGED' : m.includes('NOT_FOUND') ? 'NOT_FOUND' : 'KFS_ACKNOWLEDGEMENT_FAILED';
+        return NextResponse.json(
+          { success: false, code, error: code === 'KFS_ACKNOWLEDGEMENT_FAILED' ? 'We could not record that you read the Key Fact Statement. Try again.' : redactInternal(m) },
+          { status: code === 'NOT_FOUND' ? 404 : code === 'KFS_CHANGED' ? 409 : 503 }
+        );
+      }
       const result = await LoanAgreementService.recordBorrowerAcceptance(
         BigInt(params.id),
         participantId,

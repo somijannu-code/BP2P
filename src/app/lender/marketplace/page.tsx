@@ -28,6 +28,25 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Money } from '@/components/ui/Money';
 import { humanizeCode } from '@/lib/ui/format';
+import { INCOME_BRACKETS } from '@/lib/marketplace/taxonomy';
+
+// Phase 73: same purposes the borrower chooses from on the application form.
+const PURPOSES: Array<[string, string]> = [
+  ['Debt Consolidation', 'Paying off other debts'],
+  ['Medical Emergency', 'Medical emergency'],
+  ['Home Improvement', 'Home repairs or improvement'],
+  ['Higher Education', 'Education or a course'],
+  ['Business Working Capital', 'Running a business'],
+  ['Wedding Expenses', 'Wedding or family event'],
+  ['Major Purchase', 'Appliance or vehicle down payment'],
+  ['Other Personal Needs', 'Something else'],
+];
+const FUNDING_RANGES: Record<string, [number, number] | null> = {
+  ALL: null,
+  NEW: [0, 25],
+  MID: [25, 75],
+  NEAR: [75, 99.99],
+};
 
 export default function LenderMarketplacePage() {
   const [listings, setListings] = useState<any[]>([]);
@@ -40,6 +59,14 @@ export default function LenderMarketplacePage() {
   const [riskGrade, setRiskGrade] = useState<string>('ALL');
   const [tenure, setTenure] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<string>('created_at');
+  const [minRate, setMinRate] = useState<string>('');
+  const [maxRate, setMaxRate] = useState<string>('');
+  const [minAmount, setMinAmount] = useState<string>('');
+  const [maxAmount, setMaxAmount] = useState<string>('');
+  const [incomeBand, setIncomeBand] = useState<string>('ALL');
+  const [purpose, setPurpose] = useState<string>('ALL');
+  const [funding, setFunding] = useState<string>('ALL');
+  const [moreFilters, setMoreFilters] = useState<boolean>(false);
 
   // Modal commitment workflow
   const [commitmentListing, setCommitmentListing] = useState<any | null>(null);
@@ -52,7 +79,21 @@ export default function LenderMarketplacePage() {
       params.append('minTenureMonths', tenure);
       params.append('maxTenureMonths', tenure);
     }
+    const num = (v: string) => (v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
+    const rLo = num(minRate), rHi = num(maxRate), aLo = num(minAmount), aHi = num(maxAmount);
+    if (rLo !== null) params.append('minInterestBps', String(Math.round(rLo * 100)));
+    if (rHi !== null) params.append('maxInterestBps', String(Math.round(rHi * 100)));
+    if (aLo !== null) params.append('minAmountPaise', String(Math.round(aLo * 100)));
+    if (aHi !== null) params.append('maxAmountPaise', String(Math.round(aHi * 100)));
+    if (incomeBand !== 'ALL') params.append('incomeBracket', incomeBand);
+    if (purpose !== 'ALL') params.append('purposeCategory', purpose);
+    const fr = FUNDING_RANGES[funding];
+    if (fr) {
+      params.append('minFundingPct', String(fr[0]));
+      params.append('maxFundingPct', String(fr[1]));
+    }
     params.append('sortBy', sortBy);
+    params.append('sortOrder', sortBy === 'created_at' || sortBy === 'interest_rate_bps' || sortBy === 'funding_pct' || sortBy === 'internal_score' ? 'DESC' : 'ASC');
 
     fetch(`/api/v1/marketplace/listings?${params.toString()}`, { credentials: 'same-origin' })
       .then((res) => {
@@ -69,7 +110,7 @@ export default function LenderMarketplacePage() {
       .finally(() => {
         setLoading(false);
       });
-  }, [search, riskGrade, tenure, sortBy]);
+  }, [search, riskGrade, tenure, sortBy, minRate, maxRate, minAmount, maxAmount, incomeBand, purpose, funding]);
   const fetchListings = useCallback(() => {
     setLoading(true);
     setError(null);
@@ -80,13 +121,21 @@ export default function LenderMarketplacePage() {
     fetchListingsRequest();
   }, [fetchListingsRequest]);
 
-  const filtersActive = search !== '' || riskGrade !== 'ALL' || tenure !== 'ALL';
+  const filtersActive = search !== '' || riskGrade !== 'ALL' || tenure !== 'ALL' || minRate !== '' || maxRate !== ''
+    || minAmount !== '' || maxAmount !== '' || incomeBand !== 'ALL' || purpose !== 'ALL' || funding !== 'ALL';
 
   const clearFilters = () => {
     setSearch('');
     setRiskGrade('ALL');
     setTenure('ALL');
     setSortBy('created_at');
+    setMinRate('');
+    setMaxRate('');
+    setMinAmount('');
+    setMaxAmount('');
+    setIncomeBand('ALL');
+    setPurpose('ALL');
+    setFunding('ALL');
   };
 
   return (
@@ -164,6 +213,8 @@ export default function LenderMarketplacePage() {
             className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
             <option value="ALL">Any length</option>
+            <option value="3">3 months</option>
+            <option value="6">6 months</option>
             <option value="12">12 months</option>
             <option value="24">24 months</option>
             <option value="36">36 months</option>
@@ -180,10 +231,78 @@ export default function LenderMarketplacePage() {
           >
             <option value="created_at">Newest first</option>
             <option value="interest_rate_bps">Highest interest rate</option>
-            <option value="target_principal_paise">Loan amount</option>
-            <option value="tenure_months">Loan length</option>
+            <option value="target_principal_paise">Smallest amount</option>
+            <option value="tenure_months">Shortest length</option>
+            <option value="funding_pct">Most funded</option>
+            <option value="internal_score">Highest platform score</option>
           </select>
         </div>
+
+        <div className="sm:col-span-2 lg:col-span-4 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => setMoreFilters((v) => !v)}
+            aria-expanded={moreFilters}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
+          >
+            <Filter className="w-4 h-4" aria-hidden="true" />
+            {moreFilters ? 'Fewer filters' : 'More filters: rate, amount, income, purpose, funding'}
+          </button>
+          {filtersActive && (
+            <button type="button" onClick={clearFilters} className="text-sm text-ink-soft hover:underline">Clear filters</button>
+          )}
+        </div>
+
+        {moreFilters && (
+          <>
+            <fieldset className="min-w-0">
+              <legend className="block text-sm font-medium text-ink-soft mb-1">Interest rate (% a year)</legend>
+              <div className="flex items-center gap-2">
+                <input aria-label="Lowest interest rate" inputMode="decimal" placeholder="From" value={minRate} onChange={(e) => setMinRate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
+                <span className="text-ink-soft text-sm">to</span>
+                <input aria-label="Highest interest rate" inputMode="decimal" placeholder="To" value={maxRate} onChange={(e) => setMaxRate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
+              </div>
+            </fieldset>
+            <fieldset className="min-w-0">
+              <legend className="block text-sm font-medium text-ink-soft mb-1">Loan amount (₹)</legend>
+              <div className="flex items-center gap-2">
+                <input aria-label="Smallest loan amount" inputMode="numeric" placeholder="From" value={minAmount} onChange={(e) => setMinAmount(e.target.value)}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
+                <span className="text-ink-soft text-sm">to</span>
+                <input aria-label="Largest loan amount" inputMode="numeric" placeholder="To" value={maxAmount} onChange={(e) => setMaxAmount(e.target.value)}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
+              </div>
+            </fieldset>
+            <div>
+              <label htmlFor="mk-income" className="block text-sm font-medium text-ink-soft mb-1">Borrower monthly income</label>
+              <select id="mk-income" value={incomeBand} onChange={(e) => setIncomeBand(e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white">
+                <option value="ALL">Any income</option>
+                {INCOME_BRACKETS.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="mk-purpose" className="block text-sm font-medium text-ink-soft mb-1">Purpose</label>
+              <select id="mk-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white">
+                <option value="ALL">Any purpose</option>
+                {PURPOSES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="mk-funding" className="block text-sm font-medium text-ink-soft mb-1">Funded so far</label>
+              <select id="mk-funding" value={funding} onChange={(e) => setFunding(e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white">
+                <option value="ALL">Any</option>
+                <option value="NEW">Under 25%</option>
+                <option value="MID">25% to 75%</option>
+                <option value="NEAR">Over 75%</option>
+              </select>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Error state */}

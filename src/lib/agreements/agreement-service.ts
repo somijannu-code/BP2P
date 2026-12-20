@@ -17,6 +17,7 @@
 //   - Decimal-safe integer-paise calculations.
 // =============================================================================
 
+import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
 import { Money } from '../financial/money';
 import { hashCanonicalTerms, canonicalizeTerms } from './canonical-hasher';
@@ -406,7 +407,7 @@ export class LoanAgreementService {
     dbClient?: DatabaseClient
   ): Promise<P2pLoanAgreementRecord> {
     await this.checkAndExpireIfLapsed(agreementId, actorUserId, actorRole, dbClient);
-    return this.withTransaction(async (client) => {
+    const published = await this.withTransaction(async (client) => {
       const res = await client.query(
         `SELECT * FROM p2p_loan_agreements WHERE id = $1 FOR UPDATE;`,
         [agreementId.toString()]
@@ -502,6 +503,8 @@ export class LoanAgreementService {
 
       return updatedAgreement;
     }, dbClient);
+    if (!dbClient) await LifecycleHooks.agreementPublished(agreementId);
+    return published;
   }
 
   /**

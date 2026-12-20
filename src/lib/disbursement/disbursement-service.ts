@@ -10,6 +10,7 @@
 // Only the masked beneficiary account is used or stored here (never the full account number).
 // =============================================================================
 
+import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import crypto from 'crypto';
 import { indiaDate } from '@/lib/time/india-date';
 import { PostgresConnectionManager, DatabaseClient } from '@/db/client';
@@ -205,6 +206,7 @@ export class DisbursementService {
     const schedule = await RepaymentScheduleService.generateRepaymentSchedule(
       BigInt(outcome.disbursement.agreement_id), BigInt(p.actorUserId), p.actorRole, undefined, { anchorDate }
     );
+    if (!outcome.isExisting) await LifecycleHooks.disbursementSettled(outcome.disbursement.id);
     return { ...outcome, schedule };
   }
 

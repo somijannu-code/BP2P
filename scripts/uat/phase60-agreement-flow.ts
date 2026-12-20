@@ -14,6 +14,7 @@ import { POST as formationCheckerDecision } from '../../src/app/api/v1/operation
 import { POST as createAgreement } from '../../src/app/api/v1/agreements/route';
 import { POST as publishAgreement } from '../../src/app/api/v1/agreements/[id]/publish/route';
 import { POST as acceptAgreement } from '../../src/app/api/v1/agreements/[id]/accept/route';
+import { GET as getKfs } from '../../src/app/api/v1/agreements/[id]/kfs/route';
 import { POST as rejectAgreement } from '../../src/app/api/v1/agreements/[id]/reject/route';
 import { POST as agreementReadiness } from '../../src/app/api/v1/agreements/[id]/readiness/route';
 import {
@@ -131,10 +132,16 @@ export async function runPhase60AgreementUat(options: {
       [agreementId]
     )).rows[0]?.content_hash;
 
-    const tampered = await call(acceptAgreement, `/api/v1/agreements/${agreementId}/accept`, borrower.token, { expectedContentHash: 'f'.repeat(64) }, { id: agreementId });
-    rec.step('ACCEPT_WITH_TAMPERED_HASH_REFUSED', tampered.status >= 400, { status: tampered.status, code: tampered.json?.code });
+    // Phase 73: the borrower reads the Key Fact Statement first; signing without it is refused.
+    const kfsRes = await call(getKfs, `/api/v1/agreements/${agreementId}/kfs`, borrower.token, undefined, { id: agreementId });
+    const kfsHash = kfsRes.json?.kfs?.hash;
+    rec.step('BORROWER_READ_KFS', kfsRes.status === 200 && typeof kfsHash === 'string', { status: kfsRes.status });
+    const tampered = await call(acceptAgreement, `/api/v1/agreements/${agreementId}/accept`, borrower.token, { expectedContentHash: 'f'.repeat(64), kfsHash }, { id: agreementId });
+    rec.step('ACCEPT_WITH_TAMPERED_HASH_REFUSED', tampered.status >= 400 && tampered.json?.code !== 'KFS_ACKNOWLEDGEMENT_REQUIRED', { status: tampered.status, code: tampered.json?.code });
+    const noKfs = await call(acceptAgreement, `/api/v1/agreements/${agreementId}/accept`, borrower.token, { expectedContentHash: contentHash }, { id: agreementId });
+    rec.step('SIGN_WITHOUT_KFS_REFUSED', noKfs.status === 400 && noKfs.json?.code === 'KFS_ACKNOWLEDGEMENT_REQUIRED', { status: noKfs.status, code: noKfs.json?.code });
 
-    const bAcc = await call(acceptAgreement, `/api/v1/agreements/${agreementId}/accept`, borrower.token, { expectedContentHash: contentHash }, { id: agreementId });
+    const bAcc = await call(acceptAgreement, `/api/v1/agreements/${agreementId}/accept`, borrower.token, { expectedContentHash: contentHash, kfsHash }, { id: agreementId });
     rec.step('BORROWER_ACCEPTED', bAcc.status === 200, { status: bAcc.status, error: bAcc.json?.error });
 
     const crossed = await call(acceptAgreement, `/api/v1/agreements/${agreementId}/accept`, lenders[0].token, { expectedContentHash: contentHash, commitmentId: commitmentIds[1] }, { id: agreementId });

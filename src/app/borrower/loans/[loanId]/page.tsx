@@ -28,6 +28,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { LoanCoolingOffAndStatement } from '@/components/borrower/LoanCoolingOffAndStatement';
 
 export default function BorrowerLoanDetailPage() {
   const params = useParams();
@@ -151,6 +152,8 @@ export default function BorrowerLoanDetailPage() {
           icon={<Calendar className="w-5 h-5 text-slate-600" />}
         />
       </div>
+
+      <LoanCoolingOffAndStatement loanId={loanId} />
 
       {/* Amortization Schedule Table */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">

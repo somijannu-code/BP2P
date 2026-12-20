@@ -95,7 +95,12 @@ export interface MarketplaceDiscoveryFilter {
   riskCategory?: string;
   purposeCategory?: string;
   search?: string;
-  sortBy?: 'created_at' | 'interest_rate_bps' | 'tenure_months' | 'target_principal_paise';
+  /** Phase 73: borrower income band as shown on the listing (e.g. '₹50,000 - ₹75,000'). */
+  incomeBracket?: string;
+  /** Phase 73: funding progress range, whole percent 0..100. */
+  minFundingPct?: number;
+  maxFundingPct?: number;
+  sortBy?: 'created_at' | 'interest_rate_bps' | 'tenure_months' | 'target_principal_paise' | 'funding_pct' | 'internal_score';
   sortOrder?: 'ASC' | 'DESC';
   page?: number;
   limit?: number;

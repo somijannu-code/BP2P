@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
+import { KeyFactStatement, type Kfs } from '@/components/borrower/KeyFactStatement';
 
 interface AgreementItem {
   id: string | number;
@@ -48,6 +49,9 @@ export default function BorrowerAgreementsPage() {
   const [signingAgreement, setSigningAgreement] = useState<AgreementItem | null>(null);
   const [signingInProgress, setSigningInProgress] = useState(false);
   const [signConsentChecked, setSignConsentChecked] = useState(false);
+  // Phase 73: the Key Fact Statement must be read (ticked) before signing; the signature carries its hash.
+  const [kfs, setKfs] = useState<Kfs | null>(null);
+  const [kfsRead, setKfsRead] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const fetchAgreementsRequest = () => {
@@ -111,7 +115,7 @@ export default function BorrowerAgreementsPage() {
   }, [signingAgreement]);
 
   const handleSignAgreement = async () => {
-    if (!signingAgreement || !signConsentChecked || !signingVersion) return;
+    if (!signingAgreement || !signConsentChecked || !signingVersion || !kfsRead || !kfs) return;
     setSigningInProgress(true);
     setError(null);
 
@@ -119,7 +123,7 @@ export default function BorrowerAgreementsPage() {
       const res = await fetch(`/api/v1/agreements/${signingAgreement.id}/accept`, {
         method: 'POST',
         headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedContentHash: signingVersion.content_hash }),
+        body: JSON.stringify({ expectedContentHash: signingVersion.content_hash, kfsHash: kfs.hash }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -228,6 +232,8 @@ export default function BorrowerAgreementsPage() {
                       onClick={() => {
                         setSigningAgreement(ag);
                         setSignConsentChecked(false);
+                        setKfsRead(false);
+                        setKfs(null);
                       }}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
                     >
@@ -254,7 +260,7 @@ export default function BorrowerAgreementsPage() {
       {/* Digital Signing Modal */}
       {signingAgreement && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 max-w-lg w-full shadow-2xl space-y-4">
+          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -270,6 +276,20 @@ export default function BorrowerAgreementsPage() {
               >
                 <X className="w-5 h-5" />
               </button>
+            </div>
+
+            <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-3">
+              <KeyFactStatement agreementId={String(signingAgreement.id)} onLoaded={setKfs} />
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={kfsRead}
+                  disabled={!kfs}
+                  onChange={(e) => setKfsRead(e.target.checked)}
+                  className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500"
+                />
+                <span className="text-xs text-slate-700 dark:text-slate-300">I have read the Key Fact Statement</span>
+              </label>
             </div>
 
             <div className="max-h-60 overflow-y-auto p-4 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 space-y-2 leading-relaxed">
@@ -308,7 +328,7 @@ export default function BorrowerAgreementsPage() {
               </button>
               <button
                 onClick={handleSignAgreement}
-                disabled={!signConsentChecked || signingInProgress || !signingVersion?.rendered_agreement_text}
+                disabled={!signConsentChecked || !kfsRead || !kfs || signingInProgress || !signingVersion?.rendered_agreement_text}
                 className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-xs transition-colors"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />

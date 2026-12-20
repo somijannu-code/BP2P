@@ -4,6 +4,7 @@
 // Eligibility is recomputed inside the decision transaction (nothing outstanding, every collection
 // distributed, no lender payout pending), so a stale screen cannot close a loan that still owes money.
 import { PostgresConnectionManager, type DatabaseClient } from '@/db/client';
+import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 
 async function inTx<T>(fn: (c: DatabaseClient) => Promise<T>): Promise<T> {
   const client = await PostgresConnectionManager.getClient();
@@ -113,7 +114,7 @@ export class P2pLoanClosureService {
     const notes = String(p.notes || '').trim();
     if (notes.length < MIN_CLOSURE_NOTE) throw new Error('VALIDATION_ERROR: Write the reason for your decision in your own words (at least 10 characters).');
     if (p.decision !== 'APPROVE' && p.decision !== 'REJECT') throw new Error('VALIDATION_ERROR: decision must be APPROVE or REJECT.');
-    return inTx(async (tx: any) => {
+    const decided = await inTx(async (tx: any) => {
       const c = (await tx.query(`SELECT * FROM p2p_loan_closures WHERE agreement_id = $1 FOR UPDATE;`, [p.agreementId])).rows[0];
       if (!c || c.status !== 'PENDING_CHECKER') throw new Error('CLOSURE_NOT_PENDING: there is no closure request waiting for a decision.');
       if (Number(c.maker_user_id) === p.checkerUserId) {
@@ -132,6 +133,8 @@ export class P2pLoanClosureService {
                 noc_number = $4, noc_issued_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
           WHERE id = $1 RETURNING *;`, [c.id, p.checkerUserId, notes, nocNumber(e.agreement.agreement_number, p.agreementId)])).rows[0];
     });
+    if (decided?.status === 'CLOSED') await LifecycleHooks.loanClosed(p.agreementId);
+    return decided;
   }
 
   /** The borrower's own closed loans with their no-dues certificate details. */
