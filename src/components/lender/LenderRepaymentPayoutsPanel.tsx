@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { formatInrFromPaise } from '@/lib/ui/format';
 import { useI18n } from '@/lib/i18n/client';
 
@@ -44,7 +45,7 @@ export function LenderRepaymentPayoutsPanel() {
     fetch('/api/v1/lender/repayment-payouts', { credentials: 'same-origin' })
       .then(async (res) => {
         const json = await res.json();
-        if (!res.ok || !json.success) throw new Error(json.error || 'Could not load repayments received.');
+        if (!res.ok || !json.success) throw apiError(json, 'Could not load repayments received.');
         if (!cancelled) { setPayouts(json.payouts || []); setError(null); }
       })
       .catch((e: any) => { if (!cancelled) setError(friendlyErrorMessage(e, 'Could not load repayments received.')); });
@@ -61,7 +62,7 @@ export function LenderRepaymentPayoutsPanel() {
             <Banknote className="w-4 h-4 text-emerald-600" /> {tp('Repayments received')}
           </h2>
           <p className="text-xs text-slate-500 max-w-xl">
-            Your share of each borrower repayment, paid from the Borrowers&apos; Escrow Account to your verified bank account.
+            {tp("Your share of each borrower repayment, paid from the Borrowers' Escrow Account to your verified bank account.")}
           </p>
         </div>
         <div className="text-xs text-slate-600 dark:text-slate-400">{tp('Paid to you:')} <span className="font-bold text-slate-900 dark:text-white">{rupees(paid)}</span></div>

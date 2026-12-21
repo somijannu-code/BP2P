@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -96,7 +97,7 @@ export default function BorrowerSupportPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to submit grievance ticket.');
+        throw apiError(data, 'Failed to submit grievance ticket.');
       }
 
       setSuccessMessage('Request sent. You will find it below with its reference number.');
@@ -170,7 +171,7 @@ export default function BorrowerSupportPage() {
               <label htmlFor="ticket-priority" className={label}>{tp('How urgent is it?')}</label>
               <select id="ticket-priority" value={priority} onChange={(e) => setPriority(e.target.value)} className={field}>
                 <option value="NORMAL">{tp('Normal')}</option>
-                <option value="URGENT">Urgent (overdue EMI or payout blocked)</option>
+                <option value="URGENT">{tp("Urgent (overdue EMI or payout blocked)")}</option>
               </select>
             </div>
           </div>
@@ -219,7 +220,7 @@ export default function BorrowerSupportPage() {
         {loading ? (
           <p className="text-sm text-ink-muted">{tp('Loading…')}</p>
         ) : tickets.length === 0 ? (
-          <p className="text-sm text-ink-muted">You haven&apos;t raised any requests.</p>
+          <p className="text-sm text-ink-muted">{tp("You haven't raised any requests.")}</p>
         ) : (
           <ul className="divide-y divide-rule dark:divide-slate-800 rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827]">
             {tickets.map((t) => (
@@ -258,14 +259,14 @@ export default function BorrowerSupportPage() {
           </p>
           <ul>
             <li className="flex items-start gap-1.5"><Mail className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{tp('Email: not yet published. Please raise a request on this page.')}</li>
-            <li className="flex items-start gap-1.5"><Phone className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />Phone: not yet allocated (sandbox).</li>
-            <li className="flex items-start gap-1.5"><ShieldCheck className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />If unresolved: RBI Integrated Ombudsman Scheme (RB-IOS 2021), once our registration is granted and notified (paragraph 53).</li>
+            <li className="flex items-start gap-1.5"><Phone className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{tp("Phone: not yet allocated (sandbox).")}</li>
+            <li className="flex items-start gap-1.5"><ShieldCheck className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{tp("If unresolved: RBI Integrated Ombudsman Scheme (RB-IOS 2021), once our registration is granted and notified (paragraph 53).")}</li>
           </ul>
           <h3>{tp('Regulatory status')}</h3>
           <ul>
             <li>{tp('Grievance Redressal Officer: Pending Board Appointment upon CoR Grant')}</li>
-            <li>Resolution deadline: Max 30 Days (RBI Para 51). We aim to acknowledge within 48 hours (internal target, not yet board-approved).</li>
-            <li>Ombudsman Scheme (RB-IOS): Contingent on CoR Grant & RBI Notification (Para 53)</li>
+            <li>{tp("Resolution deadline: Max 30 Days (RBI Para 51). We aim to acknowledge within 48 hours (internal target, not yet board-approved).")}</li>
+            <li>{tp("Ombudsman Scheme (RB-IOS): Contingent on CoR Grant & RBI Notification (Para 53)")}</li>
           </ul>
         </RulesDisclosure>
       </section>

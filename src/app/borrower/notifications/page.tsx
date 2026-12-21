@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -53,7 +54,7 @@ export default function BorrowerNotificationsPage() {
       const res = await fetch('/api/v1/notifications', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to load notifications.');
+        throw apiError(data, 'Failed to load notifications.');
       }
       setNotifications(data.notifications || []);
     })
@@ -161,7 +162,7 @@ export default function BorrowerNotificationsPage() {
           <Bell className="w-10 h-10 text-slate-400 mx-auto mb-3 opacity-60" />
           <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">{tp('No notifications')}</h4>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            You&apos;re all caught up! New status updates, servicing reminders, or notices will appear here.
+            {tp("You're all caught up! New status updates, servicing reminders, or notices will appear here.")}
           </p>
         </div>
       ) : (
@@ -216,7 +217,7 @@ export default function BorrowerNotificationsPage() {
                     onClick={() => handleMarkAsRead(notif.id)}
                     className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline px-2 py-1"
                   >
-                    Read
+                    {tp("Read")}
                   </button>
                 )}
               </div>

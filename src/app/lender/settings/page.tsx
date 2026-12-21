@@ -1,4 +1,6 @@
 'use client';
+import { errorTextInUiLang } from '@/lib/ui/friendly-error';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -30,7 +32,7 @@ import {
 } from 'lucide-react';
 
 export default function LenderSettingsPage() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const router = useRouter();
   const [email, setEmail] = useState<string>('');
   const [participantId, setParticipantId] = useState<string | null>(null);
@@ -83,11 +85,11 @@ export default function LenderSettingsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Couldn't start the password reset. Please try again.");
+        throw apiError(data, "Couldn't start the password reset. Please try again.");
       }
       setRecoveryMsg(data.message);
     } catch (err: any) {
-      setRecoveryErr(err.message);
+      setRecoveryErr(errorTextInUiLang(err));
     } finally {
       setRequestingRecovery(false);
     }
@@ -104,11 +106,11 @@ export default function LenderSettingsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Couldn't sign out your other devices. Please try again.");
+        throw apiError(data, "Couldn't sign out your other devices. Please try again.");
       }
-      setSessionMsg(`Session rotated securely (New Session ID: ${String(data.sessionId).slice(0, 10)}...).`);
+      setSessionMsg(tpv('Session rotated securely (New Session ID: {id}...).', { id: String(data.sessionId).slice(0, 10) }));
     } catch (err: any) {
-      setRecoveryErr(err.message);
+      setRecoveryErr(errorTextInUiLang(err));
     } finally {
       setRotatingSession(false);
     }
@@ -136,11 +138,11 @@ export default function LenderSettingsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || `Failed to ${action.toLowerCase()} consent.`);
+        throw apiError(data, `Failed to ${action.toLowerCase()} consent.`);
       }
       setConsentMsg(action === 'GRANT' ? 'Consent given.' : 'Consent withdrawn.');
     } catch (err: any) {
-      setConsentErr(err.message);
+      setConsentErr(errorTextInUiLang(err));
     }
   };
 
@@ -177,7 +179,7 @@ export default function LenderSettingsPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5 shadow-2xs">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <Lock className="w-4 h-4 text-indigo-600" />
-            Session Security & Password Recovery
+            {tp("Session Security & Password Recovery")}
           </h2>
 
           <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs space-y-2">
@@ -197,7 +199,7 @@ export default function LenderSettingsPage() {
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 inline-flex items-center gap-1.5"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${rotatingSession ? 'animate-spin' : ''}`} />
-                Rotate Session & CSRF Token
+                {tp("Rotate Session & CSRF Token")}
               </button>
             </div>
           </div>
@@ -301,7 +303,7 @@ export default function LenderSettingsPage() {
                         onClick={() => handleConsentAction(p.purposeCode, 'WITHDRAW')}
                         className="px-2.5 py-1 rounded text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
                       >
-                        Withdraw
+                        {tp("Withdraw")}
                       </button>
                     )}
                   </div>
@@ -316,7 +318,7 @@ export default function LenderSettingsPage() {
                 className="w-full py-2.5 px-4 rounded-lg text-xs font-bold text-rose-600 border border-rose-200 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/40 transition-colors flex items-center justify-center gap-2"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                Sign Out & Revoke Active Session
+                {tp("Sign Out & Revoke Active Session")}
               </button>
             </div>
           </div>

@@ -10,6 +10,7 @@ import { SessionManager, SessionPayload } from './session';
 import { CsrfProtection } from './csrf';
 import { RedisService } from '../infra/redis';
 import { PostgresConnectionManager } from '@/db/client';
+import { redactInternal } from '@/lib/http/safe-error';
 
 export type UserRole =
   | 'ANONYMOUS'
@@ -412,7 +413,8 @@ export class RBACGuard {
     return NextResponse.json(
       {
         success: false,
-        error: msg,
+        // Phase 77: never echo database/driver/runtime text to the browser.
+        error: redactInternal(msg),
         code,
       },
       { status }

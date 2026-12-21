@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -371,7 +372,7 @@ export function DocumentUploadField({
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to upload document.');
+        throw apiError(data, 'Failed to upload document.');
       }
       setSuccess(true);
       if (onUploadSuccess) onUploadSuccess();
@@ -500,10 +501,11 @@ export function ErrorState({
   message?: string;
   onRetry?: () => void;
 }) {
+  const { tp } = useI18n();
   return (
     <div role="alert" className="p-6 bg-debit-soft dark:bg-rose-950/20 border border-debit/20 dark:border-rose-900/50 rounded-xl my-4">
       <AlertTriangle className="w-6 h-6 text-debit mb-2" aria-hidden="true" />
-      <h2 className="text-base font-semibold text-ink dark:text-rose-200">{title}</h2>
+      <h2 className="text-base font-semibold text-ink dark:text-rose-200">{tp(title)}</h2>
       {message && <p className="text-sm text-ink-soft dark:text-rose-300 mt-1 max-w-md">{message}</p>}
       {onRetry && (
         <button
@@ -511,7 +513,7 @@ export function ErrorState({
           type="button"
           className="mt-4 px-4 py-2 rounded-lg text-sm font-semibold bg-white dark:bg-slate-800 text-ink dark:text-white border border-rule dark:border-slate-600 hover:bg-slate-50 transition-colors"
         >
-          Try again
+          {tp("Try again")}
         </button>
       )}
     </div>

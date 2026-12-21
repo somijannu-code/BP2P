@@ -1,4 +1,6 @@
 'use client';
+import { statusLabel } from '@/lib/ui/format';
+import { errorTextInUiLang } from '@/lib/ui/friendly-error';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -72,7 +74,7 @@ const getCsrfHeader = (): Record<string, string> => {
 };
 
 export default function VerificationDashboard({ onBack, onComplete }: VerificationDashboardProps) {
-  const { tp } = useI18n();
+  const { tp, tpv, lang } = useI18n();
   // Navigation tabs
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'PAN' | 'BANK' | 'CKYC' | 'REVIEW' | 'HISTORY'>('OVERVIEW');
 
@@ -156,13 +158,13 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setFeedbackMessage({ type: 'success', text: `Consent recorded for ${purposeCode}.` });
+        setFeedbackMessage({ type: 'success', text: tpv('Consent recorded for {purpose}.', { purpose: purposeCode }) });
         await fetchOverview();
       } else {
         setFeedbackMessage({ type: 'error', text: data.error || 'Failed to record consent.' });
       }
     } catch (err: any) {
-      setFeedbackMessage({ type: 'error', text: err.message });
+      setFeedbackMessage({ type: 'error', text: errorTextInUiLang(err) });
     }
   };
 
@@ -187,13 +189,13 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setFeedbackMessage({ type: 'success', text: `PAN verification completed with status: ${data.case.status}` });
+        setFeedbackMessage({ type: 'success', text: tpv('PAN verification completed with status: {status}', { status: lang === 'hi' ? statusLabel(data.case.status, 'hi') : data.case.status }) });
         await fetchOverview();
       } else {
         setFeedbackMessage({ type: 'error', text: data.error || 'PAN verification failed.' });
       }
     } catch (err: any) {
-      setFeedbackMessage({ type: 'error', text: err.message });
+      setFeedbackMessage({ type: 'error', text: errorTextInUiLang(err) });
     } finally {
       setPanSubmitting(false);
     }
@@ -220,13 +222,13 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setFeedbackMessage({ type: 'success', text: `Bank verification completed with status: ${data.case.status}` });
+        setFeedbackMessage({ type: 'success', text: tpv('Bank verification completed with status: {status}', { status: lang === 'hi' ? statusLabel(data.case.status, 'hi') : data.case.status }) });
         await fetchOverview();
       } else {
         setFeedbackMessage({ type: 'error', text: data.error || 'Bank verification failed.' });
       }
     } catch (err: any) {
-      setFeedbackMessage({ type: 'error', text: err.message });
+      setFeedbackMessage({ type: 'error', text: errorTextInUiLang(err) });
     } finally {
       setBankSubmitting(false);
     }
@@ -253,13 +255,13 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setFeedbackMessage({ type: 'success', text: `CKYC search completed with status: ${data.case.status}` });
+        setFeedbackMessage({ type: 'success', text: tpv('CKYC search completed with status: {status}', { status: lang === 'hi' ? statusLabel(data.case.status, 'hi') : data.case.status }) });
         await fetchOverview();
       } else {
         setFeedbackMessage({ type: 'error', text: data.error || 'CKYC search failed.' });
       }
     } catch (err: any) {
-      setFeedbackMessage({ type: 'error', text: err.message });
+      setFeedbackMessage({ type: 'error', text: errorTextInUiLang(err) });
     } finally {
       setCkycSubmitting(false);
     }
@@ -282,7 +284,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
         setFeedbackMessage({ type: 'error', text: data.error || 'Retry request failed.' });
       }
     } catch (err: any) {
-      setFeedbackMessage({ type: 'error', text: err.message });
+      setFeedbackMessage({ type: 'error', text: errorTextInUiLang(err) });
     }
   };
 
@@ -389,7 +391,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
             <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-base font-bold">Identity & Verification Progress</CardTitle>
+                  <CardTitle className="text-base font-bold">{tp("Identity & Verification Progress")}</CardTitle>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {tp('Step 5 of 6: confirm your identity')}
                   </p>
@@ -429,7 +431,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                   </div>
                   <p className="text-xs text-slate-500">
                     {panCase?.status === 'VERIFIED'
-                      ? `Format valid. Score: ${panCase.matchScore}%`
+                      ? tpv('Format valid. Score: {score}%', { score: panCase.matchScore })
                       : 'Checks your PAN and the name on it.'}
                   </p>
                   <Button
@@ -457,7 +459,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                   </div>
                   <p className="text-xs text-slate-500">
                     {bankCase?.status === 'VERIFIED'
-                      ? `IMPS validated. Score: ${bankCase.matchScore}%`
+                      ? tpv('IMPS validated. Score: {score}%', { score: bankCase.matchScore })
                       : 'Dual escrow disbursal & repayment ownership.'}
                   </p>
                   <Button
@@ -565,7 +567,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                   }}
                   className="px-2.5 py-1 bg-white dark:bg-slate-800 rounded border border-slate-300 dark:border-slate-700 hover:border-brand-500 text-slate-700 dark:text-slate-200"
                 >
-                  Name Mismatch
+                  {tp("Name Mismatch")}
                 </button>
                 <button
                   type="button"
@@ -595,7 +597,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Permanent Account Number (PAN)
+                    {tp("Permanent Account Number (PAN)")}
                   </label>
                   <input
                     type="text"
@@ -606,7 +608,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                     className="w-full px-3 py-2 text-xs font-mono uppercase bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
                     required
                   />
-                  <p className="text-xs text-slate-400">Never logged in plaintext; stored encrypted with AES-256-GCM.</p>
+                  <p className="text-xs text-slate-400">{tp("Never logged in plaintext; stored encrypted with AES-256-GCM.")}</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -734,7 +736,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                   }}
                   className="px-2.5 py-1 bg-white dark:bg-slate-800 rounded border border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-slate-700 dark:text-slate-200"
                 >
-                  IMPS Match
+                  {tp("IMPS Match")}
                 </button>
                 <button
                   type="button"
@@ -786,7 +788,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                     className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     required
                   />
-                  <p className="text-xs text-slate-400">Masked on display (XXXX-XXXX-1234).</p>
+                  <p className="text-xs text-slate-400">{tp("Masked on display (XXXX-XXXX-1234).")}</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -905,7 +907,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
             <CardTitle className="text-base font-bold flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-blue-600" />
-              Central KYC Registry (CKYCR) Search Sandbox
+              {tp("Central KYC Registry (CKYCR) Search Sandbox")}
             </CardTitle>
             <p className="text-xs text-slate-500">
               {tp('Simulates query to CERSAI registry to retrieve pre-verified KYC identifier and OVD records.')}
@@ -917,7 +919,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Search Identifier (PAN)
+                    {tp("Search Identifier (PAN)")}
                   </label>
                   <input
                     type="text"
@@ -928,7 +930,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                     className="w-full px-3 py-2 text-xs font-mono uppercase bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   />
-                  <p className="text-xs text-slate-400">Use identifier containing &apos;0000&apos; to simulate record not found.</p>
+                  <p className="text-xs text-slate-400">{tp("Use identifier containing '0000' to simulate record not found.")}</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -1061,7 +1063,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                           onClick={() => handleRetryCase(c.id)}
                           className="text-xs"
                         >
-                          Retry
+                          {tp("Retry")}
                         </Button>
                       )}
                     </div>

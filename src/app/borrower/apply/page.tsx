@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { formatInr } from '@/lib/ui/format';
 
 // =============================================================================
@@ -39,7 +40,7 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { AgreeToTerms } from '@/components/ui/TermsConsent';
 import { DRAFT_RATE_RANGE_BPS } from '@/lib/pricing/draft-pricing-policy';
-import { useI18n } from '@/lib/i18n/client';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 const WIZARD_STEPS: StepItem[] = [
   { number: 1, title: 'Amount' },
@@ -354,7 +355,7 @@ export default function LoanApplyPage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) {
-      throw new Error(data.error || 'Your draft could not be saved.');
+      throw apiError(data, 'Your draft could not be saved.');
     }
     const id = String(data.loanRequest?.id || draftId || '');
     if (!id) throw new Error('Your draft could not be saved.');
@@ -391,7 +392,7 @@ export default function LoanApplyPage() {
       });
       const uwData = await uwRes.json().catch(() => ({}));
       if (!uwRes.ok || !uwData.success) {
-        throw new Error(uwData.error || 'We could not run your credit assessment. Please try again.');
+        throw apiError(uwData, 'We could not run your credit assessment. Please try again.');
       }
 
       // 2. Submit the loan request for underwriting
@@ -474,7 +475,7 @@ export default function LoanApplyPage() {
               <div>
                 <div className="flex justify-between items-center mb-1">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Required Loan Amount (₹)
+                    {tp("Required Loan Amount (₹)")}
                   </label>
                   <span className="text-base font-bold text-blue-600 dark:text-blue-400">
                     {formatInr(principal)}
@@ -644,7 +645,7 @@ export default function LoanApplyPage() {
                     className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
                   >
                     <option value="SALARIED">{tp('Salaried')}</option>
-                    <option value="SELF_EMPLOYED">Self-employed professional (doctor, CA, lawyer)</option>
+                    <option value="SELF_EMPLOYED">{tp("Self-employed professional (doctor, CA, lawyer)")}</option>
                     <option value="BUSINESS_OWNER">{tp('Business owner or trader')}</option>
                     <option value="FREELANCER">{tp('Freelancer or consultant')}</option>
                   </select>
@@ -680,7 +681,7 @@ export default function LoanApplyPage() {
 
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Total Work Experience (Years)
+                    {tp("Total Work Experience (Years)")}
                   </label>
                   <input
                     type="number"
@@ -719,7 +720,7 @@ export default function LoanApplyPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Active Loans Currently Repaying (Count)
+                    {tp("Active Loans Currently Repaying (Count)")}
                   </label>
                   <input
                     type="number"
@@ -732,7 +733,7 @@ export default function LoanApplyPage() {
 
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Total Current Monthly EMI Burden (₹)
+                    {tp("Total Current Monthly EMI Burden (₹)")}
                   </label>
                   <input
                     type="number"
@@ -747,7 +748,7 @@ export default function LoanApplyPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Active Credit Cards (Count)
+                    {tp("Active Credit Cards (Count)")}
                   </label>
                   <input
                     type="number"
@@ -760,7 +761,7 @@ export default function LoanApplyPage() {
 
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Estimated Monthly Living Expenses (₹)
+                    {tp("Estimated Monthly Living Expenses (₹)")}
                   </label>
                   <input
                     type="number"
@@ -882,7 +883,7 @@ export default function LoanApplyPage() {
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">EMI (depends on your rate)</span>
+                    <span className="text-slate-500 block">{tp("EMI (depends on your rate)")}</span>
                     <span className="font-bold text-blue-600 dark:text-blue-400 text-base">
                       {rupees(emiLow)}–{rupees(emiHigh)}{tp('/mo')}
                     </span>
@@ -906,7 +907,7 @@ export default function LoanApplyPage() {
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
                   <h5 className="font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-1.5">
                     <Briefcase className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Employment & Income</span>
+                    <span>{tp("Employment & Income")}</span>
                   </h5>
                   <div className="space-y-1 text-slate-600 dark:text-slate-400">
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">{tp('Type:')}</span> {formData.employmentType.replace(/_/g, ' ')}</p>
@@ -956,9 +957,7 @@ export default function LoanApplyPage() {
                   title={tp('Borrower declarations')}
                 >
                   <p>
-                    Bankscart is a technology platform. Individual lenders review your request and each decides whether to fund it. We do
-                    not guarantee that your loan will be funded, we do not lend our own money, and we do not pool lenders&apos; money or
-                    offer any credit guarantee.
+                    <LegalPhrase text={"Bankscart is a technology platform. Individual lenders review your request and each decides whether to fund it. We do not guarantee that your loan will be funded, we do not lend our own money, and we do not pool lenders' money or offer any credit guarantee."} />
                   </p>
                   <p>{tp('By ticking the box you confirm each of the following:')}</p>
                   <ol>

@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 import { LANG_COOKIE, LEGAL_TRANSLATION_NOTE, interpolate, normaliseLang, translate, translatePhrase, type Lang, type MessageKey } from './index';
 import { LEGAL_PHRASES_HI } from './phrases-hi';
+import { setUiLang } from './current';
 
 type Vars = Record<string, string | number | null | undefined>;
 interface I18nValue {
@@ -49,6 +50,9 @@ function hasCookie(): boolean {
 export function LanguageProvider({ initialLang = 'en', persist = true, children }: { initialLang?: Lang; persist?: boolean; children: React.ReactNode }) {
   const router = useRouter();
   const [lang, setLangState] = useState<Lang>(normaliseLang(initialLang));
+  // Plain helpers (friendlyErrorMessage) follow the portal's language; staff screens stay English.
+  setUiLang(lang);
+  useEffect(() => () => setUiLang('en'), []);
 
   useEffect(() => {
     if (!persist || hasCookie()) return;

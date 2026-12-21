@@ -33,6 +33,9 @@ export async function GET(
     // If the caller is a BORROWER, they must own this loan
     if (auth.isBorrower) {
       RBACGuard.requireBorrowerOwnership(auth, loanBorrowerId);
+    } else if (!auth.isOperations && !auth.isCompliance && !auth.isCollections) {
+      // Lenders and other roles have no business reading another person's loan servicing account.
+      throw new Error(`Unauthorized: Role '${auth.role}' is not permitted to view this loan account.`);
     }
 
     // 2. Servicing Account

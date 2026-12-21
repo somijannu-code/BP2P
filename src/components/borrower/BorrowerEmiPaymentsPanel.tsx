@@ -7,6 +7,7 @@
 // Account. Also lists past repayments (received → paid out to lenders). Sandbox: simulated.
 // =============================================================================
 
+import { apiError } from '@/lib/client/api-error';
 import { statusLabel, formatInrFromPaise } from '@/lib/ui/format';
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Landmark } from 'lucide-react';
@@ -47,7 +48,7 @@ const COLLECTION_LABEL: Record<Collection['status'], string> = {
 };
 
 export function BorrowerEmiPaymentsPanel() {
-  const { lang, tp } = useI18n();
+  const { lang, tp, tpv } = useI18n();
   const [installments, setInstallments] = useState<Installment[] | null>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +65,7 @@ export function BorrowerEmiPaymentsPanel() {
     ])
       .then(([inst, coll]) => {
         if (cancelled) return;
-        if (!inst.ok || !inst.j.success) throw new Error(inst.j.error || 'Could not load your instalments.');
+        if (!inst.ok || !inst.j.success) throw apiError(inst.j, 'Could not load your instalments.');
         setInstallments(inst.j.installments || []);
         setCollections(coll.ok && coll.j.success ? coll.j.collections || [] : []);
         setError(null);
@@ -75,9 +76,9 @@ export function BorrowerEmiPaymentsPanel() {
 
   const pay = async (i: Installment) => {
     const ok = window.confirm(
-      `Pay ${rupees(i.outstanding_total_paise)} for EMI #${i.installment_number} of loan ${i.agreement_number} ` +
-        `from your verified bank account into the Borrowers' Escrow Account?\n\nThe amount is then paid out to your lenders.` +
-        `\n\nSandbox: this payment is simulated — no real money moves.`
+      tpv("Pay {amount} for EMI #{n} of loan {loan} from your verified bank account into the Borrowers' Escrow Account?", { amount: rupees(i.outstanding_total_paise), n: i.installment_number, loan: i.agreement_number }) +
+        '\n\n' + tp('The amount is then paid out to your lenders.') +
+        '\n\n' + tp('Sandbox: this payment is simulated — no real money moves.')
     );
     if (!ok) return;
     setBusy(i.id);
@@ -91,7 +92,7 @@ export function BorrowerEmiPaymentsPanel() {
       });
       const j = await res.json().catch(() => ({}));
       if (res.ok && j.success) {
-        setNotice(`EMI #${i.installment_number} paid (${rupees(i.outstanding_total_paise)}). Your lenders will be paid out from escrow.`);
+        setNotice(tpv('EMI #{n} paid ({amount}). Your lenders will be paid out from escrow.', { n: i.installment_number, amount: rupees(i.outstanding_total_paise) }));
         setError(null);
       } else {
         setError(j.error || 'Payment could not be completed.');
@@ -118,7 +119,7 @@ export function BorrowerEmiPaymentsPanel() {
         {nextDue && (
           <button type="button" onClick={() => pay(nextDue)} disabled={busy !== null}
             className="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold text-sm">
-            {busy === nextDue.id ? 'Paying…' : `Pay next EMI (${rupees(nextDue.outstanding_total_paise)})`}
+            {busy === nextDue.id ? tp('Paying…') : tpv('Pay next EMI ({amount})', { amount: rupees(nextDue.outstanding_total_paise) })}
           </button>
         )}
       </div>
@@ -183,7 +184,7 @@ export function BorrowerEmiPaymentsPanel() {
             {collections.slice(0, 12).map((c) => (
               <li key={c.id} className="py-2 flex flex-wrap justify-between gap-2">
                 <span>{rupees(c.amount_paise)} {tp('on')} {day(c.received_on)} {tp('from')} {c.source_account_masked}{c.simulation_marker && ' · Sandbox (simulated)'}</span>
-                <span className="font-semibold">{COLLECTION_LABEL[c.status]}{c.distributed_on && ` (${day(c.distributed_on)})`}</span>
+                <span className="font-semibold">{tp(COLLECTION_LABEL[c.status])}{c.distributed_on && ` (${day(c.distributed_on)})`}</span>
               </li>
             ))}
           </ul>

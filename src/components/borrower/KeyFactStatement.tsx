@@ -1,6 +1,8 @@
 'use client';
 // Phase 73: Key Fact Statement shown in the signing dialog before the agreement text.
 // Plain words, one screen, totals first. Reports the KFS hash so the signature can be bound to it.
+import { errorTextInUiLang } from '@/lib/ui/friendly-error';
+import { apiError } from '@/lib/client/api-error';
 import React, { useEffect, useState } from 'react';
 import { useI18n, EnglishOriginal } from '@/lib/i18n/client';
 import { MIN_DAYS_TO_FIRST_EMI } from '@/lib/pricing/servicing-policy';
@@ -24,7 +26,7 @@ const rupeesOnly = (paise: string) => (Number(paise) / 100).toLocaleString('en-I
 export function KeyFactStatement({ agreementId, onLoaded }: { agreementId: string; onLoaded: (kfs: Kfs | null) => void }) {
   const [kfs, setKfs] = useState<Kfs | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { t, lang } = useI18n();
+  const { t, tp, lang } = useI18n();
   const hi = lang === 'hi';
   const rate = (bps: number) => (hi ? t('kfs.perYear', { rate: (bps / 100).toFixed(2) }) : pct(bps));
 
@@ -34,10 +36,10 @@ export function KeyFactStatement({ agreementId, onLoaded }: { agreementId: strin
     fetch(`/api/v1/agreements/${agreementId}/kfs`, { credentials: 'same-origin' })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.success || !data.kfs?.hash) throw new Error(data.error || t('kfs.loadError'));
+        if (!res.ok || !data.success || !data.kfs?.hash) throw apiError(data, t('kfs.loadError'));
         if (!cancelled) { setKfs(data.kfs); setError(null); onLoaded(data.kfs); }
       })
-      .catch((e) => { if (!cancelled) { setKfs(null); setError(e instanceof Error ? e.message : String(e)); } });
+      .catch((e) => { if (!cancelled) { setKfs(null); setError(errorTextInUiLang(e instanceof Error ? e : String(e))); } });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agreementId]);
@@ -57,7 +59,7 @@ export function KeyFactStatement({ agreementId, onLoaded }: { agreementId: strin
   ];
 
   return (
-    <section aria-label="Key Fact Statement" className="space-y-3">
+    <section aria-label={tp("Key Fact Statement")} className="space-y-3">
       <h4 className="text-sm font-bold text-ink dark:text-white">{t('kfs.title')}</h4>
       {hi && <p className="text-xs italic text-ink-muted">{t('lang.legalNote')}</p>}
       <div className="grid grid-cols-2 gap-2">

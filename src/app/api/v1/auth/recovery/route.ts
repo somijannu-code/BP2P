@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 import { redactInternal } from '@/lib/http/safe-error';
 import { getDb } from '@/db/client';
 import { StagingAuthService } from '@/lib/auth/staging-auth-service';
@@ -10,8 +11,14 @@ import { isEmailDeliveryConfigured, sendPasswordResetEmail } from '@/lib/notific
  */
 export async function POST(req: NextRequest) {
   try {
+    const limited = await throttle(req, THROTTLE_RULES.recoveryPerIp);
+    if (limited) return limited;
     const body = await req.json();
     const action = (body.action || '').toUpperCase();
+    if (action === 'REQUEST' && body.email) {
+      const perEmail = await throttle(req, THROTTLE_RULES.recoveryPerEmail, String(body.email).trim());
+      if (perEmail) return perEmail;
+    }
     const db = await getDb();
     const authService = new StagingAuthService(db);
 

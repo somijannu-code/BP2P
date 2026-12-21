@@ -34,6 +34,8 @@ export async function POST(req: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);
     RBACGuard.requireCsrfForCookieMutation(req, auth);
+    // Staff only, before anything in the body is looked at; each stage narrows the roles further below.
+    requireExactRole(auth, ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'FINANCE_OPERATOR']);
     const b = await req.json().catch(() => ({}));
     const id = String(b.id ?? '');
     const notes = typeof b.notes === 'string' ? b.notes : '';

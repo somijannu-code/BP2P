@@ -1,5 +1,6 @@
 // Phase 66: amounts are the hero of each screen — wide, tabular figures, always with ₹.
 import React from 'react';
+import { SrRupees } from './SrRupees';
 
 const fmt = (rupees: number, decimals: boolean) =>
   new Intl.NumberFormat('en-IN', { minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: decimals ? 2 : 0 }).format(rupees);
@@ -23,7 +24,7 @@ export function Money({ paise, rupees, decimals = false, size = 'md', tone = 'de
   return (
     <span className={`money ${sizes[size]} ${tones[tone]} ${className}`}>
       <span aria-hidden="true">₹</span>
-      <span className="sr-only">Rupees </span>
+      <SrRupees />
       {fmt(value, decimals)}
     </span>
   );

@@ -5,6 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
+import { apiError } from '@/lib/client/api-error';
 import { humanizeCode, formatIndiaDate, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -54,7 +55,7 @@ export default function BorrowerLoansPage() {
       const res = await fetch('/api/v1/borrower/loans', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to retrieve servicing loans.');
+        throw apiError(data, 'Failed to retrieve servicing loans.');
       }
       setLoans(Array.isArray(data.loans) ? data.loans : []);
     })

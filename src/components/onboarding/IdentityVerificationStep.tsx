@@ -268,8 +268,7 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
           {camera === 'denied' && (
             <p role="alert" className="flex items-start gap-1.5 text-xs text-rose-700 dark:text-rose-300">
               <VideoOff className="w-4 h-4 shrink-0" aria-hidden="true" />
-              Camera access was blocked. Allow camera access for this site in your browser settings, then try again.
-              You can also continue without a photo; a KYC officer will then review your application.
+              {tp("Camera access was blocked. Allow camera access for this site in your browser settings, then try again. You can also continue without a photo; a KYC officer will then review your application.")}
             </p>
           )}
           {camera === 'unavailable' && (

@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -32,7 +33,7 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 
 export default function PortfolioAnalyticsPage() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [dashboardData, setDashboardData] = useState<any | null>(null);
   const [investments, setInvestments] = useState<any[]>([]);
@@ -44,7 +45,7 @@ export default function PortfolioAnalyticsPage() {
       fetch('/api/v1/lender/investments', { credentials: 'same-origin' }).then((r) => r.json()),
     ])
       .then(([dash, inv]) => {
-        if (!dash.success) throw new Error(dash.error || "Couldn't load your home page. Please try again.");
+        if (!dash.success) throw apiError(dash, "Couldn't load your home page. Please try again.");
         setDashboardData(dash.data);
         setInvestments(inv.investments || []);
       })
@@ -130,9 +131,7 @@ export default function PortfolioAnalyticsPage() {
       {/* How to read these figures (truthfulness notice, kept short) */}
       <p className="rounded-xl border border-rule bg-white p-4 text-sm text-ink-soft dark:border-slate-800 dark:bg-slate-900">
         <strong className="font-semibold text-ink dark:text-white">{tp('How to read these figures.')} </strong>
-        Commitments you haven&apos;t confirmed are never counted as lent. Money committed is shown apart from money paid out to
-        borrowers, and scheduled interest is shown apart from interest you have received. Repayments here are sandbox tests (
-        {analyticsTruthfulness?.simulatedRepaymentEventsCount || 0} {tp('test repayments,')} {analyticsTruthfulness?.actualSettlementEventsCount || 0} real bank settlements).
+        {tpv("Commitments you haven't confirmed are never counted as lent. Money committed is shown apart from money paid out to borrowers, and scheduled interest is shown apart from interest you have received. Repayments here are sandbox tests ({sim} test repayments, {real} real bank settlements).", { sim: analyticsTruthfulness?.simulatedRepaymentEventsCount || 0, real: analyticsTruthfulness?.actualSettlementEventsCount || 0 })}
       </p>
 
       {/* Primary Metrics: Pipeline vs Disbursed vs Simulated Cashflows */}
@@ -140,14 +139,14 @@ export default function PortfolioAnalyticsPage() {
         <LenderStatCard
           label={tp('Confirmed Commitments')}
           value={formatRupees(Number(confirmedCommitments) / 100)}
-          subtext={`Pending review: ${formatRupees(Number(pendingCommitments) / 100)} (not realized)`}
+          subtext={tpv('Pending review: {amount} (not realized)', { amount: formatRupees(Number(pendingCommitments) / 100) })}
           icon={<Wallet className="w-5 h-5" />}
           highlight={true}
         />
         <LenderStatCard
-          label="Disbursed &amp; Outstanding"
+          label={tp("Disbursed & Outstanding")}
           value={formatRupees(Number(outstanding) / 100)}
-          subtext={`Disbursed: ${formatRupees(Number(disbursedPrincipal) / 100)} • Repaid (Sim): ${formatRupees(Number(principalRecovered) / 100)}`}
+          subtext={tpv('Disbursed: {d} • Repaid (Sim): {r}', { d: formatRupees(Number(disbursedPrincipal) / 100), r: formatRupees(Number(principalRecovered) / 100) })}
           icon={<Coins className="w-5 h-5" />}
         />
         <LenderStatCard
@@ -175,7 +174,7 @@ export default function PortfolioAnalyticsPage() {
                 <BarChart3 className="w-4 h-4 text-indigo-600" />
                 {tp('Tenure Concentration')}
               </h3>
-              <p className="text-xs text-slate-500">Distribution of loan participations across repayment terms (paise-exact)</p>
+              <p className="text-xs text-slate-500">{tp("Distribution of loan participations across repayment terms (paise-exact)")}</p>
             </div>
           </div>
 
@@ -231,7 +230,7 @@ export default function PortfolioAnalyticsPage() {
           <div className="space-y-3 text-sm text-ink-soft dark:text-slate-400 leading-relaxed">
             <p><LegalPhrase text={'Returns are not guaranteed: P2P loans are unsecured and you can lose some or all of what you lend.'} /></p>
             <RulesDisclosure title={tp('View risks and limits')}>
-              <h3>Returns are not guaranteed (paras 26 and 40)</h3>
+              <h3>{tp("Returns are not guaranteed (paras 26 and 40)")}</h3>
               <p>
                 <LegalPhrase text={'P2P loans are unsecured, so you can lose some or all of what you lend. Bankscart does not guarantee that your principal or any minimum return will be repaid. Rates shown are what borrowers agreed to pay, not a promised return.'} />
               </p>
@@ -239,7 +238,7 @@ export default function PortfolioAnalyticsPage() {
               <p>
                 {tp('Loans are repaid in monthly EMIs on a reducing balance. As borrowers repay principal, the amount you are owed falls, and so does the interest charged on it.')}
               </p>
-              <h3>Lending limits (paras 26 and 28)</h3>
+              <h3>{tp("Lending limits (paras 26 and 28)")}</h3>
               <p>
                 <LegalPhrase text={'You can lend at most ₹50,000 to any one borrower across all P2P platforms. Your total P2P lending across platforms is capped at ₹50,00,000, or ₹10,00,000 without a CA net-worth certificate. These rules come from the RBI NBFC-P2P Directions, 2025.'} />
               </p>

@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -49,7 +50,7 @@ export default function LenderProfilePage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || "Couldn't load profile. Please try again.");
+        if (!data.success) throw apiError(data, "Couldn't load profile. Please try again.");
         const p = data.profile;
         setProfile(p);
         setPhone(p.phone || '');
@@ -110,7 +111,7 @@ export default function LenderProfilePage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Couldn't save your changes. Please try again.");
+        throw apiError(data, "Couldn't save your changes. Please try again.");
       }
 
       setSaveSuccess('Saved. Your nominee and details are up to date.');
@@ -174,7 +175,7 @@ export default function LenderProfilePage() {
             {tp('Verified details')}
           </h2>
 
-          <p className="text-sm text-ink-muted">These come from your identity check and can&apos;t be edited here. To correct them, contact Help.</p>
+          <p className="text-sm text-ink-muted">{tp("These come from your identity check and can't be edited here. To correct them, contact Help.")}</p>
           <div className="space-y-1 text-sm">
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
               <span className="text-ink-muted">{tp('Legal name')}</span>
@@ -199,7 +200,7 @@ export default function LenderProfilePage() {
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
               <span className="text-ink-muted">{tp('Aadhaar')}</span>
               <span className="font-semibold text-ink dark:text-white">
-                {profile.aadhaarLast4 ? `XXXX-XXXX-${profile.aadhaarLast4}` : 'Not provided'}
+                {profile.aadhaarLast4 ? `XXXX-XXXX-${profile.aadhaarLast4}` : tp('Not provided')}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
@@ -213,7 +214,7 @@ export default function LenderProfilePage() {
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
               <span className="text-ink-muted">{tp('Bank account check')}</span>
               {profile.bankAccount?.isVerified ? (
-                <span className="font-semibold text-credit">Verified (sandbox test)</span>
+                <span className="font-semibold text-credit">{tp("Verified (sandbox test)")}</span>
               ) : (
                 <span className="font-semibold text-caution">{tp('Not checked yet')}</span>
               )}
@@ -222,7 +223,7 @@ export default function LenderProfilePage() {
               <span className="text-ink-muted">{tp('Net-worth certificate')}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">
                 {profile.caCertificate?.hasValidCertificate ? (
-                  <span className="text-credit">Verified (limit ₹50 lakh)</span>
+                  <span className="text-credit">{tp("Verified (limit ₹50 lakh)")}</span>
                 ) : (
                   <span className="text-ink-muted">
                     {humanizeCode(profile.caCertificate?.verificationStatus) || 'Not submitted'} (limit ₹10 lakh)
@@ -253,7 +254,7 @@ export default function LenderProfilePage() {
             </div>
 
             <div>
-              <label htmlFor="lp-nominee" className="block text-sm font-medium text-ink-soft mb-1">Nominee&apos;s full name</label>
+              <label htmlFor="lp-nominee" className="block text-sm font-medium text-ink-soft mb-1">{tp("Nominee's full name")}</label>
               <input
                 id="lp-nominee"
                 type="text"
@@ -281,7 +282,7 @@ export default function LenderProfilePage() {
                 </select>
               </div>
               <div>
-                <label htmlFor="lp-ncontact" className="block text-sm font-medium text-ink-soft mb-1">Nominee&apos;s phone</label>
+                <label htmlFor="lp-ncontact" className="block text-sm font-medium text-ink-soft mb-1">{tp("Nominee's phone")}</label>
                 <input
                   id="lp-ncontact"
                   type="text"
@@ -321,9 +322,9 @@ export default function LenderProfilePage() {
                 onChange={(e) => setRiskProfile(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
               >
-                <option value="CONSERVATIVE">Cautious (mostly grade A)</option>
-                <option value="MODERATE">Balanced (grades A and B)</option>
-                <option value="AGGRESSIVE">Adventurous (all grades, including higher risk)</option>
+                <option value="CONSERVATIVE">{tp("Cautious (mostly grade A)")}</option>
+                <option value="MODERATE">{tp("Balanced (grades A and B)")}</option>
+                <option value="AGGRESSIVE">{tp("Adventurous (all grades, including higher risk)")}</option>
               </select>
               <span id="lp-risk-help" className="text-sm text-ink-muted mt-0.5 block">
                 {tp('For your own reference. It never picks or funds loans for you.')}

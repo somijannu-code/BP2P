@@ -45,7 +45,12 @@ export async function GET(req: NextRequest) {
         `SELECT participant_id FROM auth_users WHERE id = $1;`,
         [authUserId]
       );
-      const lenderId = userRes.rows[0]?.participant_id || authUserId;
+      // Only a lender sees their own cases; a login with no linked lender participant sees none
+      // (never fall back to the login id, which could match someone else's participant id).
+      const lenderId = auth.role === 'LENDER' ? userRes.rows[0]?.participant_id : null;
+      if (!lenderId) {
+        return NextResponse.json({ success: true, cases: [] });
+      }
       query = `SELECT * FROM ca_certification_verification_cases WHERE lender_id = $1 ORDER BY created_at DESC;`;
       params = [lenderId.toString()];
     }
@@ -116,9 +121,14 @@ export async function POST(req: NextRequest) {
       `SELECT participant_id FROM auth_users WHERE id = $1;`,
       [authUserId]
     );
-    const lenderId = userRes.rows[0]?.participant_id
-      ? BigInt(userRes.rows[0].participant_id)
-      : BigInt(authUserId);
+    // A CA net-worth certificate is filed by a lender for their own participant record only.
+    if (auth.role !== 'LENDER' || !userRes.rows[0]?.participant_id) {
+      return NextResponse.json(
+        { success: false, code: 'FORBIDDEN', error: 'Only a signed-in lender account can submit a CA certificate.' },
+        { status: 403 }
+      );
+    }
+    const lenderId = BigInt(userRes.rows[0].participant_id);
 
     const createdCase = await CaCertificationService.submitCertificateForVerification({
       lenderId,

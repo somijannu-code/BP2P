@@ -49,7 +49,7 @@ export function LenderStatementDownload() {
       </div>
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
         <h2 className="text-base font-semibold text-ink dark:text-white">{tp('Interest certificate')}</h2>
-        <p className="text-sm text-ink-muted">Interest paid to your bank account in a financial year (April to March), loan by loan, for your tax return.</p>
+        <p className="text-sm text-ink-muted">{tp("Interest paid to your bank account in a financial year (April to March), loan by loan, for your tax return.")}</p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm text-ink-soft">{tp('Financial year')}
             <select value={fy} onChange={(e) => setFy(e.target.value)} className="block mt-1 px-3 py-2 rounded-lg border border-rule dark:border-slate-700 bg-white dark:bg-slate-800 text-ink dark:text-white">

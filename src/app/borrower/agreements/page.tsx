@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -44,7 +45,7 @@ interface AgreementItem {
 }
 
 export default function BorrowerAgreementsPage() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [agreements, setAgreements] = useState<AgreementItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +63,7 @@ export default function BorrowerAgreementsPage() {
       const res = await fetch('/api/v1/agreements', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to fetch loan agreements.');
+        throw apiError(data, 'Failed to fetch loan agreements.');
       }
       // The API returns raw agreement rows (snake_case); normalise the fields this page uses.
       setAgreements(
@@ -105,7 +106,7 @@ export default function BorrowerAgreementsPage() {
     fetch(`/api/v1/agreements/${id}`, { credentials: 'same-origin' })
       .then(async (res) => {
         const data = await res.json();
-        if (!res.ok || !data.success || !data.activeVersion?.content_hash) throw new Error(data.error || 'AGREEMENT_TEXT_UNAVAILABLE: We could not load this agreement. Try again.');
+        if (!res.ok || !data.success || !data.activeVersion?.content_hash) throw apiError(data, 'AGREEMENT_TEXT_UNAVAILABLE: We could not load this agreement. Try again.');
         if (!cancelled) setLoadedVersion({ agreementId: id, ...data.activeVersion });
       })
       .catch((err) => {
@@ -129,9 +130,9 @@ export default function BorrowerAgreementsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to digitally execute loan agreement.');
+        throw apiError(data, 'Failed to digitally execute loan agreement.');
       }
-      setSuccessMessage(`Agreement #${signingAgreement.agreementNumber} successfully executed!`);
+      setSuccessMessage(tpv('Agreement #{n} successfully executed!', { n: signingAgreement.agreementNumber }));
       setSigningAgreement(null);
       setSignConsentChecked(false);
       await fetchAgreements();
@@ -320,7 +321,7 @@ export default function BorrowerAgreementsPage() {
                 onClick={() => setSigningAgreement(null)}
                 className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
               >
-                Cancel
+                {tp("Cancel")}
               </button>
               <button
                 onClick={handleSignAgreement}

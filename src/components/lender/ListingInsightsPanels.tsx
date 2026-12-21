@@ -22,7 +22,7 @@ const card = 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white 
 const heading = 'text-lg font-semibold text-ink dark:text-white flex items-center gap-2';
 
 export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId: string; refreshKey?: number }) {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [data, setData] = useState<any | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -47,7 +47,7 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
     <>
       <section className={card} aria-labelledby="li-profile">
         <h2 id="li-profile" className={heading}><Info className="w-5 h-5 text-brand-600" aria-hidden="true" /> {tp('Borrower profile in bands')}</h2>
-        <p className="text-sm text-ink-muted">Ranges only. The borrower&apos;s identity is shared only after you commit and the borrower has agreed to it.</p>
+        <p className="text-sm text-ink-muted">{tp("Ranges only. The borrower's identity is shared only after you commit and the borrower has agreed to it.")}</p>
         <dl className="divide-y divide-rule dark:divide-slate-800">
           <Row label={tp('Platform score and grade')} value={p.assessed ? `${p.platformScore} · ${humanizeCode(p.riskGrade || '')}` : 'Not assessed'} />
           <Row label={tp('Monthly income')} value={p.incomeBand || 'Not assessed'} />
@@ -93,11 +93,11 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
           {fees.borrowerLatePayment && (
             <Row
               label={tp('Late payment charge (borrower)')}
-              value={`${rupees(fees.borrowerLatePayment.perMissedInstalmentPaise)}${fees.borrowerLatePayment.gstApplies ? ' + GST' : ''} per late EMI${fees.borrowerLatePayment.levied ? '' : ' (draft, not charged today)'}`}
+              value={`${rupees(fees.borrowerLatePayment.perMissedInstalmentPaise)}${fees.borrowerLatePayment.gstApplies ? ' + GST' : ''}${tp(' per late EMI')}${fees.borrowerLatePayment.levied ? '' : tp(' (draft, not charged today)')}`}
             />
           )}
         </dl>
-        <p className="text-sm text-ink-soft">{fees.lender.description} The borrower&apos;s fee is {fees.borrower.when.charAt(0).toLowerCase() + fees.borrower.when.slice(1)}</p>
+        <p className="text-sm text-ink-soft">{fees.lender.description}{tp(" The borrower's fee is ")}{fees.borrower.when.charAt(0).toLowerCase() + fees.borrower.when.slice(1)}</p>
         <ul className="text-sm text-ink-muted list-disc pl-5 space-y-0.5">
           {fees.notes.map((n: string) => <li key={n}>{n}</li>)}
         </ul>
@@ -111,7 +111,7 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
           <dl className="divide-y divide-rule dark:divide-slate-800">
             <Row label={tp('You have committed to this loan')} value={rupees(ex.onThisLoanPaise)} />
             <Row label={tp('Room left with this borrower (limit ₹50,000)')} value={rupees(ex.perBorrowerHeadroomPaise)} />
-            {ex.aggregate && <Row label={`Room left across all P2P lending (limit ${rupees(ex.aggregate.capPaise)})`} value={rupees(ex.aggregate.headroomPaise)} />}
+            {ex.aggregate && <Row label={tpv('Room left across all P2P lending (limit {cap})', { cap: rupees(ex.aggregate.capPaise) })} value={rupees(ex.aggregate.headroomPaise)} />}
           </dl>
           {ex.byGrade.length > 0 && (
             <div>

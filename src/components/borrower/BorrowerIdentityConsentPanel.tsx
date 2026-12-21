@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -43,7 +44,7 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
     fetch(API, { credentials: 'same-origin', cache: 'no-store' })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.success) throw new Error(j.error || 'Could not load your consent.');
+        if (!r.ok || !j.success) throw apiError(j, 'Could not load your consent.');
         if (!cancelled) { setConsent(j.consent); setError(null); }
       })
       .catch((e: any) => { if (!cancelled) setError(friendlyErrorMessage(e, 'Could not load your consent.')); });

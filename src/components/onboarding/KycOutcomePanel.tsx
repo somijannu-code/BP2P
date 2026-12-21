@@ -118,7 +118,7 @@ export function KycOutcomePanel({ outcome }: { outcome: KycOutcome }) {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {id.fullLegalName && (
               <tr>
-                <th scope="row" className="p-3 text-left font-semibold text-slate-500">Name (verified)</th>
+                <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp("Name (verified)")}</th>
                 <td className="p-3 text-right text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">{formatPersonName(id.fullLegalName)}</td>
               </tr>
             )}

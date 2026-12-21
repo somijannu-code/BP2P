@@ -6,6 +6,7 @@
 // Enforces Model A Escrow Segregation & Reducing Balance Amortization
 // =============================================================================
 
+import { apiError } from '@/lib/client/api-error';
 import { humanizeCode, formatIndiaDate, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import {
@@ -55,7 +56,7 @@ export default function BorrowerRepaymentsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to load servicing repayment dashboard.');
+        throw apiError(data, 'Failed to load servicing repayment dashboard.');
       }
       // API: { success, data: { activeSchedulesCount, totalOutstandingPrincipalPaise, nextInstallment,
       //   schedules: [{ agreementNumber, installments: [...] }] } } — adapt it to this page's view.

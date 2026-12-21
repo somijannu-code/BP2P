@@ -7,6 +7,7 @@
 // each loan themselves; nothing is matched or invested automatically.
 // =============================================================================
 
+import { apiError } from '@/lib/client/api-error';
 import { useLenderKycVerified } from '@/lib/client/use-lender-kyc';
 import { PRICING_POLICY_NOTICE } from '@/lib/pricing/draft-pricing-policy';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -102,7 +103,7 @@ export default function LenderMarketplacePage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || "Couldn't load open loans. Please try again.");
+        if (!data.success) throw apiError(data, "Couldn't load open loans. Please try again.");
         setListings(data.listings || []);
       })
       .catch((err) => {
@@ -257,7 +258,7 @@ export default function LenderMarketplacePage() {
         {moreFilters && (
           <>
             <fieldset className="min-w-0">
-              <legend className="block text-sm font-medium text-ink-soft mb-1">Interest rate (% a year)</legend>
+              <legend className="block text-sm font-medium text-ink-soft mb-1">{tp("Interest rate (% a year)")}</legend>
               <div className="flex items-center gap-2">
                 <input aria-label={tp('Lowest interest rate')} inputMode="decimal" placeholder={tp('From')} value={minRate} onChange={(e) => setMinRate(e.target.value)}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
@@ -267,7 +268,7 @@ export default function LenderMarketplacePage() {
               </div>
             </fieldset>
             <fieldset className="min-w-0">
-              <legend className="block text-sm font-medium text-ink-soft mb-1">Loan amount (₹)</legend>
+              <legend className="block text-sm font-medium text-ink-soft mb-1">{tp("Loan amount (₹)")}</legend>
               <div className="flex items-center gap-2">
                 <input aria-label={tp('Smallest loan amount')} inputMode="numeric" placeholder={tp('From')} value={minAmount} onChange={(e) => setMinAmount(e.target.value)}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />

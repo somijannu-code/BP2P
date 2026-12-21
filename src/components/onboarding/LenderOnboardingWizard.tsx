@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 import React, { useState } from 'react';
@@ -143,7 +144,7 @@ export default function LenderOnboardingWizard() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Lender onboarding failed.');
+        throw apiError(data, 'Lender onboarding failed.');
       }
 
       setResult(data.result);
@@ -462,7 +463,7 @@ export default function LenderOnboardingWizard() {
                     <li key={c.key}>{c.label}</li>
                   ))}
                 </ul>
-                <p>You can withdraw a consent later from Settings; some are needed to keep your account and loans running.</p>
+                <p><LegalPhrase text={"You can withdraw a consent later from Settings; some are needed to keep your account and loans running."} /></p>
               </AgreeToTerms>
             </div>
           )}
@@ -478,7 +479,7 @@ export default function LenderOnboardingWizard() {
               {result?.status === 'KYC_VERIFIED' && (
                 <p className="text-xs text-slate-600 dark:text-slate-400">
                   {tp('Investment limit you declared:')} <span className="font-semibold text-slate-900 dark:text-slate-100">₹{formatRupees(totalDeclaredExposure, false)}</span>.
-                  You choose each loan yourself; Bankscart never invests automatically.
+                  {tp("You choose each loan yourself; Bankscart never invests automatically.")}
                 </p>
               )}
             </div>
@@ -493,7 +494,7 @@ export default function LenderOnboardingWizard() {
               leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
               onClick={() => setStep(step - 1)}
             >
-              Previous
+              {tp("Previous")}
             </Button>
           ) : (
             <div />
@@ -507,7 +508,7 @@ export default function LenderOnboardingWizard() {
               rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               onClick={() => setStep(step + 1)}
             >
-              Next Step
+              {tp("Next Step")}
             </Button>
           )}
 
@@ -520,7 +521,7 @@ export default function LenderOnboardingWizard() {
               onClick={handleSubmit}
               rightIcon={<ShieldCheck className="w-4 h-4" />}
             >
-              Complete Registration & Accept Terms
+              {tp("Complete Registration & Accept Terms")}
             </Button>
           )}
 
@@ -529,7 +530,7 @@ export default function LenderOnboardingWizard() {
               href="/lender"
               className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-semibold text-white dark:text-slate-900 hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
             >
-              Go to my lender portal
+              {tp("Go to my lender portal")}
             </Link>
           )}
         </CardFooter>

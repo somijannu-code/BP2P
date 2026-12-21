@@ -5,6 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
+import { apiError } from '@/lib/client/api-error';
 import { formatIndiaDate, humanizeCode, statusLabel, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -57,7 +58,7 @@ export default function BorrowerApplicationsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to fetch loan applications.');
+        throw apiError(data, 'Failed to fetch loan applications.');
       }
       setApplications(data.loanRequests || []);
     })

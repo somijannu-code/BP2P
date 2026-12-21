@@ -58,7 +58,7 @@ export default function BorrowerKycPage() {
               href="/borrower/onboarding"
               className="px-4 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors"
             >
-              Complete identity verification
+              {tp("Complete identity verification")}
             </Link>
           )
         }
@@ -92,13 +92,13 @@ export default function BorrowerKycPage() {
           {tp('Under the RBI KYC Master Direction, we must complete customer due diligence before your loan request is listed or any money is paid out.')}
         </p>
         <ul className="list-disc pl-5 space-y-1">
-          <li>PAN is checked against the Income Tax Department&apos;s records (via NSDL / Protean).</li>
+          <li>{tp("PAN is checked against the Income Tax Department's records (via NSDL / Protean).")}</li>
           <li>{tp('Aadhaar details come from your DigiLocker e-Aadhaar, only with your consent. We never store your full Aadhaar number.')}</li>
-          <li>Your bank account is confirmed with a small test credit (penny drop) that checks the account holder&apos;s name.</li>
-          <li>The Central KYC Registry (CKYCR, run by CERSAI) is searched for an existing KYC record.</li>
+          <li>{tp("Your bank account is confirmed with a small test credit (penny drop) that checks the account holder's name.")}</li>
+          <li>{tp("The Central KYC Registry (CKYCR, run by CERSAI) is searched for an existing KYC record.")}</li>
         </ul>
         <p>
-          <strong className="font-semibold">Pre-Registration Notice — Simulated (Sandbox):</strong> {tp('Bankscart is not yet registered with the RBI. These checks are simulated and no real government, registry or bank system is contacted. Connecting the live services is a tracked release blocker.')}
+          <strong className="font-semibold">{tp("Pre-Registration Notice — Simulated (Sandbox):")}</strong> {tp('Bankscart is not yet registered with the RBI. These checks are simulated and no real government, registry or bank system is contacted. Connecting the live services is a tracked release blocker.')}
         </p>
       </RulesDisclosure>
 

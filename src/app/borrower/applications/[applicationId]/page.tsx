@@ -5,6 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
+import { apiError } from '@/lib/client/api-error';
 import { formatIndiaDate, statusLabel, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -101,7 +102,7 @@ export default function ApplicationDetailPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to load application details.');
+        throw apiError(data, 'Failed to load application details.');
       }
       setApplication(data.loanRequest);
       setListing(data.listing || null);
@@ -150,7 +151,7 @@ export default function ApplicationDetailPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Your reply could not be sent.');
+        throw apiError(data, 'Your reply could not be sent.');
       }
       setReplyText('');
       await fetchApplicationDetails();
@@ -172,7 +173,7 @@ export default function ApplicationDetailPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to withdraw application.');
+        throw apiError(data, 'Failed to withdraw application.');
       }
       setShowWithdrawModal(false);
       await fetchApplicationDetails();
@@ -453,7 +454,7 @@ export default function ApplicationDetailPage() {
             {application.status === 'APPROVED_FOR_NEXT_STAGE' && !(listing && ['ACTIVE', 'FULLY_FUNDED'].includes(listing.status)) && (
               <div className="p-4 bg-paper dark:bg-slate-900/60 border border-rule dark:border-slate-800 rounded-lg text-sm text-ink-soft dark:text-slate-300">
                 <span className="font-semibold text-ink dark:text-white block">{tp('Approved')}</span>
-                Your loan has been approved. Our team is preparing the listing; you&apos;ll be told when lenders can see it.
+                {tp("Your loan has been approved. Our team is preparing the listing; you'll be told when lenders can see it.")}
               </div>
             )}
 
@@ -469,7 +470,7 @@ export default function ApplicationDetailPage() {
                   href="/borrower/offers"
                   className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold text-xs hover:bg-emerald-700 transition-colors shrink-0"
                 >
-                  See lender commitments
+                  {tp("See lender commitments")}
                 </Link>
               </div>
             )}
@@ -481,7 +482,7 @@ export default function ApplicationDetailPage() {
           <div className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
             <h4 className="text-xs font-bold text-slate-500 mb-4 flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-blue-600" />
-              <span>Audit Trail & Activity Log</span>
+              <span>{tp("Audit Trail & Activity Log")}</span>
             </h4>
 
             {events.length === 0 ? (
@@ -552,7 +553,7 @@ export default function ApplicationDetailPage() {
                 onClick={() => setShowWithdrawModal(false)}
                 className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
               >
-                Cancel
+                {tp("Cancel")}
               </button>
               <button
                 onClick={handleWithdraw}

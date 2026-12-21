@@ -5,6 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
+import { apiError } from '@/lib/client/api-error';
 import { formatIndiaDate, statusLabel, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
@@ -48,7 +49,7 @@ export default function BorrowerLoanDetailPage() {
       const res = await fetch(`/api/v1/borrower/loans/${loanId}`, { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to load loan details.');
+        throw apiError(data, 'Failed to load loan details.');
       }
       // Response: { success, loan, schedule } from the borrower's disbursed P2P loan.
       const l = data.loan || {};

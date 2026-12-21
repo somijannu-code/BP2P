@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthContext, RBACGuard, UserRole } from '@/lib/auth/rbac';
+import { internalErrorMessage, redactInternal } from '@/lib/http/safe-error';
 
 export type AdminPermission =
   | 'VIEW_EXECUTIVE_OVERVIEW'
@@ -392,13 +393,13 @@ export class AdminRbacService {
     const msg = String(err?.message || 'Access Denied');
     if (msg.includes('Authentication Required') || msg.includes('AUTH_REQUIRED')) {
       return NextResponse.json(
-        { success: false, code: 'AUTHENTICATION_REQUIRED', error: msg },
+        { success: false, code: 'AUTHENTICATION_REQUIRED', error: redactInternal(msg) },
         { status: 401 }
       );
     }
     if (msg.includes('CSRF_')) {
       return NextResponse.json(
-        { success: false, code: 'CSRF_VALIDATION_FAILED', error: msg },
+        { success: false, code: 'CSRF_VALIDATION_FAILED', error: redactInternal(msg) },
         { status: 403 }
       );
     }
@@ -409,7 +410,7 @@ export class AdminRbacService {
       msg.includes('SEGREGATION_OF_DUTIES')
     ) {
       return NextResponse.json(
-        { success: false, code: 'FORBIDDEN_ADMIN_ACTION', error: msg },
+        { success: false, code: 'FORBIDDEN_ADMIN_ACTION', error: redactInternal(msg) },
         { status: 403 }
       );
     }
@@ -423,12 +424,12 @@ export class AdminRbacService {
     ) {
       const status = msg.includes('NOT_FOUND') ? 404 : 400;
       return NextResponse.json(
-        { success: false, code: 'VALIDATION_ERROR', error: msg },
+        { success: false, code: 'VALIDATION_ERROR', error: redactInternal(msg) },
         { status }
       );
     }
     return NextResponse.json(
-      { success: false, code: 'ADMIN_OPERATION_ERROR', error: msg },
+      { success: false, code: 'ADMIN_OPERATION_ERROR', error: internalErrorMessage(err) },
       { status: 500 }
     );
   }

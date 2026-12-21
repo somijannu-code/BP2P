@@ -262,7 +262,7 @@ export default function BorrowerEligibilityPage() {
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>Resident Citizen of India with valid PAN & Aadhaar</span>
+                <span>{tp("Resident Citizen of India with valid PAN & Aadhaar")}</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />

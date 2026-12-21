@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -36,7 +37,7 @@ const LABELS: Record<string, string> = {
 const label = (code: string) => LABELS[code] || humanizeCode(code);
 
 export default function LenderTransactionsPage() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -48,8 +49,8 @@ export default function LenderTransactionsPage() {
       fetch('/api/v1/lender/investments', { credentials: 'same-origin' }).then((r) => r.json()),
     ])
       .then(([comData, invData]) => {
-        if (!comData.success) throw new Error(comData.error || "Couldn't load commitments. Please try again.");
-        if (!invData.success) throw new Error(invData.error || "Couldn't load investments. Please try again.");
+        if (!comData.success) throw apiError(comData, "Couldn't load commitments. Please try again.");
+        if (!invData.success) throw apiError(invData, "Couldn't load investments. Please try again.");
 
         const txs: any[] = [];
 
@@ -59,7 +60,7 @@ export default function LenderTransactionsPage() {
           txs.push({
             id: `TX-CMT-${c.id}`,
             type: 'COMMITMENT_RECORDED',
-            description: `Commitment #${shortRef} on Opportunity #${c.marketplaceListingId} (${c.anonymizedBorrowerCode || 'Marketplace'})`,
+            description: tpv('Commitment #{ref} on Opportunity #{listing} ({borrower})', { ref: shortRef, listing: c.marketplaceListingId, borrower: c.anonymizedBorrowerCode || tp('Marketplace') }),
             amountPaise: String(c.commitmentAmountPaise || '0'),
             isDebit: true,
             status: c.status || 'PENDING_CONFIRMATION',
@@ -75,7 +76,7 @@ export default function LenderTransactionsPage() {
             txs.push({
               id: `TX-REC-${inv.id}`,
               type: 'SIMULATED_REPAYMENT_ATTRIBUTION',
-              description: `Your share of repayments on loan ${inv.agreementNumber} (borrower ${inv.borrowerCode}, sandbox)`,
+              description: tpv('Your share of repayments on loan {loan} (borrower {borrower}, sandbox)', { loan: inv.agreementNumber, borrower: inv.borrowerCode }),
               amountPaise: (recPrin + recInt).toString(),
               isDebit: false,
               status: 'ATTRIBUTED_SIMULATED',
@@ -147,7 +148,7 @@ export default function LenderTransactionsPage() {
               className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors shadow-2xs flex items-center gap-1.5 disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5" />
-              Export this list (CSV)
+              {tp("Export this list (CSV)")}
             </button>
           </div>
         }
@@ -205,9 +206,9 @@ export default function LenderTransactionsPage() {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
                 <tr>
-                  <th className="px-5 py-3.5">Transaction ID & Description</th>
+                  <th className="px-5 py-3.5">{tp("Transaction ID & Description")}</th>
                   <th className="px-5 py-3.5">{tp('Type')}</th>
-                  <th className="px-5 py-3.5">Date & Time</th>
+                  <th className="px-5 py-3.5">{tp("Date & Time")}</th>
                   <th className="px-5 py-3.5 text-right">{tp('Amount')}</th>
                   <th className="px-5 py-3.5 text-right">{tp('Status')}</th>
                 </tr>

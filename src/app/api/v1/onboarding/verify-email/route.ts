@@ -6,10 +6,13 @@
 
 import { internalErrorMessage } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 import { EmailVerificationService } from '@/lib/onboarding/email-verification';
 
 export async function POST(req: NextRequest) {
   try {
+    const limited = await throttle(req, THROTTLE_RULES.verifyEmail);
+    if (limited) return limited;
     const body = await req.json();
     const token = body.token;
 

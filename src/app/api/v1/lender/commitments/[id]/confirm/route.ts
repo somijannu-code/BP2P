@@ -65,9 +65,14 @@ export async function POST(
       `SELECT participant_id FROM auth_users WHERE id = $1;`,
       [authUserId]
     );
-    const lenderId = userRes.rows[0]?.participant_id
-      ? BigInt(userRes.rows[0].participant_id)
-      : BigInt(authUserId);
+    // A commitment always belongs to a lender participant: never fall back to the login id.
+    if (auth.role !== 'LENDER' || !userRes.rows[0]?.participant_id) {
+      return NextResponse.json(
+        { success: false, code: 'FORBIDDEN', error: 'Only a signed-in lender account can do this.' },
+        { status: 403 }
+      );
+    }
+    const lenderId = BigInt(userRes.rows[0].participant_id);
 
     const confirmedCommitment = await LenderCommitmentService.confirmLenderCommitmentWithConsent({
       commitmentId,

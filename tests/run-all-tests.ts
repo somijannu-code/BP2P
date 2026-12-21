@@ -161,6 +161,7 @@ import { runPhase74HelpTests } from './phase-74/help-snapshots-writeoff.test';
 import { runPhase75OpsTests } from './phase-75/extension-recovery-t1.test';
 import { runPhase75HindiTests } from './phase-75/hindi.test';
 import { runPhase76Tests } from './phase-76/statement-and-format.test';
+import { runPhase77RouteAuthTests } from './phase-77/route-auth-matrix.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -333,6 +334,7 @@ async function main() {
     { name: 'Phase 75 deadline extension, write-off recovery, pay-in T+1', fn: runPhase75OpsTests },
     { name: 'Phase 75 Hindi language support', fn: runPhase75HindiTests },
     { name: 'Phase 76 statement panel, rupee format, Hindi coverage', fn: runPhase76Tests },
+    { name: 'Phase 77 route authorisation matrix', fn: runPhase77RouteAuthTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

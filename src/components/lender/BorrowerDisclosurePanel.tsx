@@ -38,7 +38,7 @@ export function BorrowerDisclosurePanel({ listingId }: { listingId: string | num
       {state.kind === 'refused' && <p className="text-slate-600 dark:text-slate-300">{state.message}</p>}
       {state.kind === 'ok' && (
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
-          <dt className="text-slate-500">Name (verified)</dt><dd className="font-semibold">{state.d.borrower.fullName}</dd>
+          <dt className="text-slate-500">{tp("Name (verified)")}</dt><dd className="font-semibold">{state.d.borrower.fullName}</dd>
           <dt className="text-slate-500">{tp('PAN')}</dt><dd className="font-mono">{state.d.borrower.panMasked || '—'}</dd>
           <dt className="text-slate-500">{tp('Location')}</dt><dd>{[state.d.borrower.city, state.d.borrower.state].filter(Boolean).join(', ') || '—'}</dd>
           <dt className="text-slate-500">{tp('Amount requested')}</dt><dd>₹{formatRupees(Number(state.d.loan.requestedAmountPaise || 0) / 100, false)}</dd>

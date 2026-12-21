@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { formatInr } from '@/lib/ui/format';
 import { useI18n } from '@/lib/i18n/client';
 
@@ -62,7 +63,7 @@ export default function BorrowerOffersPage() {
       const res = await fetch('/api/v1/borrower/offers', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to fetch marketplace listings.');
+        throw apiError(data, 'Failed to fetch marketplace listings.');
       }
       // Only requests lenders can see (or have funded) belong on this page.
       const all: any[] = Array.isArray(data.offers) ? data.offers : [];
@@ -109,8 +110,7 @@ export default function BorrowerOffersPage() {
 
       <RulesDisclosure title={tp('How funding works')}>
         <p>
-          Each lender reviews your request and decides for themselves whether to commit money to it. Nobody is matched to your loan
-          automatically and lenders&apos; money is never pooled.
+          {tp("Each lender reviews your request and decides for themselves whether to commit money to it. Nobody is matched to your loan automatically and lenders' money is never pooled.")}
         </p>
         <p>{tp('When commitments reach 100% of your request, we confirm the loan is ready and send you the loan agreement to sign.')}</p>
       </RulesDisclosure>

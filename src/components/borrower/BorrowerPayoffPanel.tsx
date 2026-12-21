@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { formatInrFromPaise } from '@/lib/ui/format';
 import { useI18n } from '@/lib/i18n/client';
 // Phase 70: early payoff (foreclosure) quote for each of the borrower's active loans.
@@ -37,7 +38,7 @@ export function BorrowerPayoffPanel() {
       try {
         const r = await fetch('/api/v1/borrower/repayments/installments', { credentials: 'same-origin' });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.success) throw new Error(j.error || 'Could not load your loans.');
+        if (!r.ok || !j.success) throw apiError(j, 'Could not load your loans.');
         const ids = Array.from(new Set<string>((j.installments || []).map((i: any) => String(i.agreement_id))));
         const out: Quote[] = [];
         for (const id of ids) {
@@ -84,7 +85,7 @@ export function BorrowerPayoffPanel() {
               <dd className="money">{rupees(q.components.futurePrincipalPaise)}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-ink-muted">This month&apos;s interest (up to)</dt>
+              <dt className="text-ink-muted">{tp("This month's interest (up to)")}</dt>
               <dd className="money">{rupees(q.components.currentPeriodScheduledInterestPaise)}</dd>
             </div>
             <div className="flex justify-between gap-4">
@@ -107,7 +108,7 @@ export function BorrowerPayoffPanel() {
               className="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-sm font-semibold opacity-50 cursor-not-allowed"
               title={tp('Not available yet')}
             >
-              Pay off now
+              {tp("Pay off now")}
             </button>
           </div>
         </div>

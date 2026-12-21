@@ -1,6 +1,7 @@
 'use client';
 // Phase 71: target of the password reset email (/reset-password?token=...), and the place to ask
 // for a reset link. The link itself only ever arrives by email.
+import { errorTextInUiLang } from '@/lib/ui/friendly-error';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
@@ -45,7 +46,7 @@ export default function ResetPasswordPage() {
       const data = await post({ action: 'REQUEST', email: email.trim() });
       setNotice(data.message);
     } catch (err) {
-      setError((err as Error).message);
+      setError(errorTextInUiLang(err));
     } finally {
       setBusy(false);
     }
@@ -67,7 +68,7 @@ export default function ResetPasswordPage() {
       await post({ action: 'COMPLETE', recoveryToken: token || '', newPassword: password });
       setDone(true);
     } catch (err) {
-      setError((err as Error).message.replace(/^[A-Z_]+:\s*/, ''));
+      setError(errorTextInUiLang(err).replace(/^[A-Z_]+:\s*/, ''));
     } finally {
       setBusy(false);
     }

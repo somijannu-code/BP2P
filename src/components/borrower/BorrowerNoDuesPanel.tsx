@@ -55,7 +55,7 @@ export function BorrowerNoDuesPanel() {
               onClick={() => setOpen(n)}
               className="px-3 py-1.5 rounded-lg border border-rule text-sm font-semibold text-ink dark:text-slate-200 hover:bg-paper dark:hover:bg-slate-800"
             >
-              View no-dues certificate
+              {tp("View no-dues certificate")}
             </button>
           </li>
         ))}
@@ -87,7 +87,7 @@ export function BorrowerNoDuesPanel() {
               onClick={() => window.print()}
               className="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-sm font-semibold"
             >
-              Print or save as PDF
+              {tp("Print or save as PDF")}
             </button>
           </div>
         )}

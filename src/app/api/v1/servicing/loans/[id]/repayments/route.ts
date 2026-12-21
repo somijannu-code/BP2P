@@ -30,6 +30,9 @@ export async function POST(
     const loanBorrowerId = loanRes.rows[0].borrower_id;
     if (auth.role === 'BORROWER') {
       RBACGuard.requireBorrowerOwnership(auth, loanBorrowerId);
+    } else if (!auth.isOperations) {
+      // Only the borrower (own loan) or operations staff may record a repayment.
+      throw new Error(`Unauthorized: Role '${auth.role}' is not permitted to record repayments.`);
     }
 
     const body = await request.json();

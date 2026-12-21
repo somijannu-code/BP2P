@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -45,7 +46,7 @@ export default function LenderRepaymentsPage() {
         return res.json();
       })
       .then((payload) => {
-        if (!payload.success) throw new Error(payload.error || "Couldn't load your repayments. Please try again.");
+        if (!payload.success) throw apiError(payload, "Couldn't load your repayments. Please try again.");
         setData(payload.data);
       })
       .catch((err) => {
@@ -172,7 +173,7 @@ export default function LenderRepaymentsPage() {
               <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
                 <tr>
                   <th className="px-4 py-3">{tp('Agreement #')}</th>
-                  <th className="px-4 py-3">Borrower (Masked)</th>
+                  <th className="px-4 py-3">{tp("Borrower (Masked)")}</th>
                   <th className="px-4 py-3">{tp('Committed Amount')}</th>
                   <th className="px-4 py-3">{tp('Share %')}</th>
                   <th className="px-4 py-3">{tp('Principal Recovered')}</th>

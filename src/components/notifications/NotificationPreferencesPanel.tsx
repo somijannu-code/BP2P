@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -38,7 +39,7 @@ export default function NotificationPreferencesPanel() {
     fetch('/api/v1/me/notification-preferences', { credentials: 'same-origin' })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.success) throw new Error(j.error || 'Could not load your notification preferences.');
+        if (!r.ok || !j.success) throw apiError(j, 'Could not load your notification preferences.');
         if (!cancelled) { setPrefs({ channels: j.channels, categories: j.categories }); setDraft({}); setError(null); }
       })
       .catch((e: Error) => { if (!cancelled) setError(friendlyErrorMessage(e)); });

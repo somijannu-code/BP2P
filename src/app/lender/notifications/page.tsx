@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -36,7 +37,7 @@ export default function LenderNotificationsPage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || "Couldn't load notifications. Please try again.");
+        if (!data.success) throw apiError(data, "Couldn't load notifications. Please try again.");
         setNotifications(data.notifications || []);
       })
       .catch((err) => {
@@ -94,7 +95,7 @@ export default function LenderNotificationsPage() {
                 onClick={() => handleMarkRead()}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50"
               >
-                Mark All Read
+                {tp("Mark All Read")}
               </button>
             )}
             <button

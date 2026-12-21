@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // Phase 73: printable interest certificate for one financial year — interest actually paid to the
@@ -21,7 +22,7 @@ function Certificate() {
   useEffect(() => {
     fetch(`/api/v1/lender/interest-certificate${fy ? `?fy=${encodeURIComponent(fy)}` : ''}`, { credentials: 'same-origin' })
       .then((r) => r.json())
-      .then((j) => { if (!j.success) throw new Error(j.error || 'Could not load the certificate.'); setData(j); })
+      .then((j) => { if (!j.success) throw apiError(j, 'Could not load the certificate.'); setData(j); })
       .catch((e) => setError(friendlyErrorMessage(e)));
   }, [fy]);
 

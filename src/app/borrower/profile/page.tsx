@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -90,7 +91,7 @@ export default function BorrowerProfilePage() {
       const res = await fetch('/api/v1/borrower/profile', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to fetch profile.');
+        throw apiError(data, 'Failed to fetch profile.');
       }
       setProfile(data.profile);
       setFormData({
@@ -150,7 +151,7 @@ export default function BorrowerProfilePage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to update profile.');
+        throw apiError(data, 'Failed to update profile.');
       }
 
       setSuccessMessage('Profile saved.');
@@ -207,7 +208,7 @@ export default function BorrowerProfilePage() {
           href="/borrower/kyc"
           className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-colors shrink-0"
         >
-          View KYC Center
+          {tp("View KYC Center")}
         </Link>
       </div>
 
@@ -309,7 +310,7 @@ export default function BorrowerProfilePage() {
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Net Monthly In-Hand (₹)
+                {tp("Net Monthly In-Hand (₹)")}
               </label>
               <input
                 type="number"

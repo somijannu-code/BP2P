@@ -7,11 +7,15 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 import { IdentityWorkflowService } from '@/lib/kyc/identity/identity-workflow-service';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
+  // Unsigned webhook: the body is never trusted (see above), and callers are throttled per IP.
+  const limited = await throttle(req, THROTTLE_RULES.providerWebhook);
+  if (limited) return limited;
   let body: unknown = null;
   try {
     const text = await req.text();

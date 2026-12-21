@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -32,7 +33,7 @@ import { humanizeCode, formatInr } from '@/lib/ui/format';
 const inr = (rupees: number) => formatInr(rupees);
 
 export default function InvestmentLimitsPage() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [data, setData] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +55,7 @@ export default function InvestmentLimitsPage() {
         return res.json();
       })
       .then((payload) => {
-        if (!payload.success) throw new Error(payload.error || "Couldn't load limits. Please try again.");
+        if (!payload.success) throw apiError(payload, "Couldn't load limits. Please try again.");
         setData(payload.limits);
       })
       .catch((err) => {
@@ -100,7 +101,7 @@ export default function InvestmentLimitsPage() {
 
       const payload = await res.json();
       if (!res.ok || !payload.success) {
-        throw new Error(payload.error || "Couldn't send your certificate for review. Please try again.");
+        throw apiError(payload, "Couldn't send your certificate for review. Please try again.");
       }
 
       setCaSubmitSuccess(
@@ -177,22 +178,20 @@ export default function InvestmentLimitsPage() {
         />
         <RulesDisclosure title={tp('View the limit rules')}>
           <p>
-            <strong>Total across all P2P platforms (para 26).</strong> {tp('You can lend up to')} <strong>₹10,00,000 (₹10 lakh)</strong> {tp('by default. It can never exceed')} <strong>₹50,00,000 (₹50 lakh)</strong> {tp('at any time, even with a net-worth certificate.')}
+            <strong>{tp("Total across all P2P platforms (para 26).")}</strong> {tp('You can lend up to')} <strong>₹10,00,000 (₹10 lakh)</strong> {tp('by default. It can never exceed')} <strong>₹50,00,000 (₹50 lakh)</strong> {tp('at any time, even with a net-worth certificate.')}
           </p>
           <p>
-            <strong>Above ₹10 lakh (para 26).</strong> {tp('To lend more than')} <strong>₹10,00,000</strong> across all P2P platforms, you need a
+            <strong>{tp("Above ₹10 lakh (para 26).")}</strong> {tp('To lend more than')} <strong>₹10,00,000</strong> across all P2P platforms, you need a
             certificate from a practising Chartered Accountant (with an ICAI UDIN) showing a net worth of at least{' '}
             <strong>₹50,00,000</strong>. Two members of our operations team check it (maker-checker) before your limit rises to{' '}
             <strong>₹50,00,000</strong>.
           </p>
           <p>
-            <strong>Per borrower (para 28).</strong> {tp('Your total lending to the same borrower across all P2P platforms can never exceed')}{' '}
+            <strong>{tp("Per borrower (para 28).")}</strong> {tp('Your total lending to the same borrower across all P2P platforms can never exceed')}{' '}
             <strong>₹50,000</strong>.
           </p>
           <p className="text-ink-muted">
-            Limits come from the platform&apos;s statutory configuration ({data.regulatoryApprovalBoundary?.configSource || 'STATUTORY_LIMITS'}).
-            Going live and any public regulatory disclosures still need legal and compliance sign-off and an RBI Certificate of
-            Registration.
+            {tpv("Limits come from the platform's statutory configuration ({source}). Going live and any public regulatory disclosures still need legal and compliance sign-off and an RBI Certificate of Registration.", { source: data.regulatoryApprovalBoundary?.configSource || 'STATUTORY_LIMITS' })}
           </p>
         </RulesDisclosure>
       </section>
@@ -227,7 +226,7 @@ export default function InvestmentLimitsPage() {
             <div className="flex justify-between pt-1">
               <dt className="text-ink-muted">{tp('Net-worth certificate')}</dt>
               <dd className="font-medium text-ink dark:text-slate-200">
-                {hasCaNetWorthCert ? 'Verified (limit ₹50 lakh)' : `${humanizeCode(caVerificationStatus) || 'Not submitted'} (limit ₹10 lakh)`}
+                {hasCaNetWorthCert ? tp('Verified (limit ₹50 lakh)') : tpv('{status} (limit ₹10 lakh)', { status: caVerificationStatus ? tp(humanizeCode(caVerificationStatus)) : tp('Not submitted') })}
               </dd>
             </div>
           </dl>
@@ -258,7 +257,7 @@ export default function InvestmentLimitsPage() {
           )}
 
           <p className="text-sm text-ink-muted">
-            Upload your CA&apos;s certificate in Documents first, then enter its details here. Our team checks it before your limit changes.
+            {tp("Upload your CA's certificate in Documents first, then enter its details here. Our team checks it before your limit changes.")}
           </p>
           <form onSubmit={handleSubmitCaCase} className="space-y-3 text-sm">
             <div className="grid grid-cols-2 gap-3">
@@ -275,7 +274,7 @@ export default function InvestmentLimitsPage() {
                 />
               </div>
               <div>
-                <label htmlFor="ca-udin" className="block text-sm font-medium text-ink-soft mb-1">UDIN (18 characters)</label>
+                <label htmlFor="ca-udin" className="block text-sm font-medium text-ink-soft mb-1">{tp("UDIN (18 characters)")}</label>
                 <input
                   id="ca-udin"
                   type="text"
@@ -290,7 +289,7 @@ export default function InvestmentLimitsPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="ca-networth" className="block text-sm font-medium text-ink-soft mb-1">Net worth on the certificate (₹)</label>
+                <label htmlFor="ca-networth" className="block text-sm font-medium text-ink-soft mb-1">{tp("Net worth on the certificate (₹)")}</label>
                 <input
                   id="ca-networth"
                   placeholder={tp('At least 50,00,000')}

@@ -6,6 +6,7 @@
 // interest received, fees, outstanding principal, days past due and NPA flag. Own loans only.
 // =============================================================================
 
+import { apiError } from '@/lib/client/api-error';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -30,19 +31,25 @@ const STATUS_STYLE: Record<string, string> = {
   WRITTEN_OFF: 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300',
 };
 
-function statusText(l: any): string {
-  if (l.status === 'CLOSED') return 'Closed';
+type Tpv = (phrase: string, vars: Record<string, string | number | null | undefined>) => string;
+const plainTpv: Tpv = (phrase, vars) => phrase.replace(/\{(\w+)\}/g, (_m, k) => String(vars[k] ?? ''));
+
+function statusText(l: any, tpv: Tpv = plainTpv): string {
+  if (l.status === 'CLOSED') return tpv('Closed', {});
   if (l.status === 'WRITTEN_OFF') {
     const rec = Number(l.recoveredAfterWriteOffPaise || 0);
-    return `Written off · loss ${rs(l.netWriteOffLossPaise ?? (Number(l.writtenOffPrincipalPaise || 0) + Number(l.writtenOffInterestPaise || 0)))}${rec > 0 ? ` after ${rs(rec)} recovered` : ''}`;
+    const loss = rs(l.netWriteOffLossPaise ?? (Number(l.writtenOffPrincipalPaise || 0) + Number(l.writtenOffInterestPaise || 0)));
+    return rec > 0
+      ? tpv('Written off · loss {loss} after {rec} recovered', { loss, rec: rs(rec) })
+      : tpv('Written off · loss {loss}', { loss });
   }
-  if (l.status === 'NPA') return `NPA · ${l.dpd} days overdue`;
-  if (l.status === 'OVERDUE') return `${l.dpd} days overdue`;
-  return 'On time';
+  if (l.status === 'NPA') return tpv('NPA · {n} days overdue', { n: l.dpd });
+  if (l.status === 'OVERDUE') return tpv('{n} days overdue', { n: l.dpd });
+  return tpv('On time', {});
 }
 
 export default function LenderLoansPage() {
-  const { t: tr, tp } = useI18n();
+  const { t: tr, tp, tpv } = useI18n();
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +59,7 @@ export default function LenderLoansPage() {
     fetch('/api/v1/lender/portfolio', { credentials: 'same-origin' })
       .then((res) => res.json().then((j) => ({ ok: res.ok, j })))
       .then(({ ok, j }) => {
-        if (!ok || !j.success) throw new Error(j.error || "Couldn't load your loans. Please try again.");
+        if (!ok || !j.success) throw apiError(j, "Couldn't load your loans. Please try again.");
         setData(j);
       })
       .catch((err) => setError(friendlyErrorMessage(err)))
@@ -94,7 +101,7 @@ export default function LenderLoansPage() {
         <LenderStatCard label={tp('Principal lent')} value={rs(t.principalLentPaise)} subtext={`${active.length} active · ${closed.length} closed`} icon={<Wallet className="w-5 h-5" />} highlight />
         <LenderStatCard label={tp('Principal received')} value={rs(t.principalReceivedPaise)} subtext={tp('Paid back to you')} icon={<Receipt className="w-5 h-5" />} />
         <LenderStatCard label={tp('Interest received')} value={rs(t.interestReceivedPaise)} subtext={tp('Fees deducted: ₹0')} icon={<TrendingUp className="w-5 h-5" />} />
-        <LenderStatCard label={tp('Outstanding principal')} value={rs(t.outstandingPrincipalPaise)} subtext={`In NPA: ${rs(t.npaOutstandingPaise)}`} icon={<Coins className="w-5 h-5" />} />
+        <LenderStatCard label={tp('Outstanding principal')} value={rs(t.outstandingPrincipalPaise)} subtext={tpv('In NPA: {amount}', { amount: rs(t.npaOutstandingPaise) })} icon={<Coins className="w-5 h-5" />} />
       </div>
 
       <div role="tablist" aria-label={tp('Loan status')} className="inline-flex rounded-lg border border-rule dark:border-slate-800 p-1 bg-white dark:bg-slate-900">
@@ -154,7 +161,7 @@ export default function LenderLoansPage() {
                     <td className="px-4 py-3 text-right money">{rs(l.feesDeductedPaise)}</td>
                     <td className="px-4 py-3 text-right money">{rs(l.outstandingPrincipalPaise)}</td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex px-2 py-0.5 rounded-md text-xs font-semibold ${STATUS_STYLE[l.status] || STATUS_STYLE.ON_TIME}`}>{statusText(l)}</span>
+                      <span className={`inline-flex px-2 py-0.5 rounded-md text-xs font-semibold ${STATUS_STYLE[l.status] || STATUS_STYLE.ON_TIME}`}>{statusText(l, tpv)}</span>
                       {BigInt(l.awaitingPayoutPaise || '0') > 0n && (
                         <div className="text-xs text-ink-muted mt-1">{rs(l.awaitingPayoutPaise)} {tp('on its way to your bank')}</div>
                       )}
@@ -170,7 +177,7 @@ export default function LenderLoansPage() {
             </table>
           </div>
           <p className="px-4 py-3 text-xs text-ink-muted border-t border-rule dark:border-slate-800">
-            A loan is an NPA (non-performing asset) when an EMI is more than {data?.npaDpdThreshold ?? 90} days overdue. Returns are not assured, and money comes back only as the borrower repays.
+            {tpv('A loan is an NPA (non-performing asset) when an EMI is more than {n} days overdue. Returns are not assured, and money comes back only as the borrower repays.', { n: data?.npaDpdThreshold ?? 90 })}
           </p>
         </div>
       )}

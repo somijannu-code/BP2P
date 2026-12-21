@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -84,7 +85,7 @@ export default function LenderSupportPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Couldn't send your request. Please try again.");
+        throw apiError(data, "Couldn't send your request. Please try again.");
       }
 
       setSubmittedTicket(data.ticket);
@@ -158,9 +159,9 @@ export default function LenderSupportPage() {
                 >
                   <option value="ESCROW_DISBURSEMENT">{tp('Commitments, escrow and payouts to borrowers')}</option>
                   <option value="REPAYMENT_ALLOCATION">{tp('Repayments and my share')}</option>
-                  <option value="KYC_VERIFICATION">KYC, PAN & CA Certificate Verification</option>
+                  <option value="KYC_VERIFICATION">{tp("KYC, PAN & CA Certificate Verification")}</option>
                   <option value="DISPUTED_CHARGES">{tp('Fees and charges')}</option>
-                  <option value="DATA_PRIVACY_DPDP">My data and consents (DPDP Act 2023)</option>
+                  <option value="DATA_PRIVACY_DPDP">{tp("My data and consents (DPDP Act 2023)")}</option>
                   <option value="UNAUTHORIZED_DISCLOSURE">{tp('Unauthorized Disclosure Concern')}</option>
                   <option value="OTHER">{tp('General Operational Inquiry')}</option>
                 </select>
@@ -232,12 +233,12 @@ export default function LenderSupportPage() {
                 <li>{tp('Email and phone: not published yet. Please raise a ticket on this page.')}</li>
                 <li>{tp('Address: to be published when the officer is appointed.')}</li>
               </ul>
-              <h3>Resolution within 1 month (para 51)</h3>
+              <h3>{tp("Resolution within 1 month (para 51)")}</h3>
               <p>
                 RBI rules (para 51 of the NBFC-P2P Master Directions 2025) require every complaint to be resolved within 1 month (30
                 calendar days). The 48-hour acknowledgement is our own target, not yet board-approved and not a legal deadline.
               </p>
-              <h3>RBI Ombudsman (para 53)</h3>
+              <h3>{tp("RBI Ombudsman (para 53)")}</h3>
               <p>
                 {tp('If your complaint is not resolved within 30 calendar days, you can take it to the Reserve Bank - Integrated Ombudsman Scheme, 2021. This becomes available once Bankscart receives its NBFC-P2P Certificate of Registration.')}
               </p>

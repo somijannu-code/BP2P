@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -30,7 +31,7 @@ import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderAgreementsPage() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [agreements, setAgreements] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +51,7 @@ export default function LenderAgreementsPage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || "Couldn't load agreements. Please try again.");
+        if (!data.success) throw apiError(data, "Couldn't load agreements. Please try again.");
         setAgreements(data.agreements || []);
       })
       .catch((err) => {
@@ -78,7 +79,7 @@ export default function LenderAgreementsPage() {
       const res = await fetch(`/api/v1/agreements/${agreementId}`, { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Couldn't load the agreement. Please try again.");
+        throw apiError(data, "Couldn't load the agreement. Please try again.");
       }
       setDetailModal(data);
     } catch (err: any) {
@@ -116,10 +117,10 @@ export default function LenderAgreementsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Couldn't accept the agreement. Please try again.");
+        throw apiError(data, "Couldn't accept the agreement. Please try again.");
       }
 
-      setActionMessage(`Agreement #${detailModal.agreement.agreement_number} accepted affirmatively.`);
+      setActionMessage(tpv('Agreement #{n} accepted affirmatively.', { n: detailModal.agreement.agreement_number }));
       setDetailModal(null);
       fetchAgreements();
     } catch (err: any) {
@@ -305,7 +306,7 @@ export default function LenderAgreementsPage() {
                     onClick={() => setDetailModal(null)}
                     className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
                   >
-                    Close
+                    {tp("Close")}
                   </button>
                   <button
                     onClick={handleExecuteAcceptance}
@@ -325,7 +326,7 @@ export default function LenderAgreementsPage() {
                   onClick={() => setDetailModal(null)}
                   className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
                 >
-                  Close
+                  {tp("Close")}
                 </button>
               </div>
             )}

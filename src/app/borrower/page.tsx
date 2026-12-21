@@ -6,6 +6,7 @@
 // plain language, no repeated regulatory banners (the shell's sandbox ribbon covers that).
 // =============================================================================
 
+import { apiError } from '@/lib/client/api-error';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -34,7 +35,7 @@ export default function BorrowerDashboardPage() {
         return res.json();
       })
       .then((payload) => {
-        if (!payload.success) throw new Error(payload.error || 'Failed to load dashboard data.');
+        if (!payload.success) throw apiError(payload, 'Failed to load dashboard data.');
         setData(payload.data);
       })
       .catch((err) => {
@@ -212,7 +213,7 @@ export default function BorrowerDashboardPage() {
       </div>
 
       <p className="text-xs text-ink-muted max-w-2xl">
-        Bankscart lists your request; individual lenders choose whether to fund it. Lenders&apos; money is never pooled, and funding is not guaranteed.
+        {tp("Bankscart lists your request; individual lenders choose whether to fund it. Lenders' money is never pooled, and funding is not guaranteed.")}
       </p>
     </div>
   );

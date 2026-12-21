@@ -6,6 +6,7 @@
 // Regulatory: RBI NBFC-P2P Master Directions 2025 paras 26, 28, 29, 40, 46 (Model A).
 // =============================================================================
 
+import { apiError } from '@/lib/client/api-error';
 import { useLenderKycVerified } from '@/lib/client/use-lender-kyc';
 import { PRICING_POLICY_NOTICE } from '@/lib/pricing/draft-pricing-policy';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -33,7 +34,7 @@ import { ListingInsightsPanels } from '@/components/lender/ListingInsightsPanels
 import { useI18n } from '@/lib/i18n/client';
 
 export default function OpportunityDetailPage() {
-  const { t, tp } = useI18n();
+  const { t, tp, tpv } = useI18n();
   const params = useParams();
   const id = params?.id as string;
 
@@ -51,7 +52,7 @@ export default function OpportunityDetailPage() {
         return res.json();
       })
       .then((payload) => {
-        if (!payload.success) throw new Error(payload.error || "Couldn't load this loan. Please try again.");
+        if (!payload.success) throw apiError(payload, "Couldn't load this loan. Please try again.");
         setData(payload);
       })
       .catch((err) => {
@@ -116,7 +117,7 @@ export default function OpportunityDetailPage() {
     <div className="space-y-6">
       {/* Header */}
       <LenderPageHeader
-        title={`${purpose} · ${opp.anonymizedBorrowerCode || `loan ${opp.id}`}`}
+        title={`${tp(purpose)} · ${opp.anonymizedBorrowerCode || tpv('loan {id}', { id: opp.id })}`}
         description={t('l.listing.description')}
         badge={<RiskGradeBadge grade={opp.riskGrade || ''} />}
         actions={
@@ -163,7 +164,7 @@ export default function OpportunityDetailPage() {
                 <span className="money text-lg text-ink dark:text-white">{tenureMonths > 0 ? `${tenureMonths} months` : 'Not available'}</span>
               </div>
               <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
-                <span className="text-xs font-medium text-ink-muted block">Borrower&apos;s EMI</span>
+                <span className="text-xs font-medium text-ink-muted block">{tp("Borrower's EMI")}</span>
                 <span className="money text-lg text-ink dark:text-white">
                   {monthlyEmi > 0 ? `₹${formatRupees(monthlyEmi)}` : kfs.monthlyEMI || 'Not available'}
                 </span>
@@ -172,7 +173,7 @@ export default function OpportunityDetailPage() {
 
             <dl className="pt-3 border-t border-rule dark:border-slate-800 space-y-2 text-sm text-ink-soft dark:text-slate-400">
               <div className="flex justify-between py-1">
-                <dt>How it&apos;s repaid</dt>
+                <dt>{tp("How it's repaid")}</dt>
                 <dd className="font-semibold text-ink dark:text-slate-200">{tp('Monthly EMIs on a reducing balance')}</dd>
               </div>
               <div className="flex justify-between py-1">
@@ -182,7 +183,7 @@ export default function OpportunityDetailPage() {
                 </dd>
               </div>
               <div className="flex justify-between py-1">
-                <dt>Borrower&apos;s yearly cost, including fees (APR)</dt>
+                <dt>{tp("Borrower's yearly cost, including fees (APR)")}</dt>
                 <dd className="font-semibold text-ink dark:text-slate-200">
                   {pricing.effectiveAnnualizedCostPercent || kfs.annualPercentageRate || 'Not available'}
                 </dd>
@@ -274,7 +275,7 @@ export default function OpportunityDetailPage() {
                 href="/lender/kyc"
                 className="w-full py-3 rounded-xl text-base font-semibold border border-brand-600 text-brand-700 hover:bg-brand-50 flex items-center justify-center"
               >
-                Finish your identity check to fund loans
+                {tp("Finish your identity check to fund loans")}
               </Link>
             ) : (
             <button

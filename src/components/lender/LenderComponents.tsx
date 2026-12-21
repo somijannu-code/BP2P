@@ -396,11 +396,12 @@ export function LenderErrorState({
   message: string;
   onRetry?: () => void;
 }) {
+  const { tp } = useI18n();
   return (
     <div className="p-6 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200">
       <div className="flex items-center gap-2 mb-2 font-bold">
         <AlertCircle className="w-5 h-5 text-rose-600" />
-        <span>{title}</span>
+        <span>{tp(title)}</span>
       </div>
       <p className="text-sm text-rose-700 dark:text-rose-300 mb-4">{message}</p>
       {onRetry && (
@@ -408,7 +409,7 @@ export function LenderErrorState({
           onClick={onRetry}
           className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors"
         >
-          Try again
+          {tp("Try again")}
         </button>
       )}
     </div>

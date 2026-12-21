@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -56,7 +57,7 @@ export default function LenderKycPage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || "Couldn't load profile. Please try again.");
+        if (!data.success) throw apiError(data, "Couldn't load profile. Please try again.");
         setProfile(data.profile);
       })
       .catch((err) => {
@@ -194,12 +195,12 @@ export default function LenderKycPage() {
             <div className="flex justify-between">
               <span className="text-ink-muted">{tp('Aadhaar')}</span>
               <span className="font-semibold text-ink dark:text-slate-200">
-                {profile.aadhaarLast4 ? `XXXX-XXXX-${profile.aadhaarLast4}` : 'Not added yet'}
+                {profile.aadhaarLast4 ? `XXXX-XXXX-${profile.aadhaarLast4}` : tp('Not added yet')}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-ink-muted">{tp('Your full Aadhaar number')}</span>
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">Never stored (Aadhaar Act, section 29)</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">{tp("Never stored (Aadhaar Act, section 29)")}</span>
             </div>
           </div>
         </div>
@@ -244,7 +245,7 @@ export default function LenderKycPage() {
               </div>
               <div>
                 <h3 className="text-base font-semibold text-ink dark:text-white">{tp('Central KYC record')}</h3>
-                <p className="text-sm text-ink-muted">The national CKYC registry (CERSAI)</p>
+                <p className="text-sm text-ink-muted">{tp("The national CKYC registry (CERSAI)")}</p>
               </div>
             </div>
             <StatusBadge status={ckycPillar.status} isSimulated={ckycPillar.isSimulated} />

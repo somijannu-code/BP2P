@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -50,7 +51,7 @@ export function IdentityWorkflowPanel() {
       fetch('/api/v1/onboarding/identity-workflow', { credentials: 'same-origin', cache: 'no-store' }).then(async (res) => {
         const json = await res.json().catch(() => ({}));
         if (res.status === 409) return { hidden: true as const };
-        if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
+        if (!res.ok || !json.success) throw apiError(json, `HTTP ${res.status}`);
         return { run: json.run as RunView };
       }),
     []
@@ -102,7 +103,7 @@ export function IdentityWorkflowPanel() {
       });
       const json = await res.json().catch(() => ({}));
       if (res.status === 409) return setHidden(true);
-      if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
+      if (!res.ok || !json.success) throw apiError(json, `HTTP ${res.status}`);
       if (json.run?.continueUrl) {
         window.location.assign(json.run.continueUrl);
         return;

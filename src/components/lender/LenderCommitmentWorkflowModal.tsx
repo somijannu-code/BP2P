@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 import React, { useState } from 'react';
@@ -45,7 +46,7 @@ export function LenderCommitmentWorkflowModal({
   listing,
   onCommitmentSuccess,
 }: LenderCommitmentWorkflowModalProps) {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [step, setStep] = useState<number>(1);
   const [amountRupees, setAmountRupees] = useState<number>(10000);
   const [loading, setLoading] = useState<boolean>(false);
@@ -169,7 +170,7 @@ export function LenderCommitmentWorkflowModal({
 
       const draftJson = await draftRes.json();
       if (!draftRes.ok || !draftJson.success) {
-        throw new Error(draftJson.error || 'Failed to initiate investment commitment draft.');
+        throw apiError(draftJson, 'Failed to initiate investment commitment draft.');
       }
 
       const commitmentId = draftJson.commitment?.id || draftJson.data?.id;
@@ -192,7 +193,7 @@ export function LenderCommitmentWorkflowModal({
 
       const confirmJson = await confirmRes.json();
       if (!confirmRes.ok || !confirmJson.success) {
-        throw new Error(confirmJson.error || 'Failed to confirm investment commitment.');
+        throw apiError(confirmJson, 'Failed to confirm investment commitment.');
       }
 
       setConfirmedCommitment(confirmJson.commitment || confirmJson.data);
@@ -220,7 +221,7 @@ export function LenderCommitmentWorkflowModal({
       isOpen={isOpen}
       onClose={onClose}
       title={tp('Fund this loan')}
-      description={`Step ${step} of 5 · You choose this loan and the amount yourself`}
+      description={tpv('Step {step} of 5 · You choose this loan and the amount yourself', { step })}
       maxWidth="2xl"
     >
       <div className="space-y-4 text-sm">
@@ -316,7 +317,7 @@ export function LenderCommitmentWorkflowModal({
                 onClick={() => setStep(2)}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               >
-                Next: choose an amount
+                {tp("Next: choose an amount")}
               </Button>
             </div>
           </div>
@@ -327,7 +328,7 @@ export function LenderCommitmentWorkflowModal({
           <div className="space-y-4">
             <div className="space-y-2">
               <label htmlFor="commit-amount" className="block text-sm font-semibold text-ink dark:text-slate-300">
-                How much do you want to lend? (₹)
+                {tp("How much do you want to lend? (₹)")}
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-slate-400 font-bold">₹</span>
@@ -486,7 +487,7 @@ export function LenderCommitmentWorkflowModal({
                 onClick={() => setStep(4)}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               >
-                Next: review and agree
+                {tp("Next: review and agree")}
               </Button>
             </div>
           </div>
@@ -507,7 +508,7 @@ export function LenderCommitmentWorkflowModal({
               title={tp('Lending terms')}
               suffix="for this commitment."
             >
-              <p>By agreeing, you confirm each of the following for this commitment. RBI NBFC-P2P Directions, 2025 require you to accept them yourself; nothing is ticked for you.</p>
+              <p><LegalPhrase text={"By agreeing, you confirm each of the following for this commitment. RBI NBFC-P2P Directions, 2025 require you to accept them yourself; nothing is ticked for you."} /></p>
               <h3>1. You chose this loan yourself (Model A, para 34)</h3>
               <p><LegalPhrase text={'I have independently reviewed and affirmatively selected this specific individual borrower. I understand that automated portfolio pooling, auto-invest and blind allocation are not allowed.'} /></p>
               <h3>2. Risk and no guarantee (para 46)</h3>
@@ -606,7 +607,7 @@ export function LenderCommitmentWorkflowModal({
                 size="sm"
                 onClick={onClose}
               >
-                Close
+                {tp("Close")}
               </Button>
             </div>
           </div>

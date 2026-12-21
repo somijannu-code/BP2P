@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -47,7 +48,7 @@ export default function InvestmentDetailPage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || "Couldn't load investment. Please try again.");
+        if (!data.success) throw apiError(data, "Couldn't load investment. Please try again.");
         setInvestment(data.investment);
       })
       .catch((err) => {
@@ -100,7 +101,7 @@ export default function InvestmentDetailPage() {
     <div className="space-y-6">
       <LenderPageHeader
         title={`Loan ${investment.agreementNumber}`}
-        description={`${investment.loanPurpose} · borrower ${investment.borrowerCode} · your share ${(investment.shareBps / 100).toFixed(2)}%`}
+        description={tpv('{purpose} · borrower {borrower} · your share {share}%', { purpose: tp(investment.loanPurpose), borrower: investment.borrowerCode, share: (investment.shareBps / 100).toFixed(2) })}
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
             {investment.currentDpd === 0 ? tp('On time') : tpv('{n} days overdue', { n: investment.currentDpd })}

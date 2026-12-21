@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { formatInrFromPaise } from '@/lib/ui/format';
 import { useI18n } from '@/lib/i18n/client';
 
@@ -38,7 +39,7 @@ const STATUS: Record<Payin['status'], { label: string; cls: string; icon: React.
 };
 
 export function LenderPayinsPanel() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [payins, setPayins] = useState<Payin[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export function LenderPayinsPanel() {
     fetch('/api/v1/lender/payins', { credentials: 'same-origin' })
       .then(async (res) => {
         const json = await res.json();
-        if (!res.ok || !json.success) throw new Error(json.error || 'Could not load payments.');
+        if (!res.ok || !json.success) throw apiError(json, 'Could not load payments.');
         if (!cancelled) { setPayins(json.payins || []); setError(null); }
       })
       .catch((e: any) => { if (!cancelled) setError(friendlyErrorMessage(e, 'Could not load payments.')); });
@@ -60,8 +61,8 @@ export function LenderPayinsPanel() {
 
   const pay = async (p: Payin) => {
     const ok = window.confirm(
-      `Pay ${rupees(p.amount_paise)} from your verified bank account into the Lenders' Escrow Account for loan agreement ${p.agreement_id}?` +
-        (p.simulation_marker ? '\n\nSandbox: this payment is simulated — no real money moves.' : '')
+      tpv("Pay {amount} from your verified bank account into the Lenders' Escrow Account for loan agreement {id}?", { amount: rupees(p.amount_paise), id: p.agreement_id }) +
+        (p.simulation_marker ? '\n\n' + tp('Sandbox: this payment is simulated — no real money moves.') : '')
     );
     if (!ok) return;
     setBusy(p.id);

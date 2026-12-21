@@ -1,4 +1,6 @@
 'use client';
+import { errorTextInUiLang } from '@/lib/ui/friendly-error';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -62,7 +64,7 @@ export function CustomerOnboardingFlow({
   onCompleted,
   onCancel,
 }: CustomerOnboardingFlowProps) {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
 
   // Navigation & State
   const [currentScreen, setCurrentScreen] = useState<OnboardingScreen>(initialScreen);
@@ -153,7 +155,7 @@ export function CustomerOnboardingFlow({
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Registration failed. Please try again.');
+        throw apiError(data, 'Registration failed. Please try again.');
       }
 
       setProgressState(data.onboarding?.state || 'EMAIL_VERIFICATION_PENDING');
@@ -174,7 +176,7 @@ export function CustomerOnboardingFlow({
 
       setCurrentScreen('EMAIL_PENDING');
     } catch (err: any) {
-      setErrorMessage(err.message || 'An unexpected error occurred during account creation.');
+      setErrorMessage(errorTextInUiLang(err, 'An unexpected error occurred during account creation.'));
     } finally {
       setLoading(false);
     }
@@ -198,7 +200,7 @@ export function CustomerOnboardingFlow({
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Invalid credentials or login failed.');
+        throw apiError(data, 'Invalid credentials or login failed.');
       }
 
       // The server session (cookie) is the source of truth for the role.
@@ -228,7 +230,7 @@ export function CustomerOnboardingFlow({
 
       setCurrentScreen('PROFILE');
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to authenticate.');
+      setErrorMessage(errorTextInUiLang(err, 'Failed to authenticate.'));
     } finally {
       setLoading(false);
     }
@@ -263,7 +265,7 @@ export function CustomerOnboardingFlow({
       setCurrentScreen('EMAIL_SUCCESS');
     })
       .catch((err: any) => {
-      setErrorMessage(err.message || 'Verification failed.');
+      setErrorMessage(errorTextInUiLang(err, 'Verification failed.'));
       setCurrentScreen('EMAIL_FAILURE');
     })
       .finally(() => {
@@ -302,7 +304,7 @@ export function CustomerOnboardingFlow({
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to resend verification link.');
+        throw apiError(data, 'Failed to resend verification link.');
       }
 
       if (data.emailDelivery && data.emailDelivery !== 'SENT') {
@@ -319,7 +321,7 @@ export function CustomerOnboardingFlow({
       }
       setResendCooldown(60); // 60-second client cooldown
     } catch (err: any) {
-      setErrorMessage(err.message || 'Resend request failed.');
+      setErrorMessage(errorTextInUiLang(err, 'Resend request failed.'));
     } finally {
       setLoading(false);
     }
@@ -361,14 +363,14 @@ export function CustomerOnboardingFlow({
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to save basic profile.');
+        throw apiError(data, 'Failed to save basic profile.');
       }
 
       setProgressState('PROFILE_COMPLETED');
       setCompletedSteps((prev) => Array.from(new Set([...prev, 'BASIC_PROFILE'])));
       setCurrentScreen('PROGRESS_DASHBOARD');
     } catch (err: any) {
-      setErrorMessage(err.message || 'Profile save failed.');
+      setErrorMessage(errorTextInUiLang(err, 'Profile save failed.'));
     } finally {
       setLoading(false);
     }
@@ -442,7 +444,7 @@ export function CustomerOnboardingFlow({
           onClick={() => setCurrentScreen('LOGIN')}
           className="font-bold text-brand-600 dark:text-brand-400 hover:underline"
         >
-          Sign In
+          {tp("Sign In")}
         </button>
       </div>
     </div>
@@ -591,7 +593,7 @@ export function CustomerOnboardingFlow({
             {tp('Sandbox only')}
           </div>
           <p className="text-xs text-amber-800 dark:text-amber-400 leading-normal">
-            Email isn&apos;t set up yet, so no email was sent. In the sandbox you can confirm your address here:
+            {tp("Email isn't set up yet, so no email was sent. In the sandbox you can confirm your address here:")}
           </p>
           <Button
             type="button"
@@ -602,7 +604,7 @@ export function CustomerOnboardingFlow({
               if (devToken) handleExecuteVerification(devToken);
             }}
           >
-            Confirm my email (sandbox)
+            {tp("Confirm my email (sandbox)")}
           </Button>
         </div>
       )}
@@ -616,7 +618,7 @@ export function CustomerOnboardingFlow({
           disabled={loading || resendCooldown > 0}
           onClick={handleResendVerification}
         >
-          {resendCooldown > 0 ? `Resend Link (${resendCooldown}s)` : 'Resend Verification Link'}
+          {resendCooldown > 0 ? tpv('Resend Link ({s}s)', { s: resendCooldown }) : tp('Resend Verification Link')}
         </Button>
 
         <button
@@ -624,7 +626,7 @@ export function CustomerOnboardingFlow({
           onClick={() => setCurrentScreen('REGISTER')}
           className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
         >
-          Change email address
+          {tp("Change email address")}
         </button>
       </div>
     </div>
@@ -654,7 +656,7 @@ export function CustomerOnboardingFlow({
         rightIcon={<ArrowRight className="w-4 h-4" />}
         onClick={() => setCurrentScreen('PROFILE')}
       >
-        Complete Basic Profile
+        {tp("Complete Basic Profile")}
       </Button>
     </div>
   );
@@ -682,7 +684,7 @@ export function CustomerOnboardingFlow({
         className="w-full"
         onClick={handleResendVerification}
       >
-        Send Fresh Verification Link
+        {tp("Send Fresh Verification Link")}
       </Button>
     </div>
   );
@@ -710,7 +712,7 @@ export function CustomerOnboardingFlow({
           size="md"
           onClick={() => setCurrentScreen('REGISTER')}
         >
-          Return to Registration
+          {tp("Return to Registration")}
         </Button>
       </div>
     </div>
@@ -727,7 +729,7 @@ export function CustomerOnboardingFlow({
           {selectedRole === 'BORROWER' ? 'Borrower Contact Profile' : 'Lender Contact Profile'}
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Minimum contact details required for account setup. Formal identity verification (KYC) occurs in subsequent steps.
+          {tp("Minimum contact details required for account setup. Formal identity verification (KYC) occurs in subsequent steps.")}
         </p>
       </div>
 
@@ -787,8 +789,8 @@ export function CustomerOnboardingFlow({
             title={tp('Risk notice for lenders')}
           >
             <p><LegalPhrase text={'Peer-to-peer lending is unsecured and carries the risk of losing your capital.'} /></p>
-            <p>Bankscart does not guarantee the return of principal or the payment of interest. Returns are not assured (RBI NBFC-P2P Directions, 2025, paragraph 46).</p>
-            <p>You choose each loan yourself; your money is never pooled or invested automatically.</p>
+            <p><LegalPhrase text={"Bankscart does not guarantee the return of principal or the payment of interest. Returns are not assured (RBI NBFC-P2P Directions, 2025, paragraph 46)."} /></p>
+            <p><LegalPhrase text={"You choose each loan yourself; your money is never pooled or invested automatically."} /></p>
           </AgreeToTerms>
         )}
 
@@ -826,7 +828,7 @@ export function CustomerOnboardingFlow({
       {/* Progress Stepper */}
       <div className="space-y-3">
         {[
-          { id: 'ROLE_SELECTION', label: tp('1. Role Selection'), desc: `Role selected as ${selectedRole}`, done: true },
+          { id: 'ROLE_SELECTION', label: tp('1. Role Selection'), desc: tpv('Role selected as {role}', { role: tp(String(selectedRole ?? '')) }), done: true },
           { id: 'ACCOUNT_REGISTRATION', label: tp('2. Account Creation'), desc: 'Credentials & Terms accepted', done: true },
           { id: 'EMAIL_VERIFICATION', label: tp('3. Email Verification'), desc: 'Single-use cryptographic confirmation', done: true },
           { id: 'BASIC_PROFILE', label: tp('4. Contact Profile'), desc: 'Name, phone & preferences saved', done: completedSteps.includes('BASIC_PROFILE') },
@@ -891,7 +893,7 @@ export function CustomerOnboardingFlow({
             size="lg"
             onClick={onCompleted}
           >
-            Dashboard
+            {tp("Dashboard")}
           </Button>
         )}
       </div>

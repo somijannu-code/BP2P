@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -50,7 +51,7 @@ export default function BorrowerDocumentsPage() {
       const res = await fetch('/api/v1/borrower/documents', { credentials: 'same-origin' });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to retrieve vaulted documents.');
+        throw apiError(data, 'Failed to retrieve vaulted documents.');
       }
       setDocuments(data.documents || []);
     })
@@ -100,7 +101,7 @@ export default function BorrowerDocumentsPage() {
           <DocumentUploadField
             label={tp('1. Identity / PAN Card')}
             documentType="PAN_CARD"
-            description="A clear photo or scan of your PAN card"
+            description={tp("A clear photo or scan of your PAN card")}
             onUploadSuccess={fetchDocuments}
           />
           <DocumentUploadField

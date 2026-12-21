@@ -24,7 +24,7 @@ import {
   FileCheck2,
   AlertCircle
 } from 'lucide-react';
-import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { friendlyErrorMessage, errorTextInUiLang } from '@/lib/ui/friendly-error';
 import { EmptyState } from '@/components/ui/EmptyState';
 
 function getCsrfHeaders(): Record<string, string> {
@@ -35,7 +35,7 @@ function getCsrfHeaders(): Record<string, string> {
 }
 
 export function LenderCommitmentPortfolioView() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [commitments, setCommitments] = useState<any[]>([]);
   const [exposure, setExposure] = useState<any | null>(null);
   const [totalCommittedPaise, setTotalCommittedPaise] = useState<string>('0');
@@ -128,7 +128,7 @@ export function LenderCommitmentPortfolioView() {
         setWithdrawalError(data.error || 'Failed to withdraw commitment.');
       }
     } catch (err: any) {
-      setWithdrawalError(err.message || 'Error executing withdrawal.');
+      setWithdrawalError(errorTextInUiLang(err, 'Error executing withdrawal.'));
     } finally {
       setWithdrawing(false);
     }
@@ -191,9 +191,9 @@ export function LenderCommitmentPortfolioView() {
             </div>
             <div className="text-xs text-slate-400">
               {exposure?.hasValidCaNetWorthCert ? (
-                <span className="text-credit font-medium">Net-worth certificate verified (₹50 lakh)</span>
+                <span className="text-credit font-medium">{tp("Net-worth certificate verified (₹50 lakh)")}</span>
               ) : (
-                <span className="text-ink-muted font-medium">Standard limit (₹10 lakh)</span>
+                <span className="text-ink-muted font-medium">{tp("Standard limit (₹10 lakh)")}</span>
               )}
             </div>
           </CardContent>
@@ -231,7 +231,7 @@ export function LenderCommitmentPortfolioView() {
             disabled={loading}
             leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
           >
-            Refresh
+            {tp("Refresh")}
           </Button>
         </CardHeader>
 
@@ -300,7 +300,7 @@ export function LenderCommitmentPortfolioView() {
                             onClick={() => handleOpenDetails(c)}
                             className="text-xs"
                           >
-                            Details
+                            {tp("Details")}
                           </Button>
                           {canWithdraw && (
                             <Button
@@ -313,7 +313,7 @@ export function LenderCommitmentPortfolioView() {
                               }}
                               className="text-rose-600 hover:text-rose-700 text-xs"
                             >
-                              Withdraw
+                              {tp("Withdraw")}
                             </Button>
                           )}
                         </td>
@@ -332,7 +332,7 @@ export function LenderCommitmentPortfolioView() {
         <Modal
           isOpen={true}
           onClose={() => setSelectedCommitment(null)}
-          title={`Commitment Details: ${selectedCommitment.commitmentUuid || selectedCommitment.id}`}
+          title={tpv('Commitment Details: {id}', { id: selectedCommitment.commitmentUuid || selectedCommitment.id })}
           description={tp('Everything that has happened to this commitment, and a record of your declarations')}
           maxWidth="2xl"
           footer={
@@ -427,7 +427,7 @@ export function LenderCommitmentPortfolioView() {
           isOpen={true}
           onClose={() => setWithdrawalCommitment(null)}
           title={tp('Withdraw this commitment')}
-          description={`₹${formatRupees(Number(withdrawalCommitment.commitmentAmountPaise || 0) / 100, false)} goes back to the loan for other lenders to fund`}
+          description={tpv('{amount} goes back to the loan for other lenders to fund', { amount: `₹${formatRupees(Number(withdrawalCommitment.commitmentAmountPaise || 0) / 100, false)}` })}
           maxWidth="md"
           footer={
             <div className="flex justify-end gap-2">
@@ -448,13 +448,12 @@ export function LenderCommitmentPortfolioView() {
         >
           <div className="space-y-3 text-sm">
             <p className="text-ink-soft dark:text-slate-400">
-              You can withdraw because this loan isn&apos;t fully funded yet. Your amount is released straight away and goes back to the
-              loan&apos;s listing.
+              {tp("You can withdraw because this loan isn't fully funded yet. Your amount is released straight away and goes back to the loan's listing.")}
             </p>
 
             <div className="space-y-1.5">
               <label htmlFor="withdraw-reason" className="block font-semibold text-ink dark:text-slate-300">
-                Reason (optional)
+                {tp("Reason (optional)")}
               </label>
               <textarea
                 id="withdraw-reason"

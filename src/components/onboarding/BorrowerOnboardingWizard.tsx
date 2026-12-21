@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 import React, { useState } from 'react';
@@ -132,7 +133,7 @@ export default function BorrowerOnboardingWizard() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Onboarding submission failed.');
+        throw apiError(data, 'Onboarding submission failed.');
       }
 
       setResult(data.result);
@@ -206,7 +207,7 @@ export default function BorrowerOnboardingWizard() {
           {step === 1 && (
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Personal Information (CIDR Match)</h3>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{tp("Personal Information (CIDR Match)")}</h3>
                 <p className="text-xs text-slate-500">{tp('Provide official identity details as recorded in DigiLocker / Aadhaar.')}</p>
               </div>
 
@@ -274,8 +275,8 @@ export default function BorrowerOnboardingWizard() {
           {step === 2 && (
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Financial Profile & PEP Status</h3>
-                <p className="text-xs text-slate-500">Declared income and regulatory Politically Exposed Person (PEP) check.</p>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{tp("Financial Profile & PEP Status")}</h3>
+                <p className="text-xs text-slate-500">{tp("Declared income and regulatory Politically Exposed Person (PEP) check.")}</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -322,7 +323,7 @@ export default function BorrowerOnboardingWizard() {
                     className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                   />
                   <div className="text-xs text-slate-700 dark:text-slate-300">
-                    <span className="font-semibold block">Politically Exposed Person (PEP) Declaration</span>
+                    <span className="font-semibold block">{tp("Politically Exposed Person (PEP) Declaration")}</span>
                     <span className="text-slate-500 block text-xs mt-0.5">
                       {tp('Tick if you or a close relative holds a prominent public office.')}
                     </span>
@@ -336,7 +337,7 @@ export default function BorrowerOnboardingWizard() {
           {step === 3 && (
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Banking & Direct Tax Coordinates</h3>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{tp("Banking & Direct Tax Coordinates")}</h3>
                 <p className="text-xs text-slate-500">{tp('Linked bank account for penny-drop verification and eNACH mandate.')}</p>
               </div>
 
@@ -399,17 +400,17 @@ export default function BorrowerOnboardingWizard() {
                 linkLabel="terms and data consents"
                 title={tp('Terms and data consents')}
               >
-                <p>By ticking the box you confirm each of the following (Digital Personal Data Protection Act, 2023):</p>
+                <p><LegalPhrase text={"By ticking the box you confirm each of the following (Digital Personal Data Protection Act, 2023):"} /></p>
                 <ol>
-                  <li>I accept the Terms of Service and how borrowing works on Bankscart (Model A).</li>
+                  <li><LegalPhrase text={"I accept the Terms of Service and how borrowing works on Bankscart (Model A)."} /></li>
                   <li><LegalPhrase text={'I have read the Privacy Notice and my rights under the DPDP Act, 2023.'} /></li>
-                  <li>You may verify my identity, including a search of the Central KYC (CKYC) registry.</li>
-                  <li>You may check my PAN and name with the Income Tax Department (via NSDL).</li>
-                  <li>You may confirm my bank account with a small test credit (IMPS penny drop) and a name match.</li>
-                  <li>You may get my credit report from CIBIL or Experian (Credit Information Companies (Regulation) Act, 2005).</li>
-                  <li>You may show my loan request to lenders without my name (anonymised listing, Model A).</li>
+                  <li><LegalPhrase text={"You may verify my identity, including a search of the Central KYC (CKYC) registry."} /></li>
+                  <li><LegalPhrase text={"You may check my PAN and name with the Income Tax Department (via NSDL)."} /></li>
+                  <li><LegalPhrase text={"You may confirm my bank account with a small test credit (IMPS penny drop) and a name match."} /></li>
+                  <li><LegalPhrase text={"You may get my credit report from CIBIL or Experian (Credit Information Companies (Regulation) Act, 2005)."} /></li>
+                  <li><LegalPhrase text={"You may show my loan request to lenders without my name (anonymised listing, Model A)."} /></li>
                 </ol>
-                <p>You can withdraw a consent later from Settings; some uses are needed to keep your account and loans running.</p>
+                <p><LegalPhrase text={"You can withdraw a consent later from Settings; some uses are needed to keep your account and loans running."} /></p>
               </AgreeToTerms>
             </div>
           )}
@@ -430,7 +431,7 @@ export default function BorrowerOnboardingWizard() {
               leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
               onClick={handleBack}
             >
-              Previous
+              {tp("Previous")}
             </Button>
           ) : (
             <div />
@@ -444,7 +445,7 @@ export default function BorrowerOnboardingWizard() {
               rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               onClick={handleNext}
             >
-              Next Step
+              {tp("Next Step")}
             </Button>
           )}
 
@@ -457,7 +458,7 @@ export default function BorrowerOnboardingWizard() {
               onClick={handleSubmit}
               rightIcon={<ShieldCheck className="w-4 h-4" />}
             >
-              Submit & Verify e-KYC
+              {tp("Submit & Verify e-KYC")}
             </Button>
           )}
 
@@ -466,7 +467,7 @@ export default function BorrowerOnboardingWizard() {
               href="/borrower"
               className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-semibold text-white dark:text-slate-900 hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
             >
-              Go to my borrower portal
+              {tp("Go to my borrower portal")}
             </Link>
           )}
         </CardFooter>

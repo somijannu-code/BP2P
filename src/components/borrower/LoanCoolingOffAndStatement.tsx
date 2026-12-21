@@ -1,6 +1,7 @@
 'use client';
 // Phase 73: on a borrower's loan page — exit within the cooling-off period, statement download,
 // and interest/principal paid per financial year.
+import { apiError } from '@/lib/client/api-error';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Download, LogOut } from 'lucide-react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
@@ -54,7 +55,7 @@ export function LoanCoolingOffAndStatement({ loanId }: { loanId: string }) {
         body: JSON.stringify({}),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) throw new Error(data.error || t('co.sendError'));
+      if (!res.ok || !data.success) throw apiError(data, t('co.sendError'));
       setMessage(t('co.sent'));
       setConfirming(false);
       await load();

@@ -1,4 +1,5 @@
 'use client';
+import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -31,7 +32,7 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderDocumentsPage() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [documents, setDocuments] = useState<any[]>([]);
   const [agreements, setAgreements] = useState<any[]>([]);
@@ -51,7 +52,7 @@ export default function LenderDocumentsPage() {
         return res.json();
       })
       .then((data) => {
-        if (!data.success) throw new Error(data.error || "Couldn't load documents. Please try again.");
+        if (!data.success) throw apiError(data, "Couldn't load documents. Please try again.");
         setDocuments(data.documents || []);
         setAgreements(data.agreements || []);
       })
@@ -94,10 +95,10 @@ export default function LenderDocumentsPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Document upload failed.');
+        throw apiError(data, 'Document upload failed.');
       }
 
-      setUploadSuccess(data.message || `Document '${selectedFile.name}' successfully encrypted and ingested into secure vault.`);
+      setUploadSuccess(tpv("Document '{name}' successfully encrypted and ingested into secure vault.", { name: selectedFile.name }));
       setSelectedFile(null);
       fetchDocuments();
     } catch (err: any) {
@@ -162,16 +163,16 @@ export default function LenderDocumentsPage() {
               onChange={(e) => setDocumentType(e.target.value)}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
-              <option value="CA_NETWORTH_CERTIFICATE">CA net-worth certificate (to raise your limit)</option>
+              <option value="CA_NETWORTH_CERTIFICATE">{tp("CA net-worth certificate (to raise your limit)")}</option>
               <option value="PAN_CARD">{tp('PAN Card Copy')}</option>
               <option value="BANK_STATEMENT">{tp('Bank Statement / Cancelled Cheque')}</option>
-              <option value="ITR_V">Income Tax Return (ITR-V)</option>
+              <option value="ITR_V">{tp("Income Tax Return (ITR-V)")}</option>
               <option value="PASSPORT">{tp('Passport / Identity Proof')}</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">Select File (PDF or Image)</label>
+            <label className="block text-xs font-bold text-slate-500 mb-1">{tp("Select File (PDF or Image)")}</label>
             <input
               type="file"
               accept=".pdf,.png,.jpg,.jpeg"
@@ -197,7 +198,7 @@ export default function LenderDocumentsPage() {
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs space-y-4 p-5">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
           <FolderLock className="w-4 h-4 text-indigo-600" />
-          Vaulted Identity & Financial Documents
+          {tp("Vaulted Identity & Financial Documents")}
         </h2>
 
         {loading ? (

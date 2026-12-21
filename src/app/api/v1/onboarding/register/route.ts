@@ -7,6 +7,7 @@
 
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 import { getDb } from '@/db/client';
 import { StagingAuthService } from '@/lib/auth/staging-auth-service';
 import { SessionManager } from '@/lib/auth/session';
@@ -18,6 +19,8 @@ import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export async function POST(req: NextRequest) {
   try {
+    const limited = await throttle(req, THROTTLE_RULES.signup);
+    if (limited) return limited;
     const body = await req.json();
     const email = (body.email || '').trim().toLowerCase();
     const password = body.password;

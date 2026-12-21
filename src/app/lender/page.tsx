@@ -6,6 +6,7 @@
 // no invented tenure, rate or purpose when a value is missing.
 // =============================================================================
 
+import { apiError } from '@/lib/client/api-error';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -54,7 +55,7 @@ export default function LenderDashboardPage() {
         return res.json();
       })
       .then((payload) => {
-        if (!payload.success) throw new Error(payload.error || "Couldn't load your home page. Please try again.");
+        if (!payload.success) throw apiError(payload, "Couldn't load your home page. Please try again.");
         setData(payload.data);
       })
       .catch((err) => {
@@ -152,7 +153,7 @@ export default function LenderDashboardPage() {
             href="/lender/limits"
             className="inline-flex items-center gap-1.5 rounded-lg border border-rule px-4 py-2 text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
           >
-            See my limits
+            {tp("See my limits")}
           </Link>
         </div>
       </section>
