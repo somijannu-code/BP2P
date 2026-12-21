@@ -48,11 +48,17 @@ const writeEvidence = () => {
   fs.mkdirSync(path.dirname(EVIDENCE_FILE), { recursive: true });
   fs.writeFileSync(EVIDENCE_FILE, JSON.stringify(evidence, null, 2) + '\n');
 };
+let changesApplied = false;
 const fail = (msg: string): never => {
   step('ABORTED', 'FAIL', redact(msg));
-  evidence.outcome = 'ABORTED_NO_CHANGES_APPLIED';
+  // Once the runner has run, schema changes may have been committed: never claim otherwise.
+  evidence.outcome = changesApplied ? 'APPLIED_UNEXPECTED_SET_CHECK_EVIDENCE' : 'ABORTED_NO_CHANGES_APPLIED';
   writeEvidence();
-  console.error(`\nAborted. No migration was applied. Evidence: ${path.relative(REPO, EVIDENCE_FILE)}`);
+  console.error(
+    changesApplied
+      ? `\nStopped AFTER applying migrations: the applied set differs from --expect. Review the evidence and the pre-migration backup. Evidence: ${path.relative(REPO, EVIDENCE_FILE)}`
+      : `\nAborted. No migration was applied. Evidence: ${path.relative(REPO, EVIDENCE_FILE)}`
+  );
   process.exit(1);
 };
 
@@ -116,12 +122,16 @@ async function main() {
     );
     const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => /^\d+_.+\.sql$/.test(f)).sort();
     const pending: string[] = [];
+    const preflightSums = new Map<string, string>();
     for (const f of files) {
       const v = f.split('_')[0];
       const sum = crypto.createHash('sha256').update(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8')).digest('hex');
       if (applied.has(v)) {
         if (applied.get(v) !== sum) fail(`Checksum mismatch for applied migration ${f}`);
-      } else pending.push(v);
+      } else {
+        pending.push(v);
+        preflightSums.set(f, sum);
+      }
     }
     step('MIGRATION_PREFLIGHT', 'PASS', { appliedCount: applied.size, pending });
     if (JSON.stringify(pending.sort()) !== JSON.stringify(expected)) {
@@ -172,7 +182,18 @@ async function main() {
     });
 
     // 5. Apply via the project's checksum-validated, transactional MigrationRunner
+    // The backup can take minutes: if migration files appeared or changed meanwhile, stop before applying anything.
+    const filesNow = fs.readdirSync(MIGRATIONS_DIR).filter((f) => /^\d+_.+\.sql$/.test(f)).sort();
+    const pendingNow = filesNow.map((f) => f.split('_')[0]).filter((v) => !applied.has(v)).sort();
+    if (JSON.stringify(pendingNow) !== JSON.stringify(expected)) {
+      fail(`Migration files changed during the backup: pending is now ${JSON.stringify(pendingNow)}, expected ${JSON.stringify(expected)}`);
+    }
+    for (const f of filesNow.filter((x) => expected.includes(x.split('_')[0]))) {
+      const sum = crypto.createHash('sha256').update(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8')).digest('hex');
+      if (preflightSums.get(f) !== sum) fail(`Migration file ${f} changed during the backup`);
+    }
     const runner = new MigrationRunner({ query: (sql: string, params?: any[]) => client.query(sql, params) as any } as any, MIGRATIONS_DIR);
+    changesApplied = true;
     const appliedNow = await runner.migrate();
     const appliedVersions = appliedNow.map((f) => f.split('_')[0]).sort();
     if (JSON.stringify(appliedVersions) !== JSON.stringify(expected)) fail(`Runner applied ${JSON.stringify(appliedNow)} (expected ${expected})`);
