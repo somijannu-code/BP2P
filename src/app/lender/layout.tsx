@@ -1,4 +1,6 @@
 import React from 'react';
+import { LanguageProvider } from '@/lib/i18n/client';
+import { getRequestLang } from '@/lib/i18n/server';
 import { LenderAppShell } from '@/components/lender/LenderAppShell';
 
 export const metadata = {
@@ -6,6 +8,11 @@ export const metadata = {
   description: 'Browse loans, choose what to fund and track your repayments.',
 };
 
-export default function LenderLayout({ children }: { children: React.ReactNode }) {
-  return <LenderAppShell>{children}</LenderAppShell>;
+export default async function LenderLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getRequestLang();
+  return (
+    <LanguageProvider initialLang={lang}>
+      <LenderAppShell>{children}</LenderAppShell>
+    </LanguageProvider>
+  );
 }

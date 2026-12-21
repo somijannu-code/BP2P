@@ -38,10 +38,12 @@ import { LenderPayinsPanel } from '@/components/lender/LenderPayinsPanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Money } from '@/components/ui/Money';
 import { formatPersonName } from '@/lib/ui/format';
+import { useI18n } from '@/lib/i18n/client';
 
 const inr = (rupees: number) => `₹${formatRupees(rupees)}`;
 
 export default function LenderDashboardPage() {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +92,7 @@ export default function LenderDashboardPage() {
   if (error || !data) {
     return (
       <LenderErrorState
-        title="Couldn't load your home page"
+        title={t('l.home.loadError')}
         message={error || 'Something went wrong. Please try again.'}
         onRetry={fetchDashboard}
       />
@@ -116,8 +118,8 @@ export default function LenderDashboardPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title={formatPersonName(lender.fullName) ? `Welcome, ${formatPersonName(lender.fullName)}` : 'Welcome'}
-        description="See how much you can still lend, the loans you've chosen, and what they've repaid."
+        title={formatPersonName(lender.fullName) ? t('l.home.welcome', { name: formatPersonName(lender.fullName) }) : t('l.home.welcomePlain')}
+        description={t('l.home.description')}
         badge={<KycStatusIndicator status={lender.kycStatus} />}
         actions={
           <button
@@ -133,7 +135,7 @@ export default function LenderDashboardPage() {
       {/* Hero: what the lender can still lend, and the next step */}
       <section aria-labelledby="limit-heading" className="grid gap-4 rounded-xl border border-rule bg-white p-5 dark:border-slate-800 dark:bg-slate-900 md:grid-cols-[1fr_auto] md:items-center">
         <div className="space-y-1">
-          <h2 id="limit-heading" className="text-sm font-medium text-ink-muted">You can still lend</h2>
+          <h2 id="limit-heading" className="text-sm font-medium text-ink-muted">{t('l.home.canLend')}</h2>
           <Money paise={limits.remainingHeadroomPaise} size="xl" />
           <p className="text-sm text-ink-muted">
             of your {inr(Number(limits.statutoryAggregateCapPaise) / 100)} limit across all P2P platforms. Up to ₹50,000 per borrower.
@@ -231,8 +233,8 @@ export default function LenderDashboardPage() {
 
           {recentCommitments.length === 0 ? (
             <LenderEmptyState
-              title="You haven't funded a loan yet"
-              description="Browse open loans, read each borrower's details, and choose the ones you want to fund."
+              title={t('l.home.noFundedTitle')}
+              description={t('l.home.noFundedBody')}
               actionText="Browse loans"
               actionHref="/lender/marketplace"
               icon={<Search className="w-6 h-6" />}
@@ -284,8 +286,8 @@ export default function LenderDashboardPage() {
 
           {activeInvestments.length === 0 ? (
             <LenderEmptyState
-              title="No active loans yet"
-              description="A loan becomes active once it is fully funded, everyone has signed the agreement and the money is paid out to the borrower."
+              title={t('l.home.noActiveTitle')}
+              description={t('l.home.noActiveBody')}
               actionText="See my commitments"
               actionHref="/lender/commitments"
               icon={<Wallet className="w-6 h-6" />}

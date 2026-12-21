@@ -31,9 +31,11 @@ export interface LoanFacts {
   installments: { id: string; dueDate: string; totalPaise: bigint; principalPaise: bigint; waived: boolean }[];
   payments: { installmentId: string; date: string; amountPaise: bigint; principalPaise: bigint }[];
   /** Set when the loan was written off (Phase 74): the lenders' recorded loss on that date. */
-  writeOff?: { on: string; principalPaise: bigint; interestPaise: bigint } | null;
+  writeOff?: { on: string; principalPaise: bigint; interestPaise: bigint; recoveries?: { on: string; amountPaise: bigint }[] } | null;
 }
 export interface CollectionFacts { receivedOn: string; mustClearBy: string; distributedOn: string | null }
+/** A lender pay-in (Phase 75): when it reached the Lenders' Escrow, its T+1 date, and when it left (paid out to the borrower, or refunded). */
+export interface PayinFacts { receivedOn: string; mustClearBy: string; movedOutOn: string | null }
 
 export function monthEnd(ym: string): string {
   const y = Number(ym.slice(0, 4));
@@ -49,7 +51,7 @@ function addMonth(ym: string, n: number): string {
 const pct = (num: bigint, den: bigint) => (den > 0n ? Number((num * 10000n) / den) / 100 : 0);
 
 /** One snapshot of the book as on a date. Pure: easy to test with a fixture. */
-export function snapshot(loans: LoanFacts[], collections: CollectionFacts[], asOn: string) {
+export function snapshot(loans: LoanFacts[], collections: CollectionFacts[], asOn: string, payins: PayinFacts[] = []) {
   const buckets: Record<DpdBucket, { loans: number; outstandingPaise: bigint }> = Object.fromEntries(
     DPD_BUCKETS.map((b) => [b, { loans: 0, outstandingPaise: 0n }])) as any;
   const cohorts = new Map<string, { disbursedPaise: bigint; loans: number; outstandingPaise: bigint; npaPaise: bigint }>();
@@ -62,7 +64,10 @@ export function snapshot(loans: LoanFacts[], collections: CollectionFacts[], asO
     if (l.writeOff && l.writeOff.on <= asOn) {
       // Written off: off the outstanding book. The loss is what was written off, less anything
       // recovered from the borrower after the write-off date.
-      const recovered = pays.filter((p) => p.date > (l.writeOff as { on: string }).on).reduce((t, p) => t + p.amountPaise, 0n);
+      // Recoveries recorded against the write-off (migration 064) when present; otherwise payments after the write-off date.
+      const recovered = l.writeOff.recoveries
+        ? l.writeOff.recoveries.filter((r) => r.on <= asOn).reduce((t, r) => t + r.amountPaise, 0n)
+        : pays.filter((p) => p.date > (l.writeOff as { on: string }).on).reduce((t, p) => t + p.amountPaise, 0n);
       const loss = l.writeOff.principalPaise + l.writeOff.interestPaise - recovered;
       losses += loss > 0n ? loss : 0n;
       const ck = l.disbursedOn.slice(0, 7);
@@ -105,6 +110,8 @@ export function snapshot(loans: LoanFacts[], collections: CollectionFacts[], asO
   }
   const due = collections.filter((c) => c.mustClearBy <= asOn);
   const met = due.filter((c) => c.distributedOn && c.distributedOn <= c.mustClearBy && c.distributedOn <= asOn).length;
+  const payinsDue = payins.filter((p) => p.mustClearBy <= asOn);
+  const payinsMet = payinsDue.filter((p) => p.movedOutOn && p.movedOutOn <= p.mustClearBy && p.movedOutOn <= asOn).length;
   return {
     asOn,
     loansDisbursed: count,
@@ -121,15 +128,17 @@ export function snapshot(loans: LoanFacts[], collections: CollectionFacts[], asO
     })),
     lossesBorneByLendersPaise: losses.toString(),
     escrowT1: { repaymentsDue: due.length, passedOnWithinT1: met, adherencePct: due.length ? Math.round((met * 10000) / due.length) / 100 : null },
+    payinT1: { payinsDue: payinsDue.length, movedWithinT1: payinsMet, adherencePct: payinsDue.length ? Math.round((payinsMet * 10000) / payinsDue.length) / 100 : null },
   };
 }
 
-export async function loadPerformanceFacts(db: Db): Promise<{ loans: LoanFacts[]; collections: CollectionFacts[] }> {
+export async function loadPerformanceFacts(db: Db): Promise<{ loans: LoanFacts[]; collections: CollectionFacts[]; payins: PayinFacts[] }> {
   const ag = (await db.query(
     `SELECT a.id, a.principal_amount_paise, d.value_date FROM p2p_loan_agreements a
        JOIN LATERAL (SELECT value_date FROM p2p_disbursements dx WHERE dx.agreement_id = a.id AND dx.status = 'SETTLED' ORDER BY dx.id DESC LIMIT 1) d ON TRUE
       WHERE d.value_date IS NOT NULL;`)).rows;
-  if (ag.length === 0) return { loans: [], collections: [] };
+  const payins = await loadPayinFacts(db);
+  if (ag.length === 0) return { loans: [], collections: [], payins };
   const ids = ag.map((r) => String(r.id));
   const inst = (await db.query(
     `SELECT id, agreement_id, due_date, total_installment_paise, scheduled_principal_paise, status FROM p2p_repayment_installments
@@ -155,14 +164,41 @@ export async function loadPerformanceFacts(db: Db): Promise<{ loans: LoanFacts[]
   const wos = hasWriteOffs ? (await db.query(
     `SELECT agreement_id, written_off_on, principal_paise, interest_paise FROM p2p_loan_write_offs
       WHERE status = 'WRITTEN_OFF' AND agreement_id::text = ANY($1::text[]);`, [ids])).rows : [];
+  const hasRecoveries = hasWriteOffs && (await db.query(`SELECT to_regclass('public.p2p_write_off_recoveries') IS NOT NULL AS ok;`)).rows[0]?.ok === true;
+  const recs = hasRecoveries ? (await db.query(
+    `SELECT r.agreement_id, r.received_on, (r.principal_paise + r.interest_paise) AS amount FROM p2p_write_off_recoveries r
+       JOIN p2p_loan_write_offs w ON w.id = r.write_off_id AND w.status = 'WRITTEN_OFF'
+      WHERE r.agreement_id::text = ANY($1::text[]);`, [ids])).rows : [];
   for (const w of wos) {
     const l = loans.find((x) => x.id === String(w.agreement_id));
-    if (l) l.writeOff = { on: indiaDate(w.written_off_on) as string, principalPaise: BigInt(w.principal_paise), interestPaise: BigInt(w.interest_paise) };
+    if (l) {
+      l.writeOff = {
+        on: indiaDate(w.written_off_on) as string, principalPaise: BigInt(w.principal_paise), interestPaise: BigInt(w.interest_paise),
+        ...(hasRecoveries ? { recoveries: recs.filter((r) => String(r.agreement_id) === l.id).map((r) => ({ on: indiaDate(r.received_on) as string, amountPaise: BigInt(r.amount) })) } : {}),
+      };
+    }
   }
   const collections = (await db.query(`SELECT received_on, must_clear_by, distributed_on FROM p2p_borrower_collections;`)).rows.map((c) => ({
     receivedOn: indiaDate(c.received_on) as string, mustClearBy: indiaDate(c.must_clear_by) as string, distributedOn: indiaDate(c.distributed_on),
   }));
-  return { loans, collections };
+  return { loans, collections, payins };
+}
+
+/**
+ * Lender pay-ins that reached the Lenders' Escrow, with the date the money left it: the settled
+ * disbursement's value date (ALLOCATED) or the refund date (REFUNDED). Still held: null.
+ */
+async function loadPayinFacts(db: Db): Promise<PayinFacts[]> {
+  const rows = (await db.query(
+    `SELECT p.status, p.received_on, p.must_clear_by, p.refunded_on, d.value_date, d.status AS disbursement_status
+       FROM p2p_lender_payins p LEFT JOIN p2p_disbursements d ON d.id = p.allocated_disbursement_id
+      WHERE p.received_on IS NOT NULL AND p.must_clear_by IS NOT NULL;`).catch(() => ({ rows: [] as any[] }))).rows;
+  return rows.map((r) => ({
+    receivedOn: indiaDate(r.received_on) as string,
+    mustClearBy: indiaDate(r.must_clear_by) as string,
+    movedOutOn: r.status === 'REFUNDED' ? indiaDate(r.refunded_on)
+      : r.status === 'ALLOCATED' && r.disbursement_status === 'SETTLED' ? indiaDate(r.value_date) : null,
+  }));
 }
 
 /** Month-end snapshots (latest first, at most `months`), plus today's position. */
@@ -181,7 +217,7 @@ export async function portfolioPerformance(db: Db, opts: { months?: number; toda
       const asOn = monthEnd(ym);
       // Published month-end figures are read back as stored, so history does not change afterwards.
       const s = stored.get(asOn);
-      monthly.push(s ? { ...s, source: 'STORED' } : { ...snapshot(facts.loans, facts.collections, asOn), source: 'COMPUTED' });
+      monthly.push(s ? { ...s, source: 'STORED' } : { ...snapshot(facts.loans, facts.collections, asOn, facts.payins), source: 'COMPUTED' });
       ym = addMonth(ym, -1);
     }
   }
@@ -189,7 +225,7 @@ export async function portfolioPerformance(db: Db, opts: { months?: number; toda
     generatedOn: today,
     sandbox: (process.env.FINANCIAL_ENVIRONMENT || 'sandbox') !== 'production',
     npaDefinition: `A loan is a non-performing asset (NPA) when any instalment is more than ${NPA_DPD_THRESHOLD} days past due. NPA % is the share of outstanding principal.`,
-    current: snapshot(facts.loans, facts.collections, today),
+    current: snapshot(facts.loans, facts.collections, today, facts.payins),
     monthly,
     rbiCaveat: RBI_CAVEAT,
     registeredNameLine: REGISTERED_NAME_LINE,
@@ -228,7 +264,7 @@ export async function storeMonthEndSnapshots(db: Db, opts: { today?: string; by?
   for (let n = 0; n < 12 && ym >= first.slice(0, 7); n++, ym = addMonth(ym, -1)) {
     const asOn = monthEnd(ym);
     if (asOn >= today) continue;
-    const snap = snapshot(facts.loans, facts.collections, asOn);
+    const snap = snapshot(facts.loans, facts.collections, asOn, facts.payins);
     const r = await db.query(
       `INSERT INTO p2p_portfolio_snapshots (as_on, period_month, snapshot, computed_by) VALUES ($1, $2, $3::jsonb, $4)
        ON CONFLICT (as_on) DO NOTHING RETURNING id;`, [asOn, ym, JSON.stringify(snap), opts.by || 'PORTFOLIO_SNAPSHOT']);

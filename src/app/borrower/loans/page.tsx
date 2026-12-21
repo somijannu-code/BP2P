@@ -25,6 +25,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { useI18n } from '@/lib/i18n/client';
 
 // Row shape returned by GET /api/v1/servicing/loans (loan_servicing_accounts + loans).
 interface ServicingLoan {
@@ -42,6 +43,7 @@ interface ServicingLoan {
 }
 
 export default function BorrowerLoansPage() {
+  const { t } = useI18n();
   const [loans, setLoans] = useState<ServicingLoan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,8 +90,8 @@ export default function BorrowerLoansPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="My loans"
-        description="Loans that have been paid out to you, what is left to repay, and your EMIs."
+        title={t('b.loans.title')}
+        description={t('b.loans.description')}
         breadcrumbs={[{ label: 'My loans' }]}
         actions={
           <div className="flex items-center gap-2">
@@ -111,7 +113,7 @@ export default function BorrowerLoansPage() {
         }
       />
 
-      {error && <ErrorState title="We couldn't load your loans" message={error} onRetry={fetchLoans} />}
+      {error && <ErrorState title={t('b.loans.loadError')} message={error} onRetry={fetchLoans} />}
 
       {/* Summary — only once there is a loan */}
       {loans.length > 0 && (
@@ -153,7 +155,7 @@ export default function BorrowerLoansPage() {
       ) : loans.length === 0 ? (
         <div className="p-12 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <CreditCard className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-          <h2 className="text-base font-semibold text-ink dark:text-slate-200">No loans yet</h2>
+          <h2 className="text-base font-semibold text-ink dark:text-slate-200">{t('b.loans.none')}</h2>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
             When a request is fully funded and the money is paid out to you, the loan appears here.
           </p>

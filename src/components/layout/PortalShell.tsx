@@ -14,6 +14,7 @@ import { Bell, LogOut, Menu, X } from 'lucide-react';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { SandboxRibbon } from '@/components/ui/SandboxRibbon';
 import { usePageTitle } from '@/lib/ui/use-page-title';
+import { useI18n, LanguageSwitch } from '@/lib/i18n/client';
 
 export interface PortalNavItem {
   label: string;
@@ -42,6 +43,8 @@ export interface PortalShellProps {
   sidebarNote?: React.ReactNode;
   onSignOut: () => void | Promise<void>;
   signingOut?: boolean;
+  /** Phase 75: show the English / हिन्दी switch (customer portals only). */
+  showLanguageSwitch?: boolean;
   children: React.ReactNode;
 }
 
@@ -82,9 +85,11 @@ export function PortalShell({
   sidebarNote,
   onSignOut,
   signingOut = false,
+  showLanguageSwitch = false,
   children,
 }: PortalShellProps) {
   const pathname = usePathname();
+  const { t, lang } = useI18n();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const all = groups.flatMap((g) => g.items);
   const current = all
@@ -110,7 +115,7 @@ export function PortalShell({
       className={`inline-flex items-center gap-1.5 rounded-lg border border-rule px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 ${extra}`}
     >
       <LogOut className="h-4 w-4" aria-hidden="true" />
-      {signingOut ? 'Signing out…' : 'Sign out'}
+      {signingOut ? t('shell.signingOut') : t('shell.signOut')}
     </button>
   );
 
@@ -134,7 +139,7 @@ export function PortalShell({
               type="button"
               onClick={() => setDrawerOpen(true)}
               className="md:hidden rounded-lg p-2 text-ink-soft hover:bg-slate-100 dark:text-slate-300"
-              aria-label="Open menu"
+              aria-label={t('shell.openMenu')}
               aria-expanded={drawerOpen}
             >
               <Menu className="h-5 w-5" />
@@ -150,7 +155,7 @@ export function PortalShell({
               <Link
                 href={notificationsHref}
                 className="relative rounded-lg p-2 text-ink-soft hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                aria-label={unreadCount > 0 ? t('shell.notificationsUnread', { count: unreadCount }) : t('shell.notifications')}
               >
                 <Bell className="h-5 w-5" />
                 {unreadCount > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand-600 ring-2 ring-white" />}
@@ -165,6 +170,7 @@ export function PortalShell({
                 {primaryAction.label}
               </Link>
             )}
+            {showLanguageSwitch && <LanguageSwitch className="hidden sm:inline-flex" />}
             {signOutButton('hidden md:inline-flex')}
           </div>
         </div>
@@ -177,17 +183,20 @@ export function PortalShell({
         </aside>
 
         {drawerOpen && (
-          <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-            <button type="button" aria-label="Close menu" className="fixed inset-0 bg-ink/50" onClick={() => setDrawerOpen(false)} />
+          <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label={t('shell.menu')}>
+            <button type="button" aria-label={t('shell.closeMenu')} className="fixed inset-0 bg-ink/50" onClick={() => setDrawerOpen(false)} />
             <div className="relative flex h-full w-72 flex-col gap-3 overflow-y-auto bg-white p-4 shadow-xl dark:bg-[#111827]">
               <div className="flex items-center justify-between border-b border-rule pb-3">
                 <BankscartLogo variant="full" size="sm" />
-                <button type="button" onClick={() => setDrawerOpen(false)} className="rounded-lg p-1 text-ink-muted hover:bg-slate-100" aria-label="Close menu">
+                <button type="button" onClick={() => setDrawerOpen(false)} className="rounded-lg p-1 text-ink-muted hover:bg-slate-100" aria-label={t('shell.closeMenu')}>
                   <X className="h-5 w-5" />
                 </button>
               </div>
               <nav aria-label={`${portalLabel} navigation`} className="space-y-2">{navGroups(() => setDrawerOpen(false))}</nav>
-              <div className="mt-auto border-t border-rule pt-3">{signOutButton('w-full justify-center')}</div>
+              <div className="mt-auto space-y-2 border-t border-rule pt-3">
+                {showLanguageSwitch && <LanguageSwitch className="w-full justify-center" />}
+                {signOutButton('w-full justify-center')}
+              </div>
             </div>
           </div>
         )}
@@ -195,19 +204,30 @@ export function PortalShell({
         <main id="main" className="min-w-0 flex-1 p-4 pb-24 sm:p-8 md:pb-10">
           {children}
           <footer className="mt-10 border-t border-rule pt-4 text-xs leading-relaxed text-ink-muted dark:border-slate-800 dark:text-slate-400">
-            <p>{REGISTERED_NAME_LINE}</p>
-            <p className="mt-1">{RBI_CAVEAT}</p>
+            {lang === 'hi' ? (
+              <>
+                <p>{t('shell.registeredName')}</p>
+                <p className="mt-1">{t('shell.rbiCaveat')}</p>
+                <p className="mt-1 italic">{t('lang.legalNote')}</p>
+                <p lang="en" className="mt-1">{REGISTERED_NAME_LINE} {RBI_CAVEAT}</p>
+              </>
+            ) : (
+              <>
+                <p>{REGISTERED_NAME_LINE}</p>
+                <p className="mt-1">{RBI_CAVEAT}</p>
+              </>
+            )}
             <p className="mt-1">
-              <Link href="/portfolio-performance" className="font-medium text-brand-700 hover:underline dark:text-brand-300">Portfolio performance</Link>
+              <Link href="/portfolio-performance" className="font-medium text-brand-700 hover:underline dark:text-brand-300">{t('shell.portfolioPerformance')}</Link>
               {' · '}
-              <Link href="/help" className="font-medium text-brand-700 hover:underline dark:text-brand-300">Help centre</Link>
+              <Link href="/help" className="font-medium text-brand-700 hover:underline dark:text-brand-300">{t('shell.helpCentre')}</Link>
             </p>
           </footer>
         </main>
       </div>
 
       {mobileTabs && mobileTabs.length > 0 && (
-        <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-30 grid border-t border-rule bg-white/95 backdrop-blur md:hidden dark:border-slate-800 dark:bg-[#111827]/95" style={{ gridTemplateColumns: `repeat(${mobileTabs.length}, minmax(0, 1fr))` }}>
+        <nav aria-label={t('shell.quickNav')} className="fixed inset-x-0 bottom-0 z-30 grid border-t border-rule bg-white/95 backdrop-blur md:hidden dark:border-slate-800 dark:bg-[#111827]/95" style={{ gridTemplateColumns: `repeat(${mobileTabs.length}, minmax(0, 1fr))` }}>
           {mobileTabs.map((t) => {
             const active = isActive(pathname, t);
             return (

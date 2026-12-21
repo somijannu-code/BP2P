@@ -85,7 +85,8 @@ export async function runPhase74FundingTests(): Promise<SuiteResult> {
     !/escrow_transfer|INSERT INTO p2p_lender_payins|auto.?invest|reallocat/i.test(job.replace(/^\/\/.*$/gm, '')) && /FOR UPDATE/.test(job));
   check('74F.11 apply form offers EMI days 1-10; KFS, listing fees and repayments page show the late charge',
     /preferredEmiDay: formData\.emiDay/.test(read('src/app/borrower/apply/page.tsx'))
-      && /Late payment charge/.test(read('src/components/borrower/KeyFactStatement.tsx'))
+      && (/Late payment charge/.test(read('src/components/borrower/KeyFactStatement.tsx'))
+        || (/kfs\.lateCharge/.test(read('src/components/borrower/KeyFactStatement.tsx')) && /'kfs\.lateCharge': 'Late payment charge'/.test(read('src/lib/i18n/en.ts'))))
       && /borrowerLatePayment/.test(read('src/components/lender/ListingInsightsPanels.tsx'))
       && /LatePaymentChargeNotice/.test(read('src/app/borrower/repayments/page.tsx')));
   check('74F.12 marketplace shows when funding closes', /Funding closes/.test(read('src/app/lender/marketplace/page.tsx')) && /fundingClosesOn/.test(read('src/components/lender/ListingInsightsPanels.tsx')));

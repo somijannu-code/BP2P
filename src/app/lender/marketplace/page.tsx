@@ -29,6 +29,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Money } from '@/components/ui/Money';
 import { humanizeCode } from '@/lib/ui/format';
 import { INCOME_BRACKETS } from '@/lib/marketplace/taxonomy';
+import { useI18n } from '@/lib/i18n/client';
 
 // Phase 73: same purposes the borrower chooses from on the application form.
 const PURPOSES: Array<[string, string]> = [
@@ -49,6 +50,7 @@ const FUNDING_RANGES: Record<string, [number, number] | null> = {
 };
 
 export default function LenderMarketplacePage() {
+  const { t } = useI18n();
   const [listings, setListings] = useState<any[]>([]);
   const kycVerified = useLenderKycVerified();
   const [loading, setLoading] = useState<boolean>(true);
@@ -142,7 +144,7 @@ export default function LenderMarketplacePage() {
     <div className="space-y-6">
       {/* Page Header */}
       <LenderPageHeader
-        title="Browse loans"
+        title={t('l.mkt.title')}
         description={`Loans checked by our credit team. Choose the ones you want to fund. Interest rates: ${PRICING_POLICY_NOTICE.toLowerCase()}`}
         badge={
           <span className="inline-flex items-center gap-1 rounded-full bg-credit-soft px-2.5 py-0.5 text-xs font-semibold text-credit">
@@ -154,7 +156,7 @@ export default function LenderMarketplacePage() {
             <button
               onClick={fetchListings}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Refresh"
+              title={t('common.refresh')}
               aria-label="Refresh loans"
             >
               <RefreshCw className="w-4 h-4" aria-hidden="true" />
@@ -306,7 +308,7 @@ export default function LenderMarketplacePage() {
       </div>
 
       {/* Error state */}
-      {error && <LenderErrorState title="Couldn't load open loans" message={error} onRetry={fetchListings} />}
+      {error && <LenderErrorState title={t('l.mkt.loadError')} message={error} onRetry={fetchListings} />}
 
       {/* Loading state */}
       {loading && !error && (
@@ -322,15 +324,15 @@ export default function LenderMarketplacePage() {
         (filtersActive ? (
           <EmptyState
             icon={<Filter className="w-6 h-6" />}
-            title="No loans match these filters"
-            description="Try a different grade or length, or clear the filters to see every open loan."
+            title={t('l.mkt.noMatchTitle')}
+            description={t('l.mkt.noMatchBody')}
             action={{ label: 'Clear filters', onClick: clearFilters }}
           />
         ) : (
           <EmptyState
             icon={<Search className="w-6 h-6" />}
-            title="No loans are open for funding right now"
-            description="New loans appear here after our credit team approves them. Check back soon."
+            title={t('l.mkt.noneTitle')}
+            description={t('l.mkt.noneBody')}
           />
         ))}
 

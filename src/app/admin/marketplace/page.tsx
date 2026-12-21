@@ -11,6 +11,7 @@ import {
 } from '@/components/admin/AdminComponents';
 import { formatRupees } from '@/lib/utils';
 import { ListingPipeline } from '@/components/admin/ListingPipeline';
+import { ListingDeadlineExtensionPanel } from '@/components/admin/ListingDeadlineExtensionPanel';
 
 export default function AdminMarketplaceOversightPage() {
   const [listings, setListings] = useState<any[]>([]);
@@ -60,6 +61,8 @@ export default function AdminMarketplaceOversightPage() {
       />
 
       <ListingPipeline onChanged={load} />
+
+      <ListingDeadlineExtensionPanel />
 
       {msg && <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900">{msg}</div>}
 

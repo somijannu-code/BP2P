@@ -27,6 +27,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { useI18n } from '@/lib/i18n/client';
 
 interface LoanRequestItem {
   id: string | number;
@@ -40,6 +41,7 @@ interface LoanRequestItem {
 }
 
 export default function BorrowerApplicationsPage() {
+  const { t, lang } = useI18n();
   const [applications, setApplications] = useState<LoanRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -107,8 +109,8 @@ export default function BorrowerApplicationsPage() {
   return (
     <div className="space-y-6">
       <BorrowerPageHeader
-        title="My applications"
-        description="Every loan request you have started or sent, and where each one is now."
+        title={t('b.apps.title')}
+        description={t('b.apps.description')}
         breadcrumbs={[{ label: 'Applications' }]}
         actions={
           <div className="flex items-center gap-2">
@@ -116,7 +118,7 @@ export default function BorrowerApplicationsPage() {
               onClick={() => fetchApplications(true)}
               disabled={refreshing || loading}
               className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
-              title="Refresh applications"
+              title={t('b.apps.refresh')}
               aria-label="Refresh applications"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-600' : ''}`} />
@@ -167,7 +169,7 @@ export default function BorrowerApplicationsPage() {
           <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
           <input
             type="text"
-            placeholder="Search by reference or purpose"
+            placeholder={t('b.apps.search')}
             aria-label="Search applications"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -198,7 +200,7 @@ export default function BorrowerApplicationsPage() {
       </div>
 
       {/* Error State */}
-      {error && <ErrorState title="We couldn't load your applications" message={error} onRetry={fetchApplications} />}
+      {error && <ErrorState title={t('b.apps.loadError')} message={error} onRetry={fetchApplications} />}
 
       {/* Applications List */}
       {loading ? (
@@ -209,7 +211,7 @@ export default function BorrowerApplicationsPage() {
       ) : filteredApps.length === 0 ? (
         <div className="p-12 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <FileText className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-          <h2 className="text-base font-semibold text-ink dark:text-slate-200">{filterStatus !== 'ALL' || searchQuery ? 'Nothing matches' : 'No applications yet'}</h2>
+          <h2 className="text-base font-semibold text-ink dark:text-slate-200">{filterStatus !== 'ALL' || searchQuery ? t('b.apps.nothingMatches') : t('b.apps.none')}</h2>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
             {filterStatus !== 'ALL' || searchQuery
               ? 'Try a different search or choose All.'
@@ -243,7 +245,7 @@ export default function BorrowerApplicationsPage() {
                     <ApplicationStatusBadge status={app.status} />
                     {app.riskGrade && (
                       <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
-                        {statusLabel(String(app.riskGrade).startsWith('GRADE_') ? app.riskGrade : `GRADE_${app.riskGrade}`)}
+                        {statusLabel(String(app.riskGrade).startsWith('GRADE_') ? app.riskGrade : `GRADE_${app.riskGrade}`, lang)}
                       </span>
                     )}
                   </div>

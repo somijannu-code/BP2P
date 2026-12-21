@@ -158,6 +158,8 @@ import { runPhase73SettlementTests } from './phase-73/cooling-off-settlement-and
 import { runPhase74PolishTests } from './phase-74/polish.test';
 import { runPhase74FundingTests } from './phase-74/funding-window-emi-day.test';
 import { runPhase74HelpTests } from './phase-74/help-snapshots-writeoff.test';
+import { runPhase75OpsTests } from './phase-75/extension-recovery-t1.test';
+import { runPhase75HindiTests } from './phase-75/hindi.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -327,6 +329,8 @@ async function main() {
     { name: 'Phase 74 polish and borrower follow-ups', fn: runPhase74PolishTests },
     { name: 'Phase 74 funding window, EMI day, penal charges', fn: runPhase74FundingTests },
     { name: 'Phase 74 help centre, snapshots, write-off', fn: runPhase74HelpTests },
+    { name: 'Phase 75 deadline extension, write-off recovery, pay-in T+1', fn: runPhase75OpsTests },
+    { name: 'Phase 75 Hindi language support', fn: runPhase75HindiTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

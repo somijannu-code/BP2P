@@ -30,8 +30,10 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Money } from '@/components/ui/Money';
 import { humanizeCode } from '@/lib/ui/format';
 import { ListingInsightsPanels } from '@/components/lender/ListingInsightsPanels';
+import { useI18n } from '@/lib/i18n/client';
 
 export default function OpportunityDetailPage() {
+  const { t } = useI18n();
   const params = useParams();
   const id = params?.id as string;
 
@@ -84,7 +86,7 @@ export default function OpportunityDetailPage() {
   if (error || !data) {
     return (
       <LenderErrorState
-        title="Couldn't load this loan"
+        title={t('l.listing.loadError')}
         message={error || 'This loan may have closed or been removed.'}
         onRetry={fetchDetails}
       />
@@ -115,7 +117,7 @@ export default function OpportunityDetailPage() {
       {/* Header */}
       <LenderPageHeader
         title={`${purpose} · ${opp.anonymizedBorrowerCode || `loan ${opp.id}`}`}
-        description="Read the key facts and the borrower's profile, then decide whether to fund this loan and how much."
+        description={t('l.listing.description')}
         badge={<RiskGradeBadge grade={opp.riskGrade || ''} />}
         actions={
           <div className="flex items-center gap-2">

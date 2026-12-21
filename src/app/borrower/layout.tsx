@@ -1,4 +1,6 @@
 import React from 'react';
+import { LanguageProvider } from '@/lib/i18n/client';
+import { getRequestLang } from '@/lib/i18n/server';
 import { BorrowerAppShell } from '@/components/borrower/BorrowerAppShell';
 
 export const metadata = {
@@ -6,6 +8,11 @@ export const metadata = {
   description: 'Apply for a personal loan, sign agreements and manage repayments.',
 };
 
-export default function BorrowerLayout({ children }: { children: React.ReactNode }) {
-  return <BorrowerAppShell>{children}</BorrowerAppShell>;
+export default async function BorrowerLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getRequestLang();
+  return (
+    <LanguageProvider initialLang={lang}>
+      <BorrowerAppShell>{children}</BorrowerAppShell>
+    </LanguageProvider>
+  );
 }

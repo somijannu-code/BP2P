@@ -13,6 +13,7 @@ import { CheckCircle2, Clock, Landmark } from 'lucide-react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { useI18n } from '@/lib/i18n/client';
 
 interface Installment {
   id: string;
@@ -47,6 +48,7 @@ const COLLECTION_LABEL: Record<Collection['status'], string> = {
 };
 
 export function BorrowerEmiPaymentsPanel() {
+  const { lang } = useI18n();
   const [installments, setInstallments] = useState<Installment[] | null>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -156,7 +158,7 @@ export function BorrowerEmiPaymentsPanel() {
                     <td className="py-2 px-3">
                       <span className="inline-flex items-center gap-1">
                         {i.status === 'PAID' ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Clock className="w-3.5 h-3.5 text-amber-600" />}
-                        {statusLabel(i.status)}
+                        {statusLabel(i.status, lang)}
                       </span>
                     </td>
                     <td className="py-2 px-3 text-right">

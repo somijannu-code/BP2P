@@ -26,50 +26,58 @@ import {
 } from 'lucide-react';
 import { PortalShell, PortalNavGroup, PortalNavItem } from '@/components/layout/PortalShell';
 import { getLenderCsrfHeaders } from '@/components/lender/LenderComponents';
+import { useI18n } from '@/lib/i18n/client';
 
-const HOME: PortalNavItem = { label: 'Home', href: '/lender', icon: <Home />, exact: true };
-const BROWSE: PortalNavItem = { label: 'Browse loans', short: 'Browse', href: '/lender/marketplace', icon: <Search /> };
-const COMMITMENTS: PortalNavItem = { label: 'My commitments', short: 'Committed', href: '/lender/commitments', icon: <CheckSquare /> };
-const REPAYMENTS: PortalNavItem = { label: 'Repayments', short: 'Repaid', href: '/lender/repayments', icon: <Receipt /> };
-const PROFILE: PortalNavItem = { label: 'Profile', href: '/lender/profile', icon: <UserCheck /> };
+type T = ReturnType<typeof useI18n>['t'];
 
-const GROUPS: PortalNavGroup[] = [
-  { items: [HOME] },
-  {
-    label: 'Lend',
-    items: [
-      BROWSE,
-      COMMITMENTS,
-      { label: 'My loans', href: '/lender/investments', icon: <Wallet /> },
-      REPAYMENTS,
-      { label: 'Portfolio', href: '/lender/analytics', icon: <PieChart /> },
-      { label: 'Statements', href: '/lender/transactions', icon: <FileText /> },
-    ],
-  },
-  {
-    label: 'You',
-    items: [
-      { label: 'Agreements', href: '/lender/agreements', icon: <FileCheck2 /> },
-      { label: 'Investment limits', href: '/lender/limits', icon: <Coins /> },
-      PROFILE,
-      { label: 'Identity check', href: '/lender/kyc', icon: <ShieldCheck /> },
-      { label: 'Documents', href: '/lender/documents', icon: <FolderLock /> },
-    ],
-  },
-  {
-    label: 'Help',
-    items: [
-      { label: 'Notifications', href: '/lender/notifications', icon: <Bell /> },
-      { label: 'Help and complaints', href: '/lender/support', icon: <LifeBuoy /> },
-      { label: 'Settings', href: '/lender/settings', icon: <Settings /> },
-    ],
-  },
-];
+function buildNav(t: T) {
+  const HOME: PortalNavItem = { label: t('nav.home'), href: '/lender', icon: <Home />, exact: true };
+  const BROWSE: PortalNavItem = { label: t('nav.l.browse'), short: t('nav.l.browseShort'), href: '/lender/marketplace', icon: <Search /> };
+  const COMMITMENTS: PortalNavItem = { label: t('nav.l.commitments'), short: t('nav.l.commitmentsShort'), href: '/lender/commitments', icon: <CheckSquare /> };
+  const REPAYMENTS: PortalNavItem = { label: t('nav.l.repayments'), short: t('nav.l.repaymentsShort'), href: '/lender/repayments', icon: <Receipt /> };
+  const PROFILE: PortalNavItem = { label: t('nav.profile'), href: '/lender/profile', icon: <UserCheck /> };
+
+  const groups: PortalNavGroup[] = [
+    { items: [HOME] },
+    {
+      label: t('nav.l.groupLend'),
+      items: [
+        BROWSE,
+        COMMITMENTS,
+        { label: t('nav.myLoans'), href: '/lender/investments', icon: <Wallet /> },
+        REPAYMENTS,
+        { label: t('nav.l.portfolio'), href: '/lender/analytics', icon: <PieChart /> },
+        { label: t('nav.l.statements'), href: '/lender/transactions', icon: <FileText /> },
+      ],
+    },
+    {
+      label: t('nav.groupYou'),
+      items: [
+        { label: t('nav.agreements'), href: '/lender/agreements', icon: <FileCheck2 /> },
+        { label: t('nav.l.limits'), href: '/lender/limits', icon: <Coins /> },
+        PROFILE,
+        { label: t('nav.identityCheck'), href: '/lender/kyc', icon: <ShieldCheck /> },
+        { label: t('nav.documents'), href: '/lender/documents', icon: <FolderLock /> },
+      ],
+    },
+    {
+      label: t('nav.groupHelp'),
+      items: [
+        { label: t('nav.notifications'), href: '/lender/notifications', icon: <Bell /> },
+        { label: t('nav.helpComplaints'), href: '/lender/support', icon: <LifeBuoy /> },
+        { label: t('nav.settings'), href: '/lender/settings', icon: <Settings /> },
+      ],
+    },
+  ];
+  return { groups, mobileTabs: [HOME, BROWSE, COMMITMENTS, REPAYMENTS, PROFILE] };
+}
 
 export function LenderAppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [unread, setUnread] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
+  const { t } = useI18n();
+  const { groups, mobileTabs } = buildNav(t);
 
   useEffect(() => {
     fetch('/api/v1/notifications', { credentials: 'same-origin' })
@@ -98,14 +106,15 @@ export function LenderAppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <PortalShell
-      portalLabel="Lender"
+      portalLabel={t('nav.l.portal')}
       homeHref="/lender"
-      groups={GROUPS}
-      primaryAction={{ label: 'Browse loans', href: '/lender/marketplace', icon: <Search className="h-4 w-4" /> }}
+      groups={groups}
+      primaryAction={{ label: t('nav.l.browse'), href: '/lender/marketplace', icon: <Search className="h-4 w-4" /> }}
       notificationsHref="/lender/notifications"
       unreadCount={unread}
-      mobileTabs={[HOME, BROWSE, COMMITMENTS, REPAYMENTS, PROFILE]}
-      sidebarNote="You choose every loan yourself. Nothing is invested automatically, and your principal is at risk."
+      mobileTabs={mobileTabs}
+      sidebarNote={t('nav.l.sidebarNote')}
+      showLanguageSwitch
       signingOut={signingOut}
       onSignOut={handleSignOut}
     >

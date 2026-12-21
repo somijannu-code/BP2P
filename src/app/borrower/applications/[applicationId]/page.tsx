@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
+import { useI18n } from '@/lib/i18n/client';
 
 interface AuditEvent {
   id: string | number;
@@ -71,6 +72,7 @@ const LIFECYCLE_STAGES = [
 ];
 
 export default function ApplicationDetailPage() {
+  const { t, lang } = useI18n();
   const params = useParams();
   const router = useRouter();
   const applicationId = params?.applicationId as string;
@@ -197,14 +199,14 @@ export default function ApplicationDetailPage() {
     return (
       <div className="space-y-4">
         <BorrowerPageHeader
-          title="Application"
+          title={t('b.app.title')}
           breadcrumbs={[
             { label: 'Applications', href: '/borrower/applications' },
             { label: 'Tracking' },
           ]}
         />
         <ErrorState
-          title="We couldn't find this application"
+          title={t('b.app.notFound')}
           message={error || 'The requested application record could not be found or you do not have permission to view it.'}
           onRetry={fetchApplicationDetails}
         />
@@ -247,7 +249,7 @@ export default function ApplicationDetailPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title={`Application #${refNumber}`}
+        title={t('b.app.titleRef', { ref: refNumber })}
         description={`Created on ${formatIndiaDate(application.createdAt)}`}
         badge={<ApplicationStatusBadge status={application.status} />}
         breadcrumbs={[
@@ -356,7 +358,7 @@ export default function ApplicationDetailPage() {
         <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-center gap-3">
           <AlertCircle className="w-5 h-5 text-slate-500 shrink-0" />
           <span>
-            This application is in a terminal state (<strong>{statusLabel(application.status)}</strong>). No further lifecycle transitions can occur.
+            This application is in a terminal state (<strong>{statusLabel(application.status, lang)}</strong>). No further lifecycle transitions can occur.
           </span>
         </div>
       )}
@@ -385,7 +387,7 @@ export default function ApplicationDetailPage() {
                 <span className="text-xs text-slate-400 font-semibold block">Risk category</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <Award className="w-4 h-4 text-purple-600" />
-                  {application.riskGrade ? statusLabel(String(application.riskGrade).startsWith('GRADE_') ? application.riskGrade : `GRADE_${application.riskGrade}`) : 'Not assessed yet'}
+                  {application.riskGrade ? statusLabel(String(application.riskGrade).startsWith('GRADE_') ? application.riskGrade : `GRADE_${application.riskGrade}`, lang) : 'Not assessed yet'}
                 </span>
               </div>
 
@@ -517,7 +519,7 @@ export default function ApplicationDetailPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 max-w-md w-full shadow-xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Withdraw application</h3>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">{t('b.app.withdraw')}</h3>
               <button
                 onClick={() => setShowWithdrawModal(false)}
                 className="text-slate-400 hover:text-slate-600"

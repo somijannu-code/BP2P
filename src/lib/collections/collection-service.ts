@@ -32,6 +32,29 @@ async function tx<T>(fn: (c: DatabaseClient) => Promise<T>): Promise<T> {
   catch (e) { await client.query('ROLLBACK;').catch(() => {}); throw e; }
 }
 
+/**
+ * Phase 75: a payment on a written-off loan is a recovery. It is paid to the lenders through the usual
+ * path (attributions → payouts); here each lender's share is also recorded against the write-off so
+ * their recorded loss and the published losses borne by lenders go down by what was recovered.
+ * Before migration 064 the table does not exist and nothing is recorded.
+ */
+async function recordWriteOffRecovery(c: DatabaseClient, coll: any, paymentEventId: string, receivedOn: string) {
+  const ok = (await c.query(`SELECT to_regclass('public.p2p_write_off_recoveries') IS NOT NULL AS ok;`)).rows[0]?.ok === true;
+  if (!ok) return;
+  const wo = (await c.query(`SELECT id FROM p2p_loan_write_offs WHERE agreement_id = $1 AND status = 'WRITTEN_OFF' ORDER BY id DESC LIMIT 1;`, [coll.agreement_id])).rows[0];
+  if (!wo) return;
+  const shares = (await c.query(
+    `SELECT id, lender_id, principal_share_paise, interest_share_paise FROM p2p_lender_repayment_attributions WHERE payment_event_id = $1 ORDER BY id;`,
+    [paymentEventId])).rows;
+  for (const sh of shares) {
+    if (BigInt(sh.principal_share_paise) + BigInt(sh.interest_share_paise) <= 0n) continue;
+    await c.query(
+      `INSERT INTO p2p_write_off_recoveries (write_off_id, agreement_id, lender_id, collection_id, attribution_id, principal_paise, interest_paise, received_on)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (attribution_id) DO NOTHING;`,
+      [wo.id, coll.agreement_id, sh.lender_id, coll.id, sh.id, sh.principal_share_paise, sh.interest_share_paise, receivedOn]);
+  }
+}
+
 export async function verifiedBank(c: DatabaseClient, participantId: string) {
   const b = (await c.query(
     `SELECT input_identifier_masked, normalized_result FROM verification_cases
@@ -98,6 +121,7 @@ export class CollectionService {
       const shares = (await c.query(`SELECT id, attribution_uuid, lender_id, total_attributed_paise FROM p2p_lender_repayment_attributions WHERE payment_event_id = $1 ORDER BY id;`,
         [applied.paymentEvent.id.toString()])).rows;
       await postCollectionReceived(c, coll, shares);
+      await recordWriteOffRecovery(c, coll, applied.paymentEvent.id.toString(), today);
       for (const s of shares) {
         if (BigInt(s.total_attributed_paise) <= 0n) continue;
         await c.query(`INSERT INTO p2p_collection_payouts (collection_id, attribution_id, lender_id, amount_paise, status) VALUES ($1, $2, $3, $4, 'PENDING');`,

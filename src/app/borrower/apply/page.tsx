@@ -38,6 +38,7 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { AgreeToTerms } from '@/components/ui/TermsConsent';
 import { DRAFT_RATE_RANGE_BPS } from '@/lib/pricing/draft-pricing-policy';
+import { useI18n } from '@/lib/i18n/client';
 
 const WIZARD_STEPS: StepItem[] = [
   { number: 1, title: 'Amount' },
@@ -50,6 +51,7 @@ const WIZARD_STEPS: StepItem[] = [
 ];
 
 export default function LoanApplyPage() {
+  const { t } = useI18n();
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
@@ -427,8 +429,8 @@ export default function LoanApplyPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Apply for a loan"
-        description="Takes about 10 minutes. You can save a draft and come back."
+        title={t('b.apply.title')}
+        description={t('b.apply.description')}
         breadcrumbs={[
           { label: 'Applications', href: '/borrower/applications' },
           { label: 'New application' },
@@ -452,7 +454,7 @@ export default function LoanApplyPage() {
         </div>
       )}
 
-      {error && <ErrorState title="Please check your application" message={error} />}
+      {error && <ErrorState title={t('b.apply.checkError')} message={error} />}
 
       {/* 7-Step Progress Stepper */}
       <LoanApplicationStepper steps={WIZARD_STEPS} currentStep={currentStep} />
@@ -464,8 +466,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 1 && (
           <FormSection
-            title="How much do you need?"
-            description="Choose an amount, how long you want to repay it, and what it is for."
+            title={t('b.apply.amountTitle')}
+            description={t('b.apply.amountBody')}
           >
             <div className="space-y-5">
               <div>
@@ -592,8 +594,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 2 && (
           <FormSection
-            title="Your verified identity"
-            description="Taken from your verified PAN and Aadhaar. You don't need to type them again."
+            title={t('b.apply.identityTitle')}
+            description={t('b.apply.identityBody')}
           >
             {identity === null ? (
               <p className="text-sm text-ink-muted">Loading your details…</p>
@@ -626,8 +628,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 3 && (
           <FormSection
-            title="Work and income"
-            description="Tell us what you do and what you earn, so we can work out an affordable EMI."
+            title={t('b.apply.workTitle')}
+            description={t('b.apply.workBody')}
           >
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -709,8 +711,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 4 && (
           <FormSection
-            title="Your existing EMIs"
-            description="List the loans and card payments you already pay each month."
+            title={t('b.apply.emisTitle')}
+            description={t('b.apply.emisBody')}
           >
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -810,8 +812,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 5 && (
           <FormSection
-            title="Upload documents"
-            description="Clear photos or PDFs are fine. Every file is stored encrypted."
+            title={t('b.apply.docsTitle')}
+            description={t('b.apply.docsBody')}
           >
             <div className="space-y-4">
               <DocumentUploadField
@@ -850,8 +852,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 6 && (
           <FormSection
-            title="Review your application"
-            description="Check everything is right before you continue to the declarations."
+            title={t('b.apply.reviewTitle')}
+            description={t('b.apply.reviewBody')}
           >
             <div className="space-y-5">
               {/* Terms Overview Grid */}
@@ -924,8 +926,8 @@ export default function LoanApplyPage() {
         {/* ================================================================= */}
         {currentStep === 7 && (
           <FormSection
-            title="Declarations"
-            description="Tell us what you owe elsewhere, then confirm the declarations."
+            title={t('b.apply.declTitle')}
+            description={t('b.apply.declBody')}
           >
             <div className="space-y-4">
               {/* Declarations (F65-24): texts come from the server's canonical list; all unticked by default */}

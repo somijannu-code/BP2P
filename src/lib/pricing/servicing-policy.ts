@@ -10,6 +10,8 @@ export const SERVICING_POLICY_NOTICE = 'Draft policy, pending board approval.';
 
 /** How long a published listing stays open for lenders before it expires unfunded. */
 export const LISTING_FUNDING_WINDOW_DAYS = 14;
+/** Draft: staff may extend a listing's funding deadline once, by at most this many days (maker-checker). */
+export const LISTING_DEADLINE_EXTENSION_MAX_DAYS = 14;
 
 /** Borrowers may pick an EMI day from 1 to 10 (to fall soon after salary credit). */
 export const EMI_DAY_MIN = 1;

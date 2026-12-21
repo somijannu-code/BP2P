@@ -18,6 +18,7 @@ import { Wallet, Receipt, TrendingUp, Coins, ChevronRight, RefreshCw } from 'luc
 import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { humanizeCode } from '@/lib/ui/format';
+import { useI18n } from '@/lib/i18n/client';
 
 const rs = (paise: string | number | null | undefined) => `₹${formatRupees(Number(paise || 0) / 100)}`;
 
@@ -26,16 +27,22 @@ const STATUS_STYLE: Record<string, string> = {
   OVERDUE: 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300',
   NPA: 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300',
   CLOSED: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+  WRITTEN_OFF: 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300',
 };
 
 function statusText(l: any): string {
   if (l.status === 'CLOSED') return 'Closed';
+  if (l.status === 'WRITTEN_OFF') {
+    const rec = Number(l.recoveredAfterWriteOffPaise || 0);
+    return `Written off · loss ${rs(l.netWriteOffLossPaise ?? (Number(l.writtenOffPrincipalPaise || 0) + Number(l.writtenOffInterestPaise || 0)))}${rec > 0 ? ` after ${rs(rec)} recovered` : ''}`;
+  }
   if (l.status === 'NPA') return `NPA · ${l.dpd} days overdue`;
   if (l.status === 'OVERDUE') return `${l.dpd} days overdue`;
   return 'On time';
 }
 
 export default function LenderLoansPage() {
+  const { t: tr } = useI18n();
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,8 +75,8 @@ export default function LenderLoansPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="My loans"
-        description="Loans paid out to borrowers that you chose to fund: what has come back to you, what is still outstanding, and any that are overdue."
+        title={tr('l.inv.title')}
+        description={tr('l.inv.description')}
         actions={
           <div className="flex items-center gap-2">
             <button onClick={load} className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Refresh" aria-label="Refresh loans">
@@ -94,20 +101,18 @@ export default function LenderLoansPage() {
         {(['active', 'closed'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={`px-4 py-1.5 rounded-md text-sm font-medium ${tab === k ? 'bg-brand-600 text-white' : 'text-ink-soft hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
-            {k === 'active' ? `Active (${active.length})` : `Closed (${closed.length})`}
+            {k === 'active' ? tr('l.inv.tabActive', { count: active.length }) : tr('l.inv.tabClosed', { count: closed.length })}
           </button>
         ))}
       </div>
 
-      {error && <LenderErrorState title="Couldn't load your loans" message={error} onRetry={load} />}
+      {error && <LenderErrorState title={tr('l.inv.loadError')} message={error} onRetry={load} />}
       {loading && !error && <div className="h-40 rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" aria-hidden="true" />}
 
       {!loading && !error && rows.length === 0 && (
         <LenderEmptyState
-          title={tab === 'active' ? 'No active loans yet' : 'No closed loans yet'}
-          description={tab === 'active'
-            ? 'A loan appears here once it is fully funded, everyone has signed, and the money is paid out to the borrower.'
-            : 'Loans appear here once the borrower has repaid everything and the loan is closed.'}
+          title={tab === 'active' ? tr('l.inv.noActive') : tr('l.inv.noClosed')}
+          description={tab === 'active' ? tr('l.inv.emptyActiveBody') : tr('l.inv.emptyClosedBody')}
           actionText={tab === 'active' ? 'Browse loans' : undefined}
           actionHref={tab === 'active' ? '/lender/marketplace' : undefined}
           icon={<Wallet className="w-6 h-6" />}

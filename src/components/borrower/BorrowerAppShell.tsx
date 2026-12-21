@@ -24,48 +24,56 @@ import {
 } from 'lucide-react';
 import { PortalShell, PortalNavGroup, PortalNavItem } from '@/components/layout/PortalShell';
 import { signOutAndRedirect } from '@/lib/client/csrf-headers';
+import { useI18n } from '@/lib/i18n/client';
 
-const HOME: PortalNavItem = { label: 'Home', href: '/borrower', icon: <Home />, exact: true };
-const APPLY: PortalNavItem = { label: 'Apply for a loan', short: 'Apply', href: '/borrower/apply', icon: <FilePlus /> };
-const LOANS: PortalNavItem = { label: 'My loans', short: 'Loans', href: '/borrower/loans', icon: <Wallet /> };
-const PAY: PortalNavItem = { label: 'Pay EMI', short: 'Pay', href: '/borrower/repayments', icon: <Receipt /> };
-const PROFILE: PortalNavItem = { label: 'Profile', href: '/borrower/profile', icon: <UserCheck /> };
+type T = ReturnType<typeof useI18n>['t'];
 
-const GROUPS: PortalNavGroup[] = [
-  { items: [HOME] },
-  {
-    label: 'Borrow',
-    items: [
-      APPLY,
-      { label: 'My applications', href: '/borrower/applications', icon: <Files /> },
-      { label: 'Lender commitments', href: '/borrower/offers', icon: <HandCoins /> },
-      { label: 'Agreements', href: '/borrower/agreements', icon: <FileCheck2 /> },
-      LOANS,
-      PAY,
-    ],
-  },
-  {
-    label: 'You',
-    items: [
-      PROFILE,
-      { label: 'Identity check', href: '/borrower/kyc', icon: <ShieldCheck /> },
-      { label: 'How much can I borrow?', href: '/borrower/eligibility', icon: <Gauge /> },
-      { label: 'Documents', href: '/borrower/documents', icon: <FolderLock /> },
-    ],
-  },
-  {
-    label: 'Help',
-    items: [
-      { label: 'Notifications', href: '/borrower/notifications', icon: <Bell /> },
-      { label: 'Help and complaints', href: '/borrower/support', icon: <LifeBuoy /> },
-      { label: 'Settings', href: '/borrower/settings', icon: <Settings /> },
-    ],
-  },
-];
+function buildNav(t: T) {
+  const HOME: PortalNavItem = { label: t('nav.home'), href: '/borrower', icon: <Home />, exact: true };
+  const APPLY: PortalNavItem = { label: t('nav.b.apply'), short: t('nav.b.applyShort'), href: '/borrower/apply', icon: <FilePlus /> };
+  const LOANS: PortalNavItem = { label: t('nav.myLoans'), short: t('nav.b.loansShort'), href: '/borrower/loans', icon: <Wallet /> };
+  const PAY: PortalNavItem = { label: t('nav.b.pay'), short: t('nav.b.payShort'), href: '/borrower/repayments', icon: <Receipt /> };
+  const PROFILE: PortalNavItem = { label: t('nav.profile'), href: '/borrower/profile', icon: <UserCheck /> };
+
+  const groups: PortalNavGroup[] = [
+    { items: [HOME] },
+    {
+      label: t('nav.b.groupBorrow'),
+      items: [
+        APPLY,
+        { label: t('nav.b.applications'), href: '/borrower/applications', icon: <Files /> },
+        { label: t('nav.b.offers'), href: '/borrower/offers', icon: <HandCoins /> },
+        { label: t('nav.agreements'), href: '/borrower/agreements', icon: <FileCheck2 /> },
+        LOANS,
+        PAY,
+      ],
+    },
+    {
+      label: t('nav.groupYou'),
+      items: [
+        PROFILE,
+        { label: t('nav.identityCheck'), href: '/borrower/kyc', icon: <ShieldCheck /> },
+        { label: t('nav.b.eligibility'), href: '/borrower/eligibility', icon: <Gauge /> },
+        { label: t('nav.documents'), href: '/borrower/documents', icon: <FolderLock /> },
+      ],
+    },
+    {
+      label: t('nav.groupHelp'),
+      items: [
+        { label: t('nav.notifications'), href: '/borrower/notifications', icon: <Bell /> },
+        { label: t('nav.helpComplaints'), href: '/borrower/support', icon: <LifeBuoy /> },
+        { label: t('nav.settings'), href: '/borrower/settings', icon: <Settings /> },
+      ],
+    },
+  ];
+  return { groups, mobileTabs: [HOME, APPLY, LOANS, PAY, PROFILE] };
+}
 
 export function BorrowerAppShell({ children }: { children: React.ReactNode }) {
   const [unread, setUnread] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
+  const { t } = useI18n();
+  const { groups, mobileTabs } = buildNav(t);
 
   useEffect(() => {
     fetch('/api/v1/notifications', { credentials: 'same-origin' })
@@ -78,14 +86,15 @@ export function BorrowerAppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <PortalShell
-      portalLabel="Borrower"
+      portalLabel={t('nav.b.portal')}
       homeHref="/borrower"
-      groups={GROUPS}
-      primaryAction={{ label: 'Apply for a loan', href: '/borrower/apply', icon: <FilePlus className="h-4 w-4" /> }}
+      groups={groups}
+      primaryAction={{ label: t('nav.b.apply'), href: '/borrower/apply', icon: <FilePlus className="h-4 w-4" /> }}
       notificationsHref="/borrower/notifications"
       unreadCount={unread}
-      mobileTabs={[HOME, APPLY, LOANS, PAY, PROFILE]}
-      sidebarNote="Each lender decides independently whether to fund your loan. Funding is not guaranteed."
+      mobileTabs={mobileTabs}
+      sidebarNote={t('nav.b.sidebarNote')}
+      showLanguageSwitch
       signingOut={signingOut}
       onSignOut={async () => {
         if (signingOut) return;

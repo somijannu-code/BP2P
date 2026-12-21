@@ -2,6 +2,8 @@
 // Phase 73: Key Fact Statement shown in the signing dialog before the agreement text.
 // Plain words, one screen, totals first. Reports the KFS hash so the signature can be bound to it.
 import React, { useEffect, useState } from 'react';
+import { useI18n, EnglishOriginal } from '@/lib/i18n/client';
+import { MIN_DAYS_TO_FIRST_EMI } from '@/lib/pricing/servicing-policy';
 
 export type Kfs = {
   hash: string; agreementNumber: string; principalPaise: string; processingFeePaise: string; netDisbursedPaise: string;
@@ -17,10 +19,14 @@ export type Kfs = {
 const inr = (p: string | number) =>
   `₹${(Number(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (bps: number) => `${(bps / 100).toFixed(2)}% a year`;
+const rupeesOnly = (paise: string) => (Number(paise) / 100).toLocaleString('en-IN');
 
 export function KeyFactStatement({ agreementId, onLoaded }: { agreementId: string; onLoaded: (kfs: Kfs | null) => void }) {
   const [kfs, setKfs] = useState<Kfs | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { t, lang } = useI18n();
+  const hi = lang === 'hi';
+  const rate = (bps: number) => (hi ? t('kfs.perYear', { rate: (bps / 100).toFixed(2) }) : pct(bps));
 
   useEffect(() => {
     let cancelled = false;
@@ -28,7 +34,7 @@ export function KeyFactStatement({ agreementId, onLoaded }: { agreementId: strin
     fetch(`/api/v1/agreements/${agreementId}/kfs`, { credentials: 'same-origin' })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.success || !data.kfs?.hash) throw new Error(data.error || 'We could not load the Key Fact Statement. Try again.');
+        if (!res.ok || !data.success || !data.kfs?.hash) throw new Error(data.error || t('kfs.loadError'));
         if (!cancelled) { setKfs(data.kfs); setError(null); onLoaded(data.kfs); }
       })
       .catch((e) => { if (!cancelled) { setKfs(null); setError(e instanceof Error ? e.message : String(e)); } });
@@ -37,29 +43,30 @@ export function KeyFactStatement({ agreementId, onLoaded }: { agreementId: strin
   }, [agreementId]);
 
   if (error) return <p className="text-xs text-debit">{error}</p>;
-  if (!kfs) return <p role="status" className="text-xs text-ink-muted">Loading the Key Fact Statement…</p>;
+  if (!kfs) return <p role="status" className="text-xs text-ink-muted">{t('kfs.loading')}</p>;
 
   const rows: [string, string][] = [
-    ['Loan amount', inr(kfs.principalPaise)],
-    ['Processing fee (deducted at disbursement)', inr(kfs.processingFeePaise)],
-    ['Amount paid to your bank', inr(kfs.netDisbursedPaise)],
-    ['Interest rate (reducing balance)', pct(kfs.interestRateBps)],
-    ['Annual percentage rate (APR, includes fees)', pct(kfs.aprBps)],
-    ['Tenure', `${kfs.tenureMonths} months, ${kfs.numberOfInstalments} monthly EMIs`],
-    ['Total interest', inr(kfs.totalInterestPaise)],
-    ['Total cost of the loan (interest + fees)', inr(kfs.totalCostOfCreditPaise)],
+    [t('kfs.loanAmount'), inr(kfs.principalPaise)],
+    [t('kfs.fee'), inr(kfs.processingFeePaise)],
+    [t('kfs.net'), inr(kfs.netDisbursedPaise)],
+    [t('kfs.rate'), rate(kfs.interestRateBps)],
+    [t('kfs.apr'), rate(kfs.aprBps)],
+    [t('kfs.tenure'), t('kfs.tenureValue', { months: kfs.tenureMonths, count: kfs.numberOfInstalments })],
+    [t('kfs.totalInterest'), inr(kfs.totalInterestPaise)],
+    [t('kfs.totalCost'), inr(kfs.totalCostOfCreditPaise)],
   ];
 
   return (
     <section aria-label="Key Fact Statement" className="space-y-3">
-      <h4 className="text-sm font-bold text-ink dark:text-white">Key Fact Statement</h4>
+      <h4 className="text-sm font-bold text-ink dark:text-white">{t('kfs.title')}</h4>
+      {hi && <p className="text-xs italic text-ink-muted">{t('lang.legalNote')}</p>}
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-lg border border-rule dark:border-slate-700 p-3">
-          <p className="text-xs text-ink-muted">Monthly EMI</p>
+          <p className="text-xs text-ink-muted">{t('kfs.monthlyEmi')}</p>
           <p className="text-lg font-bold text-ink dark:text-white">{inr(kfs.monthlyEmiPaise)}</p>
         </div>
         <div className="rounded-lg border border-rule dark:border-slate-700 p-3">
-          <p className="text-xs text-ink-muted">Total you will repay</p>
+          <p className="text-xs text-ink-muted">{t('kfs.totalRepay')}</p>
           <p className="text-lg font-bold text-ink dark:text-white">{inr(kfs.totalRepaymentPaise)}</p>
         </div>
       </div>
@@ -71,40 +78,61 @@ export function KeyFactStatement({ agreementId, onLoaded }: { agreementId: strin
           </div>
         ))}
         <div className="flex justify-between gap-3 py-1.5">
-          <dt className="text-ink-muted">Lenders funding this loan</dt>
+          <dt className="text-ink-muted">{t('kfs.lenders')}</dt>
           <dd className="font-semibold text-ink dark:text-white">{kfs.participatingLenders}</dd>
         </div>
         <div className="flex justify-between gap-3 py-1.5">
-          <dt className="text-ink-muted">EMI date</dt>
+          <dt className="text-ink-muted">{t('kfs.emiDate')}</dt>
           <dd className="font-semibold text-ink dark:text-white text-right">
-            {kfs.preferredEmiDay ? `Day ${kfs.preferredEmiDay} of each month` : 'Same date each month as the payout date'}
+            {kfs.preferredEmiDay ? t('kfs.emiDay', { day: kfs.preferredEmiDay }) : t('kfs.emiSameDate')}
           </dd>
         </div>
         {kfs.penalCharges && (
           <div className="flex justify-between gap-3 py-1.5">
-            <dt className="text-ink-muted">Late payment charge</dt>
+            <dt className="text-ink-muted">{t('kfs.lateCharge')}</dt>
             <dd className="font-semibold text-ink dark:text-white text-right">
-              {inr(kfs.penalCharges.perMissedInstalmentPaise)}{kfs.penalCharges.gstApplies ? ' + GST' : ''} per late EMI
-              {!kfs.penalCharges.levied && <span className="block font-normal text-ink-muted">Draft, not charged today</span>}
+              {t('kfs.lateValue', { amount: inr(kfs.penalCharges.perMissedInstalmentPaise), gst: kfs.penalCharges.gstApplies ? ' + GST' : '' })}
+              {!kfs.penalCharges.levied && <span className="block font-normal text-ink-muted">{t('kfs.lateDraft')}</span>}
             </dd>
           </div>
         )}
         <div className="flex justify-between gap-3 py-1.5">
-          <dt className="text-ink-muted">Cooling-off period</dt>
-          <dd className="font-semibold text-ink dark:text-white text-right">{kfs.coolingOffDays} days after disbursement, no penalty</dd>
+          <dt className="text-ink-muted">{t('kfs.coolingOff')}</dt>
+          <dd className="font-semibold text-ink dark:text-white text-right">{t('kfs.coolingOffValue', { days: kfs.coolingOffDays })}</dd>
         </div>
         <div className="flex justify-between gap-3 py-1.5">
-          <dt className="text-ink-muted">Grievance officer</dt>
+          <dt className="text-ink-muted">{t('kfs.grievance')}</dt>
           <dd className="font-semibold text-ink dark:text-white text-right">
-            {kfs.grievance.name}
+            {!kfs.grievance.configured && hi ? t('kfs.toBeAppointed') : kfs.grievance.name}
             {kfs.grievance.email ? ` · ${kfs.grievance.email}` : ''}
             {kfs.grievance.telephone ? ` · ${kfs.grievance.telephone}` : ''}
           </dd>
         </div>
       </dl>
-      <ul className="list-disc pl-4 text-xs text-ink-muted space-y-1">
-        {kfs.warnings.map((w) => <li key={w}>{w}</li>)}
-      </ul>
+      {hi ? (
+        <>
+          <ul className="list-disc pl-4 text-xs text-ink-muted space-y-1">
+            <li>{t('kfs.w.platform')}</li>
+            <li>{t('kfs.w.coolingOff', { days: kfs.coolingOffDays })}</li>
+            {kfs.penalCharges && (
+              <li>{t('kfs.w.late', {
+                summary: t('late.summary', { amount: rupeesOnly(kfs.penalCharges.perMissedInstalmentPaise), days: kfs.penalCharges.graceDays }),
+                notice: kfs.penalCharges.levied ? t('late.leviedNotice') : t('late.draftNotice'),
+              })}</li>
+            )}
+            {kfs.preferredEmiDay ? <li>{t('kfs.w.emiDay', { day: kfs.preferredEmiDay, minDays: MIN_DAYS_TO_FIRST_EMI })}</li> : null}
+          </ul>
+          <EnglishOriginal>
+            <ul className="list-disc pl-4 space-y-1">
+              {kfs.warnings.map((w) => <li key={w}>{w}</li>)}
+            </ul>
+          </EnglishOriginal>
+        </>
+      ) : (
+        <ul className="list-disc pl-4 text-xs text-ink-muted space-y-1">
+          {kfs.warnings.map((w) => <li key={w}>{w}</li>)}
+        </ul>
+      )}
     </section>
   );
 }

@@ -26,6 +26,7 @@ import { BorrowerPayoffPanel } from '@/components/borrower/BorrowerPayoffPanel';
 import { BorrowerNoDuesPanel } from '@/components/borrower/BorrowerNoDuesPanel';
 import { LatePaymentChargeNotice } from '@/components/borrower/LatePaymentChargeNotice';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { useI18n } from '@/lib/i18n/client';
 
 interface ServicingDashboard {
   activeLoansCount?: number;
@@ -41,6 +42,7 @@ interface ServicingDashboard {
 }
 
 export default function BorrowerRepaymentsPage() {
+  const { t } = useI18n();
   const [dashboard, setDashboard] = useState<ServicingDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -114,8 +116,8 @@ export default function BorrowerRepaymentsPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Pay EMI"
-        description="Pay your next EMI and see every instalment on your loans."
+        title={t('b.pay.title')}
+        description={t('b.pay.description')}
         breadcrumbs={[{ label: 'Pay EMI' }]}
         actions={
           <button
@@ -137,7 +139,7 @@ export default function BorrowerRepaymentsPage() {
 
       <BorrowerNoDuesPanel />
 
-      {error && <ErrorState title="We couldn't load your EMIs" message={error} onRetry={fetchServicingData} />}
+      {error && <ErrorState title={t('b.pay.loadError')} message={error} onRetry={fetchServicingData} />}
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

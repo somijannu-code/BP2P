@@ -145,6 +145,11 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
        FROM p2p_write_off_lender_losses l JOIN p2p_loan_write_offs w ON w.id = l.write_off_id AND w.status = 'WRITTEN_OFF'
       WHERE l.lender_id = $1 AND l.agreement_id::text = ANY($2::text[]);`, [lid, ids]).catch(() => ({ rows: [] as any[] }))).rows;
   const writeOffs = new Map(woRows.map((r: any) => [String(r.agreement_id), r]));
+  // Recoveries after a write-off (Phase 75, migration 064): the lender's share of later borrower payments.
+  const recRows = (await db.query(
+    `SELECT agreement_id, SUM(principal_paise + interest_paise) AS recovered FROM p2p_write_off_recoveries
+      WHERE lender_id = $1 AND agreement_id::text = ANY($2::text[]) GROUP BY agreement_id;`, [lid, ids]).catch(() => ({ rows: [] as any[] }))).rows;
+  const recovered = new Map(recRows.map((r: any) => [String(r.agreement_id), big(r.recovered)]));
   const inst = (await db.query(
     `SELECT i.agreement_id, i.due_date, i.status, i.outstanding_total_paise FROM p2p_repayment_installments i
       WHERE i.agreement_id::text = ANY($1::text[]) AND i.status NOT IN ('PAID','WAIVED','CANCELLED') AND i.outstanding_total_paise > 0;`, [ids])).rows;
@@ -194,6 +199,8 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
       writtenOffOn: wo ? indiaDate(wo.written_off_on) : null,
       writtenOffPrincipalPaise: s(big(wo?.principal_loss_paise)),
       writtenOffInterestPaise: s(big(wo?.interest_loss_paise)),
+      recoveredAfterWriteOffPaise: s(recovered.get(k) ?? 0n),
+      netWriteOffLossPaise: s(wo ? netLoss(big(wo.principal_loss_paise) + big(wo.interest_loss_paise), recovered.get(k) ?? 0n) : 0n),
     };
     (isClosed ? closed : active).push(row);
     totals.principalLentPaise += lent;
@@ -202,6 +209,10 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
     if (!isClosed) totals.outstandingPrincipalPaise += outstanding;
     if (row.isNpa) totals.npaOutstandingPaise += outstanding;
     totals.writtenOffPaise += big(wo?.principal_loss_paise) + big(wo?.interest_loss_paise);
+    if (wo) {
+      totals.writeOffRecoveredPaise += recovered.get(k) ?? 0n;
+      totals.netWriteOffLossPaise += netLoss(big(wo.principal_loss_paise) + big(wo.interest_loss_paise), recovered.get(k) ?? 0n);
+    }
   }
   return {
     active,
@@ -210,8 +221,13 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
   };
 }
 
+/** A written-off loss less what was recovered later, never below zero. */
+function netLoss(loss: bigint, recovered: bigint): bigint {
+  return loss > recovered ? loss - recovered : 0n;
+}
+
 function emptyTotals() {
-  return { principalLentPaise: 0n, principalReceivedPaise: 0n, interestReceivedPaise: 0n, outstandingPrincipalPaise: 0n, npaOutstandingPaise: 0n, feesDeductedPaise: 0n, writtenOffPaise: 0n };
+  return { principalLentPaise: 0n, principalReceivedPaise: 0n, interestReceivedPaise: 0n, outstandingPrincipalPaise: 0n, npaOutstandingPaise: 0n, feesDeductedPaise: 0n, writtenOffPaise: 0n, writeOffRecoveredPaise: 0n, netWriteOffLossPaise: 0n };
 }
 
 export interface StatementEntry {
@@ -257,15 +273,18 @@ export async function lenderStatement(db: Db, lenderId: bigint | string, from: s
       moneyOutPaise: '0', moneyInPaise: s(big(p.amount_paise)), principalPaise: s(big(p.amount_paise)), interestPaise: '0', feePaise: '0', note: 'Refunded to your bank account' });
   }
   const payouts = (await db.query(
-    `SELECT po.amount_paise, po.paid_on, po.utr_number, at.principal_share_paise, at.interest_share_paise, a.agreement_number
+    `SELECT po.amount_paise, po.paid_on, po.utr_number, po.attribution_id, at.principal_share_paise, at.interest_share_paise, a.agreement_number
        FROM p2p_collection_payouts po JOIN p2p_lender_repayment_attributions at ON at.id = po.attribution_id
        JOIN p2p_loan_agreements a ON a.id = at.agreement_id
       WHERE po.lender_id = $1 AND po.status = 'PAID';`, [lid])).rows;
+  const recoveryAttr = new Set((await db.query(`SELECT attribution_id FROM p2p_write_off_recoveries WHERE lender_id = $1;`, [lid])
+    .catch(() => ({ rows: [] as any[] }))).rows.map((r: any) => String(r.attribution_id)));
   for (const p of payouts) {
     const d = indiaDate(p.paid_on) as string;
     if (d < from || d > to) continue;
     out.push({ date: d, type: 'REPAYMENT_PAYOUT', reference: p.utr_number || '', loan: p.agreement_number, moneyOutPaise: '0', moneyInPaise: s(big(p.amount_paise)),
-      principalPaise: s(big(p.principal_share_paise)), interestPaise: s(big(p.interest_share_paise)), feePaise: '0', note: 'Your share of a borrower repayment, paid to your bank account' });
+      principalPaise: s(big(p.principal_share_paise)), interestPaise: s(big(p.interest_share_paise)), feePaise: '0',
+      note: recoveryAttr.has(String(p.attribution_id)) ? 'Recovered after the loan was written off: your share, paid to your bank account (reduces your recorded loss)' : 'Your share of a borrower repayment, paid to your bank account' });
   }
   const backs = (await db.query(
     `SELECT po.amount_paise, po.principal_paise, po.cost_paise, po.paid_on, po.utr_number, a.agreement_number

@@ -53,9 +53,16 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 /** Plain words for a status or category code: GRADE_A → "Grade A", TIER_1 → "Tier 1 city", PENDING_CHECKER → "Waiting for second approval". */
-export function statusLabel(code?: string | null): string {
+export function statusLabel(code?: string | null, lang: 'en' | 'hi' = 'en'): string {
   const c = (code || '').trim().toUpperCase();
   if (!c) return '';
+  if (lang === 'hi') {
+    if (STATUS_LABELS_HI[c]) return STATUS_LABELS_HI[c];
+    const gh = /^GRADE_([A-Z][+-]?)$/.exec(c);
+    if (gh) return `ग्रेड ${gh[1]}`;
+    const th = /^TIER_(\d)$/.exec(c);
+    if (th) return `टियर ${th[1]} शहर`;
+  }
   if (STATUS_LABELS[c]) return STATUS_LABELS[c];
   const g = /^GRADE_([A-Z][+-]?)$/.exec(c);
   if (g) return `Grade ${g[1]}`;
@@ -63,3 +70,20 @@ export function statusLabel(code?: string | null): string {
   if (t) return `Tier ${t[1]} city`;
   return humanizeCode(c);
 }
+
+/** Phase 75: Hindi labels for the same codes (codes without one fall back to English). */
+export const STATUS_LABELS_HI: Record<string, string> = {
+  PENDING_CHECKER: 'दूसरी मंज़ूरी का इंतज़ार', PENDING_MAKER: 'समीक्षा का इंतज़ार', PENDING_REVIEW: 'समीक्षा का इंतज़ार',
+  SETTLEMENT_PROPOSED: 'निपटान प्रस्तावित', PAYMENT_RECORDED: 'भुगतान दर्ज', SETTLED: 'निपटान हो गया',
+  REQUESTED: 'अनुरोध किया गया', MAKER_APPROVED: 'सिफ़ारिश हो गई, दूसरी मंज़ूरी का इंतज़ार', REJECTED: 'अस्वीकृत', APPROVED: 'मंज़ूर',
+  DISBURSED: 'राशि दी गई', FULLY_FUNDED: 'पूरी फ़ंडिंग हो गई', PARTIALLY_FUNDED: 'आंशिक फ़ंडिंग', PUBLISHED: 'लेंडर के लिए खुला',
+  OPEN: 'खुला', CLOSED: 'बंद', CANCELLED: 'रद्द', WAIVED: 'माफ़', PAID: 'भुगतान हो गया', PARTIALLY_PAID: 'आंशिक भुगतान',
+  OVERDUE: 'बकाया (देर)', DUE: 'देय', SCHEDULED: 'आने वाली', UPCOMING: 'आने वाली', NPA: 'NPA (90 दिन से ज़्यादा बकाया)',
+  COMMITTED: 'प्रतिबद्ध', CONFIRMED: 'पुष्टि हो गई', WITHDRAWN: 'वापस लिया गया', REFUNDED: 'वापस किया गया', EXPIRED: 'समय सीमा ख़त्म',
+  UNDER_REVIEW: 'समीक्षा में', SUBMITTED: 'जमा किया गया', DRAFT: 'ड्राफ़्ट', MORE_INFO_REQUESTED: 'और जानकारी चाहिए',
+  RETURNED: 'आपको लौटाया गया', DECLINED: 'मंज़ूर नहीं', LISTED: 'लेंडर के लिए खुला', ACTIVE: 'सक्रिय', COMPLETED: 'पूरा हुआ',
+  IN_PROGRESS: 'प्रगति पर', ESCALATED: 'आगे भेजा गया', RESOLVED: 'सुलझ गया', KYC_VERIFIED: 'सत्यापित', VERIFIED: 'सत्यापित',
+  PENDING_VERIFICATION: 'सत्यापन बाक़ी', MANUAL_REVIEW: 'मैन्युअल समीक्षा', COOLING_OFF_EXIT: 'कूलिंग-ऑफ़ में बाहर निकले',
+  FULL_REPAYMENT: 'पूरा चुकाया गया', SANDBOX: 'सैंडबॉक्स (असली पैसा नहीं)', WRITTEN_OFF: 'बट्टे खाते में डाला गया',
+  AWAITING_BORROWER_PAYMENT: 'उधारकर्ता के भुगतान का इंतज़ार', AWAITING_PAYIN: 'लेंडर के भुगतान का इंतज़ार', LAPSED: 'समाप्त',
+};

@@ -15,6 +15,8 @@ import { getAppConfig } from '@/config/environment';
 import { NotificationProviderService, resolveEmailTransport } from '@/lib/notifications/provider';
 import { shouldSend } from '@/lib/notifications/preferences';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
+import { LIFECYCLE_TEMPLATES_HI, EMAIL_FOOTER_HI } from '@/lib/notifications/lifecycle-hi';
+import { languageForParticipant } from '@/lib/i18n/preference';
 
 export type LifecycleEvent =
   // borrower
@@ -33,6 +35,7 @@ export type LifecycleEvent =
   | 'BORROWER_LOAN_CLOSED'
   | 'BORROWER_COOLING_OFF_CLOSED'
   | 'LISTING_EXPIRED'
+  | 'LISTING_DEADLINE_EXTENDED'
   // lender
   | 'COMMITMENT_RECORDED'
   | 'LENDER_FULLY_FUNDED'
@@ -47,7 +50,8 @@ export type LifecycleEvent =
   | 'LENDER_LOAN_CLOSED'
   | 'LENDER_COOLING_OFF_REPAID'
   | 'COMMITMENT_LAPSED'
-  | 'LENDER_LOAN_WRITTEN_OFF';
+  | 'LENDER_LOAN_WRITTEN_OFF'
+  | 'LENDER_LISTING_EXTENDED';
 
 export interface LifecycleData {
   /** Identifies the thing the event is about, e.g. "agreement:12" or "installment:40:due-soon". Used for de-duplication. */
@@ -110,6 +114,8 @@ export const LIFECYCLE_TEMPLATES: Record<LifecycleEvent, Template> = {
 
   LISTING_EXPIRED: { inApp: 'MARKETPLACE', pref: 'KYC_AND_ONBOARDING', url: '/borrower/applications', title: () => 'Your listing closed before it was fully funded', body: (d) => `Lenders committed less than the full amount for your loan${ref(d)} before funding closed, so the listing has closed. No money was taken from anyone. You can contact support about applying again.` },
 
+  LISTING_DEADLINE_EXTENDED: { inApp: 'MARKETPLACE', pref: 'KYC_AND_ONBOARDING', url: '/borrower/applications', title: () => 'More time to fund your loan', body: (d) => `Your loan${ref(d)} is not fully funded yet, so lenders now have until ${d.dueDate || 'the new date'} to choose it. Nothing else changes, and no money is taken until the loan is fully funded and signed.` },
+
   COMMITMENT_RECORDED: { inApp: 'INVESTMENT', pref: 'DISBURSEMENT', url: '/lender/commitments', title: () => 'Commitment recorded', body: (d) => `Your commitment${amt(d)} to loan${ref(d)} is recorded. You will be asked to pay it in only if the loan is fully funded and the agreement is signed.` },
   LENDER_FULLY_FUNDED: { inApp: 'FUNDING', pref: 'DISBURSEMENT', url: '/lender/investments', title: () => 'A loan you chose is fully funded', body: (d) => `Loan${ref(d)} has reached its full amount. The loan agreement will be sent to you to accept.` },
   LENDER_AGREEMENT_READY: { inApp: 'AGREEMENT', pref: 'AGREEMENTS', url: '/lender/agreements', title: () => 'Loan agreement ready to accept', body: (d) => `The agreement for loan${ref(d)} is ready. Please read and accept it${due(d)}.` },
@@ -123,6 +129,7 @@ export const LIFECYCLE_TEMPLATES: Record<LifecycleEvent, Template> = {
   LENDER_LOAN_CLOSED: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'Loan fully repaid and closed', body: (d) => `Loan${ref(d)} has been fully repaid and closed.` },
   COMMITMENT_LAPSED: { inApp: 'INVESTMENT', pref: 'DISBURSEMENT', url: '/lender/commitments', title: () => 'A loan you chose was not fully funded', body: (d) => `Loan${ref(d)} did not reach its full amount before funding closed, so your commitment${amt(d)} has lapsed. No money was taken from you, so there is nothing to refund.` },
   LENDER_COOLING_OFF_REPAID: { inApp: 'REPAYMENT', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'Borrower exited the loan — your money is returned', body: (d) => `The borrower left loan${ref(d)} within the cooling-off period. We have paid${amt(d)} to your bank account: your principal plus interest for the days the loan ran. The loan is now closed.` },
+  LENDER_LISTING_EXTENDED: { inApp: 'INVESTMENT', pref: 'DISBURSEMENT', url: '/lender/commitments', title: () => 'Funding deadline extended on a loan you chose', body: (d) => `Loan${ref(d)} now stays open for funding until ${d.dueDate || 'the new date'}. Your commitment stays as it is; you will be asked to pay in only if the loan is fully funded and the agreement is signed.` },
   LENDER_LOAN_WRITTEN_OFF: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'A loan you funded has been written off', body: (d) => `Loan${ref(d)} has been more than 90 days overdue and has been written off. Your unpaid share${amt(d)} is recorded as a loss. The borrower still owes this money: if anything is recovered later, your share will be paid to your bank account.` },
 };
 
@@ -143,6 +150,8 @@ export async function deliverNotification(db: DatabaseClient, p: {
   body: string;
   actionUrl: string;
   templateCode: string;
+  /** Phase 75: recipient's language for the email footer (body/title already translated). */
+  lang?: 'en' | 'hi';
 }): Promise<NotifyOutcome> {
   const recipientId = String(p.recipientId);
   const out: NotifyOutcome = { recipientId, inApp: 'FAILED', email: 'FAILED' };
@@ -189,7 +198,9 @@ export async function deliverNotification(db: DatabaseClient, p: {
         recipient: String(user.email),
         templateCode: p.templateCode,
         subject: p.title,
-        bodyText: `${p.body}\n\nOpen Bankscart: ${base}${p.actionUrl}\n\nYou can choose which optional messages you receive in Settings. Messages about your loans and payments are always sent.`,
+        bodyText: p.lang === 'hi'
+          ? `${p.body}\n\nBankscart खोलें: ${base}${p.actionUrl}\n\n${EMAIL_FOOTER_HI}`
+          : `${p.body}\n\nOpen Bankscart: ${base}${p.actionUrl}\n\nYou can choose which optional messages you receive in Settings. Messages about your loans and payments are always sent.`,
         idempotencyKey: `lifecycle:${recipientId}:${p.eventKey}`.slice(0, 250),
         maxAttempts: 2,
       });
@@ -220,13 +231,16 @@ export async function notify(
     const unique = [...new Set(recipients.filter((r) => r !== null && r !== undefined && String(r).trim() !== '').map((r) => String(r)))];
     for (const recipientId of unique) {
       try {
+        const lang = await languageForParticipant(recipientId, db);
+        const hiT = lang === 'hi' ? LIFECYCLE_TEMPLATES_HI[event] : undefined;
         results.push(await deliverNotification(db, {
           recipientId,
           eventKey: `${event}:${data.entityKey}`,
           prefCategory: t.pref,
           inAppCategory: t.inApp,
-          title: t.title(data),
-          body: t.body(data),
+          title: hiT ? hiT.title(data) : t.title(data),
+          body: hiT ? hiT.body(data) : t.body(data),
+          lang: hiT ? 'hi' : 'en',
           actionUrl: safeActionUrl(data.actionUrl, t.url),
           templateCode: `LIFECYCLE_${event}`,
         }));

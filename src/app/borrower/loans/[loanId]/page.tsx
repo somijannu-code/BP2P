@@ -29,8 +29,10 @@ import {
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { LoanCoolingOffAndStatement } from '@/components/borrower/LoanCoolingOffAndStatement';
+import { useI18n } from '@/lib/i18n/client';
 
 export default function BorrowerLoanDetailPage() {
+  const { t, lang } = useI18n();
   const params = useParams();
   const loanId = params?.loanId as string;
 
@@ -91,11 +93,11 @@ export default function BorrowerLoanDetailPage() {
     return (
       <div className="space-y-4">
         <BorrowerPageHeader
-          title="Loan"
+          title={t('b.loan.title')}
           breadcrumbs={[{ label: 'Loans', href: '/borrower/loans' }, { label: `#${loanId}` }]}
         />
         <ErrorState
-          title="We couldn't find this loan"
+          title={t('b.loan.notFound')}
           message={error || 'Loan record not found or inaccessible.'}
           onRetry={fetchLoanDetails}
         />
@@ -110,8 +112,8 @@ export default function BorrowerLoanDetailPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title={`Loan Account #${loanId}`}
-        description="Your EMI schedule and payments for this loan."
+        title={t('b.loan.titleRef', { ref: loanId })}
+        description={t('b.loan.description')}
         breadcrumbs={[{ label: 'Loans', href: '/borrower/loans' }, { label: `#${loanId}` }]}
         actions={
           <Link
@@ -140,7 +142,7 @@ export default function BorrowerLoanDetailPage() {
         />
         <BorrowerStatCard
           label="Servicing Status"
-          value={statusLabel(servicing.status || 'ACTIVE')}
+          value={statusLabel(servicing.status || 'ACTIVE', lang)}
           subtext={servicing.currentDpd ? `${servicing.currentDpd} days overdue` : 'Up to date'}
           icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />}
           highlight={true}
@@ -208,7 +210,7 @@ export default function BorrowerLoanDetailPage() {
                             : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                         }`}
                       >
-                        {statusLabel(row.status)}
+                        {statusLabel(row.status, lang)}
                       </span>
                     </td>
                   </tr>

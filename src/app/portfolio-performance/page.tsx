@@ -69,10 +69,13 @@ export default async function PortfolioPerformancePage() {
               <Stat label="Outstanding principal" value={rs(c.outstandingPaise)} />
               <Stat label="EMIs paid on time" value={pctText(c.onTimeRepaymentPct)} note={`${c.instalmentsDue} EMIs due so far`} />
               <Stat label="NPA (over 90 days)" value={`${c.npaPct.toFixed(2)}%`} note={`${rs(c.npaOutstandingPaise)} outstanding`} />
-              <Stat label="Losses borne by lenders" value={rs(c.lossesBorneByLendersPaise)} note="Principal written off or waived" />
+              <Stat label="Losses borne by lenders" value={rs(c.lossesBorneByLendersPaise)} note="Written off or waived, less anything recovered later" />
               <Stat label="Repayments passed to lenders by next working day (T+1)"
                 value={c.escrowT1.adherencePct === null ? 'None due yet' : `${c.escrowT1.adherencePct.toFixed(2)}%`}
                 note={`${c.escrowT1.passedOnWithinT1} of ${c.escrowT1.repaymentsDue}`} />
+              <Stat label="Lender pay-ins paid out or refunded by next working day (T+1)"
+                value={!c.payinT1 || c.payinT1.adherencePct === null ? 'None due yet' : `${c.payinT1.adherencePct.toFixed(2)}%`}
+                note={c.payinT1 ? `${c.payinT1.movedWithinT1} of ${c.payinT1.payinsDue}` : undefined} />
             </dl>
           </section>
 
@@ -135,7 +138,7 @@ export default async function PortfolioPerformancePage() {
                 <table className="w-full text-sm">
                   <caption className="sr-only">Month-end portfolio figures</caption>
                   <thead className="bg-slate-50 text-left text-xs text-ink-muted dark:bg-slate-800/60">
-                    <tr><th className="px-4 py-2">As on</th><th className="px-4 py-2 text-right">Loans</th><th className="px-4 py-2 text-right">Outstanding</th><th className="px-4 py-2 text-right">On time</th><th className="px-4 py-2 text-right">NPA</th><th className="px-4 py-2 text-right">Losses</th><th className="px-4 py-2 text-right">T+1</th></tr>
+                    <tr><th className="px-4 py-2">As on</th><th className="px-4 py-2 text-right">Loans</th><th className="px-4 py-2 text-right">Outstanding</th><th className="px-4 py-2 text-right">On time</th><th className="px-4 py-2 text-right">NPA</th><th className="px-4 py-2 text-right">Losses</th><th className="px-4 py-2 text-right">Repayments T+1</th><th className="px-4 py-2 text-right">Pay-ins T+1</th></tr>
                   </thead>
                   <tbody>
                     {r.monthly.map((m) => (
@@ -147,6 +150,7 @@ export default async function PortfolioPerformancePage() {
                         <td className="px-4 py-2 text-right">{m.npaPct.toFixed(2)}%</td>
                         <td className="px-4 py-2 text-right money">{rs(m.lossesBorneByLendersPaise)}</td>
                         <td className="px-4 py-2 text-right">{m.escrowT1.adherencePct === null ? '—' : `${m.escrowT1.adherencePct.toFixed(2)}%`}</td>
+                        <td className="px-4 py-2 text-right">{!m.payinT1 || m.payinT1.adherencePct === null ? '—' : `${m.payinT1.adherencePct.toFixed(2)}%`}</td>
                       </tr>
                     ))}
                   </tbody>

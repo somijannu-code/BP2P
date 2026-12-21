@@ -19,8 +19,10 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { formatPersonName } from '@/lib/ui/format';
 import { Money } from '@/components/ui/Money';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useI18n } from '@/lib/i18n/client';
 
 export default function BorrowerDashboardPage() {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export default function BorrowerDashboardPage() {
   }
 
   if (error || !data) {
-    return <ErrorState title="We couldn't load your home page" message={error || undefined} onRetry={fetchDashboard} />;
+    return <ErrorState title={t('b.home.loadError')} message={error || undefined} onRetry={fetchDashboard} />;
   }
 
   const { borrower, servicing, applications, recommendedAction } = data;
@@ -75,8 +77,8 @@ export default function BorrowerDashboardPage() {
   return (
     <div className="space-y-8 max-w-5xl">
       <BorrowerPageHeader
-        title={firstName ? `Hello, ${firstName}` : 'Welcome'}
-        description="Your loan applications, agreements and EMIs in one place."
+        title={firstName ? t('b.home.hello', { name: firstName }) : t('b.home.welcome')}
+        description={t('b.home.description')}
         badge={<KycStatusIndicator status={borrower.kycStatus} />}
       />
 
@@ -139,7 +141,7 @@ export default function BorrowerDashboardPage() {
         {/* Applications */}
         <section aria-labelledby="apps-heading" className="space-y-3">
           <div className="flex items-baseline justify-between">
-            <h2 id="apps-heading" className="text-lg font-semibold text-ink dark:text-white">Your applications</h2>
+            <h2 id="apps-heading" className="text-lg font-semibold text-ink dark:text-white">{t('b.home.yourApplications')}</h2>
             {hasApplications && (
               <Link href="/borrower/applications" className="text-sm font-medium text-brand-700 hover:underline inline-flex items-center gap-1">
                 See all <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -148,8 +150,8 @@ export default function BorrowerDashboardPage() {
           </div>
           {!hasApplications ? (
             <EmptyState
-              title="You haven't applied yet"
-              description="Tell us how much you need and for how long. Lenders then review your request, and each decides for themselves."
+              title={t('b.home.noApplicationsTitle')}
+              description={t('b.home.noApplicationsBody')}
               action={{ label: 'Apply for a loan', href: '/borrower/apply' }}
             />
           ) : (
@@ -174,7 +176,7 @@ export default function BorrowerDashboardPage() {
         {/* Loans */}
         <section aria-labelledby="loans-heading" className="space-y-3">
           <div className="flex items-baseline justify-between">
-            <h2 id="loans-heading" className="text-lg font-semibold text-ink dark:text-white">Your loans</h2>
+            <h2 id="loans-heading" className="text-lg font-semibold text-ink dark:text-white">{t('b.home.yourLoans')}</h2>
             {hasLoans && (
               <Link href="/borrower/repayments" className="text-sm font-medium text-brand-700 hover:underline inline-flex items-center gap-1">
                 EMI schedule <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -183,8 +185,8 @@ export default function BorrowerDashboardPage() {
           </div>
           {servicing.schedules.length === 0 ? (
             <EmptyState
-              title="No loans yet"
-              description="Once lenders fully fund a request and the money is paid out to you, your loan and its EMI schedule appear here."
+              title={t('b.home.noLoansTitle')}
+              description={t('b.home.noLoansBody')}
             />
           ) : (
             <ul className="space-y-3">
