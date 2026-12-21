@@ -22,12 +22,11 @@ import {
   ShieldCheck,
   RefreshCw,
 } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { LenderCommitmentWorkflowModal } from '@/components/lender/LenderCommitmentWorkflowModal';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Money } from '@/components/ui/Money';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
 import { INCOME_BRACKETS } from '@/lib/marketplace/taxonomy';
 import { useI18n } from '@/lib/i18n/client';
 
@@ -165,7 +164,7 @@ export default function LenderMarketplacePage() {
               href="/lender/commitments"
               className="rounded-lg border border-rule bg-white px-3.5 py-2 text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             >
-              My commitments
+              {tp('My commitments')}
             </Link>
           </div>
         }
@@ -199,10 +198,10 @@ export default function LenderMarketplacePage() {
             className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
             <option value="ALL">{tp('All grades')}</option>
-            <option value="GRADE_A">Grade A (lowest risk)</option>
-            <option value="GRADE_B">Grade B (low risk)</option>
-            <option value="GRADE_C">Grade C (moderate risk)</option>
-            <option value="GRADE_D">Grade D (higher risk)</option>
+            <option value="GRADE_A">{tp('Grade A (lowest risk)')}</option>
+            <option value="GRADE_B">{tp('Grade B (low risk)')}</option>
+            <option value="GRADE_C">{tp('Grade C (moderate risk)')}</option>
+            <option value="GRADE_D">{tp('Grade D (higher risk)')}</option>
           </select>
         </div>
 
@@ -248,7 +247,7 @@ export default function LenderMarketplacePage() {
             className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
           >
             <Filter className="w-4 h-4" aria-hidden="true" />
-            {moreFilters ? 'Fewer filters' : 'More filters: rate, amount, income, purpose, funding'}
+            {moreFilters ? tp('Fewer filters') : tp('More filters: rate, amount, income, purpose, funding')}
           </button>
           {filtersActive && (
             <button type="button" onClick={clearFilters} className="text-sm text-ink-soft hover:underline">{tp('Clear filters')}</button>
@@ -290,7 +289,7 @@ export default function LenderMarketplacePage() {
               <select id="mk-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white">
                 <option value="ALL">{tp('Any purpose')}</option>
-                {PURPOSES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+                {PURPOSES.map(([v, label]) => <option key={v} value={v}>{tp(label)}</option>)}
               </select>
             </div>
             <div>
@@ -371,13 +370,13 @@ export default function LenderMarketplacePage() {
                   {/* Title & Purpose */}
                   <div>
                     <h3 className="text-lg font-semibold text-ink dark:text-white">
-                      {purpose}
+                      {tp(purpose)}
                     </h3>
                     <p className="text-sm text-ink-muted mt-0.5">
-                      {tenureMonths > 0 ? `${tenureMonths} months · ` : ''}repaid in monthly EMIs
+                      {tenureMonths > 0 ? tpv('{n} months · repaid in monthly EMIs', { n: tenureMonths }) : tp('Repaid in monthly EMIs')}
                     </p>
                     <p className="text-sm text-ink-muted mt-0.5">
-                      {l.borrowerIndustry || 'Industry not disclosed'} · {l.borrowerIncomeBracket || 'Income not assessed'}
+                      {l.borrowerIndustry ? tp(l.borrowerIndustry) : tp('Industry not disclosed')} · {l.borrowerIncomeBracket || tp('Income not assessed')}
                     </p>
                     {l.expiresAt && (
                       <p className="text-xs text-ink-muted mt-0.5">
@@ -405,7 +404,7 @@ export default function LenderMarketplacePage() {
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-ink-muted">{fundingPercent.toFixed(1)}{tp('% funded')}</span>
                       <span className="font-semibold text-ink-soft dark:text-slate-300">
-                        ₹{formatRupees(remainingPrincipal)} {tp('still needed')}
+                        {formatInr(remainingPrincipal)} {tp('still needed')}
                       </span>
                     </div>
                     <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
@@ -420,8 +419,8 @@ export default function LenderMarketplacePage() {
                   <div className="flex items-center gap-1.5 text-xs text-slate-400">
                     <ShieldCheck className="w-3.5 h-3.5 text-brand-600 shrink-0" aria-hidden="true" />
                     <span>
-                      {tp('Borrower identity kept private · Internal score')} {l.internalScore ?? 'not assessed'}
-                      {l.assessedAt ? ` (assessed ${String(l.assessedAt).slice(0, 10)})` : ''}
+                      {tp('Borrower identity kept private · Internal score')} {l.internalScore ?? tp('not assessed')}
+                      {l.assessedAt ? tpv(' (assessed {date})', { date: formatIndiaDate(l.assessedAt) }) : ''}
                     </span>
                   </div>
                 </div>
@@ -432,14 +431,14 @@ export default function LenderMarketplacePage() {
                     href={`/lender/marketplace/${l.id}`}
                     className="flex-1 rounded-lg border border-rule px-3 py-2 text-center text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                   >
-                    See details and key facts
+                    {tp('See details and key facts')}
                   </Link>
                   {kycVerified === false ? (
                     <Link
                       href="/lender/kyc"
                       className="rounded-lg border border-brand-600 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"
                     >
-                      Finish your identity check to fund loans
+                      {tp('Finish your identity check to fund loans')}
                     </Link>
                   ) : (
                   <button
@@ -453,7 +452,7 @@ export default function LenderMarketplacePage() {
                     }
                     className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
                   >
-                    Fund this loan
+                    {tp('Fund this loan')}
                   </button>
                   )}
                 </div>

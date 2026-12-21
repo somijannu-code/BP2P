@@ -218,32 +218,32 @@ export function CommitmentStatusBadge({ status }: { status: string }) {
 // 4. Risk Grade Badge
 // -----------------------------------------------------------------------------
 export function RiskGradeBadge({ grade }: { grade: string }) {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const normalized = grade?.toUpperCase().replace(/^GRADE_/, '');
   switch (normalized) {
     case 'A':
       return (
         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300/60">
-          Grade A (lowest risk)
+          {tp('Grade A (lowest risk)')}
         </span>
       );
     case 'B':
       return (
         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-300/60">
-          Grade B (low risk)
+          {tp('Grade B (low risk)')}
         </span>
       );
     case 'C':
       return (
         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300/60">
-          Grade C (moderate risk)
+          {tp('Grade C (moderate risk)')}
         </span>
       );
     case 'D':
     case 'E':
       return (
         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300/60">
-          {tp('Grade')} {normalized} (higher risk)
+          {tpv('Grade {g} (higher risk)', { g: normalized })}
         </span>
       );
     default:
