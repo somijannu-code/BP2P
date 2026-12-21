@@ -23,9 +23,8 @@ import {
   ArrowDownLeft,
   ShieldAlert,
 } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr } from '@/lib/ui/format';
 import { LenderStatementDownload } from '@/components/lender/LenderStatementDownload';
 
 // Plain labels for the internal transaction codes (the CSV export keeps the codes).
@@ -245,7 +244,7 @@ export default function LenderTransactionsPage() {
                       }`}
                     >
                       {t.isDebit ? '-' : '+'}
-                      {formatRupees(Number(t.amountPaise) / 100)}
+                      {formatInr(Number(t.amountPaise) / 100)}
                     </td>
                     <td className="px-5 py-4 text-right">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">

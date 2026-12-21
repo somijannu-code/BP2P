@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { BorrowerAuthHelper } from '@/lib/borrower/borrower-auth';
 import { DashboardService } from '@/lib/servicing/dashboard-service';
 import { PostgresConnectionManager } from '@/db/client';
+import { formatIndiaDate, formatInrFromPaise } from '@/lib/ui/format';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,15 +93,36 @@ export async function GET(req: NextRequest) {
 
     try {
       const servicingView = await DashboardService.getBorrowerDashboard(ctx.borrowerId, db);
+      // Closed, settled and written-off loans are not active; the next EMI is the earliest one still owed.
+      const ENDED = ['COMPLETED', 'SETTLED', 'CANCELLED', 'WRITTEN_OFF'];
+      const activeSchedules = servicingView.schedules.filter((s: any) => !ENDED.includes(String(s.status)));
+      let nextInstallment: any = null;
+      for (const sch of activeSchedules) {
+        for (const inst of sch.installments || []) {
+          if (!['SCHEDULED', 'DUE', 'PARTIALLY_PAID', 'OVERDUE'].includes(String(inst.status))) continue;
+          if (!nextInstallment || String(inst.due_date) < String(nextInstallment.dueDate)) {
+            nextInstallment = {
+              agreementNumber: sch.agreementNumber,
+              installmentNumber: inst.installment_number,
+              dueDate: inst.due_date,
+              amountPaise: inst.outstanding_total_paise,
+              principalPaise: inst.outstanding_principal_paise,
+              interestPaise: inst.outstanding_interest_paise,
+              status: inst.status,
+            };
+          }
+          break; // instalments are in order: the first owed one is this loan's next EMI
+        }
+      }
       servicingData = {
-        activeLoansCount: servicingView.schedules.length,
+        activeLoansCount: activeSchedules.length,
         totalOutstandingPrincipal: servicingView.totalOutstandingPrincipalPaise.toString(),
         totalOutstandingInterest: servicingView.totalOutstandingInterestPaise.toString(),
         totalOutstanding: servicingView.totalOutstandingPaise.toString(),
         totalOverdue: servicingView.totalOverduePaise.toString(),
         maxDpd: servicingView.currentDpd,
         maxDpdBucket: servicingView.dpdBucket,
-        nextInstallment: servicingView.nextInstallment || null,
+        nextInstallment,
         schedules: servicingView.schedules,
       };
     } catch {
@@ -124,7 +146,7 @@ export async function GET(req: NextRequest) {
     );
 
     // 5. Intelligent Contextual Next Action
-    let recommendedAction = {
+    let recommendedAction: { type: string; title: string; description: string; href: string; badge: string; params?: Record<string, string | number> } = {
       type: 'APPLY_LOAN',
       title: 'Apply for a loan',
       description: 'Tell us how much you need. Lenders review your request and each decides for themselves.',
@@ -144,6 +166,7 @@ export async function GET(req: NextRequest) {
       recommendedAction = {
         type: 'REVIEW_AGREEMENT',
         title: `Review agreement ${pendingAgreements[0].agreement_number}`,
+        params: { agreementNumber: String(pendingAgreements[0].agreement_number) },
         description: 'Your loan agreement is ready. Read it and sign to continue.',
         href: '/borrower/agreements',
         badge: 'Action Needed',
@@ -151,8 +174,14 @@ export async function GET(req: NextRequest) {
     } else if (servicingData.nextInstallment) {
       recommendedAction = {
         type: 'PAY_REPAYMENT',
-        title: `Next EMI due on ${servicingData.nextInstallment.due_date}`,
-        description: `Installment #${servicingData.nextInstallment.installment_number} of ₹${(Number(servicingData.nextInstallment.total_installment_paise) / 100).toLocaleString('en-IN')}`,
+        title: `Next EMI due on ${formatIndiaDate(servicingData.nextInstallment.dueDate)}`,
+        description: `EMI ${servicingData.nextInstallment.installmentNumber} of ${formatInrFromPaise(String(servicingData.nextInstallment.amountPaise))}`,
+        // For the page to show this in the customer's language.
+        params: {
+          dueDate: String(servicingData.nextInstallment.dueDate),
+          installmentNumber: Number(servicingData.nextInstallment.installmentNumber),
+          amountPaise: String(servicingData.nextInstallment.amountPaise),
+        },
         href: '/borrower/repayments',
         badge: 'Scheduled',
       };
@@ -161,6 +190,7 @@ export async function GET(req: NextRequest) {
       recommendedAction = {
         type: 'RESUME_DRAFT',
         title: `Finish application ${draftReq?.reference_number}`,
+        params: { reference: String(draftReq?.reference_number ?? '') },
         description: 'You have a saved draft. Complete it and submit it for review.',
         href: `/borrower/apply?resumeId=${draftReq?.id}`,
         badge: 'Draft',

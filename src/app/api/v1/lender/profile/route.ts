@@ -123,7 +123,10 @@ export async function GET(req: NextRequest) {
           },
           bankAccount: {
             bankName: profile.bank_name || null,
-            accountNumberMasked: profile.account_number_masked || bankFallback?.account_number_masked || null,
+            // Phase 78: fall back to the masked account on the passed bank check itself, so the profile never
+            // says "not added" beside "verified".
+            accountNumberMasked: profile.account_number_masked || bankFallback?.account_number_masked
+              || (verificationPillars.BANK_ACCOUNT?.status === 'VERIFIED' ? verificationPillars.BANK_ACCOUNT.maskedRef : null) || null,
             ifscCode: profile.ifsc_code || bankFallback?.ifsc_code || null,
             isVerified: Boolean(profile.is_penny_drop_verified || bankFallback || verificationPillars.BANK_ACCOUNT?.status === 'VERIFIED'),
           },

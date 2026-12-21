@@ -8,6 +8,7 @@ import crypto from 'crypto';
 import type { NextResponse } from 'next/server';
 import { UserRole } from './rbac';
 import { getAppConfig } from '../../config/environment';
+import { PUBLISHED_EXAMPLE_SECRETS } from '../security/vault-keys';
 
 export interface SessionPayload {
   userId: string;
@@ -94,7 +95,8 @@ export class SessionManager {
         isStrictEnv &&
         (configured.length < 32 ||
           configured.includes('REPLACE_WITH') ||
-          configured.includes('dev_insecure'))
+          configured.includes('dev_insecure') ||
+          PUBLISHED_EXAMPLE_SECRETS.includes(configured))
       ) {
         throw new Error(
           'FATAL_SESSION_SECRET_CONFIG: SESSION_SECRET must be >= 32 cryptographically random characters in staging/production.'

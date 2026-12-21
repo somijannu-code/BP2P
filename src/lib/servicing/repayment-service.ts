@@ -40,6 +40,7 @@ import {
   computeReconciliationMappingHash,
 } from './chronology-reconciliation-service';
 import { ServicingEvidenceStorage } from './evidence-storage';
+import { indiaDate } from '@/lib/time/india-date';
 
 export interface RecordPaymentParams {
   agreementId: bigint;
@@ -918,7 +919,7 @@ export class RepaymentService {
       const asOfStr = new Date().toISOString().split('T')[0];
       const dueDateStr = typeof installmentRow.due_date === 'string'
         ? installmentRow.due_date.split('T')[0]
-        : new Date(installmentRow.due_date).toISOString().split('T')[0];
+        : (indiaDate(installmentRow.due_date) as string);
       const diffDays = DelinquencyService.calculateDaysDifference(dueDateStr, asOfStr);
       const restoredDpd = Math.max(0, diffDays);
       const isDueToday = diffDays === 0;
@@ -1231,7 +1232,7 @@ export class RepaymentService {
       amount_paise: BigInt(row.amount_paise),
       principal_component_paise: BigInt(row.principal_component_paise),
       interest_component_paise: BigInt(row.interest_component_paise),
-      payment_date: typeof row.payment_date === 'string' ? row.payment_date : row.payment_date.toISOString().split('T')[0],
+      payment_date: typeof row.payment_date === 'string' ? row.payment_date : (indiaDate(row.payment_date) as string),
       payment_reference: row.payment_reference,
       simulation_marker: row.simulation_marker,
       recorded_by_user_id: BigInt(row.recorded_by_user_id),

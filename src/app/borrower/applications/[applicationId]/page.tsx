@@ -81,7 +81,7 @@ export default function ApplicationDetailPage() {
   const [application, setApplication] = useState<ApplicationDetail | null>(null);
   const [listing, setListing] = useState<{ status: string; targetPaise: string; fundedPaise: string; interestRateBps?: number } | null>(null);
   const [journey, setJourney] = useState<{
-    submittedAt: string | null; listedAt: string | null; fullyFundedAt: string | null; fundedPercent: number | null;
+    submittedAt: string | null; reviewedAt?: string | null; fundingClosesAt?: string | null; listedAt: string | null; fullyFundedAt: string | null; fundedPercent: number | null;
     agreementId: string | null; agreementStatus: string | null; agreementSignedAt: string | null; paidOutAt: string | null;
   } | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
@@ -233,9 +233,10 @@ export default function ApplicationDetailPage() {
       case 'RETURNED_TO_BORROWER':
       case 'ADDITIONAL_INFORMATION_REQUIRED':
       case 'INFO_REQUESTED': return 2;
-      // Approved but not live yet stays on "In review"; live listing = "Shown to lenders".
+      // Approved but not live yet stays on "In review". Once lenders can see it, "Shown to lenders" is done and
+      // funding is the step in progress.
       case 'APPROVED_FOR_NEXT_STAGE':
-        return listing && ['ACTIVE', 'PAUSED'].includes(listing.status) ? 3 : 2;
+        return journey?.listedAt || (listing && ['ACTIVE', 'FUNDING_IN_PROGRESS', 'PAUSED'].includes(listing.status)) ? 4 : 2;
       case 'FUNDED': return 5;
       case 'AGREEMENT_EXECUTED': return 5;
       case 'DISBURSED': return 6;
@@ -310,6 +311,7 @@ export default function ApplicationDetailPage() {
                   const isCurrent = idx === currentStageIndex;
                   const stageDate = ({
                     SUBMITTED: journey?.submittedAt ?? application.submittedAt,
+                    UNDERWRITING_REVIEW: journey?.reviewedAt,
                     LISTED: journey?.listedAt,
                     FUNDED: journey?.fullyFundedAt,
                     AGREEMENT_EXECUTED: journey?.agreementSignedAt,
@@ -317,10 +319,10 @@ export default function ApplicationDetailPage() {
                   } as Record<string, string | null | undefined>)[stage.key];
                   const stageNote = isDone && stageDate
                     ? formatIndiaDate(stageDate)
-                    : stage.key === 'FUNDED' && currentStageIndex === 3 && journey?.fundedPercent != null
-                    ? `${journey.fundedPercent}% funded`
+                    : stage.key === 'FUNDED' && isCurrent && journey?.fundedPercent != null
+                    ? tpv('{n}% funded', { n: journey.fundedPercent }) + (journey.fundingClosesAt ? ' · ' + tpv('closes {date}', { date: formatIndiaDate(journey.fundingClosesAt) }) : '')
                     : stage.key === 'AGREEMENT_EXECUTED' && isCurrent
-                    ? 'Waiting for signatures'
+                    ? tp('Waiting for signatures')
                     : '';
 
                   return (
@@ -345,7 +347,7 @@ export default function ApplicationDetailPage() {
                             : 'text-slate-400'
                         }`}
                       >
-                        {stage.label}
+                        {tp(stage.label)}
                       </span>
                       {stageNote && <span className="text-[11px] text-slate-500 mt-0.5">{stageNote}</span>}
                     </div>

@@ -37,7 +37,7 @@ import {
 import { LenderPayinsPanel } from '@/components/lender/LenderPayinsPanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Money } from '@/components/ui/Money';
-import { formatPersonName, formatInr } from '@/lib/ui/format';
+import { formatPersonName, formatInr, humanizeCode } from '@/lib/ui/format';
 import { useI18n } from '@/lib/i18n/client';
 
 const inr = (rupees: number) => formatInr(rupees);
@@ -245,17 +245,17 @@ export default function LenderDashboardPage() {
                 <li key={c.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-ink dark:text-slate-200">{c.reference_number || `Commitment ${c.id}`}</span>
+                      <span className="text-sm font-semibold text-ink dark:text-slate-200">{c.borrower_code || tpv('Commitment {n}', { n: c.id })}</span>
                       {c.borrower_risk_grade && <RiskGradeBadge grade={c.borrower_risk_grade} />}
                     </div>
                     <p className="text-sm text-ink-muted">
                       {[
-                        c.loan_purpose,
-                        c.loan_tenure_months ? `${c.loan_tenure_months} months` : null,
-                        c.annual_interest_rate_bps ? `${Number(c.annual_interest_rate_bps) / 100}% a year` : null,
+                        c.loan_purpose ? tp(humanizeCode(c.loan_purpose)) : null,
+                        c.loan_tenure_months ? tpv('{n} months', { n: c.loan_tenure_months }) : null,
+                        c.annual_interest_rate_bps ? tpv('{rate}% a year', { rate: (Number(c.annual_interest_rate_bps) / 100).toFixed(2) }) : null,
                       ]
                         .filter(Boolean)
-                        .join(' · ') || 'Loan details not available'}
+                        .join(' · ') || tp('Loan details not available')}
                     </p>
                   </div>
                   <div className="space-y-1 text-right">

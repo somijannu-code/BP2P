@@ -1,14 +1,13 @@
 'use client';
 import { useI18n } from '@/lib/i18n/client';
 
-import { formatIndiaDate } from '@/lib/ui/format';
+import { formatIndiaDate, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { BorrowerDisclosurePanel } from './BorrowerDisclosurePanel';
-import { formatRupees } from '@/lib/utils';
 import { 
   ShieldCheck, 
   AlertTriangle, 
@@ -171,7 +170,7 @@ export function LenderCommitmentPortfolioView() {
               <Coins className="w-4 h-4 text-brand-600" />
             </div>
             <div className="money text-xl text-slate-900 dark:text-slate-100">
-              ₹{formatRupees(totalCommittedRupees, false)}
+              {formatInr(totalCommittedRupees)}
             </div>
             <div className="text-xs text-slate-400">
               {activeCount} {tp('active commitment')}{activeCount === 1 ? '' : 's'} {tp('recorded')}
@@ -187,7 +186,7 @@ export function LenderCommitmentPortfolioView() {
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="money text-xl text-slate-900 dark:text-slate-100">
-              ₹{formatRupees(applicableCapRupees, false)}
+              {formatInr(applicableCapRupees)}
             </div>
             <div className="text-xs text-slate-400">
               {exposure?.hasValidCaNetWorthCert ? (
@@ -207,7 +206,7 @@ export function LenderCommitmentPortfolioView() {
               <TrendingUp className="w-4 h-4 text-blue-600" />
             </div>
             <div className="money text-xl text-emerald-600 dark:text-emerald-400">
-              ₹{formatRupees(remainingHeadroomRupees, false)}
+              {formatInr(remainingHeadroomRupees)}
             </div>
             <div className="text-xs text-slate-400">
               {tp('You can still commit this much')}
@@ -282,7 +281,7 @@ export function LenderCommitmentPortfolioView() {
                           {c.anonymizedBorrowerCode || `Listing #${c.marketplaceListingId}`}
                         </td>
                         <td className="py-3 px-4 tabular-nums font-bold text-slate-900 dark:text-slate-100">
-                          ₹{formatRupees(amountRupees, false)}
+                          {formatInr(amountRupees)}
                         </td>
                         <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
                           {c.interestRateBps ? (c.interestRateBps / 100) : 14}% • {c.tenureMonths || 12}M
@@ -347,7 +346,7 @@ export function LenderCommitmentPortfolioView() {
               <div>
                 <span className="text-xs text-slate-400 block">{tp('Amount')}</span>
                 <span className="money text-slate-900 dark:text-slate-100">
-                  ₹{formatRupees(Number(selectedCommitment.commitmentAmountPaise || 0) / 100, false)}
+                  {formatInr(Number(selectedCommitment.commitmentAmountPaise || 0) / 100)}
                 </span>
               </div>
               <div>
@@ -427,7 +426,7 @@ export function LenderCommitmentPortfolioView() {
           isOpen={true}
           onClose={() => setWithdrawalCommitment(null)}
           title={tp('Withdraw this commitment')}
-          description={tpv('{amount} goes back to the loan for other lenders to fund', { amount: `₹${formatRupees(Number(withdrawalCommitment.commitmentAmountPaise || 0) / 100, false)}` })}
+          description={tpv('{amount} goes back to the loan for other lenders to fund', { amount: `${formatInr(Number(withdrawalCommitment.commitmentAmountPaise || 0) / 100)}` })}
           maxWidth="md"
           footer={
             <div className="flex justify-end gap-2">

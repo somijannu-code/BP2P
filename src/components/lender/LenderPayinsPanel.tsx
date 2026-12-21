@@ -1,6 +1,6 @@
 'use client';
 import { apiError } from '@/lib/client/api-error';
-import { formatInrFromPaise } from '@/lib/ui/format';
+import { formatInrFromPaise, formatIndiaDate } from '@/lib/ui/format';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -27,7 +27,7 @@ interface Payin {
   simulation_marker: string | null;
 }
 
-const day = (v: string | null) => (v ? String(v).slice(0, 10) : '—');
+const day = (v: string | null) => (v ? formatIndiaDate(String(v).slice(0, 10)) || '—' : '—');
 const rupees = (paise: string) => formatInrFromPaise(paise || '0');
 
 const STATUS: Record<Payin['status'], { label: string; cls: string; icon: React.ReactNode }> = {
@@ -115,12 +115,12 @@ export function LenderPayinsPanel() {
             <div key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="text-xs font-bold text-slate-800 dark:text-slate-200">{tp('Agreement')} {p.agreement_id} · {rupees(p.amount_paise)}</div>
-                <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded ${s.cls}`}>{s.icon}{s.label}</span>
+                <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded ${s.cls}`}>{s.icon}{tp(s.label)}</span>
                 <p className="text-xs text-slate-500">
-                  {p.status === 'AWAITING_FUNDS' && <>Pay by {day(p.pay_by_date)}</>}
-                  {p.status === 'RECEIVED' && <>From {p.source_account_masked} · returned to you if not disbursed by {day(p.must_clear_by)}</>}
-                  {p.status === 'REFUNDED' && <>Returned on {day(p.refunded_on)} {tp('to')} {p.source_account_masked}</>}
-                  {p.simulation_marker && <> · Sandbox (simulated)</>}
+                  {p.status === 'AWAITING_FUNDS' && <>{tpv('Pay by {date}', { date: day(p.pay_by_date) })}</>}
+                  {p.status === 'RECEIVED' && <>{tpv('From {account} · returned to you if not disbursed by {date}', { account: p.source_account_masked, date: day(p.must_clear_by) })}</>}
+                  {p.status === 'REFUNDED' && <>{tpv('Returned on {date} to {account}', { date: day(p.refunded_on), account: p.source_account_masked })}</>}
+                  {p.simulation_marker && <> · {tp('Sandbox (simulated)')}</>}
                 </p>
               </div>
               {p.status === 'AWAITING_FUNDS' && (

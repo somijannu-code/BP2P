@@ -55,7 +55,7 @@ export async function GET(
     // borrower whether lenders can actually see it and how far funding has got.
     const db = await PostgresConnectionManager.getClient();
     const listingRes = await db.query(
-      `SELECT status, target_principal_paise, funded_principal_paise, interest_rate_bps, published_at, fully_funded_at FROM marketplace_listings WHERE loan_request_id = $1 LIMIT 1;`,
+      `SELECT status, target_principal_paise, funded_principal_paise, interest_rate_bps, published_at, fully_funded_at, expires_at FROM marketplace_listings WHERE loan_request_id = $1 LIMIT 1;`,
       [params.id]
     );
     const l = listingRes.rows[0];
@@ -84,7 +84,11 @@ export async function GET(
     const lr: any = loanRequest;
     const journey = {
       submittedAt: iso(lr.submittedAt ?? lr.submitted_at),
+      // The checker's decision ends the review step.
+      reviewedAt: iso(lr.checkerDecidedAt ?? lr.checker_decided_at),
       listedAt: iso(l?.published_at),
+      // While lenders can still commit, the date the listing closes if it isn't fully funded.
+      fundingClosesAt: l && ['ACTIVE', 'FUNDING_IN_PROGRESS', 'PAUSED'].includes(String(l.status)) ? iso(l.expires_at) : null,
       fullyFundedAt: iso(l?.fully_funded_at),
       fundedPercent: l && BigInt(l.target_principal_paise || 0) > 0n
         ? Number((BigInt(l.funded_principal_paise || 0) * 100n) / BigInt(l.target_principal_paise))

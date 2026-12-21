@@ -416,7 +416,7 @@ export async function runPhase20LenderPortalTests(): Promise<{
     const content = fs.readFileSync(kycPagePath, 'utf8');
 
     assert(content.includes('Pre-Registration Sandbox Notice'), 'KYC page must feature Pre-Registration banner');
-    assert(content.includes('Verified (Simulated Sandbox)'), 'KYC verified badge must explicitly label Simulated Sandbox');
+    assert(content.includes('Verified (sandbox test)'), 'KYC verified badge must say plainly that the check was a sandbox test (Phase 78 plain wording)');
     assert(content.includes('verificationPillars'), 'KYC UI must read real verification_cases pillars instead of hardcoded mocks');
   });
 

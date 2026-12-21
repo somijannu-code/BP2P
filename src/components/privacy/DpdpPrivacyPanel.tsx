@@ -8,6 +8,20 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ShieldAlert, Download, Trash2, FileEdit, CheckCircle2, Lock } from 'lucide-react';
+import { useI18n } from '@/lib/i18n/client';
+import { formatIndiaDate, statusLabel } from '@/lib/ui/format';
+
+// What a customer reads about whether their data can be erased (the codes stay internal).
+const ERASURE_BLOCKER_TEXT: Record<string, string> = {
+  ACTIVE_CONTRACT: 'We can’t erase your data while you have a loan application, agreement, loan or lending commitment in progress.',
+  LEGAL_HOLD: 'Your data is on hold for a legal or regulatory review, so it can’t be erased right now.',
+  STATUTORY_RETENTION: 'The law (PMLA) requires us to keep identity and financial records for 5 years after your account closes.',
+};
+const REQUEST_TYPE_TEXT: Record<string, string> = {
+  DSAR_EXPORT: 'Copy of my data',
+  DATA_CORRECTION: 'Correction',
+  ERASURE_REQUEST: 'Erasure check',
+};
 
 function readCsrfHeaders(): Record<string, string> {
   if (typeof document === 'undefined') return {};
@@ -21,6 +35,7 @@ function readCsrfHeaders(): Record<string, string> {
 }
 
 export default function DpdpPrivacyPanel() {
+  const { tp, tpv } = useI18n();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -60,7 +75,7 @@ export default function DpdpPrivacyPanel() {
         : '');
 
     if (effectiveReason.length < 3) {
-      setFeedback({ type: 'err', text: 'Please enter a brief reason (at least 3 characters) before submitting.' });
+      setFeedback({ type: 'err', text: tp('Please tell us briefly what you need (at least 3 characters).') });
       return;
     }
 
@@ -87,18 +102,18 @@ export default function DpdpPrivacyPanel() {
         setLastExport(j.exportPayload);
         setFeedback({
           type: 'ok',
-          text: `DSAR export generated (SHA-256: ${String(j.exportPayload.exportSha256 || '').slice(0, 16)}...).`,
+          text: tp('Your data copy is ready. Use “Download my data” to save it.'),
         });
       } else {
         setFeedback({
           type: 'ok',
-          text: `Request recorded with status: ${j.request?.status || 'SUBMITTED'}.`,
+          text: tpv('Request received. Status: {status}.', { status: tp(statusLabel(j.request?.status || 'SUBMITTED')) }),
         });
       }
       setReason('');
       load();
     } catch (e: any) {
-      setFeedback({ type: 'err', text: e.message || 'Failed to submit DPDP request.' });
+      setFeedback({ type: 'err', text: e.message || tp('We couldn’t send your request. Please try again.') });
     } finally {
       setSubmitting(false);
     }
@@ -121,21 +136,21 @@ export default function DpdpPrivacyPanel() {
         <div>
           <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Lock className="w-4 h-4 text-indigo-600" />
-            DPDP Data Rights &amp; PMLA 5-Year Retention
+            {tp('Your data and privacy rights')}
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Exercise Data Subject Access (DSAR) export, correction, or erasure evaluation under DPDP Act 2023 and PMLA 2002 Section 12(1).
+            {tp('Get a copy of your data, ask us to correct it, or ask whether it can be erased (Digital Personal Data Protection Act, 2023).')}
           </p>
         </div>
       </div>
 
       {loading ? (
-        <p className="text-xs text-slate-500">Loading statutory retention and DPDP request history...</p>
+        <p className="text-xs text-slate-500">{tp('Loading your privacy requests…')}</p>
       ) : loadError ? (
         <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3">
           <span>{loadError}</span>
           <button type="button" onClick={load} className="px-2.5 py-1 rounded border border-amber-300 font-semibold">
-            Retry
+            {tp('Retry')}
           </button>
         </div>
       ) : (
@@ -151,9 +166,16 @@ export default function DpdpPrivacyPanel() {
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold">
-                  Erasure Eligibility: {data.erasureEligibility.isPermitted ? 'ELIGIBLE FOR REVIEW' : data.erasureEligibility.blockerCode || 'STATUTORY_HOLD'}
+                  {data.erasureEligibility.isPermitted ? tp('Your data can be considered for erasure') : tp('Your data can’t be erased yet')}
                 </div>
-                <div className="mt-0.5">{data.erasureEligibility.reason}</div>
+                <div className="mt-0.5">
+                  {data.erasureEligibility.isPermitted
+                    ? tp('If you ask, our team will review and confirm before anything is erased.')
+                    : tp(ERASURE_BLOCKER_TEXT[String(data.erasureEligibility.blockerCode)] || 'The law requires us to keep some of your records for now.')}
+                  {!data.erasureEligibility.isPermitted && data.erasureEligibility.mandatoryRetentionUntil
+                    ? ' ' + tpv('Earliest date: {date}.', { date: formatIndiaDate(String(data.erasureEligibility.mandatoryRetentionUntil).slice(0, 10)) })
+                    : ''}
+                </div>
               </div>
             </div>
           )}
@@ -173,13 +195,13 @@ export default function DpdpPrivacyPanel() {
 
           <div className="space-y-2 text-xs">
             <label className="block font-semibold text-slate-700 dark:text-slate-300">
-              Request Details / Correction or Erasure Reason
+              {tp('What do you need? (for a correction or erasure)')}
             </label>
             <textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               rows={2}
-              placeholder="Specify fields to correct or context for DPDP erasure review..."
+              placeholder={tp('For example: my address has changed')}
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs"
             />
           </div>
@@ -192,7 +214,7 @@ export default function DpdpPrivacyPanel() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5" />
-              Export My Data (DSAR JSON)
+              {tp('Get a copy of my data')}
             </button>
             <button
               type="button"
@@ -201,7 +223,7 @@ export default function DpdpPrivacyPanel() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
             >
               <FileEdit className="w-3.5 h-3.5" />
-              Request Data Correction
+              {tp('Ask for a correction')}
             </button>
             <button
               type="button"
@@ -210,7 +232,7 @@ export default function DpdpPrivacyPanel() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-rose-300 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-50"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Request Erasure Evaluation
+              {tp('Ask about erasing my data')}
             </button>
             {lastExport && (
               <button
@@ -219,17 +241,17 @@ export default function DpdpPrivacyPanel() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
               >
                 <Download className="w-3.5 h-3.5" />
-                Download DSAR JSON
+                {tp('Download my data')}
               </button>
             )}
           </div>
 
           <div className="pt-2 space-y-2">
             <div className="text-xs font-bold text-slate-500">
-              Submitted DPDP Privacy Requests ({(data?.requests || []).length})
+              {tpv('Your privacy requests ({n})', { n: (data?.requests || []).length })}
             </div>
             {(data?.requests || []).length === 0 ? (
-              <p className="text-xs text-slate-500">No DPDP data export, correction, or erasure requests submitted yet.</p>
+              <p className="text-xs text-slate-500">{tp('You haven’t made any privacy requests yet.')}</p>
             ) : (
               <div className="space-y-2">
                 {data.requests.slice(0, 5).map((r: any) => (
@@ -239,12 +261,12 @@ export default function DpdpPrivacyPanel() {
                   >
                     <div>
                       <div className="font-bold text-slate-800 dark:text-slate-200">
-                        {r.request_type} • <span className="font-mono text-xs">{String(r.request_uuid).slice(0, 8)}</span>
+                        {tp(REQUEST_TYPE_TEXT[String(r.request_type)] || statusLabel(String(r.request_type)))} · {formatIndiaDate(r.created_at)}
                       </div>
                       <div className="text-xs text-slate-500">{r.reason}</div>
                     </div>
                     <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 shrink-0">
-                      {r.status}
+                      {tp(statusLabel(String(r.status)))}
                     </span>
                   </div>
                 ))}

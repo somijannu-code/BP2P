@@ -194,7 +194,7 @@ export default function BorrowerRepaymentsPage() {
             onClick={goToPayPanel}
             className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors shrink-0"
           >
-            Pay next EMI · {formatInr(nextDueRupees)}
+            {tp('Pay next EMI')} · {formatInr(nextDueRupees)}
           </button>
         )}
       </div>

@@ -4,8 +4,7 @@ import { useI18n } from '@/lib/i18n/client';
 // Phase 73: every commitment as an order, from "committed" through pay-in to "paid out to the
 // borrower" (or refunded / withdrawn), with the date of each step. Own commitments only.
 import React, { useEffect, useState } from 'react';
-import { formatRupees } from '@/lib/utils';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
 
 const STEPS = ['committedOn', 'paidInOn', 'disbursedOn'] as const;
 const STEP_LABEL: Record<(typeof STEPS)[number], string> = { committedOn: 'Committed', paidInOn: 'Money received', disbursedOn: 'Paid out' };
@@ -19,7 +18,7 @@ const TONE: Record<string, string> = {
 };
 
 export function LenderOrdersTable() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [orders, setOrders] = useState<any[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -55,21 +54,21 @@ export function LenderOrdersTable() {
             {orders.map((o) => (
               <tr key={o.commitmentId}>
                 <td className="px-4 py-3">
-                  <div className="font-semibold text-ink dark:text-white">{o.borrowerCode || `Commitment ${o.commitmentId}`}</div>
+                  <div className="font-semibold text-ink dark:text-white">{o.borrowerCode || tpv('Commitment {n}', { n: o.commitmentId })}</div>
                   <div className="text-xs text-ink-muted">
-                    {[o.purpose && humanizeCode(o.purpose), o.interestRateBps !== null && `${(o.interestRateBps / 100).toFixed(2)}%`, o.tenureMonths && `${o.tenureMonths} months`, o.agreementNumber].filter(Boolean).join(' · ')}
+                    {[o.purpose && tp(humanizeCode(o.purpose)), o.interestRateBps !== null && `${(o.interestRateBps / 100).toFixed(2)}%`, o.tenureMonths && tpv('{n} months', { n: o.tenureMonths }), o.agreementNumber].filter(Boolean).join(' · ')}
                   </div>
                 </td>
-                <td className="px-4 py-3 text-right money">₹{formatRupees(Number(o.amountPaise) / 100)}</td>
+                <td className="px-4 py-3 text-right money">{formatInr(Number(o.amountPaise) / 100)}</td>
                 <td className="px-4 py-3">
                   <ol className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
                     {STEPS.map((k) => (
                       <li key={k} className={o.dates[k] ? 'text-ink dark:text-slate-200' : 'text-ink-muted'}>
-                        <span aria-hidden="true">{o.dates[k] ? '●' : '○'}</span> {STEP_LABEL[k]}{o.dates[k] ? ` ${o.dates[k]}` : ''}
+                        <span aria-hidden="true">{o.dates[k] ? '●' : '○'}</span> {tp(STEP_LABEL[k])}{o.dates[k] ? ` ${formatIndiaDate(o.dates[k])}` : ''}
                       </li>
                     ))}
-                    {o.dates.refundedOn && <li className="text-ink dark:text-slate-200">{tp('● Refunded')} {o.dates.refundedOn}</li>}
-                    {o.dates.withdrawnOn && <li className="text-ink dark:text-slate-200">{tp('● Withdrawn')} {o.dates.withdrawnOn}</li>}
+                    {o.dates.refundedOn && <li className="text-ink dark:text-slate-200">{tp('● Refunded')} {formatIndiaDate(o.dates.refundedOn)}</li>}
+                    {o.dates.withdrawnOn && <li className="text-ink dark:text-slate-200">{tp('● Withdrawn')} {formatIndiaDate(o.dates.withdrawnOn)}</li>}
                   </ol>
                 </td>
                 <td className="px-4 py-3">

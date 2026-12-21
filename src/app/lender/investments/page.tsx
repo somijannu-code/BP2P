@@ -16,12 +16,11 @@ import {
   LenderErrorState,
 } from '@/components/lender/LenderComponents';
 import { Wallet, Receipt, TrendingUp, Coins, ChevronRight, RefreshCw } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
 import { useI18n } from '@/lib/i18n/client';
 
-const rs = (paise: string | number | null | undefined) => `₹${formatRupees(Number(paise || 0) / 100)}`;
+const rs = (paise: string | number | null | undefined) => formatInr(Number(paise || 0) / 100);
 
 const STATUS_STYLE: Record<string, string> = {
   ON_TIME: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300',
@@ -153,7 +152,7 @@ export default function LenderLoansPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div>{(l.interestRateBps / 100).toFixed(2)}{tp('% a year')}</div>
-                      <div className="text-xs text-ink-muted">{l.tenureMonths} {tp('months · paid out')} {l.disbursedOn}</div>
+                      <div className="text-xs text-ink-muted">{l.tenureMonths} {tp('months · paid out')} {formatIndiaDate(l.disbursedOn)}</div>
                     </td>
                     <td className="px-4 py-3 text-right money">{rs(l.principalLentPaise)}</td>
                     <td className="px-4 py-3 text-right money">{rs(l.principalReceivedPaise)}</td>

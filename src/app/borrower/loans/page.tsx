@@ -196,9 +196,10 @@ export default function BorrowerLoansPage() {
                           : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                       }`}
                     >
-                      {humanizeCode(loan.status || 'ACTIVE')}
+                      {tp(humanizeCode(loan.status || 'ACTIVE'))}
                     </span>
-                    {loan.dpd_bucket && (
+                    {/* A closed loan has no repayment status to show. */}
+                    {loan.dpd_bucket && !['CLOSED', 'SETTLED', 'CANCELLED'].includes(String(loan.status)) && (
                       <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                         {tp(humanizeCode(loan.dpd_bucket))}
                       </span>

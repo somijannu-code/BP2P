@@ -12,6 +12,7 @@ import { LoanServicingService } from './service';
 import { LedgerService } from '../financial/ledger';
 import { Money } from '../financial/money';
 import { RBACGuard } from '../auth/rbac';
+import { indiaDate } from '@/lib/time/india-date';
 
 export interface SettlementQuote {
   id: number;
@@ -1084,11 +1085,11 @@ export class LoanSettlementService {
 
   private static formatDate(val: any): string {
     if (!val) return '';
-    if (val instanceof Date) return val.toISOString().split('T')[0];
+    if (val instanceof Date) return indiaDate(val) ?? '';
     const s = String(val);
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
     const d = new Date(val);
-    if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
+    if (!isNaN(d.getTime())) return indiaDate(d) ?? '';
     return s;
   }
 

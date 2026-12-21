@@ -215,7 +215,9 @@ export function ApplicationStatusBadge({ status }: { status: string }) {
 export function KycStatusIndicator({ status }: { status: string }) {
   const { tp } = useI18n();
   const isVerified = status === 'VERIFIED';
-  const isPending = status === 'PENDING' || status === 'IN_PROGRESS';
+  // PENDING means verification hasn't been completed (often not started): ask the borrower to verify.
+  // Only a submitted check under review counts as in progress.
+  const isPending = status === 'IN_REVIEW' || status === 'IN_PROGRESS';
 
   return (
     <div className="flex items-center gap-2 text-xs font-semibold">

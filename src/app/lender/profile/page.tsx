@@ -207,8 +207,8 @@ export default function LenderProfilePage() {
               <span className="text-ink-muted">{tp('Bank account')}</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200">
                 {profile.bankAccount?.accountNumberMasked
-                  ? `${profile.bankAccount?.bankName || 'Bank'} (${profile.bankAccount.accountNumberMasked})`
-                  : 'Not added yet'}
+                  ? [profile.bankAccount?.bankName || tp('Bank account'), profile.bankAccount.accountNumberMasked, profile.bankAccount?.ifscCode ? `IFSC ${profile.bankAccount.ifscCode}` : null].filter(Boolean).join(' · ')
+                  : profile.bankAccount?.isVerified ? tp('Verified account on file') : tp('Not added yet')}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
@@ -226,7 +226,7 @@ export default function LenderProfilePage() {
                   <span className="text-credit">{tp("Verified (limit ₹50 lakh)")}</span>
                 ) : (
                   <span className="text-ink-muted">
-                    {humanizeCode(profile.caCertificate?.verificationStatus) || 'Not submitted'} (limit ₹10 lakh)
+                    {tp(humanizeCode(profile.caCertificate?.verificationStatus) || 'Not submitted')} {tp('(limit ₹10 lakh)')}
                   </span>
                 )}
               </span>

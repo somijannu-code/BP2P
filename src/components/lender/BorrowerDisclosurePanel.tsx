@@ -5,7 +5,7 @@ import { useI18n } from '@/lib/i18n/client';
 // Shown only after the lender has committed; the server checks entitlement and the borrower's
 // consent and logs every view. Masked PAN only.
 import React, { useEffect, useState } from 'react';
-import { formatRupees } from '@/lib/utils';
+import { formatInr } from '@/lib/ui/format';
 
 type State =
   | { kind: 'loading' }
@@ -41,7 +41,7 @@ export function BorrowerDisclosurePanel({ listingId }: { listingId: string | num
           <dt className="text-slate-500">{tp("Name (verified)")}</dt><dd className="font-semibold">{state.d.borrower.fullName}</dd>
           <dt className="text-slate-500">{tp('PAN')}</dt><dd className="font-mono">{state.d.borrower.panMasked || '—'}</dd>
           <dt className="text-slate-500">{tp('Location')}</dt><dd>{[state.d.borrower.city, state.d.borrower.state].filter(Boolean).join(', ') || '—'}</dd>
-          <dt className="text-slate-500">{tp('Amount requested')}</dt><dd>₹{formatRupees(Number(state.d.loan.requestedAmountPaise || 0) / 100, false)}</dd>
+          <dt className="text-slate-500">{tp('Amount requested')}</dt><dd>{formatInr(Number(state.d.loan.requestedAmountPaise || 0) / 100)}</dd>
           <dt className="text-slate-500">{tp('Interest rate')}</dt><dd>{state.d.loan.interestRateBps != null ? `${(state.d.loan.interestRateBps / 100).toFixed(2)}% p.a.` : '—'}</dd>
           <dt className="text-slate-500">{tp('Tenure')}</dt><dd>{state.d.loan.tenureMonths ? `${state.d.loan.tenureMonths} months` : '—'}</dd>
           <dt className="text-slate-500">{tp('Credit assessment')}</dt>

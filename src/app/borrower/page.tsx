@@ -17,13 +17,13 @@ import {
 } from '@/components/borrower/BorrowerComponents';
 import { ArrowRight, ChevronRight } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { formatPersonName } from '@/lib/ui/format';
+import { formatPersonName, formatIndiaDate, formatInrFromPaise } from '@/lib/ui/format';
 import { Money } from '@/components/ui/Money';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useI18n } from '@/lib/i18n/client';
 
 export default function BorrowerDashboardPage() {
-  const { t, tp } = useI18n();
+  const { t, tp, tpv } = useI18n();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,24 +88,36 @@ export default function BorrowerDashboardPage() {
         <section aria-labelledby="next-step" className="rounded-xl border border-brand-200 bg-white dark:bg-[#111827] dark:border-brand-900/50 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <p className="text-sm text-brand-700 dark:text-brand-300 font-medium">{tp('Next step')}</p>
-            <h2 id="next-step" className="text-xl font-semibold text-ink dark:text-white">{recommendedAction.title}</h2>
-            <p className="text-sm text-ink-muted dark:text-slate-300 max-w-xl">{recommendedAction.description}</p>
+            <h2 id="next-step" className="text-xl font-semibold text-ink dark:text-white">
+              {recommendedAction.type === 'PAY_REPAYMENT' && recommendedAction.params
+                ? tpv('Next EMI due on {date}', { date: formatIndiaDate(String(recommendedAction.params.dueDate)) })
+                : recommendedAction.type === 'REVIEW_AGREEMENT' && recommendedAction.params
+                ? tpv('Review agreement {ref}', { ref: String(recommendedAction.params.agreementNumber) })
+                : recommendedAction.type === 'RESUME_DRAFT' && recommendedAction.params
+                ? tpv('Finish application {ref}', { ref: String(recommendedAction.params.reference) })
+                : tp(recommendedAction.title)}
+            </h2>
+            <p className="text-sm text-ink-muted dark:text-slate-300 max-w-xl">
+              {recommendedAction.type === 'PAY_REPAYMENT' && recommendedAction.params
+                ? tpv('EMI {n} of {amount}', { n: recommendedAction.params.installmentNumber, amount: formatInrFromPaise(String(recommendedAction.params.amountPaise)) })
+                : tp(recommendedAction.description)}
+            </p>
           </div>
           <Link
             href={recommendedAction.href}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors shrink-0"
           >
             {recommendedAction.type === 'APPLY_LOAN'
-              ? 'Start application'
+              ? tp('Start application')
               : recommendedAction.type === 'COMPLETE_KYC'
-              ? 'Verify identity'
+              ? tp('Verify identity')
               : recommendedAction.type === 'REVIEW_AGREEMENT'
-              ? 'Review agreement'
+              ? tp('Review agreement')
               : recommendedAction.type === 'PAY_REPAYMENT'
-              ? 'Pay EMI'
+              ? tp('Pay EMI')
               : recommendedAction.type === 'RESUME_DRAFT'
-              ? 'Continue application'
-              : 'Continue'}
+              ? tp('Continue application')
+              : tp('Continue')}
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
         </section>
@@ -117,14 +129,14 @@ export default function BorrowerDashboardPage() {
           <div className="bg-white dark:bg-[#111827] p-5">
             <p className="text-sm text-ink-muted">{tp('Still to repay')}</p>
             <Money paise={servicing.totalOutstandingPrincipal} size="xl" />
-            <p className="text-xs text-ink-muted mt-1">{tp('Principal across')} {servicing.activeLoansCount} {tp('active')} {Number(servicing.activeLoansCount) === 1 ? 'loan' : 'loans'}</p>
+            <p className="text-xs text-ink-muted mt-1">{Number(servicing.activeLoansCount) === 1 ? tp('Principal across 1 active loan') : tpv('Principal across {n} active loans', { n: servicing.activeLoansCount })}</p>
           </div>
           <div className="bg-white dark:bg-[#111827] p-5">
             <p className="text-sm text-ink-muted">{tp('Next EMI')}</p>
             {servicing.nextInstallment ? (
               <>
-                <Money paise={servicing.nextInstallment.total_installment_paise} size="xl" />
-                <p className="text-xs text-ink-muted mt-1">{tp('Due on')} {servicing.nextInstallment.due_date}</p>
+                <Money paise={servicing.nextInstallment.amountPaise} decimals size="xl" />
+                <p className="text-xs text-ink-muted mt-1">{tpv('EMI {n} · due on {date}', { n: servicing.nextInstallment.installmentNumber, date: formatIndiaDate(servicing.nextInstallment.dueDate) })}</p>
               </>
             ) : (
               <p className="text-base text-ink-muted mt-1">{tp('Nothing due right now')}</p>
@@ -133,7 +145,7 @@ export default function BorrowerDashboardPage() {
           <div className="bg-white dark:bg-[#111827] p-5">
             <p className="text-sm text-ink-muted">{tp('Overdue')}</p>
             <Money paise={servicing.totalOverdue} size="xl" tone={Number(servicing.totalOverdue) > 0 ? 'debit' : 'default'} />
-            <p className="text-xs text-ink-muted mt-1">{Number(servicing.totalOverdue) > 0 ? 'Pay now to avoid late charges' : 'You are up to date'}</p>
+            <p className="text-xs text-ink-muted mt-1">{Number(servicing.totalOverdue) > 0 ? tp('Pay now to avoid late charges') : tp('You are up to date')}</p>
           </div>
         </section>
       )}
@@ -161,7 +173,7 @@ export default function BorrowerDashboardPage() {
                 <li key={app.id}>
                   <Link href={`/borrower/applications/${app.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-900/60">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-ink dark:text-white truncate">{app.loan_purpose}</p>
+                      <p className="text-sm font-medium text-ink dark:text-white truncate">{tp(app.loan_purpose)}</p>
                       <p className="text-xs text-ink-muted">
                         <Money paise={app.requested_amount_paise} size="sm" /> for {app.requested_tenure_months} {tp('months · Ref.')} {app.reference_number}
                       </p>

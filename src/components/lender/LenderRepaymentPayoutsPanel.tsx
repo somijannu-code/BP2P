@@ -1,6 +1,6 @@
 'use client';
 import { apiError } from '@/lib/client/api-error';
-import { formatInrFromPaise } from '@/lib/ui/format';
+import { formatInrFromPaise, formatIndiaDate } from '@/lib/ui/format';
 import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
@@ -27,7 +27,7 @@ interface Payout {
 }
 
 const rupees = (paise: string) => formatInrFromPaise(paise || '0');
-const day = (v: string | null) => (v ? String(v).slice(0, 10) : '—');
+const day = (v: string | null) => (v ? formatIndiaDate(String(v).slice(0, 10)) || '—' : '—');
 const LABEL: Record<Payout['status'], { text: string; cls: string }> = {
   PAID: { text: 'Paid to your bank', cls: 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-300' },
   PENDING: { text: 'Payout pending', cls: 'text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300' },
@@ -36,7 +36,7 @@ const LABEL: Record<Payout['status'], { text: string; cls: string }> = {
 };
 
 export function LenderRepaymentPayoutsPanel() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [payouts, setPayouts] = useState<Payout[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,11 +80,11 @@ export function LenderRepaymentPayoutsPanel() {
                 <div className="text-xs font-bold text-slate-800 dark:text-slate-200">{p.agreement_number} {tp('· EMI #')}{p.installment_number} · {rupees(p.amount_paise)}</div>
                 <p className="text-xs text-slate-500">
                   {tp('Borrower paid')} {day(p.received_on)}
-                  {p.status === 'PAID' && <> · paid {day(p.paid_on)} {tp('to')} {p.beneficiary_account_masked}</>}
-                  {p.simulation_marker && <> · Sandbox (simulated)</>}
+                  {p.status === 'PAID' && <> · {tpv('paid {date} to {account}', { date: day(p.paid_on), account: p.beneficiary_account_masked })}</>}
+                  {p.simulation_marker && <> · {tp('Sandbox (simulated)')}</>}
                 </p>
               </div>
-              <span className={`text-xs font-semibold px-2 py-0.5 rounded ${LABEL[p.status].cls}`}>{LABEL[p.status].text}</span>
+              <span className={`text-xs font-semibold px-2 py-0.5 rounded ${LABEL[p.status].cls}`}>{tp(LABEL[p.status].text)}</span>
             </li>
           ))}
         </ul>

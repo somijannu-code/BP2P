@@ -1,0 +1,60 @@
+{
+  "startedAt": "2026-12-21T02:53:31.514Z",
+  "steps": [
+    {
+      "at": "2026-12-21T02:53:31.516Z",
+      "name": "ENVIRONMENT_GATES",
+      "status": "PASS",
+      "detail": {
+        "financialEnvironment": "sandbox",
+        "liveFlagsFalse": 11,
+        "appEnv": "staging"
+      }
+    },
+    {
+      "at": "2026-12-21T02:53:31.516Z",
+      "name": "TARGET",
+      "status": "INFO",
+      "detail": {
+        "hostSuffix": "<endpoint>.c-9.us-east-2.aws.neon.tech",
+        "pooler": false
+      }
+    },
+    {
+      "at": "2026-12-21T02:53:35.925Z",
+      "name": "DATABASE_IDENTITY",
+      "status": "PASS",
+      "detail": {
+        "database": "neondb",
+        "serverVersionNum": 180007,
+        "participants": 7,
+        "auth_users": 20
+      }
+    },
+    {
+      "at": "2026-12-21T02:53:36.256Z",
+      "name": "MIGRATION_PREFLIGHT",
+      "status": "PASS",
+      "detail": {
+        "appliedCount": 64,
+        "pending": [
+          "065"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-21T02:53:36.256Z",
+      "name": "ABORTED",
+      "status": "FAIL",
+      "detail": "Pending migrations [\"065\"] differ from expected [\"062\",\"063\",\"064\",\"065\"]"
+    }
+  ],
+  "expectedMigrations": [
+    "062",
+    "063",
+    "064",
+    "065"
+  ],
+  "outcome": "ABORTED_NO_CHANGES_APPLIED",
+  "finishedAt": "2026-12-21T02:53:36.256Z"
+}

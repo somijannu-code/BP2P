@@ -2,8 +2,11 @@
 import React from 'react';
 import { SrRupees } from './SrRupees';
 
-const fmt = (rupees: number, decimals: boolean) =>
-  new Intl.NumberFormat('en-IN', { minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: decimals ? 2 : 0 }).format(rupees);
+// Phase 78: never round paise away — whole rupees show no decimals, any paise show two (same rule as formatInr).
+const fmt = (rupees: number, decimals: boolean) => {
+  const twoDp = decimals || Math.round(Math.abs(rupees) * 100) % 100 !== 0;
+  return new Intl.NumberFormat('en-IN', { minimumFractionDigits: twoDp ? 2 : 0, maximumFractionDigits: twoDp ? 2 : 0 }).format(rupees);
+};
 
 export interface MoneyProps {
   /** Amount in paise (preferred: the platform stores paise) */

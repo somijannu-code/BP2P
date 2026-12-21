@@ -18,8 +18,9 @@
 import crypto from 'crypto';
 import { PostgresConnectionManager } from '@/db/client';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
+import { indiaDate } from '@/lib/time/india-date';
 
-const d10 = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? '').slice(0, 10));
+const d10 = (v: unknown) => (v instanceof Date ? (indiaDate(v) ?? '') : String(v ?? '').slice(0, 10));
 
 export const PAYOFF_BLOCKERS = [
   { code: 'PREPAYMENT_POLICY_NOT_APPROVED', detail: 'No approved prepayment policy defines how interest for the current, part-elapsed period is charged (daily accrual or full period); the loan agreement is silent.' },

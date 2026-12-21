@@ -6,6 +6,7 @@
 
 import { PostgresConnectionManager } from '@/db/client';
 import crypto from 'crypto';
+import { indiaDate } from '@/lib/time/india-date';
 
 export interface CollectionCase {
   id: number;
@@ -438,11 +439,11 @@ export class CollectionsService {
 
   private static formatDateStr(val: any): string | null {
     if (!val) return null;
-    if (val instanceof Date) return val.toISOString().split('T')[0];
+    if (val instanceof Date) return indiaDate(val);
     const s = String(val);
     if (s.includes('T')) return s.split('T')[0];
     const d = new Date(val);
-    if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
+    if (!isNaN(d.getTime())) return indiaDate(d);
     return s;
   }
 

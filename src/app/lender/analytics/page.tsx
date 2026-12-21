@@ -28,9 +28,9 @@ import {
   BarChart3,
   Percent,
 } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
+import { formatInr } from '@/lib/ui/format';
 
 export default function PortfolioAnalyticsPage() {
   const { tp, tpv } = useI18n();
@@ -90,7 +90,6 @@ export default function PortfolioAnalyticsPage() {
   }
 
   const { metrics, analyticsTruthfulness } = dashboardData;
-  const requestedCommitments = BigInt(metrics.requestedCommitmentsPaise || metrics.confirmedCommitmentsPaise || metrics.totalCommittedPaise || 0);
   const pendingCommitments = BigInt(metrics.pendingCommitmentsPaise || 0);
   const confirmedCommitments = BigInt(metrics.confirmedCommitmentsPaise || metrics.totalCommittedPaise || 0);
   const disbursedPrincipal = BigInt(metrics.disbursedPrincipalPaise || metrics.totalDisbursedPaise || 0);
@@ -98,6 +97,8 @@ export default function PortfolioAnalyticsPage() {
   const interestScheduled = BigInt(metrics.interestScheduledPaise || 0);
   const interestEarned = BigInt(metrics.interestReceivedPaise || metrics.totalInterestEarnedPaise || 0);
   const outstanding = BigInt(metrics.outstandingPrincipalPaise || 0);
+  // Confirmed but not yet paid out to a borrower (Phase 78): never negative.
+  const notYetPaidOut = confirmedCommitments > disbursedPrincipal ? confirmedCommitments - disbursedPrincipal : 0n;
   const actualBankSettlementInterest = BigInt(metrics.actualBankSettlementInterestPaise || 0);
 
   // Breakdown by tenure using strict integer-paise BigInt arithmetic (never floating point accumulation)
@@ -138,27 +139,27 @@ export default function PortfolioAnalyticsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <LenderStatCard
           label={tp('Confirmed Commitments')}
-          value={formatRupees(Number(confirmedCommitments) / 100)}
-          subtext={tpv('Pending review: {amount} (not realized)', { amount: formatRupees(Number(pendingCommitments) / 100) })}
+          value={formatInr(Number(confirmedCommitments) / 100)}
+          subtext={tpv('Pending review: {amount} (not realized)', { amount: formatInr(Number(pendingCommitments) / 100) })}
           icon={<Wallet className="w-5 h-5" />}
           highlight={true}
         />
         <LenderStatCard
-          label={tp("Disbursed & Outstanding")}
-          value={formatRupees(Number(outstanding) / 100)}
-          subtext={tpv('Disbursed: {d} • Repaid (Sim): {r}', { d: formatRupees(Number(disbursedPrincipal) / 100), r: formatRupees(Number(principalRecovered) / 100) })}
+          label={tp('Still owed to you')}
+          value={formatInr(Number(outstanding) / 100)}
+          subtext={tpv('Paid out: {d} • Principal repaid (sandbox): {r}', { d: formatInr(Number(disbursedPrincipal) / 100), r: formatInr(Number(principalRecovered) / 100) })}
           icon={<Coins className="w-5 h-5" />}
         />
         <LenderStatCard
-          label={tp('Scheduled Interest (Illustrative)')}
-          value={formatRupees(Number(interestScheduled) / 100)}
+          label={tp('Interest still to come')}
+          value={formatInr(Number(interestScheduled) / 100)}
           subtext={tp('Contractual schedule (not yet received)')}
           icon={<Receipt className="w-5 h-5" />}
         />
         <LenderStatCard
           label={tp('Interest received (sandbox)')}
-          value={formatRupees(Number(interestEarned) / 100)}
-          subtext={`Actual bank settlement: ${formatRupees(Number(actualBankSettlementInterest) / 100)} • Pipeline: ${formatRupees(Number(requestedCommitments) / 100)}`}
+          value={formatInr(Number(interestEarned) / 100)}
+          subtext={tpv('Reached your bank: {s} • Committed, not yet paid out: {p}', { s: formatInr(Number(actualBankSettlementInterest) / 100), p: formatInr(Number(notYetPaidOut) / 100) })}
           icon={<TrendingUp className="w-5 h-5" />}
           trend={{ value: 'Sandbox', positive: true }}
         />
@@ -172,9 +173,9 @@ export default function PortfolioAnalyticsPage() {
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-indigo-600" />
-                {tp('Tenure Concentration')}
+                {tp('Loan lengths')}
               </h3>
-              <p className="text-xs text-slate-500">{tp("Distribution of loan participations across repayment terms (paise-exact)")}</p>
+              <p className="text-xs text-slate-500">{tp("How your lending is spread across loan lengths")}</p>
             </div>
           </div>
 
@@ -197,10 +198,10 @@ export default function PortfolioAnalyticsPage() {
                   <div key={months} className="space-y-1">
                     <div className="flex justify-between text-xs">
                       <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        {months} {tp('Months Term')}
+                        {Number(months) === 1 ? tp('1 month') : tpv('{n} months', { n: months })}
                       </span>
                       <span className="font-bold text-slate-900 dark:text-white">
-                        {formatRupees(Number(amtPaise) / 100)} ({pct.toFixed(1)}%)
+                        {formatInr(Number(amtPaise) / 100)} ({pct.toFixed(1)}%)
                       </span>
                     </div>
                     <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">

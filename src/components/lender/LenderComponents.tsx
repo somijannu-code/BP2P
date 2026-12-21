@@ -306,7 +306,7 @@ export function StatutoryExposureMeter({
   maxCapPaise,
   hasCaCert,
 }: StatutoryExposureMeterProps) {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const utilized = BigInt(utilizedPaise || 0);
   const maxCap = BigInt(maxCapPaise || 100000000n);
   const pct = maxCap > 0n ? Number((utilized * 10000n) / maxCap) / 100 : 0;
@@ -321,7 +321,7 @@ export function StatutoryExposureMeter({
           {tp('Your P2P lending limit')}
         </span>
         <span className="font-bold text-slate-900 dark:text-white">
-          ₹{utilizedLakhs} lakh of ₹{maxCapLakhs} lakh used ({pct.toFixed(1)}%)
+          {tpv('₹{used} lakh of ₹{cap} lakh used ({pct}%)', { used: utilizedLakhs, cap: maxCapLakhs, pct: pct.toFixed(1) })}
         </span>
       </div>
 

@@ -28,7 +28,7 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Money } from '@/components/ui/Money';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
-import { humanizeCode, formatInr } from '@/lib/ui/format';
+import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
 
 const inr = (rupees: number) => formatInr(rupees);
 
@@ -346,7 +346,7 @@ export default function InvestmentLimitsPage() {
                       {tp('UDIN')} {c.ca_udin}
                     </div>
                     <div className="text-sm text-ink-muted">
-                      {tp('Net worth')} {inr(Number(c.ca_certified_net_worth_paise || 0) / 100)} {tp('· issued')} {String(c.ca_cert_issue_date).slice(0, 10)}
+                      {tp('Net worth')} {inr(Number(c.ca_certified_net_worth_paise || 0) / 100)} {tp('· issued')} {formatIndiaDate(String(c.ca_cert_issue_date).slice(0, 10))}
                     </div>
                   </div>
                   <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300">

@@ -370,8 +370,15 @@ export class RBACGuard {
   /**
    * Standard error response formatter for authorization rejections.
    */
+  /** True when an error message is an authentication/authorisation decision rather than a failure. */
+  public static looksLikeAccessDenial(msg: string): boolean {
+    return /Unauthori[sz]ed|Unauthenticated|Authentication Required|Authori[sz]ation Violation|Forbidden|Access Denied|not permitted|not authori[sz]ed|Permission|Violation|PROHIBITED|Invalid participantId|ROLE|CSRF_|EMAIL_VERIFICATION|WAIVER|Tenant/i.test(
+      msg || ''
+    );
+  }
+
   public static handleAuthError(err: any): NextResponse {
-    const msg = err.message || 'Access Denied';
+    const msg = err?.message || 'Access Denied';
     const isTenantError = msg.includes('Tenant Isolation Violation');
     const isMakerCheckerError = msg.includes('Maker-Checker Invariant Violation') || msg.includes('MAKER_CHECKER_SELF_APPROVAL_PROHIBITED');
     const isBolaError = msg.includes('BOLA_IDOR_VIOLATION');
@@ -408,6 +415,13 @@ export class RBACGuard {
     } else if (isMakerCheckerError) {
       status = 403;
       code = 'MAKER_CHECKER_SELF_APPROVAL_PROHIBITED';
+    } else if (!RBACGuard.looksLikeAccessDenial(msg)) {
+      // Phase 78: an error that is not an access decision (a database or code failure) is a server
+      // error, not "access denied". Nothing about it is shown to the browser.
+      return NextResponse.json(
+        { success: false, error: 'Something went wrong on our side. Please try again.', code: 'INTERNAL_ERROR' },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json(

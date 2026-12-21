@@ -25,11 +25,10 @@ import {
   CheckCircle2,
   FileCheck2,
 } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { LenderCommitmentWorkflowModal } from '@/components/lender/LenderCommitmentWorkflowModal';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Money } from '@/components/ui/Money';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
 import { ListingInsightsPanels } from '@/components/lender/ListingInsightsPanels';
 import { useI18n } from '@/lib/i18n/client';
 
@@ -166,7 +165,7 @@ export default function OpportunityDetailPage() {
               <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
                 <span className="text-xs font-medium text-ink-muted block">{tp("Borrower's EMI")}</span>
                 <span className="money text-lg text-ink dark:text-white">
-                  {monthlyEmi > 0 ? `₹${formatRupees(monthlyEmi)}` : kfs.monthlyEMI || 'Not available'}
+                  {monthlyEmi > 0 ? `${formatInr(monthlyEmi)}` : kfs.monthlyEMI || 'Not available'}
                 </span>
               </div>
             </div>
@@ -179,7 +178,7 @@ export default function OpportunityDetailPage() {
               <div className="flex justify-between py-1">
                 <dt>{tp('Total the borrower repays')}</dt>
                 <dd className="font-semibold text-ink dark:text-slate-200">
-                  {totalRepayment > 0 ? `₹${formatRupees(totalRepayment)}` : kfs.totalRepaymentAmount || 'Not available'}
+                  {totalRepayment > 0 ? `${formatInr(totalRepayment)}` : kfs.totalRepaymentAmount || 'Not available'}
                 </dd>
               </div>
               <div className="flex justify-between py-1">
@@ -230,7 +229,7 @@ export default function OpportunityDetailPage() {
                   {opp.internalScore ?? 'Not assessed'}
                 </span>
                 <span className="block text-xs text-ink-muted">
-                  {tp('Not a credit bureau score')}{opp.assessedAt ? `; assessed ${String(opp.assessedAt).slice(0, 10)}` : ''}
+                  {tp('Not a credit bureau score')}{opp.assessedAt ? tpv('; assessed {date}', { date: formatIndiaDate(opp.assessedAt) }) : ''}
                 </span>
               </div>
             </div>
@@ -248,7 +247,7 @@ export default function OpportunityDetailPage() {
               </span>
               <Money rupees={fundedPrincipal} size="xl" />
               <p className="text-sm text-ink-muted mt-1">
-                of ₹{formatRupees(targetPrincipal)} ({fundingPercent.toFixed(1)}%)
+                of {formatInr(targetPrincipal)} ({fundingPercent.toFixed(1)}%)
               </p>
             </div>
 
@@ -262,7 +261,7 @@ export default function OpportunityDetailPage() {
             <dl className="p-3 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-sm text-ink dark:text-brand-100 space-y-1">
               <div className="flex justify-between font-semibold">
                 <dt>{tp('Still needed')}</dt>
-                <dd>₹{formatRupees(remainingPrincipal)}</dd>
+                <dd>{formatInr(remainingPrincipal)}</dd>
               </div>
               <div className="flex justify-between text-ink-muted">
                 <dt>{tp('Most you can lend to this borrower')}</dt>

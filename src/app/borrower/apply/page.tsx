@@ -428,6 +428,33 @@ export default function LoanApplyPage() {
     }
   };
 
+  // Identity must be verified before an application can be filled in (submission is also refused server-side).
+  if (identity && identity.kycStatus && identity.kycStatus !== 'VERIFIED') {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <BorrowerPageHeader
+          title={t('b.apply.title')}
+          description={t('b.apply.description')}
+          breadcrumbs={[
+            { label: tp('Applications'), href: '/borrower/applications' },
+            { label: tp('New application') },
+          ]}
+        />
+        <section className="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-900/50 p-6 space-y-3">
+          <h2 className="text-lg font-semibold text-ink dark:text-white">{tp('Finish verification first')}</h2>
+          <p className="text-sm text-ink-soft dark:text-slate-300">
+            {identity.kycStatus === 'IN_REVIEW'
+              ? tp('Your identity check is being reviewed. You can apply as soon as it is approved.')
+              : tp('Verify your identity with your PAN and Aadhaar before you apply for a loan.')}
+          </p>
+          <Link href="/borrower/kyc" className="inline-flex px-4 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700">
+            {tp('Go to identity check')}
+          </Link>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader

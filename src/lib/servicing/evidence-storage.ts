@@ -17,6 +17,14 @@ import crypto from 'crypto';
 import path from 'path';
 import { DatabaseClient, PostgresConnectionManager } from '@/db/client';
 import { DocumentVaultService } from '@/lib/security/document-vault';
+import {
+  LEGACY_BUILT_IN_SECRETS,
+  SecretNotConfiguredError,
+  isTestHarness,
+  keyFingerprint,
+  secretProblem,
+  servicingEvidenceSecretSource,
+} from '@/lib/security/vault-keys';
 import { SecurityCrypto } from '@/lib/security/crypto';
 import { StatutoryRetentionEngine } from '@/lib/security/retention-engine';
 
@@ -195,7 +203,20 @@ function toBuffer(value: unknown, label: string): Buffer {
   throw new Error(`ERR_CORRUPT_EVIDENCE_BINARY: Invalid binary column representation for ${label}.`);
 }
 
-function buildEvidenceAad(
+/** Phase 78: label stored with objects written under a known key (fingerprint, not the key). */
+export const SERVICING_EVIDENCE_KEY_VERSION_PREFIX = 'v2-docvault-hmac:';
+
+/** The AES-256 key for servicing evidence, derived from the configured secret. */
+export function deriveServicingEvidenceKey(secret: string): Buffer {
+  const baseKey = DocumentVaultService.deriveEncryptionKey(secret);
+  return crypto.createHmac('sha256', baseKey).update('BANKSCART_SERVICING_EVIDENCE_VAULT_V1').digest();
+}
+
+export function servicingEvidenceKeyVersion(secret: string): string {
+  return `${SERVICING_EVIDENCE_KEY_VERSION_PREFIX}${keyFingerprint(secret)}`;
+}
+
+export function buildEvidenceAad(
   evidenceDocumentUri: string,
   agreementId: bigint,
   installmentId: bigint,
@@ -249,24 +270,38 @@ export class PostgresServicingEvidenceAdapter implements ServicingEvidenceStorag
   public readonly cloudKmsIntegrated = false;
   public readonly wormObjectLockIntegrated = false;
 
-  private static readonly KEY_VERSION = 'v1-docvault-hmac';
+  /** Rows written before Phase 78 carry this label; the key behind it is not recorded. */
+  public static readonly LEGACY_KEY_VERSION = 'v1-docvault-hmac';
 
-  private deriveVaultKey(): Buffer {
-    const appEnv = (process.env.APP_ENV || '').trim().toLowerCase();
-    const isDeployed = appEnv === 'staging' || appEnv === 'production';
-    const configuredSecret =
-      process.env.SERVICING_VAULT_KEY ||
-      process.env.DOCUMENT_VAULT_MASTER_KEY ||
-      process.env.ENCRYPTION_MASTER_KEY;
-
-    if (isDeployed && (!configuredSecret || configuredSecret.includes('DEV_') || configuredSecret.includes('REPLACE_WITH'))) {
-      throw new Error(
-        'ERR_VAULT_KEY_UNCONFIGURED: Valid SERVICING_VAULT_KEY, DOCUMENT_VAULT_MASTER_KEY, or ENCRYPTION_MASTER_KEY is required in staging/production.'
+  /**
+   * Phase 78: the secret is taken from SERVICING_VAULT_KEY, then DOCUMENT_VAULT_MASTER_KEY, then
+   * ENCRYPTION_MASTER_KEY (unchanged precedence). There is no built-in fallback outside the test
+   * harness; a missing or placeholder value stops the operation with a plain-language error.
+   */
+  private resolveVaultSecret(): string {
+    const source = servicingEvidenceSecretSource();
+    if (!source) {
+      if (isTestHarness()) return LEGACY_BUILT_IN_SECRETS.DOCUMENT_VAULT_MASTER_KEY;
+      throw new SecretNotConfiguredError(
+        'DOCUMENT_VAULT_MASTER_KEY',
+        'no key is set for encrypted servicing evidence (SERVICING_VAULT_KEY, DOCUMENT_VAULT_MASTER_KEY or ENCRYPTION_MASTER_KEY)'
       );
     }
+    if (!isTestHarness()) {
+      const rule = source.variable === 'ENCRYPTION_MASTER_KEY' ? 'ENCRYPTION_MASTER_KEY' : 'DOCUMENT_VAULT_MASTER_KEY';
+      const problem = secretProblem(rule, source.value);
+      if (problem) throw new SecretNotConfiguredError(source.variable, problem);
+    }
+    return source.value;
+  }
 
-    const baseKey = DocumentVaultService.deriveEncryptionKey(configuredSecret);
-    return crypto.createHmac('sha256', baseKey).update('BANKSCART_SERVICING_EVIDENCE_VAULT_V1').digest();
+  private deriveVaultKey(): Buffer {
+    return deriveServicingEvidenceKey(this.resolveVaultSecret());
+  }
+
+  /** Stored beside each object so a key change is detected instead of looking like tampering. */
+  private currentKeyVersion(): string {
+    return servicingEvidenceKeyVersion(this.resolveVaultSecret());
   }
 
   private async resolveParticipantForAgreement(
@@ -350,6 +385,13 @@ export class PostgresServicingEvidenceAdapter implements ServicingEvidenceStorag
       );
     }
 
+    const storedKeyVersion = String(row.encryption_key_version || '');
+    if (storedKeyVersion.startsWith(SERVICING_EVIDENCE_KEY_VERSION_PREFIX) && storedKeyVersion !== this.currentKeyVersion()) {
+      throw new Error(
+        `ERR_EVIDENCE_KEY_CHANGED: '${metadata.evidenceDocumentUri}' was encrypted with a different vault key than the one now configured. ` +
+          'Run the owner re-key script (docs/operations/VAULT_KEYS.md) with the previous key available.'
+      );
+    }
     const key = this.deriveVaultKey();
     const aad = buildEvidenceAad(
       metadata.evidenceDocumentUri,
@@ -465,7 +507,7 @@ export class PostgresServicingEvidenceAdapter implements ServicingEvidenceStorag
         encrypted.iv,
         encrypted.authTag,
         encrypted.algorithm,
-        PostgresServicingEvidenceAdapter.KEY_VERSION,
+        this.currentKeyVersion(),
         version,
         this.adapterId,
         retentionUntil.toISOString(),
@@ -755,7 +797,7 @@ export class PostgresServicingEvidenceAdapter implements ServicingEvidenceStorag
         encrypted.ciphertext,
         encrypted.iv,
         encrypted.authTag,
-        PostgresServicingEvidenceAdapter.KEY_VERSION,
+        this.currentKeyVersion(),
         nextVersion,
         input.actor.userId.toString(),
         existing.evidenceDocumentUri,

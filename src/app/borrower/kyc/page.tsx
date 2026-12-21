@@ -64,7 +64,8 @@ export default function BorrowerKycPage() {
         }
       />
 
-      <IdentityWorkflowPanel />
+      {/* Already verified: no fresh verification to start. */}
+      {!loading && !verified && <IdentityWorkflowPanel />}
 
       <ul className="divide-y divide-rule dark:divide-slate-800 rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827]" aria-busy={loading}>
         {CHECKS.map((c) => (
@@ -81,7 +82,7 @@ export default function BorrowerKycPage() {
               </div>
             </div>
             <span className={`shrink-0 text-sm font-medium ${verified ? 'text-credit' : 'text-caution'}`}>
-              {loading ? '…' : verified ? 'Validated (Sandbox)' : 'Needs action'}
+              {loading ? '…' : verified ? tp('Validated (Sandbox)') : tp('Needs action')}
             </span>
           </li>
         ))}
@@ -102,6 +103,7 @@ export default function BorrowerKycPage() {
         </p>
       </RulesDisclosure>
 
+      {!verified && (
       <FormSection
         title={tp('Can\'t verify online?')}
         description={tp('Upload a signed, self-attested copy of an officially valid document and our team will review it.')}
@@ -112,6 +114,7 @@ export default function BorrowerKycPage() {
           description={tp('Passport, driving licence, voter ID card or NREGA job card. PDF, PNG or JPG.')}
         />
       </FormSection>
+      )}
     </div>
   );
 }

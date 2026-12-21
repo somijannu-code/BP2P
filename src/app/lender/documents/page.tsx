@@ -115,7 +115,7 @@ export default function LenderDocumentsPage() {
         description={tp('Your identity documents, net-worth certificate and signed loan agreements, stored encrypted.')}
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
-            <Lock className="w-3 h-3" /> {tp('AES-256-GCM Encrypted')}
+            <Lock className="w-3 h-3" /> {tp('Stored encrypted')}
           </span>
         }
         actions={
@@ -138,7 +138,7 @@ export default function LenderDocumentsPage() {
           {tp('Upload a document')}
         </h2>
         <p className="text-xs text-slate-500">
-          {tp('Uploaded files are authenticated via NIST SP 800-38D AES-256-GCM envelope encryption with 12-byte IVs, 16-byte authentication tags, and participant identity AAD binding.')}
+          {tp('Your files are stored encrypted and only you and authorised Bankscart staff can open them.')}
         </p>
 
         {uploadSuccess && (
@@ -232,7 +232,7 @@ export default function LenderDocumentsPage() {
 
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                    <Lock className="w-3 h-3" /> {tp('AES-256-GCM')}
+                    <Lock className="w-3 h-3" /> {tp('Encrypted')}
                   </span>
                 </div>
               </div>

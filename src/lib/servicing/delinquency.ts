@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { DatabaseClient, PostgresConnectionManager } from '../../db/client';
+import { indiaDate } from '@/lib/time/india-date';
 
 export type DpdBucket = 'CURRENT' | 'SMA_0' | 'SMA_1' | 'SMA_2' | 'NPA_PROXY';
 
@@ -151,7 +152,7 @@ export class DelinquencyService {
         oldestDueDate =
           typeof inst.due_date === 'string'
             ? inst.due_date.split('T')[0]
-            : inst.due_date.toISOString().split('T')[0];
+            : (indiaDate(inst.due_date) as string);
       }
 
       const pDue = BigInt(inst.principal_due_paise);

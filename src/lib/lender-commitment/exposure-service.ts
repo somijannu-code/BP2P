@@ -18,6 +18,34 @@ import {
   ListingCapacitySummary,
 } from './types';
 
+/**
+ * Exposure carried by one live commitment `c` (Phase 78): RBI caps apply to what a lender has at risk.
+ * - Not yet paid out to the borrower: the full commitment amount.
+ * - Paid out (settled disbursement): the lender's principal still outstanding (their share less principal
+ *   attributed back), the same figure the lender portfolio shows.
+ * - Loan closed, settled, completed or written off: nothing.
+ */
+export const COMMITMENT_EXPOSURE_SQL = `
+  CASE
+    WHEN dp.agreement_id IS NULL THEN c.commitment_amount_paise
+    WHEN EXISTS (SELECT 1 FROM p2p_loan_closures cl WHERE cl.agreement_id = dp.agreement_id AND cl.status = 'CLOSED')
+      OR EXISTS (SELECT 1 FROM p2p_repayment_schedules sch WHERE sch.agreement_id = dp.agreement_id
+                  AND sch.status IN ('COMPLETED', 'SETTLED', 'WRITTEN_OFF')) THEN 0
+    ELSE GREATEST(dp.committed_amount_paise - COALESCE((
+      SELECT SUM(at.principal_share_paise) FROM p2p_lender_repayment_attributions at
+       WHERE at.agreement_id = dp.agreement_id AND at.lender_id = c.lender_id AND at.attribution_status = 'ATTRIBUTED'), 0), 0)
+  END`;
+
+/** Joins `dp`: the paid-out loan participation behind commitment `c`, if the loan has been disbursed. */
+export const COMMITMENT_DISBURSED_JOIN_SQL = `
+  LEFT JOIN LATERAL (
+    SELECT lp.agreement_id, lp.committed_amount_paise
+      FROM p2p_loan_agreement_lender_participations lp
+     WHERE lp.commitment_id = c.id
+       AND EXISTS (SELECT 1 FROM p2p_disbursements d WHERE d.agreement_id = lp.agreement_id AND d.status = 'SETTLED')
+     ORDER BY lp.id DESC LIMIT 1
+  ) dp ON TRUE`;
+
 export class LenderExposureService {
   /**
    * Acquire transactional advisory lock for a lender to serialize concurrent commitments.
@@ -134,35 +162,29 @@ export class LenderExposureService {
         ? allocationsTotalPaise
         : profileActiveInvestmentsPaise;
 
-    // 3. Fetch active commitments on Bankscart platform
-    let commitmentsTotalPaise = 0n;
-    if (excludeCommitmentId) {
-      const commitRes = await db.query(
-        `SELECT COALESCE(SUM(commitment_amount_paise), 0) AS total
-         FROM lender_commitments
-         WHERE lender_id = $1 
-           AND status IN ('PENDING_CONFIRMATION', 'COMMITTED')
-           AND id != $2;`,
-        [lenderId.toString(), excludeCommitmentId.toString()]
-      );
-      commitmentsTotalPaise = BigInt(commitRes.rows[0]?.total || 0);
-    } else {
-      const commitRes = await db.query(
-        `SELECT COALESCE(SUM(commitment_amount_paise), 0) AS total
-         FROM lender_commitments
-         WHERE lender_id = $1 
-           AND status IN ('PENDING_CONFIRMATION', 'COMMITTED');`,
-        [lenderId.toString()]
-      );
-      commitmentsTotalPaise = BigInt(commitRes.rows[0]?.total || 0);
-    }
+    // 3. Live commitments on Bankscart (Phase 78): open ones count in full; once the loan is paid out they
+    //    count at the lender's outstanding principal; closed or written-off loans count nothing.
+    const commitRes = await db.query(
+      `SELECT COALESCE(SUM(CASE WHEN dp.agreement_id IS NULL THEN ${COMMITMENT_EXPOSURE_SQL} ELSE 0 END), 0) AS open_total,
+              COALESCE(SUM(CASE WHEN dp.agreement_id IS NOT NULL THEN ${COMMITMENT_EXPOSURE_SQL} ELSE 0 END), 0) AS disbursed_total
+         FROM lender_commitments c
+         ${COMMITMENT_DISBURSED_JOIN_SQL}
+        WHERE c.lender_id = $1
+          AND c.status IN ('PENDING_CONFIRMATION', 'COMMITTED')
+          ${excludeCommitmentId ? 'AND c.id != $2' : ''};`,
+      excludeCommitmentId ? [lenderId.toString(), excludeCommitmentId.toString()] : [lenderId.toString()]
+    );
+    const commitmentsTotalPaise = BigInt(commitRes.rows[0]?.open_total || 0);
+    const disbursedOutstandingPaise = BigInt(commitRes.rows[0]?.disbursed_total || 0);
+    // Loans already paid out are active investments, not open commitments.
+    const onPlatformActiveInvestmentsWithLoansPaise = onPlatformActiveInvestmentsPaise + disbursedOutstandingPaise;
 
     const onPlatformActiveCommitmentsPaise = commitmentsTotalPaise;
     const currentCommitmentAmountPaise = proposedAmountPaise;
 
     const totalCurrentP2pExposurePaise =
       declaredOutsideP2pExposurePaise +
-      onPlatformActiveInvestmentsPaise +
+      onPlatformActiveInvestmentsWithLoansPaise +
       onPlatformActiveCommitmentsPaise;
 
     const totalProjectedP2pExposurePaise =
@@ -204,7 +226,7 @@ export class LenderExposureService {
       caUdin,
       caCertifiedNetWorthPaise,
       declaredOutsideP2pExposurePaise,
-      onPlatformActiveInvestmentsPaise,
+      onPlatformActiveInvestmentsPaise: onPlatformActiveInvestmentsWithLoansPaise,
       onPlatformActiveCommitmentsPaise,
       currentCommitmentAmountPaise,
       totalCurrentP2pExposurePaise,
@@ -252,9 +274,10 @@ export class LenderExposureService {
     let existingCommitmentsToBorrowerPaise = 0n;
     if (borrowerId || borrowerAuthUserId || loanRequestId) {
       const sql = `
-        SELECT COALESCE(SUM(c.commitment_amount_paise), 0) AS total
+        SELECT COALESCE(SUM(${COMMITMENT_EXPOSURE_SQL}), 0) AS total
         FROM lender_commitments c
         JOIN marketplace_listings m ON c.marketplace_listing_id = m.id
+        ${COMMITMENT_DISBURSED_JOIN_SQL}
         WHERE c.lender_id = $1
           AND (
             ($2::bigint IS NOT NULL AND m.borrower_id = $2::bigint) OR
@@ -279,8 +302,9 @@ export class LenderExposureService {
     } else {
       // Fallback matching by listing ID
       const sql = `
-        SELECT COALESCE(SUM(c.commitment_amount_paise), 0) AS total
+        SELECT COALESCE(SUM(${COMMITMENT_EXPOSURE_SQL}), 0) AS total
         FROM lender_commitments c
+        ${COMMITMENT_DISBURSED_JOIN_SQL}
         WHERE c.lender_id = $1
           AND c.marketplace_listing_id = $2
           AND c.status IN ('PENDING_CONFIRMATION', 'COMMITTED')

@@ -108,7 +108,7 @@ export default function LenderSettingsPage() {
       if (!res.ok || !data.success) {
         throw apiError(data, "Couldn't sign out your other devices. Please try again.");
       }
-      setSessionMsg(tpv('Session rotated securely (New Session ID: {id}...).', { id: String(data.sessionId).slice(0, 10) }));
+      setSessionMsg(tp('Done. You are signed in again on this device with a fresh session.'));
     } catch (err: any) {
       setRecoveryErr(errorTextInUiLang(err));
     } finally {
@@ -184,12 +184,12 @@ export default function LenderSettingsPage() {
 
           <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs space-y-2">
             <div className="flex justify-between">
-              <span className="text-slate-500">{tp('Authenticated Role:')}</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">{tp('LENDER')}</span>
+              <span className="text-slate-500">{tp('Signed in as')}</span>
+              <span className="font-bold text-slate-800 dark:text-slate-200">{tp('Lender')}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">{tp('CSRF Defense Token:')}</span>
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">{tp('✓ Server-Bound Cookie Verification')}</span>
+              <span className="text-slate-500">{tp('Protection against forged requests')}</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">{tp('✓ On')}</span>
             </div>
             <div className="pt-2 flex justify-end">
               <button
@@ -199,7 +199,7 @@ export default function LenderSettingsPage() {
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 inline-flex items-center gap-1.5"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${rotatingSession ? 'animate-spin' : ''}`} />
-                {tp("Rotate Session & CSRF Token")}
+                {tp('Refresh your sign-in')}
               </button>
             </div>
           </div>

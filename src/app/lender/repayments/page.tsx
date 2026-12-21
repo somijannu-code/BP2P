@@ -29,9 +29,9 @@ import {
   RefreshCw,
   Wallet,
 } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { LenderRepaymentPayoutsPanel } from '@/components/lender/LenderRepaymentPayoutsPanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { formatInr } from '@/lib/ui/format';
 
 export default function LenderRepaymentsPage() {
   const { tp } = useI18n();
@@ -119,27 +119,27 @@ export default function LenderRepaymentsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <LenderStatCard
           label={tp('Total Invested Principal')}
-          value={formatRupees(totalCommittedRupees)}
+          value={formatInr(totalCommittedRupees)}
           subtext={tp('Participating agreements')}
           icon={<Wallet className="w-5 h-5" />}
           highlight={true}
         />
         <LenderStatCard
           label={tp('Principal Recovered')}
-          value={formatRupees(principalReceivedRupees)}
+          value={formatInr(principalReceivedRupees)}
           subtext={tp('Sandbox figure, no real money')}
           icon={<Receipt className="w-5 h-5" />}
         />
         <LenderStatCard
           label={tp('Interest Earned')}
-          value={formatRupees(interestReceivedRupees)}
+          value={formatInr(interestReceivedRupees)}
           subtext={tp('Sandbox figure, no real money')}
           icon={<TrendingUp className="w-5 h-5" />}
           trend={{ value: 'Realized', positive: true }}
         />
         <LenderStatCard
           label={tp('Total Returns Credited')}
-          value={formatRupees(totalReturnsRupees)}
+          value={formatInr(totalReturnsRupees)}
           subtext={tp('Principal + Interest sum')}
           icon={<Coins className="w-5 h-5" />}
         />
@@ -198,19 +198,19 @@ export default function LenderRepaymentsPage() {
                         {p.borrowerPseudonym}
                       </td>
                       <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-white">
-                        {formatRupees(committed)}
+                        {formatInr(committed)}
                       </td>
                       <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
                         {(p.shareBps / 100).toFixed(2)}%
                       </td>
                       <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-200">
-                        {formatRupees(attrPrin)}
+                        {formatInr(attrPrin)}
                       </td>
                       <td className="px-4 py-3.5 font-semibold text-emerald-600 dark:text-emerald-400">
-                        {formatRupees(attrInt)}
+                        {formatInr(attrInt)}
                       </td>
                       <td className="px-4 py-3.5 font-bold text-indigo-600 dark:text-indigo-400">
-                        {formatRupees(totalAttr)}
+                        {formatInr(totalAttr)}
                       </td>
                       <td className="px-4 py-3.5">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">

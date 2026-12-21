@@ -21,6 +21,7 @@ import {
 import { CanonicalAgreementTerms } from '../agreements/types';
 import { validateContractualMaturity, addCalendarMonths } from './date-utils';
 import { FinancialExecutionGate } from '../safety/execution-gate';
+import { indiaDate } from '@/lib/time/india-date';
 
 export class RepaymentScheduleService {
   /**
@@ -94,7 +95,7 @@ export class RepaymentScheduleService {
           [agreementId.toString()]
         );
         const vd = disb.rows[0]?.value_date;
-        if (vd) anchorDate = vd instanceof Date ? vd.toISOString().slice(0, 10) : String(vd).slice(0, 10);
+        if (vd) anchorDate = vd instanceof Date ? (indiaDate(vd) as string) : String(vd).slice(0, 10);
       }
       if (anchorDate && !/^\d{4}-\d{2}-\d{2}$/.test(anchorDate)) {
         throw new Error(`INVALID_ANCHOR_DATE: '${anchorDate}' is not a YYYY-MM-DD date.`);
@@ -176,7 +177,7 @@ export class RepaymentScheduleService {
       const executionDate = anchorDate || (agreementTerms.createdAt
         ? agreementTerms.createdAt.split('T')[0]
         : (agreement.created_at instanceof Date
-            ? agreement.created_at.toISOString().split('T')[0]
+            ? (indiaDate(agreement.created_at) as string)
             : String(agreement.created_at).split('T')[0]));
 
       const tenureMonths = agreementTerms.tenureMonths || agreement.tenure_months;
@@ -360,7 +361,7 @@ export class RepaymentScheduleService {
       schedule_id: BigInt(row.schedule_id),
       agreement_id: BigInt(row.agreement_id),
       installment_number: Number(row.installment_number),
-      due_date: typeof row.due_date === 'string' ? row.due_date : row.due_date.toISOString().split('T')[0],
+      due_date: typeof row.due_date === 'string' ? row.due_date : (indiaDate(row.due_date) as string),
       opening_principal_paise: BigInt(row.opening_principal_paise),
       scheduled_principal_paise: BigInt(row.scheduled_principal_paise),
       scheduled_interest_paise: BigInt(row.scheduled_interest_paise),
@@ -378,7 +379,7 @@ export class RepaymentScheduleService {
       last_payment_date: row.last_payment_date
         ? typeof row.last_payment_date === 'string'
           ? row.last_payment_date
-          : row.last_payment_date.toISOString().split('T')[0]
+          : (indiaDate(row.last_payment_date) as string)
         : undefined,
       ledger_version: Number(row.ledger_version || 1),
       created_at: new Date(row.created_at),

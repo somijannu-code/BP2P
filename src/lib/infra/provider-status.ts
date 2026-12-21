@@ -22,6 +22,7 @@ import { CloudBackupService } from './cloud-backup';
 import { FinancialExecutionGate } from '../safety/execution-gate';
 import { SessionManager } from '../auth/session';
 import { evaluateKycProviderPilot } from '../kyc/providers/provider-pilot';
+import { secretReadiness } from '../security/vault-keys';
 
 export type ProviderConnectionStatus =
   | 'CONNECTED_AND_VERIFIED'
@@ -267,6 +268,24 @@ export class ProviderStatusService {
       lastFailureAt: null,
       errorSummary: cronOn ? null : 'CRON_SECRET not set: jobs only run when staff press Run now.',
       healthCheckResult: { configured: cronOn },
+      liveExecutionGateLocked: false,
+    });
+
+    // Phase 78: encryption and signing keys (yes/no only; values are never read out).
+    const keyRows = secretReadiness();
+    const keysOk = keyRows.every((k) => k.configured);
+    entries.push({
+      providerKey: 'vault_keys',
+      providerName: 'Encryption keys (document vault, field encryption)',
+      category: 'INFRASTRUCTURE',
+      environment: appEnv,
+      status: keysOk ? 'CONNECTED_NOT_VERIFIED' : 'NOT_CONFIGURED',
+      lastVerifiedAt: null,
+      lastFailureAt: null,
+      errorSummary: keysOk
+        ? null
+        : `Not set up: ${keyRows.filter((k) => !k.configured).map((k) => `${k.variable} (${k.problem})`).join('; ')}. Document uploads and evidence fail until fixed. See docs/operations/VAULT_KEYS.md.`,
+      healthCheckResult: Object.fromEntries(keyRows.map((k) => [`${k.variable}_configured`, k.configured])),
       liveExecutionGateLocked: false,
     });
 

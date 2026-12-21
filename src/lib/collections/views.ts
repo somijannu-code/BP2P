@@ -11,7 +11,8 @@ import { indiaDate } from '@/lib/time/india-date';
 export async function listBorrowerInstallments(borrowerParticipantId: string) {
   const db = await PostgresConnectionManager.getClient();
   return (await db.query(
-    `SELECT i.id, s.agreement_id, a.agreement_number, i.installment_number, i.due_date, i.total_installment_paise,
+    // DATE as text: a raw DATE serialises as a UTC timestamp, which reads as the previous day in India.
+    `SELECT i.id, s.agreement_id, a.agreement_number, i.installment_number, to_char(i.due_date, 'YYYY-MM-DD') AS due_date, i.total_installment_paise,
             i.outstanding_total_paise, i.status
        FROM p2p_repayment_installments i
        JOIN p2p_repayment_schedules s ON s.id = i.schedule_id

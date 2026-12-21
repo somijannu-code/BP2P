@@ -103,7 +103,6 @@ export const RATE_LIMITED: Record<string, RegExp> = {
 export const OPEN_ITEMS: string[] = [
   'Marketplace list and detail (GET v1/marketplace/listings, GET v1/marketplace/listings/[id]) are readable without sign-in. They expose zero-PII fields only, and every page that uses them is behind sign-in. Recommendation: require a signed-in LENDER or staff session; left open because it is a product decision.',
   'Deepvue workflow webhook has no signature (Deepvue does not document one). Mitigated by never trusting the body, re-reading state from Deepvue and per-IP throttling. Ask Deepvue for a signed webhook or a shared secret.',
-  'RBACGuard.handleAuthError returns 403 for any error it does not recognise (including unexpected server errors). Text is now redacted; changing the status code to 500 for unknown errors would change many routes and is left as a follow-up.',
 ];
 
 // ---- Analysis --------------------------------------------------------------------------------

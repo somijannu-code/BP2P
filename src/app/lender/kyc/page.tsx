@@ -29,11 +29,21 @@ import { humanizeCode } from '@/lib/ui/format';
 import { IdentityWorkflowPanel } from '@/components/onboarding/IdentityWorkflowPanel';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 
+/** Plain words for the service that ran a check (no internal provider codes on customer screens). */
+function providerLabel(provider: string): string {
+  const p = provider.toUpperCase();
+  if (p.includes('SANDBOX') || p.includes('SIMULAT')) return 'Sandbox test service';
+  if (p.includes('DEEPVUE')) return 'Deepvue (identity check provider)';
+  if (p.includes('DIGILOCKER')) return 'DigiLocker';
+  return humanizeCode(provider);
+}
+
 function StatusBadge({ status, isSimulated }: { status?: string; isSimulated?: boolean }) {
+  const { tp } = useI18n();
   if (status === 'VERIFIED') {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-        <CheckCircle2 className="w-3 h-3" /> {isSimulated ? 'Verified (Simulated Sandbox)' : 'Verified'}
+        <CheckCircle2 className="w-3 h-3" /> {isSimulated ? tp('Verified (sandbox test)') : tp('Verified')}
       </span>
     );
   }
@@ -164,13 +174,13 @@ export default function LenderKycPage() {
             <div className="flex justify-between">
               <span className="text-ink-muted">{tp('PAN')}</span>
               <span className="font-semibold text-ink dark:text-slate-200">
-                {profile.panMasked || panPillar.maskedRef || 'Not added yet'}
+                {profile.panMasked || panPillar.maskedRef || tp('Not added yet')}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-ink-muted">{tp('Checked by')}</span>
               <span className="text-ink-soft dark:text-slate-400">
-                {panPillar.provider || 'Not checked yet'}
+                {panPillar.provider ? tp(providerLabel(panPillar.provider)) : tp('Not checked yet')}
               </span>
             </div>
           </div>
@@ -261,7 +271,7 @@ export default function LenderKycPage() {
             <div className="flex justify-between">
               <span className="text-ink-muted">{tp('Checked by')}</span>
               <span className="text-ink-soft dark:text-slate-400">
-                {ckycPillar.provider || 'Not checked yet'}
+                {ckycPillar.provider ? tp(providerLabel(ckycPillar.provider)) : tp('Not checked yet')}
               </span>
             </div>
           </div>

@@ -10,6 +10,7 @@ import { LenderAuthHelper } from '@/lib/lender/lender-auth';
 import { PostgresConnectionManager } from '@/db/client';
 import { LenderExposureService } from '@/lib/lender-commitment/exposure-service';
 import { STATUTORY_LIMITS } from '@/lib/lender-commitment/types';
+import { listLenderLoans } from '@/lib/lender/portfolio-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -76,6 +77,7 @@ export async function GET(req: NextRequest) {
               c.commitment_amount_paise, c.status, c.created_at,
               c.commitment_amount_paise as allocated_amount_paise,
               m.risk_grade as borrower_risk_grade, m.purpose_category as loan_purpose,
+              m.anonymized_borrower_code as borrower_code,
               m.interest_rate_bps as annual_interest_rate_bps,
               m.tenure_months as loan_tenure_months
        FROM lender_commitments c
@@ -167,6 +169,7 @@ export async function GET(req: NextRequest) {
 
       recentInvestments.push({
         id: pRow.id.toString(),
+        agreementId: pRow.agreement_id.toString(),
         agreementNumber: pRow.agreement_number,
         borrowerCode: `Borrower #B-${pRow.borrower_id.toString().slice(-4).padStart(4, '0')}`,
         committedAmountPaise: committed.toString(),
@@ -183,6 +186,45 @@ export async function GET(req: NextRequest) {
         currentDpd: pRow.current_dpd || 0,
         dpdBucket: pRow.dpd_bucket,
       });
+    }
+
+    // 3b. Holdings come from the lender's loan book (Phase 78): the same source as /api/v1/lender/portfolio,
+    //     so paid-out (DISBURSED) loans count as active and closed or written-off loans drop out.
+    const book = await listLenderLoans(db, ctx.lenderId);
+    const activeAgreementIds = new Set(book.active.map((l: any) => String(l.agreementId)));
+    const allBookLoans = [...book.active, ...book.closed];
+    const bookDisbursedPaise = allBookLoans.reduce((t: bigint, l: any) => t + BigInt(l.principalLentPaise || 0), 0n);
+    totalDisbursedPrincipalPaise = bookDisbursedPaise;
+    totalOutstandingPrincipalPaise = BigInt(book.totals.outstandingPrincipalPaise || 0);
+    totalPrincipalRecoveredPaise = BigInt(book.totals.principalReceivedPaise || 0);
+    totalInterestEarnedPaise = BigInt(book.totals.interestReceivedPaise || 0);
+    // Interest still to come on active loans: the lender's share of scheduled interest less interest already received.
+    totalInterestScheduledPaise = 0n;
+    upcomingRepaymentsPaise = 0n;
+    overdueRepaymentsPaise = 0n;
+    const bookByAgreement = new Map(book.active.map((l: any) => [String(l.agreementId), l]));
+    const activeInvestmentsView: any[] = [];
+    for (const inv of recentInvestments) {
+      const loan: any = bookByAgreement.get(String(inv.agreementId));
+      const notPaidOutYet = ['ALL_PARTIES_ACCEPTED', 'PRE_DISBURSEMENT_READY'].includes(inv.agreementStatus);
+      if (loan) {
+        const remaining = BigInt(inv.interestScheduledPaise) - BigInt(loan.interestReceivedPaise || 0);
+        totalInterestScheduledPaise += remaining > 0n ? remaining : 0n;
+        if (Number(loan.dpd) > 0) overdueRepaymentsPaise += BigInt(inv.monthlyEmiSharePaise || 0);
+        else upcomingRepaymentsPaise += BigInt(inv.monthlyEmiSharePaise || 0);
+        activeInvestmentsView.push({
+          ...inv,
+          borrowerCode: loan.borrowerCode || inv.borrowerCode,
+          disbursedAmountPaise: loan.principalLentPaise,
+          principalRecoveredPaise: loan.principalReceivedPaise,
+          interestEarnedPaise: loan.interestReceivedPaise,
+          outstandingPrincipalPaise: loan.outstandingPrincipalPaise,
+          currentDpd: loan.dpd,
+        });
+      } else if (notPaidOutYet && !activeAgreementIds.has(String(inv.agreementId))) {
+        totalInterestScheduledPaise += BigInt(inv.interestScheduledPaise);
+        upcomingRepaymentsPaise += BigInt(inv.monthlyEmiSharePaise || 0);
+      }
     }
 
     // 4. Pending Loan Agreements requiring execution
@@ -237,7 +279,7 @@ export async function GET(req: NextRequest) {
             kycStatus: ctx.kycStatus,
             accountStatus: prof.participant_status || 'ACTIVE',
             lenderType: prof.participant_type || 'INDIVIDUAL_LENDER',
-            panMasked: prof.pan_masked || 'ABCDE****F',
+            panMasked: prof.pan_masked || null,
             hasCaNetWorthCert: verifiedCaCert,
           },
           metrics: {
@@ -246,9 +288,8 @@ export async function GET(req: NextRequest) {
             pendingCommitmentsPaise: pendingCommitmentsPaise.toString(),
             confirmedCommitmentsPaise: confirmedCommitmentsPaise.toString(),
             totalCommittedPaise: totalCommittedPaise.toString(),
-            activeInvestmentsCount: partsRes.rows.filter((r: any) =>
-              ['ALL_PARTIES_ACCEPTED', 'PRE_DISBURSEMENT_READY'].includes(r.agreement_status)
-            ).length,
+            activeInvestmentsCount: book.active.length,
+            closedLoansCount: book.closed.length,
             formedParticipationsPrincipalPaise: readyParticipationsPrincipalPaise.toString(),
             disbursedPrincipalPaise: totalDisbursedPrincipalPaise.toString(),
             totalDisbursedPaise: totalDisbursedPrincipalPaise.toString(),
@@ -284,7 +325,7 @@ export async function GET(req: NextRequest) {
             utilizationPercentage,
           },
           recentCommitments: comRes.rows,
-          activeInvestments: recentInvestments.slice(0, 5),
+          activeInvestments: activeInvestmentsView.slice(0, 5),
           marketplaceSummary,
           pendingActions: {
             pendingAgreementSignaturesCount,

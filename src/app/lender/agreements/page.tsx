@@ -9,7 +9,7 @@ import { useI18n } from '@/lib/i18n/client';
 // Supports inspection of canonical versions & explicit Model A lender acceptance
 // =============================================================================
 
-import { formatIndiaDate, statusLabel } from '@/lib/ui/format';
+import { formatIndiaDate, statusLabel, formatInr, humanizeCode } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import {
   LenderPageHeader,
@@ -27,7 +27,6 @@ import {
   Lock,
   AlertTriangle,
 } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderAgreementsPage() {
@@ -199,8 +198,10 @@ export default function LenderAgreementsPage() {
                 {agreements.map((a) => {
                   const principal = Number(a.principal_amount_paise) / 100;
                   const emi = Number(a.monthly_emi_paise) / 100;
-                  const rate = (a.interest_rate_bps || 1400) / 100;
-                  const isAccepted = ['ALL_PARTIES_ACCEPTED', 'PRE_DISBURSEMENT_READY', 'EXECUTED_SETTLED'].includes(a.status);
+                  const rate = a.interest_rate_bps ? Number(a.interest_rate_bps) / 100 : null;
+                  const isPaidOut = ['DISBURSED', 'CLOSED'].includes(a.status);
+                  const isAccepted = isPaidOut || ['ALL_PARTIES_ACCEPTED', 'PRE_DISBURSEMENT_READY', 'EXECUTED_SETTLED'].includes(a.status);
+                  const needsMySignature = ['AGREEMENT_PENDING_ACCEPTANCE', 'PARTIAL_ACCEPTANCE'].includes(a.status) && !a.my_accepted;
 
                   return (
                     <tr key={a.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
@@ -214,28 +215,28 @@ export default function LenderAgreementsPage() {
                         </div>
                       </td>
                       <td className="px-5 py-4 font-semibold text-slate-700 dark:text-slate-300">
-                        {a.loan_purpose || 'Loan'}
+                        {a.loan_purpose ? tp(humanizeCode(a.loan_purpose)) : tp('Loan')}
                       </td>
                       <td className="px-5 py-4 font-bold text-slate-900 dark:text-white">
-                        {formatRupees(principal)}
+                        {formatInr(principal)}
                       </td>
                       <td className="px-5 py-4">
                         <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                          {rate.toFixed(2)}% p.a.
+                          {rate !== null ? tpv('{rate}% a year', { rate: rate.toFixed(2) }) : '—'}
                         </div>
-                        <div className="text-xs text-slate-500">{a.tenure_months} {tp('Months')}</div>
+                        <div className="text-xs text-slate-500">{Number(a.tenure_months) === 1 ? tp('1 month') : tpv('{n} months', { n: a.tenure_months })}</div>
                       </td>
                       <td className="px-5 py-4 font-semibold text-slate-800 dark:text-slate-200">
-                        {formatRupees(emi)}
+                        {formatInr(emi)}
                       </td>
                       <td className="px-5 py-4">
                         {isAccepted ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                            <CheckCircle2 className="w-3 h-3" /> {tp('Fully Executed')}
+                            <CheckCircle2 className="w-3 h-3" /> {isPaidOut ? tp(statusLabel(a.status)) : tp('Fully Executed')}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
-                            <Clock className="w-3 h-3" /> {a.status.replace(/_/g, ' ')}
+                            <Clock className="w-3 h-3" /> {a.my_accepted ? tp('Signed by you · waiting for others') : tp(statusLabel(a.status))}
                           </span>
                         )}
                       </td>
@@ -246,7 +247,7 @@ export default function LenderAgreementsPage() {
                           disabled={inspectLoading}
                           className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
                         >
-                          <Eye className="w-3.5 h-3.5" /> {tp('Review and sign')}
+                          <Eye className="w-3.5 h-3.5" /> {needsMySignature ? tp('Review and sign') : tp('View agreement')}
                         </button>
                       </td>
                     </tr>

@@ -21,6 +21,7 @@ import {
   P2pServicingNoteRecord,
   isStatutoryNpaThresholdExceeded,
 } from './types';
+import { indiaDate } from '@/lib/time/india-date';
 
 export class DelinquencyService {
   /**
@@ -154,7 +155,7 @@ export class DelinquencyService {
         const instId = BigInt(row.id);
         const agreementId = BigInt(row.agreement_id);
         const outstandingTotal = BigInt(row.outstanding_total_paise);
-        const dueDate = typeof row.due_date === 'string' ? row.due_date : row.due_date.toISOString().split('T')[0];
+        const dueDate = indiaDate(row.due_date) as string;
 
         let dpd = 0;
         let bucket: DpdBucket = 'NOT_DUE';
@@ -338,7 +339,7 @@ export class DelinquencyService {
       follow_up_date: row.follow_up_date
         ? typeof row.follow_up_date === 'string'
           ? row.follow_up_date
-          : row.follow_up_date.toISOString().split('T')[0]
+          : (indiaDate(row.follow_up_date) as string)
         : undefined,
       created_at: new Date(row.created_at),
     };
@@ -376,7 +377,7 @@ export class DelinquencyService {
       oldest_unpaid_due_date: row.oldest_unpaid_due_date
         ? typeof row.oldest_unpaid_due_date === 'string'
           ? row.oldest_unpaid_due_date
-          : row.oldest_unpaid_due_date.toISOString().split('T')[0]
+          : (indiaDate(row.oldest_unpaid_due_date) as string)
         : undefined,
       case_status: row.case_status as ServicingCaseStatus,
       assigned_to_user_id: row.assigned_to_user_id ? BigInt(row.assigned_to_user_id) : undefined,
@@ -400,7 +401,7 @@ export class DelinquencyService {
       follow_up_date: n.follow_up_date
         ? typeof n.follow_up_date === 'string'
           ? n.follow_up_date
-          : n.follow_up_date.toISOString().split('T')[0]
+          : (indiaDate(n.follow_up_date) as string)
         : undefined,
       created_at: new Date(n.created_at),
     }));

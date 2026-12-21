@@ -28,7 +28,7 @@ type Quote = {
 const rupees = (paise: string | number) => formatInrFromPaise(paise || 0);
 
 export function BorrowerPayoffPanel() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [quotes, setQuotes] = useState<Quote[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,7 +72,7 @@ export function BorrowerPayoffPanel() {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-semibold font-mono text-ink dark:text-white">{q.agreementNumber}</span>
             <span className="text-xs text-ink-muted">
-              {q.unpaidInstallments} {tp('EMI')}{q.unpaidInstallments === 1 ? '' : 's'} left · valid until end of today
+              {q.unpaidInstallments === 1 ? tp('1 EMI left · valid until end of today') : tpv('{n} EMIs left · valid until end of today', { n: q.unpaidInstallments })}
             </span>
           </div>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm">

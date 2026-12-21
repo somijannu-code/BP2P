@@ -5,6 +5,7 @@
 // =============================================================================
 
 import crypto from 'crypto';
+import { requireSecret } from './vault-keys';
 
 export interface EncryptedPayload {
   ciphertextHex: string;
@@ -116,7 +117,7 @@ export class SecurityCrypto {
    * Enables querying encrypted fields (e.g. `WHERE pan_blind_index = ?`) without decrypting rows.
    */
   public static generateBlindIndex(value: string, secretSalt?: string): string {
-    const salt = secretSalt || process.env.BLIND_INDEX_SALT || 'default_dev_salt_change_in_prod';
+    const salt = secretSalt || requireSecret('BLIND_INDEX_SALT');
     const normalized = value.trim().toUpperCase();
     return crypto.createHmac('sha256', salt).update(normalized).digest('hex');
   }
@@ -127,7 +128,7 @@ export class SecurityCrypto {
   public static encrypt(plaintext: string, secretKeyHex?: string): EncryptedPayload {
     const key = secretKeyHex
       ? Buffer.from(secretKeyHex, 'hex')
-      : Buffer.from(process.env.ENCRYPTION_MASTER_KEY || '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', 'hex');
+      : Buffer.from(requireSecret('ENCRYPTION_MASTER_KEY'), 'hex');
 
     const iv = crypto.randomBytes(12); // Standard 96-bit IV for AES-GCM
     const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
@@ -149,7 +150,7 @@ export class SecurityCrypto {
   public static decrypt(payload: EncryptedPayload, secretKeyHex?: string): string {
     const key = secretKeyHex
       ? Buffer.from(secretKeyHex, 'hex')
-      : Buffer.from(process.env.ENCRYPTION_MASTER_KEY || '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', 'hex');
+      : Buffer.from(requireSecret('ENCRYPTION_MASTER_KEY'), 'hex');
 
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(payload.ivHex, 'hex'));
     decipher.setAuthTag(Buffer.from(payload.authTagHex, 'hex'));

@@ -14,10 +14,19 @@ import {
   AgreementStatus,
 } from './types';
 
+// Phase 78: no shared secret written in the source. Outside the test harness an unset
+// ESIGN_WEBHOOK_SECRET gets a random per-process value (sandbox webhooks are signed and checked in-process).
+const PROCESS_SANDBOX_WEBHOOK_SECRET = crypto.randomBytes(32).toString('hex');
+function sandboxWebhookSecret(): string {
+  const configured = (process.env.ESIGN_WEBHOOK_SECRET || '').trim();
+  if (configured) return configured;
+  return (process.env.NODE_ENV || '').trim().toLowerCase() === 'test' ? 'sandbox_esign_secret_key_2025' : PROCESS_SANDBOX_WEBHOOK_SECRET;
+}
+
 export class SandboxESignProvider implements IESignProvider {
   private readonly webhookSecret: string;
 
-  constructor(webhookSecret: string = process.env.ESIGN_WEBHOOK_SECRET || 'sandbox_esign_secret_key_2025') {
+  constructor(webhookSecret: string = sandboxWebhookSecret()) {
     this.webhookSecret = webhookSecret;
   }
 

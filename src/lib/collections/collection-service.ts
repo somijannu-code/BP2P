@@ -210,7 +210,8 @@ export class CollectionService {
   static async listForBorrower(borrowerParticipantId: string) {
     const db = await PostgresConnectionManager.getClient();
     return (await db.query(
-      `SELECT id, agreement_id, installment_id, amount_paise, status, source_account_masked, receipt_utr, received_on, distributed_on, simulation_marker
+      `SELECT id, agreement_id, installment_id, amount_paise, status, source_account_masked, receipt_utr,
+              to_char(received_on, 'YYYY-MM-DD') AS received_on, to_char(distributed_on, 'YYYY-MM-DD') AS distributed_on, simulation_marker
          FROM p2p_borrower_collections WHERE borrower_id = $1 ORDER BY id DESC LIMIT 100;`, [borrowerParticipantId])).rows;
   }
 

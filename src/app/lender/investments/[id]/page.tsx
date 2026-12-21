@@ -8,7 +8,7 @@ import { useI18n } from '@/lib/i18n/client';
 // Phase 20: Complete Lender Portal Modernization
 // =============================================================================
 
-import { formatIndiaDate } from '@/lib/ui/format';
+import { formatIndiaDate, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -29,7 +29,6 @@ import {
   FileCheck2,
   AlertTriangle,
 } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function InvestmentDetailPage() {
@@ -126,26 +125,26 @@ export default function InvestmentDetailPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <LenderStatCard
           label={tp('Committed Capital')}
-          value={formatRupees(committedRupees)}
+          value={formatInr(committedRupees)}
           subtext={`Share: ${(investment.shareBps / 100).toFixed(2)}%`}
           icon={<Wallet className="w-5 h-5" />}
           highlight={true}
         />
         <LenderStatCard
           label={tp('Outstanding Principal')}
-          value={formatRupees(outstandingRupees)}
+          value={formatInr(outstandingRupees)}
           subtext={tp('Net unpaid principal')}
           icon={<Coins className="w-5 h-5" />}
         />
         <LenderStatCard
           label={tp('Principal Recovered')}
-          value={formatRupees(principalRecoveredRupees)}
+          value={formatInr(principalRecoveredRupees)}
           subtext={tp('Paid back to you')}
           icon={<Receipt className="w-5 h-5" />}
         />
         <LenderStatCard
           label={tp('Interest Earned')}
-          value={formatRupees(interestEarnedRupees)}
+          value={formatInr(interestEarnedRupees)}
           subtext={tp('Realized interest income')}
           icon={<TrendingUp className="w-5 h-5" />}
           trend={{ value: `${(investment.interestRateBps / 100).toFixed(2)}% p.a.`, positive: true }}
@@ -202,16 +201,16 @@ export default function InvestmentDetailPage() {
                       {leg.due_date ? formatIndiaDate(leg.due_date) : 'N/A'}
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
-                      {formatRupees(totalInst)}
+                      {formatInr(totalInst)}
                     </td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
-                      {formatRupees(prinComp)}
+                      {formatInr(prinComp)}
                     </td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
-                      {formatRupees(intComp)}
+                      {formatInr(intComp)}
                     </td>
                     <td className="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400">
-                      {formatRupees(yourShare)}
+                      {formatInr(yourShare)}
                     </td>
                     <td className="px-4 py-3">
                       {isPaid ? (

@@ -8,10 +8,11 @@ import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Printer, ArrowLeft } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { formatInr } from '@/lib/ui/format';
 
-const rs = (p: string | number) => `₹${formatRupees(Number(p || 0) / 100)}`;
+// A tax document: every amount to the paisa, always with two decimals.
+const rs = (p: string | number) => formatInr(Number(p || 0) / 100, { always: true });
 
 function Certificate() {
   const { tp } = useI18n();

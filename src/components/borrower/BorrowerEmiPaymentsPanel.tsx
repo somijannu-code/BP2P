@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { apiError } from '@/lib/client/api-error';
-import { statusLabel, formatInrFromPaise } from '@/lib/ui/format';
+import { statusLabel, formatInrFromPaise, formatIndiaDate } from '@/lib/ui/format';
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Landmark } from 'lucide-react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
@@ -39,7 +39,7 @@ interface Collection {
 }
 
 const rupees = (paise: string) => formatInrFromPaise(paise || '0');
-const day = (v: string | null) => (v ? String(v).slice(0, 10) : '—');
+const day = (v: string | null) => (v ? formatIndiaDate(String(v).slice(0, 10)) || '—' : '—');
 const PAYABLE = new Set(['SCHEDULED', 'DUE', 'PARTIALLY_PAID', 'OVERDUE']);
 const COLLECTION_LABEL: Record<Collection['status'], string> = {
   RECEIVED: 'Received in escrow',
@@ -183,7 +183,7 @@ export function BorrowerEmiPaymentsPanel() {
           <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
             {collections.slice(0, 12).map((c) => (
               <li key={c.id} className="py-2 flex flex-wrap justify-between gap-2">
-                <span>{rupees(c.amount_paise)} {tp('on')} {day(c.received_on)} {tp('from')} {c.source_account_masked}{c.simulation_marker && ' · Sandbox (simulated)'}</span>
+                <span>{rupees(c.amount_paise)} {tp('on')} {day(c.received_on)} {tp('from')} {c.source_account_masked}{c.simulation_marker && ` · ${tp('Sandbox (simulated)')}`}</span>
                 <span className="font-semibold">{tp(COLLECTION_LABEL[c.status])}{c.distributed_on && ` (${day(c.distributed_on)})`}</span>
               </li>
             ))}

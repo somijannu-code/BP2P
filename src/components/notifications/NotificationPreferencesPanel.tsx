@@ -26,7 +26,7 @@ interface Prefs { channels: string[]; categories: Category[] }
 const CHANNEL_LABEL: Record<string, string> = { EMAIL: 'Email', SMS: 'SMS', IN_APP: 'In app' };
 
 export default function NotificationPreferencesPanel() {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [draft, setDraft] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +99,7 @@ export default function NotificationPreferencesPanel() {
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500">
             <tr>
               <th className="px-3 py-2">{tp('Message type')}</th>
-              {prefs.channels.map((ch) => <th key={ch} className="px-3 py-2 text-center">{CHANNEL_LABEL[ch] || ch}</th>)}
+              {prefs.channels.map((ch) => <th key={ch} className="px-3 py-2 text-center">{tp(CHANNEL_LABEL[ch] || ch)}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -107,15 +107,15 @@ export default function NotificationPreferencesPanel() {
               <tr key={c.code}>
                 <td className="px-3 py-2">
                   <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    {c.mandatory && <Lock className="w-3 h-3 text-slate-400" aria-hidden="true" />}{c.label}
+                    {c.mandatory && <Lock className="w-3 h-3 text-slate-400" aria-hidden="true" />}{tp(c.label)}
                   </div>
-                  <div className="text-xs text-slate-500">{c.mandatory ? c.lockedReason : c.description}</div>
+                  <div className="text-xs text-slate-500">{tp(c.mandatory ? (c.lockedReason || '') : c.description)}</div>
                 </td>
                 {prefs.channels.map((ch) => (
                   <td key={ch} className="px-3 py-2 text-center">
                     <input
                       type="checkbox"
-                      aria-label={`${c.label} by ${CHANNEL_LABEL[ch] || ch}${c.mandatory ? ' (always on)' : ''}`}
+                      aria-label={tpv('{label} by {channel}', { label: tp(c.label), channel: tp(CHANNEL_LABEL[ch] || ch) }) + (c.mandatory ? ' ' + tp('(always on)') : '')}
                       checked={value(c, ch)}
                       disabled={c.mandatory || saving}
                       onChange={(ev) => setDraft((d) => ({ ...d, [`${c.code}|${ch}`]: ev.target.checked }))}

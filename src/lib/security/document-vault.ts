@@ -13,6 +13,7 @@ import crypto from 'crypto';
 import path from 'path';
 import { PostgresConnectionManager } from '../../db/client';
 import { SecurityCrypto } from './crypto';
+import { requireSecret } from './vault-keys';
 
 export type KycDocumentType =
   | 'PAN_CARD'
@@ -56,7 +57,10 @@ export class DocumentVaultService {
   public static readonly MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
   public static readonly PERMITTED_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
   private static readonly DEFAULT_KEY_VERSION = 'v1-dev-local';
-  private static readonly TOKEN_SECRET = process.env.DOCUMENT_VAULT_TOKEN_SECRET || 'P2P_VAULT_INTERNAL_SECRET_DEV_KEY_64B_HEX';
+  /** Phase 78: read on use, never from a built-in default outside the test harness. */
+  private static get TOKEN_SECRET(): string {
+    return requireSecret('DOCUMENT_VAULT_TOKEN_SECRET');
+  }
 
   /**
    * Reports the key management architecture status.
@@ -90,7 +94,9 @@ export class DocumentVaultService {
    * Generates or derives a deterministic 256-bit (32-byte) AES key
    */
   public static deriveEncryptionKey(passphraseOrSecret?: string): Buffer {
-    const secret = passphraseOrSecret || process.env.DOCUMENT_VAULT_MASTER_KEY || 'LENDENCLUB_P2P_DEV_VAULT_MASTER_KEY_32BYTES_LEN';
+    // Phase 78: no built-in fallback key. Outside the test harness DOCUMENT_VAULT_MASTER_KEY must be set
+    // (see docs/operations/VAULT_KEYS.md); otherwise this throws a plain-language SecretNotConfiguredError.
+    const secret = passphraseOrSecret || requireSecret('DOCUMENT_VAULT_MASTER_KEY');
     return crypto.createHash('sha256').update(secret).digest();
   }
 
