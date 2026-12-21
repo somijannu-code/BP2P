@@ -1,4 +1,6 @@
 'use client';
+import { formatInrFromPaise } from '@/lib/ui/format';
+import { useI18n } from '@/lib/i18n/client';
 // Phase 70: no-dues certificates (NOC) for the borrower's closed loans. Issued when operations close a
 // fully repaid loan (maker-checker). The certificate opens in a popup and can be printed or saved as PDF.
 import React, { useEffect, useState } from 'react';
@@ -16,11 +18,12 @@ type Noc = {
   panMasked: string | null;
 };
 
-const rupees = (paise: string) => `₹${(Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const rupees = (paise: string) => formatInrFromPaise(paise || 0);
 const day = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '—';
 
 export function BorrowerNoDuesPanel() {
+  const { tp } = useI18n();
   const [nocs, setNocs] = useState<Noc[]>([]);
   const [open, setOpen] = useState<Noc | null>(null);
 
@@ -36,7 +39,7 @@ export function BorrowerNoDuesPanel() {
   return (
     <section aria-labelledby="noc-heading" className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
       <h2 id="noc-heading" className="text-lg font-semibold text-ink dark:text-white">
-        Closed loans
+        {tp('Closed loans')}
       </h2>
       <ul className="divide-y divide-rule dark:divide-slate-800">
         {nocs.map((n) => (
@@ -44,7 +47,7 @@ export function BorrowerNoDuesPanel() {
             <div>
               <div className="font-semibold font-mono text-ink dark:text-white">{n.agreementNumber}</div>
               <div className="text-xs text-ink-muted">
-                Fully repaid · closed on {day(n.issuedAt)}
+                {tp('Fully repaid · closed on')} {day(n.issuedAt)}
               </div>
             </div>
             <button
@@ -58,27 +61,27 @@ export function BorrowerNoDuesPanel() {
         ))}
       </ul>
 
-      <TermsPopup open={Boolean(open)} onClose={() => setOpen(null)} title="No-dues certificate">
+      <TermsPopup open={Boolean(open)} onClose={() => setOpen(null)} title={tp('No-dues certificate')}>
         {open && (
           <div className="space-y-3">
-            <p className="text-xs text-ink-muted">Certificate number {open.nocNumber}</p>
+            <p className="text-xs text-ink-muted">{tp('Certificate number')} {open.nocNumber}</p>
             <p>
-              This is to certify that <strong>{open.borrowerName || 'the borrower'}</strong>
+              {tp('This is to certify that')} <strong>{open.borrowerName || 'the borrower'}</strong>
               {open.panMasked ? ` (PAN ${open.panMasked})` : ''} has repaid in full the loan under agreement{' '}
               <strong className="font-mono">{open.agreementNumber}</strong>.
             </p>
             <dl className="grid grid-cols-2 gap-y-1.5 text-sm">
-              <dt className="text-ink-muted">Loan amount</dt>
+              <dt className="text-ink-muted">{tp('Loan amount')}</dt>
               <dd className="money">{rupees(open.principalPaise)}</dd>
-              <dt className="text-ink-muted">Term</dt>
-              <dd>{open.tenureMonths} months</dd>
-              <dt className="text-ink-muted">Total repaid</dt>
+              <dt className="text-ink-muted">{tp('Term')}</dt>
+              <dd>{open.tenureMonths} {tp('months')}</dd>
+              <dt className="text-ink-muted">{tp('Total repaid')}</dt>
               <dd className="money">{rupees(open.totalRepaidPaise)}</dd>
-              <dt className="text-ink-muted">Closed on</dt>
+              <dt className="text-ink-muted">{tp('Closed on')}</dt>
               <dd>{day(open.issuedAt)}</dd>
             </dl>
-            <p>Nothing is owed on this loan, and it has been closed.</p>
-            <p className="text-xs text-ink-muted">Issued by Bankscart. Sandbox record: no real money moved.</p>
+            <p>{tp('Nothing is owed on this loan, and it has been closed.')}</p>
+            <p className="text-xs text-ink-muted">{tp('Issued by Bankscart. Sandbox record: no real money moved.')}</p>
             <button
               type="button"
               onClick={() => window.print()}

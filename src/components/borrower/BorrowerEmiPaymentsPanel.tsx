@@ -7,11 +7,10 @@
 // Account. Also lists past repayments (received → paid out to lenders). Sandbox: simulated.
 // =============================================================================
 
-import { statusLabel } from '@/lib/ui/format';
+import { statusLabel, formatInrFromPaise } from '@/lib/ui/format';
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Landmark } from 'lucide-react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { useI18n } from '@/lib/i18n/client';
 
@@ -38,7 +37,7 @@ interface Collection {
   simulation_marker: string | null;
 }
 
-const rupees = (paise: string) => formatRupees(Number(BigInt(paise || '0')) / 100);
+const rupees = (paise: string) => formatInrFromPaise(paise || '0');
 const day = (v: string | null) => (v ? String(v).slice(0, 10) : '—');
 const PAYABLE = new Set(['SCHEDULED', 'DUE', 'PARTIALLY_PAID', 'OVERDUE']);
 const COLLECTION_LABEL: Record<Collection['status'], string> = {
@@ -48,7 +47,7 @@ const COLLECTION_LABEL: Record<Collection['status'], string> = {
 };
 
 export function BorrowerEmiPaymentsPanel() {
-  const { lang } = useI18n();
+  const { lang, tp } = useI18n();
   const [installments, setInstallments] = useState<Installment[] | null>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -110,10 +109,10 @@ export function BorrowerEmiPaymentsPanel() {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold text-ink dark:text-white flex items-center gap-2">
-            <Landmark className="w-5 h-5 text-brand-600" aria-hidden="true" /> Pay your EMI
+            <Landmark className="w-5 h-5 text-brand-600" aria-hidden="true" /> {tp('Pay your EMI')}
           </h2>
           <p className="text-sm text-ink-muted mt-0.5 max-w-xl">
-            Pay from your own verified bank account. The money reaches your lenders by the next day.
+            {tp('Pay from your own verified bank account. The money reaches your lenders by the next day.')}
           </p>
         </div>
         {nextDue && (
@@ -128,20 +127,20 @@ export function BorrowerEmiPaymentsPanel() {
       {error && <p role="alert" className="text-xs text-rose-600">{error}</p>}
 
       {installments === null && !error ? (
-        <p className="text-xs text-slate-500">Loading your instalments…</p>
+        <p className="text-xs text-slate-500">{tp('Loading your instalments…')}</p>
       ) : installments && installments.length === 0 ? (
-        <p className="text-xs text-slate-500">You have no disbursed loans with instalments yet.</p>
+        <p className="text-xs text-slate-500">{tp('You have no disbursed loans with instalments yet.')}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="text-xs text-slate-500 border-b border-slate-100 dark:border-slate-800">
               <tr>
-                <th className="py-2 px-3">Loan</th>
-                <th className="py-2 px-3">EMI</th>
-                <th className="py-2 px-3">Due date</th>
-                <th className="py-2 px-3">Amount</th>
-                <th className="py-2 px-3">Outstanding</th>
-                <th className="py-2 px-3">Status</th>
+                <th className="py-2 px-3">{tp('Loan')}</th>
+                <th className="py-2 px-3">{tp('EMI')}</th>
+                <th className="py-2 px-3">{tp('Due date')}</th>
+                <th className="py-2 px-3">{tp('Amount')}</th>
+                <th className="py-2 px-3">{tp('Outstanding')}</th>
+                <th className="py-2 px-3">{tp('Status')}</th>
                 <th className="py-2 px-3 text-right" />
               </tr>
             </thead>
@@ -179,11 +178,11 @@ export function BorrowerEmiPaymentsPanel() {
 
       {collections.length > 0 && (
         <div className="space-y-1 border-t border-slate-100 dark:border-slate-800 pt-3">
-          <h3 className="text-sm font-semibold text-ink dark:text-white">Your repayments</h3>
+          <h3 className="text-sm font-semibold text-ink dark:text-white">{tp('Your repayments')}</h3>
           <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
             {collections.slice(0, 12).map((c) => (
               <li key={c.id} className="py-2 flex flex-wrap justify-between gap-2">
-                <span>{rupees(c.amount_paise)} on {day(c.received_on)} from {c.source_account_masked}{c.simulation_marker && ' · Sandbox (simulated)'}</span>
+                <span>{rupees(c.amount_paise)} {tp('on')} {day(c.received_on)} {tp('from')} {c.source_account_masked}{c.simulation_marker && ' · Sandbox (simulated)'}</span>
                 <span className="font-semibold">{COLLECTION_LABEL[c.status]}{c.distributed_on && ` (${day(c.distributed_on)})`}</span>
               </li>
             ))}

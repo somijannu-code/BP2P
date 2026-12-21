@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Lender Notifications Center
@@ -23,6 +24,7 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderNotificationsPage() {
+  const { tp } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -78,11 +80,11 @@ export default function LenderNotificationsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Notifications"
-        description="Updates about your commitments, agreements, repayments and account security."
+        title={tp('Notifications')}
+        description={tp('Updates about your commitments, agreements, repayments and account security.')}
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
-            <Bell className="w-3 h-3" /> {unreadCount} Unread / {notifications.length} Total
+            <Bell className="w-3 h-3" /> {unreadCount} {tp('Unread /')} {notifications.length} {tp('Total')}
           </span>
         }
         actions={
@@ -98,17 +100,17 @@ export default function LenderNotificationsPage() {
             <button
               onClick={fetchNotifications}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Refresh"
+              title={tp('Refresh')}
             >
               <RefreshCw className="w-4 h-4" />
             </button>
           </div>
         }
-        breadcrumbs={[{ label: 'Notifications' }]}
+        breadcrumbs={[{ label: tp('Notifications') }]}
       />
 
 
-      {error && <LenderErrorState title="Couldn't load notifications" message={error} onRetry={fetchNotifications} />}
+      {error && <LenderErrorState title={tp('Couldn\'t load notifications')} message={error} onRetry={fetchNotifications} />}
 
       {loading ? (
         <div className="space-y-3 animate-pulse">
@@ -118,8 +120,8 @@ export default function LenderNotificationsPage() {
         </div>
       ) : notifications.length === 0 ? (
         <LenderEmptyState
-          title="No notifications yet"
-          description="You're all caught up. Updates about loans you fund, agreements to sign and repayments will appear here."
+          title={tp('No notifications yet')}
+          description={tp('You\'re all caught up. Updates about loans you fund, agreements to sign and repayments will appear here.')}
           icon={<Bell className="w-6 h-6" />}
         />
       ) : (
@@ -139,7 +141,7 @@ export default function LenderNotificationsPage() {
                   <div className="flex items-center gap-2">
                     <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200">{n.title || 'Notification'}</h3>
                     {!n.isRead && (
-                      <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">New</span>
+                      <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">{tp('New')}</span>
                     )}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{n.message}</p>
@@ -153,7 +155,7 @@ export default function LenderNotificationsPage() {
                   onClick={() => handleMarkRead(n.id)}
                   className="text-xs font-semibold text-indigo-600 hover:underline shrink-0 inline-flex items-center gap-1"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Mark Read
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {tp('Mark Read')}
                 </button>
               )}
             </div>

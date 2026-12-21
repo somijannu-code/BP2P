@@ -22,7 +22,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { useI18n } from '@/lib/i18n/client';
 
 export default function BorrowerDashboardPage() {
-  const { t } = useI18n();
+  const { t, tp } = useI18n();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export default function BorrowerDashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse" role="status" aria-label="Loading your home page">
+      <div className="space-y-6 animate-pulse" role="status" aria-label={tp('Loading your home page')}>
         <div className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
         <div className="h-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
         <div className="h-48 bg-slate-200 dark:bg-slate-800 rounded-xl" />
@@ -86,7 +86,7 @@ export default function BorrowerDashboardPage() {
       {recommendedAction && (
         <section aria-labelledby="next-step" className="rounded-xl border border-brand-200 bg-white dark:bg-[#111827] dark:border-brand-900/50 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-sm text-brand-700 dark:text-brand-300 font-medium">Next step</p>
+            <p className="text-sm text-brand-700 dark:text-brand-300 font-medium">{tp('Next step')}</p>
             <h2 id="next-step" className="text-xl font-semibold text-ink dark:text-white">{recommendedAction.title}</h2>
             <p className="text-sm text-ink-muted dark:text-slate-300 max-w-xl">{recommendedAction.description}</p>
           </div>
@@ -112,25 +112,25 @@ export default function BorrowerDashboardPage() {
 
       {/* Money summary — only once there is a loan */}
       {hasLoans && (
-        <section aria-label="Your loans at a glance" className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border border-rule bg-rule dark:border-slate-800 dark:bg-slate-800">
+        <section aria-label={tp('Your loans at a glance')} className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border border-rule bg-rule dark:border-slate-800 dark:bg-slate-800">
           <div className="bg-white dark:bg-[#111827] p-5">
-            <p className="text-sm text-ink-muted">Still to repay</p>
+            <p className="text-sm text-ink-muted">{tp('Still to repay')}</p>
             <Money paise={servicing.totalOutstandingPrincipal} size="xl" />
-            <p className="text-xs text-ink-muted mt-1">Principal across {servicing.activeLoansCount} active {Number(servicing.activeLoansCount) === 1 ? 'loan' : 'loans'}</p>
+            <p className="text-xs text-ink-muted mt-1">{tp('Principal across')} {servicing.activeLoansCount} {tp('active')} {Number(servicing.activeLoansCount) === 1 ? 'loan' : 'loans'}</p>
           </div>
           <div className="bg-white dark:bg-[#111827] p-5">
-            <p className="text-sm text-ink-muted">Next EMI</p>
+            <p className="text-sm text-ink-muted">{tp('Next EMI')}</p>
             {servicing.nextInstallment ? (
               <>
                 <Money paise={servicing.nextInstallment.total_installment_paise} size="xl" />
-                <p className="text-xs text-ink-muted mt-1">Due on {servicing.nextInstallment.due_date}</p>
+                <p className="text-xs text-ink-muted mt-1">{tp('Due on')} {servicing.nextInstallment.due_date}</p>
               </>
             ) : (
-              <p className="text-base text-ink-muted mt-1">Nothing due right now</p>
+              <p className="text-base text-ink-muted mt-1">{tp('Nothing due right now')}</p>
             )}
           </div>
           <div className="bg-white dark:bg-[#111827] p-5">
-            <p className="text-sm text-ink-muted">Overdue</p>
+            <p className="text-sm text-ink-muted">{tp('Overdue')}</p>
             <Money paise={servicing.totalOverdue} size="xl" tone={Number(servicing.totalOverdue) > 0 ? 'debit' : 'default'} />
             <p className="text-xs text-ink-muted mt-1">{Number(servicing.totalOverdue) > 0 ? 'Pay now to avoid late charges' : 'You are up to date'}</p>
           </div>
@@ -144,7 +144,7 @@ export default function BorrowerDashboardPage() {
             <h2 id="apps-heading" className="text-lg font-semibold text-ink dark:text-white">{t('b.home.yourApplications')}</h2>
             {hasApplications && (
               <Link href="/borrower/applications" className="text-sm font-medium text-brand-700 hover:underline inline-flex items-center gap-1">
-                See all <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                {tp('See all')} <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             )}
           </div>
@@ -152,7 +152,7 @@ export default function BorrowerDashboardPage() {
             <EmptyState
               title={t('b.home.noApplicationsTitle')}
               description={t('b.home.noApplicationsBody')}
-              action={{ label: 'Apply for a loan', href: '/borrower/apply' }}
+              action={{ label: tp('Apply for a loan'), href: '/borrower/apply' }}
             />
           ) : (
             <ul className="divide-y divide-rule dark:divide-slate-800 rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827]">
@@ -162,7 +162,7 @@ export default function BorrowerDashboardPage() {
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-ink dark:text-white truncate">{app.loan_purpose}</p>
                       <p className="text-xs text-ink-muted">
-                        <Money paise={app.requested_amount_paise} size="sm" /> for {app.requested_tenure_months} months · Ref. {app.reference_number}
+                        <Money paise={app.requested_amount_paise} size="sm" /> for {app.requested_tenure_months} {tp('months · Ref.')} {app.reference_number}
                       </p>
                     </div>
                     <ApplicationStatusBadge status={app.status} />
@@ -179,7 +179,7 @@ export default function BorrowerDashboardPage() {
             <h2 id="loans-heading" className="text-lg font-semibold text-ink dark:text-white">{t('b.home.yourLoans')}</h2>
             {hasLoans && (
               <Link href="/borrower/repayments" className="text-sm font-medium text-brand-700 hover:underline inline-flex items-center gap-1">
-                EMI schedule <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                {tp('EMI schedule')} <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             )}
           </div>
@@ -193,16 +193,16 @@ export default function BorrowerDashboardPage() {
               {servicing.schedules.slice(0, 3).map((sched: any) => (
                 <li key={sched.schedule_id} className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] p-4 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs text-ink-muted">Agreement {sched.agreement_number}</p>
+                    <p className="text-xs text-ink-muted">{tp('Agreement')} {sched.agreement_number}</p>
                     <p className="text-sm text-ink dark:text-white mt-0.5">
-                      <Money paise={sched.outstanding_principal_paise} size="md" /> left to repay
+                      <Money paise={sched.outstanding_principal_paise} size="md" /> {tp('left to repay')}
                     </p>
                     <p className="text-xs text-ink-muted">
-                      {sched.installments_paid} of {sched.total_installments} EMIs paid
+                      {sched.installments_paid} of {sched.total_installments} {tp('EMIs paid')}
                     </p>
                   </div>
                   <Link href="/borrower/repayments" className="px-3 py-1.5 rounded-lg text-sm font-medium border border-rule dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
-                    View EMIs
+                    {tp('View EMIs')}
                   </Link>
                 </li>
               ))}

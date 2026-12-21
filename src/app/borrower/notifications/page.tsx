@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Borrower Notifications Center
@@ -40,6 +41,7 @@ interface NotificationItem {
 }
 
 export default function BorrowerNotificationsPage() {
+  const { tp } = useI18n();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -105,9 +107,9 @@ export default function BorrowerNotificationsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Notifications"
-        description="Updates about your applications, loans and EMIs, and notices we are required to send you."
-        breadcrumbs={[{ label: 'Notifications' }]}
+        title={tp('Notifications')}
+        description={tp('Updates about your applications, loans and EMIs, and notices we are required to send you.')}
+        breadcrumbs={[{ label: tp('Notifications') }]}
         actions={
           <div className="flex items-center gap-2">
             {unreadCount > 0 && (
@@ -116,7 +118,7 @@ export default function BorrowerNotificationsPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors"
               >
                 <CheckCheck className="w-3.5 h-3.5 text-blue-600" />
-                <span>Mark all as read</span>
+                <span>{tp('Mark all as read')}</span>
               </button>
             )}
             <button
@@ -130,7 +132,7 @@ export default function BorrowerNotificationsPage() {
         }
       />
 
-      {error && <ErrorState title="We couldn't load your notifications" message={error} onRetry={fetchNotifications} />}
+      {error && <ErrorState title={tp('We couldn\'t load your notifications')} message={error} onRetry={fetchNotifications} />}
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
@@ -152,12 +154,12 @@ export default function BorrowerNotificationsPage() {
       {loading ? (
         <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
-          <p className="text-xs font-semibold">Checking notifications...</p>
+          <p className="text-xs font-semibold">{tp('Checking notifications...')}</p>
         </div>
       ) : filteredNotifs.length === 0 ? (
         <div className="p-12 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <Bell className="w-10 h-10 text-slate-400 mx-auto mb-3 opacity-60" />
-          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No notifications</h4>
+          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">{tp('No notifications')}</h4>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
             You&apos;re all caught up! New status updates, servicing reminders, or notices will appear here.
           </p>
@@ -204,7 +206,7 @@ export default function BorrowerNotificationsPage() {
                   <Link
                     href={notif.actionUrl}
                     className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    title="View action"
+                    title={tp('View action')}
                   >
                     <ExternalLink className="w-4 h-4" />
                   </Link>

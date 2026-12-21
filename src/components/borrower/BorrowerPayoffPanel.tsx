@@ -1,4 +1,6 @@
 'use client';
+import { formatInrFromPaise } from '@/lib/ui/format';
+import { useI18n } from '@/lib/i18n/client';
 // Phase 70: early payoff (foreclosure) quote for each of the borrower's active loans.
 // The quote is real (computed from the repayment schedule). Paying it is not open yet: the server
 // refuses until the prepayment and interest-waiver policies are approved, so the button stays off
@@ -22,9 +24,10 @@ type Quote = {
   payable: boolean;
 };
 
-const rupees = (paise: string | number) => `₹${(Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const rupees = (paise: string | number) => formatInrFromPaise(paise || 0);
 
 export function BorrowerPayoffPanel() {
+  const { tp } = useI18n();
   const [quotes, setQuotes] = useState<Quote[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,25 +62,25 @@ export function BorrowerPayoffPanel() {
     <section aria-labelledby="payoff-heading" className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
       <div>
         <h2 id="payoff-heading" className="text-lg font-semibold text-ink dark:text-white">
-          Pay off your loan early
+          {tp('Pay off your loan early')}
         </h2>
-        <p className="text-sm text-ink-muted dark:text-slate-400">What it would take to close each loan today.</p>
+        <p className="text-sm text-ink-muted dark:text-slate-400">{tp('What it would take to close each loan today.')}</p>
       </div>
       {quotes.map((q) => (
         <div key={q.agreementId} className="rounded-lg border border-rule dark:border-slate-800 p-4 space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-semibold font-mono text-ink dark:text-white">{q.agreementNumber}</span>
             <span className="text-xs text-ink-muted">
-              {q.unpaidInstallments} EMI{q.unpaidInstallments === 1 ? '' : 's'} left · valid until end of today
+              {q.unpaidInstallments} {tp('EMI')}{q.unpaidInstallments === 1 ? '' : 's'} left · valid until end of today
             </span>
           </div>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
             <div className="flex justify-between gap-4">
-              <dt className="text-ink-muted">EMIs already due</dt>
+              <dt className="text-ink-muted">{tp('EMIs already due')}</dt>
               <dd className="money">{rupees(q.components.dueNowPaise)}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-ink-muted">Remaining principal</dt>
+              <dt className="text-ink-muted">{tp('Remaining principal')}</dt>
               <dd className="money">{rupees(q.components.futurePrincipalPaise)}</dd>
             </div>
             <div className="flex justify-between gap-4">
@@ -85,24 +88,24 @@ export function BorrowerPayoffPanel() {
               <dd className="money">{rupees(q.components.currentPeriodScheduledInterestPaise)}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-ink-muted">Early payoff charge</dt>
+              <dt className="text-ink-muted">{tp('Early payoff charge')}</dt>
               <dd className="money">{rupees(q.components.prepaymentChargePaise)}</dd>
             </div>
           </dl>
           <p className="text-sm text-ink dark:text-slate-200">
-            To close today: <strong className="money">{rupees(q.indicativeTotalExcludingCurrentPeriodInterestPaise)}</strong> to{' '}
+            {tp('To close today:')} <strong className="money">{rupees(q.indicativeTotalExcludingCurrentPeriodInterestPaise)}</strong> {tp('to')}{' '}
             <strong className="money">{rupees(q.indicativeTotalIncludingFullCurrentPeriodInterestPaise)}</strong>, depending on how this
             month&apos;s interest is charged.
           </p>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-ink-muted dark:text-slate-400">
-              Paying off early opens once the early-payoff terms are approved. Until then, keep paying your EMIs as scheduled.
+              {tp('Paying off early opens once the early-payoff terms are approved. Until then, keep paying your EMIs as scheduled.')}
             </p>
             <button
               type="button"
               disabled
               className="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-sm font-semibold opacity-50 cursor-not-allowed"
-              title="Not available yet"
+              title={tp('Not available yet')}
             >
               Pay off now
             </button>

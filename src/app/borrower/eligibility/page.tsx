@@ -1,4 +1,6 @@
 'use client';
+import { formatInr } from '@/lib/ui/format';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Borrower Eligibility Calculator & Pre-Flight Assessment
@@ -26,6 +28,7 @@ import {
 } from 'lucide-react';
 
 export default function BorrowerEligibilityPage() {
+  const { tp } = useI18n();
   const router = useRouter();
 
   // Calculator inputs
@@ -72,9 +75,9 @@ export default function BorrowerEligibilityPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="How much can I borrow?"
-        description="A quick estimate from your own figures. It is not a credit decision."
-        breadcrumbs={[{ label: 'Eligibility' }]}
+        title={tp('How much can I borrow?')}
+        description={tp('A quick estimate from your own figures. It is not a credit decision.')}
+        breadcrumbs={[{ label: tp('Eligibility') }]}
       />
 
       {/* Calculator Grid */}
@@ -83,15 +86,15 @@ export default function BorrowerEligibilityPage() {
         <div className="lg:col-span-2 space-y-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs">
           <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Calculator className="w-5 h-5 text-blue-600" />
-            <span>Your figures</span>
+            <span>{tp('Your figures')}</span>
           </h3>
 
           {/* Monthly Income Slider */}
           <div className="space-y-1.5 pt-2">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-bold text-slate-700 dark:text-slate-300">Net Monthly In-Hand Income</span>
+              <span className="font-bold text-slate-700 dark:text-slate-300">{tp('Net Monthly In-Hand Income')}</span>
               <span className="font-bold text-blue-600 dark:text-blue-400 text-sm">
-                ₹{monthlyIncome.toLocaleString('en-IN')}
+                {formatInr(monthlyIncome)}
               </span>
             </div>
             <input
@@ -112,9 +115,9 @@ export default function BorrowerEligibilityPage() {
           {/* Existing EMIs Slider */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-bold text-slate-700 dark:text-slate-300">Existing Monthly EMI Outflow</span>
+              <span className="font-bold text-slate-700 dark:text-slate-300">{tp('Existing Monthly EMI Outflow')}</span>
               <span className="font-bold text-slate-900 dark:text-white text-sm">
-                ₹{existingEmi.toLocaleString('en-IN')}
+                {formatInr(existingEmi)}
               </span>
             </div>
             <input
@@ -135,9 +138,9 @@ export default function BorrowerEligibilityPage() {
           {/* Desired Amount Slider */}
           <div className="space-y-1.5 border-t border-slate-100 dark:border-slate-800 pt-4">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-bold text-slate-700 dark:text-slate-300">Amount you want</span>
+              <span className="font-bold text-slate-700 dark:text-slate-300">{tp('Amount you want')}</span>
               <span className="font-bold text-emerald-600 dark:text-emerald-400 text-base">
-                ₹{desiredAmount.toLocaleString('en-IN')}
+                {formatInr(desiredAmount)}
               </span>
             </div>
             <input
@@ -158,7 +161,7 @@ export default function BorrowerEligibilityPage() {
           {/* Tenure Slider */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-bold text-slate-700 dark:text-slate-300">Repay over</span>
+              <span className="font-bold text-slate-700 dark:text-slate-300">{tp('Repay over')}</span>
               <span className="font-bold text-slate-900 dark:text-white text-sm">
                 {tenureMonths} Months ({tenureMonths / 12} Yrs)
               </span>
@@ -173,8 +176,8 @@ export default function BorrowerEligibilityPage() {
               className="w-full accent-blue-600 cursor-pointer"
             />
             <div className="flex justify-between text-xs text-slate-400">
-              <span>6 Months</span>
-              <span>36 Months</span>
+              <span>{tp('6 Months')}</span>
+              <span>{tp('36 Months')}</span>
             </div>
           </div>
         </div>
@@ -214,19 +217,19 @@ export default function BorrowerEligibilityPage() {
 
             <div className="space-y-2 text-xs border-t border-slate-200/60 dark:border-slate-800/60 pt-3 text-left">
               <div className="flex justify-between">
-                <span className="text-slate-500">Indicative Max Principal:</span>
+                <span className="text-slate-500">{tp('Indicative Max Principal:')}</span>
                 <span className="font-bold text-slate-900 dark:text-white">
-                  ₹{Math.max(0, maxEligibleAmount).toLocaleString('en-IN')}
+                  {formatInr(Math.max(0, maxEligibleAmount))}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Projected EMI:</span>
+                <span className="text-slate-500">{tp('Projected EMI:')}</span>
                 <span className="font-bold text-blue-600 dark:text-blue-400">
-                  ₹{projectedEmi.toLocaleString('en-IN')}/mo
+                  {formatInr(projectedEmi)}{tp('/mo')}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Share of income on EMIs:</span>
+                <span className="text-slate-500">{tp('Share of income on EMIs:')}</span>
                 <span
                   className={`font-bold ${
                     foir <= 50 ? 'text-emerald-600' : 'text-amber-600'
@@ -241,7 +244,7 @@ export default function BorrowerEligibilityPage() {
               onClick={handleApplyWithTerms}
               className="mt-5 w-full py-2.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors flex items-center justify-center gap-1.5"
             >
-              <span>Apply with These Terms</span>
+              <span>{tp('Apply with These Terms')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -250,12 +253,12 @@ export default function BorrowerEligibilityPage() {
           <div className="p-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs text-xs space-y-2.5">
             <h5 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-blue-600" />
-              <span>Basic requirements</span>
+              <span>{tp('Basic requirements')}</span>
             </h5>
             <ul className="space-y-1.5 text-slate-600 dark:text-slate-400 text-xs">
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>Age between 21 and 60 years</span>
+                <span>{tp('Age between 21 and 60 years')}</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
@@ -263,7 +266,7 @@ export default function BorrowerEligibilityPage() {
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>Minimum verifiable net salary of ₹15,000/month</span>
+                <span>{tp('Minimum verifiable net salary of ₹15,000/month')}</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />

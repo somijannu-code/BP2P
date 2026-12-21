@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Borrower identity-disclosure consent (finding F65-27).
@@ -28,6 +29,7 @@ const API = '/api/v1/borrower/consents/identity-disclosure';
 const day = (v: string | null) => (v ? new Date(v).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
 export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context?: 'settings' | 'application' }) {
+  const { tp } = useI18n();
   const [consent, setConsent] = useState<ConsentStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ticked, setTicked] = useState(false);
@@ -69,7 +71,7 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
     }
   };
 
-  if (!consent && !error) return <div className="text-xs text-slate-500" role="status">Loading consent…</div>;
+  if (!consent && !error) return <div className="text-xs text-slate-500" role="status">{tp('Loading consent…')}</div>;
 
   const granted = consent?.status === 'GRANTED' && consent.textMatchesRecord;
   const needsRenewal = consent?.status === 'GRANTED' && !consent.textMatchesRecord;
@@ -79,7 +81,7 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
       <div className="flex items-start gap-2">
         {granted ? <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" /> : <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0" aria-hidden="true" />}
         <div>
-          <h2 id="identity-consent-title" className="text-sm font-bold text-slate-900 dark:text-white">Sharing your identity with lenders who fund your loan</h2>
+          <h2 id="identity-consent-title" className="text-sm font-bold text-slate-900 dark:text-white">{tp('Sharing your identity with lenders who fund your loan')}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {context === 'application'
               ? 'Required before your loan can be listed for lenders.'
@@ -93,11 +95,11 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
       {consent && (
         <>
           <p className="text-xs font-semibold" aria-live="polite">
-            Status:{' '}
-            {granted ? <span className="text-emerald-700 dark:text-emerald-400">Given on {day(consent.grantedAt)} (version {consent.consentVersion})</span>
-              : needsRenewal ? <span className="text-amber-700 dark:text-amber-400">Given for an older version — please review the updated text</span>
-              : consent.status === 'WITHDRAWN' ? <span className="text-slate-700 dark:text-slate-300">Withdrawn on {day(consent.withdrawnAt)}</span>
-              : <span className="text-slate-700 dark:text-slate-300">Not given</span>}
+            {tp('Status:')}{' '}
+            {granted ? <span className="text-emerald-700 dark:text-emerald-400">{tp('Given on')} {day(consent.grantedAt)} (version {consent.consentVersion})</span>
+              : needsRenewal ? <span className="text-amber-700 dark:text-amber-400">{tp('Given for an older version — please review the updated text')}</span>
+              : consent.status === 'WITHDRAWN' ? <span className="text-slate-700 dark:text-slate-300">{tp('Withdrawn on')} {day(consent.withdrawnAt)}</span>
+              : <span className="text-slate-700 dark:text-slate-300">{tp('Not given')}</span>}
           </p>
 
           {!granted && (
@@ -107,10 +109,10 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
                 onChange={setTicked}
                 prefix="I have read and agree to the"
                 linkLabel="identity sharing consent"
-                title="Sharing your identity with lenders"
+                title={tp('Sharing your identity with lenders')}
               >
                 <p>{consent.currentText}</p>
-                <p className="text-xs text-ink-muted">Consent text version {consent.currentVersion}</p>
+                <p className="text-xs text-ink-muted">{tp('Consent text version')} {consent.currentVersion}</p>
               </AgreeToTerms>
               <button type="button" disabled={!ticked || busy} onClick={() => send('POST')}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50">
@@ -123,13 +125,13 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
             <div className="space-y-2">
               {!confirmWithdraw ? (
                 <button type="button" onClick={() => setConfirmWithdraw(true)} className="text-xs font-semibold text-rose-700 dark:text-rose-400 hover:underline">
-                  Withdraw consent
+                  {tp('Withdraw consent')}
                 </button>
               ) : (
                 <div className="p-3 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 space-y-2">
                   <p className="text-xs text-rose-900 dark:text-rose-200">{consent.withdrawalExplanation}</p>
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => setConfirmWithdraw(false)} className="px-3 py-1.5 rounded-lg text-xs border border-slate-300 dark:border-slate-700">Keep consent</button>
+                    <button type="button" onClick={() => setConfirmWithdraw(false)} className="px-3 py-1.5 rounded-lg text-xs border border-slate-300 dark:border-slate-700">{tp('Keep consent')}</button>
                     <button type="button" disabled={busy} onClick={() => send('DELETE')} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50">
                       {busy ? 'Withdrawing…' : 'Withdraw consent'}
                     </button>

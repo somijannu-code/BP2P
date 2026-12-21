@@ -1,4 +1,6 @@
 'use client';
+import { formatInrFromPaise } from '@/lib/ui/format';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Lender "Repayments received" panel (Phase 65K).
@@ -8,7 +10,6 @@
 
 import React, { useEffect, useState } from 'react';
 import { Banknote } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface Payout {
@@ -24,7 +25,7 @@ interface Payout {
   simulation_marker: string | null;
 }
 
-const rupees = (paise: string) => formatRupees(Number(BigInt(paise || '0')) / 100);
+const rupees = (paise: string) => formatInrFromPaise(paise || '0');
 const day = (v: string | null) => (v ? String(v).slice(0, 10) : '—');
 const LABEL: Record<Payout['status'], { text: string; cls: string }> = {
   PAID: { text: 'Paid to your bank', cls: 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-300' },
@@ -34,6 +35,7 @@ const LABEL: Record<Payout['status'], { text: string; cls: string }> = {
 };
 
 export function LenderRepaymentPayoutsPanel() {
+  const { tp } = useI18n();
   const [payouts, setPayouts] = useState<Payout[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,28 +58,28 @@ export function LenderRepaymentPayoutsPanel() {
       <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Banknote className="w-4 h-4 text-emerald-600" /> Repayments received
+            <Banknote className="w-4 h-4 text-emerald-600" /> {tp('Repayments received')}
           </h2>
           <p className="text-xs text-slate-500 max-w-xl">
             Your share of each borrower repayment, paid from the Borrowers&apos; Escrow Account to your verified bank account.
           </p>
         </div>
-        <div className="text-xs text-slate-600 dark:text-slate-400">Paid to you: <span className="font-bold text-slate-900 dark:text-white">{rupees(paid)}</span></div>
+        <div className="text-xs text-slate-600 dark:text-slate-400">{tp('Paid to you:')} <span className="font-bold text-slate-900 dark:text-white">{rupees(paid)}</span></div>
       </div>
       {error && <p role="alert" className="text-xs text-rose-600">{error}</p>}
       {payouts === null && !error ? (
-        <p className="text-xs text-slate-500">Loading…</p>
+        <p className="text-xs text-slate-500">{tp('Loading…')}</p>
       ) : payouts && payouts.length === 0 ? (
-        <p className="text-xs text-slate-500">No repayments received yet.</p>
+        <p className="text-xs text-slate-500">{tp('No repayments received yet.')}</p>
       ) : (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {(payouts || []).slice(0, 20).map((p) => (
             <li key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
-                <div className="text-xs font-bold text-slate-800 dark:text-slate-200">{p.agreement_number} · EMI #{p.installment_number} · {rupees(p.amount_paise)}</div>
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-200">{p.agreement_number} {tp('· EMI #')}{p.installment_number} · {rupees(p.amount_paise)}</div>
                 <p className="text-xs text-slate-500">
-                  Borrower paid {day(p.received_on)}
-                  {p.status === 'PAID' && <> · paid {day(p.paid_on)} to {p.beneficiary_account_masked}</>}
+                  {tp('Borrower paid')} {day(p.received_on)}
+                  {p.status === 'PAID' && <> · paid {day(p.paid_on)} {tp('to')} {p.beneficiary_account_masked}</>}
                   {p.simulation_marker && <> · Sandbox (simulated)</>}
                 </p>
               </div>

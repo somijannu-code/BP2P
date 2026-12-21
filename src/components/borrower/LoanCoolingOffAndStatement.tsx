@@ -23,6 +23,8 @@ type FyRow = { financialYear: string; interestPaidPaise: string; principalPaidPa
 export function LoanCoolingOffAndStatement({ loanId }: { loanId: string }) {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [fy, setFy] = useState<FyRow[]>([]);
+  // null until the statement has loaded, so the empty message is never shown while it is still on its way.
+  const [fyLoaded, setFyLoaded] = useState<boolean | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -37,6 +39,7 @@ export function LoanCoolingOffAndStatement({ loanId }: { loanId: string }) {
     ]);
     if (q?.success) setQuote(q.quote);
     if (s?.success) setFy(s.statement?.byFinancialYear || []);
+    setFyLoaded(Boolean(s?.success));
   }, [loanId]);
 
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
@@ -120,7 +123,11 @@ export function LoanCoolingOffAndStatement({ loanId }: { loanId: string }) {
             <Download className="w-3.5 h-3.5" /> {t('stmt.download')}
           </a>
         </div>
-        {fy.length === 0 ? (
+        {fyLoaded === null ? (
+          <p className="text-xs text-ink-muted">{t('stmt.loading')}</p>
+        ) : fyLoaded === false ? (
+          <p role="alert" className="text-xs text-debit">{t('stmt.loadFailed')}</p>
+        ) : fy.length === 0 ? (
           <p className="text-xs text-ink-muted">{t('stmt.none')}</p>
         ) : (
           <table className="w-full text-xs text-left">

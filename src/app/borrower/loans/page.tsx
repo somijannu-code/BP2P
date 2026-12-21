@@ -5,7 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
-import { humanizeCode, formatIndiaDate } from '@/lib/ui/format';
+import { humanizeCode, formatIndiaDate, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -43,7 +43,7 @@ interface ServicingLoan {
 }
 
 export default function BorrowerLoansPage() {
-  const { t } = useI18n();
+  const { t, tp, tpv } = useI18n();
   const [loans, setLoans] = useState<ServicingLoan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +92,7 @@ export default function BorrowerLoansPage() {
       <BorrowerPageHeader
         title={t('b.loans.title')}
         description={t('b.loans.description')}
-        breadcrumbs={[{ label: 'My loans' }]}
+        breadcrumbs={[{ label: tp('My loans') }]}
         actions={
           <div className="flex items-center gap-2">
             <button
@@ -107,7 +107,7 @@ export default function BorrowerLoansPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
             >
               <Calendar className="w-4 h-4" />
-              <span>Pay EMI</span>
+              <span>{tp('Pay EMI')}</span>
             </Link>
           </div>
         }
@@ -119,25 +119,25 @@ export default function BorrowerLoansPage() {
       {loans.length > 0 && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <BorrowerStatCard
-          label="Active loans"
+          label={tp('Active loans')}
           value={activeLoans.length.toString()}
-          subtext="Being repaid"
+          subtext={tp('Being repaid')}
           icon={<CreditCard className="w-5 h-5 text-blue-600" />}
         />
         <BorrowerStatCard
-          label="Still to repay"
-          value={`₹${(Number(totalOutstandingPaise) / 100).toLocaleString('en-IN')}`}
-          subtext="Principal outstanding"
+          label={tp('Still to repay')}
+          value={formatInr((Number(totalOutstandingPaise) / 100))}
+          subtext={tp('Principal outstanding')}
           icon={<DollarSign className="w-5 h-5 text-slate-600" />}
         />
         <BorrowerStatCard
-          label="Repaid so far"
-          value={`₹${(Number(totalPaidPaise) / 100).toLocaleString('en-IN')}`}
-          subtext="Principal paid back"
+          label={tp('Repaid so far')}
+          value={formatInr((Number(totalPaidPaise) / 100))}
+          subtext={tp('Principal paid back')}
           icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
         />
         <BorrowerStatCard
-          label="Overdue loans"
+          label={tp('Overdue loans')}
           value={overdueLoans.toString()}
           subtext={overdueLoans > 0 ? 'Pay now to avoid late charges' : 'You are up to date'}
           icon={<TrendingUp className="w-5 h-5 text-emerald-600" />}
@@ -150,21 +150,21 @@ export default function BorrowerLoansPage() {
       {loading ? (
         <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
-          <p className="text-xs font-semibold">Loading your loans…</p>
+          <p className="text-xs font-semibold">{tp('Loading your loans…')}</p>
         </div>
       ) : loans.length === 0 ? (
         <div className="p-12 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <CreditCard className="w-10 h-10 text-slate-400 mx-auto mb-3" />
           <h2 className="text-base font-semibold text-ink dark:text-slate-200">{t('b.loans.none')}</h2>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            When a request is fully funded and the money is paid out to you, the loan appears here.
+            {tp('When a request is fully funded and the money is paid out to you, the loan appears here.')}
           </p>
           <div className="mt-4">
             <Link
               href="/borrower/apply"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
             >
-              <span>Apply for a loan</span>
+              <span>{tp('Apply for a loan')}</span>
             </Link>
           </div>
         </div>
@@ -186,7 +186,7 @@ export default function BorrowerLoansPage() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-ink dark:text-slate-300">
-                      Loan {loanLabel}
+                      {tp('Loan')} {loanLabel}
                     </span>
                     <span
                       className={`text-xs font-bold px-2 py-0.5 rounded-full ${
@@ -199,28 +199,28 @@ export default function BorrowerLoansPage() {
                     </span>
                     {loan.dpd_bucket && (
                       <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                        {humanizeCode(loan.dpd_bucket)}
+                        {tp(humanizeCode(loan.dpd_bucket))}
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-slate-500">
-                    Disbursed on {formatIndiaDate(loan.disbursed_at || loan.created_at)}{ratePercent != null ? ` · ${ratePercent}% a year, reducing balance` : ''}
+                    {tp('Disbursed on')} {formatIndiaDate(loan.disbursed_at || loan.created_at)}{ratePercent != null ? tpv(' · {rate}% a year, reducing balance', { rate: ratePercent }) : ''}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-6 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-800">
                   <div className="text-left sm:text-right">
-                    <span className="text-xs text-slate-400 font-semibold block">Outstanding</span>
+                    <span className="text-xs text-slate-400 font-semibold block">{tp('Outstanding')}</span>
                     <span className="text-base font-bold text-slate-900 dark:text-white">
-                      ₹{outstandingRupees.toLocaleString('en-IN')}
+                      {formatInr(outstandingRupees)}
                     </span>
                   </div>
 
                   {emiRupees > 0 && (
                     <div className="text-left sm:text-right">
-                      <span className="text-xs text-slate-400 font-semibold block">Monthly EMI</span>
+                      <span className="text-xs text-slate-400 font-semibold block">{tp('Monthly EMI')}</span>
                       <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">
-                        ₹{emiRupees.toLocaleString('en-IN')}
+                        {formatInr(emiRupees)}
                       </span>
                     </div>
                   )}
@@ -229,7 +229,7 @@ export default function BorrowerLoansPage() {
                     href={`/borrower/loans/${loanId}`}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-800 dark:text-slate-200 transition-colors ml-auto sm:ml-0"
                   >
-                    <span>View loan</span>
+                    <span>{tp('View loan')}</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>

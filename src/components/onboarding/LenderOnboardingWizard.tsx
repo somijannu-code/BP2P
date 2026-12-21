@@ -1,4 +1,5 @@
 'use client';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 import React, { useState } from 'react';
 import { 
@@ -28,6 +29,7 @@ import { checkDevice } from '@/lib/client/device-risk';
 import { AgreeToTerms } from '@/components/ui/TermsConsent';
 
 export default function LenderOnboardingWizard() {
+  const { tp } = useI18n();
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     firstName: '',
@@ -54,9 +56,9 @@ export default function LenderOnboardingWizard() {
   const LENDER_CONSENTS = [
     { key: 'TERMS', label: 'Platform terms of service and Model A lending rules' },
     { key: 'PRIVACY', label: 'Privacy notice and my data principal rights' },
-    { key: 'KYC', label: 'KYC processing, including PAN, DigiLocker and CKYC checks' },
+    { key: 'KYC', label: tp('KYC processing, including PAN, DigiLocker and CKYC checks') },
     { key: 'BANK', label: 'Bank account verification (penny drop)' },
-    { key: 'COMMUNICATION', label: 'Service messages about my account by email and SMS' },
+    { key: 'COMMUNICATION', label: tp('Service messages about my account by email and SMS') },
   ] as const;
   const [consents, setConsents] = useState<Record<string, boolean>>({});
   const allConsentsGiven = LENDER_CONSENTS.every((c) => consents[c.key] === true);
@@ -164,17 +166,17 @@ export default function LenderOnboardingWizard() {
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       <PageHeader
-        title="Set up your lender account"
-        description="Confirm your identity and bank account, tell us how much you plan to lend, and add a nominee. It takes about five minutes."
+        title={tp('Set up your lender account')}
+        description={tp('Confirm your identity and bank account, tell us how much you plan to lend, and add a nominee. It takes about five minutes.')}
         badge={
           <Badge variant="brand" size="sm">
-            You choose every loan
+            {tp('You choose every loan')}
           </Badge>
         }
       />
 
       {/* Progress Stepper */}
-      <nav aria-label="Progress" className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
+      <nav aria-label={tp('Progress')} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
         <ol className="flex items-center justify-between gap-2 overflow-x-auto">
           {stepLabels.map((lbl, idx) => {
             const stepNum = idx + 1;
@@ -219,57 +221,57 @@ export default function LenderOnboardingWizard() {
           {step === 1 && (
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">About you</h3>
-                <p className="text-xs text-slate-500">Enter your name exactly as it appears on your PAN.</p>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{tp('About you')}</h3>
+                <p className="text-xs text-slate-500">{tp('Enter your name exactly as it appears on your PAN.')}</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                  label="First Name"
+                  label={tp('First Name')}
                   value={formData.firstName}
                   onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
                   required
                 />
                 <Input
-                  label="Last Name"
+                  label={tp('Last Name')}
                   value={formData.lastName}
                   onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                   required
                 />
                 <Input
-                  label="Date of Birth"
+                  label={tp('Date of Birth')}
                   type="date"
                   value={formData.dateOfBirth}
                   onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
                   required
                 />
                 <Select
-                  label="Occupation"
+                  label={tp('Occupation')}
                   value={formData.occupationType}
                   onChange={(e) => setFormData({ ...formData, occupationType: e.target.value })}
                 >
-                  <option value="" disabled>Choose one</option>
-                  <option value="BUSINESS">Business Enterprise</option>
-                  <option value="SALARIED">Salaried Corporate</option>
-                  <option value="PROFESSIONAL">Self-employed professional</option>
-                  <option value="INSTITUTIONAL">Family office or company</option>
+                  <option value="" disabled>{tp('Choose one')}</option>
+                  <option value="BUSINESS">{tp('Business Enterprise')}</option>
+                  <option value="SALARIED">{tp('Salaried Corporate')}</option>
+                  <option value="PROFESSIONAL">{tp('Self-employed professional')}</option>
+                  <option value="INSTITUTIONAL">{tp('Family office or company')}</option>
                 </Select>
                 <Select
-                  label="Main source of the money you'll lend"
+                  label={tp('Main source of the money you\'ll lend')}
                   value={formData.sourceOfFunds}
                   onChange={(e) => setFormData({ ...formData, sourceOfFunds: e.target.value })}
                 >
-                  <option value="" disabled>Choose one</option>
-                  <option value="SALARY">Salary</option>
-                  <option value="BUSINESS_PROFITS">Business income</option>
-                  <option value="INVESTMENT_INCOME">Investments or savings</option>
+                  <option value="" disabled>{tp('Choose one')}</option>
+                  <option value="SALARY">{tp('Salary')}</option>
+                  <option value="BUSINESS_PROFITS">{tp('Business income')}</option>
+                  <option value="INVESTMENT_INCOME">{tp('Investments or savings')}</option>
                 </Select>
                 <div className="sm:col-span-2">
                   <Input
-                    label="PAN"
+                    label={tp('PAN')}
                     value={formData.pan}
                     onChange={(e) => setFormData({ ...formData, pan: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
-                    helperText="Your personal PAN: 5 letters, 4 digits, 1 letter"
+                    helperText={tp('Your personal PAN: 5 letters, 4 digits, 1 letter')}
                     error={formData.pan.length === 10 && !panValid ? 'This is not a valid PAN format.' : undefined}
                     maxLength={10}
                     autoComplete="off"
@@ -278,13 +280,13 @@ export default function LenderOnboardingWizard() {
                   />
                 </div>
                 <Input
-                  label="Bank account number"
+                  label={tp('Bank account number')}
                   value={formData.bankAccount}
                   onChange={(e) => setFormData({ ...formData, bankAccount: e.target.value })}
                   required
                 />
                 <Input
-                  label="IFSC"
+                  label={tp('IFSC')}
                   value={formData.bankIfsc}
                   onChange={(e) => setFormData({ ...formData, bankIfsc: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
                   error={formData.bankIfsc.length === 11 && !ifscValid ? 'This is not a valid IFSC.' : undefined}
@@ -304,7 +306,7 @@ export default function LenderOnboardingWizard() {
             <div className="space-y-5">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  How much you plan to lend
+                  {tp('How much you plan to lend')}
                 </h3>
                 <p className="text-xs text-slate-500">
                   Up to ₹50 lakh across all P2P platforms; above ₹10 lakh you need a CA certificate.
@@ -313,14 +315,14 @@ export default function LenderOnboardingWizard() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                  label="Planned Investment on Bankscart (₹)"
+                  label={tp('Planned Investment on Bankscart (₹)')}
                   type="number"
                   value={formData.plannedExposure}
                   onChange={(e) => setFormData({ ...formData, plannedExposure: e.target.value })}
                   required
                 />
                 <Input
-                  label="Already lent on other P2P platforms (₹)"
+                  label={tp('Already lent on other P2P platforms (₹)')}
                   type="number"
                   value={formData.outsideExposure}
                   onChange={(e) => setFormData({ ...formData, outsideExposure: e.target.value })}
@@ -331,7 +333,7 @@ export default function LenderOnboardingWizard() {
               {/* Exposure Calculation Box */}
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
                 <div>
-                  <span className="text-ink-muted block">Your total P2P lending across all platforms</span>
+                  <span className="text-ink-muted block">{tp('Your total P2P lending across all platforms')}</span>
                   <strong className="money text-lg text-slate-900 dark:text-slate-100">
                     ₹{formatRupees(totalDeclaredExposure, false)}
                   </strong>
@@ -351,10 +353,10 @@ export default function LenderOnboardingWizard() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                        You need a CA net-worth certificate
+                        {tp('You need a CA net-worth certificate')}
                       </h4>
                       <p className="text-xs text-amber-700 dark:text-amber-400">
-                        A practising Chartered Accountant must certify a net worth of at least ₹50,00,000.
+                        {tp('A practising Chartered Accountant must certify a net worth of at least ₹50,00,000.')}
                       </p>
                     </div>
                   </div>
@@ -366,32 +368,32 @@ export default function LenderOnboardingWizard() {
                       onChange={(e) => setFormData({ ...formData, hasCaCertificate: e.target.checked })}
                       className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                     />
-                    <span>I have a valid CA net-worth certificate showing at least ₹50,00,000</span>
+                    <span><LegalPhrase text={'I have a valid CA net-worth certificate showing at least ₹50,00,000'} /></span>
                   </label>
 
                   {formData.hasCaCertificate && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-amber-200 dark:border-amber-900/60">
                       <Input
-                        label="UDIN on the certificate"
+                        label={tp('UDIN on the certificate')}
                         value={formData.caUdin}
                         onChange={(e) => setFormData({ ...formData, caUdin: e.target.value })}
                         required
                       />
                       <Input
-                        label="CA membership number"
+                        label={tp('CA membership number')}
                         value={formData.caMembershipNumber}
                         onChange={(e) => setFormData({ ...formData, caMembershipNumber: e.target.value })}
                         required
                       />
                       <Input
-                        label="Net worth on the certificate (₹)"
+                        label={tp('Net worth on the certificate (₹)')}
                         type="number"
                         value={formData.caCertifiedNetWorth}
                         onChange={(e) => setFormData({ ...formData, caCertifiedNetWorth: e.target.value })}
                         required
                       />
                       <Input
-                        label="Date on the certificate"
+                        label={tp('Date on the certificate')}
                         type="date"
                         value={formData.caCertIssueDate}
                         onChange={(e) => setFormData({ ...formData, caCertIssueDate: e.target.value })}
@@ -409,28 +411,28 @@ export default function LenderOnboardingWizard() {
             <div className="space-y-5">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Nominee and risk declaration
+                  {tp('Nominee and risk declaration')}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Who should receive your money if something happens to you.
+                  {tp('Who should receive your money if something happens to you.')}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Input
-                  label="Nominee's full name"
+                  label={tp('Nominee\'s full name')}
                   value={formData.nomineeName}
                   onChange={(e) => setFormData({ ...formData, nomineeName: e.target.value })}
                   required
                 />
                 <Input
-                  label="Relationship"
+                  label={tp('Relationship')}
                   value={formData.nomineeRelationship}
                   onChange={(e) => setFormData({ ...formData, nomineeRelationship: e.target.value })}
                   required
                 />
                 <Input
-                  label="Nominee's phone"
+                  label={tp('Nominee\'s phone')}
                   value={formData.nomineeContact}
                   onChange={(e) => setFormData({ ...formData, nomineeContact: e.target.value })}
                   required
@@ -441,20 +443,20 @@ export default function LenderOnboardingWizard() {
                 checked={formData.riskAcknowledged}
                 onChange={(v) => setFormData({ ...formData, riskAcknowledged: v })}
                 linkLabel="risk declaration"
-                title="Risk declaration"
+                title={tp('Risk declaration')}
               >
-                <p>I understand that peer-to-peer lending involves unsecured lending transactions. Bankscart does not assure the return of principal or payment of interest.</p>
-                <p>If a borrower defaults, I may lose my entire principal. Bankscart does not provide any assurance or guarantee for loan recovery and does not promote P2P lending as an assured-return product.</p>
-                <p>This declaration is required under paragraph 46 of the RBI NBFC-P2P Directions, 2025.</p>
+                <p><LegalPhrase text={'I understand that peer-to-peer lending involves unsecured lending transactions. Bankscart does not assure the return of principal or payment of interest.'} /></p>
+                <p><LegalPhrase text={'If a borrower defaults, I may lose my entire principal. Bankscart does not provide any assurance or guarantee for loan recovery and does not promote P2P lending as an assured-return product.'} /></p>
+                <p><LegalPhrase text={'This declaration is required under paragraph 46 of the RBI NBFC-P2P Directions, 2025.'} /></p>
               </AgreeToTerms>
 
               <AgreeToTerms
                 checked={allConsentsGiven}
                 onChange={(v) => setConsents(Object.fromEntries(LENDER_CONSENTS.map((c) => [c.key, v])))}
                 linkLabel="terms and data consents"
-                title="Terms and data consents"
+                title={tp('Terms and data consents')}
               >
-                <p>By ticking the box, you give each of these consents. All of them are needed to open a lender account.</p>
+                <p>{tp('By ticking the box, you give each of these consents. All of them are needed to open a lender account.')}</p>
                 <ul>
                   {LENDER_CONSENTS.map((c) => (
                     <li key={c.key}>{c.label}</li>
@@ -471,11 +473,11 @@ export default function LenderOnboardingWizard() {
               {result ? (
                 <KycOutcomePanel outcome={result} />
               ) : (
-                <p className="text-xs text-slate-500">No result yet.</p>
+                <p className="text-xs text-slate-500">{tp('No result yet.')}</p>
               )}
               {result?.status === 'KYC_VERIFIED' && (
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  Investment limit you declared: <span className="font-semibold text-slate-900 dark:text-slate-100">₹{formatRupees(totalDeclaredExposure, false)}</span>.
+                  {tp('Investment limit you declared:')} <span className="font-semibold text-slate-900 dark:text-slate-100">₹{formatRupees(totalDeclaredExposure, false)}</span>.
                   You choose each loan yourself; Bankscart never invests automatically.
                 </p>
               )}

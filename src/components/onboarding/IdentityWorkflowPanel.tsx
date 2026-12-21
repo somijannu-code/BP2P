@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Phase 68: "Verify with DigiLocker and a selfie" — Deepvue's hosted journey.
@@ -31,12 +32,14 @@ const COPY: Record<State, { title: string; body: string; action?: string }> = {
 };
 
 function CheckIcon({ status }: { status: string }) {
-  if (status === 'passed') return <CheckCircle2 className="h-4 w-4 text-credit" aria-label="Passed" />;
-  if (status === 'failed') return <XCircle className="h-4 w-4 text-debit" aria-label="Did not pass" />;
-  return <CircleDashed className="h-4 w-4 text-ink-muted" aria-label="Not finished" />;
+  const { tp } = useI18n();
+  if (status === 'passed') return <CheckCircle2 className="h-4 w-4 text-credit" aria-label={tp('Passed')} />;
+  if (status === 'failed') return <XCircle className="h-4 w-4 text-debit" aria-label={tp('Did not pass')} />;
+  return <CircleDashed className="h-4 w-4 text-ink-muted" aria-label={tp('Not finished')} />;
 }
 
 export function IdentityWorkflowPanel() {
+  const { tp } = useI18n();
   const [run, setRun] = useState<RunView | null>(null);
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -142,7 +145,7 @@ export function IdentityWorkflowPanel() {
           {busy ? 'Opening…' : copy.action}
         </button>
       )}
-      {state === 'IN_PROGRESS' && <p className="mt-3 text-xs text-ink-muted" role="status">Checking…</p>}
+      {state === 'IN_PROGRESS' && <p className="mt-3 text-xs text-ink-muted" role="status">{tp('Checking…')}</p>}
     </section>
   );
 }

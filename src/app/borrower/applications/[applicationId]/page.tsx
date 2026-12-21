@@ -5,7 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
-import { formatIndiaDate, statusLabel } from '@/lib/ui/format';
+import { formatIndiaDate, statusLabel, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -72,7 +72,7 @@ const LIFECYCLE_STAGES = [
 ];
 
 export default function ApplicationDetailPage() {
-  const { t, lang } = useI18n();
+  const { t, lang, tp, tpv } = useI18n();
   const params = useParams();
   const router = useRouter();
   const applicationId = params?.applicationId as string;
@@ -188,9 +188,9 @@ export default function ApplicationDetailPage() {
       <div className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
         <RefreshCw className="w-8 h-8 animate-spin mx-auto text-blue-600 mb-3" />
         <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-          Retrieving Application Record...
+          {tp('Retrieving Application Record...')}
         </h3>
-        <p className="text-xs text-slate-400 mt-1">Checking the latest status…</p>
+        <p className="text-xs text-slate-400 mt-1">{tp('Checking the latest status…')}</p>
       </div>
     );
   }
@@ -201,8 +201,8 @@ export default function ApplicationDetailPage() {
         <BorrowerPageHeader
           title={t('b.app.title')}
           breadcrumbs={[
-            { label: 'Applications', href: '/borrower/applications' },
-            { label: 'Tracking' },
+            { label: tp('Applications'), href: '/borrower/applications' },
+            { label: tp('Tracking') },
           ]}
         />
         <ErrorState
@@ -250,10 +250,10 @@ export default function ApplicationDetailPage() {
     <div className="max-w-5xl mx-auto space-y-6">
       <BorrowerPageHeader
         title={t('b.app.titleRef', { ref: refNumber })}
-        description={`Created on ${formatIndiaDate(application.createdAt)}`}
+        description={tpv('Created on {date}', { date: formatIndiaDate(application.createdAt) })}
         badge={<ApplicationStatusBadge status={application.status} />}
         breadcrumbs={[
-          { label: 'Applications', href: '/borrower/applications' },
+          { label: tp('Applications'), href: '/borrower/applications' },
           { label: `#${refNumber}` },
         ]}
         actions={
@@ -265,7 +265,7 @@ export default function ApplicationDetailPage() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-xs"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Continue application</span>
+                <span>{tp('Continue application')}</span>
               </Link>
             )}
 
@@ -276,7 +276,7 @@ export default function ApplicationDetailPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 border border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
               >
                 <X className="w-3.5 h-3.5" />
-                <span>Withdraw</span>
+                <span>{tp('Withdraw')}</span>
               </button>
             )}
           </div>
@@ -287,7 +287,7 @@ export default function ApplicationDetailPage() {
       {!isTerminal ? (
         <div className="p-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
           <h4 className="text-xs font-bold text-slate-500 mb-6">
-            Progress
+            {tp('Progress')}
           </h4>
           <div className="relative">
             <div className="overflow-x-auto pb-4">
@@ -379,12 +379,12 @@ export default function ApplicationDetailPage() {
           {/* Institutional Underwriting Status */}
           <div className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs space-y-4">
             <h4 className="text-xs font-bold text-slate-500">
-              Our assessment
+              {tp('Our assessment')}
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-xs text-slate-400 font-semibold block">Risk category</span>
+                <span className="text-xs text-slate-400 font-semibold block">{tp('Risk category')}</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <Award className="w-4 h-4 text-purple-600" />
                   {application.riskGrade ? statusLabel(String(application.riskGrade).startsWith('GRADE_') ? application.riskGrade : `GRADE_${application.riskGrade}`, lang) : 'Not assessed yet'}
@@ -392,7 +392,7 @@ export default function ApplicationDetailPage() {
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-xs text-slate-400 font-semibold block">Credit score</span>
+                <span className="text-xs text-slate-400 font-semibold block">{tp('Credit score')}</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
                   {application.cibilScore ? `${application.cibilScore}` : 'Not checked yet'}
@@ -400,7 +400,7 @@ export default function ApplicationDetailPage() {
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-xs text-slate-400 font-semibold block">Lender visibility</span>
+                <span className="text-xs text-slate-400 font-semibold block">{tp('Lender visibility')}</span>
                 <span className="text-sm font-bold text-blue-600 dark:text-blue-400 mt-0.5 block">
                   {listing?.status === 'ACTIVE' ? 'Open to lenders' : listing?.status === 'FULLY_FUNDED' ? 'Fully funded' : 'Not shown to lenders yet'}
                 </span>
@@ -431,7 +431,7 @@ export default function ApplicationDetailPage() {
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   rows={3}
-                  aria-label="Your reply"
+                  aria-label={tp('Your reply')}
                   placeholder={application.status === 'RETURNED_TO_BORROWER' ? 'Explain what you changed' : 'Your answer'}
                   className="w-full rounded-lg border border-rule dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
                 />
@@ -452,7 +452,7 @@ export default function ApplicationDetailPage() {
 
             {application.status === 'APPROVED_FOR_NEXT_STAGE' && !(listing && ['ACTIVE', 'FULLY_FUNDED'].includes(listing.status)) && (
               <div className="p-4 bg-paper dark:bg-slate-900/60 border border-rule dark:border-slate-800 rounded-lg text-sm text-ink-soft dark:text-slate-300">
-                <span className="font-semibold text-ink dark:text-white block">Approved</span>
+                <span className="font-semibold text-ink dark:text-white block">{tp('Approved')}</span>
                 Your loan has been approved. Our team is preparing the listing; you&apos;ll be told when lenders can see it.
               </div>
             )}
@@ -462,7 +462,7 @@ export default function ApplicationDetailPage() {
                 <div>
                   <span className="font-bold block">{listing.status === 'FULLY_FUNDED' ? 'Fully funded' : 'Lenders can now see your loan'}</span>
                   <span className="text-xs opacity-90">
-                    ₹{(Number(listing.fundedPaise) / 100).toLocaleString('en-IN')} of ₹{(Number(listing.targetPaise) / 100).toLocaleString('en-IN')} committed so far. Each lender decides for themselves.
+                    {formatInr((Number(listing.fundedPaise) / 100))} of {formatInr((Number(listing.targetPaise) / 100))} committed so far. Each lender decides for themselves.
                   </span>
                 </div>
                 <Link
@@ -486,7 +486,7 @@ export default function ApplicationDetailPage() {
 
             {events.length === 0 ? (
               <div className="text-center py-6 text-xs text-slate-400">
-                <span>No audit events recorded yet.</span>
+                <span>{tp('No audit events recorded yet.')}</span>
               </div>
             ) : (
               <div className="space-y-4">
@@ -528,22 +528,22 @@ export default function ApplicationDetailPage() {
               </button>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Are you sure you wish to withdraw application #{refNumber}? This action is irreversible. The listing will be immediately removed from the marketplace.
+              {tp('Are you sure you wish to withdraw application #')}{refNumber}? This action is irreversible. The listing will be immediately removed from the marketplace.
             </p>
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Reason for Withdrawal
+                {tp('Reason for Withdrawal')}
               </label>
               <select
                 value={withdrawReason}
                 onChange={(e) => setWithdrawReason(e.target.value)}
                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
               >
-                <option value="Change of financial plans">Change of financial plans</option>
-                <option value="Secured alternate financing">Secured alternate financing</option>
-                <option value="Requested amount no longer needed">Requested amount no longer needed</option>
-                <option value="Terms not acceptable">Terms not acceptable</option>
-                <option value="Other">Other</option>
+                <option value="Change of financial plans">{tp('Change of financial plans')}</option>
+                <option value="Secured alternate financing">{tp('Secured alternate financing')}</option>
+                <option value="Requested amount no longer needed">{tp('Requested amount no longer needed')}</option>
+                <option value="Terms not acceptable">{tp('Terms not acceptable')}</option>
+                <option value="Other">{tp('Other')}</option>
               </select>
             </div>
 

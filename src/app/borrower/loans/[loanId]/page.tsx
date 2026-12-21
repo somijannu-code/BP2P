@@ -5,7 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
-import { formatIndiaDate, statusLabel } from '@/lib/ui/format';
+import { formatIndiaDate, statusLabel, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -32,7 +32,7 @@ import { LoanCoolingOffAndStatement } from '@/components/borrower/LoanCoolingOff
 import { useI18n } from '@/lib/i18n/client';
 
 export default function BorrowerLoanDetailPage() {
-  const { t, lang } = useI18n();
+  const { t, lang, tp, tpv } = useI18n();
   const params = useParams();
   const loanId = params?.loanId as string;
 
@@ -84,7 +84,7 @@ export default function BorrowerLoanDetailPage() {
     return (
       <div className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
         <RefreshCw className="w-8 h-8 animate-spin mx-auto text-blue-600 mb-2" />
-        <p className="text-xs font-semibold">Loading loan account #{loanId}...</p>
+        <p className="text-xs font-semibold">{tp('Loading loan account #')}{loanId}...</p>
       </div>
     );
   }
@@ -94,7 +94,7 @@ export default function BorrowerLoanDetailPage() {
       <div className="space-y-4">
         <BorrowerPageHeader
           title={t('b.loan.title')}
-          breadcrumbs={[{ label: 'Loans', href: '/borrower/loans' }, { label: `#${loanId}` }]}
+          breadcrumbs={[{ label: tp('Loans'), href: '/borrower/loans' }, { label: `#${loanId}` }]}
         />
         <ErrorState
           title={t('b.loan.notFound')}
@@ -114,14 +114,14 @@ export default function BorrowerLoanDetailPage() {
       <BorrowerPageHeader
         title={t('b.loan.titleRef', { ref: loanId })}
         description={t('b.loan.description')}
-        breadcrumbs={[{ label: 'Loans', href: '/borrower/loans' }, { label: `#${loanId}` }]}
+        breadcrumbs={[{ label: tp('Loans'), href: '/borrower/loans' }, { label: `#${loanId}` }]}
         actions={
           <Link
             href="/borrower/repayments"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
           >
             <Calendar className="w-3.5 h-3.5" />
-            <span>Pay EMI / Repayments</span>
+            <span>{tp('Pay EMI / Repayments')}</span>
           </Link>
         }
       />
@@ -129,28 +129,28 @@ export default function BorrowerLoanDetailPage() {
       {/* Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <BorrowerStatCard
-          label="Principal Outstanding"
-          value={`₹${outstandingRupees.toLocaleString('en-IN')}`}
-          subtext="Remaining principal"
+          label={tp('Principal Outstanding')}
+          value={formatInr(outstandingRupees)}
+          subtext={tp('Remaining principal')}
           icon={<DollarSign className="w-5 h-5 text-blue-600" />}
         />
         <BorrowerStatCard
-          label="Total Principal Paid"
-          value={`₹${paidRupees.toLocaleString('en-IN')}`}
-          subtext="Amortized so far"
+          label={tp('Total Principal Paid')}
+          value={formatInr(paidRupees)}
+          subtext={tp('Amortized so far')}
           icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
         />
         <BorrowerStatCard
-          label="Servicing Status"
+          label={tp('Servicing Status')}
           value={statusLabel(servicing.status || 'ACTIVE', lang)}
-          subtext={servicing.currentDpd ? `${servicing.currentDpd} days overdue` : 'Up to date'}
+          subtext={servicing.currentDpd ? tpv('{n} days overdue', { n: servicing.currentDpd }) : tp('Up to date')}
           icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />}
           highlight={true}
         />
         <BorrowerStatCard
-          label="Total Installments"
+          label={tp('Total Installments')}
           value={schedules.length.toString()}
-          subtext="Scheduled installments"
+          subtext={tp('Scheduled installments')}
           icon={<Calendar className="w-5 h-5 text-slate-600" />}
         />
       </div>
@@ -161,9 +161,9 @@ export default function BorrowerLoanDetailPage() {
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-bold text-slate-500">
-            Reducing Balance Repayment Schedule
+            {tp('Reducing Balance Repayment Schedule')}
           </h4>
-          <span className="text-xs text-ink-muted">Each lender funded their share individually</span>
+          <span className="text-xs text-ink-muted">{tp('Each lender funded their share individually')}</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -171,11 +171,11 @@ export default function BorrowerLoanDetailPage() {
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-xs font-semibold">
                 <th className="py-2.5 px-3">#</th>
-                <th className="py-2.5 px-3">Due date</th>
-                <th className="py-2.5 px-3">Principal</th>
-                <th className="py-2.5 px-3">Interest</th>
-                <th className="py-2.5 px-3">Total EMI</th>
-                <th className="py-2.5 px-3">Status</th>
+                <th className="py-2.5 px-3">{tp('Due date')}</th>
+                <th className="py-2.5 px-3">{tp('Principal')}</th>
+                <th className="py-2.5 px-3">{tp('Interest')}</th>
+                <th className="py-2.5 px-3">{tp('Total EMI')}</th>
+                <th className="py-2.5 px-3">{tp('Status')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -194,13 +194,13 @@ export default function BorrowerLoanDetailPage() {
                       {formatIndiaDate(row.due_date)}
                     </td>
                     <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
-                      ₹{pRupees.toLocaleString('en-IN')}
+                      {formatInr(pRupees, { always: true })}
                     </td>
                     <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
-                      ₹{iRupees.toLocaleString('en-IN')}
+                      {formatInr(iRupees, { always: true })}
                     </td>
                     <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
-                      ₹{tRupees.toLocaleString('en-IN')}
+                      {formatInr(tRupees, { always: true })}
                     </td>
                     <td className="py-3 px-3">
                       <span

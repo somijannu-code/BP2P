@@ -1,4 +1,5 @@
 'use client';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -61,6 +62,7 @@ export function CustomerOnboardingFlow({
   onCompleted,
   onCancel,
 }: CustomerOnboardingFlowProps) {
+  const { tp } = useI18n();
 
   // Navigation & State
   const [currentScreen, setCurrentScreen] = useState<OnboardingScreen>(initialScreen);
@@ -385,10 +387,10 @@ export function CustomerOnboardingFlow({
 
       <div className="space-y-2">
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-          Welcome to Bankscart Marketplace
+          {tp('Welcome to Bankscart Marketplace')}
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-          Choose how you want to start.
+          {tp('Choose how you want to start.')}
         </p>
       </div>
 
@@ -402,14 +404,14 @@ export function CustomerOnboardingFlow({
             ₹
           </div>
           <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-between">
-            I Need Financing
+            {tp('I Need Financing')}
             <ChevronRight className="w-5 h-5 text-slate-400 group-hover:translate-x-1 transition-transform" />
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-            Apply for transparent personal credit. Compare quotes with zero hidden charges and direct lender matching.
+            {tp('Apply for transparent personal credit. Compare quotes with zero hidden charges and direct lender matching.')}
           </p>
           <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-brand-600 dark:text-brand-400">
-            Start Borrower Journey →
+            {tp('Start Borrower Journey →')}
           </div>
         </div>
 
@@ -422,20 +424,20 @@ export function CustomerOnboardingFlow({
             <Sparkles className="w-6 h-6" />
           </div>
           <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-between">
-            I Want to Lend
+            {tp('I Want to Lend')}
             <ChevronRight className="w-5 h-5 text-slate-400 group-hover:translate-x-1 transition-transform" />
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-            Inspect vetted borrower listings on the manual Model A marketplace. Review credit grades and select individual loans.
+            {tp('Inspect vetted borrower listings on the manual Model A marketplace. Review credit grades and select individual loans.')}
           </p>
           <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-brand-600 dark:text-brand-400">
-            Start Lender Journey →
+            {tp('Start Lender Journey →')}
           </div>
         </div>
       </div>
 
       <div className="pt-4 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <span>Already have an account?</span>
+        <span>{tp('Already have an account?')}</span>
         <button
           onClick={() => setCurrentScreen('LOGIN')}
           className="font-bold text-brand-600 dark:text-brand-400 hover:underline"
@@ -456,7 +458,7 @@ export function CustomerOnboardingFlow({
           className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white font-medium"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Role Selection
+          {tp('Back to Role Selection')}
         </button>
         <Badge variant="brand" size="sm">
           {selectedRole === 'BORROWER' ? 'Borrower Registration' : 'Lender Registration'}
@@ -465,10 +467,10 @@ export function CustomerOnboardingFlow({
 
       <div className="space-y-1">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Create Your Bankscart Account
+          {tp('Create Your Bankscart Account')}
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Selected Role: <strong className="text-slate-800 dark:text-slate-200">{selectedRole}</strong>
+          {tp('Selected Role:')} <strong className="text-slate-800 dark:text-slate-200">{selectedRole}</strong>
         </p>
       </div>
 
@@ -481,9 +483,9 @@ export function CustomerOnboardingFlow({
 
       <form onSubmit={handleRegister} className="space-y-4">
         <Input
-          label="Email Address"
+          label={tp('Email Address')}
           type="email"
-          placeholder="name@example.com"
+          placeholder={tp('name@example.com')}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -491,7 +493,7 @@ export function CustomerOnboardingFlow({
 
         <div className="space-y-1">
           <Input
-            label="Password (min. 12 characters)"
+            label={tp('Password (min. 12 characters)')}
             type="password"
             placeholder="••••••••••••"
             value={password}
@@ -499,7 +501,7 @@ export function CustomerOnboardingFlow({
             required
           />
           <p className="text-xs text-slate-400 leading-tight">
-            Must contain at least 12 characters, including uppercase, lowercase, and numbers.
+            {tp('Must contain at least 12 characters, including uppercase, lowercase, and numbers.')}
           </p>
         </div>
 
@@ -514,7 +516,7 @@ export function CustomerOnboardingFlow({
               required
             />
             <span className="text-slate-700 dark:text-slate-300 leading-tight">
-              I agree to the <span className="text-brand-600 dark:text-brand-400 font-semibold underline">Bankscart Platform Terms of Service</span> (v1.0).
+              {tp('I agree to the')} <span className="text-brand-600 dark:text-brand-400 font-semibold underline">{tp('Bankscart Platform Terms of Service')}</span> (v1.0).
             </span>
           </label>
 
@@ -527,7 +529,7 @@ export function CustomerOnboardingFlow({
               required
             />
             <span className="text-slate-700 dark:text-slate-300 leading-tight">
-              I consent to personal data processing under the <span className="text-brand-600 dark:text-brand-400 font-semibold underline">Data Privacy Policy</span> (DPDP Act 2023).
+              <LegalPhrase text={'I consent to personal data processing under the'} /> <span className="text-brand-600 dark:text-brand-400 font-semibold underline">{tp('Data Privacy Policy')}</span> (DPDP Act 2023).
             </span>
           </label>
         </div>
@@ -545,9 +547,9 @@ export function CustomerOnboardingFlow({
       </form>
 
       <div className="text-center pt-2 text-xs text-slate-500">
-        Already registered?{' '}
+        {tp('Already registered?')}{' '}
         <button onClick={() => setCurrentScreen('LOGIN')} className="font-bold text-brand-600 dark:text-brand-400 hover:underline">
-          Sign In
+          {tp('Sign In')}
         </button>
       </div>
     </div>
@@ -562,11 +564,10 @@ export function CustomerOnboardingFlow({
 
       <div className="space-y-2">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Verify Your Email Address
+          {tp('Verify Your Email Address')}
         </h2>
         <p className="text-xs text-slate-600 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-          We have issued a verification link to <strong className="text-slate-900 dark:text-slate-200">{email}</strong>.
-          Please click the link to confirm your identity.
+          {tp('We have issued a verification link to')} <strong className="text-slate-900 dark:text-slate-200">{email}</strong>{tp('. Please click the link to confirm your identity.')}
         </p>
       </div>
 
@@ -587,7 +588,7 @@ export function CustomerOnboardingFlow({
         <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-left space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-300">
             <AlertTriangle className="w-4 h-4 text-amber-600" />
-            Sandbox only
+            {tp('Sandbox only')}
           </div>
           <p className="text-xs text-amber-800 dark:text-amber-400 leading-normal">
             Email isn&apos;t set up yet, so no email was sent. In the sandbox you can confirm your address here:
@@ -638,10 +639,10 @@ export function CustomerOnboardingFlow({
 
       <div className="space-y-2">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Email Verified Successfully!
+          {tp('Email Verified Successfully!')}
         </h2>
         <p className="text-xs text-slate-600 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-          Your email address has been authenticated. Let us now complete your basic {selectedRole?.toLowerCase()} profile.
+          {tp('Your email address has been authenticated. Let us now complete your basic')} {selectedRole?.toLowerCase()} {tp('profile.')}
         </p>
       </div>
 
@@ -667,10 +668,10 @@ export function CustomerOnboardingFlow({
 
       <div className="space-y-2">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Verification Link Expired
+          {tp('Verification Link Expired')}
         </h2>
         <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-          Verification links remain valid for 24 hours. Please request a new link to proceed.
+          {tp('Verification links remain valid for 24 hours. Please request a new link to proceed.')}
         </p>
       </div>
 
@@ -695,10 +696,10 @@ export function CustomerOnboardingFlow({
 
       <div className="space-y-2">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Verification Unsuccessful
+          {tp('Verification Unsuccessful')}
         </h2>
         <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-          The token provided was unrecognized or may have already been consumed.
+          {tp('The token provided was unrecognized or may have already been consumed.')}
         </p>
       </div>
 
@@ -720,7 +721,7 @@ export function CustomerOnboardingFlow({
     <div className="max-w-md mx-auto py-6 space-y-6">
       <div className="space-y-1">
         <Badge variant="brand" size="sm">
-          Step 3 of 4: Basic Profile
+          {tp('Step 3 of 4: Basic Profile')}
         </Badge>
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
           {selectedRole === 'BORROWER' ? 'Borrower Contact Profile' : 'Lender Contact Profile'}
@@ -738,16 +739,16 @@ export function CustomerOnboardingFlow({
 
       <form onSubmit={handleSaveProfile} className="space-y-4">
         <Input
-          label="Full Legal Name (as per official ID)"
+          label={tp('Full Legal Name (as per official ID)')}
           type="text"
-          placeholder="e.g. Rajesh Kumar Sharma"
+          placeholder={tp('e.g. Rajesh Kumar Sharma')}
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           required
         />
 
         <Input
-          label="10-Digit Mobile Number"
+          label={tp('10-Digit Mobile Number')}
           type="tel"
           placeholder="9876543210"
           value={mobileNumber}
@@ -757,7 +758,7 @@ export function CustomerOnboardingFlow({
 
         <div className="space-y-1.5">
           <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Preferred Communication Channel
+            {tp('Preferred Communication Channel')}
           </label>
           <div className="grid grid-cols-3 gap-2 text-xs">
             {(['EMAIL', 'SMS', 'WHATSAPP'] as const).map((ch) => (
@@ -783,9 +784,9 @@ export function CustomerOnboardingFlow({
             checked={riskAcknowledged}
             onChange={setRiskAcknowledged}
             linkLabel="risk notice"
-            title="Risk notice for lenders"
+            title={tp('Risk notice for lenders')}
           >
-            <p>Peer-to-peer lending is unsecured and carries the risk of losing your capital.</p>
+            <p><LegalPhrase text={'Peer-to-peer lending is unsecured and carries the risk of losing your capital.'} /></p>
             <p>Bankscart does not guarantee the return of principal or the payment of interest. Returns are not assured (RBI NBFC-P2P Directions, 2025, paragraph 46).</p>
             <p>You choose each loan yourself; your money is never pooled or invested automatically.</p>
           </AgreeToTerms>
@@ -811,26 +812,26 @@ export function CustomerOnboardingFlow({
       <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-            Onboarding Progress Summary
+            {tp('Onboarding Progress Summary')}
           </h2>
           <p className="text-xs text-slate-500">
-            Account Type: <strong className="text-brand-600 dark:text-brand-400">{selectedRole}</strong>
+            {tp('Account Type:')} <strong className="text-brand-600 dark:text-brand-400">{selectedRole}</strong>
           </p>
         </div>
         <Badge variant="success" size="md" dot>
-          Active Progress
+          {tp('Active Progress')}
         </Badge>
       </div>
 
       {/* Progress Stepper */}
       <div className="space-y-3">
         {[
-          { id: 'ROLE_SELECTION', label: '1. Role Selection', desc: `Role selected as ${selectedRole}`, done: true },
-          { id: 'ACCOUNT_REGISTRATION', label: '2. Account Creation', desc: 'Credentials & Terms accepted', done: true },
-          { id: 'EMAIL_VERIFICATION', label: '3. Email Verification', desc: 'Single-use cryptographic confirmation', done: true },
-          { id: 'BASIC_PROFILE', label: '4. Contact Profile', desc: 'Name, phone & preferences saved', done: completedSteps.includes('BASIC_PROFILE') },
+          { id: 'ROLE_SELECTION', label: tp('1. Role Selection'), desc: `Role selected as ${selectedRole}`, done: true },
+          { id: 'ACCOUNT_REGISTRATION', label: tp('2. Account Creation'), desc: 'Credentials & Terms accepted', done: true },
+          { id: 'EMAIL_VERIFICATION', label: tp('3. Email Verification'), desc: 'Single-use cryptographic confirmation', done: true },
+          { id: 'BASIC_PROFILE', label: tp('4. Contact Profile'), desc: 'Name, phone & preferences saved', done: completedSteps.includes('BASIC_PROFILE') },
           { id: 'KYC_VERIFICATION', label: '5. Regulatory Identity (KYC)', desc: 'PAN & Aadhaar verification', done: false, upcoming: true },
-          { id: 'BANK_ACCOUNT', label: '6. Escrow Bank Verification', desc: 'Penny drop bank account check', done: false, upcoming: true },
+          { id: 'BANK_ACCOUNT', label: tp('6. Escrow Bank Verification'), desc: 'Penny drop bank account check', done: false, upcoming: true },
         ].map((s) => (
           <div
             key={s.id}
@@ -853,9 +854,9 @@ export function CustomerOnboardingFlow({
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">{s.label}</h4>
                 {s.done ? (
-                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Completed</span>
+                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{tp('Completed')}</span>
                 ) : (
-                  <span className="text-xs text-slate-400">Next Stage</span>
+                  <span className="text-xs text-slate-400">{tp('Next Stage')}</span>
                 )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{s.desc}</p>
@@ -866,10 +867,10 @@ export function CustomerOnboardingFlow({
 
       <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-400">
         <p className="font-semibold text-slate-800 dark:text-slate-200 mb-1">
-          Foundational Onboarding Completed
+          {tp('Foundational Onboarding Completed')}
         </p>
         <p className="leading-relaxed">
-          Your initial identity and contact profile have been recorded safely on the server. You can exit this screen and resume whenever you return.
+          {tp('Your initial identity and contact profile have been recorded safely on the server. You can exit this screen and resume whenever you return.')}
         </p>
       </div>
 
@@ -907,19 +908,19 @@ export function CustomerOnboardingFlow({
           className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900 font-medium"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back
+          {tp('Back')}
         </button>
         <Badge variant="neutral" size="sm">
-          Account Login
+          {tp('Account Login')}
         </Badge>
       </div>
 
       <div className="space-y-1">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Sign In to Bankscart
+          {tp('Sign In to Bankscart')}
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Enter your credentials to resume your onboarding progress or manage your account.
+          {tp('Enter your credentials to resume your onboarding progress or manage your account.')}
         </p>
       </div>
 
@@ -931,16 +932,16 @@ export function CustomerOnboardingFlow({
 
       <form onSubmit={handleLogin} className="space-y-4">
         <Input
-          label="Email Address"
+          label={tp('Email Address')}
           type="email"
-          placeholder="name@example.com"
+          placeholder={tp('name@example.com')}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
         />
 
         <Input
-          label="Password"
+          label={tp('Password')}
           type="password"
           placeholder="••••••••••••"
           value={password}
@@ -961,9 +962,9 @@ export function CustomerOnboardingFlow({
       </form>
 
       <div className="text-center pt-2 text-xs text-slate-500">
-        New to Bankscart?{' '}
+        {tp('New to Bankscart?')}{' '}
         <button onClick={() => setCurrentScreen('ENTRY')} className="font-bold text-brand-600 dark:text-brand-400 hover:underline">
-          Create Account
+          {tp('Create Account')}
         </button>
       </div>
     </div>

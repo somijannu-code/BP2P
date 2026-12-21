@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart borrower help and complaints — Route: /borrower/support
@@ -28,6 +29,7 @@ interface GrievanceTicket {
 }
 
 export default function BorrowerSupportPage() {
+  const { tp } = useI18n();
   const [tickets, setTickets] = useState<GrievanceTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -134,9 +136,9 @@ export default function BorrowerSupportPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <BorrowerPageHeader
-        title="Help and complaints"
-        description="Ask a question or raise a complaint. Every request gets a reference number so you can follow it."
-        breadcrumbs={[{ label: 'Help and complaints' }]}
+        title={tp('Help and complaints')}
+        description={tp('Ask a question or raise a complaint. Every request gets a reference number so you can follow it.')}
+        breadcrumbs={[{ label: tp('Help and complaints') }]}
       />
 
       {successMessage && (
@@ -146,40 +148,40 @@ export default function BorrowerSupportPage() {
         </div>
       )}
 
-      {error && <ErrorState title="We couldn't send your request" message={error} />}
+      {error && <ErrorState title={tp('We couldn\'t send your request')} message={error} />}
 
-      <FormSection title="Raise a request" description="Tell us what happened. Include a loan or payment reference if you have one.">
+      <FormSection title={tp('Raise a request')} description={tp('Tell us what happened. Include a loan or payment reference if you have one.')}>
         <form onSubmit={handleSubmitTicket} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="ticket-category" className={label}>What is it about?</label>
+              <label htmlFor="ticket-category" className={label}>{tp('What is it about?')}</label>
               <select id="ticket-category" value={category} onChange={(e) => setCategory(e.target.value)} className={field}>
-                <option value="REPAYMENT_ISSUE">EMIs and repayments</option>
-                <option value="LOAN_APPLICATION">My loan application</option>
-                <option value="DISBURSEMENT">Loan payout</option>
-                <option value="KYC_VERIFICATION">Identity check and documents</option>
-                <option value="CREDIT_BUREAU">Credit bureau reporting</option>
-                <option value="TECHNICAL_SUPPORT">Signing in or using the site</option>
-                <option value="OTHER">Something else</option>
+                <option value="REPAYMENT_ISSUE">{tp('EMIs and repayments')}</option>
+                <option value="LOAN_APPLICATION">{tp('My loan application')}</option>
+                <option value="DISBURSEMENT">{tp('Loan payout')}</option>
+                <option value="KYC_VERIFICATION">{tp('Identity check and documents')}</option>
+                <option value="CREDIT_BUREAU">{tp('Credit bureau reporting')}</option>
+                <option value="TECHNICAL_SUPPORT">{tp('Signing in or using the site')}</option>
+                <option value="OTHER">{tp('Something else')}</option>
               </select>
             </div>
 
             <div>
-              <label htmlFor="ticket-priority" className={label}>How urgent is it?</label>
+              <label htmlFor="ticket-priority" className={label}>{tp('How urgent is it?')}</label>
               <select id="ticket-priority" value={priority} onChange={(e) => setPriority(e.target.value)} className={field}>
-                <option value="NORMAL">Normal</option>
+                <option value="NORMAL">{tp('Normal')}</option>
                 <option value="URGENT">Urgent (overdue EMI or payout blocked)</option>
               </select>
             </div>
           </div>
 
           <div>
-            <label htmlFor="ticket-subject" className={label}>Subject</label>
+            <label htmlFor="ticket-subject" className={label}>{tp('Subject')}</label>
             <input
               id="ticket-subject"
               type="text"
               required
-              placeholder="For example: EMI taken twice this month"
+              placeholder={tp('For example: EMI taken twice this month')}
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               className={field}
@@ -187,12 +189,12 @@ export default function BorrowerSupportPage() {
           </div>
 
           <div>
-            <label htmlFor="ticket-description" className={label}>What happened?</label>
+            <label htmlFor="ticket-description" className={label}>{tp('What happened?')}</label>
             <textarea
               id="ticket-description"
               rows={4}
               required
-              placeholder="Describe the problem and add any loan or transaction reference."
+              placeholder={tp('Describe the problem and add any loan or transaction reference.')}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className={field}
@@ -213,9 +215,9 @@ export default function BorrowerSupportPage() {
       </FormSection>
 
       <section aria-labelledby="my-requests" className="space-y-3">
-        <h2 id="my-requests" className="text-lg font-semibold text-ink dark:text-white">Your requests</h2>
+        <h2 id="my-requests" className="text-lg font-semibold text-ink dark:text-white">{tp('Your requests')}</h2>
         {loading ? (
-          <p className="text-sm text-ink-muted">Loading…</p>
+          <p className="text-sm text-ink-muted">{tp('Loading…')}</p>
         ) : tickets.length === 0 ? (
           <p className="text-sm text-ink-muted">You haven&apos;t raised any requests.</p>
         ) : (
@@ -225,7 +227,7 @@ export default function BorrowerSupportPage() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-ink dark:text-white truncate">{t.subject}</p>
                   <p className="text-xs text-ink-muted">
-                    Ref. {t.ticket_number || `TICK-${t.id}`} · {humanizeCode(t.category)} · Raised{' '}
+                    {tp('Ref.')} {t.ticket_number || `TICK-${t.id}`} · {humanizeCode(t.category)} {tp('· Raised')}{' '}
                     {formatIndiaDate(t.created_at)}
                   </p>
                 </div>
@@ -243,25 +245,25 @@ export default function BorrowerSupportPage() {
       </section>
 
       <section aria-labelledby="gro" className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-2">
-        <h2 id="gro" className="text-lg font-semibold text-ink dark:text-white">Grievance Redressal Officer</h2>
+        <h2 id="gro" className="text-lg font-semibold text-ink dark:text-white">{tp('Grievance Redressal Officer')}</h2>
         <p className="text-sm text-ink-soft dark:text-slate-300 flex items-center gap-1.5">
           <Clock className="w-4 h-4 text-ink-muted" aria-hidden="true" />
-          Every complaint is resolved within 30 days. Raise it on this page.
+          {tp('Every complaint is resolved within 30 days. Raise it on this page.')}
         </p>
-        <RulesDisclosure title="Complaint rules and escalation">
+        <RulesDisclosure title={tp('Complaint rules and escalation')}>
           <p>
             You have the right to a fair, time-bound resolution of complaints (RBI NBFC-P2P Directions, paragraphs 51–53). The
             officer&apos;s name and a dedicated helpline will be published when Bankscart receives its Certificate of Registration;
             the appointment is pending until then.
           </p>
           <ul>
-            <li className="flex items-start gap-1.5"><Mail className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />Email: not yet published. Please raise a request on this page.</li>
+            <li className="flex items-start gap-1.5"><Mail className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{tp('Email: not yet published. Please raise a request on this page.')}</li>
             <li className="flex items-start gap-1.5"><Phone className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />Phone: not yet allocated (sandbox).</li>
             <li className="flex items-start gap-1.5"><ShieldCheck className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />If unresolved: RBI Integrated Ombudsman Scheme (RB-IOS 2021), once our registration is granted and notified (paragraph 53).</li>
           </ul>
-          <h3>Regulatory status</h3>
+          <h3>{tp('Regulatory status')}</h3>
           <ul>
-            <li>Grievance Redressal Officer: Pending Board Appointment upon CoR Grant</li>
+            <li>{tp('Grievance Redressal Officer: Pending Board Appointment upon CoR Grant')}</li>
             <li>Resolution deadline: Max 30 Days (RBI Para 51). We aim to acknowledge within 48 hours (internal target, not yet board-approved).</li>
             <li>Ombudsman Scheme (RB-IOS): Contingent on CoR Grant & RBI Notification (Para 53)</li>
           </ul>
@@ -269,7 +271,7 @@ export default function BorrowerSupportPage() {
       </section>
 
       <section aria-labelledby="faq" className="space-y-3">
-        <h2 id="faq" className="text-lg font-semibold text-ink dark:text-white">Common questions</h2>
+        <h2 id="faq" className="text-lg font-semibold text-ink dark:text-white">{tp('Common questions')}</h2>
         <div className="space-y-2">
           {FAQS.map((faq, idx) => {
             const isOpen = openFaq === idx;

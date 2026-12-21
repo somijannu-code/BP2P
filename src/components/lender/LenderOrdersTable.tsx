@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // Phase 73: every commitment as an order, from "committed" through pay-in to "paid out to the
 // borrower" (or refunded / withdrawn), with the date of each step. Own commitments only.
@@ -18,6 +19,7 @@ const TONE: Record<string, string> = {
 };
 
 export function LenderOrdersTable() {
+  const { tp } = useI18n();
   const [orders, setOrders] = useState<any[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -28,25 +30,25 @@ export function LenderOrdersTable() {
       .catch(() => setFailed(true));
   }, []);
 
-  if (failed) return <p className="text-sm text-ink-muted">Your orders could not be loaded right now.</p>;
+  if (failed) return <p className="text-sm text-ink-muted">{tp('Your orders could not be loaded right now.')}</p>;
   if (!orders) return <div className="h-24 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" aria-hidden="true" />;
   if (orders.length === 0) return null;
 
   return (
     <section aria-labelledby="orders-h" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
       <div className="px-5 py-4 border-b border-rule dark:border-slate-800">
-        <h2 id="orders-h" className="text-base font-semibold text-ink dark:text-white">Orders</h2>
-        <p className="text-sm text-ink-muted">Where each commitment is: committed, your money received in escrow, then paid out to the borrower. If a loan does not go ahead, your money is refunded.</p>
+        <h2 id="orders-h" className="text-base font-semibold text-ink dark:text-white">{tp('Orders')}</h2>
+        <p className="text-sm text-ink-muted">{tp('Where each commitment is: committed, your money received in escrow, then paid out to the borrower. If a loan does not go ahead, your money is refunded.')}</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <caption className="sr-only">Your orders</caption>
+          <caption className="sr-only">{tp('Your orders')}</caption>
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold text-ink-muted">
             <tr>
-              <th className="px-4 py-3">Loan</th>
-              <th className="px-4 py-3 text-right">Amount</th>
-              <th className="px-4 py-3">Progress</th>
-              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">{tp('Loan')}</th>
+              <th className="px-4 py-3 text-right">{tp('Amount')}</th>
+              <th className="px-4 py-3">{tp('Progress')}</th>
+              <th className="px-4 py-3">{tp('Status')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -66,8 +68,8 @@ export function LenderOrdersTable() {
                         <span aria-hidden="true">{o.dates[k] ? '●' : '○'}</span> {STEP_LABEL[k]}{o.dates[k] ? ` ${o.dates[k]}` : ''}
                       </li>
                     ))}
-                    {o.dates.refundedOn && <li className="text-ink dark:text-slate-200">● Refunded {o.dates.refundedOn}</li>}
-                    {o.dates.withdrawnOn && <li className="text-ink dark:text-slate-200">● Withdrawn {o.dates.withdrawnOn}</li>}
+                    {o.dates.refundedOn && <li className="text-ink dark:text-slate-200">{tp('● Refunded')} {o.dates.refundedOn}</li>}
+                    {o.dates.withdrawnOn && <li className="text-ink dark:text-slate-200">{tp('● Withdrawn')} {o.dates.withdrawnOn}</li>}
                   </ol>
                 </td>
                 <td className="px-4 py-3">

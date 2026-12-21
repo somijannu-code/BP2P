@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Lender Repayments & Cashflow Portal
@@ -32,6 +33,7 @@ import { LenderRepaymentPayoutsPanel } from '@/components/lender/LenderRepayment
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderRepaymentsPage() {
+  const { tp } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [data, setData] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +81,7 @@ export default function LenderRepaymentsPage() {
   if (error || !data) {
     return (
       <LenderErrorState
-        title="Couldn't load your repayments"
+        title={tp('Couldn\'t load your repayments')}
         message={error || 'Unable to load repayment data.'}
         onRetry={fetchDashboard}
       />
@@ -95,18 +97,18 @@ export default function LenderRepaymentsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Repayments"
-        description="Your share of each EMI borrowers pay, split into principal and interest, and paid from the borrowers' escrow account."
+        title={tp('Repayments')}
+        description={tp('Your share of each EMI borrowers pay, split into principal and interest, and paid from the borrowers\' escrow account.')}
         actions={
           <button
             onClick={fetchDashboard}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Refresh"
+            title={tp('Refresh')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
         }
-        breadcrumbs={[{ label: 'Repayments' }]}
+        breadcrumbs={[{ label: tp('Repayments') }]}
       />
 
       {/* Phase 65K: actual repayment shares paid out from the Borrowers' Escrow */}
@@ -115,29 +117,29 @@ export default function LenderRepaymentsPage() {
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <LenderStatCard
-          label="Total Invested Principal"
+          label={tp('Total Invested Principal')}
           value={formatRupees(totalCommittedRupees)}
-          subtext="Participating agreements"
+          subtext={tp('Participating agreements')}
           icon={<Wallet className="w-5 h-5" />}
           highlight={true}
         />
         <LenderStatCard
-          label="Principal Recovered"
+          label={tp('Principal Recovered')}
           value={formatRupees(principalReceivedRupees)}
-          subtext="Sandbox figure, no real money"
+          subtext={tp('Sandbox figure, no real money')}
           icon={<Receipt className="w-5 h-5" />}
         />
         <LenderStatCard
-          label="Interest Earned"
+          label={tp('Interest Earned')}
           value={formatRupees(interestReceivedRupees)}
-          subtext="Sandbox figure, no real money"
+          subtext={tp('Sandbox figure, no real money')}
           icon={<TrendingUp className="w-5 h-5" />}
           trend={{ value: 'Realized', positive: true }}
         />
         <LenderStatCard
-          label="Total Returns Credited"
+          label={tp('Total Returns Credited')}
           value={formatRupees(totalReturnsRupees)}
-          subtext="Principal + Interest sum"
+          subtext={tp('Principal + Interest sum')}
           icon={<Coins className="w-5 h-5" />}
         />
       </div>
@@ -148,18 +150,18 @@ export default function LenderRepaymentsPage() {
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Calendar className="w-4 h-4 text-indigo-600" />
-              Your share of each loan
+              {tp('Your share of each loan')}
             </h2>
             <p className="text-xs text-slate-500">
-              Breakdown of repayments allocated across individual borrower loan agreements.
+              {tp('Breakdown of repayments allocated across individual borrower loan agreements.')}
             </p>
           </div>
         </div>
 
         {participations.length === 0 ? (
           <LenderEmptyState
-            title="No repayments yet"
-            description="Once a loan you funded starts repaying, your share of each EMI appears here."
+            title={tp('No repayments yet')}
+            description={tp('Once a loan you funded starts repaying, your share of each EMI appears here.')}
             actionText="Browse Marketplace"
             actionHref="/lender/marketplace"
             icon={<Receipt className="w-6 h-6" />}
@@ -169,14 +171,14 @@ export default function LenderRepaymentsPage() {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Agreement #</th>
+                  <th className="px-4 py-3">{tp('Agreement #')}</th>
                   <th className="px-4 py-3">Borrower (Masked)</th>
-                  <th className="px-4 py-3">Committed Amount</th>
-                  <th className="px-4 py-3">Share %</th>
-                  <th className="px-4 py-3">Principal Recovered</th>
-                  <th className="px-4 py-3">Interest Earned</th>
-                  <th className="px-4 py-3">Total Attributed</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">{tp('Committed Amount')}</th>
+                  <th className="px-4 py-3">{tp('Share %')}</th>
+                  <th className="px-4 py-3">{tp('Principal Recovered')}</th>
+                  <th className="px-4 py-3">{tp('Interest Earned')}</th>
+                  <th className="px-4 py-3">{tp('Total Attributed')}</th>
+                  <th className="px-4 py-3">{tp('Status')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -211,7 +213,7 @@ export default function LenderRepaymentsPage() {
                       </td>
                       <td className="px-4 py-3.5">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                          <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> Credited to you
+                          <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> {tp('Credited to you')}
                         </span>
                       </td>
                     </tr>

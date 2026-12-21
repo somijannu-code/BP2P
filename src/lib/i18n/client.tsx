@@ -8,18 +8,25 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
-import { LANG_COOKIE, normaliseLang, translate, type Lang, type MessageKey } from './index';
+import { LANG_COOKIE, LEGAL_TRANSLATION_NOTE, interpolate, normaliseLang, translate, translatePhrase, type Lang, type MessageKey } from './index';
+import { LEGAL_PHRASES_HI } from './phrases-hi';
 
 type Vars = Record<string, string | number | null | undefined>;
 interface I18nValue {
   lang: Lang;
   t: (key: MessageKey, vars?: Vars) => string;
+  /** Translate a fixed English UI phrase (the English text is the key; English is returned unchanged). */
+  tp: (phrase: string) => string;
+  /** Same as tp, for a phrase with {placeholders}: tpv('{n} days overdue', { n: 5 }). */
+  tpv: (phrase: string, vars: Vars) => string;
   setLang: (lang: Lang) => Promise<void>;
 }
 
 const I18nContext = createContext<I18nValue>({
   lang: 'en',
   t: (key, vars) => translate('en', key, vars),
+  tp: (phrase) => phrase,
+  tpv: (phrase, vars) => interpolate(phrase, vars),
   setLang: async () => undefined,
 });
 
@@ -82,7 +89,7 @@ export function LanguageProvider({ initialLang = 'en', persist = true, children 
     router.refresh();
   }, [persist, router]);
 
-  const value = useMemo<I18nValue>(() => ({ lang, t: (key, vars) => translate(lang, key, vars), setLang }), [lang, setLang]);
+  const value = useMemo<I18nValue>(() => ({ lang, t: (key, vars) => translate(lang, key, vars), tp: (phrase) => translatePhrase(lang, phrase), tpv: (phrase, vars) => interpolate(translatePhrase(lang, phrase), vars), setLang }), [lang, setLang]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
@@ -120,5 +127,24 @@ export function EnglishOriginal({ children }: { children: React.ReactNode }) {
       <summary className="cursor-pointer">English (authoritative)</summary>
       <div lang="en" className="mt-1 space-y-1">{children}</div>
     </details>
+  );
+}
+
+/**
+ * A legal or regulatory sentence (a declaration the customer ticks, a consent, a risk notice). The English
+ * text is always shown and is the authoritative version; in Hindi a convenience translation appears beneath
+ * it with the note that the English version prevails. English output is exactly the original text.
+ */
+export function LegalPhrase({ text }: { text: string }) {
+  const { lang } = useI18n();
+  const hindi = lang === 'hi' ? LEGAL_PHRASES_HI[text] : undefined;
+  if (!hindi) return <>{text}</>;
+  return (
+    <>
+      {text}
+      <span lang="hi" className="block mt-1 text-[11px] leading-snug text-ink-muted">
+        {hindi} <em>({LEGAL_TRANSLATION_NOTE})</em>
+      </span>
+    </>
   );
 }

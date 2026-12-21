@@ -7,6 +7,7 @@
 // =============================================================================
 import { en, type MessageKey } from './en';
 import { hi } from './hi';
+import { PHRASES_HI } from './phrases-hi';
 
 export type Lang = 'en' | 'hi';
 export type { MessageKey };
@@ -31,6 +32,16 @@ export function interpolate(s: string, vars?: Record<string, string | number | n
 export function translate(lang: Lang, key: MessageKey, vars?: Record<string, string | number | null | undefined>): string {
   const v = DICTS[lang]?.[key];
   return interpolate(v && v.trim() ? v : en[key], vars);
+}
+
+/**
+ * Translate a fixed English UI phrase. The English text itself is the key, so English output is
+ * always exactly the original text; a phrase with no Hindi entry falls back to English.
+ */
+export function translatePhrase(lang: Lang, phrase: string): string {
+  if (lang !== 'hi') return phrase;
+  const v = PHRASES_HI[phrase];
+  return v && v.trim() ? v : phrase;
 }
 
 /** A bound translator: `const t = translator('hi'); t('nav.home')`. */

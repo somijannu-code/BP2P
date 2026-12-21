@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Phase 58.6 (ADR-001): KYC outcome shown to the customer after onboarding.
@@ -59,6 +60,7 @@ export function customerReasonText(code: string): string {
 }
 
 export function KycOutcomePanel({ outcome }: { outcome: KycOutcome }) {
+  const { tp } = useI18n();
   const status = outcome.status || 'UNKNOWN';
   const verified = status === 'KYC_VERIFIED';
   const rejected = status === 'KYC_REJECTED';
@@ -99,7 +101,7 @@ export function KycOutcomePanel({ outcome }: { outcome: KycOutcome }) {
 
       {!verified && reasons.length > 0 && (
         <div className="rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 p-4">
-          <h4 className="text-xs font-semibold text-amber-900 dark:text-amber-200 mb-2">What needs attention</h4>
+          <h4 className="text-xs font-semibold text-amber-900 dark:text-amber-200 mb-2">{tp('What needs attention')}</h4>
           <ul className="list-disc pl-5 space-y-1 text-xs text-amber-900 dark:text-amber-100">
             {reasons.map((r) => (
               <li key={r} className="[overflow-wrap:anywhere]">
@@ -112,7 +114,7 @@ export function KycOutcomePanel({ outcome }: { outcome: KycOutcome }) {
 
       {id && (
         <table className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <caption className="sr-only">Verified identity details</caption>
+          <caption className="sr-only">{tp('Verified identity details')}</caption>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {id.fullLegalName && (
               <tr>
@@ -122,16 +124,16 @@ export function KycOutcomePanel({ outcome }: { outcome: KycOutcome }) {
             )}
             {id.panMasked && (
               <tr>
-                <th scope="row" className="p-3 text-left font-semibold text-slate-500">PAN</th>
+                <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp('PAN')}</th>
                 <td className="p-3 text-right font-mono text-slate-900 dark:text-slate-100">{id.panMasked}</td>
               </tr>
             )}
             <tr>
-              <th scope="row" className="p-3 text-left font-semibold text-slate-500">Aadhaar</th>
+              <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp('Aadhaar')}</th>
               <td className="p-3 text-right font-mono text-slate-900 dark:text-slate-100">{id.aadhaarMasked || 'Not used'}</td>
             </tr>
             <tr>
-              <th scope="row" className="p-3 text-left font-semibold text-slate-500">KYC status</th>
+              <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp('KYC status')}</th>
               <td className="p-3 text-right">
                 <Badge variant={verified ? 'success' : rejected ? 'danger' : 'warning'} size="sm" dot>
                   {verified ? 'Verified' : rejected ? 'Rejected' : 'Under review'}
@@ -143,7 +145,7 @@ export function KycOutcomePanel({ outcome }: { outcome: KycOutcome }) {
       )}
 
       {id?.mode === 'SANDBOX' && (
-        <p className="text-xs text-slate-500 dark:text-slate-400">Sandbox: identity data is synthetic test data.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{tp('Sandbox: identity data is synthetic test data.')}</p>
       )}
     </div>
   );

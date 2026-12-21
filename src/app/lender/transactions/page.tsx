@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Lender Account Statements & Transaction Ledger Page
@@ -35,6 +36,7 @@ const LABELS: Record<string, string> = {
 const label = (code: string) => LABELS[code] || humanizeCode(code);
 
 export default function LenderTransactionsPage() {
+  const { tp } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -135,8 +137,8 @@ export default function LenderTransactionsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Statements"
-        description="Every commitment you made and every repayment share credited to you, in date order."
+        title={tp('Statements')}
+        description={tp('Every commitment you made and every repayment share credited to you, in date order.')}
         actions={
           <div className="flex items-center gap-2">
             <button
@@ -149,20 +151,20 @@ export default function LenderTransactionsPage() {
             </button>
           </div>
         }
-        breadcrumbs={[{ label: 'Statements' }]}
+        breadcrumbs={[{ label: tp('Statements') }]}
       />
 
       <LenderStatementDownload />
 
 
 
-      {error && <LenderErrorState title="Couldn't load your statement" message={error} onRetry={fetchLedger} />}
+      {error && <LenderErrorState title={tp('Couldn\'t load your statement')} message={error} onRetry={fetchLedger} />}
 
       {/* Filter Bar */}
       <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="flex items-center gap-2">
           <Filter className="w-4 h-4 text-slate-400" />
-          <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Filter Transactions:</span>
+          <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{tp('Filter Transactions:')}</span>
           <div className="flex items-center gap-1">
             {['ALL', 'DEBITS', 'CREDITS'].map((f) => (
               <button
@@ -179,7 +181,7 @@ export default function LenderTransactionsPage() {
             ))}
           </div>
         </div>
-        <span className="text-xs text-slate-500">{filtered.length} entries</span>
+        <span className="text-xs text-slate-500">{filtered.length} {tp('entries')}</span>
       </div>
 
       {/* Transactions Table */}
@@ -191,8 +193,8 @@ export default function LenderTransactionsPage() {
         </div>
       ) : filtered.length === 0 ? (
         <LenderEmptyState
-          title="No entries yet"
-          description="Entries appear when you commit to a loan or receive a share of a repayment."
+          title={tp('No entries yet')}
+          description={tp('Entries appear when you commit to a loan or receive a share of a repayment.')}
           actionText="Browse Marketplace"
           actionHref="/lender/marketplace"
           icon={<FileText className="w-6 h-6" />}
@@ -204,10 +206,10 @@ export default function LenderTransactionsPage() {
               <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
                 <tr>
                   <th className="px-5 py-3.5">Transaction ID & Description</th>
-                  <th className="px-5 py-3.5">Type</th>
+                  <th className="px-5 py-3.5">{tp('Type')}</th>
                   <th className="px-5 py-3.5">Date & Time</th>
-                  <th className="px-5 py-3.5 text-right">Amount</th>
-                  <th className="px-5 py-3.5 text-right">Status</th>
+                  <th className="px-5 py-3.5 text-right">{tp('Amount')}</th>
+                  <th className="px-5 py-3.5 text-right">{tp('Status')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

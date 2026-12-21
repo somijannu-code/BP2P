@@ -1,4 +1,5 @@
 'use client';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Portfolio Analytics & Risk Concentration Page
@@ -31,6 +32,7 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 
 export default function PortfolioAnalyticsPage() {
+  const { tp } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [dashboardData, setDashboardData] = useState<any | null>(null);
   const [investments, setInvestments] = useState<any[]>([]);
@@ -79,7 +81,7 @@ export default function PortfolioAnalyticsPage() {
   if (error || !dashboardData) {
     return (
       <LenderErrorState
-        title="Couldn't load your portfolio"
+        title={tp('Couldn\'t load your portfolio')}
         message={error || 'Unable to compute portfolio metrics.'}
         onRetry={fetchAnalytics}
       />
@@ -110,33 +112,33 @@ export default function PortfolioAnalyticsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Portfolio"
-        description="Where your money is lent, for how long, how repayments are going and what you have actually earned. Built only from recorded transactions."
+        title={tp('Portfolio')}
+        description={tp('Where your money is lent, for how long, how repayments are going and what you have actually earned. Built only from recorded transactions.')}
         actions={
           <button
             onClick={fetchAnalytics}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Refresh"
+            title={tp('Refresh')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
         }
-        breadcrumbs={[{ label: 'Portfolio' }]}
+        breadcrumbs={[{ label: tp('Portfolio') }]}
       />
 
 
       {/* How to read these figures (truthfulness notice, kept short) */}
       <p className="rounded-xl border border-rule bg-white p-4 text-sm text-ink-soft dark:border-slate-800 dark:bg-slate-900">
-        <strong className="font-semibold text-ink dark:text-white">How to read these figures. </strong>
+        <strong className="font-semibold text-ink dark:text-white">{tp('How to read these figures.')} </strong>
         Commitments you haven&apos;t confirmed are never counted as lent. Money committed is shown apart from money paid out to
         borrowers, and scheduled interest is shown apart from interest you have received. Repayments here are sandbox tests (
-        {analyticsTruthfulness?.simulatedRepaymentEventsCount || 0} test repayments, {analyticsTruthfulness?.actualSettlementEventsCount || 0} real bank settlements).
+        {analyticsTruthfulness?.simulatedRepaymentEventsCount || 0} {tp('test repayments,')} {analyticsTruthfulness?.actualSettlementEventsCount || 0} real bank settlements).
       </p>
 
       {/* Primary Metrics: Pipeline vs Disbursed vs Simulated Cashflows */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <LenderStatCard
-          label="Confirmed Commitments"
+          label={tp('Confirmed Commitments')}
           value={formatRupees(Number(confirmedCommitments) / 100)}
           subtext={`Pending review: ${formatRupees(Number(pendingCommitments) / 100)} (not realized)`}
           icon={<Wallet className="w-5 h-5" />}
@@ -149,13 +151,13 @@ export default function PortfolioAnalyticsPage() {
           icon={<Coins className="w-5 h-5" />}
         />
         <LenderStatCard
-          label="Scheduled Interest (Illustrative)"
+          label={tp('Scheduled Interest (Illustrative)')}
           value={formatRupees(Number(interestScheduled) / 100)}
-          subtext="Contractual schedule (not yet received)"
+          subtext={tp('Contractual schedule (not yet received)')}
           icon={<Receipt className="w-5 h-5" />}
         />
         <LenderStatCard
-          label="Interest received (sandbox)"
+          label={tp('Interest received (sandbox)')}
           value={formatRupees(Number(interestEarned) / 100)}
           subtext={`Actual bank settlement: ${formatRupees(Number(actualBankSettlementInterest) / 100)} • Pipeline: ${formatRupees(Number(requestedCommitments) / 100)}`}
           icon={<TrendingUp className="w-5 h-5" />}
@@ -171,7 +173,7 @@ export default function PortfolioAnalyticsPage() {
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-indigo-600" />
-                Tenure Concentration
+                {tp('Tenure Concentration')}
               </h3>
               <p className="text-xs text-slate-500">Distribution of loan participations across repayment terms (paise-exact)</p>
             </div>
@@ -179,8 +181,8 @@ export default function PortfolioAnalyticsPage() {
 
           {Object.keys(tenureMapPaise).length === 0 ? (
             <LenderEmptyState
-              title="Nothing to show yet"
-              description="Tenure breakdown will be generated automatically as participations are formed."
+              title={tp('Nothing to show yet')}
+              description={tp('Tenure breakdown will be generated automatically as participations are formed.')}
               actionText="Browse Marketplace"
               actionHref="/lender/marketplace"
               icon={<PieChart className="w-6 h-6" />}
@@ -196,7 +198,7 @@ export default function PortfolioAnalyticsPage() {
                   <div key={months} className="space-y-1">
                     <div className="flex justify-between text-xs">
                       <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        {months} Months Term
+                        {months} {tp('Months Term')}
                       </span>
                       <span className="font-bold text-slate-900 dark:text-white">
                         {formatRupees(Number(amtPaise) / 100)} ({pct.toFixed(1)}%)
@@ -221,29 +223,25 @@ export default function PortfolioAnalyticsPage() {
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                Risks and rules to know
+                {tp('Risks and rules to know')}
               </h3>
             </div>
           </div>
 
           <div className="space-y-3 text-sm text-ink-soft dark:text-slate-400 leading-relaxed">
-            <p>Returns are not guaranteed: P2P loans are unsecured and you can lose some or all of what you lend.</p>
-            <RulesDisclosure title="View risks and limits">
+            <p><LegalPhrase text={'Returns are not guaranteed: P2P loans are unsecured and you can lose some or all of what you lend.'} /></p>
+            <RulesDisclosure title={tp('View risks and limits')}>
               <h3>Returns are not guaranteed (paras 26 and 40)</h3>
               <p>
-                P2P loans are unsecured, so you can lose some or all of what you lend. Bankscart does not guarantee that your principal or
-                any minimum return will be repaid. Rates shown are what borrowers agreed to pay, not a promised return.
+                <LegalPhrase text={'P2P loans are unsecured, so you can lose some or all of what you lend. Bankscart does not guarantee that your principal or any minimum return will be repaid. Rates shown are what borrowers agreed to pay, not a promised return.'} />
               </p>
-              <h3>How repayments shrink what you are owed</h3>
+              <h3>{tp('How repayments shrink what you are owed')}</h3>
               <p>
-                Loans are repaid in monthly EMIs on a reducing balance. As borrowers repay principal, the amount you are owed falls, and so
-                does the interest charged on it.
+                {tp('Loans are repaid in monthly EMIs on a reducing balance. As borrowers repay principal, the amount you are owed falls, and so does the interest charged on it.')}
               </p>
               <h3>Lending limits (paras 26 and 28)</h3>
               <p>
-                You can lend at most ₹50,000 to any one borrower across all P2P platforms. Your total P2P lending across platforms is
-                capped at ₹50,00,000, or ₹10,00,000 without a CA net-worth certificate. These rules come from the RBI NBFC-P2P
-                Directions, 2025.
+                <LegalPhrase text={'You can lend at most ₹50,000 to any one borrower across all P2P platforms. Your total P2P lending across platforms is capped at ₹50,00,000, or ₹10,00,000 without a CA net-worth certificate. These rules come from the RBI NBFC-P2P Directions, 2025.'} />
               </p>
             </RulesDisclosure>
           </div>

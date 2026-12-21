@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart borrower portal components
@@ -29,7 +30,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr } from '@/lib/ui/format';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 // -----------------------------------------------------------------------------
@@ -50,12 +51,13 @@ export function BorrowerPageHeader({
   actions,
   breadcrumbs,
 }: BorrowerPageHeaderProps) {
+  const { tp } = useI18n();
   return (
     <div className="mb-6 space-y-2 border-b border-rule pb-5 dark:border-slate-800">
       {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-ink-muted">
+        <nav aria-label={tp('Breadcrumb')} className="flex items-center gap-1.5 text-xs text-ink-muted">
           <Link href="/borrower" className="hover:text-brand-700 transition-colors">
-            Home
+            {tp('Home')}
           </Link>
           {breadcrumbs.map((b, idx) => (
             <React.Fragment key={idx}>
@@ -143,45 +145,46 @@ export function BorrowerStatCard({
 // 3. Application Status Badge
 // -----------------------------------------------------------------------------
 export function ApplicationStatusBadge({ status }: { status: string }) {
+  const { tp } = useI18n();
   const map: Record<string, { label: string; bg: string; text: string; icon: React.ReactNode }> = {
     DRAFT: {
-      label: 'Draft',
+      label: tp('Draft'),
       bg: 'bg-slate-100 dark:bg-slate-800',
       text: 'text-slate-700 dark:text-slate-300',
       icon: <Clock className="w-3 h-3" />,
     },
     SUBMITTED: {
-      label: 'Submitted',
+      label: tp('Submitted'),
       bg: 'bg-blue-100 dark:bg-blue-950/60',
       text: 'text-blue-700 dark:text-blue-300',
       icon: <Clock className="w-3 h-3 text-blue-500" />,
     },
     UNDERWRITING_REVIEW: {
-      label: 'In review',
+      label: tp('In review'),
       bg: 'bg-amber-100 dark:bg-amber-950/60',
       text: 'text-amber-700 dark:text-amber-300',
       icon: <Clock className="w-3 h-3 text-amber-500" />,
     },
     INFO_REQUESTED: {
-      label: 'More information needed',
+      label: tp('More information needed'),
       bg: 'bg-purple-100 dark:bg-purple-950/60',
       text: 'text-purple-700 dark:text-purple-300',
       icon: <AlertTriangle className="w-3 h-3 text-purple-500" />,
     },
     APPROVED_FOR_NEXT_STAGE: {
-      label: 'Approved',
+      label: tp('Approved'),
       bg: 'bg-emerald-100 dark:bg-emerald-950/60',
       text: 'text-emerald-700 dark:text-emerald-300',
       icon: <CheckCircle2 className="w-3 h-3 text-emerald-500" />,
     },
     REJECTED: {
-      label: 'Not approved',
+      label: tp('Not approved'),
       bg: 'bg-rose-100 dark:bg-rose-950/60',
       text: 'text-rose-700 dark:text-rose-300',
       icon: <XCircle className="w-3 h-3 text-rose-500" />,
     },
     WITHDRAWN: {
-      label: 'Withdrawn',
+      label: tp('Withdrawn'),
       bg: 'bg-slate-100 dark:bg-slate-800',
       text: 'text-slate-600 dark:text-slate-400',
       icon: <X className="w-3 h-3" />,
@@ -189,7 +192,7 @@ export function ApplicationStatusBadge({ status }: { status: string }) {
   };
 
   const item = map[status] || {
-    label: humanizeCode(status),
+    label: tp(humanizeCode(status)),
     bg: 'bg-slate-100 dark:bg-slate-800',
     text: 'text-slate-700 dark:text-slate-300',
     icon: <Info className="w-3 h-3" />,
@@ -209,6 +212,7 @@ export function ApplicationStatusBadge({ status }: { status: string }) {
 // 4. KYC Status Indicator
 // -----------------------------------------------------------------------------
 export function KycStatusIndicator({ status }: { status: string }) {
+  const { tp } = useI18n();
   const isVerified = status === 'VERIFIED';
   const isPending = status === 'PENDING' || status === 'IN_PROGRESS';
 
@@ -217,17 +221,17 @@ export function KycStatusIndicator({ status }: { status: string }) {
       {isVerified ? (
         <span className="flex items-center gap-1.5 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-900/50">
           <ShieldCheck className="w-3.5 h-3.5" />
-          Identity verified
+          {tp('Identity verified')}
         </span>
       ) : isPending ? (
         <span className="flex items-center gap-1.5 text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 rounded-full border border-amber-200 dark:border-amber-900/50">
           <Clock className="w-3.5 h-3.5" />
-          Verification in progress
+          {tp('Verification in progress')}
         </span>
       ) : (
         <span className="flex items-center gap-1.5 text-slate-600 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700">
           <AlertCircle className="w-3.5 h-3.5 text-slate-400" />
-          Verify your identity
+          {tp('Verify your identity')}
         </span>
       )}
     </div>
@@ -250,8 +254,9 @@ export function LoanApplicationStepper({
   steps: StepItem[];
   currentStep: number;
 }) {
+  const { tp } = useI18n();
   return (
-    <nav aria-label="Progress" className="mb-8">
+    <nav aria-label={tp('Progress')} className="mb-8">
       <ol className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
         {steps.map((step) => {
           const isDone = step.number < currentStep;
@@ -341,6 +346,7 @@ export function DocumentUploadField({
   description,
   onUploadSuccess,
 }: DocumentUploadFieldProps) {
+  const { tp } = useI18n();
   const [uploading, setUploading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -400,7 +406,7 @@ export function DocumentUploadField({
       {success && (
         <div className="mt-2.5 flex items-center gap-1.5 text-xs text-emerald-600 font-medium">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Uploaded. Your document is stored encrypted.</span>
+          <span>{tp('Uploaded. Your document is stored encrypted.')}</span>
         </div>
       )}
       {error && (
@@ -431,6 +437,7 @@ export function LoanSummaryCard({
   status: string;
   referenceNumber: string;
 }) {
+  const { tp } = useI18n();
   const principalRupees = Number(amountPaise) / 100;
   // No invented rate: the rate is set when the loan is approved and listed.
   const hasRate = typeof interestRateBps === 'number' && interestRateBps > 0;
@@ -447,7 +454,7 @@ export function LoanSummaryCard({
     <div className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
         <div>
-          <span className="text-xs text-ink-muted">Ref. {referenceNumber}</span>
+          <span className="text-xs text-ink-muted">{tp('Ref.')} {referenceNumber}</span>
           <h3 className="text-base font-semibold text-ink dark:text-white mt-0.5">{purpose}</h3>
         </div>
         <ApplicationStatusBadge status={status} />
@@ -455,25 +462,25 @@ export function LoanSummaryCard({
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 text-xs">
         <div>
-          <span className="text-slate-500 block">Principal</span>
+          <span className="text-slate-500 block">{tp('Principal')}</span>
           <span className="font-bold text-slate-900 dark:text-white text-sm">
-            ₹{principalRupees.toLocaleString('en-IN')}
+            {formatInr(principalRupees)}
           </span>
         </div>
         <div>
-          <span className="text-slate-500 block">Tenure</span>
-          <span className="font-semibold text-ink dark:text-white text-sm">{tenureMonths} months</span>
+          <span className="text-slate-500 block">{tp('Tenure')}</span>
+          <span className="font-semibold text-ink dark:text-white text-sm">{tenureMonths} {tp('months')}</span>
         </div>
         <div>
-          <span className="text-ink-muted block">Interest rate</span>
+          <span className="text-ink-muted block">{tp('Interest rate')}</span>
           <span className="font-bold text-slate-900 dark:text-white text-sm">
             {hasRate ? `${annualRate}% p.a.` : 'Set when approved'}
           </span>
         </div>
         <div>
-          <span className="text-ink-muted block">EMI</span>
+          <span className="text-ink-muted block">{tp('EMI')}</span>
           <span className="money text-brand-700 dark:text-brand-300 text-sm">
-            {emiRupees !== null ? `₹${emiRupees.toLocaleString('en-IN')}/mo` : 'After approval'}
+            {emiRupees !== null ? `${formatInr(emiRupees)}/mo` : 'After approval'}
           </span>
         </div>
       </div>

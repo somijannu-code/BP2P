@@ -181,6 +181,8 @@ export const en = {
   'stmt.title': 'Statement and interest paid',
   'stmt.download': 'Download statement (CSV)',
   'stmt.none': 'No EMIs paid yet. Interest paid will show here by financial year (April to March).',
+  'stmt.loading': 'Loading your statement…',
+  'stmt.loadFailed': 'Your statement could not be loaded. Please refresh the page.',
   'stmt.fy': 'Financial year',
   'stmt.interest': 'Interest paid',
   'stmt.principal': 'Principal paid',

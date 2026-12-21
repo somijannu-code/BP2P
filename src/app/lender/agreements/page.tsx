@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Lender Loan Agreements Center
@@ -29,6 +30,7 @@ import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderAgreementsPage() {
+  const { tp } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [agreements, setAgreements] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -130,23 +132,23 @@ export default function LenderAgreementsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Agreements"
-        description="Loan agreements between you, the other lenders and the borrower. Read each one and sign it before the loan can be paid out."
+        title={tp('Agreements')}
+        description={tp('Loan agreements between you, the other lenders and the borrower. Read each one and sign it before the loan can be paid out.')}
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-            {agreements.length} Contracts
+            {agreements.length} {tp('Contracts')}
           </span>
         }
         actions={
           <button
             onClick={fetchAgreements}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Refresh"
+            title={tp('Refresh')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
         }
-        breadcrumbs={[{ label: 'Agreements' }]}
+        breadcrumbs={[{ label: tp('Agreements') }]}
       />
 
 
@@ -157,7 +159,7 @@ export default function LenderAgreementsPage() {
         </div>
       )}
 
-      {error && <LenderErrorState title="Couldn't load your agreements" message={error} onRetry={fetchAgreements} />}
+      {error && <LenderErrorState title={tp('Couldn\'t load your agreements')} message={error} onRetry={fetchAgreements} />}
 
       {loading && !error && (
         <div className="space-y-4 animate-pulse">
@@ -169,8 +171,8 @@ export default function LenderAgreementsPage() {
 
       {!loading && !error && agreements.length === 0 && (
         <LenderEmptyState
-          title="No agreements yet"
-          description="When marketplace commitments reach 100% funding and loan formation is approved by Operations, agreements will be drafted here for individual inspection and execution."
+          title={tp('No agreements yet')}
+          description={tp('When marketplace commitments reach 100% funding and loan formation is approved by Operations, agreements will be drafted here for individual inspection and execution.')}
           actionText="Browse Marketplace"
           actionHref="/lender/marketplace"
           icon={<FileCheck2 className="w-6 h-6" />}
@@ -183,13 +185,13 @@ export default function LenderAgreementsPage() {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
                 <tr>
-                  <th className="px-5 py-3.5">Agreement #</th>
-                  <th className="px-5 py-3.5">Purpose</th>
-                  <th className="px-5 py-3.5">Loan amount</th>
-                  <th className="px-5 py-3.5">Terms</th>
-                  <th className="px-5 py-3.5">Monthly EMI</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right sticky right-0 bg-slate-50 dark:bg-slate-800">Actions</th>
+                  <th className="px-5 py-3.5">{tp('Agreement #')}</th>
+                  <th className="px-5 py-3.5">{tp('Purpose')}</th>
+                  <th className="px-5 py-3.5">{tp('Loan amount')}</th>
+                  <th className="px-5 py-3.5">{tp('Terms')}</th>
+                  <th className="px-5 py-3.5">{tp('Monthly EMI')}</th>
+                  <th className="px-5 py-3.5">{tp('Status')}</th>
+                  <th className="px-5 py-3.5 text-right sticky right-0 bg-slate-50 dark:bg-slate-800">{tp('Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -207,7 +209,7 @@ export default function LenderAgreementsPage() {
                           <span>{a.agreement_number}</span>
                         </div>
                         <div className="text-xs text-slate-400 mt-0.5">
-                          Created: {formatIndiaDate(a.created_at)}
+                          {tp('Created:')} {formatIndiaDate(a.created_at)}
                         </div>
                       </td>
                       <td className="px-5 py-4 font-semibold text-slate-700 dark:text-slate-300">
@@ -220,7 +222,7 @@ export default function LenderAgreementsPage() {
                         <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
                           {rate.toFixed(2)}% p.a.
                         </div>
-                        <div className="text-xs text-slate-500">{a.tenure_months} Months</div>
+                        <div className="text-xs text-slate-500">{a.tenure_months} {tp('Months')}</div>
                       </td>
                       <td className="px-5 py-4 font-semibold text-slate-800 dark:text-slate-200">
                         {formatRupees(emi)}
@@ -228,7 +230,7 @@ export default function LenderAgreementsPage() {
                       <td className="px-5 py-4">
                         {isAccepted ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                            <CheckCircle2 className="w-3 h-3" /> Fully Executed
+                            <CheckCircle2 className="w-3 h-3" /> {tp('Fully Executed')}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
@@ -243,7 +245,7 @@ export default function LenderAgreementsPage() {
                           disabled={inspectLoading}
                           className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
                         >
-                          <Eye className="w-3.5 h-3.5" /> Review and sign
+                          <Eye className="w-3.5 h-3.5" /> {tp('Review and sign')}
                         </button>
                       </td>
                     </tr>
@@ -262,10 +264,10 @@ export default function LenderAgreementsPage() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Agreement #{detailModal.agreement.agreement_number} (v{detailModal.agreement.current_version_number})
+                  {tp('Agreement #')}{detailModal.agreement.agreement_number} (v{detailModal.agreement.current_version_number})
                 </h3>
                 <span className="text-xs font-mono text-slate-400">
-                  SHA-256: {detailModal.activeVersion?.content_hash || 'Pending'}
+                  {tp('SHA-256:')} {detailModal.activeVersion?.content_hash || 'Pending'}
                 </span>
               </div>
               <button onClick={() => setDetailModal(null)} className="text-slate-400 hover:text-slate-600">
@@ -317,7 +319,7 @@ export default function LenderAgreementsPage() {
             ) : (
               <div className="flex items-center justify-between pt-2 text-xs text-slate-500">
                 <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
-                  <Lock className="w-3.5 h-3.5" /> Agreement status: {statusLabel(detailModal.agreement.status)}
+                  <Lock className="w-3.5 h-3.5" /> {tp('Agreement status:')} {statusLabel(detailModal.agreement.status)}
                 </span>
                 <button
                   onClick={() => setDetailModal(null)}

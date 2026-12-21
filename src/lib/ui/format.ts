@@ -87,3 +87,21 @@ export const STATUS_LABELS_HI: Record<string, string> = {
   FULL_REPAYMENT: 'पूरा चुकाया गया', SANDBOX: 'सैंडबॉक्स (असली पैसा नहीं)', WRITTEN_OFF: 'बट्टे खाते में डाला गया',
   AWAITING_BORROWER_PAYMENT: 'उधारकर्ता के भुगतान का इंतज़ार', AWAITING_PAYIN: 'लेंडर के भुगतान का इंतज़ार', LAPSED: 'समाप्त',
 };
+
+/**
+ * Rupees for display, in Indian grouping. Paise are shown as two decimals whenever there are any
+ * (₹10,112.50, ₹343.10); whole amounts show no decimals (₹450) unless `always` is set, which tables
+ * of EMIs and statements use so every row lines up (₹450.00).
+ */
+export function formatInr(rupees: number | string | null | undefined, opts: { always?: boolean } = {}): string {
+  const n = Number(rupees ?? 0);
+  if (!Number.isFinite(n)) return '₹0';
+  const hasPaise = Math.round(Math.abs(n) * 100) % 100 !== 0;
+  const digits = opts.always || hasPaise ? 2 : 0;
+  return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: 2 })}`;
+}
+
+/** Same as formatInr, from paise. */
+export function formatInrFromPaise(paise: number | string | bigint | null | undefined, opts: { always?: boolean } = {}): string {
+  return formatInr(Number(paise ?? 0) / 100, opts);
+}

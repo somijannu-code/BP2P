@@ -1,4 +1,5 @@
 'use client';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Borrower P2P Loan Agreements Center
@@ -43,6 +44,7 @@ interface AgreementItem {
 }
 
 export default function BorrowerAgreementsPage() {
+  const { tp } = useI18n();
   const [agreements, setAgreements] = useState<AgreementItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -144,9 +146,9 @@ export default function BorrowerAgreementsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Agreements"
-        description="Read and sign the loan agreement between you, the lenders who funded you, and Bankscart."
-        breadcrumbs={[{ label: 'Agreements' }]}
+        title={tp('Agreements')}
+        description={tp('Read and sign the loan agreement between you, the lenders who funded you, and Bankscart.')}
+        breadcrumbs={[{ label: tp('Agreements') }]}
         actions={
           <button
             onClick={fetchAgreements}
@@ -165,27 +167,25 @@ export default function BorrowerAgreementsPage() {
         </div>
       )}
 
-      {error && <ErrorState title="We couldn't load your agreements" message={error} onRetry={fetchAgreements} />}
+      {error && <ErrorState title={tp('We couldn\'t load your agreements')} message={error} onRetry={fetchAgreements} />}
 
-      <RulesDisclosure title="How signed agreements are governed">
+      <RulesDisclosure title={tp('How signed agreements are governed')}>
         <p>
-          Your loan agreement is between you, each lender who funded it, and Bankscart as the platform. It is governed by the
-          Information Technology Act, 2000 and the RBI NBFC-P2P Directions. Digitally signed agreements carry full statutory
-          evidentiary weight.
+          <LegalPhrase text={'Your loan agreement is between you, each lender who funded it, and Bankscart as the platform. It is governed by the Information Technology Act, 2000 and the RBI NBFC-P2P Directions. Digitally signed agreements carry full statutory evidentiary weight.'} />
         </p>
       </RulesDisclosure>
 
       {loading ? (
         <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
-          <p className="text-xs font-semibold">Retrieving agreements...</p>
+          <p className="text-xs font-semibold">{tp('Retrieving agreements...')}</p>
         </div>
       ) : agreements.length === 0 ? (
         <div className="p-12 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <FileText className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No agreements generated yet</h4>
+          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">{tp('No agreements generated yet')}</h4>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            Once your loan request achieves 100% funding by individual lenders on the marketplace, a formal agreement will be generated for your digital execution.
+            {tp('Once your loan request achieves 100% funding by individual lenders on the marketplace, a formal agreement will be generated for your digital execution.')}
           </p>
         </div>
       ) : (
@@ -204,7 +204,7 @@ export default function BorrowerAgreementsPage() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Agreement {ag.agreementNumber}
+                      {tp('Agreement')} {ag.agreementNumber}
                     </span>
                     <span
                       className={`text-xs font-bold px-2 py-0.5 rounded-full ${
@@ -217,7 +217,7 @@ export default function BorrowerAgreementsPage() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Generated on {formatIndiaDate(ag.createdAt)}
+                    {tp('Generated on')} {formatIndiaDate(ag.createdAt)}
 
                   </p>
                 </div>
@@ -234,12 +234,12 @@ export default function BorrowerAgreementsPage() {
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Sign agreement</span>
+                      <span>{tp('Sign agreement')}</span>
                     </button>
                   ) : isExecuted ? (
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
                       <Lock className="w-3.5 h-3.5" />
-                      Signed by everyone
+                      {tp('Signed by everyone')}
                     </span>
                   ) : (
                     <span className="text-xs font-semibold text-ink-muted">
@@ -260,14 +260,14 @@ export default function BorrowerAgreementsPage() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Sign agreement {signingAgreement.agreementNumber}
+                  {tp('Sign agreement')} {signingAgreement.agreementNumber}
                 </h3>
-                <span className="text-xs text-ink-muted">Loan agreement between you, your lenders and Bankscart</span>
+                <span className="text-xs text-ink-muted">{tp('Loan agreement between you, your lenders and Bankscart')}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setSigningAgreement(null)}
-                aria-label="Close"
+                aria-label={tp('Close')}
                 className="text-slate-400 hover:text-slate-600"
               >
                 <X className="w-5 h-5" />
@@ -284,7 +284,7 @@ export default function BorrowerAgreementsPage() {
                   onChange={(e) => setKfsRead(e.target.checked)}
                   className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500"
                 />
-                <span className="text-xs text-slate-700 dark:text-slate-300">I have read the Key Fact Statement</span>
+                <span className="text-xs text-slate-700 dark:text-slate-300">{tp('I have read the Key Fact Statement')}</span>
               </label>
             </div>
 
@@ -292,11 +292,11 @@ export default function BorrowerAgreementsPage() {
               {versionError ? (
                 <p className="text-debit">{versionError}</p>
               ) : !signingVersion ? (
-                <p role="status">Loading the agreement…</p>
+                <p role="status">{tp('Loading the agreement…')}</p>
               ) : (
                 <>
                   <p className="font-semibold text-ink dark:text-white">
-                    Agreement text{signingVersion.version_number ? ` (version ${signingVersion.version_number})` : ''}
+                    {tp('Agreement text')}{signingVersion.version_number ? ` (version ${signingVersion.version_number})` : ''}
                   </p>
                   <div className="whitespace-pre-wrap">{signingVersion.rendered_agreement_text || 'The full text of this version is not available. Do not sign; contact support.'}</div>
                 </>
@@ -311,7 +311,7 @@ export default function BorrowerAgreementsPage() {
                 className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500"
               />
               <span className="text-xs text-slate-700 dark:text-slate-300">
-                I have read, understood, and hereby digitally execute this tri-party agreement under the provisions of the Information Technology Act, 2000.
+                <LegalPhrase text={'I have read, understood, and hereby digitally execute this tri-party agreement under the provisions of the Information Technology Act, 2000.'} />
               </span>
             </label>
 

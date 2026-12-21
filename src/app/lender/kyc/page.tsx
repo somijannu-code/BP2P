@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Institutional Lender KYC & Identity Verification Center
@@ -43,6 +44,7 @@ function StatusBadge({ status, isSimulated }: { status?: string; isSimulated?: b
 }
 
 export default function LenderKycPage() {
+  const { tp } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [profile, setProfile] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +92,7 @@ export default function LenderKycPage() {
   if (error || !profile) {
     return (
       <LenderErrorState
-        title="Couldn't load your identity check"
+        title={tp('Couldn\'t load your identity check')}
         message={error || 'Unable to retrieve verification pillars.'}
         onRetry={fetchProfile}
       />
@@ -106,8 +108,8 @@ export default function LenderKycPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Identity check"
-        description="We confirm your PAN, Aadhaar and bank account before you can lend."
+        title={tp('Identity check')}
+        description={tp('We confirm your PAN, Aadhaar and bank account before you can lend.')}
         badge={<StatusBadge status={profile.kycStatus} isSimulated={true} />}
         actions={
           <div className="flex items-center gap-2">
@@ -120,25 +122,24 @@ export default function LenderKycPage() {
             <button
               onClick={fetchProfile}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Refresh"
-              aria-label="Refresh"
+              title={tp('Refresh')}
+              aria-label={tp('Refresh')}
             >
               <RefreshCw className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         }
-        breadcrumbs={[{ label: 'Identity check' }]}
+        breadcrumbs={[{ label: tp('Identity check') }]}
       />
 
       <IdentityWorkflowPanel />
 
-      <RulesDisclosure title="How these checks work">
-        <h3>Pre-Registration Sandbox Notice</h3>
+      <RulesDisclosure title={tp('How these checks work')}>
+        <h3>{tp('Pre-Registration Sandbox Notice')}</h3>
         <p>
-          Bankscart is not yet registered with the RBI, so these checks run against test services, not the real Income Tax,
-          UIDAI, CKYC or bank systems. Live checks stay switched off until we receive our RBI Certificate of Registration.
+          {tp('Bankscart is not yet registered with the RBI, so these checks run against test services, not the real Income Tax, UIDAI, CKYC or bank systems. Live checks stay switched off until we receive our RBI Certificate of Registration.')}
         </p>
-        <p>RBI KYC rules require us to confirm your PAN, Aadhaar, bank account and CKYC record before you can lend.</p>
+        <p>{tp('RBI KYC rules require us to confirm your PAN, Aadhaar, bank account and CKYC record before you can lend.')}</p>
       </RulesDisclosure>
 
       {/* The four checks */}
@@ -151,8 +152,8 @@ export default function LenderKycPage() {
                 <CreditCard className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-semibold text-ink dark:text-white">PAN</h3>
-                <p className="text-sm text-ink-muted">Checked with the Income Tax Department</p>
+                <h3 className="text-base font-semibold text-ink dark:text-white">{tp('PAN')}</h3>
+                <p className="text-sm text-ink-muted">{tp('Checked with the Income Tax Department')}</p>
               </div>
             </div>
             <StatusBadge status={panPillar.status} isSimulated={panPillar.isSimulated} />
@@ -160,13 +161,13 @@ export default function LenderKycPage() {
 
           <div className="space-y-2 text-sm pt-2 border-t border-rule dark:border-slate-800">
             <div className="flex justify-between">
-              <span className="text-ink-muted">PAN</span>
+              <span className="text-ink-muted">{tp('PAN')}</span>
               <span className="font-semibold text-ink dark:text-slate-200">
                 {profile.panMasked || panPillar.maskedRef || 'Not added yet'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-muted">Checked by</span>
+              <span className="text-ink-muted">{tp('Checked by')}</span>
               <span className="text-ink-soft dark:text-slate-400">
                 {panPillar.provider || 'Not checked yet'}
               </span>
@@ -182,8 +183,8 @@ export default function LenderKycPage() {
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-semibold text-ink dark:text-white">Aadhaar</h3>
-                <p className="text-sm text-ink-muted">Checked through UIDAI paperless eKYC or DigiLocker</p>
+                <h3 className="text-base font-semibold text-ink dark:text-white">{tp('Aadhaar')}</h3>
+                <p className="text-sm text-ink-muted">{tp('Checked through UIDAI paperless eKYC or DigiLocker')}</p>
               </div>
             </div>
             <StatusBadge status={aadhaarPillar.status} isSimulated={aadhaarPillar.isSimulated} />
@@ -191,13 +192,13 @@ export default function LenderKycPage() {
 
           <div className="space-y-2 text-sm pt-2 border-t border-rule dark:border-slate-800">
             <div className="flex justify-between">
-              <span className="text-ink-muted">Aadhaar</span>
+              <span className="text-ink-muted">{tp('Aadhaar')}</span>
               <span className="font-semibold text-ink dark:text-slate-200">
                 {profile.aadhaarLast4 ? `XXXX-XXXX-${profile.aadhaarLast4}` : 'Not added yet'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-muted">Your full Aadhaar number</span>
+              <span className="text-ink-muted">{tp('Your full Aadhaar number')}</span>
               <span className="font-semibold text-emerald-600 dark:text-emerald-400">Never stored (Aadhaar Act, section 29)</span>
             </div>
           </div>
@@ -211,8 +212,8 @@ export default function LenderKycPage() {
                 <Building className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-semibold text-ink dark:text-white">Bank account</h3>
-                <p className="text-sm text-ink-muted">Checked with a small test deposit to confirm it is yours</p>
+                <h3 className="text-base font-semibold text-ink dark:text-white">{tp('Bank account')}</h3>
+                <p className="text-sm text-ink-muted">{tp('Checked with a small test deposit to confirm it is yours')}</p>
               </div>
             </div>
             <StatusBadge status={bankPillar.status} isSimulated={bankPillar.isSimulated} />
@@ -220,13 +221,13 @@ export default function LenderKycPage() {
 
           <div className="space-y-2 text-sm pt-2 border-t border-rule dark:border-slate-800">
             <div className="flex justify-between">
-              <span className="text-ink-muted">Bank</span>
+              <span className="text-ink-muted">{tp('Bank')}</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200">
                 {profile.bankAccount?.bankName || 'Not added yet'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-muted">Account</span>
+              <span className="text-ink-muted">{tp('Account')}</span>
               <span className="font-semibold text-ink dark:text-slate-200">
                 {profile.bankAccount?.accountNumberMasked || 'Not added yet'}
               </span>
@@ -242,7 +243,7 @@ export default function LenderKycPage() {
                 <FileText className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-semibold text-ink dark:text-white">Central KYC record</h3>
+                <h3 className="text-base font-semibold text-ink dark:text-white">{tp('Central KYC record')}</h3>
                 <p className="text-sm text-ink-muted">The national CKYC registry (CERSAI)</p>
               </div>
             </div>
@@ -251,13 +252,13 @@ export default function LenderKycPage() {
 
           <div className="space-y-2 text-sm pt-2 border-t border-rule dark:border-slate-800">
             <div className="flex justify-between">
-              <span className="text-ink-muted">CKYC number</span>
+              <span className="text-ink-muted">{tp('CKYC number')}</span>
               <span className="font-semibold text-ink dark:text-slate-200">
                 {ckycPillar.maskedRef || 'Not looked up yet'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-muted">Checked by</span>
+              <span className="text-ink-muted">{tp('Checked by')}</span>
               <span className="text-ink-soft dark:text-slate-400">
                 {ckycPillar.provider || 'Not checked yet'}
               </span>

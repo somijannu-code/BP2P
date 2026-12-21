@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Lender Document Vault Portal
@@ -30,6 +31,7 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function LenderDocumentsPage() {
+  const { tp } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [documents, setDocuments] = useState<any[]>([]);
   const [agreements, setAgreements] = useState<any[]>([]);
@@ -108,23 +110,23 @@ export default function LenderDocumentsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Documents"
-        description="Your identity documents, net-worth certificate and signed loan agreements, stored encrypted."
+        title={tp('Documents')}
+        description={tp('Your identity documents, net-worth certificate and signed loan agreements, stored encrypted.')}
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
-            <Lock className="w-3 h-3" /> AES-256-GCM Encrypted
+            <Lock className="w-3 h-3" /> {tp('AES-256-GCM Encrypted')}
           </span>
         }
         actions={
           <button
             onClick={fetchDocuments}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Refresh"
+            title={tp('Refresh')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
         }
-        breadcrumbs={[{ label: 'Documents' }]}
+        breadcrumbs={[{ label: tp('Documents') }]}
       />
 
 
@@ -132,10 +134,10 @@ export default function LenderDocumentsPage() {
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <UploadCloud className="w-4 h-4 text-indigo-600" />
-          Upload a document
+          {tp('Upload a document')}
         </h2>
         <p className="text-xs text-slate-500">
-          Uploaded files are authenticated via NIST SP 800-38D AES-256-GCM envelope encryption with 12-byte IVs, 16-byte authentication tags, and participant identity AAD binding.
+          {tp('Uploaded files are authenticated via NIST SP 800-38D AES-256-GCM envelope encryption with 12-byte IVs, 16-byte authentication tags, and participant identity AAD binding.')}
         </p>
 
         {uploadSuccess && (
@@ -154,17 +156,17 @@ export default function LenderDocumentsPage() {
 
         <form onSubmit={handleUploadSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">Document Category</label>
+            <label className="block text-xs font-bold text-slate-500 mb-1">{tp('Document Category')}</label>
             <select
               value={documentType}
               onChange={(e) => setDocumentType(e.target.value)}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
               <option value="CA_NETWORTH_CERTIFICATE">CA net-worth certificate (to raise your limit)</option>
-              <option value="PAN_CARD">PAN Card Copy</option>
-              <option value="BANK_STATEMENT">Bank Statement / Cancelled Cheque</option>
+              <option value="PAN_CARD">{tp('PAN Card Copy')}</option>
+              <option value="BANK_STATEMENT">{tp('Bank Statement / Cancelled Cheque')}</option>
               <option value="ITR_V">Income Tax Return (ITR-V)</option>
-              <option value="PASSPORT">Passport / Identity Proof</option>
+              <option value="PASSPORT">{tp('Passport / Identity Proof')}</option>
             </select>
           </div>
 
@@ -206,8 +208,8 @@ export default function LenderDocumentsPage() {
           </div>
         ) : documents.length === 0 ? (
           <LenderEmptyState
-            title="No documents yet"
-            description="Upload your CA net-worth certificate here if you want to raise your limit to ₹50 lakh."
+            title={tp('No documents yet')}
+            description={tp('Upload your CA net-worth certificate here if you want to raise your limit to ₹50 lakh.')}
             icon={<FolderLock className="w-6 h-6" />}
           />
         ) : (
@@ -221,7 +223,7 @@ export default function LenderDocumentsPage() {
                   <div>
                     <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200">{d.file_name}</h3>
                     <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                      <span>{d.displayTitle}</span> • <span>{(d.file_size_bytes / 1024).toFixed(1)} KB</span> •{' '}
+                      <span>{d.displayTitle}</span> • <span>{(d.file_size_bytes / 1024).toFixed(1)} {tp('KB')}</span> •{' '}
                       <span>{formatIndiaDate(d.created_at)}</span>
                     </div>
                   </div>
@@ -229,7 +231,7 @@ export default function LenderDocumentsPage() {
 
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                    <Lock className="w-3 h-3" /> AES-256-GCM
+                    <Lock className="w-3 h-3" /> {tp('AES-256-GCM')}
                   </span>
                 </div>
               </div>

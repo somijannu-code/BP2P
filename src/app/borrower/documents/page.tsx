@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart borrower documents
@@ -38,6 +39,7 @@ interface VaultDocument {
 }
 
 export default function BorrowerDocumentsPage() {
+  const { tp } = useI18n();
   const [documents, setDocuments] = useState<VaultDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -72,9 +74,9 @@ export default function BorrowerDocumentsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Documents"
-        description="Upload and see the documents you have shared with us. Every file is stored encrypted."
-        breadcrumbs={[{ label: 'Documents' }]}
+        title={tp('Documents')}
+        description={tp('Upload and see the documents you have shared with us. Every file is stored encrypted.')}
+        breadcrumbs={[{ label: tp('Documents') }]}
         actions={
           <button
             onClick={fetchDocuments}
@@ -86,37 +88,37 @@ export default function BorrowerDocumentsPage() {
         }
       />
 
-      {error && <ErrorState title="We couldn't load your documents" message={error} onRetry={fetchDocuments} />}
+      {error && <ErrorState title={tp('We couldn\'t load your documents')} message={error} onRetry={fetchDocuments} />}
 
 
       {/* Upload New Document Box */}
       <FormSection
-        title="Upload a document"
-        description="PDF, PNG or JPG. Choose the type, then the file."
+        title={tp('Upload a document')}
+        description={tp('PDF, PNG or JPG. Choose the type, then the file.')}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <DocumentUploadField
-            label="1. Identity / PAN Card"
+            label={tp('1. Identity / PAN Card')}
             documentType="PAN_CARD"
             description="A clear photo or scan of your PAN card"
             onUploadSuccess={fetchDocuments}
           />
           <DocumentUploadField
-            label="2. Address / Aadhaar"
+            label={tp('2. Address / Aadhaar')}
             documentType="AADHAAR_FRONT"
-            description="Front and back, or your DigiLocker e-Aadhaar"
+            description={tp('Front and back, or your DigiLocker e-Aadhaar')}
             onUploadSuccess={fetchDocuments}
           />
           <DocumentUploadField
-            label="3. Bank Statement (PDF)"
+            label={tp('3. Bank Statement (PDF)')}
             documentType="BANK_STATEMENT"
-            description="Your latest 3 to 6 months of bank statements"
+            description={tp('Your latest 3 to 6 months of bank statements')}
             onUploadSuccess={fetchDocuments}
           />
           <DocumentUploadField
-            label="4. Income Proof / Salary Slips"
+            label={tp('4. Income Proof / Salary Slips')}
             documentType="SALARY_SLIP"
-            description="Your latest salary slips or ITR-V"
+            description={tp('Your latest salary slips or ITR-V')}
             onUploadSuccess={fetchDocuments}
           />
         </div>
@@ -132,12 +134,12 @@ export default function BorrowerDocumentsPage() {
         {loading ? (
           <div className="p-8 text-center text-slate-500 text-xs">
             <RefreshCw className="w-5 h-5 animate-spin mx-auto text-blue-600 mb-2" />
-            <span>Scanning vault indexes...</span>
+            <span>{tp('Scanning vault indexes...')}</span>
           </div>
         ) : documents.length === 0 ? (
           <div className="p-8 text-center text-slate-400 text-xs">
             <FileText className="w-8 h-8 mx-auto mb-2 opacity-50" />
-            <span>No documents currently vaulted. Use the upload fields above to store verification files.</span>
+            <span>{tp('No documents currently vaulted. Use the upload fields above to store verification files.')}</span>
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -155,7 +157,7 @@ export default function BorrowerDocumentsPage() {
                       {doc.documentType.replace(/_/g, ' ')}
                     </span>
                     <span className="text-xs text-slate-400 block">
-                      {doc.originalFilename || `doc_${doc.id}.enc`} • Uploaded{' '}
+                      {doc.originalFilename || `doc_${doc.id}.enc`} {tp('• Uploaded')}{' '}
                       {formatIndiaDate(doc.createdAt)}
                     </span>
                   </div>
@@ -164,7 +166,7 @@ export default function BorrowerDocumentsPage() {
                 <div className="flex items-center gap-3">
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
                     <Lock className="w-3 h-3" />
-                    Encrypted
+                    {tp('Encrypted')}
                   </span>
                   <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     {doc.verificationStatus || 'VERIFIED'}

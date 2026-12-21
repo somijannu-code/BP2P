@@ -1,4 +1,5 @@
 'use client';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 // =============================================================================
 // Phase 58.6 (ADR-001): Identity verification step (DigiLocker consent + live photo)
@@ -42,6 +43,7 @@ function newCaptureRef(): string {
 }
 
 export function IdentityVerificationStep({ value, onChange }: Props) {
+  const { tp } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [camera, setCamera] = useState<CameraState>(value.livePhotoCaptureRef ? 'captured' : 'idle');
@@ -184,15 +186,14 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
   return (
     <div className="space-y-5">
       <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Verify your identity</h3>
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{tp('Verify your identity')}</h3>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-prose">
-          We confirm your PAN with the Income Tax Department and, with your permission, fetch your Aadhaar from
-          DigiLocker. Your name, date of birth and address are taken from these records, not typed in.
+          {tp('We confirm your PAN with the Income Tax Department and, with your permission, fetch your Aadhaar from DigiLocker. Your name, date of birth and address are taken from these records, not typed in.')}
         </p>
       </div>
 
       <fieldset className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
-        <legend className="px-1 text-xs font-semibold text-slate-900 dark:text-slate-100">Aadhaar via DigiLocker</legend>
+        <legend className="px-1 text-xs font-semibold text-slate-900 dark:text-slate-100">{tp('Aadhaar via DigiLocker')}</legend>
         <label className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-800 dark:text-slate-200">
           <input
             type="checkbox"
@@ -202,8 +203,7 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
             className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
           />
           <span>
-            I allow Bankscart to fetch my Aadhaar e-document from DigiLocker for KYC. Only the last 4 digits of my
-            Aadhaar number are stored.
+            <LegalPhrase text={'I allow Bankscart to fetch my Aadhaar e-document from DigiLocker for KYC. Only the last 4 digits of my Aadhaar number are stored.'} />
           </span>
         </label>
         {value.aadhaarConsent && dl.available && (
@@ -211,7 +211,7 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
             {dl.aadhaar ? (
               <p className="text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                Aadhaar {dl.aadhaar.aadhaarMasked} fetched from DigiLocker.
+                {tp('Aadhaar')} {dl.aadhaar.aadhaarMasked} {tp('fetched from DigiLocker.')}
               </p>
             ) : (
               <>
@@ -220,7 +220,7 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
                 </Button>
                 {dlWaiting && (
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    DigiLocker opened in a new tab. Sign in there and allow access, then come back to this page.
+                    {tp('DigiLocker opened in a new tab. Sign in there and allow access, then come back to this page.')}
                   </p>
                 )}
               </>
@@ -230,17 +230,15 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
         )}
         {!value.aadhaarConsent && (
           <p className="text-xs text-slate-600 dark:text-slate-400 pl-7" role="note">
-            Using Aadhaar is optional. If you leave this unticked, a KYC officer will contact you to verify another
-            official document or arrange a video KYC call. Your application will be reviewed before you can lend or
-            borrow.
+            <LegalPhrase text={'Using Aadhaar is optional. If you leave this unticked, a KYC officer will contact you to verify another official document or arrange a video KYC call. Your application will be reviewed before you can lend or borrow.'} />
           </p>
         )}
       </fieldset>
 
       <fieldset className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
-        <legend className="px-1 text-xs font-semibold text-slate-900 dark:text-slate-100">Live photo</legend>
+        <legend className="px-1 text-xs font-semibold text-slate-900 dark:text-slate-100">{tp('Live photo')}</legend>
         <p className="text-xs text-slate-600 dark:text-slate-400 max-w-prose">
-          Take a photo now so we can match it with your Aadhaar photo. Face the camera in good light.
+          {tp('Take a photo now so we can match it with your Aadhaar photo. Face the camera in good light.')}
         </p>
 
         <div aria-live="polite" className="space-y-3">
@@ -249,7 +247,7 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
               ref={videoRef}
               muted
               playsInline
-              aria-label="Camera preview"
+              aria-label={tp('Camera preview')}
               className="w-full max-w-xs aspect-[4/3] rounded-lg bg-slate-900 object-cover"
             />
           )}
@@ -257,10 +255,10 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
             <div className="flex items-center gap-3">
               {preview ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview} alt="Your captured photo" width={96} height={72} className="w-24 h-[72px] rounded-md object-cover" />
+                <img src={preview} alt={tp('Your captured photo')} width={96} height={72} className="w-24 h-[72px] rounded-md object-cover" />
               ) : null}
               <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Photo taken
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {tp('Photo taken')}
               </p>
             </div>
           )}
@@ -277,7 +275,7 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
           {camera === 'unavailable' && (
             <p role="alert" className="flex items-start gap-1.5 text-xs text-rose-700 dark:text-rose-300">
               <VideoOff className="w-4 h-4 shrink-0" aria-hidden="true" />
-              No camera was found on this device. Continue on a phone, or continue without a photo for officer review.
+              {tp('No camera was found on this device. Continue on a phone, or continue without a photo for officer review.')}
             </p>
           )}
         </div>
@@ -297,19 +295,19 @@ export function IdentityVerificationStep({ value, onChange }: Props) {
           )}
           {camera === 'live' && (
             <Button type="button" variant="primary" size="sm" leftIcon={<Camera className="w-3.5 h-3.5" aria-hidden="true" />} onClick={capture}>
-              Take photo
+              {tp('Take photo')}
             </Button>
           )}
           {camera === 'captured' && (
             <Button type="button" variant="ghost" size="sm" leftIcon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} onClick={retake}>
-              Retake photo
+              {tp('Retake photo')}
             </Button>
           )}
         </div>
 
         <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-          Sandbox: your photo stays on this device. Only a one-time reference is sent to the verification service.
+          {tp('Sandbox: your photo stays on this device. Only a one-time reference is sent to the verification service.')}
         </p>
       </fieldset>
     </div>

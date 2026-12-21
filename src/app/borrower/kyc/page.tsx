@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart borrower identity check — Route: /borrower/kyc
@@ -26,6 +27,7 @@ const CHECKS = [
 ];
 
 export default function BorrowerKycPage() {
+  const { tp } = useI18n();
   const [loading, setLoading] = useState(true);
   const [kycStatus, setKycStatus] = useState('PENDING');
 
@@ -46,9 +48,9 @@ export default function BorrowerKycPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <BorrowerPageHeader
-        title="Identity check"
-        description="We need to confirm who you are before your loan request can be shown to lenders."
-        breadcrumbs={[{ label: 'Identity check' }]}
+        title={tp('Identity check')}
+        description={tp('We need to confirm who you are before your loan request can be shown to lenders.')}
+        breadcrumbs={[{ label: tp('Identity check') }]}
         badge={loading ? undefined : <KycStatusIndicator status={kycStatus} />}
         actions={
           verified ? undefined : (
@@ -85,32 +87,29 @@ export default function BorrowerKycPage() {
         ))}
       </ul>
 
-      <RulesDisclosure title="How these checks work">
+      <RulesDisclosure title={tp('How these checks work')}>
         <p>
-          Under the RBI KYC Master Direction, we must complete customer due diligence before your loan request is listed or any
-          money is paid out.
+          {tp('Under the RBI KYC Master Direction, we must complete customer due diligence before your loan request is listed or any money is paid out.')}
         </p>
         <ul className="list-disc pl-5 space-y-1">
           <li>PAN is checked against the Income Tax Department&apos;s records (via NSDL / Protean).</li>
-          <li>Aadhaar details come from your DigiLocker e-Aadhaar, only with your consent. We never store your full Aadhaar number.</li>
+          <li>{tp('Aadhaar details come from your DigiLocker e-Aadhaar, only with your consent. We never store your full Aadhaar number.')}</li>
           <li>Your bank account is confirmed with a small test credit (penny drop) that checks the account holder&apos;s name.</li>
           <li>The Central KYC Registry (CKYCR, run by CERSAI) is searched for an existing KYC record.</li>
         </ul>
         <p>
-          <strong className="font-semibold">Pre-Registration Notice — Simulated (Sandbox):</strong> Bankscart is not yet registered
-          with the RBI. These checks are simulated and no real government, registry or bank system is contacted. Connecting the live
-          services is a tracked release blocker.
+          <strong className="font-semibold">Pre-Registration Notice — Simulated (Sandbox):</strong> {tp('Bankscart is not yet registered with the RBI. These checks are simulated and no real government, registry or bank system is contacted. Connecting the live services is a tracked release blocker.')}
         </p>
       </RulesDisclosure>
 
       <FormSection
-        title="Can't verify online?"
-        description="Upload a signed, self-attested copy of an officially valid document and our team will review it."
+        title={tp('Can\'t verify online?')}
+        description={tp('Upload a signed, self-attested copy of an officially valid document and our team will review it.')}
       >
         <DocumentUploadField
-          label="Signed KYC form with an officially valid document"
+          label={tp('Signed KYC form with an officially valid document')}
           documentType="KYC_OVD_FORM"
-          description="Passport, driving licence, voter ID card or NREGA job card. PDF, PNG or JPG."
+          description={tp('Passport, driving licence, voter ID card or NREGA job card. PDF, PNG or JPG.')}
         />
       </FormSection>
     </div>

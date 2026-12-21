@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 import { formatIndiaDate } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -34,6 +35,7 @@ function getCsrfHeaders(): Record<string, string> {
 }
 
 export function LenderCommitmentPortfolioView() {
+  const { tp } = useI18n();
   const [commitments, setCommitments] = useState<any[]>([]);
   const [exposure, setExposure] = useState<any | null>(null);
   const [totalCommittedPaise, setTotalCommittedPaise] = useState<string>('0');
@@ -135,15 +137,15 @@ export function LenderCommitmentPortfolioView() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'COMMITTED':
-        return <Badge variant="success" size="sm" dot>Committed</Badge>;
+        return <Badge variant="success" size="sm" dot>{tp('Committed')}</Badge>;
       case 'PENDING_CONFIRMATION':
-        return <Badge variant="warning" size="sm" dot>Waiting for your confirmation</Badge>;
+        return <Badge variant="warning" size="sm" dot>{tp('Waiting for your confirmation')}</Badge>;
       case 'WITHDRAWN':
-        return <Badge variant="neutral" size="sm">Withdrawn</Badge>;
+        return <Badge variant="neutral" size="sm">{tp('Withdrawn')}</Badge>;
       case 'EXPIRED':
-        return <Badge variant="neutral" size="sm">Expired</Badge>;
+        return <Badge variant="neutral" size="sm">{tp('Expired')}</Badge>;
       case 'CLOSED':
-        return <Badge variant="info" size="sm">Closed</Badge>;
+        return <Badge variant="info" size="sm">{tp('Closed')}</Badge>;
       default:
         return <Badge variant="neutral" size="sm">{status}</Badge>;
     }
@@ -165,14 +167,14 @@ export function LenderCommitmentPortfolioView() {
         <Card className="border-slate-200 dark:border-slate-800">
           <CardContent className="p-4 space-y-1">
             <div className="flex items-center justify-between text-ink-muted text-sm">
-              <span>Committed</span>
+              <span>{tp('Committed')}</span>
               <Coins className="w-4 h-4 text-brand-600" />
             </div>
             <div className="money text-xl text-slate-900 dark:text-slate-100">
               ₹{formatRupees(totalCommittedRupees, false)}
             </div>
             <div className="text-xs text-slate-400">
-              {activeCount} active commitment{activeCount === 1 ? '' : 's'} recorded
+              {activeCount} {tp('active commitment')}{activeCount === 1 ? '' : 's'} {tp('recorded')}
             </div>
           </CardContent>
         </Card>
@@ -181,7 +183,7 @@ export function LenderCommitmentPortfolioView() {
         <Card className="border-slate-200 dark:border-slate-800">
           <CardContent className="p-4 space-y-1">
             <div className="flex items-center justify-between text-ink-muted text-sm">
-              <span>Your overall limit</span>
+              <span>{tp('Your overall limit')}</span>
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="money text-xl text-slate-900 dark:text-slate-100">
@@ -201,14 +203,14 @@ export function LenderCommitmentPortfolioView() {
         <Card className="border-slate-200 dark:border-slate-800">
           <CardContent className="p-4 space-y-1">
             <div className="flex items-center justify-between text-ink-muted text-sm">
-              <span>Left to lend</span>
+              <span>{tp('Left to lend')}</span>
               <TrendingUp className="w-4 h-4 text-blue-600" />
             </div>
             <div className="money text-xl text-emerald-600 dark:text-emerald-400">
               ₹{formatRupees(remainingHeadroomRupees, false)}
             </div>
             <div className="text-xs text-slate-400">
-              You can still commit this much
+              {tp('You can still commit this much')}
             </div>
           </CardContent>
         </Card>
@@ -219,7 +221,7 @@ export function LenderCommitmentPortfolioView() {
         <CardHeader className="flex flex-row items-center justify-between py-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              My Investment Commitments
+              {tp('My Investment Commitments')}
             </h3>
           </div>
           <Button
@@ -236,7 +238,7 @@ export function LenderCommitmentPortfolioView() {
         <CardContent className="p-0">
           {loading && commitments.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-400">
-              Loading commitment portfolio...
+              {tp('Loading commitment portfolio...')}
             </div>
           ) : error ? (
             <div className="p-6 text-center text-xs text-rose-600 space-y-2">
@@ -247,9 +249,9 @@ export function LenderCommitmentPortfolioView() {
             <div className="p-6">
               <EmptyState
                 icon={<Coins className="w-6 h-6" />}
-                title="You haven't committed to a loan yet"
-                description="Browse open loans, read each one, and choose the ones you want to fund."
-                action={{ label: 'Browse loans', href: '/lender/marketplace' }}
+                title={tp('You haven\'t committed to a loan yet')}
+                description={tp('Browse open loans, read each one, and choose the ones you want to fund.')}
+                action={{ label: tp('Browse loans'), href: '/lender/marketplace' }}
               />
             </div>
           ) : (
@@ -257,13 +259,13 @@ export function LenderCommitmentPortfolioView() {
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-500 text-xs">
-                    <th className="py-3 px-4 font-semibold">Reference</th>
-                    <th className="py-3 px-4 font-semibold">Borrower</th>
-                    <th className="py-3 px-4 font-semibold">Amount</th>
-                    <th className="py-3 px-4 font-semibold">Rate and length</th>
-                    <th className="py-3 px-4 font-semibold">Status</th>
-                    <th className="py-3 px-4 font-semibold">Committed on</th>
-                    <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                    <th className="py-3 px-4 font-semibold">{tp('Reference')}</th>
+                    <th className="py-3 px-4 font-semibold">{tp('Borrower')}</th>
+                    <th className="py-3 px-4 font-semibold">{tp('Amount')}</th>
+                    <th className="py-3 px-4 font-semibold">{tp('Rate and length')}</th>
+                    <th className="py-3 px-4 font-semibold">{tp('Status')}</th>
+                    <th className="py-3 px-4 font-semibold">{tp('Committed on')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{tp('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -331,11 +333,11 @@ export function LenderCommitmentPortfolioView() {
           isOpen={true}
           onClose={() => setSelectedCommitment(null)}
           title={`Commitment Details: ${selectedCommitment.commitmentUuid || selectedCommitment.id}`}
-          description="Everything that has happened to this commitment, and a record of your declarations"
+          description={tp('Everything that has happened to this commitment, and a record of your declarations')}
           maxWidth="2xl"
           footer={
             <Button variant="primary" size="sm" onClick={() => setSelectedCommitment(null)}>
-              Close
+              {tp('Close')}
             </Button>
           }
         >
@@ -343,24 +345,24 @@ export function LenderCommitmentPortfolioView() {
             {/* Summary Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div>
-                <span className="text-xs text-slate-400 block">Amount</span>
+                <span className="text-xs text-slate-400 block">{tp('Amount')}</span>
                 <span className="money text-slate-900 dark:text-slate-100">
                   ₹{formatRupees(Number(selectedCommitment.commitmentAmountPaise || 0) / 100, false)}
                 </span>
               </div>
               <div>
-                <span className="text-xs text-slate-400 block">Status</span>
+                <span className="text-xs text-slate-400 block">{tp('Status')}</span>
                 <span className="block pt-0.5">{getStatusBadge(selectedCommitment.status)}</span>
               </div>
               <div>
-                <span className="text-xs text-slate-400 block">Loan</span>
+                <span className="text-xs text-slate-400 block">{tp('Loan')}</span>
                 <span className="font-mono text-slate-800 dark:text-slate-200">
                   {selectedCommitment.anonymizedBorrowerCode || `#${selectedCommitment.marketplaceListingId}`}
                 </span>
               </div>
               <div>
-                <span className="text-xs text-slate-400 block">Declarations accepted</span>
-                <span className="font-semibold text-credit">Yes, by you</span>
+                <span className="text-xs text-slate-400 block">{tp('Declarations accepted')}</span>
+                <span className="font-semibold text-credit">{tp('Yes, by you')}</span>
               </div>
             </div>
 
@@ -385,13 +387,13 @@ export function LenderCommitmentPortfolioView() {
             <div className="space-y-2">
               <span className="font-bold text-slate-800 dark:text-slate-200 text-xs flex items-center gap-1.5">
                 <History className="w-4 h-4 text-brand-600" />
-                Immutable Event Ledger Lineage
+                {tp('Immutable Event Ledger Lineage')}
               </span>
 
               {auditLoading ? (
-                <div className="p-4 text-center text-slate-400 text-xs">Loading audit events...</div>
+                <div className="p-4 text-center text-slate-400 text-xs">{tp('Loading audit events...')}</div>
               ) : auditEvents.length === 0 ? (
-                <div className="p-4 text-center text-slate-400 text-xs">No lifecycle events recorded.</div>
+                <div className="p-4 text-center text-slate-400 text-xs">{tp('No lifecycle events recorded.')}</div>
               ) : (
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                   {auditEvents.map((e) => (
@@ -408,7 +410,7 @@ export function LenderCommitmentPortfolioView() {
                         </span>
                       </div>
                       <div className="text-slate-600 dark:text-slate-400">{e.eventReason}</div>
-                      <div className="text-xs text-slate-400 font-mono">Actor: {e.actorRole}</div>
+                      <div className="text-xs text-slate-400 font-mono">{tp('Actor:')} {e.actorRole}</div>
                     </div>
                   ))}
                 </div>
@@ -424,13 +426,13 @@ export function LenderCommitmentPortfolioView() {
         <Modal
           isOpen={true}
           onClose={() => setWithdrawalCommitment(null)}
-          title="Withdraw this commitment"
+          title={tp('Withdraw this commitment')}
           description={`₹${formatRupees(Number(withdrawalCommitment.commitmentAmountPaise || 0) / 100, false)} goes back to the loan for other lenders to fund`}
           maxWidth="md"
           footer={
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setWithdrawalCommitment(null)}>
-                Cancel
+                {tp('Cancel')}
               </Button>
               <Button
                 variant="primary"
@@ -459,7 +461,7 @@ export function LenderCommitmentPortfolioView() {
                 rows={2}
                 value={withdrawalReason}
                 onChange={(e) => setWithdrawalReason(e.target.value)}
-                placeholder="Kept in the audit record"
+                placeholder={tp('Kept in the audit record')}
                 className="w-full p-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>

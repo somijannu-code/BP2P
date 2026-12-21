@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Lender Support & Grievance Redressal Portal
@@ -27,6 +28,7 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 
 export default function LenderSupportPage() {
+  const { tp } = useI18n();
   const [tickets, setTickets] = useState<any[]>([]);
   const [loadingTickets, setLoadingTickets] = useState<boolean>(true);
   const [subject, setSubject] = useState<string>('');
@@ -99,23 +101,23 @@ export default function LenderSupportPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Help and complaints"
-        description="Ask a question or raise a complaint."
+        title={tp('Help and complaints')}
+        description={tp('Ask a question or raise a complaint.')}
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
-            <HelpCircle className="w-3 h-3" /> Dedicated Lender Desk
+            <HelpCircle className="w-3 h-3" /> {tp('Dedicated Lender Desk')}
           </span>
         }
         actions={
           <button
             onClick={fetchTickets}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Refresh"
+            title={tp('Refresh')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
         }
-        breadcrumbs={[{ label: 'Help and complaints' }]}
+        breadcrumbs={[{ label: tp('Help and complaints') }]}
       />
 
 
@@ -125,16 +127,16 @@ export default function LenderSupportPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <Mail className="w-4 h-4 text-indigo-600" />
-            Submit Grievance / Support Ticket
+            {tp('Submit Grievance / Support Ticket')}
           </h2>
 
           {submittedTicket && (
             <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 space-y-1">
               <div className="flex items-center gap-2 font-bold">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>Ticket Logged: {submittedTicket.ticketNumber || submittedTicket.ticket_number || submittedTicket.id}</span>
+                <span>{tp('Ticket Logged:')} {submittedTicket.ticketNumber || submittedTicket.ticket_number || submittedTicket.id}</span>
               </div>
-              <p>We have your request. We aim to reply within 48 hours and must resolve it within 30 calendar days.</p>
+              <p>{tp('We have your request. We aim to reply within 48 hours and must resolve it within 30 calendar days.')}</p>
             </div>
           )}
 
@@ -148,40 +150,40 @@ export default function LenderSupportPage() {
           <form onSubmit={handleSubmitTicket} className="space-y-4 text-xs">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">Inquiry Category</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">{tp('Inquiry Category')}</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 >
-                  <option value="ESCROW_DISBURSEMENT">Commitments, escrow and payouts to borrowers</option>
-                  <option value="REPAYMENT_ALLOCATION">Repayments and my share</option>
+                  <option value="ESCROW_DISBURSEMENT">{tp('Commitments, escrow and payouts to borrowers')}</option>
+                  <option value="REPAYMENT_ALLOCATION">{tp('Repayments and my share')}</option>
                   <option value="KYC_VERIFICATION">KYC, PAN & CA Certificate Verification</option>
-                  <option value="DISPUTED_CHARGES">Fees and charges</option>
+                  <option value="DISPUTED_CHARGES">{tp('Fees and charges')}</option>
                   <option value="DATA_PRIVACY_DPDP">My data and consents (DPDP Act 2023)</option>
-                  <option value="UNAUTHORIZED_DISCLOSURE">Unauthorized Disclosure Concern</option>
-                  <option value="OTHER">General Operational Inquiry</option>
+                  <option value="UNAUTHORIZED_DISCLOSURE">{tp('Unauthorized Disclosure Concern')}</option>
+                  <option value="OTHER">{tp('General Operational Inquiry')}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">Priority</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">{tp('Priority')}</label>
                 <select
                   value={priority}
                   onChange={(e) => setPriority(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 >
-                  <option value="NORMAL">Normal</option>
-                  <option value="HIGH">High</option>
-                  <option value="URGENT">Urgent</option>
+                  <option value="NORMAL">{tp('Normal')}</option>
+                  <option value="HIGH">{tp('High')}</option>
+                  <option value="URGENT">{tp('Urgent')}</option>
                 </select>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">Subject</label>
+              <label className="block text-xs font-bold text-slate-500 mb-1">{tp('Subject')}</label>
               <input
                 type="text"
-                placeholder="Brief summary of your inquiry"
+                placeholder={tp('Brief summary of your inquiry')}
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 required
@@ -190,10 +192,10 @@ export default function LenderSupportPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">Detailed Description</label>
+              <label className="block text-xs font-bold text-slate-500 mb-1">{tp('Detailed Description')}</label>
               <textarea
                 rows={4}
-                placeholder="Provide complete details including commitment UUID, agreement number, or UDIN reference..."
+                placeholder={tp('Provide complete details including commitment UUID, agreement number, or UDIN reference...')}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
@@ -216,20 +218,19 @@ export default function LenderSupportPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            How we handle complaints
+            {tp('How we handle complaints')}
           </h2>
 
           <div className="space-y-3 text-sm text-ink-soft dark:text-slate-400 leading-relaxed">
             <p>
-              We resolve every complaint within <strong>30 days</strong> and aim to acknowledge it within 48 hours. If you are not
-              satisfied, you can escalate it.
+              {tp('We resolve every complaint within')} <strong>{tp('30 days')}</strong> {tp('and aim to acknowledge it within 48 hours. If you are not satisfied, you can escalate it.')}
             </p>
-            <RulesDisclosure title="View the complaint rules">
-              <h3>Grievance Redressal Officer</h3>
+            <RulesDisclosure title={tp('View the complaint rules')}>
+              <h3>{tp('Grievance Redressal Officer')}</h3>
               <ul>
-                <li>Name: to be appointed by the board once Bankscart is registered with the RBI.</li>
-                <li>Email and phone: not published yet. Please raise a ticket on this page.</li>
-                <li>Address: to be published when the officer is appointed.</li>
+                <li>{tp('Name: to be appointed by the board once Bankscart is registered with the RBI.')}</li>
+                <li>{tp('Email and phone: not published yet. Please raise a ticket on this page.')}</li>
+                <li>{tp('Address: to be published when the officer is appointed.')}</li>
               </ul>
               <h3>Resolution within 1 month (para 51)</h3>
               <p>
@@ -238,8 +239,7 @@ export default function LenderSupportPage() {
               </p>
               <h3>RBI Ombudsman (para 53)</h3>
               <p>
-                If your complaint is not resolved within 30 calendar days, you can take it to the Reserve Bank - Integrated Ombudsman
-                Scheme, 2021. This becomes available once Bankscart receives its NBFC-P2P Certificate of Registration.
+                {tp('If your complaint is not resolved within 30 calendar days, you can take it to the Reserve Bank - Integrated Ombudsman Scheme, 2021. This becomes available once Bankscart receives its NBFC-P2P Certificate of Registration.')}
               </p>
             </RulesDisclosure>
           </div>
@@ -253,9 +253,9 @@ export default function LenderSupportPage() {
           My Logged Grievance Tickets ({tickets.length})
         </h3>
         {loadingTickets ? (
-          <p className="text-xs text-slate-400">Loading grievance history...</p>
+          <p className="text-xs text-slate-400">{tp('Loading grievance history...')}</p>
         ) : tickets.length === 0 ? (
-          <p className="text-xs text-slate-400 py-4 text-center">No grievance tickets logged yet.</p>
+          <p className="text-xs text-slate-400 py-4 text-center">{tp('No grievance tickets logged yet.')}</p>
         ) : (
           <div className="space-y-2 text-xs">
             {tickets.map((t) => (

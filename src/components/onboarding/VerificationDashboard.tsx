@@ -1,4 +1,5 @@
 'use client';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart KYC, Identity & Bank Verification Sandbox Dashboard
@@ -71,6 +72,7 @@ const getCsrfHeader = (): Record<string, string> => {
 };
 
 export default function VerificationDashboard({ onBack, onComplete }: VerificationDashboardProps) {
+  const { tp } = useI18n();
   // Navigation tabs
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'PAN' | 'BANK' | 'CKYC' | 'REVIEW' | 'HISTORY'>('OVERVIEW');
 
@@ -274,7 +276,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setFeedbackMessage({ type: 'success', text: 'Verification case reset for retry.' });
+        setFeedbackMessage({ type: 'success', text: tp('Verification case reset for retry.') });
         await fetchOverview();
       } else {
         setFeedbackMessage({ type: 'error', text: data.error || 'Retry request failed.' });
@@ -295,10 +297,10 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
         <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
         <div className="space-y-0.5">
           <span className="font-bold text-amber-900 dark:text-amber-200">
-            Test mode
+            {tp('Test mode')}
           </span>
           <p className="text-amber-800 dark:text-amber-300">
-            These checks use test data only. No real money moves.
+            {tp('These checks use test data only. No real money moves.')}
           </p>
         </div>
       </div>
@@ -340,7 +342,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
-          <FileText className="w-4 h-4" /> PAN Sandbox
+          <FileText className="w-4 h-4" /> {tp('PAN Sandbox')}
           {panCase?.status === 'VERIFIED' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
         </button>
 
@@ -352,7 +354,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
-          <Building className="w-4 h-4" /> Bank Penny-Drop
+          <Building className="w-4 h-4" /> {tp('Bank Penny-Drop')}
           {bankCase?.status === 'VERIFIED' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
         </button>
 
@@ -364,7 +366,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
-          <CreditCard className="w-4 h-4" /> CKYC Registry
+          <CreditCard className="w-4 h-4" /> {tp('CKYC Registry')}
           {ckycCase?.status === 'VERIFIED' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
         </button>
 
@@ -389,7 +391,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 <div>
                   <CardTitle className="text-base font-bold">Identity & Verification Progress</CardTitle>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Step 5 of 6: confirm your identity
+                    {tp('Step 5 of 6: confirm your identity')}
                   </p>
                 </div>
                 <Badge
@@ -416,7 +418,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                      <FileText className="w-4 h-4 text-brand-600" /> PAN Coordinate
+                      <FileText className="w-4 h-4 text-brand-600" /> {tp('PAN Coordinate')}
                     </span>
                     <Badge variant={panCase?.status === 'VERIFIED' ? 'success' : 'neutral'} size="sm">
                       {panCase?.status || 'PENDING'}
@@ -444,7 +446,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                      <Building className="w-4 h-4 text-emerald-600" /> Bank Penny-Drop
+                      <Building className="w-4 h-4 text-emerald-600" /> {tp('Bank Penny-Drop')}
                     </span>
                     <Badge variant={bankCase?.status === 'VERIFIED' ? 'success' : 'neutral'} size="sm">
                       {bankCase?.status || 'PENDING'}
@@ -472,7 +474,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                      <CreditCard className="w-4 h-4 text-blue-600" /> CKYC Registry
+                      <CreditCard className="w-4 h-4 text-blue-600" /> {tp('CKYC Registry')}
                     </span>
                     <Badge variant={ckycCase?.status === 'VERIFIED' ? 'success' : 'neutral'} size="sm">
                       {ckycCase?.status || 'OPTIONAL'}
@@ -500,22 +502,22 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
               {/* Critical Invariant Callout */}
               <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-400 space-y-1">
                 <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                  Verification is not loan approval
+                  {tp('Verification is not loan approval')}
                 </span>
                 <p>
-                  These checks confirm who you are. Credit approval and limits are decided separately.
+                  {tp('These checks confirm who you are. Credit approval and limits are decided separately.')}
                 </p>
               </div>
 
               <div className="flex justify-between items-center pt-2">
                 {onBack && (
                   <Button variant="ghost" size="sm" onClick={onBack}>
-                    Back to Onboarding
+                    {tp('Back to Onboarding')}
                   </Button>
                 )}
                 {onComplete && panCase?.status === 'VERIFIED' && bankCase?.status === 'VERIFIED' && (
                   <Button variant="brand" size="sm" onClick={onComplete}>
-                    Proceed to Next Stage <ArrowRight className="w-4 h-4 ml-1" />
+                    {tp('Proceed to Next Stage')} <ArrowRight className="w-4 h-4 ml-1" />
                   </Button>
                 )}
               </div>
@@ -530,10 +532,10 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
             <CardTitle className="text-base font-bold flex items-center gap-2">
               <FileText className="w-5 h-5 text-brand-600" />
-              PAN verification
+              {tp('PAN verification')}
             </CardTitle>
             <p className="text-xs text-slate-500">
-              Validates 10-character alphanumeric PAN format, entity classification, and fuzzy name matching.
+              {tp('Validates 10-character alphanumeric PAN format, entity classification, and fuzzy name matching.')}
             </p>
           </CardHeader>
 
@@ -542,7 +544,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
             {showTestPresets && (
             <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                Quick Synthetic Test Presets
+                {tp('Quick Synthetic Test Presets')}
               </span>
               <div className="flex flex-wrap gap-2 text-xs">
                 <button
@@ -600,7 +602,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                     maxLength={10}
                     value={panInput}
                     onChange={(e) => setPanInput(e.target.value.toUpperCase())}
-                    placeholder="ABCDE1234F"
+                    placeholder={tp('ABCDE1234F')}
                     className="w-full px-3 py-2 text-xs font-mono uppercase bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
                     required
                   />
@@ -609,13 +611,13 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Declared Full Name
+                    {tp('Declared Full Name')}
                   </label>
                   <input
                     type="text"
                     value={panDeclaredName}
                     onChange={(e) => setPanDeclaredName(e.target.value)}
-                    placeholder="Full Legal Name"
+                    placeholder={tp('Full Legal Name')}
                     className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
                     required
                   />
@@ -628,10 +630,10 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 onChange={setPanConsentChecked}
                 prefix="I agree to the"
                 linkLabel="PAN check consent"
-                title="PAN check consent"
+                title={tp('PAN check consent')}
               >
-                <p>I authorise Bankscart to verify my PAN details with the issuing registry as part of customer identification.</p>
-                <p>This consent is given under Section 6 of the Digital Personal Data Protection Act, 2023. You can withdraw it at any time.</p>
+                <p><LegalPhrase text={'I authorise Bankscart to verify my PAN details with the issuing registry as part of customer identification.'} /></p>
+                <p><LegalPhrase text={'This consent is given under Section 6 of the Digital Personal Data Protection Act, 2023. You can withdraw it at any time.'} /></p>
               </AgreeToTerms>
 
               <div className="flex justify-end gap-2">
@@ -650,7 +652,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
             {panCase && (
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">Active PAN Case Result</span>
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{tp('Active PAN Case Result')}</span>
                   <Badge
                     variant={
                       panCase.status === 'VERIFIED'
@@ -667,19 +669,19 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
                   <div>
-                    <span className="text-slate-400 text-xs block">Masked PAN</span>
+                    <span className="text-slate-400 text-xs block">{tp('Masked PAN')}</span>
                     <span className="font-bold">{panCase.inputIdentifierMasked}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-xs block">Match Score</span>
+                    <span className="text-slate-400 text-xs block">{tp('Match Score')}</span>
                     <span className="font-bold">{panCase.matchScore ?? 0}%</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-xs block">Entity Type</span>
+                    <span className="text-slate-400 text-xs block">{tp('Entity Type')}</span>
                     <span className="font-bold">{panCase.normalizedResult?.entityType || 'INDIVIDUAL'}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-xs block">Provider Ref</span>
+                    <span className="text-slate-400 text-xs block">{tp('Provider Ref')}</span>
                     <span className="font-bold text-xs">{panCase.providerReference}</span>
                   </div>
                 </div>
@@ -708,10 +710,10 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
             <CardTitle className="text-base font-bold flex items-center gap-2">
               <Building className="w-5 h-5 text-emerald-600" />
-              Bank Account Penny-Drop Verification Sandbox
+              {tp('Bank Account Penny-Drop Verification Sandbox')}
             </CardTitle>
             <p className="text-xs text-slate-500">
-              Simulates ₹1.00 IMPS penny-drop credit instruction without moving actual platform funds.
+              {tp('Simulates ₹1.00 IMPS penny-drop credit instruction without moving actual platform funds.')}
             </p>
           </CardHeader>
 
@@ -720,7 +722,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
             {showTestPresets && (
             <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                Quick Synthetic Test Presets
+                {tp('Quick Synthetic Test Presets')}
               </span>
               <div className="flex flex-wrap gap-2 text-xs">
                 <button
@@ -773,14 +775,14 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Bank Account Number
+                    {tp('Bank Account Number')}
                   </label>
                   <input
                     type="password"
                     maxLength={18}
                     value={accountNumberInput}
                     onChange={(e) => setAccountNumberInput(e.target.value)}
-                    placeholder="9-18 digits"
+                    placeholder={tp('9-18 digits')}
                     className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     required
                   />
@@ -789,14 +791,14 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Bank IFSC Code
+                    {tp('Bank IFSC Code')}
                   </label>
                   <input
                     type="text"
                     maxLength={11}
                     value={ifscInput}
                     onChange={(e) => setIfscInput(e.target.value.toUpperCase())}
-                    placeholder="HDFC0001234"
+                    placeholder={tp('HDFC0001234')}
                     className="w-full px-3 py-2 text-xs font-mono uppercase bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     required
                   />
@@ -804,13 +806,13 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Account Holder Legal Name
+                    {tp('Account Holder Legal Name')}
                   </label>
                   <input
                     type="text"
                     value={bankDeclaredName}
                     onChange={(e) => setBankDeclaredName(e.target.value)}
-                    placeholder="Account Holder Name"
+                    placeholder={tp('Account Holder Name')}
                     className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     required
                   />
@@ -823,10 +825,10 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 onChange={setBankConsentChecked}
                 prefix="I agree to the"
                 linkLabel="bank check consent"
-                title="Bank account check consent"
+                title={tp('Bank account check consent')}
               >
-                <p>I authorise Bankscart to send a small automated penny-drop test to confirm that I own this bank account, so it can be used for escrow payments.</p>
-                <p>This consent is given under Section 6 of the Digital Personal Data Protection Act, 2023. You can withdraw it at any time.</p>
+                <p><LegalPhrase text={'I authorise Bankscart to send a small automated penny-drop test to confirm that I own this bank account, so it can be used for escrow payments.'} /></p>
+                <p><LegalPhrase text={'This consent is given under Section 6 of the Digital Personal Data Protection Act, 2023. You can withdraw it at any time.'} /></p>
               </AgreeToTerms>
 
               <div className="flex justify-end gap-2">
@@ -845,7 +847,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
             {bankCase && (
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">Active Bank Case Result</span>
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{tp('Active Bank Case Result')}</span>
                   <Badge
                     variant={
                       bankCase.status === 'VERIFIED'
@@ -862,19 +864,19 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
                   <div>
-                    <span className="text-slate-400 text-xs block">Masked Account</span>
+                    <span className="text-slate-400 text-xs block">{tp('Masked Account')}</span>
                     <span className="font-bold">{bankCase.inputIdentifierMasked}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-xs block">Name Match</span>
+                    <span className="text-slate-400 text-xs block">{tp('Name Match')}</span>
                     <span className="font-bold">{bankCase.matchScore ?? 0}%</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-xs block">Simulated UTR</span>
+                    <span className="text-slate-400 text-xs block">{tp('Simulated UTR')}</span>
                     <span className="font-bold text-xs">{bankCase.normalizedResult?.pennyDropUtr || 'N/A'}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-xs block">Provider Ref</span>
+                    <span className="text-slate-400 text-xs block">{tp('Provider Ref')}</span>
                     <span className="font-bold text-xs">{bankCase.providerReference}</span>
                   </div>
                 </div>
@@ -906,7 +908,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
               Central KYC Registry (CKYCR) Search Sandbox
             </CardTitle>
             <p className="text-xs text-slate-500">
-              Simulates query to CERSAI registry to retrieve pre-verified KYC identifier and OVD records.
+              {tp('Simulates query to CERSAI registry to retrieve pre-verified KYC identifier and OVD records.')}
             </p>
           </CardHeader>
 
@@ -922,7 +924,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                     maxLength={10}
                     value={ckycIdentifier}
                     onChange={(e) => setCkycIdentifier(e.target.value.toUpperCase())}
-                    placeholder="ABCDE1234F"
+                    placeholder={tp('ABCDE1234F')}
                     className="w-full px-3 py-2 text-xs font-mono uppercase bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   />
@@ -931,13 +933,13 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Full Legal Name
+                    {tp('Full Legal Name')}
                   </label>
                   <input
                     type="text"
                     value={ckycName}
                     onChange={(e) => setCkycName(e.target.value)}
-                    placeholder="Full Legal Name"
+                    placeholder={tp('Full Legal Name')}
                     className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   />
@@ -949,10 +951,10 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 onChange={setCkycConsentChecked}
                 prefix="I agree to the"
                 linkLabel="CKYC search consent"
-                title="CKYC search consent"
+                title={tp('CKYC search consent')}
               >
-                <p>I authorise Bankscart to search the CERSAI Central KYC Registry and retrieve my verified KYC records.</p>
-                <p>This consent is given under Section 6 of the Digital Personal Data Protection Act, 2023. You can withdraw it at any time.</p>
+                <p><LegalPhrase text={'I authorise Bankscart to search the CERSAI Central KYC Registry and retrieve my verified KYC records.'} /></p>
+                <p><LegalPhrase text={'This consent is given under Section 6 of the Digital Personal Data Protection Act, 2023. You can withdraw it at any time.'} /></p>
               </AgreeToTerms>
 
               <div className="flex justify-end">
@@ -970,7 +972,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
             {ckycCase && (
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">CKYC Record Details</span>
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{tp('CKYC Record Details')}</span>
                   <Badge variant={ckycCase.status === 'VERIFIED' ? 'success' : 'danger'} size="sm">
                     {ckycCase.status}
                   </Badge>
@@ -979,20 +981,20 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 {ckycCase.normalizedResult?.ckycRecord ? (
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-400 text-xs block">14-Digit CKYC Number</span>
+                      <span className="text-slate-400 text-xs block">{tp('14-Digit CKYC Number')}</span>
                       <span className="font-mono font-bold">{ckycCase.normalizedResult.ckycRecord.ckycNumber}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 text-xs block">OVD Document</span>
+                      <span className="text-slate-400 text-xs block">{tp('OVD Document')}</span>
                       <span className="font-bold">{ckycCase.normalizedResult.ckycRecord.ovdType}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 text-xs block">Reporting Bank</span>
+                      <span className="text-slate-400 text-xs block">{tp('Reporting Bank')}</span>
                       <span className="font-bold">{ckycCase.normalizedResult.ckycRecord.reportingEntity}</span>
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-500">No CKYC record found for provided identifier.</p>
+                  <p className="text-xs text-slate-500">{tp('No CKYC record found for provided identifier.')}</p>
                 )}
               </div>
             )}
@@ -1006,16 +1008,16 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
             <CardTitle className="text-base font-bold flex items-center gap-2">
               <Clock className="w-5 h-5 text-slate-600" />
-              Verification Case Audit History
+              {tp('Verification Case Audit History')}
             </CardTitle>
             <p className="text-xs text-slate-500">
-              Immutable server records for all verification attempts, retry counts, and compliance review states.
+              {tp('Immutable server records for all verification attempts, retry counts, and compliance review states.')}
             </p>
           </CardHeader>
 
           <CardContent className="p-5">
             {(!overview?.cases || overview.cases.length === 0) ? (
-              <p className="text-xs text-slate-500 text-center py-6">No verification cases recorded yet.</p>
+              <p className="text-xs text-slate-500 text-center py-6">{tp('No verification cases recorded yet.')}</p>
             ) : (
               <div className="space-y-3">
                 {overview.cases.map((c) => (
@@ -1043,11 +1045,11 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                         </span>
                       </div>
                       <div className="text-xs text-slate-500 flex items-center gap-2 font-mono">
-                        <span>ID: {c.inputIdentifierMasked}</span>
+                        <span>{tp('ID:')} {c.inputIdentifierMasked}</span>
                         <span>•</span>
-                        <span>Ref: {c.providerReference}</span>
+                        <span>{tp('Ref:')} {c.providerReference}</span>
                         <span>•</span>
-                        <span>Retries: {c.retryCount}/{c.maxRetries}</span>
+                        <span>{tp('Retries:')} {c.retryCount}/{c.maxRetries}</span>
                       </div>
                     </div>
 

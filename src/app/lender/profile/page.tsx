@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Lender Profile & Investor Governance
@@ -25,6 +26,7 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { formatPersonName, humanizeCode } from '@/lib/ui/format';
 
 export default function LenderProfilePage() {
+  const { tp } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [profile, setProfile] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +134,7 @@ export default function LenderProfilePage() {
   if (error || !profile) {
     return (
       <LenderErrorState
-        title="Couldn't load your profile"
+        title={tp('Couldn\'t load your profile')}
         message={error || 'Something went wrong. Please try again.'}
         onRetry={fetchProfile}
       />
@@ -142,10 +144,10 @@ export default function LenderProfilePage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Profile"
-        description="Your verified identity, your nominee, and any P2P lending you do on other platforms."
+        title={tp('Profile')}
+        description={tp('Your verified identity, your nominee, and any P2P lending you do on other platforms.')}
         badge={<KycStatusIndicator status={profile.kycStatus} />}
-        breadcrumbs={[{ label: 'Profile' }]}
+        breadcrumbs={[{ label: tp('Profile') }]}
       />
 
 
@@ -169,39 +171,39 @@ export default function LenderProfilePage() {
         <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
           <h2 className="text-base font-semibold text-ink dark:text-white flex items-center gap-2 pb-3 border-b border-rule dark:border-slate-800">
             <ShieldCheck className="w-4 h-4 text-brand-600" aria-hidden="true" />
-            Verified details
+            {tp('Verified details')}
           </h2>
 
           <p className="text-sm text-ink-muted">These come from your identity check and can&apos;t be edited here. To correct them, contact Help.</p>
           <div className="space-y-1 text-sm">
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
-              <span className="text-ink-muted">Legal name</span>
+              <span className="text-ink-muted">{tp('Legal name')}</span>
               <span className="font-semibold text-ink dark:text-slate-200">{formatPersonName(profile.fullName)}</span>
             </div>
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
-              <span className="text-ink-muted">Lender type</span>
+              <span className="text-ink-muted">{tp('Lender type')}</span>
               <span className="font-semibold text-ink dark:text-slate-200">
                 {humanizeCode(profile.lenderType) || 'Individual lender'}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
-              <span className="text-ink-muted">Email</span>
+              <span className="text-ink-muted">{tp('Email')}</span>
               <span className="text-ink-soft dark:text-slate-300">{profile.email}</span>
             </div>
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
-              <span className="text-ink-muted">PAN</span>
+              <span className="text-ink-muted">{tp('PAN')}</span>
               <span className="font-semibold text-ink dark:text-white">
                 {profile.panMasked || 'Not verified yet'}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
-              <span className="text-ink-muted">Aadhaar</span>
+              <span className="text-ink-muted">{tp('Aadhaar')}</span>
               <span className="font-semibold text-ink dark:text-white">
                 {profile.aadhaarLast4 ? `XXXX-XXXX-${profile.aadhaarLast4}` : 'Not provided'}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
-              <span className="text-ink-muted">Bank account</span>
+              <span className="text-ink-muted">{tp('Bank account')}</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200">
                 {profile.bankAccount?.accountNumberMasked
                   ? `${profile.bankAccount?.bankName || 'Bank'} (${profile.bankAccount.accountNumberMasked})`
@@ -209,15 +211,15 @@ export default function LenderProfilePage() {
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
-              <span className="text-ink-muted">Bank account check</span>
+              <span className="text-ink-muted">{tp('Bank account check')}</span>
               {profile.bankAccount?.isVerified ? (
                 <span className="font-semibold text-credit">Verified (sandbox test)</span>
               ) : (
-                <span className="font-semibold text-caution">Not checked yet</span>
+                <span className="font-semibold text-caution">{tp('Not checked yet')}</span>
               )}
             </div>
             <div className="flex justify-between py-2">
-              <span className="text-ink-muted">Net-worth certificate</span>
+              <span className="text-ink-muted">{tp('Net-worth certificate')}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">
                 {profile.caCertificate?.hasValidCertificate ? (
                   <span className="text-credit">Verified (limit ₹50 lakh)</span>
@@ -235,12 +237,12 @@ export default function LenderProfilePage() {
         <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
           <h2 className="text-base font-semibold text-ink dark:text-white flex items-center gap-2 pb-3 border-b border-rule dark:border-slate-800">
             <Heart className="w-4 h-4 text-rose-500" aria-hidden="true" />
-            Nominee and your declarations
+            {tp('Nominee and your declarations')}
           </h2>
 
           <form onSubmit={handleSaveProfile} className="space-y-4 text-sm">
             <div>
-              <label htmlFor="lp-phone" className="block text-sm font-medium text-ink-soft mb-1">Mobile number</label>
+              <label htmlFor="lp-phone" className="block text-sm font-medium text-ink-soft mb-1">{tp('Mobile number')}</label>
               <input
                 id="lp-phone"
                 type="text"
@@ -255,7 +257,7 @@ export default function LenderProfilePage() {
               <input
                 id="lp-nominee"
                 type="text"
-                placeholder="e.g. Priya Sharma"
+                placeholder={tp('e.g. Priya Sharma')}
                 value={nomineeName}
                 onChange={(e) => setNomineeName(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
@@ -264,18 +266,18 @@ export default function LenderProfilePage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="lp-rel" className="block text-sm font-medium text-ink-soft mb-1">Relationship</label>
+                <label htmlFor="lp-rel" className="block text-sm font-medium text-ink-soft mb-1">{tp('Relationship')}</label>
                 <select
                   id="lp-rel"
                   value={nomineeRelationship}
                   onChange={(e) => setNomineeRelationship(e.target.value)}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
                 >
-                  <option value="">Choose…</option>
-                  <option value="SPOUSE">Spouse</option>
-                  <option value="CHILD">Child</option>
-                  <option value="PARENT">Parent</option>
-                  <option value="SIBLING">Sibling</option>
+                  <option value="">{tp('Choose…')}</option>
+                  <option value="SPOUSE">{tp('Spouse')}</option>
+                  <option value="CHILD">{tp('Child')}</option>
+                  <option value="PARENT">{tp('Parent')}</option>
+                  <option value="SIBLING">{tp('Sibling')}</option>
                 </select>
               </div>
               <div>
@@ -306,12 +308,12 @@ export default function LenderProfilePage() {
                 className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
               />
               <span id="lp-outside-help" className="text-sm text-ink-muted mt-0.5 block">
-                What you have lent on other P2P platforms. It counts towards your overall limit.
+                {tp('What you have lent on other P2P platforms. It counts towards your overall limit.')}
               </span>
             </div>
 
             <div>
-              <label htmlFor="lp-risk" className="block text-sm font-medium text-ink-soft mb-1">Your risk appetite</label>
+              <label htmlFor="lp-risk" className="block text-sm font-medium text-ink-soft mb-1">{tp('Your risk appetite')}</label>
               <select
                 id="lp-risk"
                 aria-describedby="lp-risk-help"
@@ -324,7 +326,7 @@ export default function LenderProfilePage() {
                 <option value="AGGRESSIVE">Adventurous (all grades, including higher risk)</option>
               </select>
               <span id="lp-risk-help" className="text-sm text-ink-muted mt-0.5 block">
-                For your own reference. It never picks or funds loans for you.
+                {tp('For your own reference. It never picks or funds loans for you.')}
               </span>
             </div>
 

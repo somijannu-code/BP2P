@@ -1,4 +1,6 @@
 'use client';
+import { formatInrFromPaise } from '@/lib/ui/format';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Lender "Payments due" panel (Phase 65E).
@@ -10,7 +12,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Landmark, Clock, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
 import { getLenderCsrfHeaders } from './LenderComponents';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface Payin {
@@ -26,7 +27,7 @@ interface Payin {
 }
 
 const day = (v: string | null) => (v ? String(v).slice(0, 10) : '—');
-const rupees = (paise: string) => formatRupees(Number(BigInt(paise || '0')) / 100);
+const rupees = (paise: string) => formatInrFromPaise(paise || '0');
 
 const STATUS: Record<Payin['status'], { label: string; cls: string; icon: React.ReactNode }> = {
   AWAITING_FUNDS: { label: 'Payment due', cls: 'text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300', icon: <Clock className="w-3.5 h-3.5" /> },
@@ -37,6 +38,7 @@ const STATUS: Record<Payin['status'], { label: string; cls: string; icon: React.
 };
 
 export function LenderPayinsPanel() {
+  const { tp } = useI18n();
   const [payins, setPayins] = useState<Payin[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -91,15 +93,15 @@ export function LenderPayinsPanel() {
         <div>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Landmark className="w-4 h-4 text-indigo-600" />
-            Payments for loans you chose to fund
+            {tp('Payments for loans you chose to fund')}
           </h2>
           <p className="text-xs text-slate-500 max-w-xl">
-            Pay from your own verified bank account. The money goes to the borrower, or back to you, by the next day.
+            {tp('Pay from your own verified bank account. The money goes to the borrower, or back to you, by the next day.')}
           </p>
         </div>
         <div className="text-right text-xs text-slate-600 dark:text-slate-400 space-y-0.5">
-          <div>Due now: <span className="font-bold text-slate-900 dark:text-white">{rupees(sum(due))}</span></div>
-          <div>In escrow: <span className="font-bold text-slate-900 dark:text-white">{rupees(sum(inEscrow))}</span></div>
+          <div>{tp('Due now:')} <span className="font-bold text-slate-900 dark:text-white">{rupees(sum(due))}</span></div>
+          <div>{tp('In escrow:')} <span className="font-bold text-slate-900 dark:text-white">{rupees(sum(inEscrow))}</span></div>
         </div>
       </div>
 
@@ -111,12 +113,12 @@ export function LenderPayinsPanel() {
           return (
             <div key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
-                <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Agreement {p.agreement_id} · {rupees(p.amount_paise)}</div>
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-200">{tp('Agreement')} {p.agreement_id} · {rupees(p.amount_paise)}</div>
                 <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded ${s.cls}`}>{s.icon}{s.label}</span>
                 <p className="text-xs text-slate-500">
                   {p.status === 'AWAITING_FUNDS' && <>Pay by {day(p.pay_by_date)}</>}
                   {p.status === 'RECEIVED' && <>From {p.source_account_masked} · returned to you if not disbursed by {day(p.must_clear_by)}</>}
-                  {p.status === 'REFUNDED' && <>Returned on {day(p.refunded_on)} to {p.source_account_masked}</>}
+                  {p.status === 'REFUNDED' && <>Returned on {day(p.refunded_on)} {tp('to')} {p.source_account_masked}</>}
                   {p.simulation_marker && <> · Sandbox (simulated)</>}
                 </p>
               </div>

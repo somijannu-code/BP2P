@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart lender investment limits and CA net-worth certificate — Route: /lender/limits
@@ -23,15 +24,15 @@ import {
   Clock,
   FileCheck2,
 } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Money } from '@/components/ui/Money';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr } from '@/lib/ui/format';
 
-const inr = (rupees: number) => `₹${formatRupees(rupees)}`;
+const inr = (rupees: number) => formatInr(rupees);
 
 export default function InvestmentLimitsPage() {
+  const { tp } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [data, setData] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -129,7 +130,7 @@ export default function InvestmentLimitsPage() {
   if (error || !data) {
     return (
       <LenderErrorState
-        title="Couldn't load your limits"
+        title={tp('Couldn\'t load your limits')}
         message={error || 'Something went wrong. Please try again.'}
         onRetry={fetchLimits}
       />
@@ -145,26 +146,26 @@ export default function InvestmentLimitsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Investment limits"
-        description="How much you can still lend, across all P2P platforms and per borrower."
+        title={tp('Investment limits')}
+        description={tp('How much you can still lend, across all P2P platforms and per borrower.')}
         actions={
           <Link
             href="/lender/documents"
             className="flex items-center gap-1.5 rounded-lg border border-rule bg-white px-3.5 py-2 text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
           >
             <UploadCloud className="w-4 h-4" aria-hidden="true" />
-            Upload certificate PDF
+            {tp('Upload certificate PDF')}
           </Link>
         }
-        breadcrumbs={[{ label: 'Investment limits' }]}
+        breadcrumbs={[{ label: tp('Investment limits') }]}
       />
 
       {/* Hero: what is left to lend */}
       <section aria-labelledby="headroom" className="space-y-3 rounded-xl border border-rule bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <h2 id="headroom" className="text-sm font-medium text-ink-muted">You can still lend</h2>
+        <h2 id="headroom" className="text-sm font-medium text-ink-muted">{tp('You can still lend')}</h2>
         <Money rupees={remainingHeadroomRupees} size="xl" />
         <p className="text-sm text-ink-muted">
-          {inr(totalUtilizedRupees)} used of your {inr(capRupees)} limit across all P2P platforms.{' '}
+          {inr(totalUtilizedRupees)} used of your {inr(capRupees)} {tp('limit across all P2P platforms.')}{' '}
           {hasCaNetWorthCert
             ? 'Your net-worth certificate is verified, so your limit is ₹50 lakh.'
             : 'Add a CA net-worth certificate to raise your limit from ₹10 lakh to ₹50 lakh.'}
@@ -174,19 +175,18 @@ export default function InvestmentLimitsPage() {
           maxCapPaise={statutoryAggregateCapPaise}
           hasCaCert={hasCaNetWorthCert}
         />
-        <RulesDisclosure title="View the limit rules">
+        <RulesDisclosure title={tp('View the limit rules')}>
           <p>
-            <strong>Total across all P2P platforms (para 26).</strong> You can lend up to <strong>₹10,00,000 (₹10 lakh)</strong> by
-            default. It can never exceed <strong>₹50,00,000 (₹50 lakh)</strong> at any time, even with a net-worth certificate.
+            <strong>Total across all P2P platforms (para 26).</strong> {tp('You can lend up to')} <strong>₹10,00,000 (₹10 lakh)</strong> {tp('by default. It can never exceed')} <strong>₹50,00,000 (₹50 lakh)</strong> {tp('at any time, even with a net-worth certificate.')}
           </p>
           <p>
-            <strong>Above ₹10 lakh (para 26).</strong> To lend more than <strong>₹10,00,000</strong> across all P2P platforms, you need a
+            <strong>Above ₹10 lakh (para 26).</strong> {tp('To lend more than')} <strong>₹10,00,000</strong> across all P2P platforms, you need a
             certificate from a practising Chartered Accountant (with an ICAI UDIN) showing a net worth of at least{' '}
             <strong>₹50,00,000</strong>. Two members of our operations team check it (maker-checker) before your limit rises to{' '}
             <strong>₹50,00,000</strong>.
           </p>
           <p>
-            <strong>Per borrower (para 28).</strong> Your total lending to the same borrower across all P2P platforms can never exceed{' '}
+            <strong>Per borrower (para 28).</strong> {tp('Your total lending to the same borrower across all P2P platforms can never exceed')}{' '}
             <strong>₹50,000</strong>.
           </p>
           <p className="text-ink-muted">
@@ -201,31 +201,31 @@ export default function InvestmentLimitsPage() {
         <section aria-labelledby="breakdown" className="space-y-4 rounded-xl border border-rule bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
           <h2 id="breakdown" className="flex items-center gap-2 border-b border-rule pb-3 text-base font-semibold text-ink dark:border-slate-800 dark:text-white">
             <Coins className="w-4 h-4 text-brand-600" aria-hidden="true" />
-            How your limit is used
+            {tp('How your limit is used')}
           </h2>
           <dl className="space-y-1 text-sm">
             <div className="flex justify-between border-b border-rule py-2 dark:border-slate-800">
-              <dt className="text-ink-muted">Active loans on Bankscart</dt>
+              <dt className="text-ink-muted">{tp('Active loans on Bankscart')}</dt>
               <dd className="font-semibold text-ink dark:text-white">{inr(Number(utilization.activePlatformPaise) / 100)}</dd>
             </div>
             <div className="flex justify-between border-b border-rule py-2 dark:border-slate-800">
-              <dt className="text-ink-muted">Commitments not yet paid out</dt>
+              <dt className="text-ink-muted">{tp('Commitments not yet paid out')}</dt>
               <dd className="font-semibold text-ink dark:text-white">{inr(Number(utilization.inFlightCommitmentsPaise) / 100)}</dd>
             </div>
             <div className="flex justify-between border-b border-rule py-2 dark:border-slate-800">
-              <dt className="text-ink-muted">P2P lending you declared on other platforms</dt>
+              <dt className="text-ink-muted">{tp('P2P lending you declared on other platforms')}</dt>
               <dd className="font-semibold text-ink dark:text-white">{inr(Number(utilization.declaredOutsideP2pExposurePaise) / 100)}</dd>
             </div>
             <div className="flex justify-between border-b border-rule py-2 font-semibold dark:border-slate-800">
-              <dt className="text-ink dark:text-slate-200">Total used</dt>
+              <dt className="text-ink dark:text-slate-200">{tp('Total used')}</dt>
               <dd className="text-ink dark:text-white">{inr(totalUtilizedRupees)}</dd>
             </div>
             <div className="flex justify-between py-2 font-semibold text-credit">
-              <dt>Left to lend</dt>
+              <dt>{tp('Left to lend')}</dt>
               <dd>{inr(remainingHeadroomRupees)}</dd>
             </div>
             <div className="flex justify-between pt-1">
-              <dt className="text-ink-muted">Net-worth certificate</dt>
+              <dt className="text-ink-muted">{tp('Net-worth certificate')}</dt>
               <dd className="font-medium text-ink dark:text-slate-200">
                 {hasCaNetWorthCert ? 'Verified (limit ₹50 lakh)' : `${humanizeCode(caVerificationStatus) || 'Not submitted'} (limit ₹10 lakh)`}
               </dd>
@@ -240,7 +240,7 @@ export default function InvestmentLimitsPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
           <h2 className="text-base font-semibold text-ink dark:text-white flex items-center gap-2 pb-3 border-b border-rule dark:border-slate-800">
             <FileCheck2 className="w-4 h-4 text-brand-600" aria-hidden="true" />
-            Raise your limit to ₹50 lakh
+            {tp('Raise your limit to ₹50 lakh')}
           </h2>
 
           {caSubmitSuccess && (
@@ -263,11 +263,11 @@ export default function InvestmentLimitsPage() {
           <form onSubmit={handleSubmitCaCase} className="space-y-3 text-sm">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="ca-member" className="block text-sm font-medium text-ink-soft mb-1">CA membership number</label>
+                <label htmlFor="ca-member" className="block text-sm font-medium text-ink-soft mb-1">{tp('CA membership number')}</label>
                 <input
                   id="ca-member"
                   type="text"
-                  placeholder="6-digit ICAI number"
+                  placeholder={tp('6-digit ICAI number')}
                   value={caMembershipNumber}
                   onChange={(e) => setCaMembershipNumber(e.target.value)}
                   required
@@ -279,7 +279,7 @@ export default function InvestmentLimitsPage() {
                 <input
                   id="ca-udin"
                   type="text"
-                  placeholder="18-character UDIN"
+                  placeholder={tp('18-character UDIN')}
                   value={caUdin}
                   onChange={(e) => setCaUdin(e.target.value)}
                   required
@@ -293,7 +293,7 @@ export default function InvestmentLimitsPage() {
                 <label htmlFor="ca-networth" className="block text-sm font-medium text-ink-soft mb-1">Net worth on the certificate (₹)</label>
                 <input
                   id="ca-networth"
-                  placeholder="At least 50,00,000"
+                  placeholder={tp('At least 50,00,000')}
                   type="number"
                   min={5000000}
                   value={netWorthRupees}
@@ -303,7 +303,7 @@ export default function InvestmentLimitsPage() {
                 />
               </div>
               <div>
-                <label htmlFor="ca-date" className="block text-sm font-medium text-ink-soft mb-1">Date on the certificate</label>
+                <label htmlFor="ca-date" className="block text-sm font-medium text-ink-soft mb-1">{tp('Date on the certificate')}</label>
                 <input
                   id="ca-date"
                   type="date"
@@ -344,10 +344,10 @@ export default function InvestmentLimitsPage() {
                 >
                   <div>
                     <div className="font-semibold text-ink dark:text-slate-200">
-                      UDIN {c.ca_udin}
+                      {tp('UDIN')} {c.ca_udin}
                     </div>
                     <div className="text-sm text-ink-muted">
-                      Net worth {inr(Number(c.ca_certified_net_worth_paise || 0) / 100)} · issued {String(c.ca_cert_issue_date).slice(0, 10)}
+                      {tp('Net worth')} {inr(Number(c.ca_certified_net_worth_paise || 0) / 100)} {tp('· issued')} {String(c.ca_cert_issue_date).slice(0, 10)}
                     </div>
                   </div>
                   <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300">

@@ -33,7 +33,7 @@ import { ListingInsightsPanels } from '@/components/lender/ListingInsightsPanels
 import { useI18n } from '@/lib/i18n/client';
 
 export default function OpportunityDetailPage() {
-  const { t } = useI18n();
+  const { t, tp } = useI18n();
   const params = useParams();
   const id = params?.id as string;
 
@@ -125,12 +125,12 @@ export default function OpportunityDetailPage() {
               href="/lender/marketplace"
               className="flex items-center gap-1.5 rounded-lg border border-rule bg-white px-3 py-2 text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
             >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" /> All loans
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {tp('All loans')}
             </Link>
           </div>
         }
         breadcrumbs={[
-          { label: 'Browse loans', href: '/lender/marketplace' },
+          { label: tp('Browse loans'), href: '/lender/marketplace' },
           { label: `Loan ${opp.id}` },
         ]}
       />
@@ -145,21 +145,21 @@ export default function OpportunityDetailPage() {
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
             <h2 className="text-lg font-semibold text-ink dark:text-white flex items-center gap-2">
               <FileCheck2 className="w-5 h-5 text-brand-600" aria-hidden="true" />
-              Key facts
+              {tp('Key facts')}
             </h2>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
               <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
-                <span className="text-xs font-medium text-ink-muted block">Loan amount</span>
+                <span className="text-xs font-medium text-ink-muted block">{tp('Loan amount')}</span>
                 <Money rupees={targetPrincipal} size="md" />
               </div>
               <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
-                <span className="text-xs font-medium text-ink-muted block">Interest</span>
-                <span className="money text-lg text-credit">{interestRate.toFixed(2)}% a year</span>
+                <span className="text-xs font-medium text-ink-muted block">{tp('Interest')}</span>
+                <span className="money text-lg text-credit">{interestRate.toFixed(2)}{tp('% a year')}</span>
                 <span className="text-xs text-ink-muted block">{PRICING_POLICY_NOTICE}</span>
               </div>
               <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
-                <span className="text-xs font-medium text-ink-muted block">Length</span>
+                <span className="text-xs font-medium text-ink-muted block">{tp('Length')}</span>
                 <span className="money text-lg text-ink dark:text-white">{tenureMonths > 0 ? `${tenureMonths} months` : 'Not available'}</span>
               </div>
               <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
@@ -173,10 +173,10 @@ export default function OpportunityDetailPage() {
             <dl className="pt-3 border-t border-rule dark:border-slate-800 space-y-2 text-sm text-ink-soft dark:text-slate-400">
               <div className="flex justify-between py-1">
                 <dt>How it&apos;s repaid</dt>
-                <dd className="font-semibold text-ink dark:text-slate-200">Monthly EMIs on a reducing balance</dd>
+                <dd className="font-semibold text-ink dark:text-slate-200">{tp('Monthly EMIs on a reducing balance')}</dd>
               </div>
               <div className="flex justify-between py-1">
-                <dt>Total the borrower repays</dt>
+                <dt>{tp('Total the borrower repays')}</dt>
                 <dd className="font-semibold text-ink dark:text-slate-200">
                   {totalRepayment > 0 ? `₹${formatRupees(totalRepayment)}` : kfs.totalRepaymentAmount || 'Not available'}
                 </dd>
@@ -188,8 +188,8 @@ export default function OpportunityDetailPage() {
                 </dd>
               </div>
               <div className="flex justify-between py-1">
-                <dt>Most you can lend to one borrower</dt>
-                <dd className="font-semibold text-ink dark:text-slate-200">₹50,000 across all P2P platforms</dd>
+                <dt>{tp('Most you can lend to one borrower')}</dt>
+                <dd className="font-semibold text-ink dark:text-slate-200">{tp('₹50,000 across all P2P platforms')}</dd>
               </div>
             </dl>
           </div>
@@ -199,10 +199,10 @@ export default function OpportunityDetailPage() {
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-ink dark:text-white flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-credit" aria-hidden="true" />
-                About the borrower
+                {tp('About the borrower')}
               </h2>
               <span className="text-sm text-ink-muted">
-                Code {opp.anonymizedBorrowerCode || `B-${opp.id}`}
+                {tp('Code')} {opp.anonymizedBorrowerCode || `B-${opp.id}`}
               </span>
             </div>
 
@@ -212,24 +212,24 @@ export default function OpportunityDetailPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
               <div className="p-3 rounded-lg border border-rule dark:border-slate-800 bg-paper dark:bg-slate-800/40">
-                <span className="text-xs font-medium text-ink-muted block">Industry</span>
+                <span className="text-xs font-medium text-ink-muted block">{tp('Industry')}</span>
                 <span className="text-sm font-semibold text-ink dark:text-slate-200">
                   {opp.borrowerIndustry || 'Not disclosed'}
                 </span>
               </div>
               <div className="p-3 rounded-lg border border-rule dark:border-slate-800 bg-paper dark:bg-slate-800/40">
-                <span className="text-xs font-medium text-ink-muted block">Income band and city</span>
+                <span className="text-xs font-medium text-ink-muted block">{tp('Income band and city')}</span>
                 <span className="text-sm font-semibold text-ink dark:text-slate-200">
                   {opp.borrowerIncomeBracket || 'Income not assessed'} ({opp.borrowerCityTier || 'Not disclosed'})
                 </span>
               </div>
               <div className="p-3 rounded-lg border border-rule dark:border-slate-800 bg-paper dark:bg-slate-800/40">
-                <span className="text-xs font-medium text-ink-muted block">Our internal score</span>
+                <span className="text-xs font-medium text-ink-muted block">{tp('Our internal score')}</span>
                 <span className="text-sm font-semibold text-ink dark:text-slate-200">
                   {opp.internalScore ?? 'Not assessed'}
                 </span>
                 <span className="block text-xs text-ink-muted">
-                  Not a credit bureau score{opp.assessedAt ? `; assessed ${String(opp.assessedAt).slice(0, 10)}` : ''}
+                  {tp('Not a credit bureau score')}{opp.assessedAt ? `; assessed ${String(opp.assessedAt).slice(0, 10)}` : ''}
                 </span>
               </div>
             </div>
@@ -243,7 +243,7 @@ export default function OpportunityDetailPage() {
           <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
             <div>
               <span className="text-sm font-medium text-ink-muted block mb-1">
-                Funded so far
+                {tp('Funded so far')}
               </span>
               <Money rupees={fundedPrincipal} size="xl" />
               <p className="text-sm text-ink-muted mt-1">
@@ -260,11 +260,11 @@ export default function OpportunityDetailPage() {
 
             <dl className="p-3 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-sm text-ink dark:text-brand-100 space-y-1">
               <div className="flex justify-between font-semibold">
-                <dt>Still needed</dt>
+                <dt>{tp('Still needed')}</dt>
                 <dd>₹{formatRupees(remainingPrincipal)}</dd>
               </div>
               <div className="flex justify-between text-ink-muted">
-                <dt>Most you can lend to this borrower</dt>
+                <dt>{tp('Most you can lend to this borrower')}</dt>
                 <dd>₹50,000</dd>
               </div>
             </dl>
@@ -282,16 +282,16 @@ export default function OpportunityDetailPage() {
               className="w-full py-3 rounded-xl text-base font-semibold bg-brand-600 text-white hover:bg-brand-700 flex items-center justify-center gap-2"
             >
               <Coins className="w-4 h-4" aria-hidden="true" />
-              Fund this loan
+              {tp('Fund this loan')}
             </button>
             )}
 
             <ul className="text-sm text-ink-muted space-y-1">
               <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-credit" aria-hidden="true" /> You choose the amount and confirm it yourself
+                <CheckCircle2 className="w-4 h-4 text-credit" aria-hidden="true" /> {tp('You choose the amount and confirm it yourself')}
               </li>
               <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-credit" aria-hidden="true" /> You and the borrower both sign the agreement
+                <CheckCircle2 className="w-4 h-4 text-credit" aria-hidden="true" /> {tp('You and the borrower both sign the agreement')}
               </li>
             </ul>
           </div>

@@ -50,7 +50,7 @@ const FUNDING_RANGES: Record<string, [number, number] | null> = {
 };
 
 export default function LenderMarketplacePage() {
-  const { t } = useI18n();
+  const { t, tp, tpv } = useI18n();
   const [listings, setListings] = useState<any[]>([]);
   const kycVerified = useLenderKycVerified();
   const [loading, setLoading] = useState<boolean>(true);
@@ -145,10 +145,10 @@ export default function LenderMarketplacePage() {
       {/* Page Header */}
       <LenderPageHeader
         title={t('l.mkt.title')}
-        description={`Loans checked by our credit team. Choose the ones you want to fund. Interest rates: ${PRICING_POLICY_NOTICE.toLowerCase()}`}
+        description={tpv('Loans checked by our credit team. Choose the ones you want to fund. Interest rates: {notice}', { notice: tp(PRICING_POLICY_NOTICE).toLowerCase() })}
         badge={
           <span className="inline-flex items-center gap-1 rounded-full bg-credit-soft px-2.5 py-0.5 text-xs font-semibold text-credit">
-            {listings.length} open
+            {listings.length} {tp('open')}
           </span>
         }
         actions={
@@ -157,7 +157,7 @@ export default function LenderMarketplacePage() {
               onClick={fetchListings}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               title={t('common.refresh')}
-              aria-label="Refresh loans"
+              aria-label={tp('Refresh loans')}
             >
               <RefreshCw className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -169,20 +169,20 @@ export default function LenderMarketplacePage() {
             </Link>
           </div>
         }
-        breadcrumbs={[{ label: 'Browse loans' }]}
+        breadcrumbs={[{ label: tp('Browse loans') }]}
       />
 
 
       {/* Filter and Search Bar */}
       <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div>
-          <label htmlFor="mk-search" className="block text-sm font-medium text-ink-soft mb-1">Search by purpose or code</label>
+          <label htmlFor="mk-search" className="block text-sm font-medium text-ink-soft mb-1">{tp('Search by purpose or code')}</label>
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
             <input
               type="text"
               id="mk-search"
-              placeholder="e.g. Debt consolidation"
+              placeholder={tp('e.g. Debt consolidation')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
@@ -191,14 +191,14 @@ export default function LenderMarketplacePage() {
         </div>
 
         <div>
-          <label htmlFor="mk-grade" className="block text-sm font-medium text-ink-soft mb-1">Risk grade</label>
+          <label htmlFor="mk-grade" className="block text-sm font-medium text-ink-soft mb-1">{tp('Risk grade')}</label>
           <select
             id="mk-grade"
             value={riskGrade}
             onChange={(e) => setRiskGrade(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
-            <option value="ALL">All grades</option>
+            <option value="ALL">{tp('All grades')}</option>
             <option value="GRADE_A">Grade A (lowest risk)</option>
             <option value="GRADE_B">Grade B (low risk)</option>
             <option value="GRADE_C">Grade C (moderate risk)</option>
@@ -207,36 +207,36 @@ export default function LenderMarketplacePage() {
         </div>
 
         <div>
-          <label htmlFor="mk-tenure" className="block text-sm font-medium text-ink-soft mb-1">Length</label>
+          <label htmlFor="mk-tenure" className="block text-sm font-medium text-ink-soft mb-1">{tp('Length')}</label>
           <select
             id="mk-tenure"
             value={tenure}
             onChange={(e) => setTenure(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
-            <option value="ALL">Any length</option>
-            <option value="3">3 months</option>
-            <option value="6">6 months</option>
-            <option value="12">12 months</option>
-            <option value="24">24 months</option>
-            <option value="36">36 months</option>
+            <option value="ALL">{tp('Any length')}</option>
+            <option value="3">{tp('3 months')}</option>
+            <option value="6">{tp('6 months')}</option>
+            <option value="12">{tp('12 months')}</option>
+            <option value="24">{tp('24 months')}</option>
+            <option value="36">{tp('36 months')}</option>
           </select>
         </div>
 
         <div>
-          <label htmlFor="mk-sort" className="block text-sm font-medium text-ink-soft mb-1">Sort by</label>
+          <label htmlFor="mk-sort" className="block text-sm font-medium text-ink-soft mb-1">{tp('Sort by')}</label>
           <select
             id="mk-sort"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
-            <option value="created_at">Newest first</option>
-            <option value="interest_rate_bps">Highest interest rate</option>
-            <option value="target_principal_paise">Smallest amount</option>
-            <option value="tenure_months">Shortest length</option>
-            <option value="funding_pct">Most funded</option>
-            <option value="internal_score">Highest platform score</option>
+            <option value="created_at">{tp('Newest first')}</option>
+            <option value="interest_rate_bps">{tp('Highest interest rate')}</option>
+            <option value="target_principal_paise">{tp('Smallest amount')}</option>
+            <option value="tenure_months">{tp('Shortest length')}</option>
+            <option value="funding_pct">{tp('Most funded')}</option>
+            <option value="internal_score">{tp('Highest platform score')}</option>
           </select>
         </div>
 
@@ -251,7 +251,7 @@ export default function LenderMarketplacePage() {
             {moreFilters ? 'Fewer filters' : 'More filters: rate, amount, income, purpose, funding'}
           </button>
           {filtersActive && (
-            <button type="button" onClick={clearFilters} className="text-sm text-ink-soft hover:underline">Clear filters</button>
+            <button type="button" onClick={clearFilters} className="text-sm text-ink-soft hover:underline">{tp('Clear filters')}</button>
           )}
         </div>
 
@@ -260,47 +260,47 @@ export default function LenderMarketplacePage() {
             <fieldset className="min-w-0">
               <legend className="block text-sm font-medium text-ink-soft mb-1">Interest rate (% a year)</legend>
               <div className="flex items-center gap-2">
-                <input aria-label="Lowest interest rate" inputMode="decimal" placeholder="From" value={minRate} onChange={(e) => setMinRate(e.target.value)}
+                <input aria-label={tp('Lowest interest rate')} inputMode="decimal" placeholder={tp('From')} value={minRate} onChange={(e) => setMinRate(e.target.value)}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
-                <span className="text-ink-soft text-sm">to</span>
-                <input aria-label="Highest interest rate" inputMode="decimal" placeholder="To" value={maxRate} onChange={(e) => setMaxRate(e.target.value)}
+                <span className="text-ink-soft text-sm">{tp('to')}</span>
+                <input aria-label={tp('Highest interest rate')} inputMode="decimal" placeholder={tp('To')} value={maxRate} onChange={(e) => setMaxRate(e.target.value)}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
               </div>
             </fieldset>
             <fieldset className="min-w-0">
               <legend className="block text-sm font-medium text-ink-soft mb-1">Loan amount (₹)</legend>
               <div className="flex items-center gap-2">
-                <input aria-label="Smallest loan amount" inputMode="numeric" placeholder="From" value={minAmount} onChange={(e) => setMinAmount(e.target.value)}
+                <input aria-label={tp('Smallest loan amount')} inputMode="numeric" placeholder={tp('From')} value={minAmount} onChange={(e) => setMinAmount(e.target.value)}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
-                <span className="text-ink-soft text-sm">to</span>
-                <input aria-label="Largest loan amount" inputMode="numeric" placeholder="To" value={maxAmount} onChange={(e) => setMaxAmount(e.target.value)}
+                <span className="text-ink-soft text-sm">{tp('to')}</span>
+                <input aria-label={tp('Largest loan amount')} inputMode="numeric" placeholder={tp('To')} value={maxAmount} onChange={(e) => setMaxAmount(e.target.value)}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
               </div>
             </fieldset>
             <div>
-              <label htmlFor="mk-income" className="block text-sm font-medium text-ink-soft mb-1">Borrower monthly income</label>
+              <label htmlFor="mk-income" className="block text-sm font-medium text-ink-soft mb-1">{tp('Borrower monthly income')}</label>
               <select id="mk-income" value={incomeBand} onChange={(e) => setIncomeBand(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white">
-                <option value="ALL">Any income</option>
+                <option value="ALL">{tp('Any income')}</option>
                 {INCOME_BRACKETS.map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor="mk-purpose" className="block text-sm font-medium text-ink-soft mb-1">Purpose</label>
+              <label htmlFor="mk-purpose" className="block text-sm font-medium text-ink-soft mb-1">{tp('Purpose')}</label>
               <select id="mk-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white">
-                <option value="ALL">Any purpose</option>
+                <option value="ALL">{tp('Any purpose')}</option>
                 {PURPOSES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor="mk-funding" className="block text-sm font-medium text-ink-soft mb-1">Funded so far</label>
+              <label htmlFor="mk-funding" className="block text-sm font-medium text-ink-soft mb-1">{tp('Funded so far')}</label>
               <select id="mk-funding" value={funding} onChange={(e) => setFunding(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white">
-                <option value="ALL">Any</option>
-                <option value="NEW">Under 25%</option>
-                <option value="MID">25% to 75%</option>
-                <option value="NEAR">Over 75%</option>
+                <option value="ALL">{tp('Any')}</option>
+                <option value="NEW">{tp('Under 25%')}</option>
+                <option value="MID">{tp('25% to 75%')}</option>
+                <option value="NEAR">{tp('Over 75%')}</option>
               </select>
             </div>
           </>
@@ -326,7 +326,7 @@ export default function LenderMarketplacePage() {
             icon={<Filter className="w-6 h-6" />}
             title={t('l.mkt.noMatchTitle')}
             description={t('l.mkt.noMatchBody')}
-            action={{ label: 'Clear filters', onClick: clearFilters }}
+            action={{ label: tp('Clear filters'), onClick: clearFilters }}
           />
         ) : (
           <EmptyState
@@ -381,7 +381,7 @@ export default function LenderMarketplacePage() {
                     </p>
                     {l.expiresAt && (
                       <p className="text-xs text-ink-muted mt-0.5">
-                        Funding closes {new Date(l.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}
+                        {tp('Funding closes')} {new Date(l.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}
                       </p>
                     )}
                   </div>
@@ -389,13 +389,13 @@ export default function LenderMarketplacePage() {
                   {/* Key Financial Badges */}
                   <div className="grid grid-cols-2 gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                     <div>
-                      <span className="text-xs font-medium text-ink-muted block">Loan amount</span>
+                      <span className="text-xs font-medium text-ink-muted block">{tp('Loan amount')}</span>
                       <Money rupees={targetPrincipal} size="md" />
                     </div>
                     <div>
-                      <span className="text-xs font-medium text-ink-muted block">Interest</span>
+                      <span className="text-xs font-medium text-ink-muted block">{tp('Interest')}</span>
                       <span className="money text-lg text-credit">
-                        {interestRate.toFixed(2)}% a year
+                        {interestRate.toFixed(2)}{tp('% a year')}
                       </span>
                     </div>
                   </div>
@@ -403,9 +403,9 @@ export default function LenderMarketplacePage() {
                   {/* Funding Progress Bar */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-ink-muted">{fundingPercent.toFixed(1)}% funded</span>
+                      <span className="text-ink-muted">{fundingPercent.toFixed(1)}{tp('% funded')}</span>
                       <span className="font-semibold text-ink-soft dark:text-slate-300">
-                        ₹{formatRupees(remainingPrincipal)} still needed
+                        ₹{formatRupees(remainingPrincipal)} {tp('still needed')}
                       </span>
                     </div>
                     <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
@@ -420,7 +420,7 @@ export default function LenderMarketplacePage() {
                   <div className="flex items-center gap-1.5 text-xs text-slate-400">
                     <ShieldCheck className="w-3.5 h-3.5 text-brand-600 shrink-0" aria-hidden="true" />
                     <span>
-                      Borrower identity kept private · Internal score {l.internalScore ?? 'not assessed'}
+                      {tp('Borrower identity kept private · Internal score')} {l.internalScore ?? 'not assessed'}
                       {l.assessedAt ? ` (assessed ${String(l.assessedAt).slice(0, 10)})` : ''}
                     </span>
                   </div>

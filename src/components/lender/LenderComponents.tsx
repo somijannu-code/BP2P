@@ -1,4 +1,5 @@
 'use client';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart lender portal components
@@ -47,12 +48,13 @@ export function LenderPageHeader({
   actions,
   breadcrumbs,
 }: LenderPageHeaderProps) {
+  const { tp } = useI18n();
   return (
     <div className="mb-6 space-y-2 border-b border-rule pb-5 dark:border-slate-800">
       {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-ink-muted">
+        <nav aria-label={tp('Breadcrumb')} className="flex items-center gap-1.5 text-xs text-ink-muted">
           <Link href="/lender" className="hover:text-brand-700 transition-colors">
-            Home
+            {tp('Home')}
           </Link>
           {breadcrumbs.map((b, idx) => (
             <React.Fragment key={idx}>
@@ -159,6 +161,7 @@ export function LenderStatCard({
 // 3. Commitment Status Badge
 // -----------------------------------------------------------------------------
 export function CommitmentStatusBadge({ status }: { status: string }) {
+  const { tp } = useI18n();
   switch (status) {
     case 'COMMITTED':
     case 'CONFIRMED_PENDING_MATCH':
@@ -166,7 +169,7 @@ export function CommitmentStatusBadge({ status }: { status: string }) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300/50">
           <CheckCircle2 className="w-3 h-3" />
-          Committed
+          {tp('Committed')}
         </span>
       );
     case 'CLOSED':
@@ -183,7 +186,7 @@ export function CommitmentStatusBadge({ status }: { status: string }) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300/50">
           <Clock className="w-3 h-3" />
-          Waiting for your confirmation
+          {tp('Waiting for your confirmation')}
         </span>
       );
     case 'WITHDRAWN':
@@ -215,6 +218,7 @@ export function CommitmentStatusBadge({ status }: { status: string }) {
 // 4. Risk Grade Badge
 // -----------------------------------------------------------------------------
 export function RiskGradeBadge({ grade }: { grade: string }) {
+  const { tp } = useI18n();
   const normalized = grade?.toUpperCase().replace(/^GRADE_/, '');
   switch (normalized) {
     case 'A':
@@ -239,7 +243,7 @@ export function RiskGradeBadge({ grade }: { grade: string }) {
     case 'E':
       return (
         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300/60">
-          Grade {normalized} (higher risk)
+          {tp('Grade')} {normalized} (higher risk)
         </span>
       );
     default:
@@ -255,18 +259,19 @@ export function RiskGradeBadge({ grade }: { grade: string }) {
 // 5. KYC Status Indicator
 // -----------------------------------------------------------------------------
 export function KycStatusIndicator({ status }: { status: string }) {
+  const { tp } = useI18n();
   if (status === 'ACTIVE' || status === 'VERIFIED') {
     return (
       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
         <ShieldCheck className="w-3.5 h-3.5" />
-        Identity verified
+        {tp('Identity verified')}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
       <AlertTriangle className="w-3.5 h-3.5" />
-      Identity check needed
+      {tp('Identity check needed')}
     </span>
   );
 }
@@ -275,13 +280,13 @@ export function KycStatusIndicator({ status }: { status: string }) {
 // 6. Model A Compliance Banner
 // -----------------------------------------------------------------------------
 export function ModelABanner() {
+  const { tp } = useI18n();
   // Shown where a lender commits (Model A, RBI NBFC-P2P Directions): every commitment is the lender's own choice.
   return (
     <div className="flex items-start gap-3 rounded-xl border border-rule bg-white p-4 text-sm text-ink-soft dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
       <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
       <p>
-        <strong className="font-semibold text-ink dark:text-white">You choose this loan yourself.</strong> Nothing is invested
-        automatically, money is never pooled, and Bankscart does not guarantee repayment. Your principal is at risk.
+        <strong className="font-semibold text-ink dark:text-white">{tp('You choose this loan yourself.')}</strong> <LegalPhrase text={'Nothing is invested automatically, money is never pooled, and Bankscart does not guarantee repayment. Your principal is at risk.'} />
       </p>
     </div>
   );
@@ -301,6 +306,7 @@ export function StatutoryExposureMeter({
   maxCapPaise,
   hasCaCert,
 }: StatutoryExposureMeterProps) {
+  const { tp } = useI18n();
   const utilized = BigInt(utilizedPaise || 0);
   const maxCap = BigInt(maxCapPaise || 100000000n);
   const pct = maxCap > 0n ? Number((utilized * 10000n) / maxCap) / 100 : 0;
@@ -312,7 +318,7 @@ export function StatutoryExposureMeter({
       <div className="flex items-center justify-between text-xs">
         <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
           <Coins className="w-3.5 h-3.5 text-brand-600" aria-hidden="true" />
-          Your P2P lending limit
+          {tp('Your P2P lending limit')}
         </span>
         <span className="font-bold text-slate-900 dark:text-white">
           ₹{utilizedLakhs} lakh of ₹{maxCapLakhs} lakh used ({pct.toFixed(1)}%)
@@ -334,15 +340,15 @@ export function StatutoryExposureMeter({
 
       <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
         <span>
-          Up to <strong>₹50,000</strong> per borrower
+          {tp('Up to')} <strong>₹50,000</strong> {tp('per borrower')}
         </span>
         {hasCaCert ? (
           <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-            Net-worth certificate verified: limit ₹50 lakh
+            {tp('Net-worth certificate verified: limit ₹50 lakh')}
           </span>
         ) : (
           <Link href="/lender/limits" className="text-brand-700 underline underline-offset-2 hover:no-underline">
-            Limit ₹10 lakh. Add a CA net-worth certificate to raise it to ₹50 lakh
+            {tp('Limit ₹10 lakh. Add a CA net-worth certificate to raise it to ₹50 lakh')}
           </Link>
         )}
       </div>

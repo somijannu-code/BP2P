@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Investment Participation Detail & Repayment Schedule View
@@ -31,6 +32,7 @@ import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 export default function InvestmentDetailPage() {
+  const { tp, tpv } = useI18n();
   const params = useParams();
   const id = params?.id as string;
 
@@ -82,7 +84,7 @@ export default function InvestmentDetailPage() {
   if (error || !investment) {
     return (
       <LenderErrorState
-        title="Couldn't load this loan"
+        title={tp('Couldn\'t load this loan')}
         message={error || 'Unable to load investment details.'}
         onRetry={fetchDetails}
       />
@@ -101,7 +103,7 @@ export default function InvestmentDetailPage() {
         description={`${investment.loanPurpose} · borrower ${investment.borrowerCode} · your share ${(investment.shareBps / 100).toFixed(2)}%`}
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-            {investment.currentDpd === 0 ? 'On time' : `${investment.currentDpd} days overdue`}
+            {investment.currentDpd === 0 ? tp('On time') : tpv('{n} days overdue', { n: investment.currentDpd })}
           </span>
         }
         actions={
@@ -109,11 +111,11 @@ export default function InvestmentDetailPage() {
             href="/lender/investments"
             className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors shadow-2xs flex items-center gap-1.5"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to Investments
+            <ArrowLeft className="w-3.5 h-3.5" /> {tp('Back to Investments')}
           </Link>
         }
         breadcrumbs={[
-          { label: 'Active Investments', href: '/lender/investments' },
+          { label: tp('Active Investments'), href: '/lender/investments' },
           { label: investment.agreementNumber },
         ]}
       />
@@ -122,28 +124,28 @@ export default function InvestmentDetailPage() {
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <LenderStatCard
-          label="Committed Capital"
+          label={tp('Committed Capital')}
           value={formatRupees(committedRupees)}
           subtext={`Share: ${(investment.shareBps / 100).toFixed(2)}%`}
           icon={<Wallet className="w-5 h-5" />}
           highlight={true}
         />
         <LenderStatCard
-          label="Outstanding Principal"
+          label={tp('Outstanding Principal')}
           value={formatRupees(outstandingRupees)}
-          subtext="Net unpaid principal"
+          subtext={tp('Net unpaid principal')}
           icon={<Coins className="w-5 h-5" />}
         />
         <LenderStatCard
-          label="Principal Recovered"
+          label={tp('Principal Recovered')}
           value={formatRupees(principalRecoveredRupees)}
-          subtext="Paid back to you"
+          subtext={tp('Paid back to you')}
           icon={<Receipt className="w-5 h-5" />}
         />
         <LenderStatCard
-          label="Interest Earned"
+          label={tp('Interest Earned')}
           value={formatRupees(interestEarnedRupees)}
-          subtext="Realized interest income"
+          subtext={tp('Realized interest income')}
           icon={<TrendingUp className="w-5 h-5" />}
           trend={{ value: `${(investment.interestRateBps / 100).toFixed(2)}% p.a.`, positive: true }}
         />
@@ -155,17 +157,17 @@ export default function InvestmentDetailPage() {
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Calendar className="w-4 h-4 text-indigo-600" />
-              Repayment schedule and your share
+              {tp('Repayment schedule and your share')}
             </h2>
             <p className="text-xs text-slate-500">
-              Each monthly EMI is split between lenders in proportion to what they lent. Your share is {(investment.shareBps / 100).toFixed(2)}%.
+              {tp('Each monthly EMI is split between lenders in proportion to what they lent. Your share is')} {(investment.shareBps / 100).toFixed(2)}%.
             </p>
           </div>
           <Link
             href={`/lender/agreements`}
             className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
           >
-            <FileCheck2 className="w-3.5 h-3.5" /> View Signed Agreement
+            <FileCheck2 className="w-3.5 h-3.5" /> {tp('View Signed Agreement')}
           </Link>
         </div>
 
@@ -174,12 +176,12 @@ export default function InvestmentDetailPage() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
               <tr>
                 <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Due Date</th>
-                <th className="px-4 py-3">Total Installment</th>
-                <th className="px-4 py-3">Principal Component</th>
-                <th className="px-4 py-3">Interest Component</th>
-                <th className="px-4 py-3">Your Share</th>
-                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">{tp('Due Date')}</th>
+                <th className="px-4 py-3">{tp('Total Installment')}</th>
+                <th className="px-4 py-3">{tp('Principal Component')}</th>
+                <th className="px-4 py-3">{tp('Interest Component')}</th>
+                <th className="px-4 py-3">{tp('Your Share')}</th>
+                <th className="px-4 py-3">{tp('Status')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -217,7 +219,7 @@ export default function InvestmentDetailPage() {
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          <Clock className="w-3 h-3" /> Scheduled
+                          <Clock className="w-3 h-3" /> {tp('Scheduled')}
                         </span>
                       )}
                     </td>

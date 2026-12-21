@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Notification preferences panel (Phase 65K) — used on the borrower and lender settings pages.
@@ -24,6 +25,7 @@ interface Prefs { channels: string[]; categories: Category[] }
 const CHANNEL_LABEL: Record<string, string> = { EMAIL: 'Email', SMS: 'SMS', IN_APP: 'In app' };
 
 export default function NotificationPreferencesPanel() {
+  const { tp } = useI18n();
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [draft, setDraft] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export default function NotificationPreferencesPanel() {
         <table className="w-full text-left">
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500">
             <tr>
-              <th className="px-3 py-2">Message type</th>
+              <th className="px-3 py-2">{tp('Message type')}</th>
               {prefs.channels.map((ch) => <th key={ch} className="px-3 py-2 text-center">{CHANNEL_LABEL[ch] || ch}</th>)}
             </tr>
           </thead>

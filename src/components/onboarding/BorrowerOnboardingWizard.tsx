@@ -1,4 +1,5 @@
 'use client';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 import React, { useState } from 'react';
 import { 
@@ -27,6 +28,7 @@ import { checkDevice } from '@/lib/client/device-risk';
 import { AgreeToTerms } from '@/components/ui/TermsConsent';
 
 export default function BorrowerOnboardingWizard() {
+  const { tp } = useI18n();
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     firstName: '',
@@ -154,12 +156,12 @@ export default function BorrowerOnboardingWizard() {
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       <PageHeader
-        title="Verify your identity"
-        description="A few details to confirm who you are. It takes about 5 minutes."
+        title={tp('Verify your identity')}
+        description={tp('A few details to confirm who you are. It takes about 5 minutes.')}
       />
 
       {/* Progress Stepper */}
-      <nav aria-label="Progress" className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
+      <nav aria-label={tp('Progress')} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
         <ol className="flex items-center justify-between gap-2 overflow-x-auto">
           {stepLabels.map((lbl, idx) => {
             const stepNum = idx + 1;
@@ -205,60 +207,60 @@ export default function BorrowerOnboardingWizard() {
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Personal Information (CIDR Match)</h3>
-                <p className="text-xs text-slate-500">Provide official identity details as recorded in DigiLocker / Aadhaar.</p>
+                <p className="text-xs text-slate-500">{tp('Provide official identity details as recorded in DigiLocker / Aadhaar.')}</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                  label="First Name"
+                  label={tp('First Name')}
                   value={formData.firstName}
                   onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
                   required
                 />
                 <Input
-                  label="Last Name"
+                  label={tp('Last Name')}
                   value={formData.lastName}
                   onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                   required
                 />
                 <Input
-                  label="Date of Birth"
+                  label={tp('Date of Birth')}
                   type="date"
                   value={formData.dateOfBirth}
                   onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
                   required
                 />
                 <Select
-                  label="Gender"
+                  label={tp('Gender')}
                   value={formData.gender}
                   onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                 >
-                  <option value="MALE">Male</option>
-                  <option value="FEMALE">Female</option>
-                  <option value="OTHER">Other</option>
+                  <option value="MALE">{tp('Male')}</option>
+                  <option value="FEMALE">{tp('Female')}</option>
+                  <option value="OTHER">{tp('Other')}</option>
                 </Select>
                 <div className="sm:col-span-2">
                   <Input
-                    label="Current Residential Address"
+                    label={tp('Current Residential Address')}
                     value={formData.addressLine1}
                     onChange={(e) => setFormData({ ...formData, addressLine1: e.target.value })}
                     required
                   />
                 </div>
                 <Input
-                  label="City"
+                  label={tp('City')}
                   value={formData.city}
                   onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                   required
                 />
                 <Input
-                  label="State"
+                  label={tp('State')}
                   value={formData.state}
                   onChange={(e) => setFormData({ ...formData, state: e.target.value })}
                   required
                 />
                 <Input
-                  label="Pincode"
+                  label={tp('Pincode')}
                   value={formData.pincode}
                   onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
                   maxLength={6}
@@ -278,31 +280,31 @@ export default function BorrowerOnboardingWizard() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Select
-                  label="Occupation Type"
+                  label={tp('Occupation Type')}
                   value={formData.occupationType}
                   onChange={(e) => setFormData({ ...formData, occupationType: e.target.value })}
                 >
-                  <option value="" disabled>Choose one</option>
-                  <option value="SALARIED">Salaried Employee</option>
-                  <option value="SELF_EMPLOYED_PROFESSIONAL">Self Employed Professional</option>
-                  <option value="BUSINESS">Business / Trader</option>
-                  <option value="RETIRED">Retired</option>
+                  <option value="" disabled>{tp('Choose one')}</option>
+                  <option value="SALARIED">{tp('Salaried Employee')}</option>
+                  <option value="SELF_EMPLOYED_PROFESSIONAL">{tp('Self Employed Professional')}</option>
+                  <option value="BUSINESS">{tp('Business / Trader')}</option>
+                  <option value="RETIRED">{tp('Retired')}</option>
                 </Select>
 
                 <Select
-                  label="Primary Source of Funds"
+                  label={tp('Primary Source of Funds')}
                   value={formData.sourceOfFunds}
                   onChange={(e) => setFormData({ ...formData, sourceOfFunds: e.target.value })}
                 >
-                  <option value="" disabled>Choose one</option>
-                  <option value="SALARY">Salary / Wages</option>
-                  <option value="BUSINESS_PROFITS">Business Revenue</option>
-                  <option value="INVESTMENT_INCOME">Investment Income</option>
+                  <option value="" disabled>{tp('Choose one')}</option>
+                  <option value="SALARY">{tp('Salary / Wages')}</option>
+                  <option value="BUSINESS_PROFITS">{tp('Business Revenue')}</option>
+                  <option value="INVESTMENT_INCOME">{tp('Investment Income')}</option>
                 </Select>
 
                 <div className="sm:col-span-2">
                   <Input
-                    label="Declared Annual Income (₹)"
+                    label={tp('Declared Annual Income (₹)')}
                     type="number"
                     value={formData.annualIncome}
                     onChange={(e) => setFormData({ ...formData, annualIncome: e.target.value })}
@@ -322,7 +324,7 @@ export default function BorrowerOnboardingWizard() {
                   <div className="text-xs text-slate-700 dark:text-slate-300">
                     <span className="font-semibold block">Politically Exposed Person (PEP) Declaration</span>
                     <span className="text-slate-500 block text-xs mt-0.5">
-                      Tick if you or a close relative holds a prominent public office.
+                      {tp('Tick if you or a close relative holds a prominent public office.')}
                     </span>
                   </div>
                 </label>
@@ -335,16 +337,16 @@ export default function BorrowerOnboardingWizard() {
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Banking & Direct Tax Coordinates</h3>
-                <p className="text-xs text-slate-500">Linked bank account for penny-drop verification and eNACH mandate.</p>
+                <p className="text-xs text-slate-500">{tp('Linked bank account for penny-drop verification and eNACH mandate.')}</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
                   <Input
-                    label="Permanent Account Number (PAN)"
+                    label={tp('Permanent Account Number (PAN)')}
                     value={formData.pan}
                     onChange={(e) => setFormData({ ...formData, pan: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
-                    helperText="Your personal PAN: 5 letters, 4 digits, 1 letter"
+                    helperText={tp('Your personal PAN: 5 letters, 4 digits, 1 letter')}
                     error={formData.pan.length === 10 && !panValid ? 'This is not a valid PAN format.' : undefined}
                     maxLength={10}
                     autoComplete="off"
@@ -354,14 +356,14 @@ export default function BorrowerOnboardingWizard() {
                 </div>
 
                 <Input
-                  label="Bank Account Number"
+                  label={tp('Bank Account Number')}
                   value={formData.bankAccount}
                   onChange={(e) => setFormData({ ...formData, bankAccount: e.target.value })}
                   required
                 />
 
                 <Input
-                  label="Bank IFSC Code"
+                  label={tp('Bank IFSC Code')}
                   value={formData.bankIfsc}
                   onChange={(e) => setFormData({ ...formData, bankIfsc: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
                   error={formData.bankIfsc.length === 11 && !ifscValid ? 'This is not a valid IFSC.' : undefined}
@@ -380,8 +382,8 @@ export default function BorrowerOnboardingWizard() {
           {step === 5 && (
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-                <h3 className="text-base font-semibold text-ink dark:text-slate-100">Your consents</h3>
-                <p className="text-sm text-ink-muted">One tick covers the uses of your data listed in the consent. Open it to read each one.</p>
+                <h3 className="text-base font-semibold text-ink dark:text-slate-100">{tp('Your consents')}</h3>
+                <p className="text-sm text-ink-muted">{tp('One tick covers the uses of your data listed in the consent. Open it to read each one.')}</p>
               </div>
 
               {/* One affirmative tick (never pre-ticked) accepts every mandatory consent; each purpose is listed in the popup. */}
@@ -395,12 +397,12 @@ export default function BorrowerOnboardingWizard() {
                 }
                 prefix="I have read and agree to the"
                 linkLabel="terms and data consents"
-                title="Terms and data consents"
+                title={tp('Terms and data consents')}
               >
                 <p>By ticking the box you confirm each of the following (Digital Personal Data Protection Act, 2023):</p>
                 <ol>
                   <li>I accept the Terms of Service and how borrowing works on Bankscart (Model A).</li>
-                  <li>I have read the Privacy Notice and my rights under the DPDP Act, 2023.</li>
+                  <li><LegalPhrase text={'I have read the Privacy Notice and my rights under the DPDP Act, 2023.'} /></li>
                   <li>You may verify my identity, including a search of the Central KYC (CKYC) registry.</li>
                   <li>You may check my PAN and name with the Income Tax Department (via NSDL).</li>
                   <li>You may confirm my bank account with a small test credit (IMPS penny drop) and a name match.</li>
@@ -415,7 +417,7 @@ export default function BorrowerOnboardingWizard() {
           {/* Step 6: KYC result */}
           {step === 6 && (
             <div className="space-y-4">
-              {result ? <KycOutcomePanel outcome={result} /> : <p className="text-xs text-slate-500">No result yet.</p>}
+              {result ? <KycOutcomePanel outcome={result} /> : <p className="text-xs text-slate-500">{tp('No result yet.')}</p>}
             </div>
           )}
         </CardContent>

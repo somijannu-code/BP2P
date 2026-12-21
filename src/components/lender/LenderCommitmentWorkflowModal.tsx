@@ -1,4 +1,5 @@
 'use client';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 import React, { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
@@ -44,6 +45,7 @@ export function LenderCommitmentWorkflowModal({
   listing,
   onCommitmentSuccess,
 }: LenderCommitmentWorkflowModalProps) {
+  const { tp } = useI18n();
   const [step, setStep] = useState<number>(1);
   const [amountRupees, setAmountRupees] = useState<number>(10000);
   const [loading, setLoading] = useState<boolean>(false);
@@ -217,7 +219,7 @@ export function LenderCommitmentWorkflowModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Fund this loan"
+      title={tp('Fund this loan')}
       description={`Step ${step} of 5 · You choose this loan and the amount yourself`}
       maxWidth="2xl"
     >
@@ -225,11 +227,11 @@ export function LenderCommitmentWorkflowModal({
         {/* Step Indicator */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
           {[
-            { num: 1, title: 'Loan' },
-            { num: 2, title: 'Amount' },
-            { num: 3, title: 'Returns' },
-            { num: 4, title: 'Agree' },
-            { num: 5, title: 'Done' },
+            { num: 1, title: tp('Loan') },
+            { num: 2, title: tp('Amount') },
+            { num: 3, title: tp('Returns') },
+            { num: 4, title: tp('Agree') },
+            { num: 5, title: tp('Done') },
           ].map((s) => (
             <div key={s.num} className="flex items-center gap-1.5" aria-current={step === s.num ? 'step' : undefined}>
               <div
@@ -270,28 +272,28 @@ export function LenderCommitmentWorkflowModal({
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-xs text-ink-muted font-medium block">Loan code</span>
+                  <span className="text-xs text-ink-muted font-medium block">{tp('Loan code')}</span>
                   <span className="text-sm font-semibold text-ink dark:text-slate-100">{borrowerCode}</span>
                 </div>
-                <Badge variant="success" size="sm" dot>Open for funding</Badge>
+                <Badge variant="success" size="sm" dot>{tp('Open for funding')}</Badge>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <div>
-                  <span className="text-xs text-ink-muted block">Loan amount</span>
+                  <span className="text-xs text-ink-muted block">{tp('Loan amount')}</span>
                   <span className="money text-ink dark:text-slate-200">₹{formatRupees(targetPrincipal, false)}</span>
                 </div>
                 <div>
-                  <span className="text-xs text-ink-muted block">Still needed</span>
+                  <span className="text-xs text-ink-muted block">{tp('Still needed')}</span>
                   <span className="money text-credit">₹{formatRupees(remainingPrincipal, false)}</span>
                 </div>
                 <div>
-                  <span className="text-xs text-ink-muted block">Length</span>
-                  <span className="money text-ink dark:text-slate-200">{tenureMonths} months</span>
+                  <span className="text-xs text-ink-muted block">{tp('Length')}</span>
+                  <span className="money text-ink dark:text-slate-200">{tenureMonths} {tp('months')}</span>
                 </div>
                 <div>
-                  <span className="text-xs text-ink-muted block">Interest</span>
-                  <span className="money text-brand-700 dark:text-brand-400">{interestRate}% a year</span>
+                  <span className="text-xs text-ink-muted block">{tp('Interest')}</span>
+                  <span className="money text-brand-700 dark:text-brand-400">{interestRate}{tp('% a year')}</span>
                 </div>
               </div>
             </div>
@@ -300,10 +302,10 @@ export function LenderCommitmentWorkflowModal({
             <div className="p-3 rounded-lg bg-brand-50 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-900/50 text-ink dark:text-brand-100 text-sm space-y-1.5">
               <div className="flex items-center gap-1.5 font-semibold">
                 <ShieldCheck className="w-4 h-4 text-brand-600" aria-hidden="true" />
-                <span>You choose this loan yourself</span>
+                <span>{tp('You choose this loan yourself')}</span>
               </div>
               <p className="leading-relaxed text-ink-soft dark:text-brand-200">
-                Nothing is invested for you automatically, and money is never pooled across loans.
+                {tp('Nothing is invested for you automatically, and money is never pooled across loans.')}
               </p>
             </div>
 
@@ -345,13 +347,13 @@ export function LenderCommitmentWorkflowModal({
                 />
               </div>
               <span id="commit-amount-help" className="text-sm text-ink-muted">
-                Minimum ₹100. Up to ₹50,000 per borrower across all P2P platforms.
+                {tp('Minimum ₹100. Up to ₹50,000 per borrower across all P2P platforms.')}
               </span>
             </div>
 
             {/* Quick Amount Chips */}
             <div className="space-y-1.5">
-              <span className="text-sm font-medium text-ink-muted">Quick amounts</span>
+              <span className="text-sm font-medium text-ink-muted">{tp('Quick amounts')}</span>
               <div className="flex flex-wrap gap-2">
                 {[1000, 5000, 10000, 25000, 50000].map((amt) => (
                   <button
@@ -377,7 +379,7 @@ export function LenderCommitmentWorkflowModal({
             {/* Real-time Limits Feedback Card */}
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-ink-muted">Your amount against the ₹50,000 per-borrower limit</span>
+                <span className="text-ink-muted">{tp('Your amount against the ₹50,000 per-borrower limit')}</span>
                 <span className="font-semibold text-ink dark:text-slate-200">
                   ₹{formatRupees(amountRupees, false)} / ₹50,000
                 </span>
@@ -397,7 +399,7 @@ export function LenderCommitmentWorkflowModal({
 
             <div className="flex justify-between items-center pt-2">
               <Button variant="ghost" size="sm" onClick={() => setStep(1)} leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
-                Back
+                {tp('Back')}
               </Button>
               <Button
                 variant="primary"
@@ -418,32 +420,32 @@ export function LenderCommitmentWorkflowModal({
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-ink dark:text-slate-200">
-                  Expected returns
+                  {tp('Expected returns')}
                 </span>
-                <Badge variant="info" size="sm">Estimate only</Badge>
+                <Badge variant="info" size="sm">{tp('Estimate only')}</Badge>
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-ink-muted block">You lend</span>
+                  <span className="text-xs text-ink-muted block">{tp('You lend')}</span>
                   <span className="money text-ink dark:text-slate-100">
                     ₹{formatRupees(amountRupees, false)}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-ink-muted block">Interest rate</span>
+                  <span className="text-xs text-ink-muted block">{tp('Interest rate')}</span>
                   <span className="money text-brand-700 dark:text-brand-400">
-                    {previewData.indicativeAnnualRatePercent}% a year
+                    {previewData.indicativeAnnualRatePercent}{tp('% a year')}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-ink-muted block">Expected interest</span>
+                  <span className="text-xs text-ink-muted block">{tp('Expected interest')}</span>
                   <span className="money text-credit">
                     ₹{formatRupees(Number(previewData.indicativeTotalInterestPaise) / 100, false)}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-ink-muted block">Expected total back</span>
+                  <span className="text-xs text-ink-muted block">{tp('Expected total back')}</span>
                   <span className="money text-ink dark:text-slate-100">
                     ₹{formatRupees(Number(previewData.indicativeTotalReceivablePaise) / 100, false)}
                   </span>
@@ -451,9 +453,9 @@ export function LenderCommitmentWorkflowModal({
               </div>
 
               <div className="p-2 rounded bg-slate-100 dark:bg-slate-800/80 flex justify-between items-center">
-                <span className="text-ink-muted">Expected monthly instalment</span>
+                <span className="text-ink-muted">{tp('Expected monthly instalment')}</span>
                 <span className="money text-ink dark:text-slate-200">
-                  ₹{formatRupees(Number(previewData.indicativeMonthlyEmiPaise) / 100, false)} / month
+                  ₹{formatRupees(Number(previewData.indicativeMonthlyEmiPaise) / 100, false)} {tp('/ month')}
                 </span>
               </div>
             </div>
@@ -462,12 +464,12 @@ export function LenderCommitmentWorkflowModal({
             <div className="p-3 rounded-lg bg-caution-soft border border-caution/30 text-ink dark:text-amber-300 leading-relaxed space-y-1">
               <div className="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle className="w-4 h-4 text-caution shrink-0" aria-hidden="true" />
-                <span>Returns are not guaranteed</span>
+                <span>{tp('Returns are not guaranteed')}</span>
               </div>
               <p>
                 These figures are estimates. If the borrower doesn&apos;t repay, you can lose some or all of your money.{' '}
                 {previewData.simulationDisclaimer && (
-                  <TermsLink label="Read the full notice" title="About these estimates">
+                  <TermsLink label={tp('Read the full notice')} title={tp('About these estimates')}>
                     <p>{previewData.simulationDisclaimer}</p>
                   </TermsLink>
                 )}
@@ -476,7 +478,7 @@ export function LenderCommitmentWorkflowModal({
 
             <div className="flex justify-between items-center pt-2">
               <Button variant="ghost" size="sm" onClick={() => setStep(2)} leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
-                Back
+                {tp('Back')}
               </Button>
               <Button
                 variant="primary"
@@ -502,23 +504,23 @@ export function LenderCommitmentWorkflowModal({
                 setConsentAggregateCap(v);
               }}
               linkLabel="lending terms"
-              title="Lending terms"
+              title={tp('Lending terms')}
               suffix="for this commitment."
             >
               <p>By agreeing, you confirm each of the following for this commitment. RBI NBFC-P2P Directions, 2025 require you to accept them yourself; nothing is ticked for you.</p>
               <h3>1. You chose this loan yourself (Model A, para 34)</h3>
-              <p>I have independently reviewed and affirmatively selected this specific individual borrower. I understand that automated portfolio pooling, auto-invest and blind allocation are not allowed.</p>
+              <p><LegalPhrase text={'I have independently reviewed and affirmatively selected this specific individual borrower. I understand that automated portfolio pooling, auto-invest and blind allocation are not allowed.'} /></p>
               <h3>2. Risk and no guarantee (para 46)</h3>
-              <p>Peer-to-peer lending is not an assured-return product and I may lose all of my principal. Bankscart does not assure or guarantee return of principal or interest.</p>
+              <p><LegalPhrase text={'Peer-to-peer lending is not an assured-return product and I may lose all of my principal. Bankscart does not assure or guarantee return of principal or interest.'} /></p>
               <h3>3. Limit per borrower (para 28)</h3>
-              <p>My total exposure to this borrower across all P2P platforms, including this commitment, does not exceed ₹50,000.</p>
+              <p><LegalPhrase text={'My total exposure to this borrower across all P2P platforms, including this commitment, does not exceed ₹50,000.'} /></p>
               <h3>4. Overall limit (para 26)</h3>
-              <p>My total P2P exposure across all platforms does not exceed ₹50,00,000, and does not exceed ₹10,00,000 without a certificate from a practising Chartered Accountant confirming my net worth.</p>
+              <p><LegalPhrase text={'My total P2P exposure across all platforms does not exceed ₹50,00,000, and does not exceed ₹10,00,000 without a certificate from a practising Chartered Accountant confirming my net worth.'} /></p>
             </AgreeToTerms>
 
             <div className="flex justify-between items-center pt-2">
               <Button variant="ghost" size="sm" onClick={() => setStep(3)} leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
-                Back
+                {tp('Back')}
               </Button>
               <Button
                 variant="primary"
@@ -547,10 +549,10 @@ export function LenderCommitmentWorkflowModal({
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <h3 className="text-base font-semibold text-emerald-900 dark:text-emerald-200">
-                Commitment recorded
+                {tp('Commitment recorded')}
               </h3>
               <p className="text-emerald-800 dark:text-emerald-300">
-                You committed <strong className="money">₹{formatRupees(amountRupees, false)}</strong> to this loan. It&apos;s saved in
+                {tp('You committed')} <strong className="money">₹{formatRupees(amountRupees, false)}</strong> to this loan. It&apos;s saved in
                 the platform&apos;s audit record.
               </p>
             </div>
@@ -558,19 +560,19 @@ export function LenderCommitmentWorkflowModal({
             {/* Audit Details Card */}
             <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
               <div className="flex justify-between items-center">
-                <span className="text-ink-muted">Commitment ID</span>
+                <span className="text-ink-muted">{tp('Commitment ID')}</span>
                 <span className="font-mono font-bold text-xs text-slate-800 dark:text-slate-200">
                   {confirmedCommitment.commitmentUuid || confirmedCommitment.id}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-ink-muted">Status</span>
-                <Badge variant="success" size="sm" dot>Committed</Badge>
+                <span className="text-ink-muted">{tp('Status')}</span>
+                <Badge variant="success" size="sm" dot>{tp('Committed')}</Badge>
               </div>
               {confirmedCommitment.consentHash && (
                 <div className="space-y-1 pt-1 border-t border-slate-200 dark:border-slate-800">
                   <div className="flex justify-between items-center">
-                    <span className="text-ink-muted">Record of your agreement</span>
+                    <span className="text-ink-muted">{tp('Record of your agreement')}</span>
                     <button
                       type="button"
                       onClick={handleCopyHash}
@@ -591,10 +593,10 @@ export function LenderCommitmentWorkflowModal({
             <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs space-y-1">
               <div className="flex items-center gap-1.5 font-semibold">
                 <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
-                <span>Sandbox: no money has moved</span>
+                <span>{tp('Sandbox: no money has moved')}</span>
               </div>
               <p className="leading-relaxed">
-                This is a test commitment. No money was transferred or reserved.
+                {tp('This is a test commitment. No money was transferred or reserved.')}
               </p>
             </div>
 

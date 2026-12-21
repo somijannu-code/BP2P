@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Lender Account Settings & Security Management
@@ -29,6 +30,7 @@ import {
 } from 'lucide-react';
 
 export default function LenderSettingsPage() {
+  const { tp } = useI18n();
   const router = useRouter();
   const [email, setEmail] = useState<string>('');
   const [participantId, setParticipantId] = useState<string | null>(null);
@@ -159,14 +161,14 @@ export default function LenderSettingsPage() {
   return (
     <div className="space-y-6">
       <LenderPageHeader
-        title="Settings"
-        description="Sign out of other devices, reset your password, and see or withdraw the consents you have given (DPDP Act 2023)."
+        title={tp('Settings')}
+        description={tp('Sign out of other devices, reset your password, and see or withdraw the consents you have given (DPDP Act 2023).')}
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-            <ShieldCheck className="w-3.5 h-3.5" /> Server-Verified Sessions
+            <ShieldCheck className="w-3.5 h-3.5" /> {tp('Server-Verified Sessions')}
           </span>
         }
-        breadcrumbs={[{ label: 'Settings' }]}
+        breadcrumbs={[{ label: tp('Settings') }]}
       />
 
 
@@ -180,12 +182,12 @@ export default function LenderSettingsPage() {
 
           <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs space-y-2">
             <div className="flex justify-between">
-              <span className="text-slate-500">Authenticated Role:</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">LENDER</span>
+              <span className="text-slate-500">{tp('Authenticated Role:')}</span>
+              <span className="font-bold text-slate-800 dark:text-slate-200">{tp('LENDER')}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">CSRF Defense Token:</span>
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">✓ Server-Bound Cookie Verification</span>
+              <span className="text-slate-500">{tp('CSRF Defense Token:')}</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">{tp('✓ Server-Bound Cookie Verification')}</span>
             </div>
             <div className="pt-2 flex justify-end">
               <button
@@ -224,7 +226,7 @@ export default function LenderSettingsPage() {
           <form onSubmit={handleRequestPasswordRecovery} className="space-y-4 text-xs">
             <div>
               <label className="block text-xs font-bold text-slate-500 mb-1">
-                Account Email for Single-Use Password Reset Token
+                {tp('Account Email for Single-Use Password Reset Token')}
               </label>
               <input
                 type="email"
@@ -269,7 +271,7 @@ export default function LenderSettingsPage() {
 
           <div className="space-y-3 text-xs">
             {purposes.length === 0 ? (
-              <p className="text-ink-muted">Loading your consents…</p>
+              <p className="text-ink-muted">{tp('Loading your consents…')}</p>
             ) : (
               purposes.slice(0, 4).map((p: any) => (
                 <div
@@ -325,8 +327,8 @@ export default function LenderSettingsPage() {
       {/* Notification preferences (Phase 65K) */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
         <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">Notification preferences</h2>
-          <p className="text-xs text-slate-500">Choose which optional messages you receive and how. Funding, repayment, agreement, security and regulatory notices are always sent.</p>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">{tp('Notification preferences')}</h2>
+          <p className="text-xs text-slate-500">{tp('Choose which optional messages you receive and how. Funding, repayment, agreement, security and regulatory notices are always sent.')}</p>
         </div>
         <NotificationPreferencesPanel />
       </div>

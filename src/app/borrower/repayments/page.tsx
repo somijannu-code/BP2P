@@ -6,7 +6,7 @@
 // Enforces Model A Escrow Segregation & Reducing Balance Amortization
 // =============================================================================
 
-import { humanizeCode, formatIndiaDate } from '@/lib/ui/format';
+import { humanizeCode, formatIndiaDate, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import {
   BorrowerPageHeader,
@@ -26,7 +26,7 @@ import { BorrowerPayoffPanel } from '@/components/borrower/BorrowerPayoffPanel';
 import { BorrowerNoDuesPanel } from '@/components/borrower/BorrowerNoDuesPanel';
 import { LatePaymentChargeNotice } from '@/components/borrower/LatePaymentChargeNotice';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { useI18n } from '@/lib/i18n/client';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 interface ServicingDashboard {
   activeLoansCount?: number;
@@ -42,7 +42,7 @@ interface ServicingDashboard {
 }
 
 export default function BorrowerRepaymentsPage() {
-  const { t } = useI18n();
+  const { t, tp } = useI18n();
   const [dashboard, setDashboard] = useState<ServicingDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -118,12 +118,12 @@ export default function BorrowerRepaymentsPage() {
       <BorrowerPageHeader
         title={t('b.pay.title')}
         description={t('b.pay.description')}
-        breadcrumbs={[{ label: 'Pay EMI' }]}
+        breadcrumbs={[{ label: tp('Pay EMI') }]}
         actions={
           <button
             onClick={fetchServicingData}
             disabled={loading}
-            aria-label="Refresh"
+            aria-label={tp('Refresh')}
             className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-600' : ''}`} />
@@ -144,8 +144,8 @@ export default function BorrowerRepaymentsPage() {
       {/* Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <BorrowerStatCard
-          label="Next EMI"
-          value={nextDue ? `₹${nextDueRupees.toLocaleString('en-IN')}` : '₹0'}
+          label={tp('Next EMI')}
+          value={nextDue ? formatInr(nextDueRupees) : '₹0'}
           subtext={
             nextDue
               ? `Due ${formatIndiaDate(nextDue.dueDate)}`
@@ -155,19 +155,19 @@ export default function BorrowerRepaymentsPage() {
           highlight={Boolean(nextDue)}
         />
         <BorrowerStatCard
-          label="Still to repay"
-          value={`₹${outstandingRupees.toLocaleString('en-IN')}`}
-          subtext="Principal across your loans"
+          label={tp('Still to repay')}
+          value={formatInr(outstandingRupees)}
+          subtext={tp('Principal across your loans')}
           icon={<DollarSign className="w-5 h-5 text-slate-600" />}
         />
         <BorrowerStatCard
-          label="Active loans"
+          label={tp('Active loans')}
           value={(dashboard?.activeLoansCount || 0).toString()}
-          subtext="Being repaid"
+          subtext={tp('Being repaid')}
           icon={<CreditCard className="w-5 h-5 text-slate-600" />}
         />
         <BorrowerStatCard
-          label="Overdue EMIs"
+          label={tp('Overdue EMIs')}
           value={String(dashboard?.overdueInstallmentsCount || 0)}
           subtext={(dashboard?.overdueInstallmentsCount || 0) > 0 ? 'Pay now to avoid late charges' : 'You are up to date'}
           icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />}
@@ -180,10 +180,10 @@ export default function BorrowerRepaymentsPage() {
           <Building className="w-5 h-5 text-blue-600 shrink-0" />
           <div>
             <h2 className="font-semibold text-ink dark:text-white text-sm">
-              Where your EMI goes
+              {tp('Where your EMI goes')}
             </h2>
             <p className="text-ink-muted text-sm mt-0.5">
-              Your EMI is paid into an escrow account run by a trustee, then passed to each lender in proportion to what they lent. No escrow bank or trustee has been appointed yet: this is a sandbox payment simulation and no real money moves.
+              <LegalPhrase text={'Your EMI is paid into an escrow account run by a trustee, then passed to each lender in proportion to what they lent. No escrow bank or trustee has been appointed yet: this is a sandbox payment simulation and no real money moves.'} />
             </p>
           </div>
         </div>
@@ -193,7 +193,7 @@ export default function BorrowerRepaymentsPage() {
             onClick={goToPayPanel}
             className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors shrink-0"
           >
-            Pay next EMI · ₹{nextDueRupees.toLocaleString('en-IN')}
+            Pay next EMI · {formatInr(nextDueRupees)}
           </button>
         )}
       </div>
@@ -202,34 +202,34 @@ export default function BorrowerRepaymentsPage() {
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-ink dark:text-white">
-            All instalments
+            {tp('All instalments')}
           </h2>
-          <span className="text-xs text-ink-muted">Oldest first</span>
+          <span className="text-xs text-ink-muted">{tp('Oldest first')}</span>
         </div>
 
         {loading ? (
           <div className="p-8 text-center text-slate-500 text-xs">
             <RefreshCw className="w-5 h-5 animate-spin mx-auto text-blue-600 mb-2" />
-            <span>Loading your instalments…</span>
+            <span>{tp('Loading your instalments…')}</span>
           </div>
         ) : !dashboard?.schedules || dashboard.schedules.length === 0 ? (
           <div className="p-8 text-center text-slate-400 text-xs">
             <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
-            <span>No instalments yet. Your EMI schedule appears here once a loan is paid out to you.</span>
+            <span>{tp('No instalments yet. Your EMI schedule appears here once a loan is paid out to you.')}</span>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-xs font-semibold">
-                  <th className="py-2.5 px-3">Loan</th>
-                  <th className="py-2.5 px-3">EMI</th>
-                  <th className="py-2.5 px-3">Due</th>
-                  <th className="py-2.5 px-3">Principal</th>
-                  <th className="py-2.5 px-3">Interest</th>
-                  <th className="py-2.5 px-3">Total</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3 text-right"><span className="sr-only">Action</span></th>
+                  <th className="py-2.5 px-3">{tp('Loan')}</th>
+                  <th className="py-2.5 px-3">{tp('EMI')}</th>
+                  <th className="py-2.5 px-3">{tp('Due')}</th>
+                  <th className="py-2.5 px-3">{tp('Principal')}</th>
+                  <th className="py-2.5 px-3">{tp('Interest')}</th>
+                  <th className="py-2.5 px-3">{tp('Total')}</th>
+                  <th className="py-2.5 px-3">{tp('Status')}</th>
+                  <th className="py-2.5 px-3 text-right"><span className="sr-only">{tp('Action')}</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -252,13 +252,13 @@ export default function BorrowerRepaymentsPage() {
                         {formatIndiaDate(row.due_date)}
                       </td>
                       <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
-                        ₹{pRupees.toLocaleString('en-IN')}
+                        {formatInr(pRupees)}
                       </td>
                       <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
-                        ₹{iRupees.toLocaleString('en-IN')}
+                        {formatInr(iRupees)}
                       </td>
                       <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
-                        ₹{tRupees.toLocaleString('en-IN')}
+                        {formatInr(tRupees)}
                       </td>
                       <td className="py-3 px-3">
                         <span

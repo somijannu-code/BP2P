@@ -1,13 +1,13 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // Phase 73: banded borrower profile, anonymous funding history, fees up front and the lender's own
 // exposure for one listing. Information only (Model A): nothing here suggests or chooses a loan.
 import React, { useEffect, useState } from 'react';
-import { formatRupees } from '@/lib/utils';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInrFromPaise } from '@/lib/ui/format';
 import { Info, Receipt, Users, PieChart } from 'lucide-react';
 
-const rupees = (paise: string | number | null | undefined) => `₹${formatRupees(Number(paise || 0) / 100)}`;
+const rupees = (paise: string | number | null | undefined) => formatInrFromPaise(paise || 0);
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -22,6 +22,7 @@ const card = 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white 
 const heading = 'text-lg font-semibold text-ink dark:text-white flex items-center gap-2';
 
 export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId: string; refreshKey?: number }) {
+  const { tp } = useI18n();
   const [data, setData] = useState<any | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -34,7 +35,7 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
     return () => { alive = false; };
   }, [listingId, refreshKey]);
 
-  if (failed) return <p className="text-sm text-ink-muted">More details about this loan could not be loaded right now.</p>;
+  if (failed) return <p className="text-sm text-ink-muted">{tp('More details about this loan could not be loaded right now.')}</p>;
   if (!data) return <div className="h-40 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" aria-hidden="true" />;
 
   const p = data.borrowerProfile;
@@ -45,36 +46,36 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
   return (
     <>
       <section className={card} aria-labelledby="li-profile">
-        <h2 id="li-profile" className={heading}><Info className="w-5 h-5 text-brand-600" aria-hidden="true" /> Borrower profile in bands</h2>
+        <h2 id="li-profile" className={heading}><Info className="w-5 h-5 text-brand-600" aria-hidden="true" /> {tp('Borrower profile in bands')}</h2>
         <p className="text-sm text-ink-muted">Ranges only. The borrower&apos;s identity is shared only after you commit and the borrower has agreed to it.</p>
         <dl className="divide-y divide-rule dark:divide-slate-800">
-          <Row label="Platform score and grade" value={p.assessed ? `${p.platformScore} · ${humanizeCode(p.riskGrade || '')}` : 'Not assessed'} />
-          <Row label="Monthly income" value={p.incomeBand || 'Not assessed'} />
-          <Row label="Existing EMIs" value={p.existingObligationsBand || 'Not assessed'} />
-          <Row label="EMIs as a share of income, after this loan" value={p.foirAfterThisLoanBand || 'Not assessed'} />
-          <Row label="Work" value={p.employmentType ? `${p.employmentType}${p.employmentLength ? `, ${p.employmentLength.toLowerCase()}` : ''}` : 'Not given'} />
-          <Row label="City" value={p.cityTier ? humanizeCode(p.cityTier) : 'Not given'} />
+          <Row label={tp('Platform score and grade')} value={p.assessed ? `${p.platformScore} · ${humanizeCode(p.riskGrade || '')}` : 'Not assessed'} />
+          <Row label={tp('Monthly income')} value={p.incomeBand || 'Not assessed'} />
+          <Row label={tp('Existing EMIs')} value={p.existingObligationsBand || 'Not assessed'} />
+          <Row label={tp('EMIs as a share of income, after this loan')} value={p.foirAfterThisLoanBand || 'Not assessed'} />
+          <Row label={tp('Work')} value={p.employmentType ? `${p.employmentType}${p.employmentLength ? `, ${p.employmentLength.toLowerCase()}` : ''}` : 'Not given'} />
+          <Row label={tp('City')} value={p.cityTier ? humanizeCode(p.cityTier) : 'Not given'} />
         </dl>
         <p className="text-xs text-ink-muted">{p.scoreLabel}.</p>
       </section>
 
       <section className={card} aria-labelledby="li-funding">
-        <h2 id="li-funding" className={heading}><Users className="w-5 h-5 text-brand-600" aria-hidden="true" /> Funding so far</h2>
+        <h2 id="li-funding" className={heading}><Users className="w-5 h-5 text-brand-600" aria-hidden="true" /> {tp('Funding so far')}</h2>
         <p className="text-sm text-ink-soft">
           {f.lendersCommitted === 0
             ? 'No lender has committed yet.'
             : `${f.lendersCommitted} ${f.lendersCommitted === 1 ? 'lender has' : 'lenders have'} committed ${rupees(f.committedPaise)} of ${rupees(f.targetPaise)} (${Number(f.fundedPct).toFixed(1)}%).`}
-          {' '}Lenders are not named.
+          {' '}{tp('Lenders are not named.')}
         </p>
         {f.fundingClosesOn && (
           <p className="text-sm text-ink-soft">
-            Funding closes on {new Date(`${f.fundingClosesOn}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}. If the loan is not fully funded by then, the listing closes and every commitment lapses. No money is taken from you before a loan is fully funded and signed.
+            {tp('Funding closes on')} {new Date(`${f.fundingClosesOn}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}{tp('. If the loan is not fully funded by then, the listing closes and every commitment lapses. No money is taken from you before a loan is fully funded and signed.')}
           </p>
         )}
         {f.entries.length > 0 && (
           <table className="w-full text-sm">
-            <caption className="sr-only">Commitments on this loan by date</caption>
-            <thead><tr className="text-left text-ink-muted"><th className="py-1 font-medium">Date</th><th className="py-1 font-medium text-right">Amount</th></tr></thead>
+            <caption className="sr-only">{tp('Commitments on this loan by date')}</caption>
+            <thead><tr className="text-left text-ink-muted"><th className="py-1 font-medium">{tp('Date')}</th><th className="py-1 font-medium text-right">{tp('Amount')}</th></tr></thead>
             <tbody>
               {f.entries.map((e: any, i: number) => (
                 <tr key={i} className="border-t border-rule dark:border-slate-800"><td className="py-1">{e.date}</td><td className="py-1 text-right money">{rupees(e.amountPaise)}</td></tr>
@@ -85,13 +86,13 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
       </section>
 
       <section className={card} aria-labelledby="li-fees">
-        <h2 id="li-fees" className={heading}><Receipt className="w-5 h-5 text-brand-600" aria-hidden="true" /> Fees, before you decide</h2>
+        <h2 id="li-fees" className={heading}><Receipt className="w-5 h-5 text-brand-600" aria-hidden="true" /> {tp('Fees, before you decide')}</h2>
         <dl className="divide-y divide-rule dark:divide-slate-800">
-          <Row label="Fee charged to you" value={fees.lender.amountText} />
-          <Row label="Fee charged to the borrower" value={`${(fees.borrower.feeBps / 100).toFixed(2)}% + ${fees.borrower.gstPct}% GST = ${rupees(fees.borrower.amountPaise)}`} />
+          <Row label={tp('Fee charged to you')} value={fees.lender.amountText} />
+          <Row label={tp('Fee charged to the borrower')} value={`${(fees.borrower.feeBps / 100).toFixed(2)}% + ${fees.borrower.gstPct}% GST = ${rupees(fees.borrower.amountPaise)}`} />
           {fees.borrowerLatePayment && (
             <Row
-              label="Late payment charge (borrower)"
+              label={tp('Late payment charge (borrower)')}
               value={`${rupees(fees.borrowerLatePayment.perMissedInstalmentPaise)}${fees.borrowerLatePayment.gstApplies ? ' + GST' : ''} per late EMI${fees.borrowerLatePayment.levied ? '' : ' (draft, not charged today)'}`}
             />
           )}
@@ -100,21 +101,21 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
         <ul className="text-sm text-ink-muted list-disc pl-5 space-y-0.5">
           {fees.notes.map((n: string) => <li key={n}>{n}</li>)}
         </ul>
-        <p className="text-xs text-ink-muted">Fee schedule: draft, pending board approval.</p>
+        <p className="text-xs text-ink-muted">{tp('Fee schedule: draft, pending board approval.')}</p>
       </section>
 
       {ex && (
         <section className={card} aria-labelledby="li-exposure">
-          <h2 id="li-exposure" className={heading}><PieChart className="w-5 h-5 text-brand-600" aria-hidden="true" /> Your exposure</h2>
+          <h2 id="li-exposure" className={heading}><PieChart className="w-5 h-5 text-brand-600" aria-hidden="true" /> {tp('Your exposure')}</h2>
           <p className="text-sm text-ink-muted">{ex.informationOnly}</p>
           <dl className="divide-y divide-rule dark:divide-slate-800">
-            <Row label="You have committed to this loan" value={rupees(ex.onThisLoanPaise)} />
-            <Row label="Room left with this borrower (limit ₹50,000)" value={rupees(ex.perBorrowerHeadroomPaise)} />
+            <Row label={tp('You have committed to this loan')} value={rupees(ex.onThisLoanPaise)} />
+            <Row label={tp('Room left with this borrower (limit ₹50,000)')} value={rupees(ex.perBorrowerHeadroomPaise)} />
             {ex.aggregate && <Row label={`Room left across all P2P lending (limit ${rupees(ex.aggregate.capPaise)})`} value={rupees(ex.aggregate.headroomPaise)} />}
           </dl>
           {ex.byGrade.length > 0 && (
             <div>
-              <p className="text-sm font-medium text-ink-soft mb-1">Your open commitments by grade</p>
+              <p className="text-sm font-medium text-ink-soft mb-1">{tp('Your open commitments by grade')}</p>
               <ul className="space-y-1">
                 {ex.byGrade.map((g: any) => (
                   <li key={g.grade} className="text-sm">

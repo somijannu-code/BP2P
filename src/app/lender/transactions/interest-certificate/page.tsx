@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // Phase 73: printable interest certificate for one financial year — interest actually paid to the
 // signed-in lender's bank account, loan by loan, from recorded payouts.
@@ -12,6 +13,7 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 const rs = (p: string | number) => `₹${formatRupees(Number(p || 0) / 100)}`;
 
 function Certificate() {
+  const { tp } = useI18n();
   const fy = useSearchParams().get('fy') || '';
   const [data, setData] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,38 +33,38 @@ function Certificate() {
   return (
     <article className="mx-auto max-w-3xl rounded-xl border border-rule bg-white p-8 text-ink print:border-0 print:p-0 dark:bg-slate-900 dark:text-slate-100">
       <div className="flex items-center justify-between gap-4 print:hidden mb-6">
-        <Link href="/lender/transactions" className="inline-flex items-center gap-1 text-sm text-ink-soft hover:underline"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> Statements</Link>
+        <Link href="/lender/transactions" className="inline-flex items-center gap-1 text-sm text-ink-soft hover:underline"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> {tp('Statements')}</Link>
         <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700">
-          <Printer className="w-4 h-4" aria-hidden="true" /> Print or save as PDF
+          <Printer className="w-4 h-4" aria-hidden="true" /> {tp('Print or save as PDF')}
         </button>
       </div>
       <header className="border-b border-rule pb-4 mb-4">
-        <p className="text-xs uppercase tracking-wide text-ink-muted">Sandbox document, not valid for tax filing</p>
-        <h1 className="text-2xl font-semibold mt-1">Interest certificate</h1>
+        <p className="text-xs uppercase tracking-wide text-ink-muted">{tp('Sandbox document, not valid for tax filing')}</p>
+        <h1 className="text-2xl font-semibold mt-1">{tp('Interest certificate')}</h1>
         <p className="text-sm text-ink-soft">{c.period.label}</p>
       </header>
       <dl className="grid grid-cols-2 gap-2 text-sm mb-6">
-        <dt className="text-ink-muted">Lender</dt><dd>{data.lender.name}</dd>
-        <dt className="text-ink-muted">Lender reference</dt><dd>{data.lender.participantRef}</dd>
-        <dt className="text-ink-muted">Issued on</dt><dd>{issued}</dd>
+        <dt className="text-ink-muted">{tp('Lender')}</dt><dd>{data.lender.name}</dd>
+        <dt className="text-ink-muted">{tp('Lender reference')}</dt><dd>{data.lender.participantRef}</dd>
+        <dt className="text-ink-muted">{tp('Issued on')}</dt><dd>{issued}</dd>
       </dl>
       {c.loans.length === 0 ? (
-        <p className="text-sm text-ink-soft">No interest was paid to you in this financial year.</p>
+        <p className="text-sm text-ink-soft">{tp('No interest was paid to you in this financial year.')}</p>
       ) : (
         <table className="w-full text-sm">
-          <caption className="sr-only">Interest paid by loan</caption>
-          <thead><tr className="text-left border-b border-rule"><th className="py-2">Loan agreement</th><th className="py-2 text-right">Payments</th><th className="py-2 text-right">Principal returned</th><th className="py-2 text-right">Interest paid</th></tr></thead>
+          <caption className="sr-only">{tp('Interest paid by loan')}</caption>
+          <thead><tr className="text-left border-b border-rule"><th className="py-2">{tp('Loan agreement')}</th><th className="py-2 text-right">{tp('Payments')}</th><th className="py-2 text-right">{tp('Principal returned')}</th><th className="py-2 text-right">{tp('Interest paid')}</th></tr></thead>
           <tbody>
             {c.loans.map((l: any) => (
               <tr key={l.loan} className="border-b border-rule"><td className="py-2">{l.loan}</td><td className="py-2 text-right">{l.payouts}</td><td className="py-2 text-right money">{rs(l.principalPaise)}</td><td className="py-2 text-right money">{rs(l.interestPaise)}</td></tr>
             ))}
           </tbody>
-          <tfoot><tr className="font-semibold"><td className="py-2">Total</td><td /><td className="py-2 text-right money">{rs(c.totalPrincipalReturnedPaise)}</td><td className="py-2 text-right money">{rs(c.totalInterestPaise)}</td></tr></tfoot>
+          <tfoot><tr className="font-semibold"><td className="py-2">{tp('Total')}</td><td /><td className="py-2 text-right money">{rs(c.totalPrincipalReturnedPaise)}</td><td className="py-2 text-right money">{rs(c.totalInterestPaise)}</td></tr></tfoot>
         </table>
       )}
       <dl className="grid grid-cols-2 gap-2 text-sm mt-6">
-        <dt className="text-ink-muted">Tax deducted at source</dt><dd>{rs(c.taxDeductedPaise)}</dd>
-        <dt className="text-ink-muted">Fees deducted from your interest</dt><dd>₹0</dd>
+        <dt className="text-ink-muted">{tp('Tax deducted at source')}</dt><dd>{rs(c.taxDeductedPaise)}</dd>
+        <dt className="text-ink-muted">{tp('Fees deducted from your interest')}</dt><dd>₹0</dd>
       </dl>
       <p className="text-xs text-ink-muted mt-6">{c.basis} Interest from P2P lending is taxable income; please check with your tax adviser.</p>
     </article>

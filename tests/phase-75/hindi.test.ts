@@ -13,6 +13,8 @@ import { LIFECYCLE_TEMPLATES_HI } from '../../src/lib/notifications/lifecycle-hi
 import { helpArticles } from '../../src/lib/help/articles';
 import { helpArticlesHi } from '../../src/lib/help/articles-hi';
 import { statusLabel } from '../../src/lib/ui/format';
+import { PHRASES_HI, LEGAL_PHRASES_HI, PHRASES_ENGLISH_ONLY } from '../../src/lib/i18n/phrases-hi';
+import { translatePhrase } from '../../src/lib/i18n';
 
 export interface SuiteResult { passed: number; failed: number; errors: string[] }
 
@@ -146,6 +148,34 @@ export async function runPhase75HindiTests(): Promise<SuiteResult> {
     const unknown = [...used].filter((k) => !(k in en));
     check('75H.29 every key used in the UI exists', unknown.length === 0, unknown);
     check('75H.30 dictionary is typed (MessageKey)', ((k: MessageKey) => k)('nav.home') === 'nav.home');
+
+    // ---- Phase 76: fixed-phrase translations (tp / tpv / LegalPhrase) ----------------------------
+    const walk = (d: string): string[] => fs.readdirSync(path.join(process.cwd(), d), { withFileTypes: true })
+      .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.tsx') ? [path.join(d, e.name)] : []));
+    const uiFiles = ['src/app/borrower', 'src/app/lender', 'src/components/borrower', 'src/components/lender', 'src/components/onboarding', 'src/components/notifications'].flatMap(walk);
+    const phrasesUsed = new Set<string>();
+    const legalUsed = new Set<string>();
+    const unquote = (x: string) => x.replace(/\\'/g, "'").replace(/\\\\/g, '\\');
+    for (const f of uiFiles) {
+      const src = read(f);
+      for (const m of src.matchAll(/\btpv?\('((?:[^'\\]|\\.)*)'/g)) phrasesUsed.add(unquote(m[1]));
+      for (const m of src.matchAll(/<LegalPhrase text=\{'((?:[^'\\]|\\.)*)'\} \/>/g)) legalUsed.add(unquote(m[1]));
+    }
+    const untranslated = [...phrasesUsed].filter((k) => !PHRASES_HI[k] && !PHRASES_ENGLISH_ONLY.has(k));
+    check('75H.31 every tp()/tpv() phrase has Hindi or is deliberately English-only', phrasesUsed.size > 900 && untranslated.length === 0, untranslated.slice(0, 10));
+    check('75H.32 every LegalPhrase has a Hindi convenience translation', legalUsed.size >= 20 && [...legalUsed].every((k) => !!LEGAL_PHRASES_HI[k]), [...legalUsed].filter((k) => !LEGAL_PHRASES_HI[k]));
+    const allPhrase = { ...PHRASES_HI, ...LEGAL_PHRASES_HI };
+    const badPhrase = Object.entries(allPhrase).filter(([k, v]) => !v.trim() || !DEVANAGARI.test(v)
+      || placeholders(k).join() !== placeholders(v).join()
+      || [...new Set((k.match(/\d[\d,]*/g) || []).map((n) => n.replace(/,+$/, '')))].some((n) => !v.includes(n)));
+    check('75H.33 phrase translations are non-empty Devanagari and keep placeholders, numbers and amounts', badPhrase.length === 0, badPhrase.slice(0, 5));
+    check('75H.34 English phrase output is exactly the English text', translatePhrase('en', 'Active loans') === 'Active loans' && translatePhrase('en', 'Something not in the map') === 'Something not in the map');
+    check('75H.35 Hindi phrase falls back to English when there is no entry', translatePhrase('hi', 'Active loans') === PHRASES_HI['Active loans'] && translatePhrase('hi', 'Unlisted phrase') === 'Unlisted phrase');
+    const legalSrc = read('src/lib/i18n/client.tsx');
+    check('75H.36 LegalPhrase keeps the authoritative English and adds the convenience note in Hindi',
+      /if \(!hindi\) return <>\{text\}<\/>;/.test(legalSrc) && /\{text\}\s*<span lang="hi"[\s\S]*LEGAL_TRANSLATION_NOTE/.test(legalSrc));
+    check('75H.37 declarations and consents are not swapped out for Hindi (never inside tp())',
+      Object.keys(LEGAL_PHRASES_HI).every((k) => !phrasesUsed.has(k)));
   } catch (e: any) {
     errors.push(`75H UNEXPECTED: ${String(e?.stack || e).slice(0, 300)}`);
     console.log(`  ✗ unexpected error: ${String(e?.message || e)}`);

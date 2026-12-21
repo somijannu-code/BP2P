@@ -33,17 +33,16 @@ import {
   AlertCircle,
   ExternalLink,
 } from 'lucide-react';
-import { formatRupees } from '@/lib/utils';
 import { LenderPayinsPanel } from '@/components/lender/LenderPayinsPanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Money } from '@/components/ui/Money';
-import { formatPersonName } from '@/lib/ui/format';
+import { formatPersonName, formatInr } from '@/lib/ui/format';
 import { useI18n } from '@/lib/i18n/client';
 
-const inr = (rupees: number) => `₹${formatRupees(rupees)}`;
+const inr = (rupees: number) => formatInr(rupees);
 
 export default function LenderDashboardPage() {
-  const { t } = useI18n();
+  const { t, tp, tpv } = useI18n();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -127,7 +126,7 @@ export default function LenderDashboardPage() {
             className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-ink-soft hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
-            Refresh
+            {tp('Refresh')}
           </button>
         }
       />
@@ -138,7 +137,7 @@ export default function LenderDashboardPage() {
           <h2 id="limit-heading" className="text-sm font-medium text-ink-muted">{t('l.home.canLend')}</h2>
           <Money paise={limits.remainingHeadroomPaise} size="xl" />
           <p className="text-sm text-ink-muted">
-            of your {inr(Number(limits.statutoryAggregateCapPaise) / 100)} limit across all P2P platforms. Up to ₹50,000 per borrower.
+            of your {inr(Number(limits.statutoryAggregateCapPaise) / 100)} {tp('limit across all P2P platforms. Up to ₹50,000 per borrower.')}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -147,7 +146,7 @@ export default function LenderDashboardPage() {
             className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
-            {openLoans > 0 ? `Browse ${openLoans} open loan${openLoans === 1 ? '' : 's'}` : 'Browse loans'}
+            {openLoans > 0 ? (openLoans === 1 ? tp('Browse 1 open loan') : tpv('Browse {n} open loans', { n: openLoans })) : tp('Browse loans')}
           </Link>
           <Link
             href="/lender/limits"
@@ -163,9 +162,9 @@ export default function LenderDashboardPage() {
           <div className="flex items-start gap-3 text-sm text-ink">
             <Clock className="mt-0.5 h-5 w-5 shrink-0 text-caution" aria-hidden="true" />
             <p>
-              <span className="font-semibold">Waiting for you: </span>
-              {pendingSignatures > 0 && <span>{pendingSignatures} loan agreement{pendingSignatures === 1 ? '' : 's'} to sign. </span>}
-              {pendingConfirmations > 0 && <span>{pendingConfirmations} commitment{pendingConfirmations === 1 ? '' : 's'} to confirm. </span>}
+              <span className="font-semibold">{tp('Waiting for you:')} </span>
+              {pendingSignatures > 0 && <span>{pendingSignatures} {tp('loan agreement')}{pendingSignatures === 1 ? '' : 's'} {tp('to sign.')} </span>}
+              {pendingConfirmations > 0 && <span>{pendingConfirmations} {tp('commitment')}{pendingConfirmations === 1 ? '' : 's'} {tp('to confirm.')} </span>}
             </p>
           </div>
           <Link
@@ -183,28 +182,28 @@ export default function LenderDashboardPage() {
       {hasPortfolio && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <LenderStatCard
-            label="Committed"
+            label={tp('Committed')}
             value={inr(totalCommittedRupees)}
-            subtext={`${inr(pendingCommitmentsRupees)} waiting to be confirmed · ${metrics.activeInvestmentsCount} active loan${Number(metrics.activeInvestmentsCount) === 1 ? '' : 's'}`}
+            subtext={Number(metrics.activeInvestmentsCount) === 1 ? tpv('{amount} waiting to be confirmed · 1 active loan', { amount: inr(pendingCommitmentsRupees) }) : tpv('{amount} waiting to be confirmed · {n} active loans', { amount: inr(pendingCommitmentsRupees), n: metrics.activeInvestmentsCount })}
             icon={<Coins className="w-5 h-5" />}
             highlight={true}
           />
           <LenderStatCard
-            label="Still owed to you"
+            label={tp('Still owed to you')}
             value={inr(outstandingRupees)}
-            subtext={`${inr(Number(metrics.disbursedPrincipalPaise || 0) / 100)} paid out to borrowers`}
+            subtext={tpv('{amount} paid out to borrowers', { amount: inr(Number(metrics.disbursedPrincipalPaise || 0) / 100) })}
             icon={<Wallet className="w-5 h-5" />}
           />
           <LenderStatCard
-            label="Principal repaid"
+            label={tp('Principal repaid')}
             value={inr(principalRecoveredRupees)}
-            subtext="Sandbox figure — no money reached your bank"
+            subtext={tp('Sandbox figure — no money reached your bank')}
             icon={<Receipt className="w-5 h-5" />}
           />
           <LenderStatCard
-            label="Interest received"
+            label={tp('Interest received')}
             value={inr(interestEarnedRupees)}
-            subtext={`${inr(interestScheduledRupees)} scheduled, not yet received`}
+            subtext={tpv('{amount} scheduled, not yet received', { amount: inr(interestScheduledRupees) })}
             icon={<TrendingUp className="w-5 h-5" />}
           />
         </div>
@@ -222,12 +221,12 @@ export default function LenderDashboardPage() {
             <div>
               <h2 id="recent-commitments" className="flex items-center gap-2 text-base font-semibold text-ink dark:text-white">
                 <CheckSquare className="w-4 h-4 text-brand-600" aria-hidden="true" />
-                Recent commitments
+                {tp('Recent commitments')}
               </h2>
-              <p className="text-sm text-ink-muted">Loans you chose to fund</p>
+              <p className="text-sm text-ink-muted">{tp('Loans you chose to fund')}</p>
             </div>
             <Link href="/lender/commitments" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
-              See all <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              {tp('See all')} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
 
@@ -275,12 +274,12 @@ export default function LenderDashboardPage() {
             <div>
               <h2 id="active-loans" className="flex items-center gap-2 text-base font-semibold text-ink dark:text-white">
                 <Wallet className="w-4 h-4 text-credit" aria-hidden="true" />
-                Active loans
+                {tp('Active loans')}
               </h2>
-              <p className="text-sm text-ink-muted">Loans that have been paid out and are being repaid</p>
+              <p className="text-sm text-ink-muted">{tp('Loans that have been paid out and are being repaid')}</p>
             </div>
             <Link href="/lender/investments" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
-              See all <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              {tp('See all')} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
 
@@ -302,14 +301,14 @@ export default function LenderDashboardPage() {
                       <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-xs text-ink-muted dark:bg-slate-800">{inv.borrowerCode}</span>
                     </div>
                     <p className="text-sm text-ink-muted">
-                      Your share {(inv.shareBps / 100).toFixed(2)}% ·{' '}
-                      {Number(inv.currentDpd) > 0 ? `${inv.currentDpd} days overdue` : 'On time'}
+                      {tp('Your share')} {(inv.shareBps / 100).toFixed(2)}% ·{' '}
+                      {Number(inv.currentDpd) > 0 ? tpv('{n} days overdue', { n: inv.currentDpd }) : tp('On time')}
                     </p>
                   </div>
                   <div className="space-y-1 text-right">
                     <Money paise={inv.committedAmountPaise} size="sm" />
                     <div className="text-sm font-semibold text-credit">
-                      {inr((Number(inv.principalRecoveredPaise) + Number(inv.interestEarnedPaise)) / 100)} repaid
+                      {inr((Number(inv.principalRecoveredPaise) + Number(inv.interestEarnedPaise)) / 100)} {tp('repaid')}
                     </div>
                   </div>
                 </li>

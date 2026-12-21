@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/client';
 
 // =============================================================================
 // Bankscart Borrower Profile & Settings Editor
@@ -58,6 +59,7 @@ interface BorrowerProfileData {
 }
 
 export default function BorrowerProfilePage() {
+  const { tp } = useI18n();
   const [profile, setProfile] = useState<BorrowerProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -165,7 +167,7 @@ export default function BorrowerProfilePage() {
     return (
       <div className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
         <RefreshCw className="w-8 h-8 animate-spin mx-auto text-blue-600 mb-2" />
-        <p className="text-xs font-semibold">Loading profile details...</p>
+        <p className="text-xs font-semibold">{tp('Loading profile details...')}</p>
       </div>
     );
   }
@@ -173,9 +175,9 @@ export default function BorrowerProfilePage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <BorrowerPageHeader
-        title="Profile"
-        description="Your personal and work details."
-        breadcrumbs={[{ label: 'Profile' }]}
+        title={tp('Profile')}
+        description={tp('Your personal and work details.')}
+        breadcrumbs={[{ label: tp('Profile') }]}
         badge={<KycStatusIndicator status={profile?.kycStatus || 'PENDING'} />}
       />
 
@@ -186,7 +188,7 @@ export default function BorrowerProfilePage() {
         </div>
       )}
 
-      {error && <ErrorState title="We couldn't save your profile" message={error} />}
+      {error && <ErrorState title={tp('We couldn\'t save your profile')} message={error} />}
 
       {/* Identity Protection Notice */}
       <div className="p-4 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between text-xs">
@@ -194,10 +196,10 @@ export default function BorrowerProfilePage() {
           <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
           <div>
             <span className="font-bold text-slate-900 dark:text-white block">
-              Your ID numbers are hidden
+              {tp('Your ID numbers are hidden')}
             </span>
             <span className="text-slate-500 text-xs">
-              PAN {profile?.panMasked || '—'} · Aadhaar {profile?.aadhaarLast4 ? `XXXX XXXX ${profile.aadhaarLast4}` : '—'}. Stored securely and shown masked.
+              {tp('PAN')} {profile?.panMasked || '—'} {tp('· Aadhaar')} {profile?.aadhaarLast4 ? `XXXX XXXX ${profile.aadhaarLast4}` : '—'}{tp('. Stored securely and shown masked.')}
             </span>
           </div>
         </div>
@@ -212,13 +214,13 @@ export default function BorrowerProfilePage() {
       <form onSubmit={handleSave} className="space-y-6">
         {/* Personal Details */}
         <FormSection
-          title="Personal details"
-          description="Your name comes from your verified PAN and Aadhaar."
+          title={tp('Personal details')}
+          description={tp('Your name comes from your verified PAN and Aadhaar.')}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Full Legal Name
+                {tp('Full Legal Name')}
               </label>
               <input
                 type="text"
@@ -228,13 +230,13 @@ export default function BorrowerProfilePage() {
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white cursor-not-allowed"
               />
               <p id="legal-name-help" className="mt-1 text-xs text-slate-500">
-                Taken from your verified PAN and Aadhaar. To correct it, raise a request in Support.
+                {tp('Taken from your verified PAN and Aadhaar. To correct it, raise a request in Support.')}
               </p>
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Contact Phone Number
+                {tp('Contact Phone Number')}
               </label>
               <input
                 type="text"
@@ -248,55 +250,54 @@ export default function BorrowerProfilePage() {
 
         {/* Address and bank account are not edited here: the address comes from the identity check and a
             new bank account must be verified before use. */}
-        <FormSection title="Address and bank account" description="Taken from your identity check and bank verification.">
+        <FormSection title={tp('Address and bank account')} description={tp('Taken from your identity check and bank verification.')}>
           <p className="text-sm text-ink-soft dark:text-slate-300">
-            To change your address or the bank account your loan is paid into, raise a request in{' '}
-            <Link href="/borrower/support" className="font-semibold text-brand-700 underline">Help and complaints</Link>.
-            We verify the new details before using them.
+            {tp('To change your address or the bank account your loan is paid into, raise a request in')}{' '}
+            <Link href="/borrower/support" className="font-semibold text-brand-700 underline">{tp('Help and complaints')}</Link>{tp('. We verify the new details before using them.')}
           </p>
         </FormSection>
 
         {/* Employment & Income */}
         <FormSection
-          title="Work and income"
-          description="Used to estimate what you can afford, and shown to lenders reviewing your request."
+          title={tp('Work and income')}
+          description={tp('Used to estimate what you can afford, and shown to lenders reviewing your request.')}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Employment Type
+                {tp('Employment Type')}
               </label>
               <select
                 value={formData.employmentType}
                 onChange={(e) => setFormData((p) => ({ ...p, employmentType: e.target.value }))}
                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
               >
-                <option value="">— Not given —</option>
-                <option value="SALARIED">Salaried</option>
-                <option value="SELF_EMPLOYED_PROFESSIONAL">Self-Employed Professional</option>
-                <option value="BUSINESS_OWNER">Business Owner / Partner</option>
+                <option value="">{tp('— Not given —')}</option>
+                <option value="SALARIED">{tp('Salaried')}</option>
+                <option value="SELF_EMPLOYED_PROFESSIONAL">{tp('Self-Employed Professional')}</option>
+                <option value="BUSINESS_OWNER">{tp('Business Owner / Partner')}</option>
               </select>
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Your home
+                {tp('Your home')}
               </label>
               <select
                 value={formData.residentialStatus}
                 onChange={(e) => setFormData((p) => ({ ...p, residentialStatus: e.target.value }))}
                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
               >
-                <option value="">— Not given —</option>
-                <option value="OWNED">I own it</option>
-                <option value="RENTED">I rent it</option>
-                <option value="PARENTAL">I live with family</option>
+                <option value="">{tp('— Not given —')}</option>
+                <option value="OWNED">{tp('I own it')}</option>
+                <option value="RENTED">{tp('I rent it')}</option>
+                <option value="PARENTAL">{tp('I live with family')}</option>
               </select>
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Employer / Business Name
+                {tp('Employer / Business Name')}
               </label>
               <input
                 type="text"

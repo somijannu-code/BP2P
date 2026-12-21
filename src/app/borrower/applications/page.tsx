@@ -5,7 +5,7 @@
 // Phase 19: Complete Borrower Portal Modernization
 // =============================================================================
 
-import { formatIndiaDate, humanizeCode, statusLabel } from '@/lib/ui/format';
+import { formatIndiaDate, humanizeCode, statusLabel, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -41,7 +41,7 @@ interface LoanRequestItem {
 }
 
 export default function BorrowerApplicationsPage() {
-  const { t, lang } = useI18n();
+  const { t, lang, tp } = useI18n();
   const [applications, setApplications] = useState<LoanRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -111,7 +111,7 @@ export default function BorrowerApplicationsPage() {
       <BorrowerPageHeader
         title={t('b.apps.title')}
         description={t('b.apps.description')}
-        breadcrumbs={[{ label: 'Applications' }]}
+        breadcrumbs={[{ label: tp('Applications') }]}
         actions={
           <div className="flex items-center gap-2">
             <button
@@ -119,7 +119,7 @@ export default function BorrowerApplicationsPage() {
               disabled={refreshing || loading}
               className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
               title={t('b.apps.refresh')}
-              aria-label="Refresh applications"
+              aria-label={tp('Refresh applications')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-600' : ''}`} />
             </button>
@@ -128,7 +128,7 @@ export default function BorrowerApplicationsPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
             >
               <PlusCircle className="w-4 h-4" />
-              <span>New application</span>
+              <span>{tp('New application')}</span>
             </Link>
           </div>
         }
@@ -137,28 +137,28 @@ export default function BorrowerApplicationsPage() {
       {/* Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <BorrowerStatCard
-          label="All applications"
+          label={tp('All applications')}
           value={totalCount.toString()}
-          subtext="Since you joined"
+          subtext={tp('Since you joined')}
           icon={<FileText className="w-5 h-5 text-blue-600" />}
         />
         <BorrowerStatCard
-          label="In review"
+          label={tp('In review')}
           value={inReviewCount.toString()}
-          subtext="Being checked by our team"
+          subtext={tp('Being checked by our team')}
           icon={<Clock className="w-5 h-5 text-amber-600" />}
         />
         <BorrowerStatCard
-          label="Approved"
+          label={tp('Approved')}
           value={listedCount.toString()}
-          subtext="Approved for lenders, or already listed"
+          subtext={tp('Approved for lenders, or already listed')}
           icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
           highlight={listedCount > 0}
         />
         <BorrowerStatCard
-          label="Drafts"
+          label={tp('Drafts')}
           value={draftCount.toString()}
-          subtext="Not sent yet"
+          subtext={tp('Not sent yet')}
           icon={<FileText className="w-5 h-5 text-slate-500" />}
         />
       </div>
@@ -170,7 +170,7 @@ export default function BorrowerApplicationsPage() {
           <input
             type="text"
             placeholder={t('b.apps.search')}
-            aria-label="Search applications"
+            aria-label={tp('Search applications')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -179,7 +179,7 @@ export default function BorrowerApplicationsPage() {
 
         <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 text-xs">
           <span className="text-xs font-bold text-slate-400 flex items-center gap-1 mr-1">
-            <Filter className="w-3 h-3" /> Status:
+            <Filter className="w-3 h-3" /> {tp('Status:')}
           </span>
           {['ALL', 'DRAFT', 'SUBMITTED', 'UNDER_OPERATIONS_REVIEW', 'APPROVED_FOR_NEXT_STAGE', 'WITHDRAWN'].map(
             (status) => (
@@ -206,7 +206,7 @@ export default function BorrowerApplicationsPage() {
       {loading ? (
         <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
-          <p className="text-xs font-semibold">Loading your applications…</p>
+          <p className="text-xs font-semibold">{tp('Loading your applications…')}</p>
         </div>
       ) : filteredApps.length === 0 ? (
         <div className="p-12 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
@@ -223,7 +223,7 @@ export default function BorrowerApplicationsPage() {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
             >
               <PlusCircle className="w-3.5 h-3.5" />
-              <span>Start an Application</span>
+              <span>{tp('Start an Application')}</span>
             </Link>
           </div>
         </div>
@@ -241,7 +241,7 @@ export default function BorrowerApplicationsPage() {
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2.5">
-                    <span className="text-xs font-bold text-slate-500">Ref. {refNumber}</span>
+                    <span className="text-xs font-bold text-slate-500">{tp('Ref.')} {refNumber}</span>
                     <ApplicationStatusBadge status={app.status} />
                     {app.riskGrade && (
                       <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
@@ -250,21 +250,21 @@ export default function BorrowerApplicationsPage() {
                     )}
                   </div>
                   <h4 className="text-base font-bold text-slate-900 dark:text-white">{app.loanPurpose}</h4>
-                  <p className="text-xs text-slate-500">Created on {formattedDate}</p>
+                  <p className="text-xs text-slate-500">{tp('Created on')} {formattedDate}</p>
                 </div>
 
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-6 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-800">
                   <div className="text-left sm:text-right">
-                    <span className="text-xs text-slate-400 font-semibold block">Amount</span>
+                    <span className="text-xs text-slate-400 font-semibold block">{tp('Amount')}</span>
                     <span className="text-base font-bold text-slate-900 dark:text-white">
-                      ₹{principalRupees.toLocaleString('en-IN')}
+                      {formatInr(principalRupees)}
                     </span>
                   </div>
 
                   <div className="text-left sm:text-right">
-                    <span className="text-xs text-slate-400 font-semibold block">Tenure</span>
+                    <span className="text-xs text-slate-400 font-semibold block">{tp('Tenure')}</span>
                     <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                      {app.requestedTenureMonths} Months
+                      {app.requestedTenureMonths} {tp('Months')}
                     </span>
                   </div>
 
@@ -272,7 +272,7 @@ export default function BorrowerApplicationsPage() {
                     href={`/borrower/applications/${app.id}`}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-800 dark:text-slate-200 transition-colors ml-auto sm:ml-0"
                   >
-                    <span>See progress</span>
+                    <span>{tp('See progress')}</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
