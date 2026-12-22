@@ -1,8 +1,9 @@
 'use client';
 
 // =============================================================================
-// Bankscart lender portal shell — Phase 66: built on the shared PortalShell.
+// Bankscart lender portal shell — 5 top-level sections with nested sub-tabs.
 // Model A: lenders browse and choose each loan themselves; nothing is invested automatically.
+// Every existing route stays 1 click away inside its section's sub-tab bar.
 // =============================================================================
 
 import React, { useEffect, useState } from 'react';
@@ -10,19 +11,9 @@ import { useRouter } from 'next/navigation';
 import {
   Home,
   Search,
-  CheckSquare,
-  Wallet,
-  Receipt,
   PieChart,
   FileText,
-  FileCheck2,
-  FolderLock,
-  Coins,
   UserCheck,
-  ShieldCheck,
-  Bell,
-  LifeBuoy,
-  Settings,
 } from 'lucide-react';
 import { PortalShell, PortalNavGroup, PortalNavItem } from '@/components/layout/PortalShell';
 import { getLenderCsrfHeaders } from '@/components/lender/LenderComponents';
@@ -31,45 +22,68 @@ import { useI18n } from '@/lib/i18n/client';
 type T = ReturnType<typeof useI18n>['t'];
 
 function buildNav(t: T) {
-  const HOME: PortalNavItem = { label: t('nav.home'), href: '/lender', icon: <Home />, exact: true };
-  const BROWSE: PortalNavItem = { label: t('nav.l.browse'), short: t('nav.l.browseShort'), href: '/lender/marketplace', icon: <Search /> };
-  const COMMITMENTS: PortalNavItem = { label: t('nav.l.commitments'), short: t('nav.l.commitmentsShort'), href: '/lender/commitments', icon: <CheckSquare /> };
-  const REPAYMENTS: PortalNavItem = { label: t('nav.l.repayments'), short: t('nav.l.repaymentsShort'), href: '/lender/repayments', icon: <Receipt /> };
-  const PROFILE: PortalNavItem = { label: t('nav.profile'), href: '/lender/profile', icon: <UserCheck /> };
+  const HOME: PortalNavItem = {
+    label: t('nav.home'),
+    href: '/lender',
+    icon: <Home />,
+    exact: true,
+  };
+  const LEND: PortalNavItem = {
+    label: t('nav.l.lend'),
+    short: t('nav.l.lend'),
+    href: '/lender/marketplace',
+    icon: <Search />,
+    matchPrefixes: ['/lender/marketplace', '/lender/commitments', '/lender/limits'],
+    subItems: [
+      { label: t('nav.l.browse'), href: '/lender/marketplace' },
+      { label: t('nav.l.commitments'), href: '/lender/commitments' },
+      { label: t('nav.l.limits'), href: '/lender/limits' },
+    ],
+  };
+  const PORTFOLIO: PortalNavItem = {
+    label: t('nav.l.portfolio'),
+    short: t('nav.l.portfolio'),
+    href: '/lender/analytics',
+    icon: <PieChart />,
+    matchPrefixes: ['/lender/analytics', '/lender/investments', '/lender/repayments', '/lender/agreements'],
+    subItems: [
+      { label: t('nav.l.overview'), href: '/lender/analytics' },
+      { label: t('nav.myLoans'), href: '/lender/investments' },
+      { label: t('nav.l.repayments'), href: '/lender/repayments' },
+      { label: t('nav.agreements'), href: '/lender/agreements' },
+    ],
+  };
+  const STATEMENTS: PortalNavItem = {
+    label: t('nav.l.statements'),
+    short: t('nav.l.statements'),
+    href: '/lender/transactions',
+    icon: <FileText />,
+    matchPrefixes: ['/lender/transactions'],
+    subItems: [
+      { label: t('nav.l.statements'), href: '/lender/transactions', exact: true },
+      { label: t('nav.l.interestCert'), href: '/lender/transactions/interest-certificate' },
+    ],
+  };
+  const ACCOUNT: PortalNavItem = {
+    label: t('nav.account'),
+    short: t('nav.account'),
+    href: '/lender/profile',
+    icon: <UserCheck />,
+    matchPrefixes: ['/lender/profile', '/lender/kyc', '/lender/documents', '/lender/notifications', '/lender/support', '/lender/settings'],
+    subItems: [
+      { label: t('nav.profile'), href: '/lender/profile' },
+      { label: t('nav.identityCheck'), href: '/lender/kyc' },
+      { label: t('nav.documents'), href: '/lender/documents' },
+      { label: t('nav.notifications'), href: '/lender/notifications' },
+      { label: t('nav.helpComplaints'), href: '/lender/support' },
+      { label: t('nav.settings'), href: '/lender/settings' },
+    ],
+  };
 
   const groups: PortalNavGroup[] = [
-    { items: [HOME] },
-    {
-      label: t('nav.l.groupLend'),
-      items: [
-        BROWSE,
-        COMMITMENTS,
-        { label: t('nav.myLoans'), href: '/lender/investments', icon: <Wallet /> },
-        REPAYMENTS,
-        { label: t('nav.l.portfolio'), href: '/lender/analytics', icon: <PieChart /> },
-        { label: t('nav.l.statements'), href: '/lender/transactions', icon: <FileText /> },
-      ],
-    },
-    {
-      label: t('nav.groupYou'),
-      items: [
-        { label: t('nav.agreements'), href: '/lender/agreements', icon: <FileCheck2 /> },
-        { label: t('nav.l.limits'), href: '/lender/limits', icon: <Coins /> },
-        PROFILE,
-        { label: t('nav.identityCheck'), href: '/lender/kyc', icon: <ShieldCheck /> },
-        { label: t('nav.documents'), href: '/lender/documents', icon: <FolderLock /> },
-      ],
-    },
-    {
-      label: t('nav.groupHelp'),
-      items: [
-        { label: t('nav.notifications'), href: '/lender/notifications', icon: <Bell /> },
-        { label: t('nav.helpComplaints'), href: '/lender/support', icon: <LifeBuoy /> },
-        { label: t('nav.settings'), href: '/lender/settings', icon: <Settings /> },
-      ],
-    },
+    { items: [HOME, LEND, PORTFOLIO, STATEMENTS, ACCOUNT] },
   ];
-  return { groups, mobileTabs: [HOME, BROWSE, COMMITMENTS, REPAYMENTS, PROFILE] };
+  return { groups, mobileTabs: [HOME, LEND, PORTFOLIO, STATEMENTS, ACCOUNT] };
 }
 
 export function LenderAppShell({ children }: { children: React.ReactNode }) {
@@ -109,7 +123,7 @@ export function LenderAppShell({ children }: { children: React.ReactNode }) {
       portalLabel={t('nav.l.portal')}
       homeHref="/lender"
       groups={groups}
-      primaryAction={{ label: t('nav.l.browse'), href: '/lender/marketplace', icon: <Search className="h-4 w-4" /> }}
+      primaryAction={{ label: t('nav.l.lend'), href: '/lender/marketplace', icon: <Search className="h-4 w-4" /> }}
       notificationsHref="/lender/notifications"
       unreadCount={unread}
       mobileTabs={mobileTabs}

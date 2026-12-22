@@ -16,6 +16,12 @@ import { SandboxRibbon } from '@/components/ui/SandboxRibbon';
 import { usePageTitle } from '@/lib/ui/use-page-title';
 import { useI18n, LanguageSwitch } from '@/lib/i18n/client';
 
+export interface PortalNavSubItem {
+  label: string;
+  href: string;
+  exact?: boolean;
+}
+
 export interface PortalNavItem {
   label: string;
   href: string;
@@ -24,6 +30,10 @@ export interface PortalNavItem {
   exact?: boolean;
   /** Short label for the mobile tab bar. */
   short?: string;
+  /** Nested route prefixes that keep this top-level section active. */
+  matchPrefixes?: string[];
+  /** Nested sub-tabs shown in a compact bar when inside this section. */
+  subItems?: PortalNavSubItem[];
 }
 
 export interface PortalNavGroup {
@@ -51,7 +61,16 @@ export interface PortalShellProps {
 function isActive(pathname: string | null, item: PortalNavItem) {
   if (!pathname) return false;
   if (item.exact) return pathname === item.href;
+  if (item.matchPrefixes && item.matchPrefixes.length > 0) {
+    return item.matchPrefixes.some((p) => pathname === p || pathname.startsWith(p + '/'));
+  }
   return pathname === item.href || pathname.startsWith(item.href + '/');
+}
+
+function isSubActive(pathname: string | null, sub: PortalNavSubItem) {
+  if (!pathname) return false;
+  if (sub.exact) return pathname === sub.href;
+  return pathname === sub.href || pathname.startsWith(sub.href + '/');
 }
 
 function NavLink({ item, active, onClick }: { item: PortalNavItem; active: boolean; onClick?: () => void }) {
@@ -95,7 +114,16 @@ export function PortalShell({
   const current = all
     .filter((i) => isActive(pathname, i))
     .sort((a, b) => b.href.length - a.href.length)[0];
-  usePageTitle(current ? `${current.label} · ${portalLabel}` : portalLabel);
+  const currentSubLabel = current?.subItems
+    ?.filter((s) => isSubActive(pathname, s))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.label;
+  usePageTitle(
+    currentSubLabel
+      ? `${currentSubLabel} · ${portalLabel}`
+      : current
+      ? `${current.label} · ${portalLabel}`
+      : portalLabel
+  );
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -202,6 +230,33 @@ export function PortalShell({
         )}
 
         <main id="main" className="min-w-0 flex-1 p-4 pb-24 sm:p-8 md:pb-10">
+          {current?.subItems && current.subItems.length > 1 && (
+            <nav
+              aria-label={`${current.label} sections`}
+              className="mb-5 flex gap-1 overflow-x-auto border-b border-[var(--bkc-rule)]"
+            >
+              {current.subItems.map((sub) => {
+                const subActive =
+                  current.subItems
+                    ?.filter((s) => isSubActive(pathname, s))
+                    .sort((a, b) => b.href.length - a.href.length)[0]?.href === sub.href;
+                return (
+                  <Link
+                    key={sub.href}
+                    href={sub.href}
+                    aria-current={subActive ? 'page' : undefined}
+                    className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition-colors -mb-px ${
+                      subActive
+                        ? 'border-[var(--bkc-primary)] text-[var(--bkc-primary-hover)]'
+                        : 'border-transparent text-[var(--bkc-muted)] hover:text-[var(--bkc-ink)]'
+                    }`}
+                  >
+                    {sub.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
           {children}
           <footer className="mt-10 border-t border-rule pt-4 text-xs leading-relaxed text-ink-muted dark:border-slate-800 dark:text-slate-400">
             {lang === 'hi' ? (

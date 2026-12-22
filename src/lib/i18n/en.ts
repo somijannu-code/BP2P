@@ -27,6 +27,7 @@ export const en = {
   'nav.notifications': 'Notifications',
   'nav.helpComplaints': 'Help and complaints',
   'nav.settings': 'Settings',
+  'nav.account': 'Account',
   'nav.agreements': 'Agreements',
   'nav.myLoans': 'My loans',
   'nav.groupYou': 'You',
@@ -45,6 +46,9 @@ export const en = {
   'nav.b.sidebarNote': 'Each lender decides independently whether to fund your loan. Funding is not guaranteed.',
   // navigation — lender
   'nav.l.portal': 'Lender',
+  'nav.l.lend': 'Lend',
+  'nav.l.overview': 'Overview',
+  'nav.l.interestCert': 'Interest certificate',
   'nav.l.groupLend': 'Lend',
   'nav.l.browse': 'Browse loans',
   'nav.l.browseShort': 'Browse',
