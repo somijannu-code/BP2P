@@ -148,7 +148,6 @@ export default function LenderProfilePage() {
         title={tp('Profile')}
         description={tp('Your verified identity, your nominee, and any P2P lending you do on other platforms.')}
         badge={<KycStatusIndicator status={profile.kycStatus} />}
-        breadcrumbs={[{ label: tp('Profile') }]}
       />
 
 

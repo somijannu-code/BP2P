@@ -107,7 +107,6 @@ export default function LenderNotificationsPage() {
             </button>
           </div>
         }
-        breadcrumbs={[{ label: tp('Notifications') }]}
       />
 
 

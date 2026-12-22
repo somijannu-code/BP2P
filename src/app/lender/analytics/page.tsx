@@ -135,7 +135,6 @@ export default function LenderAnalyticsPage() {
             </button>
           </div>
         }
-        breadcrumbs={[{ label: tp('Portfolio') }]}
       />
 
       {/* 4 Headline Portfolio KPIs */}

@@ -60,8 +60,8 @@ export default function AdminLoanOperationsPage() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Agreement #</th>
-                <th className="px-4 py-3">Principal &amp; Terms</th>
-                <th className="px-4 py-3">Borrower / Lender Execution</th>
+                <th className="px-4 py-3">Principal &amp; terms</th>
+                <th className="px-4 py-3">Borrower / lender execution</th>
                 <th className="px-4 py-3">Status</th>
               </tr>
             </thead>

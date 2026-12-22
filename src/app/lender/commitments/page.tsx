@@ -31,7 +31,6 @@ export default function MyCommitmentsPage() {
             {t('nav.l.browse')}
           </Link>
         }
-        breadcrumbs={[{ label: t('l.commit.title') }]}
       />
 
 

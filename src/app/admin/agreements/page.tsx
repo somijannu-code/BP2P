@@ -86,8 +86,8 @@ export default function AdminAgreementsPage() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Agreement #</th>
-                <th className="px-4 py-3">Integrity Hash (SHA-256)</th>
-                <th className="px-4 py-3">Pre-Disbursement Ready</th>
+                <th className="px-4 py-3">Integrity hash (SHA-256)</th>
+                <th className="px-4 py-3">Pre-disbursement ready</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>

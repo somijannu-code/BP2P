@@ -91,7 +91,6 @@ export default function BorrowerDocumentsPage() {
       <BorrowerPageHeader
         title={tp('Documents')}
         description={tp('Upload and see the documents you have shared with us. Every file is stored encrypted.')}
-        breadcrumbs={[{ label: tp('Documents') }]}
         actions={
           <button
             onClick={fetchDocuments}

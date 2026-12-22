@@ -158,7 +158,6 @@ export default function InvestmentLimitsPage() {
             {tp('Upload certificate PDF')}
           </Link>
         }
-        breadcrumbs={[{ label: tp('Investment limits') }]}
       />
 
       {/* Hero: what is left to lend */}

@@ -38,7 +38,6 @@ export default function BorrowerSettingsPage() {
       <BorrowerPageHeader
         title={tp('Settings')}
         description={tp('Notifications, privacy, consents and your sign-in session.')}
-        breadcrumbs={[{ label: tp('Settings') }]}
       />
 
       {/* Statutory Consent Audit Trail */}

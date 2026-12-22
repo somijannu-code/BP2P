@@ -176,11 +176,11 @@ export default function InvestmentDetailPage() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
               <tr>
                 <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">{tp('Due Date')}</th>
-                <th className="px-4 py-3">{tp('Total Installment')}</th>
-                <th className="px-4 py-3">{tp('Principal Component')}</th>
-                <th className="px-4 py-3">{tp('Interest Component')}</th>
-                <th className="px-4 py-3">{tp('Your Share')}</th>
+                <th className="px-4 py-3">{tp('Due date')}</th>
+                <th className="px-4 py-3">{tp('Total installment')}</th>
+                <th className="px-4 py-3">{tp('Principal component')}</th>
+                <th className="px-4 py-3">{tp('Interest component')}</th>
+                <th className="px-4 py-3">{tp('Your share')}</th>
                 <th className="px-4 py-3">{tp('Status')}</th>
               </tr>
             </thead>

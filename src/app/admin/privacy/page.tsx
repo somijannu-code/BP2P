@@ -149,10 +149,10 @@ export default function AdminPrivacyGovernancePage() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
-                <th className="px-4 py-3">Request &amp; Participant</th>
-                <th className="px-4 py-3">Evaluation Snapshot</th>
+                <th className="px-4 py-3">Request &amp; participant</th>
+                <th className="px-4 py-3">Evaluation snapshot</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Maker-Checker Action</th>
+                <th className="px-4 py-3 text-right">Maker-checker action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -219,10 +219,10 @@ export default function AdminPrivacyGovernancePage() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
-                <th className="px-4 py-3">Participant &amp; Category</th>
-                <th className="px-4 py-3">Retention Window</th>
+                <th className="px-4 py-3">Participant &amp; category</th>
+                <th className="px-4 py-3">Retention window</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Hold Control</th>
+                <th className="px-4 py-3 text-right">Hold control</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

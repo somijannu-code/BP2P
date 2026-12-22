@@ -88,12 +88,8 @@ export default function LenderLoansPage() {
             <button onClick={load} className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title={tp('Refresh')} aria-label={tp('Refresh loans')}>
               <RefreshCw className="w-4 h-4" aria-hidden="true" />
             </button>
-            <Link href="/lender/transactions" className="px-3.5 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700">
-              {tp('Statements')}
-            </Link>
           </div>
         }
-        breadcrumbs={[{ label: tp('My loans') }]}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

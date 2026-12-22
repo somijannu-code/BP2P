@@ -139,7 +139,6 @@ export default function BorrowerSupportPage() {
       <BorrowerPageHeader
         title={tp('Help and complaints')}
         description={tp('Ask a question or raise a complaint. Every request gets a reference number so you can follow it.')}
-        breadcrumbs={[{ label: tp('Help and complaints') }]}
       />
 
       {successMessage && (

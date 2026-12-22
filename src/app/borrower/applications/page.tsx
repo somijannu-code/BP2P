@@ -112,7 +112,6 @@ export default function BorrowerApplicationsPage() {
       <BorrowerPageHeader
         title={t('b.apps.title')}
         description={t('b.apps.description')}
-        breadcrumbs={[{ label: tp('Applications') }]}
         actions={
           <div className="flex items-center gap-2">
             <button

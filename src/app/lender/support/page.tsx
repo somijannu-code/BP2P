@@ -118,7 +118,6 @@ export default function LenderSupportPage() {
             <RefreshCw className="w-4 h-4" />
           </button>
         }
-        breadcrumbs={[{ label: tp('Help and complaints') }]}
       />
 
 

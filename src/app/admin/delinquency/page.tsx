@@ -95,9 +95,9 @@ export default function AdminDelinquencyPage() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
-                <th className="px-4 py-3">DPD Bucket</th>
+                <th className="px-4 py-3">DPD bucket</th>
                 <th className="px-4 py-3">Accounts</th>
-                <th className="px-4 py-3">Principal Outstanding</th>
+                <th className="px-4 py-3">Principal outstanding</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

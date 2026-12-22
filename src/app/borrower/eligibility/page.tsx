@@ -77,7 +77,6 @@ export default function BorrowerEligibilityPage() {
       <BorrowerPageHeader
         title={tp('How much can I borrow?')}
         description={tp('A quick estimate from your own figures. It is not a credit decision.')}
-        breadcrumbs={[{ label: tp('Eligibility') }]}
       />
 
       {/* Calculator Grid */}

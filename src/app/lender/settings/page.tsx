@@ -167,10 +167,9 @@ export default function LenderSettingsPage() {
         description={tp('Sign out of other devices, reset your password, and see or withdraw the consents you have given (DPDP Act 2023).')}
         badge={
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-            <ShieldCheck className="w-3.5 h-3.5" /> {tp('Server-Verified Sessions')}
+            <ShieldCheck className="w-3.5 h-3.5" /> {tp('Server-verified sessions')}
           </span>
         }
-        breadcrumbs={[{ label: tp('Settings') }]}
       />
 
 
@@ -179,7 +178,7 @@ export default function LenderSettingsPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5 shadow-2xs">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <Lock className="w-4 h-4 text-indigo-600" />
-            {tp("Session Security & Password Recovery")}
+            {tp("Session security and password recovery")}
           </h2>
 
           <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs space-y-2">

@@ -145,7 +145,7 @@ export default function AdminUnderwritingPage() {
               <tr>
                 <th className="px-4 py-3">Request #</th>
                 <th className="px-4 py-3">Borrower</th>
-                <th className="px-4 py-3">Amount &amp; Tenure</th>
+                <th className="px-4 py-3">Amount &amp; tenure</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Next step</th>
               </tr>

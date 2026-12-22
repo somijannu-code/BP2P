@@ -93,7 +93,6 @@ export default function BorrowerLoansPage() {
       <BorrowerPageHeader
         title={t('b.loans.title')}
         description={t('b.loans.description')}
-        breadcrumbs={[{ label: tp('My loans') }]}
         actions={
           <div className="flex items-center gap-2">
             <button

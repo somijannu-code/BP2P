@@ -73,10 +73,10 @@ export default function AdminAuditLogsPage() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Timestamp</th>
-                <th className="px-4 py-3">Actor / Role</th>
+                <th className="px-4 py-3">Actor / role</th>
                 <th className="px-4 py-3">Action</th>
                 <th className="px-4 py-3">Entity</th>
-                <th className="px-4 py-3">Metadata (Redacted)</th>
+                <th className="px-4 py-3">Metadata (redacted)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

@@ -110,7 +110,6 @@ export default function BorrowerNotificationsPage() {
       <BorrowerPageHeader
         title={tp('Notifications')}
         description={tp('Updates about your applications, loans and EMIs, and notices we are required to send you.')}
-        breadcrumbs={[{ label: tp('Notifications') }]}
         actions={
           <div className="flex items-center gap-2">
             {unreadCount > 0 && (

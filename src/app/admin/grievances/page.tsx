@@ -83,9 +83,9 @@ export default function AdminGrievancesPage() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Ticket #</th>
-                <th className="px-4 py-3">Subject &amp; Category</th>
-                <th className="px-4 py-3">Priority &amp; Status</th>
-                <th className="px-4 py-3 text-right">GRO Actions</th>
+                <th className="px-4 py-3">Subject &amp; category</th>
+                <th className="px-4 py-3">Priority &amp; status</th>
+                <th className="px-4 py-3 text-right">GRO actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

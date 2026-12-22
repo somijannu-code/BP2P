@@ -149,7 +149,6 @@ export default function BorrowerAgreementsPage() {
       <BorrowerPageHeader
         title={tp('Agreements')}
         description={tp('Read and sign the loan agreement between you, the lenders who funded you, and Bankscart.')}
-        breadcrumbs={[{ label: tp('Agreements') }]}
         actions={
           <button
             onClick={fetchAgreements}

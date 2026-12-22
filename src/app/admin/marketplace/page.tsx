@@ -78,9 +78,9 @@ export default function AdminMarketplaceOversightPage() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
-                <th className="px-4 py-3">Listing / Code</th>
-                <th className="px-4 py-3">Target / Funded / Remaining</th>
-                <th className="px-4 py-3">Lender Count</th>
+                <th className="px-4 py-3">Listing / code</th>
+                <th className="px-4 py-3">Target / funded / remaining</th>
+                <th className="px-4 py-3">Lender count</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Supervision</th>
               </tr>

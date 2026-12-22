@@ -109,7 +109,6 @@ export default function LenderRepaymentsPage() {
             <RefreshCw className="w-4 h-4" />
           </button>
         }
-        breadcrumbs={[{ label: tp('Repayments') }]}
       />
 
       {/* Phase 65K: actual repayment shares paid out from the Borrowers' Escrow */}

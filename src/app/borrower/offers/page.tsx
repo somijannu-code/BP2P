@@ -93,7 +93,6 @@ export default function BorrowerOffersPage() {
       <BorrowerPageHeader
         title={tp('Lender commitments')}
         description={tp('See how much lenders have committed to each of your listed requests.')}
-        breadcrumbs={[{ label: tp('Lender commitments') }]}
         actions={
           <button
             onClick={() => fetchOffers(true)}

@@ -82,10 +82,10 @@ export default function AdminBorrowersPage() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Participant</th>
-                <th className="px-4 py-3">Masked Identity</th>
-                <th className="px-4 py-3">KYC Stage</th>
+                <th className="px-4 py-3">Masked identity</th>
+                <th className="px-4 py-3">KYC stage</th>
                 <th className="px-4 py-3">Income / FOIR</th>
-                <th className="px-4 py-3">Requests / Grievances</th>
+                <th className="px-4 py-3">Requests / grievances</th>
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>

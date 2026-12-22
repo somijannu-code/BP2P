@@ -807,7 +807,7 @@ export default function LoanApplyPage() {
                   />
                 </div>
                 <p className="text-xs text-slate-500 mt-2">
-                  {tp('Monthly Income:')} {formatInr(monthlyIncomeVal)} | Existing EMIs: {formatInr(currentEmiVal)} | Projected New EMI: {formatInr(projectedEmiVal)}
+                  {tp('Monthly Income:')} {formatInr(monthlyIncomeVal)} | {tp('Existing EMIs:')} {formatInr(currentEmiVal)} | {tp('Projected New EMI:')} {formatInr(projectedEmiVal)}
                 </p>
               </div>
 

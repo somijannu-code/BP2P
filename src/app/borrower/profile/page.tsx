@@ -178,7 +178,6 @@ export default function BorrowerProfilePage() {
       <BorrowerPageHeader
         title={tp('Profile')}
         description={tp('Your personal and work details.')}
-        breadcrumbs={[{ label: tp('Profile') }]}
         badge={<KycStatusIndicator status={profile?.kycStatus || 'PENDING'} />}
       />
 

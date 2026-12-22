@@ -80,8 +80,8 @@ export default function AdminLendersPage() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Lender</th>
-                <th className="px-4 py-3">KYC / CA Net-Worth</th>
-                <th className="px-4 py-3">Committed / Outside P2P</th>
+                <th className="px-4 py-3">KYC / CA net-worth</th>
+                <th className="px-4 py-3">Committed / outside P2P</th>
                 <th className="px-4 py-3">Flags</th>
                 <th className="px-4 py-3 text-right">Inspect</th>
               </tr>

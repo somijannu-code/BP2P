@@ -50,7 +50,6 @@ export default function BorrowerKycPage() {
       <BorrowerPageHeader
         title={tp('Identity check')}
         description={tp('We need to confirm who you are before your loan request can be shown to lenders.')}
-        breadcrumbs={[{ label: tp('Identity check') }]}
         badge={loading ? undefined : <KycStatusIndicator status={kycStatus} />}
         actions={
           verified ? undefined : (

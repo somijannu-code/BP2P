@@ -140,7 +140,6 @@ export default function LenderKycPage() {
             </button>
           </div>
         }
-        breadcrumbs={[{ label: tp('Identity check') }]}
       />
 
       <IdentityWorkflowPanel />

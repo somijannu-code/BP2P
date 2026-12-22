@@ -79,8 +79,8 @@ export default function AdminComplianceCentrePage() {
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             <tr>
-              <th className="px-4 py-3">Task &amp; Evidence</th>
-              <th className="px-4 py-3">Status / Formal Sign-Off</th>
+              <th className="px-4 py-3">Task &amp; evidence</th>
+              <th className="px-4 py-3">Status / formal sign-off</th>
               <th className="px-4 py-3">Due</th>
               <th className="px-4 py-3 text-right">Action</th>
             </tr>

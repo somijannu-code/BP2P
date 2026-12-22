@@ -55,10 +55,10 @@ export default function AdminCommitmentsPage() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Commitment UUID</th>
-                <th className="px-4 py-3">Lender ↔ Borrower Link</th>
-                <th className="px-4 py-3">Amount (Paise-Exact)</th>
+                <th className="px-4 py-3">Lender ↔ borrower link</th>
+                <th className="px-4 py-3">Amount (paise-exact)</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Consent Hash</th>
+                <th className="px-4 py-3">Consent hash</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

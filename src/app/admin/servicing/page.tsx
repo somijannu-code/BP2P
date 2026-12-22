@@ -80,8 +80,8 @@ export default function AdminServicingPage() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-3">Agreement</th>
-                <th className="px-4 py-3">Principal / Total</th>
-                <th className="px-4 py-3">Paid (Simulated) / Outstanding</th>
+                <th className="px-4 py-3">Principal / total</th>
+                <th className="px-4 py-3">Paid (simulated) / outstanding</th>
                 <th className="px-4 py-3">Status</th>
               </tr>
             </thead>

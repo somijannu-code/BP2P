@@ -113,8 +113,8 @@ export default function AdminStaffControlPage() {
             <tr>
               <th className="px-4 py-3">Staff</th>
               <th className="px-4 py-3">Display name (shown on approvals)</th>
-              <th className="px-4 py-3">Role &amp; Status</th>
-              <th className="px-4 py-3">Active Sessions</th>
+              <th className="px-4 py-3">Role &amp; status</th>
+              <th className="px-4 py-3">Active sessions</th>
               <th className="px-4 py-3 text-right">Controls</th>
             </tr>
           </thead>

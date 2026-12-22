@@ -151,7 +151,6 @@ export default function LenderTransactionsPage() {
             </button>
           </div>
         }
-        breadcrumbs={[{ label: tp('Statements') }]}
       />
 
       <LenderStatementDownload />
