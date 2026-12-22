@@ -1,4 +1,5 @@
 import React from 'react';
+import '@/styles/tokens.css';
 import AdminAppShell from '@/components/admin/AdminAppShell';
 
 export const metadata = {

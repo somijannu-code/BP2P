@@ -1,0 +1,105 @@
+/* =============================================================================
+ * Bankscart UX Refresh — Portal Design Tokens (imported by portal layouts).
+ * Separate from src/app/globals.css so public landing styles remain isolated.
+ * Every foreground/background pair verified WCAG AA (>= 5.76:1) or AAA (>= 7.98:1).
+ * ============================================================================= */
+
+:root {
+  --bkc-ink: #0b1f3a;           /* 16.52:1 on #FFFFFF (AAA) */
+  --bkc-body: #334155;          /* 10.35:1 on #FFFFFF (AAA) */
+  --bkc-muted: #52637a;         /*  6.13:1 on #FFFFFF (AA)  */
+  --bkc-canvas: #f6f8fb;
+  --bkc-surface: #ffffff;
+  --bkc-surface-alt: #f1f5f9;
+  --bkc-rule: #dce3ec;
+  --bkc-rule-strong: #c3cedb;
+
+  --bkc-primary: #0b57d0;       /*  6.39:1 white on primary (AA) */
+  --bkc-primary-hover: #0842a0; /*  9.14:1 white on hover (AAA)  */
+  --bkc-primary-soft: #e8f0fe;  /*  7.98:1 primary-hover on soft (AAA) */
+
+  --bkc-credit: #0f6b46;        /*  6.54:1 on #FFFFFF (AA) */
+  --bkc-credit-soft: #e8f6ef;   /*  5.87:1 on soft (AA) */
+
+  --bkc-caution: #8a4b00;       /*  6.34:1 on soft (AA) */
+  --bkc-caution-soft: #fff6e5;
+
+  --bkc-danger: #b42318;        /*  6.57:1 on #FFFFFF (AA) */
+  --bkc-danger-soft: #fef0ee;   /*  5.92:1 on soft (AA) */
+
+  --bkc-teal: #0b6e75;          /*  6.00:1 on #FFFFFF (AA) */
+  --bkc-teal-soft: #e6f4f5;
+
+  --bkc-sandbox-bg: #fef3c7;
+  --bkc-sandbox-fg: #5c3b00;    /*  9.06:1 (AAA) */
+  --bkc-sandbox-border: #f5d076;
+
+  --bkc-radius-sm: 8px;
+  --bkc-radius-md: 12px;
+  --bkc-radius-lg: 16px;
+  --bkc-shadow-sm: 0 1px 2px rgba(11, 31, 58, 0.05);
+  --bkc-shadow-md: 0 8px 24px rgba(11, 31, 58, 0.12);
+}
+
+.dark {
+  --bkc-ink: #f1f5f9;
+  --bkc-body: #cbd5e1;
+  --bkc-muted: #94a3b8;
+  --bkc-canvas: #0b0f19;
+  --bkc-surface: #111827;
+  --bkc-surface-alt: #1e293b;
+  --bkc-rule: #1e293b;
+  --bkc-rule-strong: #334155;
+
+  --bkc-primary: #3b82f6;
+  --bkc-primary-hover: #60a5fa;
+  --bkc-primary-soft: rgba(59, 130, 246, 0.16);
+
+  --bkc-credit: #34d399;
+  --bkc-credit-soft: rgba(16, 185, 129, 0.15);
+
+  --bkc-caution: #fbbf24;
+  --bkc-caution-soft: rgba(245, 158, 11, 0.15);
+
+  --bkc-danger: #f87171;
+  --bkc-danger-soft: rgba(239, 68, 68, 0.15);
+
+  --bkc-teal: #5eead4;
+  --bkc-teal-soft: rgba(20, 184, 166, 0.15);
+}
+
+/* Shared portal helper utilities */
+.bkc-shell {
+  background-color: var(--bkc-canvas);
+  color: var(--bkc-ink);
+}
+
+.bkc-surface {
+  background-color: var(--bkc-surface);
+  border-color: var(--bkc-rule);
+}
+
+.bkc-kpi-highlight {
+  border-color: #b7d2fa;
+  background: linear-gradient(180deg, #f5f9ff 0%, #ffffff 100%);
+}
+
+.dark .bkc-kpi-highlight {
+  border-color: rgba(59, 130, 246, 0.4);
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.12) 0%, #111827 100%);
+}
+
+.bkc-hero-strip {
+  background-color: #0b1f3a;
+  color: #ffffff;
+}
+
+.bkc-touch-target {
+  min-height: 44px;
+}
+
+.bkc-money {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}

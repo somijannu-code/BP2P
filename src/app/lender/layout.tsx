@@ -1,4 +1,5 @@
 import React from 'react';
+import '@/styles/tokens.css';
 import { LanguageProvider } from '@/lib/i18n/client';
 import { getRequestLang } from '@/lib/i18n/server';
 import { LenderAppShell } from '@/components/lender/LenderAppShell';
