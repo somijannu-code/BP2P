@@ -1,0 +1,2074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bankscart — UX Refresh Clickable Mockups (For Approval)</title>
+  <style>
+    /* =====================================================================
+       Bankscart Refresh Design Tokens (WCAG AA/AAA verified)
+       ===================================================================== */
+    :root {
+      --font-sans: "Anek Latin", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Palette */
+      --ink: #0B1F3A;            /* 16.52:1 on #FFFFFF (AAA) */
+      --body: #334155;           /* 10.35:1 on #FFFFFF (AAA) */
+      --muted: #52637A;          /*  6.13:1 on #FFFFFF (AA)  */
+      --canvas: #F6F8FB;
+      --surface: #FFFFFF;
+      --surface-alt: #F1F5F9;
+      --rule: #DCE3EC;
+      --rule-strong: #C3CEDB;
+
+      --primary: #0B57D0;        /*  6.39:1 white on primary (AA) */
+      --primary-hover: #0842A0;  /*  9.14:1 white on hover (AAA)  */
+      --primary-soft: #E8F0FE;   /*  7.98:1 primary-hover on soft (AAA) */
+
+      --credit: #0F6B46;         /*  6.54:1 on #FFFFFF (AA) */
+      --credit-soft: #E8F6EF;    /*  5.87:1 on soft (AA) */
+
+      --caution: #8A4B00;        /*  6.34:1 on soft (AA) */
+      --caution-soft: #FFF6E5;
+
+      --danger: #B42318;         /*  6.57:1 on #FFFFFF (AA) */
+      --danger-soft: #FEF0EE;    /*  5.92:1 on soft (AA) */
+
+      --teal: #0B6E75;           /*  6.00:1 on #FFFFFF (AA) */
+      --teal-soft: #E6F4F5;
+
+      --sandbox-bg: #FEF3C7;
+      --sandbox-fg: #5C3B00;     /*  9.06:1 (AAA) */
+      --sandbox-border: #F5D076;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-pill: 9999px;
+      --shadow-sm: 0 1px 2px rgba(11, 31, 58, 0.05);
+      --shadow-md: 0 8px 24px rgba(11, 31, 58, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background: #E9EEF5;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select { font-family: inherit; }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    .money { font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: -0.015em; }
+
+    /* ---- Prototype Review Bar (outside the app chrome) ---- */
+    .review-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #0B1F3A;
+      color: #F8FAFC;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .review-bar-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .review-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      background: #FEF3C7;
+      color: #5C3B00;
+      padding: 2px 7px;
+      border-radius: 9999px;
+    }
+    .screen-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      flex: 1;
+      justify-content: center;
+    }
+    .screen-tab {
+      border: 1px solid rgba(255,255,255,0.18);
+      background: transparent;
+      color: #E2E8F0;
+      padding: 5px 10px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+    .screen-tab:hover { background: rgba(255,255,255,0.12); }
+    .screen-tab.active {
+      background: #FFFFFF;
+      color: #0B1F3A;
+      border-color: #FFFFFF;
+      font-weight: 700;
+    }
+    .review-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .seg-group {
+      display: inline-flex;
+      background: rgba(255,255,255,0.12);
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: #E2E8F0;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg-btn.active {
+      background: #FFFFFF;
+      color: #0B1F3A;
+    }
+
+    /* ---- Stage wrapper ---- */
+    .stage {
+      padding: 20px 16px 48px;
+      display: flex;
+      justify-content: center;
+    }
+    .app-frame {
+      width: 100%;
+      max-width: 1280px;
+      background: var(--canvas);
+      border: 1px solid var(--rule-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      min-height: 760px;
+      transition: max-width 0.25s ease;
+    }
+    .app-frame.mobile {
+      max-width: 360px;
+      border: 8px solid #1E293B;
+      border-radius: 28px;
+      min-height: 740px;
+      box-shadow: 0 20px 50px rgba(11, 31, 58, 0.28);
+    }
+
+    /* ---- Required Sandbox Ribbon ---- */
+    .sandbox-ribbon {
+      background: var(--sandbox-bg);
+      color: var(--sandbox-fg);
+      border-bottom: 1px solid var(--sandbox-border);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+    }
+    .dot-live {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #B45309;
+      display: inline-block;
+    }
+
+    /* ---- App Header ---- */
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--rule);
+      height: 56px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .app-frame.mobile .app-header { padding: 0 12px; height: 52px; }
+    .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .portal-chip {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      border-left: 1px solid var(--rule);
+      padding-left: 10px;
+      white-space: nowrap;
+    }
+    .app-frame.mobile .portal-chip { display: none; }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .lang-pill {
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      min-height: 34px;
+    }
+    .icon-btn {
+      position: relative;
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--body);
+      width: 34px; height: 34px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .badge-dot {
+      position: absolute; top: 5px; right: 6px;
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--primary);
+      border: 1.5px solid #fff;
+    }
+
+    /* ---- Portal Shell Layout ---- */
+    .shell-body {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+    .sidebar {
+      width: 224px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--rule);
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .app-frame.mobile .sidebar { display: none; }
+    .nav-btn {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--body);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .nav-btn:hover { background: var(--surface-alt); }
+    .nav-btn.active {
+      background: var(--primary-soft);
+      color: var(--primary-hover);
+      font-weight: 700;
+    }
+    .nav-badge {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--caution-soft);
+      color: var(--caution);
+      padding: 1px 6px;
+      border-radius: 9999px;
+    }
+    .sidebar-footer-note {
+      margin-top: auto;
+      border-top: 1px solid var(--rule);
+      padding: 12px 10px 4px;
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .main-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 24px 28px 20px;
+      gap: 20px;
+    }
+    .app-frame.mobile .main-col {
+      padding: 14px 12px 18px;
+      gap: 14px;
+    }
+
+    /* ---- Bottom Tab Bar (Mobile only) ---- */
+    .bottom-nav {
+      display: none;
+      background: var(--surface);
+      border-top: 1px solid var(--rule);
+      padding: 6px 4px 10px;
+      justify-content: space-around;
+      position: sticky;
+      bottom: 0;
+    }
+    .app-frame.mobile .bottom-nav { display: flex; }
+    .btab {
+      flex: 1;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 4px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      min-height: 46px;
+      justify-content: center;
+    }
+    .btab.active { color: var(--primary); }
+
+    /* ---- Sub-tabs inside a section ---- */
+    .sub-tabs {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 0;
+    }
+    .sub-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 12px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+      margin-bottom: -1px;
+    }
+    .sub-tab.active {
+      color: var(--primary-hover);
+      border-bottom-color: var(--primary);
+    }
+
+    /* ---- Required RBI Footer ---- */
+    .app-footer {
+      margin-top: auto;
+      border-top: 1px solid var(--rule);
+      padding-top: 14px;
+      font-size: 11px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    /* ---- Common UI Primitives ---- */
+    .page-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .page-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .app-frame.mobile .page-title { font-size: 20px; }
+    .page-sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .app-frame.mobile .card { padding: 14px; }
+    .card-tight { padding: 14px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      min-height: 44px;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn-sm { padding: 7px 12px; font-size: 13px; min-height: 36px; border-radius: 8px; }
+    .btn-lg { padding: 13px 26px; font-size: 16px; min-height: 48px; }
+    .btn-primary { background: var(--primary); color: #FFFFFF; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--rule-strong); }
+    .btn-secondary:hover { background: var(--surface-alt); }
+    .btn-soft { background: var(--primary-soft); color: var(--primary-hover); }
+    .btn-soft:hover { background: #D7E5FD; }
+    .btn-link {
+      border: 0; background: transparent; padding: 0; min-height: auto;
+      color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-link:hover { text-decoration: underline; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      white-space: nowrap;
+    }
+    .pill-a { background: var(--credit-soft); color: var(--credit); }
+    .pill-b { background: var(--primary-soft); color: var(--primary-hover); }
+    .pill-c { background: var(--caution-soft); color: var(--caution); }
+    .pill-d { background: var(--danger-soft); color: var(--danger); }
+    .pill-neutral { background: var(--surface-alt); color: var(--body); }
+    .pill-teal { background: var(--teal-soft); color: var(--teal); }
+
+    .info-i {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px; height: 17px;
+      border-radius: 50%;
+      border: 1px solid var(--rule-strong);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      vertical-align: middle;
+      padding: 0;
+    }
+    .info-i:hover { border-color: var(--primary); color: var(--primary); }
+
+    /* ---- Grids ---- */
+    .grid-kpi {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .grid-kpi-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .app-frame.mobile .grid-kpi,
+    .app-frame.mobile .grid-kpi-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .app-frame.mobile .grid-2 { grid-template-columns: 1fr; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .app-frame.mobile .grid-3 { grid-template-columns: 1fr; }
+    .grid-detail { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+    .app-frame.mobile .grid-detail { grid-template-columns: 1fr; }
+
+    @media (max-width: 1080px) {
+      .review-bar { justify-content: space-between; }
+      .screen-tabs { order: 3; width: 100%; flex-basis: 100%; justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 10px; }
+      .grid-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .grid-kpi-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: 1fr; }
+      .grid-detail { grid-template-columns: 1fr; }
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-md);
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+    }
+    .app-frame.mobile .kpi-value { font-size: 18px; }
+    .kpi-meta { font-size: 11px; color: var(--muted); line-height: 1.35; }
+    .kpi-highlight {
+      border-color: #B7D2FA;
+      background: linear-gradient(180deg, #F5F9FF 0%, #FFFFFF 100%);
+    }
+
+    /* ---- Hero Lender CTA strip ---- */
+    .hero-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: var(--ink);
+      color: #FFFFFF;
+      border-radius: var(--radius-lg);
+      padding: 18px 22px;
+    }
+    .app-frame.mobile .hero-strip { padding: 16px; }
+    .hero-strip-sub { color: #CBD5E1; font-size: 13px; margin: 3px 0 0; }
+    .hero-strip .btn-primary {
+      background: #FFFFFF;
+      color: var(--ink);
+    }
+    .hero-strip .btn-primary:hover { background: #E8F0FE; }
+
+    /* ---- Progress bar ---- */
+    .bar-track {
+      width: 100%;
+      height: 7px;
+      background: var(--surface-alt);
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 9999px;
+      transition: width 0.25s ease;
+    }
+    .bar-fill.green { background: var(--credit); }
+    .bar-fill.amber { background: #C26B00; }
+
+    /* ---- Table (Marketplace List View) ---- */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--rule);
+      white-space: nowrap;
+      background: var(--canvas);
+    }
+    th button.sort-btn {
+      border: 0; background: transparent; padding: 0; color: inherit;
+      font: inherit; text-transform: inherit; letter-spacing: inherit;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    }
+    td {
+      padding: 12px;
+      border-bottom: 1px solid var(--rule);
+      color: var(--ink);
+      vertical-align: middle;
+    }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr.clickable:hover { background: #F8FAFC; cursor: pointer; }
+    .text-right { text-align: right; }
+
+    /* ---- Action Row ---- */
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+    .action-row-main { min-width: 0; }
+    .action-row-title { font-size: 14px; font-weight: 700; color: var(--ink); margin: 0; }
+    .action-row-desc { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+
+    /* ---- Chips (Quick Amount & Filters) ---- */
+    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      border: 1px solid var(--rule-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 9999px;
+      cursor: pointer;
+      min-height: 36px;
+    }
+    .chip:hover { border-color: var(--primary); background: var(--primary-soft); }
+    .chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+    .chip.amount {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 10px;
+    }
+
+    /* ---- Form Controls ---- */
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--body); display: flex; align-items: center; gap: 6px; }
+    .input, .select {
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 12px;
+      border: 1px solid var(--rule-strong);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 14px;
+    }
+    .prefilled-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--teal);
+      background: var(--teal-soft);
+      padding: 1px 6px;
+      border-radius: 9999px;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+
+    /* ---- Consent box ---- */
+    .consent-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--canvas);
+      border: 1px solid var(--rule-strong);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12px;
+      color: var(--body);
+      line-height: 1.45;
+    }
+    .consent-box input[type="checkbox"] {
+      width: 18px; height: 18px; margin-top: 1px; accent-color: var(--primary); flex-shrink: 0;
+    }
+
+    /* ---- Stepper (3-step) ---- */
+    .stepper3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .step3 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      background: var(--surface);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .app-frame.mobile .step3 { flex-direction: column; gap: 4px; padding: 8px 6px; font-size: 11px; text-align: center; }
+    .step3.current { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-hover); }
+    .step3.done { border-color: #B4E0CC; background: var(--credit-soft); color: var(--credit); }
+    .step-num {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+      background: var(--surface-alt); color: var(--body);
+    }
+    .step3.current .step-num { background: var(--primary); color: #fff; }
+    .step3.done .step-num { background: var(--credit); color: #fff; }
+
+    /* ---- Notice / Risk Banner ---- */
+    .note-box {
+      font-size: 12px;
+      line-height: 1.45;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      color: var(--body);
+      border: 1px solid var(--rule);
+    }
+    .note-box.warn { background: var(--caution-soft); color: var(--caution); border-color: #F4D59A; }
+    .note-box.err { background: var(--danger-soft); color: var(--danger); border-color: #F4B9B3; }
+    .note-box.ok { background: var(--credit-soft); color: var(--credit); border-color: #B4E0CC; }
+
+    /* ---- Modal / Sheet ---- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(11, 31, 58, 0.52);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-panel {
+      width: 100%;
+      max-width: 520px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 24px 64px rgba(11, 31, 58, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 10px;
+    }
+    .modal-title { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
+    .modal-close {
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--body);
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    /* ---- Token Swatches ---- */
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+    .swatch {
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .swatch-color {
+      height: 58px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: flex-end;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .swatch-meta { padding: 8px 10px; font-size: 12px; }
+    .swatch-name { font-weight: 700; color: var(--ink); }
+    .swatch-code { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    .swatch-cr { font-size: 11px; color: var(--credit); font-weight: 600; margin-top: 2px; }
+
+    /* ---- Toast ---- */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      z-index: 300;
+      display: none;
+    }
+    .toast.show { display: block; }
+
+    /* ---- Comparison boxes (Nav screen) ---- */
+    .before-after {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .app-frame.mobile .before-after { grid-template-columns: 1fr; }
+    .ba-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .ba-item {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--canvas);
+      border: 1px solid var(--rule);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .ba-nested { font-size: 11px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <!-- Prototype Review Toolbar -->
+  <div class="review-bar" role="region" aria-label="Mockup controls">
+    <div class="review-bar-title">
+      <span>Bankscart UX Refresh</span>
+      <span class="review-tag">Mockups Only · Sandbox</span>
+    </div>
+    <nav class="screen-tabs" id="screenTabs" aria-label="Mockup screens"></nav>
+    <div class="review-controls">
+      <div class="seg-group" role="group" aria-label="Viewport">
+        <button class="seg-btn active" id="vpDesktop" onclick="setViewport('desktop')">Desktop</button>
+        <button class="seg-btn" id="vpMobile" onclick="setViewport('mobile')">360px Mobile</button>
+      </div>
+      <div class="seg-group" role="group" aria-label="Language">
+        <button class="seg-btn active" id="langEn" onclick="setLang('en')">EN</button>
+        <button class="seg-btn" id="langHi" onclick="setLang('hi')">हिं</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive App Stage -->
+  <main class="stage">
+    <div class="app-frame" id="appFrame">
+      <div class="sandbox-ribbon">
+        <span class="dot-live" aria-hidden="true"></span>
+        <span id="sandboxText">Sandbox preview — simulated data only. No real money moves. Not yet registered with RBI.</span>
+      </div>
+      <header class="app-header" id="appHeader"></header>
+      <div class="shell-body">
+        <aside class="sidebar" id="appSidebar" aria-label="Primary navigation"></aside>
+        <section class="main-col" id="mainCol"></section>
+      </div>
+      <nav class="bottom-nav" id="bottomNav" aria-label="Mobile navigation"></nav>
+    </div>
+  </main>
+
+  <!-- Modal / Sheet (KFS, Tooltip Details, Declarations, Quick-Lend) -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" onclick="if(event.target===this) closeModal()">
+    <div class="modal-panel" id="modalPanel"></div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // =====================================================================
+    // State
+    // =====================================================================
+    const state = {
+      screen: 'lender-home',
+      viewport: 'desktop',
+      lang: 'en',
+      logoOpt: 'a',
+      // Marketplace
+      mktView: 'list', // 'list' | 'card'
+      mktGrade: 'ALL',
+      mktTenure: 'ALL',
+      mktSort: 'rate',
+      mktDir: -1,
+      selectedLoanId: 'LN-402',
+      // Simulated lender exposure (paise-exact logic shown in rupees)
+      overallUsed: 185000,
+      overallCap: 1000000,
+      perBorrowerCap: 50000,
+      lendAmount: 1000,
+      lendConsent: false,
+      kfsRead: false,
+      // Portfolio
+      pfTab: 'active',
+      // Borrower
+      borrowerMode: 'active', // 'active' | 'new'
+      applyStep: 1,
+      applyAmount: 100000,
+      applyTenure: 12,
+      applyEmiDay: 5,
+      applyOtherP2p: '0',
+      applyDeclAccepted: false,
+      applyDeclRead: false,
+      // KYC
+      kycState: 'ACTION_NEEDED',
+      // Nav demo
+      navPortal: 'lender',
+    };
+
+    const LOANS = [
+      { id: 'LN-402', code: 'B-JCQ38', grade: 'A', gradeLabel: 'Grade A', rate: 13.5, tenure: 12, amount: 100000, fundedPct: 62, existingByYou: 0, closes: '28 Dec 2026', purpose: 'Debt consolidation', income: '₹60k–₹90k/mo', existingEmi: '₹10k–₹20k/mo', employment: 'Salaried · IT Services', score: '780–820 band', city: 'Tier 1 metro', assessed: '18 Dec 2026' },
+      { id: 'LN-409', code: 'B-KMT14', grade: 'A', gradeLabel: 'Grade A', rate: 14.0, tenure: 18, amount: 150000, fundedPct: 45, existingByYou: 10000, closes: '30 Dec 2026', purpose: 'Home renovation', income: '₹90k–₹1.2L/mo', existingEmi: '₹15k–₹25k/mo', employment: 'Salaried · Banking', score: '760–800 band', city: 'Tier 1 metro', assessed: '19 Dec 2026' },
+      { id: 'LN-415', code: 'B-RVP62', grade: 'B', gradeLabel: 'Grade B', rate: 15.75, tenure: 12, amount: 75000, fundedPct: 80, existingByYou: 0, closes: '25 Dec 2026', purpose: 'Medical expenses', income: '₹45k–₹60k/mo', existingEmi: '₹5k–₹10k/mo', employment: 'Salaried · Healthcare', score: '720–760 band', city: 'Tier 2 city', assessed: '17 Dec 2026' },
+      { id: 'LN-421', code: 'B-HDS09', grade: 'B', gradeLabel: 'Grade B', rate: 16.5, tenure: 24, amount: 200000, fundedPct: 28, existingByYou: 0, closes: '02 Jan 2027', purpose: 'Business working capital', income: '₹1.2L+/mo', existingEmi: '₹20k–₹30k/mo', employment: 'Self-employed · Retail', score: '700–740 band', city: 'Tier 1 metro', assessed: '20 Dec 2026' },
+      { id: 'LN-428', code: 'B-NPL51', grade: 'C', gradeLabel: 'Grade C', rate: 18.25, tenure: 6, amount: 50000, fundedPct: 54, existingByYou: 0, closes: '27 Dec 2026', purpose: 'Education or course', income: '₹30k–₹45k/mo', existingEmi: 'Under ₹5k/mo', employment: 'Salaried · Logistics', score: '680–720 band', city: 'Tier 2 city', assessed: '21 Dec 2026' },
+      { id: 'LN-433', code: 'B-WQX77', grade: 'D', gradeLabel: 'Grade D', rate: 21.0, tenure: 12, amount: 60000, fundedPct: 18, existingByYou: 48500, closes: '04 Jan 2027', purpose: 'Major purchase', income: '₹30k–₹45k/mo', existingEmi: '₹10k–₹20k/mo', employment: 'Self-employed · Services', score: '640–680 band', city: 'Tier 3 town', assessed: '21 Dec 2026' },
+    ];
+
+    const SCREENS = [
+      { id: 'lender-home', label: '1. Lender Home', portal: 'lender' },
+      { id: 'marketplace', label: '2. Marketplace', portal: 'lender' },
+      { id: 'loan-detail', label: '3. Loan Detail', portal: 'lender' },
+      { id: 'portfolio', label: '4. Portfolio', portal: 'lender' },
+      { id: 'borrower-home', label: '5. Borrower Home', portal: 'borrower' },
+      { id: 'borrower-apply', label: '6. 3-Step Apply', portal: 'borrower' },
+      { id: 'kyc', label: '7. Identity Check', portal: 'borrower' },
+      { id: 'navigation', label: '8. Navigation', portal: 'lender' },
+      { id: 'brand', label: '9. Logos & Tokens', portal: 'lender' },
+    ];
+
+    // Minimal EN / HI dictionary for interactive language toggle
+    const I18N = {
+      en: {
+        sandbox: 'Sandbox preview — simulated data only. No real money moves. Not yet registered with RBI.',
+        footer: 'Bankscart — registered name: to be updated after RBI registration. Bankscart is not yet registered with the Reserve Bank of India and does not accept real money. P2P lending carries risk, including loss of principal. Lenders choose each loan individually (Model A); no auto-invest or assured returns.',
+        lenderPortal: 'Lender',
+        borrowerPortal: 'Borrower',
+        navHome: 'Home',
+        navLend: 'Lend',
+        navPortfolio: 'Portfolio',
+        navStatements: 'Statements',
+        navAccount: 'Account',
+        navLoans: 'Loans',
+        navPay: 'Pay',
+        totalLent: 'Total lent',
+        outstanding: 'Outstanding',
+        interestEarned: 'Interest earned',
+        returnsPa: 'Returns % p.a.',
+        receivedMonth: 'Received this month',
+        returnsNote: 'Annualised from actual cash flows · not assured',
+        needsAction: 'Needs your action',
+        lendBtn: 'Lend',
+        viewAll: 'View all',
+        payEmi: 'Pay EMI',
+        applyLoan: 'Apply for a loan',
+        grade: 'Grade',
+        rate: 'Rate',
+        tenure: 'Tenure',
+        funded: '% Funded',
+        closes: 'Closes on',
+        learnMore: 'Learn more',
+        readKfs: 'Read KFS',
+        modelATag: 'Model A · You pick every loan',
+      },
+      hi: {
+        sandbox: 'सैंडबॉक्स प्रीव्यू — केवल सिम्युलेटेड डेटा। कोई असली पैसा नहीं चलता। RBI में अभी पंजीकृत नहीं।',
+        footer: 'Bankscart — पंजीकृत नाम: RBI पंजीकरण के बाद अपडेट होगा। P2P लेंडिंग में जोखिम होता है, जिसमें मूलधन के नुकसान की संभावना शामिल है। (कानूनी पाठ अंग्रेज़ी में मान्य है।)',
+        lenderPortal: 'लेंडर',
+        borrowerPortal: 'उधारकर्ता',
+        navHome: 'होम',
+        navLend: 'लोन दें',
+        navPortfolio: 'पोर्टफोलियो',
+        navStatements: 'स्टेटमेंट',
+        navAccount: 'खाता',
+        navLoans: 'लोन',
+        navPay: 'भुगतान',
+        totalLent: 'कुल दिया गया',
+        outstanding: 'बाक़ी मूलधन',
+        interestEarned: 'अर्जित ब्याज',
+        returnsPa: 'रिटर्न % सालाना',
+        receivedMonth: 'इस महीने मिला',
+        returnsNote: 'वास्तविक कैश फ़्लो से वार्षिक · गारंटीकृत नहीं',
+        needsAction: 'आपकी कार्रवाई ज़रूरी',
+        lendBtn: 'लोन दें',
+        viewAll: 'सभी देखें',
+        payEmi: 'EMI भरें',
+        applyLoan: 'लोन के लिए आवेदन करें',
+        grade: 'ग्रेड',
+        rate: 'ब्याज दर',
+        tenure: 'अवधि',
+        funded: '% फ़ंड हुआ',
+        closes: 'अंतिम तिथि',
+        learnMore: 'और जानें',
+        readKfs: 'KFS पढ़ें',
+        modelATag: 'मॉडल A · हर लोन आप ख़ुद चुनते हैं',
+      }
+    };
+
+    const t = (k) => (I18N[state.lang] && I18N[state.lang][k]) || I18N.en[k] || k;
+    const fmtInr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+    const fmtInrDec = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // Standard EMI formula
+    function calcEmi(p, annualPct, months) {
+      const r = annualPct / 12 / 100;
+      if (r === 0) return p / months;
+      const pow = Math.pow(1 + r, months);
+      return (p * r * pow) / (pow - 1);
+    }
+
+    // =====================================================================
+    // Brand Logo SVG Options (no coins, no ".com", clean vector marks)
+    // =====================================================================
+    function renderLogo(opt = state.logoOpt, dark = false, size = 'md') {
+      const ink = dark ? '#FFFFFF' : '#0B1F3A';
+      const primary = dark ? '#60A5FA' : '#0B57D0';
+      const teal = dark ? '#5EEAD4' : '#0B6E75';
+      const h = size === 'sm' ? 24 : 28;
+      const fs = size === 'sm' ? 16 : 19;
+
+      if (opt === 'a') {
+        // Option A: Open Ledger / Split Balance Mark
+        return `<span style="display:inline-flex;align-items:center;gap:8px;vertical-align:middle">
+          <svg width="${h}" height="${h}" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="${dark ? '#1E3A5F' : '#0B57D0'}"/>
+            <rect x="8" y="8" width="6.5" height="16" rx="2" fill="#FFFFFF"/>
+            <rect x="17.5" y="8" width="6.5" height="9.5" rx="2" fill="#93C5FD"/>
+            <rect x="17.5" y="19.5" width="6.5" height="4.5" rx="2" fill="#FFFFFF"/>
+          </svg>
+          <span style="font-size:${fs}px;font-weight:700;letter-spacing:-0.03em;color:${ink}">Bankscart</span>
+        </span>`;
+      }
+      if (opt === 'b') {
+        // Option B: Peer Bridge (direct 1-to-1 arrow arcs, no pool)
+        return `<span style="display:inline-flex;align-items:center;gap:8px;vertical-align:middle">
+          <svg width="${h}" height="${h}" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="${dark ? '#134E4A' : '#0B1F3A'}"/>
+            <path d="M9 12.5H22M18.5 9L22.5 12.5L18.5 16" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M23 19.5H10M13.5 16L9.5 19.5L13.5 23" stroke="${teal === '#0B6E75' ? '#5EEAD4' : teal}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span style="font-size:${fs}px;font-weight:700;letter-spacing:-0.025em;color:${ink}">Banks<span style="color:${primary}">cart</span></span>
+        </span>`;
+      }
+      // Option C: Pure Typographic Wordmark + Precision Dot
+      return `<span style="display:inline-flex;align-items:baseline;gap:1px;vertical-align:middle">
+        <span style="font-size:${fs + 2}px;font-weight:800;letter-spacing:-0.045em;color:${ink}">bankscart</span>
+        <span style="width:7px;height:7px;border-radius:50%;background:${primary};display:inline-block;margin-left:2px;margin-bottom:2px"></span>
+      </span>`;
+    }
+
+    // Minimal inline SVG icons
+    const ICO = {
+      home: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>`,
+      lend: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>`,
+      portfolio: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12A9 9 0 1 1 12 3"/><path d="M21 12H12V3a9 9 0 0 1 9 9Z"/></svg>`,
+      statements: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>`,
+      account: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>`,
+      loans: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>`,
+      pay: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`,
+      bell: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`,
+      shield: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>`,
+    };
+
+    function gradePill(g) {
+      const cls = g === 'A' ? 'pill-a' : g === 'B' ? 'pill-b' : g === 'C' ? 'pill-c' : 'pill-d';
+      return `<span class="pill ${cls}">Grade ${g}</span>`;
+    }
+
+    function infoIcon(title, body) {
+      const safeT = encodeURIComponent(title);
+      const safeB = encodeURIComponent(body);
+      return `<button type="button" class="info-i" aria-label="More info: ${title}" onclick="openInfo('${safeT}','${safeB}')">i</button>`;
+    }
+
+    // =====================================================================
+    // Modal helpers
+    // =====================================================================
+    function openModal(html) {
+      document.getElementById('modalPanel').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+    function openInfo(tEnc, bEnc) {
+      openModal(`
+        <div class="modal-head">
+          <h3 class="modal-title">${decodeURIComponent(tEnc)}</h3>
+          <button class="modal-close" onclick="closeModal()" aria-label="Close">×</button>
+        </div>
+        <p style="margin:0;font-size:14px;line-height:1.55;color:var(--body)">${decodeURIComponent(bEnc)}</p>
+        <div style="display:flex;justify-content:flex-end">
+          <button class="btn btn-primary btn-sm" onclick="closeModal()">Got it</button>
+        </div>
+      `);
+    }
+
+    function openKfsModal(loanId) {
+      const l = LOANS.find((x) => x.id === loanId) || LOANS[0];
+      state.kfsRead = true;
+      openModal(`
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title">Key Fact Statement (KFS) — ${l.code}</h3>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px">Sandbox illustration · read before committing or signing</div>
+          </div>
+          <button class="modal-close" onclick="closeModal()" aria-label="Close">×</button>
+        </div>
+        <table style="font-size:13px">
+          <tbody>
+            <tr><td style="color:var(--muted)">Loan amount</td><td class="text-right money">${fmtInr(l.amount)}</td></tr>
+            <tr><td style="color:var(--muted)">Interest rate (fixed)</td><td class="text-right money">${l.rate.toFixed(2)}% p.a.</td></tr>
+            <tr><td style="color:var(--muted)">Tenure</td><td class="text-right"><strong>${l.tenure} months</strong></td></tr>
+            <tr><td style="color:var(--muted)">Repayment mode</td><td class="text-right">Monthly EMI via escrow (T+1)</td></tr>
+            <tr><td style="color:var(--muted)">Platform fee from lender interest</td><td class="text-right">₹0 (draft policy, pending board approval)</td></tr>
+            <tr><td style="color:var(--muted)">Cooling-off period</td><td class="text-right">3 days from agreement execution</td></tr>
+          </tbody>
+        </table>
+        <div class="note-box warn">
+          <strong>Risk disclosure (Model A):</strong> Returns are not assured. Borrower repayments are not guaranteed by Bankscart or the RBI. You may lose part or all of your principal if the borrower defaults. Funds move only through trustee-run escrow accounts (T+1).
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button class="btn btn-primary btn-sm" onclick="closeModal(); showToast('KFS marked as read'); render();">I have read the KFS</button>
+        </div>
+      `);
+    }
+
+    function openDeclarationsModal() {
+      const decls = [
+        ['1. Borrowing limit across all P2P platforms', 'My total outstanding borrowing across all peer-to-peer lending platforms, including this loan, does not exceed ₹10,00,000. I have declared the amount I currently owe on other P2P platforms, and I will tell Bankscart if I take another P2P loan. (RBI NBFC-P2P Directions, paras 27 & 30)'],
+        ['2. Lenders choose individually', 'Lenders on Bankscart review my request and decide individually whether to fund it. Bankscart does not guarantee that my loan will be funded, does not lend its own money and does not pool lenders’ funds. (Model A)'],
+        ['3. My information is true', 'The personal, employment, income and financial information I have given in this application is true, correct and complete.'],
+        ['4. Credit report consent', 'I consent to Bankscart obtaining my credit information report from credit information companies to assess this application. (CICRA 2005)'],
+        ['5. Loan agreement before any money is paid', 'If my request is fully funded, I will review and accept the loan agreement before any money is disbursed to me.'],
+      ];
+      state.applyDeclRead = true;
+      openModal(`
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title">Full borrower declarations (5 items)</h3>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px">English text is authoritative · Version BANKSCART-BORROWER-DECLARATIONS-2026-12-V1</div>
+          </div>
+          <button class="modal-close" onclick="closeModal()" aria-label="Close">×</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${decls.map(([h, p]) => `<div class="note-box"><strong style="color:var(--ink);display:block;margin-bottom:3px">${h}</strong>${p}</div>`).join('')}
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button class="btn btn-secondary btn-sm" onclick="closeModal()">Close</button>
+          <button class="btn btn-primary btn-sm" onclick="state.applyDeclAccepted=true; closeModal(); render(); showToast('All 5 declarations accepted (demo)');">Accept all &amp; continue</button>
+        </div>
+      `);
+    }
+
+    function openQuickLend(loanId) {
+      const l = LOANS.find((x) => x.id === loanId) || LOANS[0];
+      state.selectedLoanId = l.id;
+      const borrowerHeadroom = Math.max(0, state.perBorrowerCap - l.existingByYou);
+      const overallHeadroom = Math.max(0, state.overallCap - state.overallUsed);
+      const loanRemaining = Math.round(l.amount * (1 - l.fundedPct / 100));
+      const maxAllowed = Math.min(borrowerHeadroom, overallHeadroom, loanRemaining);
+      if (state.lendAmount > maxAllowed && maxAllowed >= 500) state.lendAmount = 500;
+
+      const amt = state.lendAmount;
+      const overBorrower = amt > borrowerHeadroom;
+      const overOverall = amt > overallHeadroom;
+      const overLoan = amt > loanRemaining;
+      const invalid = amt < 500 || overBorrower || overOverall || overLoan;
+
+      openModal(`
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title">Lend to ${l.code} ${gradePill(l.grade)}</h3>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px">${l.purpose} · ${l.rate.toFixed(2)}% p.a. · ${l.tenure} months</div>
+          </div>
+          <button class="modal-close" onclick="closeModal()" aria-label="Close">×</button>
+        </div>
+
+        <div class="field">
+          <label>Quick amount</label>
+          <div class="chip-row">
+            ${[500, 1000, 5000].map((v) => `
+              <button class="chip amount ${amt === v ? 'active' : ''}" onclick="state.lendAmount=${v}; openQuickLend('${l.id}')">${fmtInr(v)}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="qlAmt">Custom amount (₹) ${infoIcon('Caps applied', 'RBI rules limit exposure to ₹50,000 per borrower and ₹10,00,000 overall without a CA net-worth certificate (max ₹50,00,000 with certificate).')}</label>
+          <input id="qlAmt" class="input money" type="number" min="500" step="100" value="${amt}" oninput="state.lendAmount=Number(this.value)||0" onblur="openQuickLend('${l.id}')" />
+        </div>
+
+        <div class="card card-tight" style="background:var(--canvas);display:flex;flex-direction:column;gap:8px;font-size:12px">
+          <div style="display:flex;justify-content:space-between">
+            <span style="color:var(--muted)">Per-borrower cap (₹50,000)</span>
+            <strong style="color:${overBorrower ? 'var(--danger)' : 'var(--ink)'}">${fmtInr(l.existingByYou)} used · ${fmtInr(borrowerHeadroom)} left</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill ${overBorrower ? 'amber' : 'green'}" style="width:${Math.min(100, ((l.existingByYou + amt) / state.perBorrowerCap) * 100)}%"></div></div>
+          <div style="display:flex;justify-content:space-between;margin-top:4px">
+            <span style="color:var(--muted)">Overall cap (₹10,00,000)</span>
+            <strong style="color:${overOverall ? 'var(--danger)' : 'var(--ink)'}">${fmtInr(overallHeadroom)} left</strong>
+          </div>
+        </div>
+
+        ${overBorrower ? `<div class="note-box err">Exceeds your ₹50,000 per-borrower limit on ${l.code} (already lent ${fmtInr(l.existingByYou)}).</div>` : ''}
+        ${overLoan ? `<div class="note-box err">Only ${fmtInr(loanRemaining)} remains open on this loan.</div>` : ''}
+
+        <div class="consent-box">
+          <input type="checkbox" id="qlConsent" ${state.lendConsent ? 'checked' : ''} onchange="state.lendConsent=this.checked; document.getElementById('qlSubmitBtn').disabled = ${invalid} || !this.checked;" />
+          <label for="qlConsent" style="cursor:pointer">
+            I choose to lend <strong>${fmtInr(amt)}</strong> to ${l.code}. Returns are not assured and capital is at risk.
+            <button type="button" class="btn-link" onclick="openKfsModal('${l.id}')">Read KFS &amp; risk disclosure</button>
+          </label>
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+          <button id="qlSubmitBtn" class="btn btn-primary" ${invalid || !state.lendConsent ? 'disabled' : ''} onclick="closeModal(); showToast('Sandbox commitment recorded for ${fmtInr(amt)} (Model A)');">Confirm ${fmtInr(amt)} (Sandbox)</button>
+        </div>
+      `);
+    }
+
+    // =====================================================================
+    // Screen Renderers
+    // =====================================================================
+    function renderLenderHome() {
+      return `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">${state.lang === 'hi' ? 'नमस्ते, प्रिया' : 'Good afternoon, Priya'}</h1>
+            <p class="page-sub">
+              <span class="pill pill-teal">${t('modelATag')}</span>
+              <button class="btn-link" onclick="openInfo('How Bankscart works','You pick every borrower loan yourself. Money moves only through trustee-run escrow accounts (T+1). Nothing is pooled or invested automatically.')">${t('learnMore')}</button>
+            </p>
+          </div>
+          <span class="pill pill-neutral" title="Overall cap">${state.lang === 'hi' ? 'सीमा: ₹1.85L / ₹10L उपयोग' : 'Cap: ₹1.85L / ₹10L used'} ${infoIcon('RBI Exposure Cap', 'Total active lending limit across all P2P platforms is ₹10,00,000 without a CA net-worth certificate (₹50,00,000 with certificate) and ₹50,000 per borrower.')}</span>
+        </div>
+
+        <!-- Primary Hero Action Strip -->
+        <div class="hero-strip">
+          <div>
+            <div style="font-size:12px;color:#CBD5E1;font-weight:600;text-transform:uppercase;letter-spacing:.05em">${state.lang === 'hi' ? 'इस महीने प्राप्त' : 'Money received this month'}</div>
+            <div class="money" style="font-size:32px;line-height:1.15;margin-top:4px">₹14,850</div>
+            <div class="hero-strip-sub">${state.lang === 'hi' ? '3 EMI आपके खाते में भेजी गईं · 100% T+1 एस्क्रो' : '3 borrower EMIs credited · simulated T+1 escrow'}</div>
+          </div>
+          <button class="btn btn-primary btn-lg" onclick="go('marketplace')">
+            ${ICO.lend} ${t('lendBtn')}
+          </button>
+        </div>
+
+        <!-- 5 Key Numbers Leading the Home Screen -->
+        <div class="grid-kpi">
+          <div class="kpi-card">
+            <span class="kpi-label">${t('totalLent')}</span>
+            <span class="kpi-value money">₹1,85,000</span>
+            <span class="kpi-meta">${state.lang === 'hi' ? '7 लोन फ़ंड किए गए' : '7 loans funded'}</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">${t('outstanding')}</span>
+            <span class="kpi-value money">₹1,42,600</span>
+            <span class="kpi-meta">${state.lang === 'hi' ? '4 सक्रिय लोन' : '4 active loans'}</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">${t('interestEarned')}</span>
+            <span class="kpi-value money" style="color:var(--credit)">₹18,420</span>
+            <span class="kpi-meta">${state.lang === 'hi' ? 'सकल · कर से पहले' : 'Gross · before tax'}</span>
+          </div>
+          <div class="kpi-card kpi-highlight">
+            <span class="kpi-label">${t('returnsPa')} ${infoIcon('How returns % is calculated', 'Annualised money-weighted return (XIRR) computed only from actual settled borrower cash flows in this sandbox. Never an assured or promised return; defaults reduce actual returns.')}</span>
+            <span class="kpi-value money" style="color:var(--primary-hover)">12.4% <span style="font-size:13px;font-weight:600">p.a.</span></span>
+            <span class="kpi-meta">${t('returnsNote')}</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">${t('receivedMonth')}</span>
+            <span class="kpi-value money">₹14,850</span>
+            <span class="kpi-meta">${state.lang === 'hi' ? '₹12,310 मूलधन · ₹2,540 ब्याज' : '₹12,310 principal · ₹2,540 interest'}</span>
+          </div>
+        </div>
+
+        <!-- Needs Action Section -->
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <h2 style="margin:0;font-size:16px;font-weight:700">${t('needsAction')} <span class="pill pill-c" style="margin-left:6px">2</span></h2>
+            <button class="btn-link" onclick="go('portfolio')">${t('viewAll')}</button>
+          </div>
+
+          <div class="action-row">
+            <div class="action-row-main">
+              <p class="action-row-title">${state.lang === 'hi' ? 'B-KMT14 के लिए भुगतान बाक़ी · ₹10,000' : 'Pay-in due for B-KMT14 · ₹10,000'}</p>
+              <p class="action-row-desc">${state.lang === 'hi' ? 'T+1 एस्क्रो समय कल, 23 दिसं 2026 शाम 5:00 बजे समाप्त' : 'T+1 escrow window ends tomorrow, 23 Dec 2026 at 5:00 PM IST'}</p>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openInfo('T+1 Escrow Pay-in (Sandbox)','Transfer ₹10,000 from your verified bank account into the trustee-run Lenders Escrow Account. If the loan does not disburse within T+1 working day, funds return automatically.')">${state.lang === 'hi' ? 'अभी भुगतान करें' : 'Pay now'}</button>
+          </div>
+
+          <div class="action-row">
+            <div class="action-row-main">
+              <p class="action-row-title">${state.lang === 'hi' ? 'एग्रीमेंट साइन के लिए तैयार · BKC-2026-409' : 'Agreement ready to sign · BKC-2026-409'}</p>
+              <p class="action-row-desc">${state.lang === 'hi' ? 'पूरी तरह फ़ंड हुआ · ई-साइन से पहले KFS पढ़ें' : 'Fully funded · read Key Fact Statement before e-signing'}</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="openKfsModal('LN-409')">${t('readKfs')} &amp; ${state.lang === 'hi' ? 'साइन करें' : 'Sign'}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMarketplace() {
+      let rows = LOANS.filter((l) => (state.mktGrade === 'ALL' || l.grade === state.mktGrade) && (state.mktTenure === 'ALL' || String(l.tenure) === state.mktTenure));
+      rows.sort((a, b) => {
+        const k = state.mktSort;
+        const av = k === 'closes' ? a.closes : a[k];
+        const bv = k === 'closes' ? b.closes : b[k];
+        return (av > bv ? 1 : av < bv ? -1 : 0) * state.mktDir;
+      });
+      const sortArrow = (k) => (state.mktSort === k ? (state.mktDir > 0 ? ' ↑' : ' ↓') : '');
+      const setSort = (k) => `state.mktSort==='${k}' ? state.mktDir*=-1 : (state.mktSort='${k}', state.mktDir=-1); render();`;
+
+      return `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">${state.lang === 'hi' ? 'लोन चुनें' : 'Browse loans'} <span class="pill pill-a" style="vertical-align:middle">${rows.length} open</span></h1>
+            <p class="page-sub">${t('modelATag')} · ${infoIcon('Draft pricing notice', 'Rates shown are simulated sandbox listings. Draft pricing policy pending board approval. P2P lending carries risk of principal loss.')}</p>
+          </div>
+          <div class="seg-group" style="background:var(--surface-alt);border:1px solid var(--rule)" role="group" aria-label="View mode">
+            <button class="seg-btn ${state.mktView === 'list' ? 'active' : ''}" style="color:${state.mktView === 'list' ? '#0B1F3A' : 'var(--body)'}" onclick="state.mktView='list';render()">List</button>
+            <button class="seg-btn ${state.mktView === 'card' ? 'active' : ''}" style="color:${state.mktView === 'card' ? '#0B1F3A' : 'var(--body)'}" onclick="state.mktView='card';render()">Cards</button>
+          </div>
+        </div>
+
+        <!-- Compact Filter Bar -->
+        <div class="card card-tight" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+          <div class="chip-row" aria-label="Filter by grade">
+            ${['ALL', 'A', 'B', 'C', 'D'].map((g) => `<button class="chip ${state.mktGrade === g ? 'active' : ''}" onclick="state.mktGrade='${g}';render()">${g === 'ALL' ? 'All grades' : 'Grade ' + g}</button>`).join('')}
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <select class="select" style="width:auto;min-height:36px;padding:4px 10px;font-size:13px" aria-label="Tenure filter" onchange="state.mktTenure=this.value;render()">
+              <option value="ALL" ${state.mktTenure === 'ALL' ? 'selected' : ''}>Any tenure</option>
+              <option value="6" ${state.mktTenure === '6' ? 'selected' : ''}>6 months</option>
+              <option value="12" ${state.mktTenure === '12' ? 'selected' : ''}>12 months</option>
+              <option value="18" ${state.mktTenure === '18' ? 'selected' : ''}>18 months</option>
+              <option value="24" ${state.mktTenure === '24' ? 'selected' : ''}>24 months</option>
+            </select>
+            <span style="font-size:12px;color:var(--muted)">Quick chips: <strong>₹500 / ₹1k / ₹5k</strong> inside Lend</span>
+          </div>
+        </div>
+
+        ${state.mktView === 'list' ? `
+          <div class="card" style="padding:0;overflow:hidden">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th><button class="sort-btn" onclick="${setSort('grade')}">${t('grade')}${sortArrow('grade')}</button></th>
+                    <th><button class="sort-btn" onclick="${setSort('rate')}">${t('rate')}${sortArrow('rate')}</button></th>
+                    <th><button class="sort-btn" onclick="${setSort('tenure')}">${t('tenure')}${sortArrow('tenure')}</button></th>
+                    <th><button class="sort-btn" onclick="${setSort('fundedPct')}">${t('funded')}${sortArrow('fundedPct')}</button></th>
+                    <th><button class="sort-btn" onclick="${setSort('closes')}">${t('closes')}${sortArrow('closes')}</button></th>
+                    <th class="text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows.map((l) => `
+                    <tr class="clickable" onclick="state.selectedLoanId='${l.id}';go('loan-detail')">
+                      <td>
+                        <div style="display:flex;align-items:center;gap:8px">${gradePill(l.grade)} <span style="font-weight:700">${l.code}</span></div>
+                        <div style="font-size:11px;color:var(--muted);margin-top:2px">${l.purpose} · ${fmtInr(l.amount)}</div>
+                      </td>
+                      <td class="money" style="color:var(--credit);font-size:15px">${l.rate.toFixed(2)}%</td>
+                      <td>${l.tenure} mo</td>
+                      <td style="min-width:120px">
+                        <div style="font-size:12px;font-weight:600;margin-bottom:4px">${l.fundedPct}%</div>
+                        <div class="bar-track"><div class="bar-fill" style="width:${l.fundedPct}%"></div></div>
+                      </td>
+                      <td style="white-space:nowrap;font-size:12px;color:var(--muted)">${l.closes}</td>
+                      <td class="text-right" onclick="event.stopPropagation()">
+                        <button class="btn btn-primary btn-sm" onclick="openQuickLend('${l.id}')">${t('lendBtn')}</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : `
+          <div class="grid-3">
+            ${rows.map((l) => `
+              <div class="card" style="display:flex;flex-direction:column;gap:12px;justify-content:space-between">
+                <div style="display:flex;flex-direction:column;gap:10px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                    ${gradePill(l.grade)}
+                    <span style="font-size:12px;font-weight:600;color:var(--muted)">${l.code}</span>
+                  </div>
+                  <div>
+                    <div style="font-size:16px;font-weight:700">${l.purpose}</div>
+                    <div style="font-size:12px;color:var(--muted)">${l.tenure} months · closes ${l.closes}</div>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;background:var(--canvas);padding:10px 12px;border-radius:10px;border:1px solid var(--rule)">
+                    <div>
+                      <div style="font-size:11px;color:var(--muted)">Amount</div>
+                      <div class="money" style="font-size:16px">${fmtInr(l.amount)}</div>
+                    </div>
+                    <div style="text-align:right">
+                      <div style="font-size:11px;color:var(--muted)">Rate p.a.</div>
+                      <div class="money" style="font-size:16px;color:var(--credit)">${l.rate.toFixed(2)}%</div>
+                    </div>
+                  </div>
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px">
+                      <span style="font-weight:600">${l.fundedPct}% funded</span>
+                      <span style="color:var(--muted)">${fmtInr(l.amount * (1 - l.fundedPct / 100))} left</span>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${l.fundedPct}%"></div></div>
+                  </div>
+                  ${l.existingByYou > 0 ? `<div style="font-size:11px;color:var(--teal);font-weight:600">You already lent ${fmtInr(l.existingByYou)} (cap ${fmtInr(state.perBorrowerCap)})</div>` : ''}
+                </div>
+                <div style="display:flex;gap:8px">
+                  <button class="btn btn-secondary btn-sm" style="flex:1" onclick="state.selectedLoanId='${l.id}';go('loan-detail')">Details</button>
+                  <button class="btn btn-primary btn-sm" style="flex:1" onclick="openQuickLend('${l.id}')">${t('lendBtn')}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      `;
+    }
+
+    function renderLoanDetail() {
+      const l = LOANS.find((x) => x.id === state.selectedLoanId) || LOANS[0];
+      const remaining = Math.round(l.amount * (1 - l.fundedPct / 100));
+      const bHeadroom = Math.max(0, state.perBorrowerCap - l.existingByYou);
+      const oHeadroom = Math.max(0, state.overallCap - state.overallUsed);
+      const estEmi = calcEmi(state.lendAmount, l.rate, l.tenure);
+      const overCap = state.lendAmount > bHeadroom || state.lendAmount > oHeadroom || state.lendAmount > remaining;
+
+      return `
+        <div>
+          <button class="btn-link" onclick="go('marketplace')" style="margin-bottom:8px">← Back to Browse loans</button>
+          <div class="page-head">
+            <div>
+              <h1 class="page-title">${l.purpose} · ${l.code}</h1>
+              <p class="page-sub">${gradePill(l.grade)} · ${l.tenure} months · Closes ${l.closes} · Assessed ${l.assessed}</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="openKfsModal('${l.id}')">${t('readKfs')}</button>
+          </div>
+        </div>
+
+        <div class="grid-detail">
+          <!-- Left: Facts & Anonymized Insights -->
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="card">
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+                <div><div style="font-size:12px;color:var(--muted)">Loan amount</div><div class="money" style="font-size:20px">${fmtInr(l.amount)}</div></div>
+                <div><div style="font-size:12px;color:var(--muted)">Interest p.a.</div><div class="money" style="font-size:20px;color:var(--credit)">${l.rate.toFixed(2)}%</div></div>
+                <div><div style="font-size:12px;color:var(--muted)">Tenure</div><div class="money" style="font-size:20px">${l.tenure} mo</div></div>
+              </div>
+              <div style="margin-top:16px">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+                  <strong>${l.fundedPct}% funded</strong>
+                  <span style="color:var(--muted)">${fmtInr(remaining)} still needed</span>
+                </div>
+                <div class="bar-track" style="height:9px"><div class="bar-fill" style="width:${l.fundedPct}%"></div></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 style="margin:0 0 12px;font-size:15px;font-weight:700">Borrower snapshot (anonymised) ${infoIcon('Privacy', 'No name, phone, PAN, Aadhaar or exact address is ever shown to lenders. Values are shown in ranges.')}</h2>
+              <div class="grid-2" style="gap:10px;font-size:13px">
+                <div class="ba-item"><span style="color:var(--muted)">Monthly income</span><strong>${l.income}</strong></div>
+                <div class="ba-item"><span style="color:var(--muted)">Existing EMIs</span><strong>${l.existingEmi}</strong></div>
+                <div class="ba-item"><span style="color:var(--muted)">Employment</span><strong>${l.employment}</strong></div>
+                <div class="ba-item"><span style="color:var(--muted)">Internal score</span><strong>${l.score}</strong></div>
+                <div class="ba-item"><span style="color:var(--muted)">Location</span><strong>${l.city}</strong></div>
+                <div class="ba-item"><span style="color:var(--muted)">KYC &amp; bank</span><strong style="color:var(--credit)">Verified (Sandbox)</strong></div>
+              </div>
+            </div>
+
+            <div class="note-box">
+              <strong>No auto-invest · Model A:</strong> You are choosing to lend directly to ${l.code}. Money moves only through trustee-run escrow (T+1). <button class="btn-link" onclick="openInfo('Model A & Risks','P2P loans are unsecured. If a borrower misses EMIs, Bankscart coordinates recovery and reports to CICs once live, but principal is not protected.')">${t('learnMore')}</button>
+            </div>
+          </div>
+
+          <!-- Right: Lend Action Box -->
+          <div class="card" style="display:flex;flex-direction:column;gap:14px;border-color:#B7D2FA">
+            <h2 style="margin:0;font-size:16px;font-weight:700">Choose how much to lend</h2>
+
+            <div class="chip-row">
+              ${[500, 1000, 5000].map((v) => `<button class="chip amount ${state.lendAmount === v ? 'active' : ''}" onclick="state.lendAmount=${v};render()">${fmtInr(v)}</button>`).join('')}
+            </div>
+
+            <div class="field">
+              <label for="detAmt">Amount (₹)</label>
+              <input id="detAmt" class="input money" type="number" min="500" step="100" value="${state.lendAmount}" oninput="state.lendAmount=Number(this.value)||0" onblur="render()" />
+            </div>
+
+            <div style="background:var(--canvas);border-radius:10px;padding:12px;border:1px solid var(--rule);font-size:12px;display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Illustrative monthly EMI</span><strong>${fmtInrDec(estEmi)}</strong></div>
+              <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Illustrative total return</span><strong style="color:var(--credit)">${fmtInrDec(estEmi * l.tenure)}</strong></div>
+              <div style="font-size:11px;color:var(--muted)">Not assured — actual receipts depend on borrower repayment.</div>
+            </div>
+
+            <div style="font-size:12px;display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Per-borrower cap (₹50,000)</span><strong>${fmtInr(bHeadroom)} left</strong></div>
+              <div class="bar-track"><div class="bar-fill ${state.lendAmount > bHeadroom ? 'amber' : 'green'}" style="width:${Math.min(100, ((l.existingByYou + state.lendAmount) / 50000) * 100)}%"></div></div>
+              <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Overall cap (₹10,00,000)</span><strong>${fmtInr(oHeadroom)} left</strong></div>
+            </div>
+
+            ${overCap ? `<div class="note-box err">Amount exceeds available cap or remaining loan amount.</div>` : ''}
+
+            <div class="consent-box">
+              <input type="checkbox" id="detConsent" ${state.lendConsent ? 'checked' : ''} onchange="state.lendConsent=this.checked;render()" />
+              <label for="detConsent" style="cursor:pointer">
+                I accept the risk disclosure and KFS. <button type="button" class="btn-link" onclick="openKfsModal('${l.id}')">Tap to read</button>
+              </label>
+            </div>
+
+            <button class="btn btn-primary btn-lg" ${overCap || state.lendAmount < 500 || !state.lendConsent ? 'disabled' : ''} onclick="showToast('Committed ${fmtInr(state.lendAmount)} to ${l.code} (Sandbox)')">
+              Lend ${fmtInr(state.lendAmount)}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPortfolio() {
+      const tabs = [
+        { id: 'active', label: 'Active (4)' },
+        { id: 'pending', label: 'Orders (2)' },
+        { id: 'closed', label: 'Closed (3)' },
+        { id: 'overdue', label: 'Overdue / NPA (1)' },
+      ];
+      const pfRows = {
+        active: [
+          ['B-KMT14', '18 mo · Grade A', '14.00%', '₹40,000', '₹3,132.08', 'pill-a', 'On time'],
+          ['B-RVP62', '12 mo · Grade B', '15.75%', '₹50,000', '₹12,410.00', 'pill-a', 'On time'],
+          ['B-HDS09', '24 mo · Grade B', '16.50%', '₹45,000', '₹8,200.00', 'pill-c', '14 DPD'],
+          ['B-TQM81', '12 mo · Grade A', '13.25%', '₹20,000', '₹6,050.00', 'pill-a', 'On time'],
+        ],
+        pending: [
+          ['B-KMT14', '18 mo · Grade A', '14.00%', '₹10,000', '—', 'pill-c', 'Pay-in due (T+1)'],
+          ['B-JCQ38', '12 mo · Grade A', '13.50%', '₹5,000', '—', 'pill-b', 'Funding (62%)'],
+        ],
+        closed: [
+          ['B-MNB12', '6 mo · Grade A', '12.75%', '₹10,000', '₹10,378.40', 'pill-neutral', 'Closed'],
+          ['B-ZXC44', '12 mo · Grade B', '15.00%', '₹12,400', '₹13,441.20', 'pill-neutral', 'Closed'],
+          ['B-VFR08', '6 mo · Grade A', '13.00%', '₹5,000', '₹5,190.10', 'pill-neutral', 'Closed'],
+        ],
+        overdue: [
+          ['B-HDS09', '24 mo · Grade B', '16.50%', '₹45,000', '₹8,200.00', 'pill-c', '14 DPD (SMA-0)'],
+        ],
+      }[state.pfTab] || [];
+
+      return `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">${t('navPortfolio')}</h1>
+            <p class="page-sub">Actual cash flows only · simulated sandbox data ${infoIcon('Portfolio Metrics', 'Returns % p.a. is calculated from actual settled cash flows (XIRR). NPA counts loans more than 90 days overdue.')}</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="showToast('Opening Statements & Interest Certificate (PDF)')">Download certificate</button>
+        </div>
+
+        <div class="grid-kpi-4">
+          <div class="kpi-card"><span class="kpi-label">Active principal</span><span class="kpi-value money">₹1,42,600</span><span class="kpi-meta">Across 4 loans</span></div>
+          <div class="kpi-card"><span class="kpi-label">Annualised return</span><span class="kpi-value money" style="color:var(--primary-hover)">12.4% p.a.</span><span class="kpi-meta">From cash flows · not assured</span></div>
+          <div class="kpi-card"><span class="kpi-label">On-time EMIs</span><span class="kpi-value money" style="color:var(--credit)">91.7%</span><span class="kpi-meta">11 of 12 EMIs due</span></div>
+          <div class="kpi-card"><span class="kpi-label">NPA (90+ DPD)</span><span class="kpi-value money" style="color:var(--danger)">₹0</span><span class="kpi-meta">1 loan in 1–30 DPD</span></div>
+        </div>
+
+        <!-- Clean pure SVG Monthly Cash Flow Bars -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px">
+            <h2 style="margin:0;font-size:15px;font-weight:700">Repayments received (last 6 months)</h2>
+            <span style="font-size:12px;color:var(--muted)">Principal + Interest</span>
+          </div>
+          <svg viewBox="0 0 600 130" width="100%" height="130" role="img" aria-label="Monthly repayments bar chart">
+            ${[['Jul', 7200], ['Aug', 9800], ['Sep', 11400], ['Oct', 12900], ['Nov', 13600], ['Dec', 14850]].map(([m, v], i) => {
+              const bh = Math.round((v / 16000) * 86);
+              const x = 30 + i * 94;
+              const y = 100 - bh;
+              return `
+                <rect x="${x}" y="${y}" width="48" height="${bh}" rx="6" fill="${i === 5 ? '#0B57D0' : '#BFDBFE'}"/>
+                <text x="${x + 24}" y="${y - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#0B1F3A">₹${(v/1000).toFixed(1)}k</text>
+                <text x="${x + 24}" y="120" text-anchor="middle" font-size="11" fill="#52637A">${m}</text>
+              `;
+            }).join('')}
+          </svg>
+        </div>
+
+        <div class="sub-tabs" role="tablist">
+          ${tabs.map((tb) => `<button class="sub-tab ${state.pfTab === tb.id ? 'active' : ''}" role="tab" onclick="state.pfTab='${tb.id}';render()">${tb.label}</button>`).join('')}
+        </div>
+
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Loan</th><th>Rate</th><th class="text-right">Lent</th><th class="text-right">Returned</th><th>Status</th></tr></thead>
+              <tbody>
+                ${pfRows.map(([code, meta, rate, lent, ret, pillCls, st]) => `
+                  <tr><td><strong>${code}</strong> <div style="font-size:11px;color:var(--muted)">${meta}</div></td><td>${rate}</td><td class="text-right money">${lent}</td><td class="text-right money">${ret}</td><td><span class="pill ${pillCls}">${st}</span></td></tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBorrowerHome() {
+      const active = state.borrowerMode === 'active';
+      return `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">${state.lang === 'hi' ? 'नमस्ते, आरव' : 'Hello, Aarav'}</h1>
+            <p class="page-sub"><span class="pill pill-a">KYC Verified (Sandbox)</span></p>
+          </div>
+          <div class="seg-group" style="background:var(--surface-alt);border:1px solid var(--rule)">
+            <button class="seg-btn ${active ? 'active' : ''}" style="color:${active ? '#0B1F3A' : 'var(--body)'}" onclick="state.borrowerMode='active';render()">Active loan</button>
+            <button class="seg-btn ${!active ? 'active' : ''}" style="color:${!active ? '#0B1F3A' : 'var(--body)'}" onclick="state.borrowerMode='new';render()">New borrower</button>
+          </div>
+        </div>
+
+        ${active ? `
+          <div class="hero-strip">
+            <div>
+              <div style="font-size:12px;color:#CBD5E1;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Next EMI due · 5 Jan 2027</div>
+              <div class="money" style="font-size:30px;margin-top:4px">₹8,955.00</div>
+              <div class="hero-strip-sub">Agreement BKC-P2P-173846 · EMI 2 of 12</div>
+            </div>
+            <button class="btn btn-primary btn-lg" onclick="showToast('Simulated EMI payment flow opened')">${t('payEmi')}</button>
+          </div>
+
+          <div class="grid-3">
+            <div class="kpi-card"><span class="kpi-label">Left to repay</span><span class="kpi-value money">₹36,867.92</span><span class="kpi-meta">Principal outstanding</span></div>
+            <div class="kpi-card"><span class="kpi-label">EMIs paid</span><span class="kpi-value money">1 of 12</span><div class="bar-track" style="margin-top:6px"><div class="bar-fill green" style="width:8.3%"></div></div></div>
+            <div class="kpi-card"><span class="kpi-label">Overdue</span><span class="kpi-value money" style="color:var(--credit)">₹0</span><span class="kpi-meta">You are up to date</span></div>
+          </div>
+        ` : `
+          <div class="hero-strip">
+            <div>
+              <div style="font-size:12px;color:#CBD5E1;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Ready to apply</div>
+              <div style="font-size:24px;font-weight:700;margin-top:4px">3 quick steps. Takes ~3 minutes.</div>
+              <div class="hero-strip-sub">Your PAN, Aadhaar and bank are already verified.</div>
+            </div>
+            <button class="btn btn-primary btn-lg" onclick="go('borrower-apply')">${t('applyLoan')}</button>
+          </div>
+        `}
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h2 style="margin:0;font-size:15px;font-weight:700">Your loans &amp; applications</h2>
+            <button class="btn-link" onclick="go('borrower-apply')">+ New request</button>
+          </div>
+          <div class="action-row" style="border:0;padding:10px 0;border-radius:0;border-bottom:1px solid var(--rule)">
+            <div class="action-row-main">
+              <p class="action-row-title">BKC-P2P-173846 · Debt consolidation</p>
+              <p class="action-row-desc">₹36,867.92 left to repay · 1 of 12 EMIs paid</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="showToast('Opening EMI schedule')">View EMIs</button>
+          </div>
+          <div class="action-row" style="border:0;padding:10px 0 0;border-radius:0">
+            <div class="action-row-main">
+              <p class="action-row-title">BKC-P2P-843760 · Closed</p>
+              <p class="action-row-desc">₹0 left to repay · 1 of 1 EMIs paid</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="showToast('Downloading No-Dues Certificate (PDF)')">NOC PDF</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBorrowerApply() {
+      const emiLow = Math.round(calcEmi(state.applyAmount, 12, state.applyTenure));
+      const emiHigh = Math.round(calcEmi(state.applyAmount, 18, state.applyTenure));
+      const stepLabels = ['Amount & EMI', 'Work & EMIs', 'Review & accept'];
+
+      return `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">${t('applyLoan')}</h1>
+            <p class="page-sub">Identity &amp; bank already verified via Deepvue — 3 steps instead of 7.</p>
+          </div>
+          <span class="pill pill-teal">Draft saved</span>
+        </div>
+
+        <div class="stepper3" role="list" aria-label="Application steps">
+          ${stepLabels.map((lbl, idx) => {
+            const n = idx + 1;
+            const cls = n < state.applyStep ? 'done' : n === state.applyStep ? 'current' : '';
+            return `<div class="step3 ${cls}" role="listitem"><span class="step-num">${n < state.applyStep ? '✓' : n}</span><span>${lbl}</span></div>`;
+          }).join('')}
+        </div>
+
+        ${state.applyStep === 1 ? `
+          <div class="card" style="display:flex;flex-direction:column;gap:16px">
+            <div class="field">
+              <label for="aAmt">How much do you need? <strong class="money" style="margin-left:auto;color:var(--primary);font-size:18px">${fmtInr(state.applyAmount)}</strong></label>
+              <input id="aAmt" type="range" min="25000" max="500000" step="5000" value="${state.applyAmount}" oninput="state.applyAmount=Number(this.value);render()" />
+              <div class="chip-row">${[50000, 100000, 200000, 300000].map((v) => `<button class="chip ${state.applyAmount === v ? 'active' : ''}" onclick="state.applyAmount=${v};render()">${fmtInr(v)}</button>`).join('')}</div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label>Tenure</label>
+                <div class="chip-row">${[6, 12, 18, 24, 36].map((m) => `<button class="chip ${state.applyTenure === m ? 'active' : ''}" onclick="state.applyTenure=${m};render()">${m} mo</button>`).join('')}</div>
+              </div>
+              <div class="field">
+                <label for="aDay">Preferred EMI date ${infoIcon('EMI day', 'Pick a day between 1 and 10 each month to align repayments with your salary.')}</label>
+                <select id="aDay" class="select" onchange="state.applyEmiDay=Number(this.value)">
+                  ${[[1, '1st'], [3, '3rd'], [5, '5th'], [7, '7th'], [10, '10th']].map(([d, lbl]) => `<option value="${d}" ${state.applyEmiDay === d ? 'selected' : ''}>${lbl} of every month</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <!-- Live EMI Preview -->
+            <div style="background:var(--primary-soft);border:1px solid #B7D2FA;border-radius:12px;padding:14px">
+              <div style="font-size:12px;font-weight:700;color:var(--primary-hover);margin-bottom:8px">Live EMI preview (draft rate band 12%–18% p.a.)</div>
+              <div class="grid-3" style="gap:8px;text-align:center">
+                <div style="background:#fff;border-radius:8px;padding:10px"><div style="font-size:11px;color:var(--muted)">Monthly EMI</div><div class="money" style="color:var(--primary)">${fmtInr(emiLow)}–${fmtInr(emiHigh)}</div></div>
+                <div style="background:#fff;border-radius:8px;padding:10px"><div style="font-size:11px;color:var(--muted)">Total interest</div><div class="money">${fmtInr(emiLow * state.applyTenure - state.applyAmount)}–${fmtInr(emiHigh * state.applyTenure - state.applyAmount)}</div></div>
+                <div style="background:#fff;border-radius:8px;padding:10px"><div style="font-size:11px;color:var(--muted)">Total to repay</div><div class="money">${fmtInr(emiLow * state.applyTenure)}–${fmtInr(emiHigh * state.applyTenure)}</div></div>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end">
+              <button class="btn btn-primary btn-lg" onclick="state.applyStep=2;render()">Continue →</button>
+            </div>
+          </div>
+        ` : state.applyStep === 2 ? `
+          <div class="card" style="display:flex;flex-direction:column;gap:14px">
+            <div class="grid-2">
+              <div class="field"><label>Employment type <span class="prefilled-tag">Pre-filled</span></label><select class="select"><option>Salaried</option><option>Self-employed</option></select></div>
+              <div class="field"><label>Employer <span class="prefilled-tag">Pre-filled</span></label><input class="input" value="Acme Services Pvt Ltd" /></div>
+              <div class="field"><label>Net monthly income (₹) <span class="prefilled-tag">Pre-filled</span></label><input class="input money" value="75000" /></div>
+              <div class="field"><label>Existing monthly EMIs (₹)</label><input class="input money" value="12000" /></div>
+            </div>
+            <div class="note-box ok"><strong>Identity &amp; bank skipped:</strong> Already verified via Deepvue (PAN · DigiLocker Aadhaar · Bank penny drop). Only edit if something changed.</div>
+            <div style="display:flex;justify-content:space-between;gap:10px">
+              <button class="btn btn-secondary" onclick="state.applyStep=1;render()">← Back</button>
+              <button class="btn btn-primary btn-lg" onclick="state.applyStep=3;render()">Review &amp; declare →</button>
+            </div>
+          </div>
+        ` : `
+          <div class="card" style="display:flex;flex-direction:column;gap:14px">
+            <div class="grid-3" style="gap:10px;background:var(--canvas);padding:12px;border-radius:10px;border:1px solid var(--rule);font-size:13px">
+              <div><span style="color:var(--muted);display:block;font-size:11px">Amount</span><strong class="money">${fmtInr(state.applyAmount)}</strong></div>
+              <div><span style="color:var(--muted);display:block;font-size:11px">Tenure / EMI date</span><strong>${state.applyTenure} mo · ${state.applyEmiDay}th</strong></div>
+              <div><span style="color:var(--muted);display:block;font-size:11px">Est. EMI band</span><strong>${fmtInr(emiLow)}–${fmtInr(emiHigh)}/mo</strong></div>
+            </div>
+
+            <div class="field">
+              <label for="aOther">Amount currently owed on other P2P platforms (₹) ${infoIcon('RBI ₹10L cap', 'Enter 0 if you have no other active P2P loans. Total P2P borrowing across India cannot exceed ₹10,00,000.')}</label>
+              <input id="aOther" class="input money" type="number" min="0" value="${state.applyOtherP2p}" oninput="state.applyOtherP2p=this.value" />
+            </div>
+
+            <div class="consent-box">
+              <input type="checkbox" id="oneTickDecl" ${state.applyDeclAccepted ? 'checked' : ''} onchange="state.applyDeclAccepted=this.checked;render()" />
+              <label for="oneTickDecl" style="cursor:pointer">
+                I accept all 5 borrower declarations (₹10L aggregate limit, Model A manual selection, true info, credit report consent, agreement before disbursal).
+                <button type="button" class="btn-link" onclick="openDeclarationsModal()">Tap to read full text</button>
+              </label>
+            </div>
+
+            <div class="note-box warn"><strong>Implementation note for approval:</strong> Today the server validates 5 individual boolean codes in <code>declarations.ts</code>. If approved, tapping this single box can explicitly open the pop-up or map all 5 canonical codes with full audit timestamps.</div>
+
+            <div style="display:flex;justify-content:space-between;gap:10px">
+              <button class="btn btn-secondary" onclick="state.applyStep=2;render()">← Back</button>
+              <button class="btn btn-primary btn-lg" ${!state.applyDeclAccepted ? 'disabled' : ''} onclick="showToast('Sandbox loan request submitted for underwriting!')">Submit request</button>
+            </div>
+          </div>
+        `}
+      `;
+    }
+
+    function renderKyc() {
+      const states = {
+        NOT_STARTED: { pill: 'pill-neutral', badge: 'Not started', title: 'Verify your identity in ~2 minutes', desc: 'Confirm PAN, share Aadhaar from DigiLocker, take a quick selfie and verify your bank via Deepvue.', cta: 'Start verification' },
+        ACTION_NEEDED: { pill: 'pill-c', badge: 'Action needed', title: 'Pick up where you left off', desc: 'Your PAN is done. Finish DigiLocker Aadhaar and selfie to unlock lending/borrowing.', cta: 'Continue verification' },
+        IN_PROGRESS: { pill: 'pill-b', badge: 'Checking…', title: 'Verifying your details', desc: 'Usually takes under a minute. This screen updates automatically.', cta: null },
+        UNDER_REVIEW: { pill: 'pill-c', badge: 'Under review', title: 'Our team is checking one item', desc: 'No action needed from you. We will notify you as soon as review finishes.', cta: null },
+        COMPLETED: { pill: 'pill-a', badge: 'Verified (Sandbox)', title: 'Your identity is verified', desc: 'PAN, DigiLocker Aadhaar, selfie match and bank account are complete.', cta: 'Go to Home' },
+        FAILED: { pill: 'pill-d', badge: 'Needs retry', title: 'We could not verify one check', desc: 'Selfie lighting was unclear. Try again or reach out via Help.', cta: 'Try again' },
+        EXPIRED: { pill: 'pill-c', badge: 'Link expired', title: 'Your verification link expired', desc: 'Links stay valid for 24 hours. Start again and finish in one go.', cta: 'Start again' },
+      };
+      const cur = states[state.kycState];
+      const checks = [
+        ['PAN verification', 'Name & PAN match', ['ACTION_NEEDED', 'IN_PROGRESS', 'UNDER_REVIEW', 'COMPLETED', 'FAILED'].includes(state.kycState) ? 'done' : 'todo'],
+        ['Aadhaar via DigiLocker', 'Identity & address', ['IN_PROGRESS', 'UNDER_REVIEW', 'COMPLETED'].includes(state.kycState) ? 'done' : 'todo'],
+        ['Selfie / face match', 'Live match with Aadhaar', state.kycState === 'COMPLETED' ? 'done' : state.kycState === 'FAILED' ? 'fail' : 'todo'],
+        ['Bank account (penny drop)', 'Confirms payouts & EMIs', state.kycState === 'COMPLETED' ? 'done' : state.kycState === 'UNDER_REVIEW' ? 'review' : 'todo'],
+        ['CKYC record check', 'Central registry lookup', state.kycState === 'COMPLETED' ? 'done' : 'todo'],
+      ];
+      return `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Identity check</h1>
+            <p class="page-sub">Powered by Deepvue hosted verification · <span class="pill ${cur.pill}">${cur.badge}</span></p>
+          </div>
+          <select class="select" style="width:auto;min-height:36px;font-size:12px" aria-label="Preview KYC state" onchange="state.kycState=this.value;render()">
+            ${Object.keys(states).map((k) => `<option value="${k}" ${state.kycState === k ? 'selected' : ''}>Preview: ${k.replace('_',' ')}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="hero-strip" style="background:${state.kycState === 'COMPLETED' ? '#0F6B46' : state.kycState === 'FAILED' ? '#7A1C15' : '#0B1F3A'}">
+          <div>
+            <div style="font-size:20px;font-weight:700">${cur.title}</div>
+            <div class="hero-strip-sub" style="color:rgba(255,255,255,0.85)">${cur.desc}</div>
+          </div>
+          ${cur.cta ? `<button class="btn btn-primary" onclick="${state.kycState === 'COMPLETED' ? "go('borrower-home')" : "showToast('Opening hosted Deepvue flow (sandbox)')"}">${cur.cta}</button>` : ''}
+        </div>
+
+        <div class="card" style="padding:0;overflow:hidden">
+          ${checks.map(([name, desc, st]) => `
+            <div class="action-row" style="border:0;border-bottom:1px solid var(--rule);border-radius:0">
+              <div>
+                <p class="action-row-title">${name}</p>
+                <p class="action-row-desc">${desc}</p>
+              </div>
+              <span class="pill ${st === 'done' ? 'pill-a' : st === 'fail' ? 'pill-d' : st === 'review' ? 'pill-c' : 'pill-neutral'}">${st === 'done' ? '✓ Done' : st === 'fail' ? 'Retry' : st === 'review' ? 'Reviewing' : 'Pending'}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderNavigation() {
+      const isLender = state.navPortal === 'lender';
+      const oldItems = isLender
+        ? ['Home', 'Browse', 'Commitments', 'My loans', 'Repayments', 'Portfolio', 'Statements', 'Agreements', 'Limits', 'Profile', 'Identity check', 'Documents', 'Notifications', 'Help & complaints', 'Settings']
+        : ['Home', 'Apply', 'Applications', 'Offers', 'Agreements', 'My loans', 'Pay', 'Profile', 'Identity check', 'Eligibility', 'Documents', 'Notifications', 'Help & complaints', 'Settings'];
+      const newItems = isLender
+        ? [
+            ['Home', 'KPIs, Returns % p.a., Needs action, Lend CTA'],
+            ['Lend', 'Marketplace (List/Card), Orders, Exposure limits'],
+            ['Portfolio', 'Active, Closed, Overdue/NPA, Agreements, Repayments'],
+            ['Statements', 'Ledger CSV, Interest Certificate PDF, Tax summary'],
+            ['Account', 'Profile, KYC, Documents, Notifications, Help, Settings'],
+          ]
+        : [
+            ['Home', 'Next EMI / Apply CTA, active loan summary'],
+            ['Loans', '3-step Apply, Applications, Offers, Agreements, Active loans, NOC'],
+            ['Pay', 'Pay EMI, Schedule, Payoff quote, Payment history'],
+            ['Account', 'Profile, KYC, Eligibility, Documents, Notifications, Help, Settings'],
+          ];
+
+      return `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Simplified navigation (Desktop &amp; Mobile)</h1>
+            <p class="page-sub">From ${oldItems.length} flat sidebar items down to ${newItems.length} clear sections. Toggle <strong>360px Mobile</strong> in the top bar to preview the bottom tab bar.</p>
+          </div>
+          <div class="seg-group" style="background:var(--surface-alt);border:1px solid var(--rule)">
+            <button class="seg-btn ${isLender ? 'active' : ''}" style="color:${isLender ? '#0B1F3A' : 'var(--body)'}" onclick="state.navPortal='lender';render()">Lender (15 → 5)</button>
+            <button class="seg-btn ${!isLender ? 'active' : ''}" style="color:${!isLender ? '#0B1F3A' : 'var(--body)'}" onclick="state.navPortal='borrower';render()">Borrower (14 → 4)</button>
+          </div>
+        </div>
+
+        <div class="before-after">
+          <div class="card">
+            <h2 style="margin:0 0 10px;font-size:14px;font-weight:700;color:var(--danger)">Before: ${oldItems.length} flat items</h2>
+            <div class="chip-row">${oldItems.map((i) => `<span class="pill pill-neutral" style="font-weight:500">${i}</span>`).join('')}</div>
+          </div>
+          <div class="card" style="border-color:#B7D2FA">
+            <h2 style="margin:0 0 10px;font-size:14px;font-weight:700;color:var(--primary-hover)">After: ${newItems.length} top-level sections</h2>
+            <ul class="ba-list">
+              ${newItems.map(([n, d]) => `<li class="ba-item"><strong>${n}</strong><span class="ba-nested" style="text-align:right">${d}</span></li>`).join('')}
+            </ul>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBrandTokens() {
+      const swatches = [
+        ['Ink (Headings)', '#0B1F3A', '#FFFFFF', '16.52:1 AAA'],
+        ['Body Text', '#334155', '#FFFFFF', '10.35:1 AAA'],
+        ['Muted Text', '#52637A', '#FFFFFF', '6.13:1 AA'],
+        ['Primary Blue', '#0B57D0', '#FFFFFF', '6.39:1 AA (white text)'],
+        ['Primary Hover', '#0842A0', '#FFFFFF', '9.14:1 AAA'],
+        ['Credit / Success', '#0F6B46', '#FFFFFF', '6.54:1 AA'],
+        ['Caution / Amber', '#8A4B00', '#FFF6E5', '6.34:1 AA (on soft)'],
+        ['Danger / Overdue', '#B42318', '#FFFFFF', '6.57:1 AA'],
+        ['Teal Accent', '#0B6E75', '#FFFFFF', '6.00:1 AA'],
+        ['Sandbox Ribbon', '#FEF3C7', '#5C3B00', '9.06:1 AAA'],
+      ];
+      return `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Wordmark options &amp; design tokens</h1>
+            <p class="page-sub">Replaces the dated raster "BanksCart.com" + coins. Click any option to preview it in the header above.</p>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          ${[['a', 'Option A — Open Ledger (Recommended)', 'Geometric split-bar ledger echoing 1-to-1 escrow. Clean at 24px favicon size.'],
+             ['b', 'Option B — Peer Bridge', 'Two direct borrower ↔ lender arrow arcs (never a pool or coins).'],
+             ['c', 'Option C — Pure Wordmark', 'Bold neo-bank typography with a single precision accent dot.']].map(([id, title, note]) => `
+            <div class="card" style="display:flex;flex-direction:column;gap:12px;border-color:${state.logoOpt === id ? 'var(--primary)' : 'var(--rule)'};border-width:${state.logoOpt === id ? '2px' : '1px'}">
+              <div style="font-size:13px;font-weight:700">${title}</div>
+              <div style="background:#FFFFFF;border:1px solid var(--rule);border-radius:10px;padding:18px;display:flex;justify-content:center">${renderLogo(id, false)}</div>
+              <div style="background:#0B1F3A;border-radius:10px;padding:18px;display:flex;justify-content:center">${renderLogo(id, true)}</div>
+              <p style="margin:0;font-size:12px;color:var(--muted)">${note}</p>
+              <button class="btn ${state.logoOpt === id ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick="state.logoOpt='${id}';render()">${state.logoOpt === id ? '✓ Previewing in header' : 'Preview in header'}</button>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 12px;font-size:15px;font-weight:700">Colour palette (all WCAG AA / AAA checked)</h2>
+          <div class="swatch-grid">
+            ${swatches.map(([name, bg, fg, cr]) => `
+              <div class="swatch">
+                <div class="swatch-color" style="background:${bg};color:${fg}">${fg === '#FFFFFF' ? 'Aa White' : 'Aa Ink'}</div>
+                <div class="swatch-meta">
+                  <div class="swatch-name">${name}</div>
+                  <div class="swatch-code">${bg}</div>
+                  <div class="swatch-cr">${cr}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 10px;font-size:15px;font-weight:700">Typography &amp; spacing tokens</h2>
+          <div class="grid-2" style="font-size:13px">
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div><strong style="font-size:24px;letter-spacing:-0.02em">Display 24 / 700</strong> <span style="color:var(--muted)">Page titles</span></div>
+              <div><strong style="font-size:18px" class="money">₹1,42,600.00</strong> <span style="color:var(--muted)">KPI tabular figures</span></div>
+              <div><span style="font-size:14px">Body 14 / 400 · Min touch target <strong>44px</strong></span></div>
+              <div><span style="font-size:12px;color:var(--muted)">English: <strong>Anek Latin</strong> · Hindi: <strong>Noto Sans Devanagari</strong></span></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;color:var(--body)">
+              <div><strong>Spacing scale:</strong> 4 · 8 · 12 · 16 · 20 · 24 · 32px</div>
+              <div><strong>Radius:</strong> 8px inputs · 12px cards · 16px hero/modals · 9999px pills</div>
+              <div><strong>Data rule:</strong> Always integer paise under the hood, formatted with tabular INR figures.</div>
+              <div><strong>Tone rule:</strong> Plain words first; explanations behind <code>i</code> tooltips or "Learn more".</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =====================================================================
+    // Shell Render
+    // =====================================================================
+    function getPortal() {
+      const s = SCREENS.find((x) => x.id === state.screen);
+      return state.screen === 'navigation' ? state.navPortal : (s ? s.portal : 'lender');
+    }
+
+    function render() {
+      const portal = getPortal();
+      const frame = document.getElementById('appFrame');
+      frame.classList.toggle('mobile', state.viewport === 'mobile');
+      document.getElementById('vpDesktop').classList.toggle('active', state.viewport === 'desktop');
+      document.getElementById('vpMobile').classList.toggle('active', state.viewport === 'mobile');
+      document.getElementById('langEn').classList.toggle('active', state.lang === 'en');
+      document.getElementById('langHi').classList.toggle('active', state.lang === 'hi');
+      document.getElementById('sandboxText').textContent = t('sandbox');
+
+      // Review toolbar tabs
+      document.getElementById('screenTabs').innerHTML = SCREENS.map((s) =>
+        `<button class="screen-tab ${state.screen === s.id ? 'active' : ''}" onclick="go('${s.id}')">${s.label}</button>`
+      ).join('');
+
+      // App header
+      document.getElementById('appHeader').innerHTML = `
+        <div class="header-left">
+          ${renderLogo(state.logoOpt, false, 'sm')}
+          <span class="portal-chip">${portal === 'lender' ? t('lenderPortal') : t('borrowerPortal')}</span>
+        </div>
+        <div class="header-right">
+          <button class="lang-pill" onclick="setLang(state.lang==='en'?'hi':'en')" aria-label="Switch language">${state.lang === 'en' ? 'हिन्दी' : 'EN'}</button>
+          <button class="icon-btn" aria-label="Notifications" onclick="showToast('2 unread notifications')">${ICO.bell}<span class="badge-dot"></span></button>
+        </div>
+      `;
+
+      // Sidebar & Mobile Bottom Tab Bar (4–5 sections only!)
+      const nav = portal === 'lender'
+        ? [
+            { id: 'lender-home', label: t('navHome'), icon: ICO.home, badge: '2' },
+            { id: 'marketplace', label: t('navLend'), icon: ICO.lend },
+            { id: 'portfolio', label: t('navPortfolio'), icon: ICO.portfolio },
+            { id: 'navigation', label: t('navStatements'), icon: ICO.statements },
+            { id: 'brand', label: t('navAccount'), icon: ICO.account },
+          ]
+        : [
+            { id: 'borrower-home', label: t('navHome'), icon: ICO.home },
+            { id: 'borrower-apply', label: t('navLoans'), icon: ICO.loans },
+            { id: 'borrower-home', label: t('navPay'), icon: ICO.pay, key: 'pay' },
+            { id: 'kyc', label: t('navAccount'), icon: ICO.account },
+          ];
+
+      const isActiveNav = (item) =>
+        (item.id === state.screen) ||
+        (state.screen === 'loan-detail' && item.id === 'marketplace');
+
+      document.getElementById('appSidebar').innerHTML =
+        nav.map((item) => `
+          <button class="nav-btn ${isActiveNav(item) && !item.key ? 'active' : ''}" onclick="go('${item.id}')">
+            ${item.icon}<span>${item.label}</span>
+            ${item.badge ? `<span class="nav-badge">${item.badge}</span>` : ''}
+          </button>
+        `).join('') +
+        `<div class="sidebar-footer-note"><strong>${portal === 'lender' ? t('lenderPortal') : t('borrowerPortal')}</strong> · ${state.lang === 'hi' ? `${nav.length} अनुभाग।<br/>बाक़ी सभी स्क्रीन ऊपर के टैब के अंदर हैं।` : `${nav.length} sections.<br/>All other screens nest inside tabs above.`}</div>`;
+
+      document.getElementById('bottomNav').innerHTML = nav.map((item) => `
+        <button class="btab ${isActiveNav(item) && !item.key ? 'active' : ''}" onclick="go('${item.id}')">
+          ${item.icon}<span>${item.label}</span>
+        </button>
+      `).join('');
+
+      // Main Content + Required Footer
+      const views = {
+        'lender-home': renderLenderHome,
+        'marketplace': renderMarketplace,
+        'loan-detail': renderLoanDetail,
+        'portfolio': renderPortfolio,
+        'borrower-home': renderBorrowerHome,
+        'borrower-apply': renderBorrowerApply,
+        'kyc': renderKyc,
+        'navigation': renderNavigation,
+        'brand': renderBrandTokens,
+      };
+      document.getElementById('mainCol').innerHTML = `
+        ${views[state.screen]()}
+        <footer class="app-footer">${t('footer')}</footer>
+      `;
+    }
+
+    function go(id) { state.screen = id; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    function setViewport(v) { state.viewport = v; render(); }
+    function setLang(l) { state.lang = l; render(); }
+
+    render();
+  </script>
+</body>
+</html>
