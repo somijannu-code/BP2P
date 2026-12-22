@@ -12,6 +12,8 @@ import { useLenderKycVerified } from '@/lib/client/use-lender-kyc';
 import { PRICING_POLICY_NOTICE } from '@/lib/pricing/draft-pricing-policy';
 import React, { useState, useEffect, useCallback } from 'react';
 import { SelectField } from '@/components/ui/SelectField';
+import { BottomSheet } from '@/components/ui/BottomSheet';
+import { Button } from '@/components/ui/Button';
 import Link from 'next/link';
 import {
   LenderPageHeader,
@@ -20,7 +22,7 @@ import {
 } from '@/components/lender/LenderComponents';
 import {
   Search,
-  Filter,
+  SlidersHorizontal,
   ShieldCheck,
   RefreshCw,
 } from 'lucide-react';
@@ -73,7 +75,15 @@ export default function LenderMarketplacePage() {
   const [incomeBand, setIncomeBand] = useState<string>('ALL');
   const [purpose, setPurpose] = useState<string>('ALL');
   const [funding, setFunding] = useState<string>('ALL');
-  const [moreFilters, setMoreFilters] = useState<boolean>(false);
+  const [filterSheetOpen, setFilterSheetOpen] = useState<boolean>(false);
+  const [draftTenure, setDraftTenure] = useState<string>('ALL');
+  const [draftSortBy, setDraftSortBy] = useState<string>('created_at');
+  const [draftMinRate, setDraftMinRate] = useState<string>('');
+  const [draftMaxRate, setDraftMaxRate] = useState<string>('');
+  const [draftMinAmount, setDraftMinAmount] = useState<string>('');
+  const [draftMaxAmount, setDraftMaxAmount] = useState<string>('');
+  const [draftIncomeBand, setDraftIncomeBand] = useState<string>('ALL');
+  const [draftFunding, setDraftFunding] = useState<string>('ALL');
   const [viewMode, setViewMode] = useState<'list' | 'card'>('list');
 
   // Modal commitment workflow
@@ -130,8 +140,50 @@ export default function LenderMarketplacePage() {
     fetchListingsRequest();
   }, [fetchListingsRequest]);
 
-  const filtersActive = search !== '' || riskGrade !== 'ALL' || tenure !== 'ALL' || minRate !== '' || maxRate !== ''
-    || minAmount !== '' || maxAmount !== '' || incomeBand !== 'ALL' || purpose !== 'ALL' || funding !== 'ALL';
+  const sheetFilterCount =
+    (tenure !== 'ALL' ? 1 : 0) +
+    (sortBy !== 'created_at' ? 1 : 0) +
+    (minRate !== '' || maxRate !== '' ? 1 : 0) +
+    (minAmount !== '' || maxAmount !== '' ? 1 : 0) +
+    (incomeBand !== 'ALL' ? 1 : 0) +
+    (funding !== 'ALL' ? 1 : 0);
+
+  const openFilterSheet = () => {
+    setDraftTenure(tenure);
+    setDraftSortBy(sortBy);
+    setDraftMinRate(minRate);
+    setDraftMaxRate(maxRate);
+    setDraftMinAmount(minAmount);
+    setDraftMaxAmount(maxAmount);
+    setDraftIncomeBand(incomeBand);
+    setDraftFunding(funding);
+    setFilterSheetOpen(true);
+  };
+
+  const applyFilterSheet = () => {
+    setTenure(draftTenure);
+    setSortBy(draftSortBy);
+    setMinRate(draftMinRate);
+    setMaxRate(draftMaxRate);
+    setMinAmount(draftMinAmount);
+    setMaxAmount(draftMaxAmount);
+    setIncomeBand(draftIncomeBand);
+    setFunding(draftFunding);
+    setFilterSheetOpen(false);
+  };
+
+  const clearDraftFilters = () => {
+    setDraftTenure('ALL');
+    setDraftSortBy('created_at');
+    setDraftMinRate('');
+    setDraftMaxRate('');
+    setDraftMinAmount('');
+    setDraftMaxAmount('');
+    setDraftIncomeBand('ALL');
+    setDraftFunding('ALL');
+  };
+
+  const filtersActive = search !== '' || riskGrade !== 'ALL' || purpose !== 'ALL' || sheetFilterCount > 0;
 
   const clearFilters = () => {
     setSearch('');
@@ -187,12 +239,40 @@ export default function LenderMarketplacePage() {
       />
 
 
-      {/* Quick filter chips: Grade, Tenure, Purpose */}
-      <div className="space-y-2.5">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <span className="shrink-0 text-xs font-semibold text-[var(--bkc-muted)]">{tp('Grade')}:</span>
+      {/* Compact Search + Filters button (keeps loans visible above the fold on 390×844) */}
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--bkc-muted)]" aria-hidden="true" />
+          <label htmlFor="mk-search" className="sr-only">{tp('Search by purpose or code')}</label>
+          <input
+            type="text"
+            id="mk-search"
+            placeholder={tp('Search purpose or code')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(10,34,57,0.04)]"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={openFilterSheet}
+          className="inline-flex shrink-0 items-center gap-2 min-h-[42px] rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] px-3.5 py-2 text-sm font-semibold text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(10,34,57,0.04)] hover:border-[var(--bkc-primary)]/60"
+        >
+          <SlidersHorizontal className="w-4 h-4 text-[var(--bkc-primary)]" aria-hidden="true" />
+          <span>{tp('Filters')}</span>
+          {sheetFilterCount > 0 && (
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bkc-primary)] px-1.5 text-[11px] font-bold text-white">
+              {sheetFilterCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Quick chip rows: Grade & Purpose only (hidden scrollbars + edge fade hint) */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-2 overflow-x-auto pr-6 pb-0.5 snap-x snap-proximity bkc-no-scrollbar bkc-scroll-fade" role="group" aria-label={tp('Grade')}>
           {[
-            ['ALL', tp('All')],
+            ['ALL', tp('All grades')],
             ['GRADE_A', tp('Grade A')],
             ['GRADE_B', tp('Grade B')],
             ['GRADE_C', tp('Grade C')],
@@ -203,7 +283,7 @@ export default function LenderMarketplacePage() {
               type="button"
               onClick={() => setRiskGrade(val)}
               aria-pressed={riskGrade === val}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`shrink-0 snap-start rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                 riskGrade === val
                   ? 'bg-[var(--bkc-primary)] text-white shadow-[0_2px_8px_rgba(11,99,128,0.28)]'
                   : 'border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-body)] hover:border-[var(--bkc-primary)]/50'
@@ -212,37 +292,13 @@ export default function LenderMarketplacePage() {
               {label}
             </button>
           ))}
-          <span className="mx-1 h-4 w-px shrink-0 bg-[var(--bkc-rule)]" aria-hidden="true" />
-          <span className="shrink-0 text-xs font-semibold text-[var(--bkc-muted)]">{tp('Tenure')}:</span>
-          {[
-            ['ALL', tp('Any')],
-            ['6', tp('6m')],
-            ['12', tp('12m')],
-            ['24', tp('24m')],
-            ['36', tp('36m')],
-          ].map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              onClick={() => setTenure(val)}
-              aria-pressed={tenure === val}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                tenure === val
-                  ? 'bg-[var(--bkc-primary)] text-white shadow-[0_2px_8px_rgba(11,99,128,0.28)]'
-                  : 'border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-body)] hover:border-[var(--bkc-primary)]/50'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <span className="shrink-0 text-xs font-semibold text-[var(--bkc-muted)]">{tp('Purpose')}:</span>
+        <div className="flex items-center gap-2 overflow-x-auto pr-6 pb-0.5 snap-x snap-proximity bkc-no-scrollbar bkc-scroll-fade" role="group" aria-label={tp('Purpose')}>
           <button
             type="button"
             onClick={() => setPurpose('ALL')}
             aria-pressed={purpose === 'ALL'}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`shrink-0 snap-start rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
               purpose === 'ALL'
                 ? 'bg-[var(--bkc-primary)] text-white shadow-[0_2px_8px_rgba(11,99,128,0.28)]'
                 : 'border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-body)] hover:border-[var(--bkc-primary)]/50'
@@ -256,7 +312,7 @@ export default function LenderMarketplacePage() {
               type="button"
               onClick={() => setPurpose(val)}
               aria-pressed={purpose === val}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`shrink-0 snap-start rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                 purpose === val
                   ? 'bg-[var(--bkc-primary)] text-white shadow-[0_2px_8px_rgba(11,99,128,0.28)]'
                   : 'border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-body)] hover:border-[var(--bkc-primary)]/50'
@@ -268,133 +324,107 @@ export default function LenderMarketplacePage() {
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bkc-card p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <div>
-          <label htmlFor="mk-search" className="block text-sm font-medium text-ink-soft mb-1">{tp('Search by purpose or code')}</label>
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
-            <input
-              type="text"
-              id="mk-search"
-              placeholder={tp('e.g. Debt consolidation')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full min-h-[42px] pl-9 pr-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]"
-            />
+      {/* Filters Bottom Sheet (mobile) / Modal (desktop) */}
+      <BottomSheet
+        isOpen={filterSheetOpen}
+        onClose={() => setFilterSheetOpen(false)}
+        title={tp('Filters')}
+        description={tp('Refine loans by tenure, sort order, rate, amount, income and funding progress.')}
+        maxWidth="md"
+        footer={
+          <div className="flex w-full items-center justify-between gap-3">
+            <Button variant="ghost" size="sm" onClick={clearDraftFilters}>
+              {tp('Clear')}
+            </Button>
+            <Button variant="gradient" size="sm" onClick={applyFilterSheet}>
+              {tp('Apply')}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="mk-sort" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Sort by')}</label>
+            <SelectField id="mk-sort" value={draftSortBy} onChange={(e) => setDraftSortBy(e.target.value)}>
+              <option value="created_at">{tp('Newest first')}</option>
+              <option value="interest_rate_bps">{tp('Highest interest rate')}</option>
+              <option value="target_principal_paise">{tp('Smallest amount')}</option>
+              <option value="tenure_months">{tp('Shortest length')}</option>
+              <option value="funding_pct">{tp('Most funded')}</option>
+              <option value="internal_score">{tp('Highest platform score')}</option>
+            </SelectField>
+          </div>
+
+          <div>
+            <span className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Tenure')}</span>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tp('Tenure')}>
+              {[
+                ['ALL', tp('Any length')],
+                ['3', tp('3 months')],
+                ['6', tp('6 months')],
+                ['12', tp('12 months')],
+                ['24', tp('24 months')],
+                ['36', tp('36 months')],
+              ].map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  role="radio"
+                  aria-checked={draftTenure === val}
+                  onClick={() => setDraftTenure(val)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    draftTenure === val
+                      ? 'bg-[var(--bkc-primary)] text-white'
+                      : 'border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-body)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <fieldset className="min-w-0">
+            <legend className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Interest rate (% a year)')}</legend>
+            <div className="flex items-center gap-2">
+              <input aria-label={tp('Lowest interest rate')} inputMode="decimal" placeholder={tp('From')} value={draftMinRate} onChange={(e) => setDraftMinRate(e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)]" />
+              <span className="text-[var(--bkc-muted)] text-xs">{tp('to')}</span>
+              <input aria-label={tp('Highest interest rate')} inputMode="decimal" placeholder={tp('To')} value={draftMaxRate} onChange={(e) => setDraftMaxRate(e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)]" />
+            </div>
+          </fieldset>
+
+          <fieldset className="min-w-0">
+            <legend className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Loan amount (₹)')}</legend>
+            <div className="flex items-center gap-2">
+              <input aria-label={tp('Smallest loan amount')} inputMode="numeric" placeholder={tp('From')} value={draftMinAmount} onChange={(e) => setDraftMinAmount(e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)]" />
+              <span className="text-[var(--bkc-muted)] text-xs">{tp('to')}</span>
+              <input aria-label={tp('Largest loan amount')} inputMode="numeric" placeholder={tp('To')} value={draftMaxAmount} onChange={(e) => setDraftMaxAmount(e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)]" />
+            </div>
+          </fieldset>
+
+          <div>
+            <label htmlFor="mk-income" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Borrower monthly income')}</label>
+            <SelectField id="mk-income" value={draftIncomeBand} onChange={(e) => setDraftIncomeBand(e.target.value)}>
+              <option value="ALL">{tp('Any income')}</option>
+              {INCOME_BRACKETS.map((b) => <option key={b} value={b}>{b}</option>)}
+            </SelectField>
+          </div>
+
+          <div>
+            <label htmlFor="mk-funding" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Funded so far')}</label>
+            <SelectField id="mk-funding" value={draftFunding} onChange={(e) => setDraftFunding(e.target.value)}>
+              <option value="ALL">{tp('Any')}</option>
+              <option value="NEW">{tp('Under 25%')}</option>
+              <option value="MID">{tp('25% to 75%')}</option>
+              <option value="NEAR">{tp('Over 75%')}</option>
+            </SelectField>
           </div>
         </div>
-
-        <div>
-          <label htmlFor="mk-grade" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Risk grade')}</label>
-          <SelectField
-            id="mk-grade"
-            value={riskGrade}
-            onChange={(e) => setRiskGrade(e.target.value)}
-          >
-            <option value="ALL">{tp('All grades')}</option>
-            <option value="GRADE_A">{tp('Grade A (lowest risk)')}</option>
-            <option value="GRADE_B">{tp('Grade B (low risk)')}</option>
-            <option value="GRADE_C">{tp('Grade C (moderate risk)')}</option>
-            <option value="GRADE_D">{tp('Grade D (higher risk)')}</option>
-          </SelectField>
-        </div>
-
-        <div>
-          <label htmlFor="mk-tenure" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Length')}</label>
-          <SelectField
-            id="mk-tenure"
-            value={tenure}
-            onChange={(e) => setTenure(e.target.value)}
-          >
-            <option value="ALL">{tp('Any length')}</option>
-            <option value="3">{tp('3 months')}</option>
-            <option value="6">{tp('6 months')}</option>
-            <option value="12">{tp('12 months')}</option>
-            <option value="24">{tp('24 months')}</option>
-            <option value="36">{tp('36 months')}</option>
-          </SelectField>
-        </div>
-
-        <div>
-          <label htmlFor="mk-sort" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Sort by')}</label>
-          <SelectField
-            id="mk-sort"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-          >
-            <option value="created_at">{tp('Newest first')}</option>
-            <option value="interest_rate_bps">{tp('Highest interest rate')}</option>
-            <option value="target_principal_paise">{tp('Smallest amount')}</option>
-            <option value="tenure_months">{tp('Shortest length')}</option>
-            <option value="funding_pct">{tp('Most funded')}</option>
-            <option value="internal_score">{tp('Highest platform score')}</option>
-          </SelectField>
-        </div>
-
-        <div className="sm:col-span-2 xl:col-span-4 flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setMoreFilters((v) => !v)}
-            aria-expanded={moreFilters}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
-          >
-            <Filter className="w-4 h-4" aria-hidden="true" />
-            {moreFilters ? tp('Fewer filters') : tp('More filters: rate, amount, income, purpose, funding')}
-          </button>
-          {filtersActive && (
-            <button type="button" onClick={clearFilters} className="text-sm text-ink-soft hover:underline">{tp('Clear filters')}</button>
-          )}
-        </div>
-
-        {moreFilters && (
-          <>
-            <fieldset className="min-w-0">
-              <legend className="block text-sm font-medium text-ink-soft mb-1">{tp("Interest rate (% a year)")}</legend>
-              <div className="flex items-center gap-2">
-                <input aria-label={tp('Lowest interest rate')} inputMode="decimal" placeholder={tp('From')} value={minRate} onChange={(e) => setMinRate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
-                <span className="text-ink-soft text-sm">{tp('to')}</span>
-                <input aria-label={tp('Highest interest rate')} inputMode="decimal" placeholder={tp('To')} value={maxRate} onChange={(e) => setMaxRate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
-              </div>
-            </fieldset>
-            <fieldset className="min-w-0">
-              <legend className="block text-sm font-medium text-ink-soft mb-1">{tp("Loan amount (₹)")}</legend>
-              <div className="flex items-center gap-2">
-                <input aria-label={tp('Smallest loan amount')} inputMode="numeric" placeholder={tp('From')} value={minAmount} onChange={(e) => setMinAmount(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
-                <span className="text-ink-soft text-sm">{tp('to')}</span>
-                <input aria-label={tp('Largest loan amount')} inputMode="numeric" placeholder={tp('To')} value={maxAmount} onChange={(e) => setMaxAmount(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white" />
-              </div>
-            </fieldset>
-            <div>
-              <label htmlFor="mk-income" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Borrower monthly income')}</label>
-              <SelectField id="mk-income" value={incomeBand} onChange={(e) => setIncomeBand(e.target.value)}>
-                <option value="ALL">{tp('Any income')}</option>
-                {INCOME_BRACKETS.map((b) => <option key={b} value={b}>{b}</option>)}
-              </SelectField>
-            </div>
-            <div>
-              <label htmlFor="mk-purpose" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Purpose')}</label>
-              <SelectField id="mk-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)}>
-                <option value="ALL">{tp('Any purpose')}</option>
-                {PURPOSES.map(([v, label]) => <option key={v} value={v}>{tp(label)}</option>)}
-              </SelectField>
-            </div>
-            <div>
-              <label htmlFor="mk-funding" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Funded so far')}</label>
-              <SelectField id="mk-funding" value={funding} onChange={(e) => setFunding(e.target.value)}>
-                <option value="ALL">{tp('Any')}</option>
-                <option value="NEW">{tp('Under 25%')}</option>
-                <option value="MID">{tp('25% to 75%')}</option>
-                <option value="NEAR">{tp('Over 75%')}</option>
-              </SelectField>
-            </div>
-          </>
-        )}
-      </div>
+      </BottomSheet>
 
       {/* Error state */}
       {error && <LenderErrorState title={t('l.mkt.loadError')} message={error} onRetry={fetchListings} />}

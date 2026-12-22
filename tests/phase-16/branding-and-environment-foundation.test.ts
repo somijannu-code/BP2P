@@ -54,20 +54,20 @@ export async function runPhase16BrandingFoundationTests(): Promise<{
   // ---------------------------------------------------------------------------
   // 1. BRAND ASSET INTEGRITY
   // ---------------------------------------------------------------------------
-  await test('Brand Assets: Full logo PNG & JPG exist in public/brand/', () => {
-    const pngPath = path.join(rootDir, 'public/brand/bankscart-logo.png');
-    const jpgPath = path.join(rootDir, 'public/brand/bankscart-logo.jpg');
-    assert(fs.existsSync(pngPath), 'public/brand/bankscart-logo.png must exist');
-    assert(fs.existsSync(jpgPath), 'public/brand/bankscart-logo.jpg must exist');
+  await test('Brand Assets: Archived legacy logo PNG & JPG preserved in docs/design/archive/old-brand/', () => {
+    const pngPath = path.join(rootDir, 'docs/design/archive/old-brand/bankscart-logo.png');
+    const jpgPath = path.join(rootDir, 'docs/design/archive/old-brand/bankscart-logo.jpg');
+    assert(fs.existsSync(pngPath), 'docs/design/archive/old-brand/bankscart-logo.png must exist');
+    assert(fs.existsSync(jpgPath), 'docs/design/archive/old-brand/bankscart-logo.jpg must exist');
     assert(fs.statSync(pngPath).size > 1000, 'bankscart-logo.png must be non-empty image file');
     assert(fs.statSync(jpgPath).size > 1000, 'bankscart-logo.jpg must be non-empty image file');
   });
 
-  await test('Brand Assets: Logo copies exist in public/logos/', () => {
-    const logoPng = path.join(rootDir, 'public/logos/bankscart-logo.png');
-    const logoJpg = path.join(rootDir, 'public/logos/bankscart-logo.jpg');
-    assert(fs.existsSync(logoPng), 'public/logos/bankscart-logo.png must exist');
-    assert(fs.existsSync(logoJpg), 'public/logos/bankscart-logo.jpg must exist');
+  await test('Brand Assets: Archived legacy logo copies preserved in docs/design/archive/old-logos/', () => {
+    const logoPng = path.join(rootDir, 'docs/design/archive/old-logos/bankscart-logo.png');
+    const logoJpg = path.join(rootDir, 'docs/design/archive/old-logos/bankscart-logo.jpg');
+    assert(fs.existsSync(logoPng), 'docs/design/archive/old-logos/bankscart-logo.png must exist');
+    assert(fs.existsSync(logoJpg), 'docs/design/archive/old-logos/bankscart-logo.jpg must exist');
   });
 
   await test('Brand Assets: Favicon multi-resolution suite exists in public/ and public/favicon/', () => {

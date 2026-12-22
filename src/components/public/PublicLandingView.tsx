@@ -733,15 +733,18 @@ export function PublicLandingView({
           </table>
         </div>
 
-        <RulesDisclosure title="Rules referred to: RBI NBFC-P2P Directions, 2025">
+        <RulesDisclosure title="Rules that apply (pending legal review of exact citations)">
           <p>
-            <strong>Paragraph 34 (Direct selection):</strong> Every lender explicitly selects and approves each borrower loan. Automated matching, pools, and auto-invest sweeps are prohibited.
+            <strong>Direct selection:</strong> Every lender chooses each loan themselves; automatic matching, pooling, and auto-invest sweeps aren&apos;t allowed.
           </p>
           <p>
-            <strong>Paragraphs 26–29 (Exposure limits & tenure):</strong> Maximum ₹50,000 per lender per borrower, ₹10 lakh total borrower debt, ₹50 lakh total lender exposure (with CA net-worth certification above ₹10 lakh), and 36 months max tenure.
+            <strong>Exposure limits and tenure:</strong> Up to ₹50,000 per lender per borrower, ₹10 lakh total borrower debt, ₹50 lakh total lender exposure (with a CA net-worth certificate above ₹10 lakh), and a maximum tenure of 36 months.
           </p>
           <p>
-            <strong>Paragraph 46 (Risk disclosure):</strong> P2P loans are unsecured. Neither the platform nor RBI assures return of principal or interest.
+            <strong>Risk disclosure:</strong> P2P loans are unsecured. Neither the platform nor the RBI assures return of principal or interest.
+          </p>
+          <p className="text-xs text-[var(--bkc-muted)]">
+            Plain-language summary of the RBI NBFC-P2P Directions, 2025. Exact paragraph citations are pending legal review.
           </p>
         </RulesDisclosure>
       </section>

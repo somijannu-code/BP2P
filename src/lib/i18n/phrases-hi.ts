@@ -1675,6 +1675,12 @@ export const PHRASES_HI: Record<string, string> = {
   'View application details': 'आवेदन विवरण देखें',
   'Your EMI schedule appears here once a loan is paid out to you.': 'लोन आपके खाते में भेजे जाने के बाद आपकी EMI अनुसूची यहाँ दिखाई देगी।',
   'due on {date}': '{date} को देय',
+  'Apply': 'लागू करें',
+  'Clear': 'साफ़ करें',
+  'Filters': 'फ़िल्टर',
+  'Outstanding principal plus money already received. Assumes outstanding loans are repaid; P2P loans can lose principal.': 'बकाया मूलधन और अब तक प्राप्त राशि का योग। यह मानता है कि बकाया लोन चुकाए जाएँगे; P2P लोन में मूलधन डूब सकता है।',
+  'Refine loans by tenure, sort order, rate, amount, income and funding progress.': 'अवधि, क्रम, ब्याज दर, राशि, आय और फ़ंडिंग प्रगति के अनुसार लोन छाँटें।',
+  'Search purpose or code': 'उद्देश्य या कोड खोजें',
 };
 
 /**

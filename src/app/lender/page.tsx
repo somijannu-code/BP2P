@@ -155,8 +155,11 @@ export default function LenderDashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-semibold text-sky-100/90">
-                {tp('Portfolio value')}
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-100/90">
+                <span>{tp('Portfolio value')}</span>
+                <InfoTooltip label={tp('Learn more')} title={tp('Portfolio value')}>
+                  <p>{tp('Outstanding principal plus money already received. Assumes outstanding loans are repaid; P2P loans can lose principal.')}</p>
+                </InfoTooltip>
               </p>
               <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                 {tp('Model A · You pick every loan')}

@@ -1,20 +1,22 @@
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
-import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import { PwaRegistrar } from '@/components/pwa/PwaRegistrar';
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 import './globals.css';
 
-const fontHeading = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
+const fontHeading = localFont({
+  src: '../fonts/PlusJakartaSans-Variable.woff2',
+  weight: '500 800',
+  style: 'normal',
   variable: '--font-heading',
   display: 'swap',
 });
 
-const fontBody = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const fontBody = localFont({
+  src: '../fonts/Inter-Variable.woff2',
+  weight: '400 700',
+  style: 'normal',
   variable: '--font-body',
   display: 'swap',
 });
@@ -64,9 +66,9 @@ export const metadata: Metadata = {
     siteName: 'Bankscart',
     images: [
       {
-        url: '/brand/bankscart-logo.png',
-        width: 842,
-        height: 162,
+        url: '/icons/icon-512x512.png',
+        width: 512,
+        height: 512,
         alt: 'Bankscart Logo',
       },
     ],

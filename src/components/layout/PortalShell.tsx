@@ -229,11 +229,11 @@ export function PortalShell({
           </div>
         )}
 
-        <main id="main" className="min-w-0 flex-1 p-4 pb-24 sm:p-8 md:pb-10">
+        <main id="main" className="min-w-0 flex-1 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-8 md:pb-10">
           {current?.subItems && current.subItems.length > 1 && (
             <nav
               aria-label={`${current.label} sections`}
-              className="mb-5 flex gap-1 overflow-x-auto border-b border-[var(--bkc-rule)]"
+              className="mb-5 flex gap-1 overflow-x-auto snap-x snap-proximity border-b border-[var(--bkc-rule)] pr-6 bkc-no-scrollbar bkc-scroll-fade"
             >
               {current.subItems.map((sub) => {
                 const subActive =
@@ -245,10 +245,10 @@ export function PortalShell({
                     key={sub.href}
                     href={sub.href}
                     aria-current={subActive ? 'page' : undefined}
-                    className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition-colors -mb-px ${
+                    className={`shrink-0 snap-start whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors -mb-px ${
                       subActive
-                        ? 'border-[var(--bkc-primary)] text-[var(--bkc-primary-hover)]'
-                        : 'border-transparent text-[var(--bkc-muted)] hover:text-[var(--bkc-ink)]'
+                        ? 'border-[var(--bkc-primary)] text-[var(--bkc-primary-hover)] dark:text-[#56ccf2]'
+                        : 'border-transparent text-[var(--bkc-body)] hover:text-[var(--bkc-ink)]'
                     }`}
                   >
                     {sub.label}
@@ -282,13 +282,32 @@ export function PortalShell({
       </div>
 
       {mobileTabs && mobileTabs.length > 0 && (
-        <nav aria-label={t('shell.quickNav')} className="fixed inset-x-0 bottom-0 z-30 grid border-t border-[var(--bkc-rule)] bg-[var(--bkc-surface)]/95 backdrop-blur md:hidden" style={{ gridTemplateColumns: `repeat(${mobileTabs.length}, minmax(0, 1fr))` }}>
+        <nav
+          aria-label={t('shell.quickNav')}
+          className="fixed inset-x-0 bottom-0 z-30 grid border-t border-[var(--bkc-rule)] bg-[var(--bkc-surface)] pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(10,34,57,0.06)] md:hidden"
+          style={{ gridTemplateColumns: `repeat(${mobileTabs.length}, minmax(0, 1fr))` }}
+        >
           {mobileTabs.map((item) => {
             const active = isActive(pathname, item);
             return (
-              <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${active ? 'text-[var(--bkc-primary)]' : 'text-[var(--bkc-muted)]'}`}>
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors ${
+                  active
+                    ? 'font-bold text-[var(--bkc-primary-hover)] dark:text-[#56ccf2] bg-[var(--bkc-primary-soft)]/50'
+                    : 'font-semibold text-[var(--bkc-body)] hover:text-[var(--bkc-ink)]'
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-[var(--bkc-primary)]"
+                  />
+                )}
                 <span aria-hidden="true" className="[&>svg]:h-5 [&>svg]:w-5">{item.icon}</span>
-                {item.short || item.label}
+                <span>{item.short || item.label}</span>
               </Link>
             );
           })}
