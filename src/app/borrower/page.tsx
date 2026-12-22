@@ -83,12 +83,12 @@ export default function BorrowerDashboardPage() {
         badge={<KycStatusIndicator status={borrower.kycStatus} />}
       />
 
-      {/* Next step — the one thing to do now */}
+      {/* Next step — primary navy hero strip */}
       {recommendedAction && (
-        <section aria-labelledby="next-step" className="rounded-xl border border-brand-200 bg-white dark:bg-[#111827] dark:border-brand-900/50 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <p className="text-sm text-brand-700 dark:text-brand-300 font-medium">{tp('Next step')}</p>
-            <h2 id="next-step" className="text-xl font-semibold text-ink dark:text-white">
+        <section aria-labelledby="next-step" className="bkc-hero-strip rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">{tp('Next step')}</p>
+            <h2 id="next-step" className="text-2xl font-bold text-white tracking-tight">
               {recommendedAction.type === 'PAY_REPAYMENT' && recommendedAction.params
                 ? tpv('Next EMI due on {date}', { date: formatIndiaDate(String(recommendedAction.params.dueDate)) })
                 : recommendedAction.type === 'REVIEW_AGREEMENT' && recommendedAction.params
@@ -97,7 +97,7 @@ export default function BorrowerDashboardPage() {
                 ? tpv('Finish application {ref}', { ref: String(recommendedAction.params.reference) })
                 : tp(recommendedAction.title)}
             </h2>
-            <p className="text-sm text-ink-muted dark:text-slate-300 max-w-xl">
+            <p className="text-sm text-slate-300 max-w-xl">
               {recommendedAction.type === 'PAY_REPAYMENT' && recommendedAction.params
                 ? tpv('EMI {n} of {amount}', { n: recommendedAction.params.installmentNumber, amount: formatInrFromPaise(String(recommendedAction.params.amountPaise)) })
                 : tp(recommendedAction.description)}
@@ -105,7 +105,7 @@ export default function BorrowerDashboardPage() {
           </div>
           <Link
             href={recommendedAction.href}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold bg-white text-[#0B1F3A] hover:bg-[#E8F0FE] transition-colors shrink-0 bkc-touch-target"
           >
             {recommendedAction.type === 'APPLY_LOAN'
               ? tp('Start application')
@@ -125,27 +125,27 @@ export default function BorrowerDashboardPage() {
 
       {/* Money summary — only once there is a loan */}
       {hasLoans && (
-        <section aria-label={tp('Your loans at a glance')} className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border border-rule bg-rule dark:border-slate-800 dark:bg-slate-800">
-          <div className="bg-white dark:bg-[#111827] p-5">
-            <p className="text-sm text-ink-muted">{tp('Still to repay')}</p>
+        <section aria-label={tp('Your loans at a glance')} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
+            <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Still to repay')}</p>
             <Money paise={servicing.totalOutstandingPrincipal} size="xl" />
-            <p className="text-xs text-ink-muted mt-1">{Number(servicing.activeLoansCount) === 1 ? tp('Principal across 1 active loan') : tpv('Principal across {n} active loans', { n: servicing.activeLoansCount })}</p>
+            <p className="text-xs text-[var(--bkc-muted)] mt-1">{Number(servicing.activeLoansCount) === 1 ? tp('Principal across 1 active loan') : tpv('Principal across {n} active loans', { n: servicing.activeLoansCount })}</p>
           </div>
-          <div className="bg-white dark:bg-[#111827] p-5">
-            <p className="text-sm text-ink-muted">{tp('Next EMI')}</p>
+          <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
+            <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Next EMI')}</p>
             {servicing.nextInstallment ? (
               <>
                 <Money paise={servicing.nextInstallment.amountPaise} decimals size="xl" />
-                <p className="text-xs text-ink-muted mt-1">{tpv('EMI {n} · due on {date}', { n: servicing.nextInstallment.installmentNumber, date: formatIndiaDate(servicing.nextInstallment.dueDate) })}</p>
+                <p className="text-xs text-[var(--bkc-muted)] mt-1">{tpv('EMI {n} · due on {date}', { n: servicing.nextInstallment.installmentNumber, date: formatIndiaDate(servicing.nextInstallment.dueDate) })}</p>
               </>
             ) : (
-              <p className="text-base text-ink-muted mt-1">{tp('Nothing due right now')}</p>
+              <p className="text-base text-[var(--bkc-muted)] mt-1">{tp('Nothing due right now')}</p>
             )}
           </div>
-          <div className="bg-white dark:bg-[#111827] p-5">
-            <p className="text-sm text-ink-muted">{tp('Overdue')}</p>
+          <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
+            <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Overdue')}</p>
             <Money paise={servicing.totalOverdue} size="xl" tone={Number(servicing.totalOverdue) > 0 ? 'debit' : 'default'} />
-            <p className="text-xs text-ink-muted mt-1">{Number(servicing.totalOverdue) > 0 ? tp('Pay now to avoid late charges') : tp('You are up to date')}</p>
+            <p className="text-xs text-[var(--bkc-muted)] mt-1">{Number(servicing.totalOverdue) > 0 ? tp('Pay now to avoid late charges') : tp('You are up to date')}</p>
           </div>
         </section>
       )}

@@ -43,13 +43,9 @@ import { DRAFT_RATE_RANGE_BPS } from '@/lib/pricing/draft-pricing-policy';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 const WIZARD_STEPS: StepItem[] = [
-  { number: 1, title: 'Amount' },
-  { number: 2, title: 'Identity' },
-  { number: 3, title: 'Employment' },
-  { number: 4, title: 'Existing EMIs' },
-  { number: 5, title: 'Documents' },
-  { number: 6, title: 'Review' },
-  { number: 7, title: 'Declarations' },
+  { number: 1, title: 'Amount & EMI' },
+  { number: 2, title: 'Work & EMIs' },
+  { number: 3, title: 'Review & accept' },
 ];
 
 export default function LoanApplyPage() {
@@ -281,7 +277,7 @@ export default function LoanApplyPage() {
 
   const handleNext = async () => {
     setError(null);
-    // Basic step validation
+    // Basic step validation (3-step flow; identity & bank already captured by Deepvue KYC)
     if (currentStep === 1) {
       if (principal < 10000 || principal > 1000000) {
         setError('Loan amount must be between ₹10,000 and ₹10,00,000.');
@@ -292,7 +288,6 @@ export default function LoanApplyPage() {
         setError('Verify your identity with your PAN and Aadhaar before you apply.');
         return;
       }
-    } else if (currentStep === 3) {
       if (!formData.employerName.trim()) {
         setError('Please enter your employer or business name.');
         return;
@@ -306,12 +301,11 @@ export default function LoanApplyPage() {
         setError('Minimum monthly net income requirement is ₹15,000.');
         return;
       }
-    } else if (currentStep === 4) {
       // Save the self-declared figures now, so the borrower sees any server validation error here.
       if (!(await saveFinancialProfile())) return;
     }
 
-    if (currentStep < 7) {
+    if (currentStep < 3) {
       setCurrentStep((prev) => prev + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -485,7 +479,7 @@ export default function LoanApplyPage() {
 
       {error && <ErrorState title={t('b.apply.checkError')} message={error} />}
 
-      {/* 7-Step Progress Stepper */}
+      {/* 3-Step Progress Stepper */}
       <LoanApplicationStepper steps={WIZARD_STEPS} currentStep={currentStep} />
 
       {/* Step Content */}
@@ -520,6 +514,23 @@ export default function LoanApplyPage() {
                 <div className="flex justify-between text-xs text-slate-500 mt-1">
                   <span>{tp('Min: ₹25,000')}</span>
                   <span>{tp('Max ₹10,00,000')}</span>
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {[50000, 100000, 200000, 300000].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => handleChange('amount', String(amt))}
+                      aria-pressed={principal === amt}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        principal === amt
+                          ? 'border-[var(--bkc-primary)] bg-[var(--bkc-primary)] text-white'
+                          : 'border-[var(--bkc-rule-strong)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] hover:border-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-soft)]'
+                      }`}
+                    >
+                      {formatInr(amt)}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -619,48 +630,26 @@ export default function LoanApplyPage() {
         )}
 
         {/* ================================================================= */}
-        {/* STEP 2: Personal & Identity */}
+        {/* STEP 2: Work, Income & Existing EMIs (identity reused from KYC)   */}
         {/* ================================================================= */}
         {currentStep === 2 && (
-          <FormSection
-            title={t('b.apply.identityTitle')}
-            description={t('b.apply.identityBody')}
-          >
-            {identity === null ? (
-              <p className="text-sm text-ink-muted">{tp('Loading your details…')}</p>
-            ) : identity.kycStatus === 'VERIFIED' ? (
-              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-                <div className="rounded-lg border border-rule dark:border-slate-800 p-3">
-                  <dt className="text-xs text-ink-muted">{tp('Name on PAN')}</dt>
-                  <dd className="font-semibold text-ink dark:text-white">{identity.fullName || '—'}</dd>
-                </div>
-                <div className="rounded-lg border border-rule dark:border-slate-800 p-3">
-                  <dt className="text-xs text-ink-muted">{tp('PAN')}</dt>
-                  <dd className="font-semibold text-ink dark:text-white">{identity.panMasked || '—'}</dd>
-                </div>
-                <div className="rounded-lg border border-rule dark:border-slate-800 p-3">
-                  <dt className="text-xs text-ink-muted">{tp('Aadhaar')}</dt>
-                  <dd className="font-semibold text-ink dark:text-white">{identity.aadhaarLast4 ? `XXXX XXXX ${identity.aadhaarLast4}` : '—'}</dd>
-                </div>
-              </dl>
-            ) : (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-900 p-4 text-sm text-amber-900 dark:text-amber-200">
-                {tp('Verify your identity first. It takes about 5 minutes with your PAN and Aadhaar.')}{' '}
-                <Link href="/borrower/kyc" className="font-semibold underline">{tp('Verify identity')}</Link>
-              </div>
-            )}
-          </FormSection>
-        )}
-
-        {/* ================================================================= */}
-        {/* STEP 3: Employment & Income */}
-        {/* ================================================================= */}
-        {currentStep === 3 && (
           <FormSection
             title={t('b.apply.workTitle')}
             description={t('b.apply.workBody')}
           >
-            <div className="space-y-4">
+            <div className="space-y-5">
+              {/* Compact verified identity pill — no duplicate PAN/Aadhaar entry */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#B4E0CC] bg-[var(--bkc-credit-soft)] px-4 py-3 text-xs text-[var(--bkc-credit)]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="font-semibold">
+                    {identity?.fullName || tp('Identity verified')} · {identity?.panMasked || 'PAN'}
+                    {identity?.aadhaarLast4 ? ` · XXXX ${identity.aadhaarLast4}` : ''}
+                  </span>
+                </div>
+                <span className="font-medium">{tp('Already verified via your identity check — no need to retype PAN or Aadhaar.')}</span>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
@@ -669,7 +658,7 @@ export default function LoanApplyPage() {
                   <select
                     value={formData.employmentType}
                     onChange={(e) => handleChange('employmentType', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white bkc-touch-target"
                   >
                     <option value="SALARIED">{tp('Salaried')}</option>
                     <option value="SELF_EMPLOYED">{tp("Self-employed professional (doctor, CA, lawyer)")}</option>
@@ -687,7 +676,7 @@ export default function LoanApplyPage() {
                     placeholder={tp('e.g. Tata Consultancy Services')}
                     value={formData.employerName}
                     onChange={(e) => handleChange('employerName', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white bkc-touch-target"
                   />
                 </div>
               </div>
@@ -702,7 +691,7 @@ export default function LoanApplyPage() {
                     placeholder="75000"
                     value={formData.monthlyIncome}
                     onChange={(e) => handleChange('monthlyIncome', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white bkc-touch-target"
                   />
                 </div>
 
@@ -714,7 +703,7 @@ export default function LoanApplyPage() {
                     type="number"
                     value={formData.experienceYears}
                     onChange={(e) => handleChange('experienceYears', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white bkc-touch-target"
                   />
                 </div>
 
@@ -727,37 +716,12 @@ export default function LoanApplyPage() {
                     placeholder={tp('name@company.com')}
                     value={formData.officialEmail}
                     onChange={(e) => handleChange('officialEmail', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white bkc-touch-target"
                   />
                 </div>
               </div>
-            </div>
-          </FormSection>
-        )}
 
-        {/* ================================================================= */}
-        {/* STEP 4: Financial Obligations & FOIR */}
-        {/* ================================================================= */}
-        {currentStep === 4 && (
-          <FormSection
-            title={t('b.apply.emisTitle')}
-            description={t('b.apply.emisBody')}
-          >
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    {tp("Active Loans Currently Repaying (Count)")}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={formData.existingActiveLoans}
-                    onChange={(e) => handleChange('existingActiveLoans', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                  />
-                </div>
-
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--bkc-rule)]">
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
                     {tp("Total Current Monthly EMI Burden (₹)")}
@@ -767,22 +731,7 @@ export default function LoanApplyPage() {
                     min="0"
                     value={formData.existingMonthlyEmi}
                     onChange={(e) => handleChange('existingMonthlyEmi', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    {tp("Active Credit Cards (Count)")}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={formData.creditCardsCount}
-                    onChange={(e) => handleChange('creditCardsCount', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white bkc-touch-target"
                   />
                 </div>
 
@@ -795,7 +744,33 @@ export default function LoanApplyPage() {
                     min="0"
                     value={formData.monthlyExpenses}
                     onChange={(e) => handleChange('monthlyExpenses', e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white bkc-touch-target"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    {tp("Active Loans Currently Repaying (Count)")}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={formData.existingActiveLoans}
+                    onChange={(e) => handleChange('existingActiveLoans', e.target.value)}
+                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white bkc-touch-target"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    {tp("Active Credit Cards (Count)")}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={formData.creditCardsCount}
+                    onChange={(e) => handleChange('creditCardsCount', e.target.value)}
+                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white bkc-touch-target"
                   />
                 </div>
               </div>
@@ -808,7 +783,7 @@ export default function LoanApplyPage() {
                     : 'bg-amber-50/50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-900/40'
                 }`}
               >
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <span className="text-xs font-bold text-slate-900 dark:text-white">
                     {tp('Share of your income already going to EMIs:')} {foirPercent}{tp('% — your own figures, not a credit decision')}
                   </span>
@@ -832,57 +807,38 @@ export default function LoanApplyPage() {
                   {tp('Monthly Income:')} {formatInr(monthlyIncomeVal)} | Existing EMIs: {formatInr(currentEmiVal)} | Projected New EMI: {formatInr(projectedEmiVal)}
                 </p>
               </div>
+
+              {/* Optional supporting documents collapsed by default */}
+              <details className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-canvas)] p-4">
+                <summary className="cursor-pointer text-sm font-semibold text-[var(--bkc-ink)]">
+                  {tp('Optional supporting documents')}
+                </summary>
+                <div className="mt-4 space-y-4">
+                  <DocumentUploadField
+                    label={tp('3. Latest 3-6 Months Bank Statement')}
+                    documentType="BANK_STATEMENT"
+                    description={tp('Official e-statement with clear bank logo, account number, and salary credits.')}
+                    onUploadSuccess={() => setFormData((p) => ({ ...p, bankStatementUploaded: true }))}
+                  />
+                  <DocumentUploadField
+                    label={tp('4. Income Proof (Salary Slips / Form 16 / ITR)')}
+                    documentType="SALARY_SLIP"
+                    description={tp('Latest 3 consecutive salary slips or latest 2 years ITR-V filing acknowledgement.')}
+                    onUploadSuccess={() => setFormData((p) => ({ ...p, incomeProofUploaded: true }))}
+                  />
+                </div>
+              </details>
             </div>
           </FormSection>
         )}
 
         {/* ================================================================= */}
-        {/* STEP 5: Document Uploads */}
+        {/* STEP 3: Review & One-Tick Declarations (5 canonical codes)        */}
         {/* ================================================================= */}
-        {currentStep === 5 && (
-          <FormSection
-            title={t('b.apply.docsTitle')}
-            description={t('b.apply.docsBody')}
-          >
-            <div className="space-y-4">
-              <DocumentUploadField
-                label={tp('1. PAN Card Copy')}
-                documentType="PAN_CARD"
-                description={tp('Color scan or clear photo of your original PAN card (PDF, PNG, JPG).')}
-                onUploadSuccess={() => setFormData((p) => ({ ...p, panUploaded: true }))}
-              />
-
-              <DocumentUploadField
-                label={tp('2. Aadhaar / Address Proof')}
-                documentType="AADHAAR_FRONT"
-                description={tp('Masked Aadhaar, Passport, or Voter ID showing your current residential address.')}
-                onUploadSuccess={() => setFormData((p) => ({ ...p, aadhaarUploaded: true }))}
-              />
-
-              <DocumentUploadField
-                label={tp('3. Latest 3-6 Months Bank Statement')}
-                documentType="BANK_STATEMENT"
-                description={tp('Official e-statement with clear bank logo, account number, and salary credits.')}
-                onUploadSuccess={() => setFormData((p) => ({ ...p, bankStatementUploaded: true }))}
-              />
-
-              <DocumentUploadField
-                label={tp('4. Income Proof (Salary Slips / Form 16 / ITR)')}
-                documentType="SALARY_SLIP"
-                description={tp('Latest 3 consecutive salary slips or latest 2 years ITR-V filing acknowledgement.')}
-                onUploadSuccess={() => setFormData((p) => ({ ...p, incomeProofUploaded: true }))}
-              />
-            </div>
-          </FormSection>
-        )}
-
-        {/* ================================================================= */}
-        {/* STEP 6: Review & Loan Terms */}
-        {/* ================================================================= */}
-        {currentStep === 6 && (
+        {currentStep === 3 && (
           <FormSection
             title={t('b.apply.reviewTitle')}
-            description={t('b.apply.reviewBody')}
+            description={t('b.apply.declBody')}
           >
             <div className="space-y-5">
               {/* Terms Overview Grid */}
@@ -942,23 +898,11 @@ export default function LoanApplyPage() {
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">{tp('Net Monthly:')}</span> {formatInr((parseFloat(formData.monthlyIncome) || 0))}</p>
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">{tp('Living expenses:')}</span> {formatInr((parseFloat(formData.monthlyExpenses) || 0))} • <span className="font-semibold text-slate-800 dark:text-slate-200">{tp('Existing EMIs:')}</span> {formatInr((parseFloat(formData.existingMonthlyEmi) || 0))}</p>
                     <p className="text-xs text-amber-700 dark:text-amber-300">{tp('Self-declared — not yet verified.')} {profileSaved ? 'Saved to your financial profile.' : 'Will be saved when you continue or submit.'}</p>
-                    <button type="button" onClick={() => setCurrentStep(3)} className="text-xs font-semibold text-blue-700 dark:text-blue-300 hover:underline">{tp('Edit income and obligations')}</button>
+                    <button type="button" onClick={() => setCurrentStep(2)} className="text-xs font-semibold text-blue-700 dark:text-blue-300 hover:underline">{tp('Edit income and obligations')}</button>
                   </div>
                 </div>
               </div>
-            </div>
-          </FormSection>
-        )}
 
-        {/* ================================================================= */}
-        {/* STEP 7: RBI Model A Declarations & Submit */}
-        {/* ================================================================= */}
-        {currentStep === 7 && (
-          <FormSection
-            title={t('b.apply.declTitle')}
-            description={t('b.apply.declBody')}
-          >
-            <div className="space-y-4">
               {/* Declarations (F65-24): texts come from the server's canonical list; all unticked by default */}
               <div className="space-y-3 pt-2">
                 <label className="block p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-1.5">
@@ -1022,22 +966,22 @@ export default function LoanApplyPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            {currentStep < 7 ? (
+            {currentStep < 3 ? (
               <button
                 type="button"
                 onClick={() => { void handleNext(); }}
                 disabled={savingProfile}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white shadow-xs transition-colors disabled:opacity-50 bkc-touch-target"
               >
                 <span>{savingProfile ? 'Saving…' : 'Continue'}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleSubmitApplication}
                 disabled={submitting || !allDeclared}
-                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-xs transition-colors"
+                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-sm font-semibold bg-[var(--bkc-credit)] hover:opacity-90 disabled:opacity-50 text-white shadow-xs transition-colors bkc-touch-target"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>{submitting ? 'Submitting Application...' : 'Submit application'}</span>

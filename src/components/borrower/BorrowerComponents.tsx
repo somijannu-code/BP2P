@@ -272,7 +272,13 @@ export function LoanApplicationStepper({
       <p className="sm:hidden text-xs font-medium text-ink-muted mb-1.5">
         {tpv('Step {n} of {total}', { n: currentStep, total: steps.length })}
       </p>
-      <ol className="flex items-stretch gap-1 overflow-x-auto pb-1.5 -mx-1 px-1 xl:gap-2">
+      <ol
+        className={
+          steps.length <= 3
+            ? 'grid grid-cols-3 gap-2'
+            : 'flex items-stretch gap-1 overflow-x-auto pb-1.5 -mx-1 px-1 xl:gap-2'
+        }
+      >
         {steps.map((step) => {
           const isDone = step.number < currentStep;
           const isCurrent = step.number === currentStep;
