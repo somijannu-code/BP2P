@@ -536,63 +536,72 @@ export default function LoanApplyPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
-                  <label htmlFor="apply-tenure" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
+                  <span className="text-xs font-semibold text-[var(--bkc-ink)] block mb-2">
                     {tp('Repayment Tenure')}
-                  </label>
-                  <SelectField
-                    id="apply-tenure"
-                    value={formData.tenureMonths}
-                    onChange={(e) => handleChange('tenureMonths', e.target.value)}
-                  >
-                    <option value="6">{tp('6 Months')}</option>
-                    <option value="12">{tp('12 Months (1 Year)')}</option>
-                    <option value="18">{tp('18 Months (1.5 Years)')}</option>
-                    <option value="24">{tp('24 Months (2 Years)')}</option>
-                    <option value="36">{tp('36 Months (3 Years)')}</option>
-                  </SelectField>
-                </div>
-
-                <div>
-                  <label htmlFor="apply-purpose" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
-                    {tp('Loan Purpose')}
-                  </label>
-                  <SelectField
-                    id="apply-purpose"
-                    value={formData.purpose}
-                    onChange={(e) => handleChange('purpose', e.target.value)}
-                  >
-                    <option value="Debt Consolidation">{tp('Paying off other debts')}</option>
-                    <option value="Medical Emergency">{tp('Medical emergency')}</option>
-                    <option value="Home Improvement">{tp('Home repairs or improvement')}</option>
-                    <option value="Higher Education">{tp('Education or a course')}</option>
-                    <option value="Business Working Capital">{tp('Running my business')}</option>
-                    <option value="Wedding Expenses">{tp('Wedding or family event')}</option>
-                    <option value="Major Purchase">{tp('Appliance or vehicle down payment')}</option>
-                    <option value="Other Personal Needs">{tp('Something else')}</option>
-                  </SelectField>
-                </div>
-
-                <div>
-                  <div className="flex items-center gap-1.5 mb-1.5">
-                    <label htmlFor="emi-day" className="text-xs font-semibold text-[var(--bkc-ink)]">
-                      {tp('EMI date')}
-                    </label>
-                    <InfoTooltip title={tp('EMI date')}>
-                      <p>{tp('Pick a day soon after your salary arrives. Your first EMI is on that day in the first month at least 15 days after the loan is paid out.')}</p>
-                    </InfoTooltip>
-                  </div>
-                  <SelectField
-                    id="emi-day"
-                    value={formData.emiDay}
-                    onChange={(e) => handleChange('emiDay', e.target.value)}
-                  >
-                    <option value="">{tp('Same date each month as the payout')}</option>
-                    {Array.from({ length: 10 }, (_, i) => i + 1).map((d) => (
-                      <option key={d} value={String(d)}>{tpv('{day} of every month', { day: `${d}${d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th'}` })}</option>
+                  </span>
+                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tp('Repayment Tenure')}>
+                    {[3, 6, 12, 24, 36].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={Number(formData.tenureMonths) === m}
+                        onClick={() => handleChange('tenureMonths', String(m))}
+                        className={`rounded-full px-4 py-2 text-xs font-semibold transition-all ${
+                          Number(formData.tenureMonths) === m
+                            ? 'bg-[var(--bkc-primary)] text-white shadow-[0_2px_10px_rgba(11,99,128,0.28)]'
+                            : 'border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] hover:border-[var(--bkc-primary)]/50 hover:bg-[var(--bkc-primary-soft)]'
+                        }`}
+                      >
+                        {tpv('{n} months', { n: m })}
+                      </button>
                     ))}
-                  </SelectField>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="apply-purpose" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
+                      {tp('Loan Purpose')}
+                    </label>
+                    <SelectField
+                      id="apply-purpose"
+                      value={formData.purpose}
+                      onChange={(e) => handleChange('purpose', e.target.value)}
+                    >
+                      <option value="Debt Consolidation">{tp('Paying off other debts')}</option>
+                      <option value="Medical Emergency">{tp('Medical emergency')}</option>
+                      <option value="Home Improvement">{tp('Home repairs or improvement')}</option>
+                      <option value="Higher Education">{tp('Education or a course')}</option>
+                      <option value="Business Working Capital">{tp('Running my business')}</option>
+                      <option value="Wedding Expenses">{tp('Wedding or family event')}</option>
+                      <option value="Major Purchase">{tp('Appliance or vehicle down payment')}</option>
+                      <option value="Other Personal Needs">{tp('Something else')}</option>
+                    </SelectField>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <label htmlFor="emi-day" className="text-xs font-semibold text-[var(--bkc-ink)]">
+                        {tp('EMI date')}
+                      </label>
+                      <InfoTooltip title={tp('EMI date')}>
+                        <p>{tp('Pick a day soon after your salary arrives. Your first EMI is on that day in the first month at least 15 days after the loan is paid out.')}</p>
+                      </InfoTooltip>
+                    </div>
+                    <SelectField
+                      id="emi-day"
+                      value={formData.emiDay}
+                      onChange={(e) => handleChange('emiDay', e.target.value)}
+                    >
+                      <option value="">{tp('Same date each month as the payout')}</option>
+                      {Array.from({ length: 10 }, (_, i) => i + 1).map((d) => (
+                        <option key={d} value={String(d)}>{tpv('{day} of every month', { day: `${d}${d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th'}` })}</option>
+                      ))}
+                    </SelectField>
+                  </div>
                 </div>
               </div>
 
@@ -624,8 +633,8 @@ export default function LoanApplyPage() {
                     </span>
                   </div>
                 </div>
-                <p className="text-xs text-slate-500 mt-2 text-center">
-                  {tp('Your rate will be between')} {rateLowPct}{tp('% and')} {rateHighPct}{tp('% a year, depending on your assessment. Draft pricing, pending board approval.')}
+                <p className="text-xs text-[var(--bkc-muted)] mt-2.5 text-center">
+                  {tp('Rate depends on your assessment')} ({rateLowPct}{tp('%–')}{rateHighPct}{tp('% a year, draft pricing pending board approval). Borrowing-cost estimate only.')}
                 </p>
               </div>
             </div>

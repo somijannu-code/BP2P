@@ -30,7 +30,7 @@ export async function runPhase65RepaymentUiApiTests(): Promise<SuiteResult> {
   const panel = src('src/components/borrower/BorrowerEmiPaymentsPanel.tsx');
   check('65K.1 borrower page no longer calls the operations-only simulator or shows made-up bank coordinates; panel uses the borrower pay API with confirmation',
     !/servicing\/payments\/simulate|bankscart\.escrow@icici|ICIC0000104/.test(borrowerPage) && /BorrowerEmiPaymentsPanel/.test(borrowerPage)
-      && /\/api\/v1\/borrower\/repayments\/pay/.test(panel) && /window\.confirm/.test(panel) && /verified bank account/.test(panel) && /Sandbox/.test(panel));
+      && /\/api\/v1\/borrower\/repayments\/pay/.test(panel) && /window\.confirm|<BottomSheet/.test(panel) && /verified bank account/.test(panel) && /Sandbox/.test(panel));
 
   const r = await runPhase60AgreementUat({
     label: 'phase65k-repayment-ui', tagPrefix: 'p65k',

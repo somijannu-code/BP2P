@@ -2,8 +2,8 @@
 
 // =============================================================================
 // Bankscart Borrower Servicing & Repayment Center
-// Phase 19: Complete Borrower Portal Modernization
-// Enforces Model A Escrow Segregation & Reducing Balance Amortization
+// Vertical EMI timeline with status chips (Paid, Due, Overdue), late-charge
+// notice (draft, not levied), payoff quote, and no-dues certificate when closed.
 // =============================================================================
 
 import { apiError } from '@/lib/client/api-error';
@@ -11,14 +11,13 @@ import { humanizeCode, formatIndiaDate, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect } from 'react';
 import {
   BorrowerPageHeader,
-  BorrowerStatCard,
   ErrorState,
 } from '@/components/borrower/BorrowerComponents';
 import {
   Calendar,
-  DollarSign,
-  CreditCard,
-  ShieldCheck,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
   Building,
   RefreshCw,
 } from 'lucide-react';
@@ -27,6 +26,10 @@ import { BorrowerPayoffPanel } from '@/components/borrower/BorrowerPayoffPanel';
 import { BorrowerNoDuesPanel } from '@/components/borrower/BorrowerNoDuesPanel';
 import { LatePaymentChargeNotice } from '@/components/borrower/LatePaymentChargeNotice';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { Amount } from '@/components/ui/Amount';
+import { StatTile } from '@/components/ui/StatTile';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { SkeletonList } from '@/components/ui/Skeleton';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 interface ServicingDashboard {
@@ -43,7 +46,7 @@ interface ServicingDashboard {
 }
 
 export default function BorrowerRepaymentsPage() {
-  const { t, tp } = useI18n();
+  const { t, tp, tpv } = useI18n();
   const [dashboard, setDashboard] = useState<ServicingDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,48 +54,46 @@ export default function BorrowerRepaymentsPage() {
   const fetchServicingDataRequest = () => {
     return Promise.resolve()
       .then(async () => {
-      const res = await fetch('/api/v1/servicing/borrower/dashboard', {
-        credentials: 'same-origin',
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw apiError(data, 'Failed to load servicing repayment dashboard.');
-      }
-      // API: { success, data: { activeSchedulesCount, totalOutstandingPrincipalPaise, nextInstallment,
-      //   schedules: [{ agreementNumber, installments: [...] }] } } — adapt it to this page's view.
-      const d = data.data || {};
-      const rows = (Array.isArray(d.schedules) ? d.schedules : []).flatMap((sch: any) =>
-        (Array.isArray(sch.installments) ? sch.installments : []).map((inst: any) => ({
-          loan_id: sch.agreementNumber,
-          installment_number: inst.installment_number,
-          due_date: inst.due_date,
-          principal_amount_paise: inst.scheduled_principal_paise,
-          interest_amount_paise: inst.scheduled_interest_paise,
-          total_installment_paise: inst.total_installment_paise,
-          status: inst.status,
-        }))
-      );
-      setDashboard({
-        activeLoansCount: Number(d.activeSchedulesCount || 0),
-        totalOutstandingPrincipalPaise: d.totalOutstandingPrincipalPaise,
-        nextDueInstallment: d.nextInstallment
-          ? {
-              loanId: d.nextInstallment.agreementNumber,
-              installmentNumber: d.nextInstallment.installmentNumber,
-              dueDate: d.nextInstallment.dueDate,
-              totalAmountPaise: d.nextInstallment.amountPaise,
-            }
-          : undefined,
-        overdueInstallmentsCount: rows.filter((r: any) => r.status === 'OVERDUE').length,
-        schedules: rows,
-      });
-    })
+        const res = await fetch('/api/v1/servicing/borrower/dashboard', {
+          credentials: 'same-origin',
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw apiError(data, 'Failed to load servicing repayment dashboard.');
+        }
+        const d = data.data || {};
+        const rows = (Array.isArray(d.schedules) ? d.schedules : []).flatMap((sch: any) =>
+          (Array.isArray(sch.installments) ? sch.installments : []).map((inst: any) => ({
+            loan_id: sch.agreementNumber,
+            installment_number: inst.installment_number,
+            due_date: inst.due_date,
+            principal_amount_paise: inst.scheduled_principal_paise,
+            interest_amount_paise: inst.scheduled_interest_paise,
+            total_installment_paise: inst.total_installment_paise,
+            status: inst.status,
+          }))
+        );
+        setDashboard({
+          activeLoansCount: Number(d.activeSchedulesCount || 0),
+          totalOutstandingPrincipalPaise: d.totalOutstandingPrincipalPaise,
+          nextDueInstallment: d.nextInstallment
+            ? {
+                loanId: d.nextInstallment.agreementNumber,
+                installmentNumber: d.nextInstallment.installmentNumber,
+                dueDate: d.nextInstallment.dueDate,
+                totalAmountPaise: d.nextInstallment.amountPaise,
+              }
+            : undefined,
+          overdueInstallmentsCount: rows.filter((r: any) => r.status === 'OVERDUE').length,
+          schedules: rows,
+        });
+      })
       .catch((err: any) => {
-      setError(friendlyErrorMessage(err));
-    })
+        setError(friendlyErrorMessage(err));
+      })
       .finally(() => {
-      setLoading(false);
-    });
+        setLoading(false);
+      });
   };
   const fetchServicingData = () => {
     setLoading(true);
@@ -104,35 +105,30 @@ export default function BorrowerRepaymentsPage() {
     fetchServicingDataRequest();
   }, []);
 
-  // Phase 65K: paying goes through the "Pay your EMI" panel (borrower's own payment into the
-  // Borrowers' Escrow). The old simulator called an operations-only endpoint and always failed.
   const goToPayPanel = () => document.getElementById('pay-emi')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const nextDue = dashboard?.nextDueInstallment;
   const nextDueRupees = nextDue ? Number(nextDue.totalAmountPaise) / 100 : 0;
-  const outstandingRupees = dashboard?.totalOutstandingPrincipalPaise
-    ? Number(dashboard.totalOutstandingPrincipalPaise) / 100
-    : 0;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <BorrowerPageHeader
         title={t('b.pay.title')}
         description={t('b.pay.description')}
-        breadcrumbs={[{ label: tp('Pay EMI') }]}
         actions={
           <button
+            type="button"
             onClick={fetchServicingData}
             disabled={loading}
             aria-label={tp('Refresh')}
-            className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
+            className="p-2 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-muted)] hover:bg-[var(--bkc-surface-alt)] transition-colors"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-600' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[var(--bkc-primary)]' : ''}`} />
           </button>
         }
       />
 
-      {/* Phase 65K: borrower pays into the Borrowers' Escrow Account */}
+      {/* Pay EMI panel with UPI checkout sheet */}
       <BorrowerEmiPaymentsPanel />
       <LatePaymentChargeNotice />
 
@@ -142,48 +138,44 @@ export default function BorrowerRepaymentsPage() {
 
       {error && <ErrorState title={t('b.pay.loadError')} message={error} onRetry={fetchServicingData} />}
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <BorrowerStatCard
-          label={tp('Next EMI')}
-          value={nextDue ? formatInr(nextDueRupees) : '₹0'}
-          subtext={
-            nextDue
-              ? `Due ${formatIndiaDate(nextDue.dueDate)}`
-              : 'Nothing due right now'
-          }
-          icon={<Calendar className="w-5 h-5 text-blue-600" />}
+      {/* Summary Metric Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatTile
           highlight={Boolean(nextDue)}
+          label={tp('Next EMI')}
+          value={nextDue ? <Amount paise={nextDue.totalAmountPaise} size="md" tone="primary" /> : <span className="text-lg font-bold text-[var(--bkc-muted)]">₹0</span>}
+          subtext={nextDue ? tpv('Due {date}', { date: formatIndiaDate(nextDue.dueDate) }) : tp('Nothing due right now')}
         />
-        <BorrowerStatCard
+        <StatTile
           label={tp('Still to repay')}
-          value={formatInr(outstandingRupees)}
+          value={<Amount paise={dashboard?.totalOutstandingPrincipalPaise || '0'} size="md" />}
           subtext={tp('Principal across your loans')}
-          icon={<DollarSign className="w-5 h-5 text-slate-600" />}
         />
-        <BorrowerStatCard
+        <StatTile
           label={tp('Active loans')}
-          value={(dashboard?.activeLoansCount || 0).toString()}
+          value={<span className="text-2xl font-extrabold text-[var(--bkc-ink)]">{dashboard?.activeLoansCount || 0}</span>}
           subtext={tp('Being repaid')}
-          icon={<CreditCard className="w-5 h-5 text-slate-600" />}
         />
-        <BorrowerStatCard
+        <StatTile
           label={tp('Overdue EMIs')}
-          value={String(dashboard?.overdueInstallmentsCount || 0)}
-          subtext={(dashboard?.overdueInstallmentsCount || 0) > 0 ? 'Pay now to avoid late charges' : 'You are up to date'}
-          icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />}
+          value={
+            <span className={`text-2xl font-extrabold ${(dashboard?.overdueInstallmentsCount || 0) > 0 ? 'text-[var(--bkc-debit)]' : 'text-[var(--bkc-credit)]'}`}>
+              {dashboard?.overdueInstallmentsCount || 0}
+            </span>
+          }
+          subtext={(dashboard?.overdueInstallmentsCount || 0) > 0 ? tp('Pay now to avoid late charges') : tp('You are up to date')}
         />
       </div>
 
-      {/* Escrow Payment Notice */}
-      <div className="p-4 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-3">
-          <Building className="w-5 h-5 text-blue-600 shrink-0" />
+      {/* Escrow Notice */}
+      <div className="bkc-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex items-start gap-3">
+          <Building className="w-5 h-5 text-[var(--bkc-primary)] shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <h2 className="font-semibold text-ink dark:text-white text-sm">
+            <h2 className="font-semibold text-[var(--bkc-ink)] text-sm">
               {tp('Where your EMI goes')}
             </h2>
-            <p className="text-ink-muted text-sm mt-0.5">
+            <p className="text-[var(--bkc-muted)] text-xs mt-0.5 leading-relaxed">
               <LegalPhrase text={'Your EMI is paid into an escrow account run by a trustee, then passed to each lender in proportion to what they lent. No escrow bank or trustee has been appointed yet: this is a sandbox payment simulation and no real money moves.'} />
             </p>
           </div>
@@ -191,106 +183,120 @@ export default function BorrowerRepaymentsPage() {
 
         {nextDue && (
           <button
+            type="button"
             onClick={goToPayPanel}
-            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors shrink-0"
+            className="px-4 py-2 rounded-xl bkc-btn-gradient text-white font-semibold text-xs shrink-0 bkc-touch-target"
           >
             {tp('Pay next EMI')} · {formatInr(nextDueRupees)}
           </button>
         )}
       </div>
 
-      {/* Repayment Schedules Table */}
-      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-ink dark:text-white">
-            {tp('All instalments')}
+      {/* Vertical EMI Timeline */}
+      <div className="bkc-card p-5 space-y-5">
+        <div className="flex items-center justify-between border-b border-[var(--bkc-rule)] pb-3">
+          <h2 className="text-base font-bold text-[var(--bkc-ink)] flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-[var(--bkc-primary)]" aria-hidden="true" />
+            {tp('Repayment timeline')}
           </h2>
-          <span className="text-xs text-ink-muted">{tp('Oldest first')}</span>
+          <span className="text-xs text-[var(--bkc-muted)]">{tp('Oldest first')}</span>
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-slate-500 text-xs">
-            <RefreshCw className="w-5 h-5 animate-spin mx-auto text-blue-600 mb-2" />
-            <span>{tp('Loading your instalments…')}</span>
-          </div>
+          <SkeletonList rows={4} />
         ) : !dashboard?.schedules || dashboard.schedules.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 text-xs">
-            <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
-            <span>{tp('No instalments yet. Your EMI schedule appears here once a loan is paid out to you.')}</span>
-          </div>
+          <EmptyState
+            illustration="loans"
+            title={tp('No instalments yet')}
+            description={tp('Your EMI schedule appears here once a loan is paid out to you.')}
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-xs font-semibold">
-                  <th className="py-2.5 px-3">{tp('Loan')}</th>
-                  <th className="py-2.5 px-3">{tp('EMI')}</th>
-                  <th className="py-2.5 px-3">{tp('Due')}</th>
-                  <th className="py-2.5 px-3">{tp('Principal')}</th>
-                  <th className="py-2.5 px-3">{tp('Interest')}</th>
-                  <th className="py-2.5 px-3">{tp('Total')}</th>
-                  <th className="py-2.5 px-3">{tp('Status')}</th>
-                  <th className="py-2.5 px-3 text-right"><span className="sr-only">{tp('Action')}</span></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {dashboard.schedules.map((row: any) => {
-                  const isPaid = row.status === 'PAID';
-                  const isPending = ['PENDING', 'SCHEDULED', 'DUE', 'PARTIALLY_PAID', 'OVERDUE'].includes(row.status);
-                  const pRupees = Number(row.principal_amount_paise || '0') / 100;
-                  const iRupees = Number(row.interest_amount_paise || '0') / 100;
-                  const tRupees = Number(row.total_installment_paise || '0') / 100;
+          <ol className="relative ml-3 border-l-2 border-[var(--bkc-rule)] space-y-4">
+            {dashboard.schedules.map((row: any) => {
+              const status = String(row.status || '').toUpperCase();
+              const isPaid = status === 'PAID';
+              const isOverdue = status === 'OVERDUE';
+              const isDue = status === 'DUE' || status === 'PARTIALLY_PAID';
+              const isPending = ['PENDING', 'SCHEDULED', 'DUE', 'PARTIALLY_PAID', 'OVERDUE'].includes(status);
+              const pRupees = Number(row.principal_amount_paise || '0') / 100;
+              const iRupees = Number(row.interest_amount_paise || '0') / 100;
 
-                  return (
-                    <tr key={`${row.loan_id}-${row.installment_number}`} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/40">
-                      <td className="py-3 px-3 font-medium text-ink-soft dark:text-slate-300">
-                        {row.loan_id}
-                      </td>
-                      <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
-                        {row.installment_number}
-                      </td>
-                      <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
-                        {formatIndiaDate(row.due_date)}
-                      </td>
-                      <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
-                        {formatInr(pRupees)}
-                      </td>
-                      <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
-                        {formatInr(iRupees)}
-                      </td>
-                      <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
-                        {formatInr(tRupees)}
-                      </td>
-                      <td className="py-3 px-3">
+              return (
+                <li key={`${row.loan_id}-${row.installment_number}`} className="relative pl-6">
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -left-[11px] top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 ${
+                      isPaid
+                        ? 'border-[var(--bkc-credit)] bg-[var(--bkc-credit)] text-white'
+                        : isOverdue
+                        ? 'border-[var(--bkc-debit)] bg-[var(--bkc-debit)] text-white'
+                        : isDue
+                        ? 'border-[var(--bkc-caution)] bg-[var(--bkc-caution)] text-white'
+                        : 'border-[var(--bkc-rule-strong)] bg-[var(--bkc-surface)] text-[var(--bkc-muted)]'
+                    }`}
+                  >
+                    {isPaid ? (
+                      <CheckCircle2 className="h-3 w-3" />
+                    ) : isOverdue ? (
+                      <AlertCircle className="h-3 w-3" />
+                    ) : (
+                      <Clock className="h-3 w-3" />
+                    )}
+                  </span>
+
+                  <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-[var(--bkc-ink)]">
+                          {tpv('EMI #{n}', { n: row.installment_number })}
+                        </span>
+                        <span className="text-xs text-[var(--bkc-muted)] font-mono">
+                          {row.loan_id}
+                        </span>
                         <span
-                          className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                             isPaid
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                              ? 'bg-[var(--bkc-credit-soft)] text-[var(--bkc-credit)]'
+                              : isOverdue
+                              ? 'bg-[var(--bkc-debit-soft)] text-[var(--bkc-debit)]'
+                              : isDue
+                              ? 'bg-[var(--bkc-caution-soft)] text-[var(--bkc-caution)]'
+                              : 'bg-[var(--bkc-surface-alt)] text-[var(--bkc-muted)]'
                           }`}
                         >
-                          {humanizeCode(row.status)}
+                          {isPaid
+                            ? tp('Paid')
+                            : isOverdue
+                            ? tp('Overdue')
+                            : isDue
+                            ? tp('Due')
+                            : tp(humanizeCode(row.status))}
                         </span>
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        {isPending && (
-                          <button
-                            onClick={goToPayPanel}
-                            className="px-2.5 py-1 rounded text-xs font-semibold bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300 hover:bg-blue-100"
-                          >
-                            Pay EMI {row.installment_number}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                      <p className="text-xs text-[var(--bkc-muted)]">
+                        {tpv('Due {date}', { date: formatIndiaDate(row.due_date) })} ·{' '}
+                        {tpv('{p} principal · {i} interest', { p: formatInr(pRupees), i: formatInr(iRupees) })}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <Amount paise={row.total_installment_paise || '0'} size="sm" tone={isPaid ? 'credit' : isOverdue ? 'debit' : 'default'} />
+                      {isPending && (
+                        <button
+                          type="button"
+                          onClick={goToPayPanel}
+                          className="rounded-lg bg-[var(--bkc-primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--bkc-primary)] hover:bg-[var(--bkc-primary)] hover:text-white transition-colors"
+                        >
+                          {tp('Pay')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
         )}
       </div>
-
     </div>
   );
 }

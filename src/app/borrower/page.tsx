@@ -2,8 +2,9 @@
 
 // =============================================================================
 // Bankscart borrower home — Route: /borrower
-// Phase 19; Phase 66 redesign: lead with the next step, show money only when there is some,
-// plain language, no repeated regulatory banners (the shell's sandbox ribbon covers that).
+// Friendly fintech home: Next EMI hero with Pay EMI CTA, loan summary card with
+// SVG progress ring, application status tracker, and help card.
+// Model A: individual lenders decide whether to fund; sandbox only.
 // =============================================================================
 
 import { apiError } from '@/lib/client/api-error';
@@ -15,7 +16,7 @@ import {
   KycStatusIndicator,
   ErrorState,
 } from '@/components/borrower/BorrowerComponents';
-import { ArrowRight, ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronRight, HelpCircle, MessageSquare, CheckCircle2 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { formatPersonName, formatIndiaDate, formatInrFromPaise } from '@/lib/ui/format';
 import { Money } from '@/components/ui/Money';
@@ -25,6 +26,53 @@ import { SkeletonCard, SkeletonList } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useI18n } from '@/lib/i18n/client';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
+
+function ProgressRing({ paid, total, size = 64 }: { paid: number; total: number; size?: number }) {
+  const pct = total > 0 ? Math.min(100, Math.max(0, (paid / total) * 100)) : 0;
+  const stroke = 6;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (pct / 100) * circumference;
+
+  return (
+    <div className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="var(--bkc-rule)"
+          strokeWidth={stroke}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="var(--bkc-primary)"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className="transition-all duration-500"
+        />
+      </svg>
+      <span className="absolute text-xs font-extrabold text-[var(--bkc-ink)]">
+        {Math.round(pct)}%
+      </span>
+    </div>
+  );
+}
+
+function applicationStageIndex(status: string): number {
+  const s = String(status || '').toUpperCase();
+  if (s === 'DRAFT') return 0;
+  if (['SUBMITTED', 'UNDER_REVIEW', 'UNDERWRITING', 'PENDING_REVIEW', 'ACTION_REQUIRED'].includes(s)) return 1;
+  if (['APPROVED', 'LISTED', 'ACTIVE', 'FUNDING_IN_PROGRESS', 'PARTIALLY_FUNDED'].includes(s)) return 2;
+  if (['FULLY_FUNDED', 'DISBURSED', 'CLOSED', 'SETTLED'].includes(s)) return 3;
+  return 1;
+}
 
 export default function BorrowerDashboardPage() {
   const { t, tp, tpv } = useI18n();
@@ -82,17 +130,47 @@ export default function BorrowerDashboardPage() {
   const firstName = name.split(' ')[0] || name;
   const hasLoans = Number(servicing.activeLoansCount) > 0;
   const hasApplications = Number(applications.counts.total) > 0;
+  const nextInst = servicing.nextInstallment;
+  const latestApp = applications.recent?.[0] || null;
+  const latestStage = latestApp ? applicationStageIndex(latestApp.status) : 0;
 
   return (
-    <div className="space-y-8 max-w-5xl">
+    <div className="space-y-6 max-w-5xl">
       <BorrowerPageHeader
         title={firstName ? t('b.home.hello', { name: firstName }) : t('b.home.welcome')}
         description={t('b.home.description')}
         badge={<KycStatusIndicator status={borrower.kycStatus} />}
       />
 
-      {/* Next step — primary navy hero strip */}
-      {recommendedAction && (
+      {/* Primary Hero Card: Next EMI due + Pay EMI button (or next step when no EMI is due) */}
+      {nextInst ? (
+        <section aria-labelledby="next-step" className="bkc-hero-strip p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="space-y-1.5 min-w-0">
+            <p className="text-xs font-semibold text-sky-100/90">
+              {tpv('Next EMI #{n}', { n: nextInst.installmentNumber })}
+            </p>
+            <h2 id="next-step" className="text-xl sm:text-2xl font-bold text-white tracking-tight flex flex-wrap items-baseline gap-2">
+              <span>{tp('Next EMI')}</span>
+              <Amount paise={nextInst.amountPaise} size="lg" tone="inverse" />
+              <span className="text-sm sm:text-base font-medium text-sky-100/90">
+                {tpv('due on {date}', { date: formatIndiaDate(nextInst.dueDate) })}
+              </span>
+            </h2>
+            <p className="text-xs text-sky-100/85">
+              {Number(servicing.totalOverdue) > 0
+                ? tpv('Overdue: {amount} — pay now to stay on track', { amount: formatInrFromPaise(String(servicing.totalOverdue)) })
+                : tp('Pay directly from your verified bank account (simulated in sandbox)')}
+            </p>
+          </div>
+          <Link
+            href="/borrower/repayments"
+            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl text-base font-bold bg-white text-[#0a2239] hover:bg-[#e6f3f6] shadow-[0_6px_18px_rgba(0,0,0,0.18)] transition-all shrink-0 bkc-touch-target"
+          >
+            {tp('Pay EMI')}
+            <ArrowRight className="w-4 h-4 text-[var(--bkc-primary)]" aria-hidden="true" />
+          </Link>
+        </section>
+      ) : recommendedAction ? (
         <section aria-labelledby="next-step" className="bkc-hero-strip p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="space-y-1.5 min-w-0">
             <p className="text-xs font-semibold text-sky-100/90">{tp('Next step')}</p>
@@ -126,10 +204,10 @@ export default function BorrowerDashboardPage() {
               : recommendedAction.type === 'RESUME_DRAFT'
               ? tp('Continue application')
               : tp('Continue')}
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            <ArrowRight className="w-4 h-4 text-[var(--bkc-primary)]" aria-hidden="true" />
           </Link>
         </section>
-      )}
+      ) : null}
 
       {/* Money summary — only once there is a loan */}
       {hasLoans && (
@@ -163,13 +241,66 @@ export default function BorrowerDashboardPage() {
         </section>
       )}
 
+      {/* Application Status Tracker (latest application) */}
+      {latestApp && (
+        <section aria-labelledby="tracker-heading" className="bkc-card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="tracker-heading" className="text-sm font-bold text-[var(--bkc-ink)]">
+                {tp('Application tracker')}
+              </h2>
+              <p className="text-xs text-[var(--bkc-muted)] mt-0.5">
+                {tp(latestApp.loan_purpose)} · {tpv('Ref. {ref}', { ref: latestApp.reference_number })}
+              </p>
+            </div>
+            <ApplicationStatusBadge status={latestApp.status} />
+          </div>
+          <ol className="grid grid-cols-4 gap-2" aria-label={tp('Application progress')}>
+            {[tp('Draft'), tp('Review'), tp('Funding'), tp('Disbursed')].map((label, idx) => {
+              const done = idx < latestStage;
+              const current = idx === latestStage;
+              return (
+                <li key={label} className="flex flex-col items-center text-center gap-1.5">
+                  <div className="flex items-center w-full">
+                    <span className={`h-0.5 flex-1 ${idx === 0 ? 'invisible' : done || current ? 'bg-[var(--bkc-primary)]' : 'bg-[var(--bkc-rule)]'}`} />
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                        done
+                          ? 'bg-[var(--bkc-credit)] text-white'
+                          : current
+                          ? 'bg-[var(--bkc-primary)] text-white ring-4 ring-[var(--bkc-primary-soft)]'
+                          : 'bg-[var(--bkc-surface-alt)] text-[var(--bkc-muted)] border border-[var(--bkc-rule)]'
+                      }`}
+                    >
+                      {done ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : idx + 1}
+                    </span>
+                    <span className={`h-0.5 flex-1 ${idx === 3 ? 'invisible' : done ? 'bg-[var(--bkc-primary)]' : 'bg-[var(--bkc-rule)]'}`} />
+                  </div>
+                  <span className={`text-[11px] font-semibold ${current ? 'text-[var(--bkc-primary)]' : 'text-[var(--bkc-muted)]'}`}>
+                    {label}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="flex justify-end">
+            <Link
+              href={`/borrower/applications/${latestApp.id}`}
+              className="text-xs font-semibold text-[var(--bkc-primary)] hover:underline inline-flex items-center gap-1"
+            >
+              {tp('View application details')} <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Applications */}
         <section aria-labelledby="apps-heading" className="space-y-3">
           <div className="flex items-baseline justify-between">
-            <h2 id="apps-heading" className="text-lg font-semibold text-ink dark:text-white">{t('b.home.yourApplications')}</h2>
+            <h2 id="apps-heading" className="text-lg font-semibold text-[var(--bkc-ink)]">{t('b.home.yourApplications')}</h2>
             {hasApplications && (
-              <Link href="/borrower/applications" className="text-sm font-medium text-brand-700 hover:underline inline-flex items-center gap-1">
+              <Link href="/borrower/applications" className="text-sm font-medium text-[var(--bkc-primary)] hover:underline inline-flex items-center gap-1">
                 {tp('See all')} <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             )}
@@ -185,11 +316,11 @@ export default function BorrowerDashboardPage() {
             <ul className="divide-y divide-[var(--bkc-rule)] rounded-2xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] shadow-[var(--bkc-shadow-sm)] overflow-hidden">
               {applications.recent.map((app: any) => (
                 <li key={app.id}>
-                  <Link href={`/borrower/applications/${app.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-900/60">
+                  <Link href={`/borrower/applications/${app.id}`} className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--bkc-surface-alt)]/60 transition-colors">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-ink dark:text-white truncate">{tp(app.loan_purpose)}</p>
-                      <p className="text-xs text-ink-muted">
-                        <Money paise={app.requested_amount_paise} size="sm" /> for {app.requested_tenure_months} {tp('months · Ref.')} {app.reference_number}
+                      <p className="text-sm font-semibold text-[var(--bkc-ink)] truncate">{tp(app.loan_purpose)}</p>
+                      <p className="text-xs text-[var(--bkc-muted)]">
+                        <Money paise={app.requested_amount_paise} size="sm" /> · {app.requested_tenure_months} {tp('months · Ref.')} {app.reference_number}
                       </p>
                     </div>
                     <ApplicationStatusBadge status={app.status} />
@@ -200,12 +331,12 @@ export default function BorrowerDashboardPage() {
           )}
         </section>
 
-        {/* Loans */}
+        {/* Loans with Progress Ring */}
         <section aria-labelledby="loans-heading" className="space-y-3">
           <div className="flex items-baseline justify-between">
-            <h2 id="loans-heading" className="text-lg font-semibold text-ink dark:text-white">{t('b.home.yourLoans')}</h2>
+            <h2 id="loans-heading" className="text-lg font-semibold text-[var(--bkc-ink)]">{t('b.home.yourLoans')}</h2>
             {hasLoans && (
-              <Link href="/borrower/repayments" className="text-sm font-medium text-brand-700 hover:underline inline-flex items-center gap-1">
+              <Link href="/borrower/repayments" className="text-sm font-medium text-[var(--bkc-primary)] hover:underline inline-flex items-center gap-1">
                 {tp('EMI schedule')} <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             )}
@@ -235,23 +366,32 @@ export default function BorrowerDashboardPage() {
                   String(outstandingPrincipalPaise) !== '';
 
                 return (
-                  <li key={key} className="bkc-card p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      {agreementNumber && (
-                        <p className="text-xs text-ink-muted truncate">{tp('Agreement')} {agreementNumber}</p>
-                      )}
-                      {showOutstanding && (
-                        <p className="text-sm text-ink dark:text-white mt-0.5">
-                          <Money paise={outstandingPrincipalPaise} size="md" /> {tp('left to repay')}
-                        </p>
-                      )}
+                  <li key={key} className="bkc-card p-4 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5 min-w-0">
                       {totalInstallments > 0 && (
-                        <p className="text-xs text-ink-muted">
-                          {tpv('{paid} of {total} EMIs paid', { paid: paidInstallments, total: totalInstallments })}
-                        </p>
+                        <ProgressRing paid={paidInstallments} total={totalInstallments} size={60} />
                       )}
+                      <div className="min-w-0">
+                        {agreementNumber && (
+                          <p className="text-xs font-medium text-[var(--bkc-muted)] truncate">{tp('Agreement')} {agreementNumber}</p>
+                        )}
+                        {showOutstanding && (
+                          <p className="text-sm font-semibold text-[var(--bkc-ink)] mt-0.5 flex flex-wrap items-baseline gap-1">
+                            <Amount paise={outstandingPrincipalPaise} size="md" />
+                            <span className="text-xs font-normal text-[var(--bkc-muted)]">{tp('left to repay')}</span>
+                          </p>
+                        )}
+                        {totalInstallments > 0 && (
+                          <p className="text-xs text-[var(--bkc-muted)] mt-0.5">
+                            {tpv('{paid} of {total} EMIs paid', { paid: paidInstallments, total: totalInstallments })}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <Link href="/borrower/repayments" className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-medium border border-rule dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+                    <Link
+                      href="/borrower/repayments"
+                      className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-semibold border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] hover:border-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-soft)] transition-colors"
+                    >
                       {tp('View EMIs')}
                     </Link>
                   </li>
@@ -261,6 +401,36 @@ export default function BorrowerDashboardPage() {
           )}
         </section>
       </div>
+
+      {/* Help Card */}
+      <section className="bkc-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bkc-primary-soft)] text-[var(--bkc-primary)]">
+            <HelpCircle className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-[var(--bkc-ink)]">{tp('Need help with your loan?')}</h2>
+            <p className="text-xs text-[var(--bkc-muted)] mt-0.5">
+              {tp('Read answers about EMIs, verification and escrow, or raise a support ticket or complaint.')}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            href="/help"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--bkc-ink)] hover:bg-[var(--bkc-surface-alt)]"
+          >
+            {tp('Help centre')}
+          </Link>
+          <Link
+            href="/borrower/support"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--bkc-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--bkc-primary-hover)]"
+          >
+            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+            {tp('Support')}
+          </Link>
+        </div>
+      </section>
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--bkc-muted)]">
         <span>{tp('Model A · You pick every loan')}</span>
