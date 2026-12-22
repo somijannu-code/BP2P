@@ -219,6 +219,11 @@ export function PortalShell({
   );
 
   useEffect(() => {
+    const main = document.getElementById('main');
+    if (main) main.scrollTop = 0;
+  }, [pathname]);
+
+  useEffect(() => {
     if (!drawerOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setDrawerOpen(false);
     window.addEventListener('keydown', onKey);
@@ -265,9 +270,9 @@ export function PortalShell({
     ));
 
   return (
-    <div className="bkc-shell min-h-screen flex flex-col">
+    <div className="bkc-shell min-h-screen md:h-screen md:overflow-hidden flex flex-col">
       <SandboxRibbon />
-      <header className="sticky top-0 z-40 border-b border-[var(--bkc-rule)] bg-[var(--bkc-surface)]/95 backdrop-blur-md shadow-[0_1px_2px_rgba(10,34,57,0.03)]">
+      <header className="sticky top-0 md:static shrink-0 z-40 border-b border-[var(--bkc-rule)] bg-[var(--bkc-surface)]/95 backdrop-blur-md shadow-[0_1px_2px_rgba(10,34,57,0.03)]">
         <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -311,9 +316,9 @@ export function PortalShell({
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-[1600px] flex-1">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 md:min-h-0">
         <aside
-          className={`hidden md:flex sticky top-14 h-[calc(100vh-3.5rem)] shrink-0 flex-col border-r border-[var(--bkc-rule)] bg-[var(--bkc-surface)] transition-[width] duration-200 ease-out ${
+          className={`hidden md:flex md:h-full md:min-h-0 shrink-0 flex-col border-r border-[var(--bkc-rule)] bg-[var(--bkc-surface)] transition-[width] duration-200 ease-out ${
             sidebarCollapsed ? 'w-[76px] p-2.5' : 'w-64 p-3.5'
           }`}
         >
@@ -348,7 +353,7 @@ export function PortalShell({
           {/* Scrollable Navigation */}
           <nav
             aria-label={`${portalLabel} navigation`}
-            className="flex-1 overflow-y-auto pr-0.5 bkc-no-scrollbar space-y-1"
+            className="flex-1 min-h-0 overflow-y-auto pr-0.5 bkc-no-scrollbar space-y-1"
           >
             {navGroups(undefined, sidebarCollapsed)}
           </nav>
@@ -395,7 +400,7 @@ export function PortalShell({
           </div>
         )}
 
-        <main id="main" className="min-w-0 flex-1 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-8 md:pb-10">
+        <main id="main" className="min-w-0 flex-1 md:h-full md:overflow-y-auto p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-8 md:pb-10">
           {current?.subItems && current.subItems.length > 1 && (
             <nav
               aria-label={`${current.label} sections`}

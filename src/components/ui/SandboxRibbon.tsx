@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 export function SandboxRibbon({ href = '/#safeguards' }: { href?: string }) {
   return (
-    <div role="note" className="w-full bg-caution-soft text-caution border-b border-caution/20 text-xs">
+    <div role="note" className="w-full shrink-0 bg-caution-soft text-caution border-b border-caution/20 text-xs">
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3">
         <span>
           <strong className="font-semibold">Sandbox.</strong> No real money moves. Bankscart is not yet registered with the RBI.

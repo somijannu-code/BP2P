@@ -309,6 +309,7 @@ export default function LoanApplyPage() {
 
     if (currentStep < 3) {
       setCurrentStep((prev) => prev + 1);
+      document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -317,6 +318,7 @@ export default function LoanApplyPage() {
     setError(null);
     if (currentStep > 1) {
       setCurrentStep((prev) => prev - 1);
+      document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
