@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 
 interface BankscartLogoProps {
   variant?: 'full' | 'mark' | 'text';
@@ -33,7 +33,8 @@ export function BankscartLogo({
       : tone === 'light'
       ? 'text-[#0A2239]'
       : 'text-[#0A2239] dark:text-white';
-  const gradId = tone === 'dark' ? 'bkc-mark-grad-dark' : 'bkc-mark-grad-light';
+  const uid = useId().replace(/:/g, '');
+  const gradId = `bkc-mark-grad-${tone}-${uid}`;
   const gradStart = tone === 'dark' ? '#174463' : '#0D5E82';
   const gradEnd = tone === 'dark' ? '#0F6270' : '#0A7380';
 
