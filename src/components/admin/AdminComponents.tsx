@@ -146,34 +146,34 @@ export function AdminPageHeader({
   breadcrumbs?: Array<{ label: string; href?: string }>;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
-      <div className="space-y-1">
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-[var(--bkc-rule)]">
+      <div className="space-y-1 min-w-0">
         {breadcrumbs && breadcrumbs.length > 0 && (
-          <nav className="flex items-center gap-1.5 text-xs text-slate-500">
-            <Link href="/admin" className="hover:text-slate-800 dark:hover:text-slate-200">
+          <nav className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--bkc-muted)]">
+            <Link href="/admin" className="hover:text-[var(--bkc-ink)]">
               Staff console
             </Link>
             {breadcrumbs.map((b, i) => (
               <React.Fragment key={i}>
-                <ChevronRight className="w-3 h-3" />
+                <ChevronRight className="w-3 h-3 shrink-0" />
                 {b.href ? (
-                  <Link href={b.href} className="hover:text-slate-800 dark:hover:text-slate-200">
+                  <Link href={b.href} className="hover:text-[var(--bkc-ink)]">
                     {b.label}
                   </Link>
                 ) : (
-                  <span className="font-medium text-slate-700 dark:text-slate-300">{b.label}</span>
+                  <span className="font-medium text-[var(--bkc-body)]">{b.label}</span>
                 )}
               </React.Fragment>
             ))}
           </nav>
         )}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink dark:text-white">{title}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--bkc-ink)]">{title}</h1>
           {badge}
         </div>
-        {description && <p className="text-sm text-ink-muted dark:text-slate-400 max-w-3xl leading-relaxed">{description}</p>}
+        {description && <p className="text-sm text-[var(--bkc-muted)] max-w-3xl leading-relaxed">{description}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">{actions}</div>}
     </div>
   );
 }
@@ -203,15 +203,15 @@ export function AdminStatCard({
     <div
       className={`p-4 rounded-xl border transition-colors ${
         highlight
-          ? 'border-indigo-300 dark:border-indigo-800 bg-indigo-50/40 dark:bg-indigo-950/20'
-          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+          ? 'bkc-kpi-highlight'
+          : 'border-[var(--bkc-rule)] bg-[var(--bkc-surface)]'
       }`}
     >
-      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+      <div className="text-xs font-semibold text-[var(--bkc-muted)]">
         {label}
       </div>
-      <div className="money mt-1.5 text-2xl text-ink dark:text-white">{value}</div>
-      {subtext && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{subtext}</div>}
+      <div className="bkc-money mt-1.5 text-2xl text-[var(--bkc-ink)]">{value}</div>
+      {subtext && <div className="mt-1 text-xs text-[var(--bkc-muted)]">{subtext}</div>}
     </div>
   );
 

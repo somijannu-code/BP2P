@@ -149,13 +149,13 @@ export default function AdminAppShell({ children }: { children: React.ReactNode 
       {loadingAuth ? (
         <p className="p-2 text-sm text-ink-muted" role="status">Checking your access…</p>
       ) : authError ? (
-        <div className="max-w-xl space-y-2 rounded-xl border border-debit/30 bg-debit-soft p-5">
-          <p className="flex items-center gap-2 text-sm font-semibold text-debit">
+        <div className="max-w-xl space-y-2 rounded-xl border border-[var(--bkc-danger)]/30 bg-[var(--bkc-danger-soft)] p-5">
+          <p className="flex items-center gap-2 text-sm font-semibold text-[var(--bkc-danger)]">
             <Lock className="h-4 w-4" aria-hidden="true" />
             You can&apos;t open the staff console
           </p>
-          <p className="text-sm text-ink-soft">{authError}</p>
-          <Link href="/login" className="inline-block pt-1 text-sm font-semibold text-brand-700 underline underline-offset-2">
+          <p className="text-sm text-[var(--bkc-body)]">{authError}</p>
+          <Link href="/login" className="inline-block pt-1 text-sm font-semibold text-[var(--bkc-primary)] underline underline-offset-2">
             Sign in with a staff account
           </Link>
         </div>
