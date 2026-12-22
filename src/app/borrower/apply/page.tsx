@@ -23,7 +23,6 @@ import {
   ErrorState,
 } from '@/components/borrower/BorrowerComponents';
 import {
-  DollarSign,
   Calendar,
   User,
   Briefcase,

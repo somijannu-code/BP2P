@@ -19,7 +19,6 @@ import {
   Calculator,
   Percent,
   TrendingUp,
-  DollarSign,
   ShieldCheck,
   CheckCircle2,
   AlertTriangle,

@@ -12,7 +12,6 @@ import {
   CreditCard, 
   FileCheck, 
   Lock,
-  DollarSign,
   CheckCircle2
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';

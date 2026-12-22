@@ -17,7 +17,7 @@ import {
 } from '@/components/borrower/BorrowerComponents';
 import {
   CreditCard,
-  DollarSign,
+  IndianRupee,
   Calendar,
   Clock,
   CheckCircle2,
@@ -133,7 +133,7 @@ export default function BorrowerLoanDetailPage() {
           label={tp('Principal Outstanding')}
           value={formatInr(outstandingRupees)}
           subtext={tp('Remaining principal')}
-          icon={<DollarSign className="w-5 h-5 text-[var(--bkc-primary)]" />}
+          icon={<IndianRupee className="w-5 h-5 text-[var(--bkc-primary)]" />}
         />
         <BorrowerStatCard
           label={tp('Total Principal Paid')}

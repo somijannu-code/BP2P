@@ -22,7 +22,6 @@ import {
   ArrowRight,
   Info,
   Calendar,
-  DollarSign,
   TrendingUp,
   Percent,
   X,

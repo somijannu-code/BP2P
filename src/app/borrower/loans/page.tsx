@@ -16,7 +16,7 @@ import {
 } from '@/components/borrower/BorrowerComponents';
 import {
   CreditCard,
-  DollarSign,
+  IndianRupee,
   Calendar,
   Clock,
   CheckCircle2,
@@ -128,7 +128,7 @@ export default function BorrowerLoansPage() {
           label={tp('Still to repay')}
           value={formatInr((Number(totalOutstandingPaise) / 100))}
           subtext={tp('Principal outstanding')}
-          icon={<DollarSign className="w-5 h-5 text-slate-600" />}
+          icon={<IndianRupee className="w-5 h-5 text-slate-600" />}
         />
         <BorrowerStatCard
           label={tp('Repaid so far')}
