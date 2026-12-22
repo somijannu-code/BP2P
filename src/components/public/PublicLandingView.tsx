@@ -11,7 +11,6 @@ import {
   UserCheck,
   ShieldAlert,
   CheckCircle2,
-  Ban,
   ArrowDown,
   Calculator,
   FileCheck2,
@@ -69,15 +68,15 @@ function OpenLedgerPreviewCard() {
             attributed: false,
           },
           {
-            label: '2. Trustee escrow (T+1 day)',
-            title: 'Lenders’ Escrow Account',
-            detail: 'Held with an independent bank trustee — funds must move within 1 working day.',
+            label: '2. Planned escrow (T+1 rule)',
+            title: 'Lenders’ Escrow Account (simulated)',
+            detail: 'Once registered, to be held with a bank-promoted trustee (to be appointed); T+1 rule applies. Simulated in this sandbox.',
             attributed: false,
           },
           {
             label: '3. Loan disbursement',
             title: 'Borrower bank account',
-            detail: 'Recorded 1:1 in a double-entry ledger with zero pooling or platform custody.',
+            detail: 'Will move directly with 1:1 double-entry recording and no pooling. Simulated in this sandbox.',
             attributed: true,
           },
         ]
@@ -89,15 +88,15 @@ function OpenLedgerPreviewCard() {
             attributed: false,
           },
           {
-            label: '2. Trustee escrow (T+1 day)',
-            title: 'Borrowers’ Escrow Account',
-            detail: 'Ring-fenced from Bankscart’s operating accounts; cleared within 1 working day.',
+            label: '2. Planned escrow (T+1 rule)',
+            title: 'Borrowers’ Escrow Account (simulated)',
+            detail: 'Once registered, to be kept separate from Bankscart’s operating accounts with a trustee (to be appointed). Simulated in this sandbox.',
             attributed: false,
           },
           {
             label: '3. Pro-rata settlement',
             title: 'Each committed lender’s account',
-            detail: 'Attributed exact paise by commitment share, with full ledger audit statements.',
+            detail: 'Will be attributed exact paise by commitment share, with full ledger audit statements. Simulated in this sandbox.',
             attributed: true,
           },
         ];
@@ -210,7 +209,7 @@ function OpenLedgerPreviewCard() {
 
               <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 flex items-center justify-between gap-3">
                 <span className="text-xs font-medium text-emerald-100">
-                  Platform operating account balance held
+                  Customer money held in Bankscart accounts
                 </span>
                 <span className="money text-base text-emerald-300 shrink-0">₹0</span>
               </div>
@@ -360,8 +359,8 @@ export function PublicLandingView({
     },
     {
       figure: 'T+1 day',
-      label: 'Trustee escrow rule',
-      detail: 'Max one working day before funds clear escrow',
+      label: 'Escrow timing rule (planned)',
+      detail: 'Once registered, funds must leave escrow within one working day',
       icon: <Clock className="w-4 h-4 text-caution dark:text-amber-300" aria-hidden="true" />,
       tint: 'bg-caution-soft dark:bg-amber-950/60 border-amber-200/80 dark:border-amber-800/60',
     },
@@ -382,7 +381,7 @@ export function PublicLandingView({
     },
     {
       t: 'Receive the money and repay',
-      d: "The loan is paid from the lenders' escrow account. You repay monthly into the borrowers' escrow account.",
+      d: "Once registered, the loan will be paid from the lenders' escrow account (trustee to be appointed) and you will repay monthly into the borrowers' escrow account. In this sandbox, escrow movements are simulated.",
     },
   ];
 
@@ -401,30 +400,26 @@ export function PublicLandingView({
     },
     {
       t: 'Get repaid monthly',
-      d: "Repayments reach you from the borrowers' escrow account, with a statement for every rupee.",
+      d: "Once registered, repayments will reach you from the borrowers' escrow account (trustee to be appointed), with a statement for every rupee. In this sandbox, repayments are simulated.",
     },
   ];
 
-  const comparisonRows = [
+  const bankscartFacts = [
     {
       q: 'Who picks the loan?',
-      bankscart: 'You do. You read each listing and confirm each loan yourself before any money moves.',
-      autoInvest: 'An algorithm spreads your money across loans you never see.',
+      bankscart: 'You do. You read each listing and confirm each loan yourself before any money moves. There is no auto-invest.',
     },
     {
       q: 'Is my money pooled?',
-      bankscart: 'No. Each commitment is yours, to one borrower, and shown in your statement.',
-      autoInvest: 'Money is pooled across loan slices you cannot inspect.',
+      bankscart: 'No. Each commitment is yours, to one borrower, and is recorded individually in your statement.',
     },
     {
       q: 'How much in one borrower?',
-      bankscart: 'At most ₹50,000 from you to any one borrower.',
-      autoInvest: 'Concentration is hidden inside the pool.',
+      bankscart: 'At most ₹50,000 from you to any one borrower across all P2P platforms.',
     },
     {
       q: 'Are returns promised?',
-      bankscart: 'No. You confirm that you understand the loan is unsecured and you can lose principal.',
-      autoInvest: 'Often sold like a fixed deposit with an assured return.',
+      bankscart: 'No. Loans are unsecured; there are no assured or promised returns, and loss of principal is possible.',
     },
   ];
 
@@ -436,10 +431,10 @@ export function PublicLandingView({
       d: '₹50,000 per lender per borrower, ₹10 lakh per borrower and ₹50 lakh per lender across all P2P platforms.',
     },
     {
-      tag: 'Escrow custody',
+      tag: 'Planned escrow',
       icon: <Landmark className="w-5 h-5" />,
-      t: 'Two escrow accounts',
-      d: "Separate accounts for lenders' and borrowers' money, to be held with an independent bank trustee. Money leaves escrow within one working day.",
+      t: 'Two escrow accounts (planned)',
+      d: "Once registered, separate accounts for lenders' and borrowers' money will be held with a bank-promoted trustee (to be appointed) under the T+1 rule. No escrow bank or trustee is appointed yet; movements are simulated in this sandbox.",
     },
     {
       tag: 'Dual control',
@@ -458,7 +453,7 @@ export function PublicLandingView({
   const faqs = [
     {
       q: 'What is peer-to-peer (P2P) lending?',
-      a: 'People with money to lend fund loans for people who want to borrow, through a platform regulated by the Reserve Bank of India. Bankscart is built for the RBI NBFC-P2P Directions, 2025. No bank sits in the middle: money moves through escrow accounts held with a bank trustee.',
+      a: 'People with money to lend fund loans for people who want to borrow, through a platform regulated by the Reserve Bank of India. Bankscart is built for the RBI NBFC-P2P Directions, 2025, and is not yet registered with the RBI. Once registered, money will move through escrow accounts run by a bank-promoted trustee (to be appointed). In this sandbox, all payments and escrow flows are simulated.',
     },
     {
       q: 'What does "you choose every loan" mean?',
@@ -470,7 +465,7 @@ export function PublicLandingView({
     },
     {
       q: 'Where does the money go?',
-      a: "Never into Bankscart's own accounts. Lenders pay into the lenders' escrow account, which pays the borrower. Borrowers repay into the borrowers' escrow account, which pays the lenders. Money must leave escrow within one working day.",
+      a: "Once registered, money will never enter Bankscart's own accounts: lenders will pay into the lenders' escrow account (trustee to be appointed) to pay the borrower, and borrowers will repay into the borrowers' escrow account to pay lenders, within one working day (T+1). No escrow bank or trustee is appointed yet; this sandbox simulates those flows with no real money.",
     },
     {
       q: 'Are returns guaranteed?',
@@ -501,9 +496,9 @@ export function PublicLandingView({
                 </span>
               </h1>
               <p className="text-base sm:text-lg text-ink-soft dark:text-slate-300 leading-relaxed max-w-2xl">
-                Bankscart provides transparent digital lending between individual lenders and borrowers in India.
+                Bankscart provides transparent digital lending software for Model A peer-to-peer lending in India.
                 Lenders review each borrower and decide on every loan themselves — nothing is invested automatically.
-                Money moves only through escrow accounts, and every rupee is recorded in a double-entry ledger.
+                Once registered, money will move only through escrow accounts run by a bank-promoted trustee (to be appointed); in this sandbox it is simulated and every rupee is recorded in a double-entry ledger.
               </p>
             </div>
 
@@ -590,7 +585,7 @@ export function PublicLandingView({
           {[
             {
               title: 'If you want to borrow',
-              subtitle: 'Clear affordability review & escrow payout',
+              subtitle: 'Affordability review & planned escrow payout',
               role: 'BORROWER' as const,
               cta: 'Apply as a borrower',
               badge: 'Borrower path',
@@ -668,7 +663,7 @@ export function PublicLandingView({
         </div>
       </section>
 
-      {/* 3. You choose every loan: Bankscart vs auto-invest (not offered) */}
+      {/* 3. You choose every loan: factual Model A rules on Bankscart */}
       <section id="model-a" className="space-y-5 scroll-mt-24">
         <div className="max-w-2xl">
           <span className="text-xs font-semibold text-brand-700 dark:text-brand-400">Model A transparency</span>
@@ -676,13 +671,13 @@ export function PublicLandingView({
             You choose every loan
           </h2>
           <p className="text-sm sm:text-base text-ink-muted dark:text-slate-400 mt-1.5">
-            Some platforms invest your money for you. The RBI does not allow that, and Bankscart does not offer it.
+            Key facts about how Model A lending works on Bankscart. There is no auto-invest and no pooling of lenders&apos; money.
           </p>
         </div>
 
-        {/* Mobile stacked comparison cards */}
+        {/* Mobile stacked factual cards */}
         <div className="md:hidden space-y-3">
-          {comparisonRows.map((row) => (
+          {bankscartFacts.map((row) => (
             <div
               key={row.q}
               className="rounded-2xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden shadow-sm"
@@ -691,49 +686,35 @@ export function PublicLandingView({
               <div className="px-4 py-3 bg-paper/70 dark:bg-[#0B0F19]/60 border-b border-rule dark:border-slate-800">
                 <h3 className="text-sm font-semibold text-ink dark:text-slate-100">{row.q}</h3>
               </div>
-              <div className="divide-y divide-rule dark:divide-slate-800/80 text-sm">
-                <div className="p-4 bg-brand-50/35 dark:bg-brand-950/20 space-y-1.5">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300">
-                    <span className="w-5 h-5 rounded-full bg-credit-soft dark:bg-emerald-950/70 inline-flex items-center justify-center shrink-0">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-credit dark:text-emerald-400" aria-hidden="true" />
-                    </span>
-                    On Bankscart
+              <div className="p-4 bg-brand-50/35 dark:bg-brand-950/20 space-y-1.5 text-sm">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300">
+                  <span className="w-5 h-5 rounded-full bg-credit-soft dark:bg-emerald-950/70 inline-flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-credit dark:text-emerald-400" aria-hidden="true" />
                   </span>
-                  <p className="text-ink dark:text-slate-200 leading-relaxed">{row.bankscart}</p>
-                </div>
-                <div className="p-4 space-y-1.5">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-debit dark:text-rose-400">
-                    <span className="w-5 h-5 rounded-full bg-debit-soft dark:bg-rose-950/60 inline-flex items-center justify-center shrink-0">
-                      <Ban className="w-3.5 h-3.5" aria-hidden="true" />
-                    </span>
-                    Auto-invest (not allowed, not offered)
-                  </span>
-                  <p className="text-ink-muted dark:text-slate-400 leading-relaxed">{row.autoInvest}</p>
-                </div>
+                  On Bankscart
+                </span>
+                <p className="text-ink dark:text-slate-200 leading-relaxed">{row.bankscart}</p>
               </div>
             </div>
           ))}
         </div>
 
-        {/* Desktop comparison table */}
+        {/* Desktop factual table */}
         <div className="hidden md:block overflow-x-auto rounded-2xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] shadow-md shadow-brand-950/5">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-rule dark:border-slate-800 bg-paper/70 dark:bg-[#0B0F19]/60">
-                <th scope="col" className="px-6 py-4 font-semibold text-ink-muted dark:text-slate-400 w-[26%]">
+                <th scope="col" className="px-6 py-4 font-semibold text-ink-muted dark:text-slate-400 w-[32%]">
                   <span className="sr-only">Question</span>
                   Key principle
                 </th>
-                <th scope="col" className="px-6 py-4 font-semibold text-brand-800 dark:text-brand-300 bg-brand-50/70 dark:bg-brand-950/35 border-t-2 border-t-brand-600 w-[37%]">
+                <th scope="col" className="px-6 py-4 font-semibold text-brand-800 dark:text-brand-300 bg-brand-50/70 dark:bg-brand-950/35 border-t-2 border-t-brand-600 w-[68%]">
                   On Bankscart
-                </th>
-                <th scope="col" className="px-6 py-4 font-semibold text-debit dark:text-rose-400 w-[37%]">
-                  Auto-invest (not allowed, not offered)
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-rule dark:divide-slate-800/80">
-              {comparisonRows.map((row) => (
+              {bankscartFacts.map((row) => (
                 <tr key={row.q} className="align-top">
                   <th scope="row" className="px-6 py-4 font-semibold text-ink dark:text-slate-100">
                     {row.q}
@@ -744,14 +725,6 @@ export function PublicLandingView({
                         <CheckCircle2 className="w-4 h-4 text-credit dark:text-emerald-400" aria-hidden="true" />
                       </span>
                       <span className="leading-relaxed">{row.bankscart}</span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-ink-muted dark:text-slate-400">
-                    <div className="flex items-start gap-3">
-                      <span className="w-6 h-6 rounded-full bg-debit-soft dark:bg-rose-950/60 flex items-center justify-center shrink-0 mt-0.5">
-                        <Ban className="w-4 h-4 text-debit dark:text-rose-400" aria-hidden="true" />
-                      </span>
-                      <span className="leading-relaxed">{row.autoInvest}</span>
                     </div>
                   </td>
                 </tr>
@@ -823,7 +796,7 @@ export function PublicLandingView({
               Questions people ask
             </h2>
             <p className="text-sm text-ink-muted dark:text-slate-400 mt-1.5 leading-relaxed">
-              Clear answers about statutory limits, trustee escrow custody, and how Model A P2P lending works on Bankscart.
+              Clear answers about statutory limits, planned escrow controls, and how Model A P2P lending is designed to work on Bankscart.
             </p>
           </div>
           {openGrievance && (

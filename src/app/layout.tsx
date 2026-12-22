@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Bankscart | P2P Lending Platform',
     description:
-      'Bankscart transparent Model A Peer-to-Peer lending marketplace architecture with institutional dual escrow governance.',
+      'Bankscart Model A peer-to-peer lending software preview, where lenders choose each loan themselves. Not yet RBI-registered; sandbox only.',
     url: 'https://app.bankscart.com',
     siteName: 'Bankscart',
     images: [

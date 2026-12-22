@@ -32,7 +32,7 @@ export function helpArticles(grievance: GrievanceContact): HelpArticle[] {
     // ---- How it works -------------------------------------------------------------------------
     { id: 'what-is-p2p', topic: 'How Bankscart works', audience: 'Everyone', question: 'What is peer-to-peer (P2P) lending on Bankscart?', answer: [
       'Bankscart is a platform that brings borrowers and individual lenders together. The money in each loan comes from the lenders who chose to fund it, not from Bankscart.',
-      'Bankscart checks borrowers, shows their loan requests to lenders, prepares the loan agreement and handles repayments through escrow accounts. It does not lend its own money and does not take on the credit risk.',
+      'Bankscart checks borrowers, shows their loan requests to lenders, prepares the loan agreement and, once registered, will handle repayments through escrow accounts (simulated in this sandbox). It does not lend its own money and does not take on the credit risk.',
     ] },
     { id: 'you-choose', topic: 'How Bankscart works', audience: 'Lenders', question: 'Who decides which loans I fund?', answer: [
       'You do. You browse the loans open for funding, read each borrower’s profile and decide yourself whether to fund a loan and how much.',
@@ -41,11 +41,11 @@ export function helpArticles(grievance: GrievanceContact): HelpArticle[] {
     { id: 'journey', topic: 'How Bankscart works', audience: 'Everyone', question: 'What are the steps from a loan request to the money being paid out?', answer: [
       'The borrower applies and completes identity checks. Our team reviews the application (one person recommends, a different person decides). Approved loans are listed for lenders.',
       `Lenders commit amounts to the listing. A listing stays open for up to ${LISTING_FUNDING_WINDOW_DAYS} days; if it is not fully funded by then it closes and lenders’ commitments lapse. ${SERVICING_POLICY_NOTICE}`,
-      'When a listing is fully funded, the borrower and lenders sign the agreement, lenders pay into the lenders’ escrow account, and the loan is paid out to the borrower.',
+      'When a listing is fully funded, the borrower and lenders sign the agreement. Once registered, lenders will pay into the lenders’ escrow account (trustee to be appointed) and the loan will be paid out to the borrower. In this sandbox, these steps are simulated.',
     ] },
     { id: 'escrow', topic: 'How Bankscart works', audience: 'Everyone', question: 'Where does the money go? What is T+1?', answer: [
-      'Money never sits with Bankscart. Lenders’ money goes into a lenders’ escrow account and borrowers’ repayments go into a borrowers’ escrow account, both run by a bank-appointed trustee.',
-      'Money may stay in these escrow accounts for at most one working day after it arrives (T+1). By then it must be paid out to the borrower, returned to the lender, or passed on to the lenders as repayment.',
+      'Once registered, money will never sit with Bankscart. Lenders’ money will go into a lenders’ escrow account and borrowers’ repayments into a borrowers’ escrow account, both run by a bank-promoted trustee (to be appointed). No escrow bank or trustee is appointed yet; in this sandbox, escrow movements are simulated.',
+      'Under the RBI rules, money may stay in these escrow accounts for at most one working day after it arrives (T+1). By then it must be paid out to the borrower, returned to the lender, or passed on to the lenders as repayment.',
     ] },
 
     // ---- Risks ---------------------------------------------------------------------------------
@@ -88,7 +88,7 @@ export function helpArticles(grievance: GrievanceContact): HelpArticle[] {
     { id: 'late', topic: 'EMIs and late payment', audience: 'Borrowers', question: 'What happens if I pay late?', answer: [
       `Late payment charge: ${penalChargeSummary()}`,
       penalChargesLevied() ? 'This charge applies now.' : `${SERVICING_POLICY_NOTICE} No late payment charge is taken until the policy is approved.`,
-      'Paying late is reported to credit bureaus once the platform reports to them, and can make it harder to borrow in future. If you are having trouble paying, contact us before the due date.',
+      'Bankscart is not yet a member of a credit bureau (CIC). Once it joins and reports to credit bureaus, paying late will be reported and can make it harder to borrow in future. If you are having trouble paying, contact us before the due date.',
     ] },
     { id: 'npa', topic: 'EMIs and late payment', audience: 'Everyone', question: 'What do “days past due” and NPA mean?', answer: [
       'Days past due (DPD) is how many days the oldest unpaid EMI on a loan is overdue.',

@@ -347,9 +347,11 @@ export async function runPhase16BrandingFoundationTests(): Promise<{
     const publicPath = path.join(rootDir, 'src/components/public/PublicLandingView.tsx');
     const content = fs.readFileSync(publicPath, 'utf-8');
     assert(content.includes('Bankscart provides transparent digital lending'), 'Landing hero must state Bankscart');
-    // Phase 66: plain-language comparison table — the Bankscart column is headed "On Bankscart".
-    assert(content.includes('On Bankscart'), 'Comparison table must have a Bankscart column');
-    assert(content.includes('not allowed, not offered'), 'Comparison table must state auto-invest is not allowed and not offered');
+    // Phase 66 / factual-only update: single Bankscart column, no auto-invest or claims about other platforms.
+    assert(content.includes('On Bankscart'), 'Factual rules table must have an On Bankscart column');
+    assert(content.includes('no auto-invest'), 'Model A section must state there is no auto-invest');
+    assert(!content.includes('Often sold like a fixed deposit'), 'Must not make claims about other platforms');
+    assert(!content.includes('Concentration is hidden inside the pool'), 'Must not make claims about other platforms');
     assert(!content.includes('LenDenClub (Model A Enforced)'), 'Must not header LenDenClub in comparison table');
   });
 
