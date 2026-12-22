@@ -4,10 +4,14 @@
 //   - /api/* responses (always network-only)
 //   - HTML / document navigations or authenticated pages (/borrower, /lender, /admin, /login)
 //   - Any personal data, cookies, or non-GET / cross-origin requests
+//   - Localhost dev builds (so Turbopack non-hashed CSS/JS chunks never go stale)
 // ONLY caches verified immutable static assets (/_next/static/*, /icons/*, /splash/*, /favicon*).
 // =============================================================================
 
-const CACHE_NAME = 'bankscart-static-v1';
+const CACHE_NAME = 'bankscart-static-v2';
+const IS_LOCAL_DEV =
+  self.location.hostname === 'localhost' ||
+  self.location.hostname === '127.0.0.1';
 
 const PRECACHE_ASSETS = [
   '/icons/icon-192x192.png',
@@ -39,6 +43,7 @@ const FORBIDDEN_PREFIXES = [
 ];
 
 function isCacheableStaticRequest(request) {
+  if (IS_LOCAL_DEV) return false;
   if (request.method !== 'GET') return false;
   if (request.mode === 'navigate') return false;
 
@@ -67,6 +72,10 @@ function isCacheableStaticRequest(request) {
 }
 
 self.addEventListener('install', (event) => {
+  if (IS_LOCAL_DEV) {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => cache.addAll(PRECACHE_ASSETS))
@@ -81,7 +90,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith('bankscart-static-') && k !== CACHE_NAME)
+            .filter((k) => k.startsWith('bankscart-static-') && (IS_LOCAL_DEV || k !== CACHE_NAME))
             .map((k) => caches.delete(k))
         )
       )
@@ -91,7 +100,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  // Pass straight through to the network for APIs, HTML, authenticated routes,
+  // Pass straight through to the network for dev, APIs, HTML, authenticated routes,
   // cross-origin requests, and mutations — never touch Cache Storage.
   if (!isCacheableStaticRequest(request)) return;
 

@@ -1594,6 +1594,7 @@ export const PHRASES_HI: Record<string, string> = {
   'Grade B': 'ग्रेड B',
   'Grade C': 'ग्रेड C',
   'Grade D': 'ग्रेड D',
+  'Grade {g}': 'ग्रेड {g}',
   'Indicative schedule (not guaranteed)': 'सांकेतिक अनुसूची (गारंटी नहीं)',
   'Installment #{n}': 'किस्त #{n}',
   'Key facts & loan details': 'मुख्य तथ्य और लोन विवरण',

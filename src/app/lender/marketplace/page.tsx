@@ -456,9 +456,9 @@ export default function LenderMarketplacePage() {
         </p>
       )}
 
-      {/* Listings: Compact sortable List view (desktop) or Card view */}
+      {/* Listings: Compact sortable List view (wide desktop) or Card view */}
       {!loading && !error && listings.length > 0 && viewMode === 'list' && (
-        <div className="hidden md:block rounded-2xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] shadow-[var(--bkc-shadow-sm)] overflow-hidden">
+        <div className="hidden lg:block rounded-2xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] shadow-[var(--bkc-shadow-sm)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-[var(--bkc-canvas)] border-b border-[var(--bkc-rule)] text-xs font-semibold text-[var(--bkc-muted)]">
@@ -513,14 +513,14 @@ export default function LenderMarketplacePage() {
 
                   return (
                     <tr key={l.id} className="hover:bg-[var(--bkc-canvas)]/70">
-                      <td className="px-4 py-3.5">
+                      <td className="px-3.5 py-3.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <RiskGradeBadge grade={l.riskGrade || ''} />
-                          <Link href={`/lender/marketplace/${l.id}`} className="font-bold text-[var(--bkc-ink)] hover:text-[var(--bkc-primary)] hover:underline">
+                          <RiskGradeBadge grade={l.riskGrade || ''} compact />
+                          <Link href={`/lender/marketplace/${l.id}`} className="font-bold text-[var(--bkc-ink)] hover:text-[var(--bkc-primary)] hover:underline whitespace-nowrap">
                             {borrowerCode}
                           </Link>
                         </div>
-                        <p className="text-xs text-[var(--bkc-muted)] mt-0.5">
+                        <p className="text-xs text-[var(--bkc-muted)] mt-0.5 whitespace-nowrap">
                           {tp(purpose)} · {formatInr(targetPrincipal)}
                         </p>
                       </td>
@@ -581,9 +581,9 @@ export default function LenderMarketplacePage() {
         </div>
       )}
 
-      {/* Listings Grid (shown on mobile always, and on desktop when Cards is selected) */}
+      {/* Listings Grid (shown below lg always, and on desktop when Cards is selected) */}
       {!loading && !error && listings.length > 0 && (
-        <div className={`${viewMode === 'list' ? 'md:hidden ' : ''}grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6`}>
+        <div className={`${viewMode === 'list' ? 'lg:hidden ' : ''}grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6`}>
           {listings.map((l: any) => {
             const targetPrincipal = Number(l.targetPrincipalPaise || 0) / 100;
             const remainingPrincipal = Number(l.remainingPrincipalPaise ?? l.targetPrincipalPaise ?? 0) / 100;
