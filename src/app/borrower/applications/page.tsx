@@ -178,7 +178,7 @@ export default function BorrowerApplicationsPage() {
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 text-xs">
-          <span className="text-xs font-bold text-slate-400 flex items-center gap-1 mr-1">
+          <span className="text-xs font-bold text-[var(--bkc-muted)] flex items-center gap-1 mr-1">
             <Filter className="w-3 h-3" /> {tp('Status:')}
           </span>
           {['ALL', 'DRAFT', 'SUBMITTED', 'UNDER_OPERATIONS_REVIEW', 'APPROVED_FOR_NEXT_STAGE', 'WITHDRAWN'].map(
@@ -255,14 +255,14 @@ export default function BorrowerApplicationsPage() {
 
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-6 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-800">
                   <div className="text-left sm:text-right">
-                    <span className="text-xs text-slate-400 font-semibold block">{tp('Amount')}</span>
+                    <span className="text-xs text-[var(--bkc-muted)] font-semibold block">{tp('Amount')}</span>
                     <span className="text-base font-bold text-slate-900 dark:text-white">
                       {formatInr(principalRupees)}
                     </span>
                   </div>
 
                   <div className="text-left sm:text-right">
-                    <span className="text-xs text-slate-400 font-semibold block">{tp('Tenure')}</span>
+                    <span className="text-xs text-[var(--bkc-muted)] font-semibold block">{tp('Tenure')}</span>
                     <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                       {app.requestedTenureMonths} {tp('Months')}
                     </span>

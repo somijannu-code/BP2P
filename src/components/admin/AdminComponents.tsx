@@ -111,7 +111,7 @@ export function StaffCode({ code, className = '' }: { code?: string | null; clas
   return (
     <span className={`inline-flex flex-col ${className}`}>
       <span>{label}</span>
-      {label !== c && <span className="font-mono text-[10px] text-slate-400">{c}</span>}
+      {label !== c && <span className="font-mono text-[11px] text-[var(--bkc-muted)]">{c}</span>}
     </span>
   );
 }

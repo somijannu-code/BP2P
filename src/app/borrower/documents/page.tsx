@@ -151,7 +151,7 @@ export default function BorrowerDocumentsPage() {
             <span>{tp('Scanning vault indexes...')}</span>
           </div>
         ) : documents.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 text-xs">
+          <div className="p-8 text-center text-[var(--bkc-muted)] text-xs">
             <FileText className="w-8 h-8 mx-auto mb-2 opacity-50" />
             <span>{tp('No documents currently vaulted. Use the upload fields above to store verification files.')}</span>
           </div>
@@ -170,7 +170,7 @@ export default function BorrowerDocumentsPage() {
                     <span className="font-bold text-slate-900 dark:text-white block">
                       {doc.documentType.replace(/_/g, ' ')}
                     </span>
-                    <span className="text-xs text-slate-400 block">
+                    <span className="text-xs text-[var(--bkc-muted)] block">
                       {doc.originalFilename || `doc_${doc.id}.enc`} {tp('• Uploaded')}{' '}
                       {formatIndiaDate(doc.createdAt)}
                     </span>

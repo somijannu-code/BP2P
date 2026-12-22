@@ -195,7 +195,7 @@ export default function BorrowerNotificationsPage() {
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
                     {notif.message}
                   </p>
-                  <span className="text-xs text-slate-400 block mt-2">
+                  <span className="text-xs text-[var(--bkc-muted)] block mt-2">
                     {formatIndiaDate(notif.createdAt)}
                   </span>
                 </div>

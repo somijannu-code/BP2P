@@ -211,7 +211,7 @@ export default function BorrowerLoansPage() {
 
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-6 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-800">
                   <div className="text-left sm:text-right">
-                    <span className="text-xs text-slate-400 font-semibold block">{tp('Outstanding')}</span>
+                    <span className="text-xs text-[var(--bkc-muted)] font-semibold block">{tp('Outstanding')}</span>
                     <span className="text-base font-bold text-slate-900 dark:text-white">
                       {formatInr(outstandingRupees)}
                     </span>
@@ -219,7 +219,7 @@ export default function BorrowerLoansPage() {
 
                   {emiRupees > 0 && (
                     <div className="text-left sm:text-right">
-                      <span className="text-xs text-slate-400 font-semibold block">{tp('Monthly EMI')}</span>
+                      <span className="text-xs text-[var(--bkc-muted)] font-semibold block">{tp('Monthly EMI')}</span>
                       <span className="text-sm font-semibold text-[var(--bkc-primary)] dark:text-brand-400">
                         {formatInr(emiRupees)}
                       </span>

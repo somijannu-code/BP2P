@@ -145,7 +145,7 @@ export default function LenderNotificationsPage() {
                     )}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{n.message}</p>
-                  <span className="text-xs text-slate-400 block">
+                  <span className="text-xs text-[var(--bkc-muted)] block">
                     {n.createdAt ? new Date(n.createdAt).toLocaleString() : 'Unknown timestamp'}
                   </span>
                 </div>

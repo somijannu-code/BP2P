@@ -376,7 +376,7 @@ export function PortalShell({
               <div className="flex items-center justify-between border-b border-[var(--bkc-rule)] pb-3">
                 <div className="flex items-center gap-2">
                   <BankscartLogo variant="full" size="sm" />
-                  <span className="rounded-full bg-[var(--bkc-surface-alt)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--bkc-body)]">
+                  <span className="rounded-full bg-[var(--bkc-surface-alt)] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--bkc-body)]">
                     {portalLabel}
                   </span>
                 </div>

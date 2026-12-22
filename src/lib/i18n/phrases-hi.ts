@@ -373,7 +373,7 @@ export const PHRASES_HI: Record<string, string> = {
   "Urgent (overdue EMI or payout blocked)": "ज़रूरी (EMI बकाया या भुगतान रुका हुआ)",
   "Use identifier containing '0000' to simulate record not found.": "रिकॉर्ड न मिलने की स्थिति आज़माने के लिए '0000' वाली पहचान संख्या डालें।",
   "Verified (sandbox test)": "सत्यापित (सैंडबॉक्स टेस्ट)",
-  "View KYC Center": "KYC केंद्र देखें",
+  "View KYC centre": "KYC केंद्र देखें",
   "View no-dues certificate": "नो-ड्यूज़ प्रमाणपत्र देखें",
   "We aim to acknowledge every complaint within 48 hours. This is our own service target, not a legal deadline.": "हम हर शिकायत मिलने की पुष्टि 48 घंटे में करने का लक्ष्य रखते हैं। यह हमारा अपना सेवा लक्ष्य है, क़ानूनी समय-सीमा नहीं।",
   "You haven't raised any requests.": "आपने अभी कोई अनुरोध नहीं किया है।",

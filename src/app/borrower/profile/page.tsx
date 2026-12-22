@@ -208,7 +208,7 @@ export default function BorrowerProfilePage() {
           href="/borrower/kyc"
           className="px-3 py-1.5 rounded-lg bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white font-semibold text-xs transition-colors shrink-0"
         >
-          {tp("View KYC Center")}
+          {tp("View KYC centre")}
         </Link>
       </div>
 

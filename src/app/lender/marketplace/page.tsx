@@ -662,7 +662,7 @@ export default function LenderMarketplacePage() {
                   </div>
 
                   {/* Privacy Disclosure Notice */}
-                  <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                  <div className="flex items-center gap-1.5 text-xs text-[var(--bkc-muted)]">
                     <ShieldCheck className="w-3.5 h-3.5 text-brand-600 shrink-0" aria-hidden="true" />
                     <span>
                       {tp('Borrower identity kept private · Internal score')} {l.internalScore ?? tp('not assessed')}

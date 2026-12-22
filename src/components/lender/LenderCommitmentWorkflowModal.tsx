@@ -218,11 +218,17 @@ export function LenderCommitmentWorkflowModal({
   };
 
   const handleCopyHash = () => {
-    if (confirmedCommitment?.consentHash) {
-      navigator.clipboard.writeText(confirmedCommitment.consentHash);
-      setCopiedHash(true);
-      setTimeout(() => setCopiedHash(false), 2000);
-    }
+    const hash = confirmedCommitment?.consentHash;
+    if (!hash || typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return;
+    navigator.clipboard
+      .writeText(hash)
+      .then(() => {
+        setCopiedHash(true);
+        setTimeout(() => setCopiedHash(false), 2000);
+      })
+      .catch(() => {
+        // Clipboard permission denied or unavailable; hash remains selectable below.
+      });
   };
 
   return (

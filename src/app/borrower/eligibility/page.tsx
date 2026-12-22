@@ -104,7 +104,7 @@ export default function BorrowerEligibilityPage() {
               onChange={(e) => setMonthlyIncome(Number(e.target.value))}
               className="w-full accent-blue-600 cursor-pointer"
             />
-            <div className="flex justify-between text-xs text-slate-400">
+            <div className="flex justify-between text-xs text-[var(--bkc-muted)]">
               <span>₹15,000 (Min)</span>
               <span>₹5,00,000</span>
             </div>
@@ -127,7 +127,7 @@ export default function BorrowerEligibilityPage() {
               onChange={(e) => setExistingEmi(Number(e.target.value))}
               className="w-full accent-blue-600 cursor-pointer"
             />
-            <div className="flex justify-between text-xs text-slate-400">
+            <div className="flex justify-between text-xs text-[var(--bkc-muted)]">
               <span>₹0</span>
               <span>₹2,00,000</span>
             </div>
@@ -150,7 +150,7 @@ export default function BorrowerEligibilityPage() {
               onChange={(e) => setDesiredAmount(Number(e.target.value))}
               className="w-full accent-emerald-600 cursor-pointer"
             />
-            <div className="flex justify-between text-xs text-slate-400">
+            <div className="flex justify-between text-xs text-[var(--bkc-muted)]">
               <span>₹25,000</span>
               <span>₹10,00,000</span>
             </div>
@@ -173,7 +173,7 @@ export default function BorrowerEligibilityPage() {
               onChange={(e) => setTenureMonths(Number(e.target.value))}
               className="w-full accent-blue-600 cursor-pointer"
             />
-            <div className="flex justify-between text-xs text-slate-400">
+            <div className="flex justify-between text-xs text-[var(--bkc-muted)]">
               <span>{tp('6 Months')}</span>
               <span>{tp('36 Months')}</span>
             </div>

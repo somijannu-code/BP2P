@@ -256,9 +256,9 @@ export default function LenderSupportPage() {
           My Logged Grievance Tickets ({tickets.length})
         </h3>
         {loadingTickets ? (
-          <p className="text-xs text-slate-400">{tp('Loading grievance history...')}</p>
+          <p className="text-xs text-[var(--bkc-muted)]">{tp('Loading grievance history...')}</p>
         ) : tickets.length === 0 ? (
-          <p className="text-xs text-slate-400 py-4 text-center">{tp('No grievance tickets logged yet.')}</p>
+          <p className="text-xs text-[var(--bkc-muted)] py-4 text-center">{tp('No grievance tickets logged yet.')}</p>
         ) : (
           <div className="space-y-2 text-xs">
             {tickets.map((t) => (

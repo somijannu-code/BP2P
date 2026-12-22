@@ -192,7 +192,7 @@ export default function ApplicationDetailPage() {
         <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
           {tp('Retrieving Application Record...')}
         </h3>
-        <p className="text-xs text-slate-400 mt-1">{tp('Checking the latest status…')}</p>
+        <p className="text-xs text-[var(--bkc-muted)] mt-1">{tp('Checking the latest status…')}</p>
       </div>
     );
   }
@@ -388,7 +388,7 @@ export default function ApplicationDetailPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-xs text-slate-400 font-semibold block">{tp('Risk category')}</span>
+                <span className="text-xs text-[var(--bkc-muted)] font-semibold block">{tp('Risk category')}</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <Award className="w-4 h-4 text-purple-600" />
                   {application.riskGrade ? statusLabel(String(application.riskGrade).startsWith('GRADE_') ? application.riskGrade : `GRADE_${application.riskGrade}`, lang) : 'Not assessed yet'}
@@ -396,7 +396,7 @@ export default function ApplicationDetailPage() {
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-xs text-slate-400 font-semibold block">{tp('Credit score')}</span>
+                <span className="text-xs text-[var(--bkc-muted)] font-semibold block">{tp('Credit score')}</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
                   {application.cibilScore ? `${application.cibilScore}` : 'Not checked yet'}
@@ -404,7 +404,7 @@ export default function ApplicationDetailPage() {
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
-                <span className="text-xs text-slate-400 font-semibold block">{tp('Lender visibility')}</span>
+                <span className="text-xs text-[var(--bkc-muted)] font-semibold block">{tp('Lender visibility')}</span>
                 <span className="text-sm font-bold text-[var(--bkc-primary)] dark:text-brand-400 mt-0.5 block">
                   {listing?.status === 'ACTIVE' ? 'Open to lenders' : listing?.status === 'FULLY_FUNDED' ? 'Fully funded' : 'Not shown to lenders yet'}
                 </span>
@@ -489,7 +489,7 @@ export default function ApplicationDetailPage() {
             </h4>
 
             {events.length === 0 ? (
-              <div className="text-center py-6 text-xs text-slate-400">
+              <div className="text-center py-6 text-xs text-[var(--bkc-muted)]">
                 <span>{tp('No audit events recorded yet.')}</span>
               </div>
             ) : (
@@ -501,7 +501,7 @@ export default function ApplicationDetailPage() {
                       <span className="font-bold text-slate-900 dark:text-white block">
                         {event.eventType.replace(/_/g, ' ')}
                       </span>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-[var(--bkc-muted)]">
                         {new Date(event.createdAt).toLocaleTimeString('en-IN', {
                           hour: '2-digit',
                           minute: '2-digit',

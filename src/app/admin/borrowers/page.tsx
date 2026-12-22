@@ -126,7 +126,7 @@ export default function AdminBorrowersPage() {
             Prev
           </button>
           <span>Page {page}</span>
-          <button disabled={page * 20 >= total} onClick={() => setPage((p) => p + 1)} className="px-3 py-1 rounded border disabled:opacity-40">
+          <button type="button" disabled={page * 20 >= total} onClick={() => setPage((p) => p + 1)} className="px-3 py-1 rounded border disabled:opacity-40">
             Next
           </button>
         </div>

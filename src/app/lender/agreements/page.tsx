@@ -214,18 +214,18 @@ export default function LenderAgreementsPage() {
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                     <div>
-                      <span className="text-slate-400 block">{tp('Loan amount')}</span>
+                      <span className="text-[var(--bkc-muted)] block">{tp('Loan amount')}</span>
                       <span className="font-bold text-slate-900 dark:text-white">{formatInr(principal)}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block">{tp('Terms')}</span>
+                      <span className="text-[var(--bkc-muted)] block">{tp('Terms')}</span>
                       <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
                         {rate !== null ? tpv('{rate}% a year', { rate: rate.toFixed(2) }) : '—'}
                       </span>
                       <span className="text-slate-500 block">{Number(a.tenure_months) === 1 ? tp('1 month') : tpv('{n} months', { n: a.tenure_months })}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block">{tp('Monthly EMI')}</span>
+                      <span className="text-[var(--bkc-muted)] block">{tp('Monthly EMI')}</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">{formatInr(emi)}</span>
                     </div>
                   </div>
@@ -272,7 +272,7 @@ export default function LenderAgreementsPage() {
                           <FileCheck2 className="w-4 h-4 text-[var(--bkc-primary)]" />
                           <span>{a.agreement_number}</span>
                         </div>
-                        <div className="text-xs text-slate-400 mt-0.5">
+                        <div className="text-xs text-[var(--bkc-muted)] mt-0.5">
                           {tp('Created:')} {formatIndiaDate(a.created_at)}
                         </div>
                       </td>
@@ -333,7 +333,7 @@ export default function LenderAgreementsPage() {
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   {tp('Agreement #')}{detailModal.agreement.agreement_number} (v{detailModal.agreement.current_version_number})
                 </h3>
-                <span className="text-xs font-mono text-slate-400">
+                <span className="text-xs font-mono text-[var(--bkc-muted)]">
                   {tp('SHA-256:')} {detailModal.activeVersion?.content_hash || 'Pending'}
                 </span>
               </div>
