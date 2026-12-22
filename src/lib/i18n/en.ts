@@ -82,7 +82,7 @@ export const en = {
 
   // borrower apply
   'b.apply.title': 'Apply for a loan',
-  'b.apply.description': 'Takes about 10 minutes. You can save a draft and come back.',
+  'b.apply.description': 'Takes about 3 minutes. You can save a draft and come back.',
   'b.apply.checkError': 'Please check your application',
   'b.apply.amountTitle': 'How much do you need?',
   'b.apply.amountBody': 'Choose an amount, how long you want to repay it, and what it is for.',
