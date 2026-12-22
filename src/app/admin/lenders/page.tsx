@@ -103,7 +103,7 @@ export default function AdminLendersPage() {
                   </td>
                   <td className="px-4 py-3">{l.complianceFlagsCount} open flags</td>
                   <td className="px-4 py-3 text-right">
-                    <Link href={`/admin/lenders/${l.participantId}`} className="text-indigo-600 font-semibold hover:underline">
+                    <Link href={`/admin/lenders/${l.participantId}`} className="text-[var(--bkc-primary)] font-semibold hover:underline">
                       Open
                     </Link>
                   </td>

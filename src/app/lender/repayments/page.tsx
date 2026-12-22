@@ -68,11 +68,11 @@ export default function LenderRepaymentsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+      <div className="space-y-6">
+        <div className="h-16 bkc-skeleton rounded-xl" />
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+            <div key={i} className="h-28 bkc-skeleton rounded-xl" />
           ))}
         </div>
       </div>
@@ -149,7 +149,7 @@ export default function LenderRepaymentsPage() {
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-indigo-600" />
+              <Calendar className="w-4 h-4 text-[var(--bkc-primary)]" />
               {tp('Your share of each loan')}
             </h2>
             <p className="text-xs text-slate-500">
@@ -208,7 +208,7 @@ export default function LenderRepaymentsPage() {
                       <td className="px-4 py-3.5 font-semibold text-emerald-600 dark:text-emerald-400">
                         {formatInr(attrInt)}
                       </td>
-                      <td className="px-4 py-3.5 font-bold text-indigo-600 dark:text-indigo-400">
+                      <td className="px-4 py-3.5 font-bold text-[var(--bkc-primary)] dark:text-indigo-400">
                         {formatInr(totalAttr)}
                       </td>
                       <td className="px-4 py-3.5">

@@ -157,8 +157,8 @@ export function ApplicationStatusBadge({ status }: { status: string }) {
     SUBMITTED: {
       label: tp('Submitted'),
       bg: 'bg-blue-100 dark:bg-blue-950/60',
-      text: 'text-blue-700 dark:text-blue-300',
-      icon: <Clock className="w-3 h-3 text-blue-500" />,
+      text: 'text-[var(--bkc-primary)] dark:text-blue-300',
+      icon: <Clock className="w-3 h-3 text-[var(--bkc-primary)]" />,
     },
     UNDERWRITING_REVIEW: {
       label: tp('In review'),

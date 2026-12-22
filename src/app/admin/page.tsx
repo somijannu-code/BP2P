@@ -94,7 +94,7 @@ export default function AdminOverviewPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-ink dark:text-white">Latest recorded actions</h2>
           {canOpenAdminPage('/admin/audit-logs', viewer) && (
-            <Link href="/admin/audit-logs" className="text-xs font-semibold text-indigo-600 hover:underline">
+            <Link href="/admin/audit-logs" className="text-xs font-semibold text-[var(--bkc-primary)] hover:underline">
               Open audit log
             </Link>
           )}

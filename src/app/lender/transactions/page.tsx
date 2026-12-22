@@ -171,7 +171,7 @@ export default function LenderTransactionsPage() {
                 onClick={() => setFilterType(f)}
                 className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
                   filterType === f
-                    ? 'bg-indigo-600 text-white'
+                    ? 'bg-[var(--bkc-primary)] text-white'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
@@ -185,9 +185,9 @@ export default function LenderTransactionsPage() {
 
       {/* Transactions Table */}
       {loading ? (
-        <div className="space-y-3 animate-pulse">
+        <div className="space-y-3">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+            <div key={i} className="h-16 bkc-skeleton rounded-xl" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
@@ -217,7 +217,7 @@ export default function LenderTransactionsPage() {
                     <td className="px-5 py-4">
                       <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         {t.isDebit ? (
-                          <div className="p-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600">
+                          <div className="p-1 rounded-full bkc-skeleton text-slate-600">
                             <ArrowUpRight className="w-3.5 h-3.5" />
                           </div>
                         ) : (

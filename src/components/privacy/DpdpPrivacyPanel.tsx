@@ -135,7 +135,7 @@ export default function DpdpPrivacyPanel() {
       <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Lock className="w-4 h-4 text-indigo-600" />
+            <Lock className="w-4 h-4 text-[var(--bkc-primary)]" />
             {tp('Your data and privacy rights')}
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -211,7 +211,7 @@ export default function DpdpPrivacyPanel() {
               type="button"
               disabled={submitting}
               onClick={() => submitRequest('DSAR_EXPORT')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5" />
               {tp('Get a copy of my data')}

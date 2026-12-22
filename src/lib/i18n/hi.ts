@@ -10,6 +10,8 @@ export const hi: Record<MessageKey, string> = {
   'shell.signingOut': 'साइन आउट हो रहा है…',
   'shell.openMenu': 'मेन्यू खोलें',
   'shell.closeMenu': 'मेन्यू बंद करें',
+  'shell.expandSidebar': 'साइडबार खोलें',
+  'shell.collapseSidebar': 'साइडबार छोटा करें',
   'shell.menu': 'मेन्यू',
   'shell.notifications': 'सूचनाएँ',
   'shell.notificationsUnread': 'सूचनाएँ, {count} नहीं पढ़ी गईं',

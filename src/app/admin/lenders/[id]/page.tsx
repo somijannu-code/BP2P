@@ -175,7 +175,7 @@ export default function AdminLenderDetailPage() {
             className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800"
             required
           />
-          <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold">Save</button>
+          <button type="submit" className="px-4 py-2 rounded-lg bg-[var(--bkc-primary)] text-white font-semibold">Save</button>
         </form>
         )}
         {(data.notes || []).map((n: any) => (

@@ -272,7 +272,7 @@ export function PortalShell({
   return (
     <div className="bkc-shell min-h-screen md:h-screen md:overflow-hidden flex flex-col">
       <SandboxRibbon />
-      <header className="sticky top-0 md:static shrink-0 z-40 border-b border-[var(--bkc-rule)] bg-[var(--bkc-surface)]/95 backdrop-blur-md shadow-[0_1px_2px_rgba(10,34,57,0.03)]">
+      <header className="sticky top-0 md:static shrink-0 z-40 border-b border-[var(--bkc-rule)] bg-[var(--bkc-surface)] shadow-[0_1px_2px_rgba(10,34,57,0.04)]">
         <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -338,8 +338,8 @@ export function PortalShell({
               type="button"
               onClick={toggleSidebar}
               aria-expanded={!sidebarCollapsed}
-              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={sidebarCollapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar')}
+              title={sidebarCollapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar')}
               className="rounded-lg p-1.5 text-[var(--bkc-muted)] hover:bg-[var(--bkc-surface-alt)] hover:text-[var(--bkc-ink)] transition-colors"
             >
               {sidebarCollapsed ? (
@@ -404,7 +404,9 @@ export function PortalShell({
           {current?.subItems && current.subItems.length > 1 && (
             <nav
               aria-label={`${current.label} sections`}
-              className="mb-5 flex gap-1 overflow-x-auto snap-x snap-proximity border-b border-[var(--bkc-rule)] pr-6 bkc-no-scrollbar bkc-scroll-fade"
+              className={`mb-5 flex gap-1 overflow-x-auto snap-x snap-proximity border-b border-[var(--bkc-rule)] pr-6 bkc-no-scrollbar bkc-scroll-fade ${
+                sidebarCollapsed ? '' : 'md:hidden'
+              }`}
             >
               {current.subItems.map((sub) => {
                 const subActive =

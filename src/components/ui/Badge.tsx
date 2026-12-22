@@ -39,7 +39,7 @@ export function Badge({
     success: 'bg-emerald-500',
     warning: 'bg-amber-500',
     danger: 'bg-rose-500',
-    info: 'bg-blue-500',
+    info: 'bg-[var(--bkc-primary)]',
   };
 
   const sizes = {

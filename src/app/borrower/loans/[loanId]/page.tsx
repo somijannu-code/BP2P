@@ -84,7 +84,7 @@ export default function BorrowerLoanDetailPage() {
   if (loading) {
     return (
       <div className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
-        <RefreshCw className="w-8 h-8 animate-spin mx-auto text-blue-600 mb-2" />
+        <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[var(--bkc-primary)] mb-2" />
         <p className="text-xs font-semibold">{tp('Loading loan account #')}{loanId}...</p>
       </div>
     );
@@ -119,7 +119,7 @@ export default function BorrowerLoanDetailPage() {
         actions={
           <Link
             href="/borrower/repayments"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white shadow-xs transition-colors"
           >
             <Calendar className="w-3.5 h-3.5" />
             <span>{tp('Pay EMI / Repayments')}</span>
@@ -133,7 +133,7 @@ export default function BorrowerLoanDetailPage() {
           label={tp('Principal Outstanding')}
           value={formatInr(outstandingRupees)}
           subtext={tp('Remaining principal')}
-          icon={<DollarSign className="w-5 h-5 text-blue-600" />}
+          icon={<DollarSign className="w-5 h-5 text-[var(--bkc-primary)]" />}
         />
         <BorrowerStatCard
           label={tp('Total Principal Paid')}

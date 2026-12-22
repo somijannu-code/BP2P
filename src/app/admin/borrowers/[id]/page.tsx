@@ -110,11 +110,11 @@ export default function AdminBorrowerDetailPage() {
             className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800"
             required
           />
-          <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">
+          <button type="submit" className="px-4 py-2 rounded-lg bg-[var(--bkc-primary)] text-white font-semibold hover:bg-[var(--bkc-primary-hover)]">
             Save Note
           </button>
         </form>
-        {noteMsg && <p className="text-xs text-indigo-600 font-medium">{noteMsg}</p>}
+        {noteMsg && <p className="text-xs text-[var(--bkc-primary)] font-medium">{noteMsg}</p>}
         <div className="space-y-2">
           {(data.notes || []).map((n: any) => (
             <div key={n.id} className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">

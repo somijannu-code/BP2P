@@ -117,7 +117,7 @@ export default function BorrowerNotificationsPage() {
                 onClick={() => handleMarkAsRead()}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors"
               >
-                <CheckCheck className="w-3.5 h-3.5 text-blue-600" />
+                <CheckCheck className="w-3.5 h-3.5 text-[var(--bkc-primary)]" />
                 <span>{tp('Mark all as read')}</span>
               </button>
             )}
@@ -126,7 +126,7 @@ export default function BorrowerNotificationsPage() {
               disabled={loading}
               className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-600' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[var(--bkc-primary)]' : ''}`} />
             </button>
           </div>
         }
@@ -142,7 +142,7 @@ export default function BorrowerNotificationsPage() {
             onClick={() => setFilterCategory(cat)}
             className={`px-3 py-1.5 rounded-lg font-semibold transition-colors shrink-0 ${
               filterCategory === cat
-                ? 'bg-blue-600 text-white'
+                ? 'bg-[var(--bkc-primary)] text-white'
                 : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
             }`}
           >
@@ -153,7 +153,7 @@ export default function BorrowerNotificationsPage() {
 
       {loading ? (
         <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
-          <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
+          <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[var(--bkc-primary)] mb-2" />
           <p className="text-xs font-semibold">{tp('Checking notifications...')}</p>
         </div>
       ) : filteredNotifs.length === 0 ? (
@@ -180,7 +180,7 @@ export default function BorrowerNotificationsPage() {
                   className={`p-2 rounded-lg mt-0.5 ${
                     notif.isRead
                       ? 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                      : 'bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400'
+                      : 'bg-blue-100 dark:bg-blue-950/60 text-[var(--bkc-primary)] dark:text-blue-400'
                   }`}
                 >
                   <Bell className="w-4 h-4" />
@@ -189,7 +189,7 @@ export default function BorrowerNotificationsPage() {
                   <div className="flex items-center gap-2">
                     <h4 className="text-xs font-bold text-slate-900 dark:text-white">{notif.title}</h4>
                     {!notif.isRead && (
-                      <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />
+                      <span className="w-2 h-2 rounded-full bg-[var(--bkc-primary)] shrink-0" />
                     )}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
@@ -205,7 +205,7 @@ export default function BorrowerNotificationsPage() {
                 {notif.actionUrl && (
                   <Link
                     href={notif.actionUrl}
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="p-1.5 rounded-lg text-slate-500 hover:text-[var(--bkc-primary)] hover:bg-slate-100 dark:hover:bg-slate-800"
                     title={tp('View action')}
                   >
                     <ExternalLink className="w-4 h-4" />
@@ -214,7 +214,7 @@ export default function BorrowerNotificationsPage() {
                 {!notif.isRead && (
                   <button
                     onClick={() => handleMarkAsRead(notif.id)}
-                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline px-2 py-1"
+                    className="text-xs font-semibold text-[var(--bkc-primary)] dark:text-blue-400 hover:underline px-2 py-1"
                   >
                     {tp("Read")}
                   </button>

@@ -193,7 +193,7 @@ export default function AdminReconciliationPage() {
               {isMaker && env === 'SANDBOX' && (
                 <button type="button" onClick={() => open('GENERATE')} className="px-3 py-1.5 rounded bg-slate-700 text-white font-semibold">Generate sandbox statement</button>
               )}
-              {isMaker && <button type="button" onClick={() => open('IMPORT')} className="px-3 py-1.5 rounded bg-indigo-600 text-white font-semibold">Import bank statement</button>}
+              {isMaker && <button type="button" onClick={() => open('IMPORT')} className="px-3 py-1.5 rounded bg-[var(--bkc-primary)] text-white font-semibold">Import bank statement</button>}
               {(isMaker || isChecker) && <button type="button" onClick={() => open('RUN')} className="px-3 py-1.5 rounded bg-emerald-600 text-white font-semibold">Run reconciliation</button>}
             </div>
             {env === 'PRODUCTION' && <p className="w-full text-xs text-slate-500">Production: statements come from the bank only; the sandbox simulator is unavailable.</p>}
@@ -211,7 +211,7 @@ export default function AdminReconciliationPage() {
                   {runs.map((r) => (
                     <tr key={r.id} className={runId === String(r.id) ? 'bg-indigo-50/60 dark:bg-indigo-950/30' : ''}>
                       <td className="px-4 py-2">
-                        <button type="button" onClick={() => setRunId(String(r.id))} className="font-bold text-indigo-700 dark:text-indigo-300 hover:underline">{formatIndiaDate(r.business_date)} · run {r.run_number}</button>
+                        <button type="button" onClick={() => setRunId(String(r.id))} className="font-bold text-[var(--bkc-primary)] dark:text-indigo-300 hover:underline">{formatIndiaDate(r.business_date)} · run {r.run_number}</button>
                       </td>
                       <td className="px-4 py-2"><AdminStatusBadge status={r.status} /></td>
                       <td className="px-4 py-2">{r.matched_count}</td>
@@ -250,7 +250,7 @@ export default function AdminReconciliationPage() {
                           </td>
                           <td className="px-4 py-2 text-right space-x-2 whitespace-nowrap">
                             {it.resolution_status === 'OPEN' && isMaker && (
-                              <button type="button" onClick={() => open('PROPOSE', it)} className="px-2.5 py-1 rounded bg-indigo-600 text-white font-semibold">Propose</button>
+                              <button type="button" onClick={() => open('PROPOSE', it)} className="px-2.5 py-1 rounded bg-[var(--bkc-primary)] text-white font-semibold">Propose</button>
                             )}
                             {it.resolution_status === 'PROPOSED' && isChecker && (
                               <>
@@ -314,7 +314,7 @@ export default function AdminReconciliationPage() {
               <button type="button" onClick={() => setPending(null)} className="px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700">Back</button>
               <button type="button" onClick={submit}
                 disabled={submitting || (minLen(pending.kind) > 0 && text.trim().length < minLen(pending.kind)) || (pending.kind === 'IMPORT' && text.trim().length === 0)}
-                className="px-3 py-1.5 rounded text-white font-semibold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">
+                className="px-3 py-1.5 rounded text-white font-semibold bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] disabled:opacity-50">
                 {submitting ? 'Working…' : 'Confirm'}
               </button>
             </div>

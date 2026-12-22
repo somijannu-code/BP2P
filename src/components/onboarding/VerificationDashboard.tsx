@@ -476,7 +476,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                      <CreditCard className="w-4 h-4 text-blue-600" /> {tp('CKYC Registry')}
+                      <CreditCard className="w-4 h-4 text-[var(--bkc-primary)]" /> {tp('CKYC Registry')}
                     </span>
                     <Badge variant={ckycCase?.status === 'VERIFIED' ? 'success' : 'neutral'} size="sm">
                       {ckycCase?.status || 'OPTIONAL'}
@@ -906,7 +906,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
         <Card>
           <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
             <CardTitle className="text-base font-bold flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-blue-600" />
+              <CreditCard className="w-5 h-5 text-[var(--bkc-primary)]" />
               {tp("Central KYC Registry (CKYCR) Search Sandbox")}
             </CardTitle>
             <p className="text-xs text-slate-500">

@@ -127,7 +127,7 @@ export default function LenderSupportPage() {
         {/* Support Ticket Form */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <Mail className="w-4 h-4 text-indigo-600" />
+            <Mail className="w-4 h-4 text-[var(--bkc-primary)]" />
             {tp('Submit Grievance / Support Ticket')}
           </h2>
 
@@ -209,7 +209,7 @@ export default function LenderSupportPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-[var(--bkc-primary)] text-white hover:bg-[var(--bkc-primary-hover)] transition-colors shadow-2xs flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
               {submitting ? 'Submitting Ticket...' : 'Submit Grievance Ticket'}
@@ -252,7 +252,7 @@ export default function LenderSupportPage() {
       {/* Logged Tickets Register */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3 shadow-2xs">
         <h3 className="text-xs font-bold text-slate-500 flex items-center gap-2">
-          <Clock className="w-4 h-4 text-indigo-600" />
+          <Clock className="w-4 h-4 text-[var(--bkc-primary)]" />
           My Logged Grievance Tickets ({tickets.length})
         </h3>
         {loadingTickets ? (

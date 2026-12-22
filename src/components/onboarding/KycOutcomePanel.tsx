@@ -113,35 +113,37 @@ export function KycOutcomePanel({ outcome }: { outcome: KycOutcome }) {
       )}
 
       {id && (
-        <table className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <caption className="sr-only">{tp('Verified identity details')}</caption>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {id.fullLegalName && (
+        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <table className="w-full text-xs">
+            <caption className="sr-only">{tp('Verified identity details')}</caption>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {id.fullLegalName && (
+                <tr>
+                  <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp("Name (verified)")}</th>
+                  <td className="p-3 text-right text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">{formatPersonName(id.fullLegalName)}</td>
+                </tr>
+              )}
+              {id.panMasked && (
+                <tr>
+                  <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp('PAN')}</th>
+                  <td className="p-3 text-right font-mono text-slate-900 dark:text-slate-100">{id.panMasked}</td>
+                </tr>
+              )}
               <tr>
-                <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp("Name (verified)")}</th>
-                <td className="p-3 text-right text-slate-900 dark:text-slate-100 [overflow-wrap:anywhere]">{formatPersonName(id.fullLegalName)}</td>
+                <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp('Aadhaar')}</th>
+                <td className="p-3 text-right font-mono text-slate-900 dark:text-slate-100">{id.aadhaarMasked || 'Not used'}</td>
               </tr>
-            )}
-            {id.panMasked && (
               <tr>
-                <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp('PAN')}</th>
-                <td className="p-3 text-right font-mono text-slate-900 dark:text-slate-100">{id.panMasked}</td>
+                <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp('KYC status')}</th>
+                <td className="p-3 text-right">
+                  <Badge variant={verified ? 'success' : rejected ? 'danger' : 'warning'} size="sm" dot>
+                    {verified ? 'Verified' : rejected ? 'Rejected' : 'Under review'}
+                  </Badge>
+                </td>
               </tr>
-            )}
-            <tr>
-              <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp('Aadhaar')}</th>
-              <td className="p-3 text-right font-mono text-slate-900 dark:text-slate-100">{id.aadhaarMasked || 'Not used'}</td>
-            </tr>
-            <tr>
-              <th scope="row" className="p-3 text-left font-semibold text-slate-500">{tp('KYC status')}</th>
-              <td className="p-3 text-right">
-                <Badge variant={verified ? 'success' : rejected ? 'danger' : 'warning'} size="sm" dot>
-                  {verified ? 'Verified' : rejected ? 'Rejected' : 'Under review'}
-                </Badge>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
       )}
 
       {id?.mode === 'SANDBOX' && (

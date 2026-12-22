@@ -295,14 +295,14 @@ export function AdminEmptyState({ title, description }: { title: string; descrip
 
 export function AdminLoadingSkeleton() {
   return (
-    <div className="space-y-4 animate-pulse">
-      <div className="h-14 rounded-xl bg-slate-200 dark:bg-slate-800" />
+    <div className="space-y-4" role="status" aria-label="Loading">
+      <div className="h-14 rounded-2xl bkc-skeleton" />
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-24 rounded-xl bg-slate-200 dark:bg-slate-800" />
+          <div key={i} className="h-24 rounded-2xl bkc-skeleton" />
         ))}
       </div>
-      <div className="h-64 rounded-xl bg-slate-200 dark:bg-slate-800" />
+      <div className="h-64 rounded-2xl bkc-skeleton" />
     </div>
   );
 }

@@ -28,7 +28,7 @@ function Certificate() {
   }, [fy]);
 
   if (error) return <p className="text-rose-700">{error}</p>;
-  if (!data) return <div className="h-40 rounded-xl bg-slate-100 animate-pulse" aria-hidden="true" />;
+  if (!data) return <div className="h-40 rounded-2xl bkc-skeleton" aria-hidden="true" />;
   const c = data.certificate;
   const issued = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
 
@@ -80,7 +80,7 @@ function Certificate() {
 
 export default function InterestCertificatePage() {
   return (
-    <Suspense fallback={<div className="h-40 rounded-xl bg-slate-100 animate-pulse" aria-hidden="true" />}>
+    <Suspense fallback={<div className="h-40 rounded-2xl bkc-skeleton" aria-hidden="true" />}>
       <Certificate />
     </Suspense>
   );

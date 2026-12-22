@@ -36,7 +36,7 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
   }, [listingId, refreshKey]);
 
   if (failed) return <p className="text-sm text-ink-muted">{tp('More details about this loan could not be loaded right now.')}</p>;
-  if (!data) return <div className="h-40 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" aria-hidden="true" />;
+  if (!data) return <div className="h-40 rounded-2xl bkc-skeleton" aria-hidden="true" />;
 
   const p = data.borrowerProfile;
   const f = data.fundingHistory;
@@ -73,15 +73,17 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
           </p>
         )}
         {f.entries.length > 0 && (
-          <table className="w-full text-sm">
-            <caption className="sr-only">{tp('Commitments on this loan by date')}</caption>
-            <thead><tr className="text-left text-ink-muted"><th className="py-1 font-medium">{tp('Date')}</th><th className="py-1 font-medium text-right">{tp('Amount')}</th></tr></thead>
-            <tbody>
-              {f.entries.map((e: any, i: number) => (
-                <tr key={i} className="border-t border-rule dark:border-slate-800"><td className="py-1">{e.date}</td><td className="py-1 text-right money">{rupees(e.amountPaise)}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <caption className="sr-only">{tp('Commitments on this loan by date')}</caption>
+              <thead><tr className="text-left text-ink-muted"><th className="py-1 font-medium">{tp('Date')}</th><th className="py-1 font-medium text-right">{tp('Amount')}</th></tr></thead>
+              <tbody>
+                {f.entries.map((e: any, i: number) => (
+                  <tr key={i} className="border-t border-rule dark:border-slate-800"><td className="py-1">{e.date}</td><td className="py-1 text-right money">{rupees(e.amountPaise)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 

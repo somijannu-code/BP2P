@@ -100,7 +100,7 @@ export default function BorrowerOffersPage() {
             aria-label={tp('Refresh commitments')}
             className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-600' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[var(--bkc-primary)]' : ''}`} />
           </button>
         }
       />
@@ -116,7 +116,7 @@ export default function BorrowerOffersPage() {
 
       {loading ? (
         <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
-          <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
+          <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[var(--bkc-primary)] mb-2" />
           <p className="text-xs font-semibold">{tp('Loading lender commitments…')}</p>
         </div>
       ) : offers.length === 0 ? (
@@ -129,7 +129,7 @@ export default function BorrowerOffersPage() {
           <div className="mt-4">
             <Link
               href="/borrower/apply"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--bkc-primary)] text-white hover:bg-[var(--bkc-primary-hover)] transition-colors shadow-xs"
             >
               <span>{tp('Apply for a loan')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -178,12 +178,12 @@ export default function BorrowerOffersPage() {
                     <span className="text-slate-700 dark:text-slate-300">
                       {tp('Funded:')} {formatInr(fundedRupees)} of {formatInr(requestedRupees)}
                     </span>
-                    <span className="text-blue-600 dark:text-blue-400">{progressPercent}%</span>
+                    <span className="text-[var(--bkc-primary)] dark:text-blue-400">{progressPercent}%</span>
                   </div>
                   <div className="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
                     <div
                       className={`h-full transition-all duration-500 ${
-                        isFullyFunded ? 'bg-emerald-500' : 'bg-blue-600'
+                        isFullyFunded ? 'bg-emerald-500' : 'bg-[var(--bkc-primary)]'
                       }`}
                       style={{ width: `${progressPercent}%` }}
                     />

@@ -102,7 +102,7 @@ export default function AdminGrievancesPage() {
                   </td>
                   <td className="px-4 py-3 text-right space-x-1.5">
                     {t.status === 'SUBMITTED' && can('MANAGE_GRIEVANCES') && (
-                      <button onClick={() => updateTicket(t.id, 'ACKNOWLEDGED')} className="px-2 py-1 rounded bg-indigo-600 text-white font-semibold">Acknowledge</button>
+                      <button onClick={() => updateTicket(t.id, 'ACKNOWLEDGED')} className="px-2 py-1 rounded bg-[var(--bkc-primary)] text-white font-semibold">Acknowledge</button>
                     )}
                     {['ACKNOWLEDGED', 'IN_INVESTIGATION', 'ESCALATED_TO_GRO'].includes(t.status) && can('MANAGE_GRIEVANCES') && (
                       <div className="inline-block align-top text-left">

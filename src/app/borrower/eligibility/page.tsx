@@ -84,7 +84,7 @@ export default function BorrowerEligibilityPage() {
         {/* Left 2 Cols: Sliders & Inputs */}
         <div className="lg:col-span-2 space-y-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs">
           <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Calculator className="w-5 h-5 text-blue-600" />
+            <Calculator className="w-5 h-5 text-[var(--bkc-primary)]" />
             <span>{tp('Your figures')}</span>
           </h3>
 
@@ -92,7 +92,7 @@ export default function BorrowerEligibilityPage() {
           <div className="space-y-1.5 pt-2">
             <div className="flex justify-between items-center text-xs">
               <span className="font-bold text-slate-700 dark:text-slate-300">{tp('Net Monthly In-Hand Income')}</span>
-              <span className="font-bold text-blue-600 dark:text-blue-400 text-sm">
+              <span className="font-bold text-[var(--bkc-primary)] dark:text-blue-400 text-sm">
                 {formatInr(monthlyIncome)}
               </span>
             </div>
@@ -223,7 +223,7 @@ export default function BorrowerEligibilityPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">{tp('Projected EMI:')}</span>
-                <span className="font-bold text-blue-600 dark:text-blue-400">
+                <span className="font-bold text-[var(--bkc-primary)] dark:text-blue-400">
                   {formatInr(projectedEmi)}{tp('/mo')}
                 </span>
               </div>
@@ -241,7 +241,7 @@ export default function BorrowerEligibilityPage() {
 
             <button
               onClick={handleApplyWithTerms}
-              className="mt-5 w-full py-2.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors flex items-center justify-center gap-1.5"
+              className="mt-5 w-full py-2.5 rounded-lg text-xs font-semibold bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white shadow-xs transition-colors flex items-center justify-center gap-1.5"
             >
               <span>{tp('Apply with These Terms')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -251,7 +251,7 @@ export default function BorrowerEligibilityPage() {
           {/* Statutory Policy Checklist */}
           <div className="p-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs text-xs space-y-2.5">
             <h5 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-blue-600" />
+              <ShieldCheck className="w-4 h-4 text-[var(--bkc-primary)]" />
               <span>{tp('Basic requirements')}</span>
             </h5>
             <ul className="space-y-1.5 text-slate-600 dark:text-slate-400 text-xs">

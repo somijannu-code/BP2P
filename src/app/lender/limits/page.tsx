@@ -120,10 +120,10 @@ export default function InvestmentLimitsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-        <div className="h-48 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-        <div className="h-64 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+      <div className="space-y-6">
+        <div className="h-16 bkc-skeleton rounded-xl" />
+        <div className="h-48 bkc-skeleton rounded-xl" />
+        <div className="h-64 bkc-skeleton rounded-xl" />
       </div>
     );
   }

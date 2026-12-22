@@ -97,7 +97,7 @@ export default function BorrowerDocumentsPage() {
             disabled={loading}
             className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-600' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[var(--bkc-primary)]' : ''}`} />
           </button>
         }
       />
@@ -141,13 +141,13 @@ export default function BorrowerDocumentsPage() {
       {/* Vaulted Documents Listing */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
         <h4 className="text-xs font-bold text-slate-500 flex items-center gap-2">
-          <FileCheck className="w-4 h-4 text-blue-600" />
+          <FileCheck className="w-4 h-4 text-[var(--bkc-primary)]" />
           <span>Your documents ({documents.length})</span>
         </h4>
 
         {loading ? (
           <div className="p-8 text-center text-slate-500 text-xs">
-            <RefreshCw className="w-5 h-5 animate-spin mx-auto text-blue-600 mb-2" />
+            <RefreshCw className="w-5 h-5 animate-spin mx-auto text-[var(--bkc-primary)] mb-2" />
             <span>{tp('Scanning vault indexes...')}</span>
           </div>
         ) : documents.length === 0 ? (
@@ -163,7 +163,7 @@ export default function BorrowerDocumentsPage() {
                 className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+                  <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-[var(--bkc-primary)] dark:text-blue-400">
                     <FileText className="w-4 h-4" />
                   </div>
                   <div>

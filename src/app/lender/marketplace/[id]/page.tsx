@@ -75,11 +75,11 @@ export default function OpportunityDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+      <div className="space-y-6">
+        <div className="h-16 bkc-skeleton rounded-xl" />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="h-64 bg-slate-200 dark:bg-slate-800 rounded-xl md:col-span-2" />
-          <div className="h-64 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+          <div className="h-64 bkc-skeleton rounded-xl md:col-span-2" />
+          <div className="h-64 bkc-skeleton rounded-xl" />
         </div>
       </div>
     );
@@ -259,7 +259,7 @@ export default function OpportunityDetailPage() {
               </p>
             </div>
 
-            <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden">
+            <div className="w-full bkc-skeleton rounded-full h-2.5 overflow-hidden">
               <div
                 className="bg-brand-600 h-2.5 rounded-full transition-all duration-300"
                 style={{ width: `${Math.min(fundingPercent, 100)}%` }}

@@ -130,7 +130,7 @@ export default function NotificationPreferencesPanel() {
       </div>
       <div className="flex justify-end">
         <button type="submit" disabled={saving || changes.length === 0}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white disabled:opacity-50 disabled:cursor-not-allowed">
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--bkc-primary)] text-white disabled:opacity-50 disabled:cursor-not-allowed">
           <Save className="w-3.5 h-3.5" /> {saving ? 'Saving…' : changes.length ? `Save ${changes.length} change${changes.length > 1 ? 's' : ''}` : 'No changes'}
         </button>
       </div>

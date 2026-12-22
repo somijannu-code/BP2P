@@ -31,7 +31,7 @@ const day = (v: string | null) => (v ? formatIndiaDate(String(v).slice(0, 10)) |
 const LABEL: Record<Payout['status'], { text: string; cls: string }> = {
   PAID: { text: 'Paid to your bank', cls: 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-300' },
   PENDING: { text: 'Payout pending', cls: 'text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300' },
-  UNKNOWN: { text: 'Awaiting bank confirmation', cls: 'text-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 dark:text-indigo-300' },
+  UNKNOWN: { text: 'Awaiting bank confirmation', cls: 'text-[var(--bkc-primary)] bg-indigo-50 dark:bg-indigo-950/40 dark:text-indigo-300' },
   FAILED: { text: 'Payout failed — operations notified', cls: 'text-rose-700 bg-rose-50 dark:bg-rose-950/40 dark:text-rose-300' },
 };
 

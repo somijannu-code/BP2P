@@ -30,7 +30,7 @@ export function LenderOrdersTable() {
   }, []);
 
   if (failed) return <p className="text-sm text-ink-muted">{tp('Your orders could not be loaded right now.')}</p>;
-  if (!orders) return <div className="h-24 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" aria-hidden="true" />;
+  if (!orders) return <div className="h-24 rounded-2xl bkc-skeleton" aria-hidden="true" />;
   if (orders.length === 0) return null;
 
   return (

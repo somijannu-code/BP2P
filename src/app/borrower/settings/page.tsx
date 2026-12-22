@@ -78,7 +78,7 @@ export default function BorrowerSettingsPage() {
 
           <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 flex items-center justify-between text-xs">
             <div className="flex items-center gap-3">
-              <Lock className="w-4 h-4 text-blue-600 shrink-0" />
+              <Lock className="w-4 h-4 text-[var(--bkc-primary)] shrink-0" />
               <div>
                 <span className="font-bold text-slate-900 dark:text-white block">
                   {tp('Storing your documents')}

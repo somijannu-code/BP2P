@@ -25,7 +25,7 @@ export default function MyCommitmentsPage() {
         actions={
           <Link
             href="/lender/marketplace"
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--bkc-primary)] text-white hover:bg-[var(--bkc-primary-hover)] transition-colors shadow-2xs flex items-center gap-1.5"
           >
             <Search className="w-3.5 h-3.5" />
             {t('nav.l.browse')}

@@ -161,9 +161,9 @@ export default function LenderAgreementsPage() {
       {error && <LenderErrorState title={tp('Couldn\'t load your agreements')} message={error} onRetry={fetchAgreements} />}
 
       {loading && !error && (
-        <div className="space-y-4 animate-pulse">
+        <div className="space-y-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+            <div key={i} className="h-28 bkc-skeleton rounded-xl" />
           ))}
         </div>
       )}
@@ -195,7 +195,7 @@ export default function LenderAgreementsPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 font-bold text-sm text-slate-900 dark:text-white break-all">
-                        <FileCheck2 className="w-4 h-4 text-indigo-600 shrink-0" />
+                        <FileCheck2 className="w-4 h-4 text-[var(--bkc-primary)] shrink-0" />
                         <span>{a.agreement_number}</span>
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">
@@ -233,7 +233,7 @@ export default function LenderAgreementsPage() {
                     <button
                       onClick={() => handleInspect(a.id)}
                       disabled={inspectLoading}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bkc-primary)] text-white hover:bg-[var(--bkc-primary-hover)] transition-colors inline-flex items-center gap-1 whitespace-nowrap"
                     >
                       <Eye className="w-3.5 h-3.5" /> {needsMySignature ? tp('Review and sign') : tp('View agreement')}
                     </button>
@@ -269,7 +269,7 @@ export default function LenderAgreementsPage() {
                     <tr key={a.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
                       <td className="px-5 py-4 font-bold text-slate-900 dark:text-white">
                         <div className="flex items-center gap-2">
-                          <FileCheck2 className="w-4 h-4 text-indigo-600" />
+                          <FileCheck2 className="w-4 h-4 text-[var(--bkc-primary)]" />
                           <span>{a.agreement_number}</span>
                         </div>
                         <div className="text-xs text-slate-400 mt-0.5">
@@ -308,7 +308,7 @@ export default function LenderAgreementsPage() {
                           <button
                             onClick={() => handleInspect(a.id)}
                             disabled={inspectLoading}
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bkc-primary)] text-white hover:bg-[var(--bkc-primary-hover)] transition-colors inline-flex items-center gap-1 whitespace-nowrap"
                           >
                             <Eye className="w-3.5 h-3.5" /> {needsMySignature ? tp('Review and sign') : tp('View agreement')}
                           </button>
@@ -360,7 +360,7 @@ export default function LenderAgreementsPage() {
                     type="checkbox"
                     checked={consentChecked}
                     onChange={(e) => setConsentChecked(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 text-indigo-600 rounded"
+                    className="mt-0.5 w-4 h-4 text-[var(--bkc-primary)] rounded"
                   />
                   <span className="text-slate-700 dark:text-slate-300">
                     I affirmatively review and accept this multi-party agreement version (Hash:{' '}
@@ -370,7 +370,7 @@ export default function LenderAgreementsPage() {
                 <div className="flex justify-end gap-2">
                   <button
                     onClick={() => setDetailModal(null)}
-                    className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                    className="px-4 py-2 rounded-lg text-xs font-semibold bkc-skeleton text-slate-700 dark:text-slate-300"
                   >
                     {tp("Close")}
                   </button>
@@ -390,7 +390,7 @@ export default function LenderAgreementsPage() {
                 </span>
                 <button
                   onClick={() => setDetailModal(null)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bkc-skeleton text-slate-700 dark:text-slate-300"
                 >
                   {tp("Close")}
                 </button>

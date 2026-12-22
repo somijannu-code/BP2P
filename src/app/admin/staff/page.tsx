@@ -104,7 +104,7 @@ export default function AdminStaffControlPage() {
               <option key={r.role} value={r.role}>{r.label || adminLabel(r.role)}</option>
             ))}
           </SelectField>
-          <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Provision Account</button>
+          <button type="submit" className="px-4 py-2 rounded-lg bg-[var(--bkc-primary)] text-white font-semibold hover:bg-[var(--bkc-primary-hover)]">Provision Account</button>
         </form>
       </div>
 
@@ -135,7 +135,7 @@ export default function AdminStaffControlPage() {
                       className="w-44 px-2 py-1 rounded border bg-slate-50 dark:bg-slate-800"
                     />
                     {nameDrafts[u.id] !== undefined && nameDrafts[u.id] !== (u.display_name ?? '') && (
-                      <button type="button" onClick={() => patchStaff(u.id, { action: 'SET_DISPLAY_NAME', displayName: nameDrafts[u.id] })} className="px-2 py-1 rounded bg-indigo-600 text-white font-semibold">Save</button>
+                      <button type="button" onClick={() => patchStaff(u.id, { action: 'SET_DISPLAY_NAME', displayName: nameDrafts[u.id] })} className="px-2 py-1 rounded bg-[var(--bkc-primary)] text-white font-semibold">Save</button>
                     )}
                   </div>
                 </td>

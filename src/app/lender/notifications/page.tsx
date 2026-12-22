@@ -113,9 +113,9 @@ export default function LenderNotificationsPage() {
       {error && <LenderErrorState title={tp('Couldn\'t load notifications')} message={error} onRetry={fetchNotifications} />}
 
       {loading ? (
-        <div className="space-y-3 animate-pulse">
+        <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-20 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+            <div key={i} className="h-20 bkc-skeleton rounded-xl" />
           ))}
         </div>
       ) : notifications.length === 0 ? (
@@ -134,14 +134,14 @@ export default function LenderNotificationsPage() {
               }`}
             >
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 shrink-0 mt-0.5">
+                <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-[var(--bkc-primary)] shrink-0 mt-0.5">
                   <FileCheck2 className="w-4 h-4" />
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200">{n.title || 'Notification'}</h3>
                     {!n.isRead && (
-                      <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">{tp('New')}</span>
+                      <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-[var(--bkc-primary)]">{tp('New')}</span>
                     )}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{n.message}</p>
@@ -153,7 +153,7 @@ export default function LenderNotificationsPage() {
               {!n.isRead && (
                 <button
                   onClick={() => handleMarkRead(n.id)}
-                  className="text-xs font-semibold text-indigo-600 hover:underline shrink-0 inline-flex items-center gap-1"
+                  className="text-xs font-semibold text-[var(--bkc-primary)] hover:underline shrink-0 inline-flex items-center gap-1"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" /> {tp('Mark Read')}
                 </button>

@@ -168,7 +168,7 @@ export default function BorrowerProfilePage() {
   if (loading) {
     return (
       <div className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
-        <RefreshCw className="w-8 h-8 animate-spin mx-auto text-blue-600 mb-2" />
+        <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[var(--bkc-primary)] mb-2" />
         <p className="text-xs font-semibold">{tp('Loading profile details...')}</p>
       </div>
     );
@@ -206,7 +206,7 @@ export default function BorrowerProfilePage() {
         </div>
         <Link
           href="/borrower/kyc"
-          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-colors shrink-0"
+          className="px-3 py-1.5 rounded-lg bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white font-semibold text-xs transition-colors shrink-0"
         >
           {tp("View KYC Center")}
         </Link>
@@ -332,7 +332,7 @@ export default function BorrowerProfilePage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
+            className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-lg text-xs font-semibold bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white shadow-xs transition-colors"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{saving ? 'Saving Changes...' : 'Save changes'}</span>

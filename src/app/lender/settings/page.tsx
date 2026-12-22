@@ -177,7 +177,7 @@ export default function LenderSettingsPage() {
         {/* Security & Session Management */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5 shadow-2xs">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <Lock className="w-4 h-4 text-indigo-600" />
+            <Lock className="w-4 h-4 text-[var(--bkc-primary)]" />
             {tp("Session security and password recovery")}
           </h2>
 
@@ -241,7 +241,7 @@ export default function LenderSettingsPage() {
             <button
               type="submit"
               disabled={requestingRecovery || !email}
-              className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-[var(--bkc-primary)] text-white hover:bg-[var(--bkc-primary-hover)] transition-colors shadow-2xs flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Key className="w-3.5 h-3.5" />
               {requestingRecovery ? 'Issuing Recovery Token...' : 'Request Single-Use Password Reset Token'}
@@ -252,7 +252,7 @@ export default function LenderSettingsPage() {
         {/* DPDP Act 2023 Consent Management */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5 shadow-2xs">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <Bell className="w-4 h-4 text-indigo-600" />
+            <Bell className="w-4 h-4 text-[var(--bkc-primary)]" />
             Your consents (DPDP Act 2023)
           </h2>
 

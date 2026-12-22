@@ -10,6 +10,8 @@ export const en = {
   'shell.signingOut': 'Signing out…',
   'shell.openMenu': 'Open menu',
   'shell.closeMenu': 'Close menu',
+  'shell.expandSidebar': 'Expand sidebar',
+  'shell.collapseSidebar': 'Collapse sidebar',
   'shell.menu': 'Menu',
   'shell.notifications': 'Notifications',
   'shell.notificationsUnread': 'Notifications, {count} unread',

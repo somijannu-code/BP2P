@@ -109,7 +109,7 @@ export default function AdminBorrowersPage() {
                     <span>{b.loanRequestsCount} reqs</span> • <span className="text-amber-600">{b.openGrievancesCount} open</span>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <Link href={`/admin/borrowers/${b.participantId}`} className="text-indigo-600 font-semibold hover:underline">
+                    <Link href={`/admin/borrowers/${b.participantId}`} className="text-[var(--bkc-primary)] font-semibold hover:underline">
                       Open
                     </Link>
                   </td>

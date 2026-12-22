@@ -291,7 +291,7 @@ export function LoanAgreementManagementConsole({
             <button
               onClick={handlePublish}
               disabled={actionLoading}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded shadow-sm transition disabled:opacity-50"
+              className="px-4 py-2 bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white text-sm font-medium rounded shadow-sm transition disabled:opacity-50"
             >
               Publish for Acceptance
             </button>
@@ -338,7 +338,7 @@ export function LoanAgreementManagementConsole({
               onClick={() => setActiveTab(tab.id as any)}
               className={`py-4 px-1 text-sm font-medium border-b-2 transition ${
                 activeTab === tab.id
-                  ? 'border-blue-600 text-blue-600'
+                  ? 'border-[var(--bkc-primary)] text-[var(--bkc-primary)]'
                   : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
               }`}
             >
@@ -391,7 +391,7 @@ export function LoanAgreementManagementConsole({
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-2">
                   <div
-                    className="bg-blue-600 h-2 rounded-full transition-all"
+                    className="bg-[var(--bkc-primary)] h-2 rounded-full transition-all"
                     style={{ width: `${(agreement.accepted_lenders_count / agreement.participating_lenders_count) * 100}%` }}
                   />
                 </div>
@@ -492,7 +492,7 @@ export function LoanAgreementManagementConsole({
                 <button
                   onClick={() => handleAccept('BORROWER')}
                   disabled={actionLoading}
-                  className="px-3 py-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs rounded transition"
+                  className="px-3 py-1.5 bg-[var(--bkc-primary)] hover:bg-blue-800 text-white text-xs rounded transition"
                 >
                   Record Electronic Acceptance as Borrower ({agreement.borrower_id})
                 </button>

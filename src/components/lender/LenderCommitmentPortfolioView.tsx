@@ -203,7 +203,7 @@ export function LenderCommitmentPortfolioView() {
           <CardContent className="p-4 space-y-1">
             <div className="flex items-center justify-between text-ink-muted text-sm">
               <span>{tp('Left to lend')}</span>
-              <TrendingUp className="w-4 h-4 text-blue-600" />
+              <TrendingUp className="w-4 h-4 text-[var(--bkc-primary)]" />
             </div>
             <div className="money text-xl text-emerald-600 dark:text-emerald-400">
               {formatInr(remainingHeadroomRupees)}

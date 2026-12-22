@@ -135,7 +135,7 @@ export default function LenderDocumentsPage() {
       {/* Upload Box */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <UploadCloud className="w-4 h-4 text-indigo-600" />
+          <UploadCloud className="w-4 h-4 text-[var(--bkc-primary)]" />
           {tp('Upload a document')}
         </h2>
         <p className="text-xs text-slate-500">
@@ -178,7 +178,7 @@ export default function LenderDocumentsPage() {
               type="file"
               accept=".pdf,.png,.jpg,.jpeg"
               onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-              className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+              className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-[var(--bkc-primary)] hover:file:bg-indigo-100"
             />
           </div>
 
@@ -186,7 +186,7 @@ export default function LenderDocumentsPage() {
             <button
               type="submit"
               disabled={!selectedFile || uploading}
-              className="w-full py-2 px-4 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-2xs disabled:opacity-50 flex items-center justify-center gap-1.5"
+              className="w-full py-2 px-4 rounded-lg text-xs font-bold bg-[var(--bkc-primary)] text-white hover:bg-[var(--bkc-primary-hover)] transition-colors shadow-2xs disabled:opacity-50 flex items-center justify-center gap-1.5"
             >
               <Lock className="w-3.5 h-3.5" />
               {uploading ? 'Encrypting & Storing...' : 'Encrypt & Upload'}
@@ -198,14 +198,14 @@ export default function LenderDocumentsPage() {
       {/* Vault Ingested Documents List */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs space-y-4 p-5">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-          <FolderLock className="w-4 h-4 text-indigo-600" />
+          <FolderLock className="w-4 h-4 text-[var(--bkc-primary)]" />
           {tp("Vaulted Identity & Financial Documents")}
         </h2>
 
         {loading ? (
-          <div className="space-y-3 animate-pulse">
+          <div className="space-y-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+              <div key={i} className="h-16 bkc-skeleton rounded-xl" />
             ))}
           </div>
         ) : documents.length === 0 ? (
@@ -219,7 +219,7 @@ export default function LenderDocumentsPage() {
             {documents.map((d) => (
               <div key={d.id} className="py-3.5 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600">
+                  <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-[var(--bkc-primary)]">
                     <FileText className="w-5 h-5" />
                   </div>
                   <div>

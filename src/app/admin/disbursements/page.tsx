@@ -55,8 +55,8 @@ const STAGE_LABEL: Record<Stage, string> = {
 };
 
 const ACTION_COPY: Record<ActionKind, { title: string; field: 'notes' | 'reason' | null; min: number; button: string; tone: string }> = {
-  OPEN_CALL: { title: 'Open funding call', field: null, min: 0, button: 'Open funding call', tone: 'bg-indigo-600 hover:bg-indigo-700' },
-  REQUEST: { title: 'Request disbursement', field: 'notes', min: 0, button: 'Request disbursement', tone: 'bg-indigo-600 hover:bg-indigo-700' },
+  OPEN_CALL: { title: 'Open funding call', field: null, min: 0, button: 'Open funding call', tone: 'bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)]' },
+  REQUEST: { title: 'Request disbursement', field: 'notes', min: 0, button: 'Request disbursement', tone: 'bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)]' },
   APPROVE: { title: 'Approve disbursement (checker)', field: 'notes', min: 5, button: 'Approve', tone: 'bg-emerald-600 hover:bg-emerald-700' },
   EXECUTE: { title: 'Execute disbursement (checker)', field: null, min: 0, button: 'Execute disbursement', tone: 'bg-emerald-700 hover:bg-emerald-800' },
   CANCEL: { title: 'Withdraw / reject / cancel disbursement', field: 'reason', min: 10, button: 'Confirm cancellation', tone: 'bg-rose-600 hover:bg-rose-700' },
@@ -141,8 +141,8 @@ export default function AdminDisbursementDeskPage() {
     const btn = (kind: ActionKind, label: string, cls: string) => (
       <button key={kind} type="button" onClick={() => openAction(kind, row)} className={`px-2.5 py-1 rounded text-white font-semibold ${cls}`}>{label}</button>
     );
-    if (row.stage === 'OPEN_FUNDING_CALL' && isMaker) b.push(btn('OPEN_CALL', 'Open funding call', 'bg-indigo-600'));
-    if (row.stage === 'REQUEST_DISBURSEMENT' && isMaker) b.push(btn('REQUEST', 'Request disbursement', 'bg-indigo-600'));
+    if (row.stage === 'OPEN_FUNDING_CALL' && isMaker) b.push(btn('OPEN_CALL', 'Open funding call', 'bg-[var(--bkc-primary)]'));
+    if (row.stage === 'REQUEST_DISBURSEMENT' && isMaker) b.push(btn('REQUEST', 'Request disbursement', 'bg-[var(--bkc-primary)]'));
     if (row.stage === 'AWAITING_CHECKER_APPROVAL') {
       if (isChecker) b.push(btn('APPROVE', 'Approve', 'bg-emerald-600'));
       if (isChecker || isMaker) b.push(btn('CANCEL', isChecker ? 'Reject' : 'Withdraw', 'bg-rose-600'));
@@ -197,7 +197,7 @@ export default function AdminDisbursementDeskPage() {
                 <React.Fragment key={r.agreementId}>
                   <tr>
                     <td className="px-4 py-3">
-                      <button type="button" onClick={() => showDetail(r)} className="font-bold text-indigo-700 dark:text-indigo-300 hover:underline">{r.agreementNumber}</button>
+                      <button type="button" onClick={() => showDetail(r)} className="font-bold text-[var(--bkc-primary)] dark:text-indigo-300 hover:underline">{r.agreementNumber}</button>
                       <div className="text-xs text-slate-500">Borrower #{r.borrowerId} • {r.lenders} lender(s) • {r.tenureMonths}M @ {(r.interestRateBps / 100).toFixed(2)}%</div>
                     </td>
                     <td className="px-4 py-3">

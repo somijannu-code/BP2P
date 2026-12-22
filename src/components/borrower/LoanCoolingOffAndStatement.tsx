@@ -134,16 +134,18 @@ export function LoanCoolingOffAndStatement({ loanId }: { loanId: string }) {
         ) : fy.length === 0 ? (
           <p className="text-xs text-ink-muted">{t('stmt.none')}</p>
         ) : (
-          <table className="w-full text-xs text-left">
-            <thead><tr className="text-ink-muted"><th className="py-1.5">{t('stmt.fy')}</th><th>{t('stmt.interest')}</th><th>{t('stmt.principal')}</th></tr></thead>
-            <tbody>
-              {fy.map((r) => (
-                <tr key={r.financialYear} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="py-1.5 font-semibold">{r.financialYear}</td><td>{inr(r.interestPaidPaise)}</td><td>{inr(r.principalPaidPaise)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead><tr className="text-ink-muted"><th className="py-1.5">{t('stmt.fy')}</th><th>{t('stmt.interest')}</th><th>{t('stmt.principal')}</th></tr></thead>
+              <tbody>
+                {fy.map((r) => (
+                  <tr key={r.financialYear} className="border-t border-slate-100 dark:border-slate-800">
+                    <td className="py-1.5 font-semibold">{r.financialYear}</td><td>{inr(r.interestPaidPaise)}</td><td>{inr(r.principalPaidPaise)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

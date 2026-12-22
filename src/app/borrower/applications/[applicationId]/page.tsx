@@ -188,7 +188,7 @@ export default function ApplicationDetailPage() {
   if (loading) {
     return (
       <div className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
-        <RefreshCw className="w-8 h-8 animate-spin mx-auto text-blue-600 mb-3" />
+        <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[var(--bkc-primary)] mb-3" />
         <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
           {tp('Retrieving Application Record...')}
         </h3>
@@ -265,7 +265,7 @@ export default function ApplicationDetailPage() {
               // Submission needs the declarations, which the application form collects.
               <Link
                 href="/borrower/apply"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-xs"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white transition-colors shadow-xs"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{tp('Continue application')}</span>
@@ -298,7 +298,7 @@ export default function ApplicationDetailPage() {
                 {/* Connecting bar */}
                 <div className="absolute top-4 left-6 right-6 h-0.5 bg-slate-200 dark:bg-slate-800 -z-0" />
                 <div
-                  className="absolute top-4 left-6 h-0.5 bg-blue-600 transition-all duration-500 -z-0"
+                  className="absolute top-4 left-6 h-0.5 bg-[var(--bkc-primary)] transition-all duration-500 -z-0"
                   style={{
                     width: `${Math.min(
                       (currentStageIndex / (LIFECYCLE_STAGES.length - 1)) * 100,
@@ -333,7 +333,7 @@ export default function ApplicationDetailPage() {
                           isDone
                             ? 'bg-emerald-600 text-white shadow-xs'
                             : isCurrent
-                            ? 'bg-blue-600 text-white ring-4 ring-blue-100 dark:ring-blue-950/60'
+                            ? 'bg-[var(--bkc-primary)] text-white ring-4 ring-blue-100 dark:ring-blue-950/60'
                             : 'bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 text-slate-400'
                         }`}
                       >
@@ -342,7 +342,7 @@ export default function ApplicationDetailPage() {
                       <span
                         className={`text-xs font-bold mt-2 leading-tight ${
                           isCurrent
-                            ? 'text-blue-600 dark:text-blue-400'
+                            ? 'text-[var(--bkc-primary)] dark:text-blue-400'
                             : isDone
                             ? 'text-slate-900 dark:text-white'
                             : 'text-slate-400'
@@ -405,7 +405,7 @@ export default function ApplicationDetailPage() {
 
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg">
                 <span className="text-xs text-slate-400 font-semibold block">{tp('Lender visibility')}</span>
-                <span className="text-sm font-bold text-blue-600 dark:text-blue-400 mt-0.5 block">
+                <span className="text-sm font-bold text-[var(--bkc-primary)] dark:text-blue-400 mt-0.5 block">
                   {listing?.status === 'ACTIVE' ? 'Open to lenders' : listing?.status === 'FULLY_FUNDED' ? 'Fully funded' : 'Not shown to lenders yet'}
                 </span>
               </div>
@@ -484,7 +484,7 @@ export default function ApplicationDetailPage() {
         <div className="space-y-6">
           <div className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs">
             <h4 className="text-xs font-bold text-slate-500 mb-4 flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-blue-600" />
+              <Clock className="w-3.5 h-3.5 text-[var(--bkc-primary)]" />
               <span>{tp("Audit Trail & Activity Log")}</span>
             </h4>
 
@@ -496,7 +496,7 @@ export default function ApplicationDetailPage() {
               <div className="space-y-4">
                 {events.map((event, idx) => (
                   <div key={event.id || idx} className="flex gap-3 text-xs">
-                    <div className="w-2 h-2 rounded-full bg-blue-600 mt-1.5 shrink-0" />
+                    <div className="w-2 h-2 rounded-full bg-[var(--bkc-primary)] mt-1.5 shrink-0" />
                     <div>
                       <span className="font-bold text-slate-900 dark:text-white block">
                         {event.eventType.replace(/_/g, ' ')}
