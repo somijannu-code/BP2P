@@ -180,8 +180,8 @@ export default function LenderDashboardPage() {
         </Link>
       </section>
 
-      {/* 5 Headline KPIs (from real recorded data only) */}
-      <section aria-label={tp('Portfolio')} className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      {/* 4 Headline KPIs (from real recorded data only — Received this month leads the hero strip above) */}
+      <section aria-label={tp('Portfolio')} className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
           <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Total lent')}</p>
           <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">
@@ -231,19 +231,6 @@ export default function LenderDashboardPage() {
             {annualisedReturnPct !== null
               ? tp('Annualised from actual cash flows · not assured')
               : tp('After 30 days of repayments')}
-          </p>
-        </div>
-
-        <div className="col-span-2 lg:col-span-1 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
-          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Received this month')}</p>
-          <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">
-            {formatInrFromPaise(receivedMonthPaise)}
-          </p>
-          <p className="mt-1 text-[11px] text-[var(--bkc-muted)] truncate">
-            {tpv('{p} principal · {i} interest', {
-              p: formatInrFromPaise(receivedMonthPrincipalPaise),
-              i: formatInrFromPaise(receivedMonthInterestPaise),
-            })}
           </p>
         </div>
       </section>
