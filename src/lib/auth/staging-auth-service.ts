@@ -61,20 +61,20 @@ export interface LoginResult {
   code?: string;
 }
 
-function hashPassword(password: string, saltHex?: string): { hash: string; salt: string } {
+export function hashPassword(password: string, saltHex?: string): { hash: string; salt: string } {
   const salt = saltHex || crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
   return { hash: derived.toString('hex'), salt };
 }
 
-function verifyPassword(password: string, storedHashHex: string, saltHex: string): boolean {
+export function verifyPassword(password: string, storedHashHex: string, saltHex: string): boolean {
   const { hash } = hashPassword(password, saltHex);
   const a = Buffer.from(hash, 'hex');
   const b = Buffer.from(storedHashHex, 'hex');
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-function validatePasswordPolicy(password: string): string | null {
+export function validatePasswordPolicy(password: string): string | null {
   if (!password || typeof password !== 'string' || password.length < 12) {
     return 'Password must be at least 12 characters long.';
   }

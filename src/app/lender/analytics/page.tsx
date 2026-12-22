@@ -28,6 +28,7 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { Amount } from '@/components/ui/Amount';
 import { StatTile } from '@/components/ui/StatTile';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
+import DiversificationPanel from '@/components/lender/DiversificationPanel';
 
 export default function LenderAnalyticsPage() {
   const { tp, tpv } = useI18n();
@@ -231,6 +232,9 @@ export default function LenderAnalyticsPage() {
           </svg>
         </section>
       )}
+
+      {/* Phase 84: how outstanding money is spread (information only) */}
+      <DiversificationPanel />
 
       {/* Breakdown Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -16,6 +16,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DpdpPrivacyPanel from '@/components/privacy/DpdpPrivacyPanel';
 import NotificationPreferencesPanel from '@/components/notifications/NotificationPreferencesPanel';
+import AccountSecurityPanel from '@/components/account/AccountSecurityPanel';
 import {
   LenderPageHeader,
   getLenderCsrfHeaders,
@@ -323,6 +324,9 @@ export default function LenderSettingsPage() {
           </div>
         </div>
       </div>
+
+      {/* Sign-in and security (Phase 84) */}
+      <AccountSecurityPanel />
 
       {/* DPDP Data Rights & PMLA 5-Year Retention */}
       {/* Notification preferences (Phase 65K) */}

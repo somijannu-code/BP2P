@@ -12,6 +12,7 @@ import { PRICING_POLICY_NOTICE } from '@/lib/pricing/draft-pricing-policy';
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { WatchlistProvider, WatchToggle } from '@/components/lender/MarketplaceSaved';
 import {
   LenderPageHeader,
   RiskGradeBadge,
@@ -129,6 +130,7 @@ export default function OpportunityDetailPage() {
         }
         actions={
           <div className="flex items-center gap-2">
+            <WatchlistProvider><WatchToggle listingId={String(opp.id)} /></WatchlistProvider>
             <Link
               href="/lender/marketplace"
               className="flex items-center gap-1.5 rounded-lg border border-rule bg-white px-3 py-2 text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"

@@ -152,7 +152,7 @@ export async function runPhase75HindiTests(): Promise<SuiteResult> {
     // ---- Phase 76: fixed-phrase translations (tp / tpv / LegalPhrase) ----------------------------
     const walk = (d: string): string[] => fs.readdirSync(path.join(process.cwd(), d), { withFileTypes: true })
       .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.tsx') ? [path.join(d, e.name)] : []));
-    const uiFiles = ['src/app/borrower', 'src/app/lender', 'src/components/borrower', 'src/components/lender', 'src/components/onboarding', 'src/components/notifications', 'src/components/public', 'src/app/reset-password'].flatMap(walk)
+    const uiFiles = ['src/app/borrower', 'src/app/lender', 'src/components/borrower', 'src/components/lender', 'src/components/onboarding', 'src/components/notifications', 'src/components/public', 'src/app/reset-password', 'src/components/account'].flatMap(walk)
       .concat(['src/components/layout/Header.tsx', 'src/components/layout/Footer.tsx', 'src/app/login/page.tsx']);
     const phrasesUsed = new Set<string>();
     const legalUsed = new Set<string>();

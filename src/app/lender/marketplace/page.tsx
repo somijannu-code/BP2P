@@ -37,6 +37,7 @@ import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
 import { INCOME_BRACKETS } from '@/lib/marketplace/taxonomy';
 import { useI18n } from '@/lib/i18n/client';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { SavedSearchesBar, WatchlistProvider, WatchToggle, type SavedCriteria } from '@/components/lender/MarketplaceSaved';
 
 // Phase 73: same purposes the borrower chooses from on the application form.
 const PURPOSES: Array<[string, string]> = [
@@ -185,6 +186,32 @@ export default function LenderMarketplacePage() {
 
   const filtersActive = search !== '' || riskGrade !== 'ALL' || purpose !== 'ALL' || sheetFilterCount > 0;
 
+  // Phase 84: the filters above as a saved-search criteria object, and back again.
+  const currentCriteria: SavedCriteria = (() => {
+    const c: SavedCriteria = {};
+    const num = (v: string) => (v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
+    if (riskGrade !== 'ALL') c.riskGrade = riskGrade;
+    if (tenure !== 'ALL') c.tenureMonths = Number(tenure);
+    const rLo = num(minRate), rHi = num(maxRate), aLo = num(minAmount), aHi = num(maxAmount);
+    if (rLo !== null) c.minRateBps = Math.round(rLo * 100);
+    if (rHi !== null) c.maxRateBps = Math.round(rHi * 100);
+    if (aLo !== null) c.minAmountPaise = Math.round(aLo * 100);
+    if (aHi !== null) c.maxAmountPaise = Math.round(aHi * 100);
+    if (incomeBand !== 'ALL') c.incomeBracket = incomeBand;
+    if (purpose !== 'ALL') c.purposeCategory = purpose;
+    return c;
+  })();
+  const applySavedCriteria = (c: SavedCriteria) => {
+    setRiskGrade(c.riskGrade || 'ALL');
+    setTenure(c.tenureMonths ? String(c.tenureMonths) : 'ALL');
+    setMinRate(c.minRateBps !== undefined ? String(c.minRateBps / 100) : '');
+    setMaxRate(c.maxRateBps !== undefined ? String(c.maxRateBps / 100) : '');
+    setMinAmount(c.minAmountPaise !== undefined ? String(c.minAmountPaise / 100) : '');
+    setMaxAmount(c.maxAmountPaise !== undefined ? String(c.maxAmountPaise / 100) : '');
+    setIncomeBand(c.incomeBracket || 'ALL');
+    setPurpose(c.purposeCategory || 'ALL');
+  };
+
   const clearFilters = () => {
     setSearch('');
     setRiskGrade('ALL');
@@ -200,6 +227,7 @@ export default function LenderMarketplacePage() {
   };
 
   return (
+    <WatchlistProvider>
     <div className="space-y-6">
       {/* Page Header */}
       <LenderPageHeader
@@ -323,6 +351,9 @@ export default function LenderMarketplacePage() {
           ))}
         </div>
       </div>
+
+      {/* Phase 84: saved searches with optional alerts (you still choose every loan) */}
+      <SavedSearchesBar current={currentCriteria} onApply={applySavedCriteria} />
 
       {/* Filters Bottom Sheet (mobile) / Modal (desktop) */}
       <BottomSheet
@@ -519,6 +550,7 @@ export default function LenderMarketplacePage() {
                           <Link href={`/lender/marketplace/${l.id}`} className="font-bold text-[var(--bkc-ink)] hover:text-[var(--bkc-primary)] hover:underline whitespace-nowrap">
                             {borrowerCode}
                           </Link>
+                          <WatchToggle listingId={String(l.id)} compact />
                         </div>
                         <p className="text-xs text-[var(--bkc-muted)] mt-0.5 whitespace-nowrap">
                           {tp(purpose)} · {formatInr(targetPrincipal)}
@@ -608,8 +640,9 @@ export default function LenderMarketplacePage() {
                   {/* Top Bar: Grade & Anonymized Code */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <RiskGradeBadge grade={grade} />
-                    <span className="text-xs font-medium text-ink-muted min-w-0 break-all">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted min-w-0 break-all">
                       {borrowerCode}
+                      <WatchToggle listingId={String(l.id)} compact />
                     </span>
                   </div>
 
@@ -747,5 +780,6 @@ export default function LenderMarketplacePage() {
         />
       )}
     </div>
+    </WatchlistProvider>
   );
 }

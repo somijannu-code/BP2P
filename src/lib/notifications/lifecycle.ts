@@ -51,7 +51,14 @@ export type LifecycleEvent =
   | 'LENDER_COOLING_OFF_REPAID'
   | 'COMMITMENT_LAPSED'
   | 'LENDER_LOAN_WRITTEN_OFF'
-  | 'LENDER_LISTING_EXTENDED';
+  | 'LENDER_LISTING_EXTENDED'
+  // lender: saved-search alert (Phase 84; information only, the lender still chooses)
+  | 'LISTING_MATCHES_SEARCH'
+  // account security (Phase 84; both roles, always sent)
+  | 'PASSWORD_CHANGED'
+  | 'TWO_STEP_ENABLED'
+  | 'TWO_STEP_DISABLED'
+  | 'NEW_DEVICE_SIGN_IN';
 
 export interface LifecycleData {
   /** Identifies the thing the event is about, e.g. "agreement:12" or "installment:40:due-soon". Used for de-duplication. */
@@ -66,7 +73,7 @@ export interface LifecycleData {
 }
 
 /** in_app_notifications.category values (widened in migration 059). */
-type InAppCategory = 'APPLICATION' | 'UNDERWRITING' | 'MARKETPLACE' | 'INVESTMENT' | 'AGREEMENT' | 'FUNDING' | 'REPAYMENT' | 'SERVICING' | 'COMPLIANCE';
+type InAppCategory = 'APPLICATION' | 'UNDERWRITING' | 'MARKETPLACE' | 'INVESTMENT' | 'AGREEMENT' | 'FUNDING' | 'REPAYMENT' | 'SERVICING' | 'COMPLIANCE' | 'SECURITY';
 
 interface Template {
   inApp: InAppCategory;
@@ -130,6 +137,11 @@ export const LIFECYCLE_TEMPLATES: Record<LifecycleEvent, Template> = {
   COMMITMENT_LAPSED: { inApp: 'INVESTMENT', pref: 'DISBURSEMENT', url: '/lender/commitments', title: () => 'A loan you chose was not fully funded', body: (d) => `Loan${ref(d)} did not reach its full amount before funding closed, so your commitment${amt(d)} has lapsed. No money was taken from you, so there is nothing to refund.` },
   LENDER_COOLING_OFF_REPAID: { inApp: 'REPAYMENT', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'Borrower exited the loan — your money is returned', body: (d) => `The borrower left loan${ref(d)} within the cooling-off period. We have paid${amt(d)} to your bank account: your principal plus interest for the days the loan ran. The loan is now closed.` },
   LENDER_LISTING_EXTENDED: { inApp: 'INVESTMENT', pref: 'DISBURSEMENT', url: '/lender/commitments', title: () => 'Funding deadline extended on a loan you chose', body: (d) => `Loan${ref(d)} now stays open for funding until ${d.dueDate || 'the new date'}. Your commitment stays as it is; you will be asked to pay in only if the loan is fully funded and the agreement is signed.` },
+  LISTING_MATCHES_SEARCH: { inApp: 'MARKETPLACE', pref: 'NEW_LISTING_ALERTS', url: '/lender/marketplace', title: () => 'A new listing matches your saved search', body: (d) => `Listing${ref(d)} matches a search you saved. Open it to read the details and the risk disclosure; nothing is invested unless you choose it and confirm.` },
+  PASSWORD_CHANGED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/settings', title: () => 'Your password was changed', body: () => 'Your Bankscart password was just changed and your other devices were signed out. If this was not you, reset your password now and contact support.' },
+  TWO_STEP_ENABLED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/settings', title: () => 'Two-step sign-in is on', body: () => 'From now on, signing in needs your password and a code from your authenticator app. If this was not you, contact support now.' },
+  TWO_STEP_DISABLED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/settings', title: () => 'Two-step sign-in was turned off', body: () => 'Signing in now needs only your password. If this was not you, reset your password now and contact support.' },
+  NEW_DEVICE_SIGN_IN: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/settings', title: () => 'New sign-in to your account', body: (d) => `Your account was signed in from a device not used recently${d.reference ? ` (${d.reference})` : ''}. If this was you, you need do nothing. If not, change your password and sign out other devices in Settings.` },
   LENDER_LOAN_WRITTEN_OFF: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'A loan you funded has been written off', body: (d) => `Loan${ref(d)} has been more than 90 days overdue and has been written off. Your unpaid share${amt(d)} is recorded as a loss. The borrower still owes this money: if anything is recovered later, your share will be paid to your bank account.` },
 };
 

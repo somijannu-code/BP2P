@@ -7,6 +7,7 @@
 
 import { PostgresConnectionManager, type DatabaseClient } from '@/db/client';
 import { notify } from '@/lib/notifications/lifecycle';
+import { alertLendersForListing } from '@/lib/lender/saved-searches';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
 import { indiaDate } from '@/lib/time/india-date';
 
@@ -59,6 +60,8 @@ export const LifecycleHooks = {
       const l = (await c.query<any>(`SELECT id, borrower_id, auth_user_id, target_principal_paise, status FROM marketplace_listings WHERE id = $1;`, [String(listingId)])).rows[0];
       if (!l || !['ACTIVE', 'PUBLISHED', 'FUNDING_IN_PROGRESS'].includes(String(l.status))) return;
       await notify('LISTING_PUBLISHED', [await listingBorrower(c, l)], { entityKey: `listing:${l.id}`, reference: listingRef(l.id), amountPaise: l.target_principal_paise }, c);
+      // Phase 84: lenders whose saved search matches get an alert (information only; they still choose).
+      await alertLendersForListing(c, l.id);
     });
   },
 

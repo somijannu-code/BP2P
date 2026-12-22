@@ -10,6 +10,7 @@ import React from 'react';
 import NotificationPreferencesPanel from '@/components/notifications/NotificationPreferencesPanel';
 import Link from 'next/link';
 import DpdpPrivacyPanel from '@/components/privacy/DpdpPrivacyPanel';
+import AccountSecurityPanel from '@/components/account/AccountSecurityPanel';
 import BorrowerIdentityConsentPanel from '@/components/borrower/BorrowerIdentityConsentPanel';
 import {
   BorrowerPageHeader,
@@ -107,29 +108,8 @@ export default function BorrowerSettingsPage() {
       {/* DPDP Data Rights & PMLA Retention */}
       <DpdpPrivacyPanel />
 
-      {/* Security & Sessions */}
-      <FormSection
-        title={tp('Your session')}
-        description={tp('The browser you are signed in on.')}
-      >
-        <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-xs">
-          <div>
-            <span className="font-bold text-slate-900 dark:text-white block">
-              {tp('This browser')}
-            </span>
-            <span className="text-xs text-slate-500">
-              {tp('Signed in on this browser')}
-            </span>
-          </div>
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 border border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>{tp('Sign out')}</span>
-          </Link>
-        </div>
-      </FormSection>
+      {/* Sign-in and security (Phase 84) */}
+      <AccountSecurityPanel />
     </div>
   );
 }

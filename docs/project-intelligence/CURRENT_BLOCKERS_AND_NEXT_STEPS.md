@@ -3,6 +3,7 @@
 Updated 22 Dec 2026 (night). Neon is on migration 068 (APPLIED_AND_VERIFIED); `3d2abcb` is on GitHub; daily jobs ran successfully for 22 Dec.
 
 ## Owner actions
+1. **Migration 069** (saved searches, watchlist, SECURITY notifications): `npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=069`.
 1. **Push** the latest commits: `git push origin phase-57/integrity-closure`; check GitHub Actions, including the advisory `real-postgres` job (remove its `continue-on-error` after the first green run).
 2. **Daily jobs schedule** (optional): `zsh scripts/ops/install-daily-jobs.sh` (runs at 00:20 and 17:40; see `docs/operations/SCHEDULED_JOBS.md`).
 3. **Deepvue**: request the "PAN Verification" product (or switch the workflow's PAN step to PAN Plus) and ask for their recommended face-match score (draft policy uses 60).
@@ -18,7 +19,9 @@ Updated 22 Dec 2026 (night). Neon is on migration 068 (APPLIED_AND_VERIFIED); `3
 2. Plan major dependency upgrades (React 19, Tailwind 4, ESLint 10, TypeScript 7, ioredis 6, pg 9) — deferred deliberately. Database URLs are already pinned to strict TLS (`withStrictSslMode`), so pg 9 will not weaken certificate checks.
 3. Remaining API-only staff routes are listed (with reasons) in `docs/architecture/UNUSED_ROUTES.md`.
 
-Done on 22 Dec: public landing, header, footer and password reset in Hindi (risk notices stay authoritative English with a Hindi convenience line); "/" and /reset-password follow the language cookie; strict `sslmode=verify-full` for node-postgres; launchd installer for daily jobs; Phase 83 tests.
+Done on 22 Dec (Phase 84): customer sign-in security (change password, devices and sign-out, optional two-step sign-in, new-device and change alerts); lender saved searches with new-listing alerts (notify only) and a watchlist; "How your money is spread" on lender analytics (information only).
+
+Also done on 22 Dec: public landing, header, footer and password reset in Hindi (risk notices stay authoritative English with a Hindi convenience line); "/" and /reset-password follow the language cookie; strict `sslmode=verify-full` for node-postgres; launchd installer for daily jobs; Phase 83 tests.
 
 ## Board / legal decisions
 Pricing grid; servicing policy (14-day funding window, ₹300 + GST penal charge — disclosed, not levied, 14-day extension cap); eligibility policy `BANKSCART_POLICY_2025_V1`; prepayment / interest waiver (early payoff blocked); fee collection (F65-12); servicing fee and TDS on lender interest (F65-18); T+1 calendar vs working days (F65-9); first-period interest for EMI-day choice; statutory NPA norms; Grievance Officer appointment.
