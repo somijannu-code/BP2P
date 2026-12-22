@@ -31,6 +31,7 @@ import { Money } from '@/components/ui/Money';
 import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
 import { ListingInsightsPanels } from '@/components/lender/ListingInsightsPanels';
 import { useI18n } from '@/lib/i18n/client';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
 
 export default function OpportunityDetailPage() {
   const { t, tp, tpv } = useI18n();
@@ -118,8 +119,14 @@ export default function OpportunityDetailPage() {
       {/* Header */}
       <LenderPageHeader
         title={`${tp(purpose)} · ${opp.anonymizedBorrowerCode || tpv('loan {id}', { id: opp.id })}`}
-        description={t('l.listing.description')}
-        badge={<RiskGradeBadge grade={opp.riskGrade || ''} />}
+        badge={
+          <span className="inline-flex items-center gap-2">
+            <RiskGradeBadge grade={opp.riskGrade || ''} />
+            <InfoTooltip label={tp('Learn more')} title={tp('Model A · You pick every loan')}>
+              <p>{t('l.listing.description')}</p>
+            </InfoTooltip>
+          </span>
+        }
         actions={
           <div className="flex items-center gap-2">
             <Link

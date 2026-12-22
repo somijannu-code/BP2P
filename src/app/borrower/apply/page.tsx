@@ -41,6 +41,7 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { AgreeToTerms } from '@/components/ui/TermsConsent';
 import { DRAFT_RATE_RANGE_BPS } from '@/lib/pricing/draft-pricing-policy';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
 
 const WIZARD_STEPS: StepItem[] = [
   { number: 1, title: 'Amount & EMI' },
@@ -573,9 +574,14 @@ export default function LoanApplyPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="emi-day" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    {tp('EMI date')}
-                  </label>
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <label htmlFor="emi-day" className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      {tp('EMI date')}
+                    </label>
+                    <InfoTooltip title={tp('EMI date')}>
+                      <p>{tp('Pick a day soon after your salary arrives. Your first EMI is on that day in the first month at least 15 days after the loan is paid out.')}</p>
+                    </InfoTooltip>
+                  </div>
                   <select
                     id="emi-day"
                     value={formData.emiDay}
@@ -587,9 +593,6 @@ export default function LoanApplyPage() {
                       <option key={d} value={String(d)}>{tpv('{day} of every month', { day: `${d}${d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th'}` })}</option>
                     ))}
                   </select>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                    {tp('Pick a day soon after your salary arrives. Your first EMI is on that day in the first month at least 15 days after the loan is paid out.')}
-                  </p>
                 </div>
               </div>
 

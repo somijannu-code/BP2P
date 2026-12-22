@@ -30,6 +30,7 @@ import { Money } from '@/components/ui/Money';
 import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
 import { INCOME_BRACKETS } from '@/lib/marketplace/taxonomy';
 import { useI18n } from '@/lib/i18n/client';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
 
 // Phase 73: same purposes the borrower chooses from on the application form.
 const PURPOSES: Array<[string, string]> = [
@@ -147,10 +148,14 @@ export default function LenderMarketplacePage() {
       {/* Page Header */}
       <LenderPageHeader
         title={t('l.mkt.title')}
-        description={tpv('Loans checked by our credit team. Choose the ones you want to fund. Interest rates: {notice}', { notice: tp(PRICING_POLICY_NOTICE).toLowerCase() })}
         badge={
-          <span className="inline-flex items-center gap-1 rounded-full bg-credit-soft px-2.5 py-0.5 text-xs font-semibold text-credit">
-            {listings.length} {tp('open')}
+          <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-credit-soft px-2.5 py-0.5 text-xs font-semibold text-credit">
+              {listings.length} {tp('open')}
+            </span>
+            <InfoTooltip label={tp('Learn more')} title={tp('Model A · You pick every loan')}>
+              <p>{tpv('Loans checked by our credit team. Choose the ones you want to fund. Interest rates: {notice}', { notice: tp(PRICING_POLICY_NOTICE).toLowerCase() })}</p>
+            </InfoTooltip>
           </span>
         }
         actions={

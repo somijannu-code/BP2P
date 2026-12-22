@@ -21,6 +21,7 @@ import { formatPersonName, formatIndiaDate, formatInrFromPaise } from '@/lib/ui/
 import { Money } from '@/components/ui/Money';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useI18n } from '@/lib/i18n/client';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
 
 export default function BorrowerDashboardPage() {
   const { t, tp, tpv } = useI18n();
@@ -247,9 +248,12 @@ export default function BorrowerDashboardPage() {
         </section>
       </div>
 
-      <p className="text-xs text-ink-muted max-w-2xl">
-        {tp("Bankscart lists your request; individual lenders choose whether to fund it. Lenders' money is never pooled, and funding is not guaranteed.")}
-      </p>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--bkc-muted)]">
+        <span>{tp('Model A · You pick every loan')}</span>
+        <InfoTooltip label={tp('Learn more')} title={tp('Model A · You pick every loan')}>
+          <p>{tp("Bankscart lists your request; individual lenders choose whether to fund it. Lenders' money is never pooled, and funding is not guaranteed.")}</p>
+        </InfoTooltip>
+      </div>
     </div>
   );
 }

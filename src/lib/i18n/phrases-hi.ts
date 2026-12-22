@@ -100,7 +100,6 @@ export const PHRASES_HI: Record<string, string> = {
   '% Funded': '% फ़ंड हुआ',
   'Closes on': 'अंतिम तिथि',
   'View mode': 'देखने का तरीक़ा',
-  'Details': 'विवरण',
   'Amount & EMI': 'राशि और EMI',
   'Work & EMIs': 'काम और EMI',
   'Review & accept': 'समीक्षा और सहमति',
