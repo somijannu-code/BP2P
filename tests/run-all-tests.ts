@@ -169,6 +169,7 @@ import { runPhase79StaffTests } from './phase-79/staff-screens.test';
 import { runPhase79ModuleTests } from './phase-79/modules-and-routes.test';
 import { runPhase79DocumentTests } from './phase-79/documents.test';
 import { runLargestRemainderPropertyTestSuite } from './phase-26/largest-remainder-property.test';
+import { runPhase80WorkflowKycTests } from './phase-80/workflow-kyc.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -349,6 +350,7 @@ async function main() {
     { name: 'Phase 79 modules and retired routes', fn: runPhase79ModuleTests },
     { name: 'Phase 79 KYC document storage, scanning, PDFs', fn: runPhase79DocumentTests },
     { name: 'Phase 26 largest-remainder allocation properties', fn: runLargestRemainderPropertyTestSuite },
+    { name: 'Phase 80 Deepvue workflow outcome to KYC decision', fn: runPhase80WorkflowKycTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

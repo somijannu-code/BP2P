@@ -25,8 +25,8 @@ const COPY: Record<State, { title: string; body: string; action?: string }> = {
   NOT_STARTED: { title: 'Verify with DigiLocker and a selfie', body: 'About 2 minutes. You confirm your PAN, share your Aadhaar from DigiLocker, take a selfie and confirm your bank account on our verification partner Deepvue’s secure pages.', action: 'Start verification' },
   ACTION_NEEDED: { title: 'Finish your verification', body: 'You started but have not finished. Pick up where you left off.', action: 'Continue verification' },
   IN_PROGRESS: { title: 'Checking your details', body: 'This usually takes under a minute. This page updates by itself.' },
-  UNDER_REVIEW: { title: 'Our team is reviewing your details', body: 'Something needs a person to look at it. We will let you know the outcome.' },
-  COMPLETED: { title: 'Online verification finished', body: 'Thanks. Our team confirms the result before your account is fully verified.' },
+  UNDER_REVIEW: { title: 'Under review', body: 'Our team is checking one item. You don’t need to do anything; we will let you know the outcome.' },
+  COMPLETED: { title: 'Verified', body: 'Your identity is verified. Thank you.' },
   FAILED: { title: 'We could not verify your details', body: 'One of the checks did not pass. You can try again, or contact us from Help and complaints.', action: 'Try again' },
   EXPIRED: { title: 'Your verification link expired', body: 'Links last a day. Start again and finish in one go.', action: 'Start again' },
   CANCELLED: { title: 'Verification was cancelled', body: 'Start again when you are ready.', action: 'Start again' },
@@ -122,8 +122,8 @@ export function IdentityWorkflowPanel() {
 
   return (
     <section aria-labelledby="idv-title" className="rounded-xl border border-rule bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-      <h2 id="idv-title" className="text-base font-semibold text-ink dark:text-slate-100">{copy.title}</h2>
-      <p className="mt-1 max-w-prose text-sm text-ink-muted dark:text-slate-400">{copy.body}</p>
+      <h2 id="idv-title" className="text-base font-semibold text-ink dark:text-slate-100">{tp(copy.title)}</h2>
+      <p className="mt-1 max-w-prose text-sm text-ink-muted dark:text-slate-400">{tp(copy.body)}</p>
       {run && run.checks.length > 0 && (
         <ul className="mt-3 space-y-1.5">
           {run.checks.map((c) => (
@@ -143,7 +143,7 @@ export function IdentityWorkflowPanel() {
           className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
         >
           {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          {busy ? 'Opening…' : copy.action}
+          {busy ? tp('Opening…') : tp(copy.action)}
         </button>
       )}
       {state === 'IN_PROGRESS' && <p className="mt-3 text-xs text-ink-muted" role="status">{tp('Checking…')}</p>}

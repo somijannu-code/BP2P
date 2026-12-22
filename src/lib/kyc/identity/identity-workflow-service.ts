@@ -20,6 +20,8 @@ import {
   WorkflowRun,
   workflowsConfigFromEnv,
 } from '@/lib/kyc/providers/deepvue/deepvue-workflows-client';
+import { WorkflowKycProcessor, safeChecks } from '@/lib/kyc/identity/workflow-kyc-processor';
+import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export type CustomerFacingState = 'NOT_STARTED' | 'ACTION_NEEDED' | 'IN_PROGRESS' | 'UNDER_REVIEW' | 'COMPLETED' | 'FAILED' | 'EXPIRED' | 'CANCELLED';
 
@@ -34,27 +36,16 @@ export interface IdentityWorkflowView {
   continueUrl: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  /** Phase 80: Bankscart's own identity decision for a completed run (null until processed). */
+  kycDecision?: 'AUTO_VERIFIED' | 'EXCEPTION' | null;
 }
 
-const DROP_KEY = /(url|image|photo|portrait|selfie|base64|pdf|file)/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Keeps a check's flat result fields, minus images, links and oversized blobs. */
+/** Phase 80: stored check data keeps outcomes and scores only — never names, dates of birth or numbers. */
 export function sanitizeChecks(checks: WorkflowCheck[] | undefined): WorkflowCheck[] {
-  return (Array.isArray(checks) ? checks : []).slice(0, 50).map((c) => {
-    const out: WorkflowCheck = { key: String(c.key).slice(0, 64), label: String(c.label).slice(0, 120), status: String(c.status).slice(0, 24) };
-    if (c.data && typeof c.data === 'object') {
-      const data: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(c.data)) {
-        if (DROP_KEY.test(k)) continue;
-        if (typeof v === 'string' && (v.length > 500 || /^https?:\/\//.test(v) || /^data:/.test(v))) continue;
-        if (v !== null && typeof v === 'object') continue;
-        data[k] = v;
-      }
-      if (Object.keys(data).length) out.data = data;
-    }
-    return out;
-  });
+  return safeChecks(checks);
 }
 
 export function customerState(run: Pick<WorkflowRun, 'status' | 'decision' | 'action_required'>): CustomerFacingState {
@@ -82,9 +73,14 @@ export function returnUrl(role: string, env: NodeJS.ProcessEnv = process.env): s
   return `${base}/${role === 'LENDER' ? 'lender' : 'borrower'}/kyc?identity=returned`;
 }
 
-export function viewFromRun(run: WorkflowRun | null): IdentityWorkflowView {
+export function viewFromRun(run: WorkflowRun | null, kyc?: { decision?: string | null; processed?: boolean }): IdentityWorkflowView {
   if (!run) return { runId: null, state: 'NOT_STARTED', status: null, decision: null, errorCode: null, checks: [], continueUrl: null, startedAt: null, completedAt: null };
-  const state = customerState(run);
+  let state = customerState(run);
+  const kycDecision = kyc?.decision === 'AUTO_VERIFIED' || kyc?.decision === 'EXCEPTION' ? kyc.decision : null;
+  // Phase 80: a completed run shows Bankscart's decision, not Deepvue's: verified, or under our review.
+  if (String(run.status).toLowerCase() === 'completed') {
+    state = kycDecision === 'AUTO_VERIFIED' ? 'COMPLETED' : kycDecision === 'EXCEPTION' ? 'UNDER_REVIEW' : 'IN_PROGRESS';
+  }
   const url = run.action_required?.type === 'customer_input' && typeof run.action_required.url === 'string' && /^https:\/\//.test(run.action_required.url) ? run.action_required.url : null;
   return {
     runId: run.id,
@@ -94,6 +90,7 @@ export function viewFromRun(run: WorkflowRun | null): IdentityWorkflowView {
     errorCode: run.error?.code ?? null,
     checks: (run.checks || []).map((c) => ({ key: c.key, label: c.label, status: c.status })),
     continueUrl: state === 'ACTION_NEEDED' ? url : null,
+    kycDecision,
     startedAt: run.started_at ?? null,
     completedAt: run.completed_at ?? null,
   };
@@ -147,7 +144,29 @@ export class IdentityWorkflowService {
     const run = await (opts.client || this.client()).getRun(runId, String(known.rows[0].participant_id));
     if (run?.id !== runId) throw new ProviderError('DEEPVUE_BAD_RESPONSE', 'run response does not match the requested run');
     await this.update(db, run);
+    if (String(run.status).toLowerCase() === 'completed') await this.processQuietly(runId, db, opts.client, run);
     return run;
+  }
+
+  /**
+   * Phase 80: turn a completed run into the KYC decision (once; safe under concurrent poll + webhook).
+   * Failures are logged and retried on the next sync; they never break the customer's page.
+   */
+  static async processQuietly(runId: string, db: any, client?: DeepvueWorkflowsClient, run?: WorkflowRun): Promise<void> {
+    try {
+      await WorkflowKycProcessor.process(runId, { db, client: client || this.client(), run });
+    } catch (err) {
+      StructuredLogger.warn('Identity workflow KYC processing deferred', {
+        runId,
+        errorCode: err instanceof ProviderError ? err.code : 'PROCESSING_FAILED',
+      });
+    }
+  }
+
+  private static async kycOf(db: any, runId: string): Promise<{ decision: string | null; processed: boolean }> {
+    const r = await db.query('SELECT to_jsonb(r) AS j FROM identity_workflow_runs r WHERE run_id = $1;', [runId]);
+    const j = r.rows[0]?.j || {};
+    return { decision: j.kyc_decision ?? null, processed: Boolean(j.kyc_processed_at) };
   }
 
   /** Latest run for a participant, refreshed from Deepvue while it is not terminal. */
@@ -156,13 +175,19 @@ export class IdentityWorkflowService {
     const row = (await db.query('SELECT * FROM identity_workflow_runs WHERE participant_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1;', [participantId])).rows[0];
     if (!row) return viewFromRun(null);
     if (TERMINAL_RUN_STATUSES.has(row.status)) {
-      return viewFromRun({
-        id: row.run_id, workflow_id: row.workflow_id, reference_id: row.reference_id, status: row.status, decision: row.decision,
-        error: row.error_code ? { code: row.error_code, message: '' } : null, action_required: null,
-        checks: Array.isArray(row.checks) ? row.checks : [], started_at: row.started_at, completed_at: row.completed_at,
-      });
+      if (row.status === 'completed' && !row.kyc_processed_at) await this.processQuietly(row.run_id, db, opts.client);
+      const fresh = (await db.query('SELECT checks FROM identity_workflow_runs WHERE run_id = $1;', [row.run_id])).rows[0];
+      return viewFromRun(
+        {
+          id: row.run_id, workflow_id: row.workflow_id, reference_id: row.reference_id, status: row.status, decision: row.decision,
+          error: row.error_code ? { code: row.error_code, message: '' } : null, action_required: null,
+          checks: Array.isArray(fresh?.checks) ? fresh.checks : [], started_at: row.started_at, completed_at: row.completed_at,
+        },
+        await this.kycOf(db, row.run_id)
+      );
     }
-    return viewFromRun(await this.refresh(row.run_id, { ...opts, db }));
+    const run = await this.refresh(row.run_id, { ...opts, db });
+    return viewFromRun(run, run ? await this.kycOf(db, row.run_id) : undefined);
   }
 
   /** Starts (or resumes) the hosted journey for a signed-in customer. */
@@ -203,11 +228,29 @@ export class IdentityWorkflowService {
   /** Staff view: recent runs with their check outcomes (no links, no images). */
   static async recentForStaff(limit = 50, db?: any): Promise<any[]> {
     const d = db || (await PostgresConnectionManager.getClient());
+    // to_jsonb keeps this working before migration 067 (Phase 80 KYC columns) is applied.
     const r = await d.query(
-      `SELECT run_id, participant_id, status, decision, error_code, error_check, checks, started_at, completed_at, last_synced_at
-       FROM identity_workflow_runs ORDER BY created_at DESC, id DESC LIMIT $1;`,
+      `SELECT to_jsonb(r) AS j FROM identity_workflow_runs r ORDER BY created_at DESC, id DESC LIMIT $1;`,
       [Math.min(Math.max(limit, 1), 200)]
     );
-    return r.rows;
+    return r.rows.map(({ j }: any) => ({
+      run_id: j.run_id,
+      participant_id: String(j.participant_id),
+      status: j.status,
+      decision: j.decision,
+      error_code: j.error_code,
+      error_check: j.error_check,
+      checks: sanitizeChecks(Array.isArray(j.checks) ? j.checks : []),
+      started_at: j.started_at,
+      completed_at: j.completed_at,
+      last_synced_at: j.last_synced_at,
+      kyc_decision: j.kyc_decision ?? null,
+      kyc_reasons: Array.isArray(j.kyc_reasons) ? j.kyc_reasons : [],
+      kyc_check_results: Array.isArray(j.kyc_check_results)
+        ? j.kyc_check_results.map((c: any) => ({ id: c.id, outcome: c.outcome, reasonCode: c.reasonCode ?? null, detail: c.detail }))
+        : [],
+      kyc_processed_at: j.kyc_processed_at ?? null,
+      kyc_error: j.kyc_error ?? null,
+    }));
   }
 }

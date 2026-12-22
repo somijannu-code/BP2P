@@ -35,7 +35,11 @@ export type IdentityCheckId =
   | 'DOB_MATCH'
   | 'AGE_ELIGIBLE'
   | 'FACE_MATCH'
-  | 'PAN_UNIQUE';
+  | 'PAN_UNIQUE'
+  // Phase 80: extra checks from the hosted identity workflow.
+  | 'BANK_ACCOUNT_VERIFIED'
+  | 'BANK_NAME_MATCH'
+  | 'PROFILE_NAME_MATCH';
 
 export interface IdentityCheck {
   id: IdentityCheckId;
@@ -56,6 +60,24 @@ export interface IdentityVerificationInput {
    * (onboarding submit), so the PAN is not checked — and billed — twice.
    */
   precheckedPan?: PanDetailedResult;
+  /**
+   * Phase 80: results already fetched from the verified sources by the hosted identity workflow (Deepvue),
+   * so no provider is called here. The PAN may be absent when the workflow could not verify it.
+   */
+  prefetched?: PrefetchedIdentityEvidence;
+  /** Phase 80: the workflow run that produced this decision (recorded on the decision). */
+  workflowRunId?: string;
+}
+
+export interface PrefetchedIdentityEvidence {
+  pan: PanDetailedResult;
+  aadhaar: AadhaarEDocumentResult;
+  face: FaceMatchResult | null;
+  /** Checks evaluated by the caller (bank account, bank and profile name match). */
+  additionalChecks: IdentityCheck[];
+  mode: 'SANDBOX' | 'PRODUCTION';
+  /** When false, a PAN date of birth is compared with Aadhaar only if the PAN source returned one. */
+  dobRequiredOnPan?: boolean;
 }
 
 export interface VerifiedIdentitySummary {
@@ -98,7 +120,10 @@ export class IdentityVerificationService {
     dbClient?: any
   ): Promise<IdentityVerificationOutcome> {
     const pan = String(input.pan || '').trim().toUpperCase();
-    if (!PAN_PATTERN.test(pan)) {
+    const pre = input.prefetched;
+    // A prefetched (workflow) decision may lack the PAN when the PAN source was unavailable.
+    const hasPan = pan.length > 0;
+    if ((hasPan || !pre) && !PAN_PATTERN.test(pan)) {
       throw new Error('INVALID_PAN_FORMAT: PAN must match the pattern AAAAA9999A.');
     }
     if (!Number.isInteger(input.participantId) || input.participantId <= 0) {
@@ -116,39 +141,54 @@ export class IdentityVerificationService {
         participantEmail = null; // no login record → not a pilot tester
       }
     }
-    const provider = getIdentityProvider({ participantId: input.participantId, participantEmail });
+    const provider = pre ? null : getIdentityProvider({ participantId: input.participantId, participantEmail });
 
-    const panRes: PanDetailedResult = input.precheckedPan ?? (await provider.verifyPanDetailed(pan));
-    const aadhaar: AadhaarEDocumentResult = await provider.fetchAadhaarEDocument({
-      pan,
-      consentGranted: Boolean(input.aadhaarConsent),
-    });
-    const face: FaceMatchResult | null =
-      aadhaar.status === 'RETRIEVED'
-        ? await provider.matchFace({ pan, aadhaarPhotoSha256: aadhaar.photoSha256, livePhotoCaptureRef: input.livePhotoCaptureRef })
-        : null;
+    let panRes: PanDetailedResult;
+    let aadhaar: AadhaarEDocumentResult;
+    let face: FaceMatchResult | null;
+    if (pre) {
+      panRes = pre.pan;
+      aadhaar = pre.aadhaar;
+      face = pre.face;
+    } else {
+      panRes = input.precheckedPan ?? (await provider!.verifyPanDetailed(pan));
+      aadhaar = await provider!.fetchAadhaarEDocument({ pan, consentGranted: Boolean(input.aadhaarConsent) });
+      face =
+        aadhaar.status === 'RETRIEVED'
+          ? await provider!.matchFace({ pan, aadhaarPhotoSha256: aadhaar.photoSha256, livePhotoCaptureRef: input.livePhotoCaptureRef })
+          : null;
+    }
 
-    const panBlindIndex = SecurityCrypto.generateBlindIndex(pan);
-    const panMasked = SecurityCrypto.maskPan(pan);
+    const panBlindIndex = hasPan ? SecurityCrypto.generateBlindIndex(pan) : null;
+    const panMasked = hasPan ? SecurityCrypto.maskPan(pan) : null;
 
-    const duplicate = await db.query(
-      'SELECT participant_id FROM identity_records WHERE pan_blind_index = $1 AND participant_id <> $2 LIMIT 1;',
-      [panBlindIndex, input.participantId]
-    );
+    const duplicate = panBlindIndex
+      ? await db.query(
+          'SELECT participant_id FROM identity_records WHERE pan_blind_index = $1 AND participant_id <> $2 LIMIT 1;',
+          [panBlindIndex, input.participantId]
+        )
+      : { rows: [] };
     const isDuplicatePan = duplicate.rows.length > 0;
 
-    const checks = this.evaluateChecks(panRes, aadhaar, face, isDuplicatePan);
+    const checks = [
+      ...this.evaluateChecks(panRes, aadhaar, face, isDuplicatePan, {
+        dobRequiredOnPan: pre ? pre.dobRequiredOnPan !== false : true,
+        panAwareReasons: Boolean(pre),
+      }),
+      ...(pre?.additionalChecks || []),
+    ];
     const failed = checks.filter((c) => c.outcome === 'FAIL');
     const decision: 'AUTO_VERIFIED' | 'EXCEPTION' = failed.length === 0 ? 'AUTO_VERIFIED' : 'EXCEPTION';
     const exceptionReasons = Array.from(new Set(failed.map((c) => c.reasonCode || c.id)));
 
     // Verified attributes: Aadhaar e-document is primary; PAN issuer data is the fallback.
-    const aadhaarUsable = aadhaar.status === 'RETRIEVED' && aadhaar.issuerSignatureValid === true;
+    // Same authenticity rule as evaluateChecks: issuer signature validated, or pulled from the customer's own DigiLocker.
+    const aadhaarUsable = aadhaar.status === 'RETRIEVED' && (aadhaar.issuerSignatureValid === true || aadhaar.issuedViaDigiLocker === true);
     const fullLegalName = (aadhaarUsable ? aadhaar.fullName : undefined) || panRes.nameOnPan;
     const dateOfBirth = (aadhaarUsable ? aadhaar.dateOfBirth : undefined) || panRes.dateOfBirth;
     const aadhaarMasked = aadhaarUsable && aadhaar.aadhaarLast4 ? `XXXX-XXXX-${aadhaar.aadhaarLast4}` : undefined;
     const source: 'AADHAAR_DIGILOCKER' | 'PAN_ONLY' = aadhaarUsable ? 'AADHAAR_DIGILOCKER' : 'PAN_ONLY';
-    const mode = provider.mode;
+    const mode = pre ? pre.mode : provider!.mode;
     const nameScore = nameMatchScore(panRes.nameOnPan, aadhaar.fullName);
 
     const identity: VerifiedIdentitySummary | undefined =
@@ -158,7 +198,7 @@ export class IdentityVerificationService {
             dateOfBirth,
             ageYears: ageInYearsIst(dateOfBirth),
             gender: aadhaarUsable ? aadhaar.gender : undefined,
-            panMasked,
+            panMasked: panMasked || '',
             aadhaarMasked,
             source,
             mode,
@@ -167,7 +207,8 @@ export class IdentityVerificationService {
 
     const persist = async (tx: any) => {
       let identityRecordWritten = false;
-      if (identity && !isDuplicatePan) {
+      // The verified identity record needs a verified PAN (identity_records.pan_* are NOT NULL).
+      if (identity && !isDuplicatePan && hasPan) {
         const encryptedPan = Buffer.from(JSON.stringify(SecurityCrypto.encrypt(pan)), 'utf8');
         await tx.query(
           `INSERT INTO identity_records
@@ -243,7 +284,7 @@ export class IdentityVerificationService {
         'SELECT id FROM auth_users WHERE participant_id = $1 ORDER BY id ASC LIMIT 1;',
         [input.participantId]
       );
-      if (authUser.rows.length > 0) {
+      if (authUser.rows.length > 0 && hasPan) {
         const panValid = checks.filter((c) => PAN_VALIDITY_CHECKS.includes(c.id)).every((c) => c.outcome === 'PASS');
         panVerificationCaseStatus = panValid ? 'VERIFIED' : 'FAILED';
         const panReasons = checks
@@ -283,24 +324,35 @@ export class IdentityVerificationService {
         );
       }
 
-      const dec = await tx.query(
-        `INSERT INTO identity_verification_decisions
-           (participant_id, decision, identity_source, verification_mode, pan_masked, aadhaar_masked,
-            checks, exception_reasons, compliance_case_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9)
-         RETURNING id;`,
-        [
-          input.participantId,
-          decision,
-          source,
-          mode,
-          panMasked,
-          aadhaarMasked || null,
-          JSON.stringify(checks),
-          JSON.stringify(exceptionReasons),
-          complianceCaseId || null,
-        ]
-      );
+      const decParams = [
+        input.participantId,
+        decision,
+        source,
+        mode,
+        panMasked,
+        aadhaarMasked || null,
+        JSON.stringify(checks),
+        JSON.stringify(exceptionReasons),
+        complianceCaseId || null,
+      ];
+      // workflow_run_id exists from migration 067; it is only written by the workflow path.
+      const dec = input.workflowRunId
+        ? await tx.query(
+            `INSERT INTO identity_verification_decisions
+               (participant_id, decision, identity_source, verification_mode, pan_masked, aadhaar_masked,
+                checks, exception_reasons, compliance_case_id, workflow_run_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10)
+             RETURNING id;`,
+            [...decParams, input.workflowRunId]
+          )
+        : await tx.query(
+            `INSERT INTO identity_verification_decisions
+               (participant_id, decision, identity_source, verification_mode, pan_masked, aadhaar_masked,
+                checks, exception_reasons, compliance_case_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9)
+             RETURNING id;`,
+            decParams
+          );
       return { identityRecordWritten, complianceCaseId, decisionId: Number(dec.rows[0].id), panVerificationCaseStatus };
     };
 
@@ -333,22 +385,25 @@ export class IdentityVerificationService {
     pan: PanDetailedResult,
     aadhaar: AadhaarEDocumentResult,
     face: FaceMatchResult | null,
-    isDuplicatePan: boolean
+    isDuplicatePan: boolean,
+    opts: { dobRequiredOnPan?: boolean; panAwareReasons?: boolean } = {}
   ): IdentityCheck[] {
     const checks: IdentityCheck[] = [];
     const add = (id: IdentityCheckId, pass: boolean, reasonCode: string, detail: string) =>
       checks.push({ id, outcome: pass ? 'PASS' : 'FAIL', ...(pass ? {} : { reasonCode }), detail });
 
     const panUnavailable = pan.status === 'UNAVAILABLE';
+    // Phase 80 (workflow): without a PAN result, the PAN detail checks were not performed — use one clear reason.
+    const panMissingReason = opts.panAwareReasons && pan.status !== 'FOUND' ? (panUnavailable ? 'PAN_PROVIDER_UNAVAILABLE' : 'PAN_NOT_FOUND') : null;
     add(
       'PAN_FOUND',
       pan.status === 'FOUND',
       panUnavailable ? 'PAN_PROVIDER_UNAVAILABLE' : 'PAN_NOT_FOUND',
       `PAN issuer lookup: ${pan.status}`
     );
-    add('PAN_HOLDER_INDIVIDUAL', pan.holderType === 'INDIVIDUAL', 'PAN_NOT_INDIVIDUAL', `Holder type: ${pan.holderType || 'UNKNOWN'}`);
-    add('PAN_OPERATIVE', pan.panStatus === 'ACTIVE', 'PAN_INOPERATIVE', `PAN status: ${pan.panStatus || 'UNKNOWN'}`);
-    add('PAN_AADHAAR_LINKED', pan.aadhaarSeeded === true, 'PAN_AADHAAR_NOT_LINKED', `PAN–Aadhaar link: ${pan.aadhaarSeeded === true ? 'LINKED' : 'NOT_CONFIRMED'}`);
+    add('PAN_HOLDER_INDIVIDUAL', pan.holderType === 'INDIVIDUAL', panMissingReason || 'PAN_NOT_INDIVIDUAL', `Holder type: ${pan.holderType || 'UNKNOWN'}`);
+    add('PAN_OPERATIVE', pan.panStatus === 'ACTIVE', panMissingReason || 'PAN_INOPERATIVE', `PAN status: ${pan.panStatus || 'UNKNOWN'}`);
+    add('PAN_AADHAAR_LINKED', pan.aadhaarSeeded === true, panMissingReason || 'PAN_AADHAAR_NOT_LINKED', `PAN–Aadhaar link: ${pan.aadhaarSeeded === true ? 'LINKED' : 'NOT_CONFIRMED'}`);
 
     let aadhaarReason = 'AADHAAR_EDOCUMENT_NOT_AVAILABLE';
     if (aadhaar.status === 'CONSENT_DECLINED') aadhaarReason = 'ALTERNATE_KYC_ROUTE_REQUIRED';
@@ -375,6 +430,7 @@ export class IdentityVerificationService {
 
     const nameScore = nameMatchScore(pan.nameOnPan, aadhaar.fullName);
     if (!aadhaarUsable) notPerformed('NAME_MATCH');
+    else if (panMissingReason) add('NAME_MATCH', false, panMissingReason, 'Not performed: no verified PAN result');
     else add(
       'NAME_MATCH',
       nameScore >= IDENTITY_POLICY.NAME_MATCH_MIN_SCORE,
@@ -382,9 +438,21 @@ export class IdentityVerificationService {
       `PAN vs Aadhaar name score ${nameScore} (minimum ${IDENTITY_POLICY.NAME_MATCH_MIN_SCORE})`
     );
 
-    const dobMatch = Boolean(pan.dateOfBirth) && pan.dateOfBirth === aadhaar.dateOfBirth;
+    const dobRequiredOnPan = opts.dobRequiredOnPan !== false;
+    const panDobAbsent = !pan.dateOfBirth;
+    const dobMatch = panDobAbsent ? !dobRequiredOnPan && Boolean(aadhaar.dateOfBirth) : pan.dateOfBirth === aadhaar.dateOfBirth;
     if (!aadhaarUsable) notPerformed('DOB_MATCH');
-    else add('DOB_MATCH', dobMatch, 'DOB_MISMATCH', dobMatch ? 'PAN and Aadhaar dates of birth match' : 'PAN and Aadhaar dates of birth differ or are missing');
+    else if (panMissingReason) add('DOB_MATCH', false, panMissingReason, 'Not performed: no verified PAN result');
+    else add(
+      'DOB_MATCH',
+      dobMatch,
+      'DOB_MISMATCH',
+      dobMatch
+        ? panDobAbsent
+          ? 'PAN source returned no date of birth; Aadhaar date of birth used'
+          : 'PAN and Aadhaar dates of birth match'
+        : 'PAN and Aadhaar dates of birth differ or are missing'
+    );
 
     const verifiedDob = aadhaarUsable ? aadhaar.dateOfBirth : pan.dateOfBirth;
     const age = verifiedDob ? ageInYearsIst(verifiedDob) : -1;
