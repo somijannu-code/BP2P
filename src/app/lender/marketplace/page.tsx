@@ -186,15 +186,8 @@ export default function LenderMarketplacePage() {
             >
               <RefreshCw className="w-4 h-4" aria-hidden="true" />
             </button>
-            <Link
-              href="/lender/commitments"
-              className="rounded-lg border border-rule bg-white px-3.5 py-2 text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-            >
-              {tp('My commitments')}
-            </Link>
           </div>
         }
-        breadcrumbs={[{ label: tp('Browse loans') }]}
       />
 
 
@@ -366,7 +359,7 @@ export default function LenderMarketplacePage() {
         <div className="hidden md:block rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[var(--bkc-canvas)] border-b border-[var(--bkc-rule)] text-xs font-bold uppercase tracking-wide text-[var(--bkc-muted)]">
+              <thead className="bg-[var(--bkc-canvas)] border-b border-[var(--bkc-rule)] text-xs font-semibold text-[var(--bkc-muted)]">
                 <tr>
                   <th className="px-4 py-3">
                     <button type="button" onClick={() => setSortBy('internal_score')} className="hover:text-[var(--bkc-ink)]">
@@ -385,7 +378,7 @@ export default function LenderMarketplacePage() {
                   </th>
                   <th className="px-4 py-3">
                     <button type="button" onClick={() => setSortBy('funding_pct')} className="hover:text-[var(--bkc-ink)]">
-                      {tp('% Funded')} {sortBy === 'funding_pct' ? '↓' : ''}
+                      {tp('% funded')} {sortBy === 'funding_pct' ? '↓' : ''}
                     </button>
                   </th>
                   <th className="px-4 py-3">{tp('Closes on')}</th>
@@ -452,7 +445,7 @@ export default function LenderMarketplacePage() {
                             {tp('Identity check')}
                           </Link>
                         ) : (
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <div className="flex flex-wrap xl:flex-nowrap items-center justify-end gap-1.5">
                             {[500, 1000, 5000].map((chip) => {
                               const disabled = remainingPrincipal > 0 && chip > remainingPrincipal;
                               return (
