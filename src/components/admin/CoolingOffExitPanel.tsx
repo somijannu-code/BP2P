@@ -35,7 +35,7 @@ function Action({ hint, withReference, buttons, onRun }: {
         className="w-full rounded-lg border border-rule dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-xs" />
       <div className="flex flex-wrap justify-end gap-1.5">
         {buttons.map((b) => (
-          <button key={b.value} disabled={!ok || busy}
+          <button type="button" key={b.value} disabled={!ok || busy}
             onClick={async () => { setBusy(true); try { await onRun(b.value, note.trim(), reference.trim()); setNote(''); setReference(''); } finally { setBusy(false); } }}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 ${b.danger ? 'border border-red-300 text-red-700' : 'bg-brand-600 text-white'}`}>
             {b.label}

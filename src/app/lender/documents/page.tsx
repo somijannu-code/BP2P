@@ -121,7 +121,7 @@ export default function LenderDocumentsPage() {
           </span>
         }
         actions={
-          <button
+          <button type="button"
             onClick={fetchDocuments}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title={tp('Refresh')}

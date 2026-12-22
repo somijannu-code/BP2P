@@ -94,7 +94,7 @@ export default function BorrowerOffersPage() {
         title={tp('Lender commitments')}
         description={tp('See how much lenders have committed to each of your listed requests.')}
         actions={
-          <button
+          <button type="button"
             onClick={() => fetchOffers(true)}
             disabled={refreshing || loading}
             aria-label={tp('Refresh commitments')}
@@ -164,7 +164,7 @@ export default function BorrowerOffersPage() {
                       className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
                         isFullyFunded
                           ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
+                          : 'bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300'
                       }`}
                     >
                       {isFullyFunded ? 'Fully funded' : 'Funding in progress'}
@@ -178,7 +178,7 @@ export default function BorrowerOffersPage() {
                     <span className="text-slate-700 dark:text-slate-300">
                       {tp('Funded:')} {formatInr(fundedRupees)} of {formatInr(requestedRupees)}
                     </span>
-                    <span className="text-[var(--bkc-primary)] dark:text-blue-400">{progressPercent}%</span>
+                    <span className="text-[var(--bkc-primary)] dark:text-brand-400">{progressPercent}%</span>
                   </div>
                   <div className="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
                     <div

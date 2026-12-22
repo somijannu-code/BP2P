@@ -226,7 +226,7 @@ export default function LenderMarketplacePage() {
                 { value: 'card', label: tp('Cards') },
               ]}
             />
-            <button
+            <button type="button"
               onClick={fetchListings}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               title={t('common.refresh')}
@@ -456,9 +456,9 @@ export default function LenderMarketplacePage() {
         </p>
       )}
 
-      {/* Listings: Compact sortable List view (wide desktop) or Card view */}
+      {/* Listings: Compact sortable List view (xl desktop) or Card view */}
       {!loading && !error && listings.length > 0 && viewMode === 'list' && (
-        <div className="hidden lg:block rounded-2xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] shadow-[var(--bkc-shadow-sm)] overflow-hidden">
+        <div className="hidden xl:block rounded-2xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] shadow-[var(--bkc-shadow-sm)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-[var(--bkc-canvas)] border-b border-[var(--bkc-rule)] text-xs font-semibold text-[var(--bkc-muted)]">
@@ -581,9 +581,9 @@ export default function LenderMarketplacePage() {
         </div>
       )}
 
-      {/* Listings Grid (shown below lg always, and on desktop when Cards is selected) */}
+      {/* Listings Grid (shown below xl always, and on xl when Cards is selected) */}
       {!loading && !error && listings.length > 0 && (
-        <div className={`${viewMode === 'list' ? 'lg:hidden ' : ''}grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6`}>
+        <div className={`${viewMode === 'list' ? 'xl:hidden ' : ''}grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6`}>
           {listings.map((l: any) => {
             const targetPrincipal = Number(l.targetPrincipalPaise || 0) / 100;
             const remainingPrincipal = Number(l.remainingPrincipalPaise ?? l.targetPrincipalPaise ?? 0) / 100;
@@ -707,7 +707,7 @@ export default function LenderMarketplacePage() {
                         {formatInr(chip)}
                       </button>
                     ))}
-                    <button
+                    <button type="button"
                       onClick={() => {
                         setInitialAmount(undefined);
                         setCommitmentListing({

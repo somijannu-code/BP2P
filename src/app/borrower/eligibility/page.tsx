@@ -92,7 +92,7 @@ export default function BorrowerEligibilityPage() {
           <div className="space-y-1.5 pt-2">
             <div className="flex justify-between items-center text-xs">
               <span className="font-bold text-slate-700 dark:text-slate-300">{tp('Net Monthly In-Hand Income')}</span>
-              <span className="font-bold text-[var(--bkc-primary)] dark:text-blue-400 text-sm">
+              <span className="font-bold text-[var(--bkc-primary)] dark:text-brand-400 text-sm">
                 {formatInr(monthlyIncome)}
               </span>
             </div>
@@ -223,7 +223,7 @@ export default function BorrowerEligibilityPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">{tp('Projected EMI:')}</span>
-                <span className="font-bold text-[var(--bkc-primary)] dark:text-blue-400">
+                <span className="font-bold text-[var(--bkc-primary)] dark:text-brand-400">
                   {formatInr(projectedEmi)}{tp('/mo')}
                 </span>
               </div>
@@ -239,7 +239,7 @@ export default function BorrowerEligibilityPage() {
               </div>
             </div>
 
-            <button
+            <button type="button"
               onClick={handleApplyWithTerms}
               className="mt-5 w-full py-2.5 rounded-lg text-xs font-semibold bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white shadow-xs transition-colors flex items-center justify-center gap-1.5"
             >

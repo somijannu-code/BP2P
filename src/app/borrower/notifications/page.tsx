@@ -113,7 +113,7 @@ export default function BorrowerNotificationsPage() {
         actions={
           <div className="flex items-center gap-2">
             {unreadCount > 0 && (
-              <button
+              <button type="button"
                 onClick={() => handleMarkAsRead()}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors"
               >
@@ -121,7 +121,7 @@ export default function BorrowerNotificationsPage() {
                 <span>{tp('Mark all as read')}</span>
               </button>
             )}
-            <button
+            <button type="button"
               onClick={fetchNotifications}
               disabled={loading}
               className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
@@ -137,7 +137,7 @@ export default function BorrowerNotificationsPage() {
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
         {['ALL', 'APPLICATION', 'AGREEMENT', 'FUNDING', 'REPAYMENT', 'SERVICING'].map((cat) => (
-          <button
+          <button type="button"
             key={cat}
             onClick={() => setFilterCategory(cat)}
             className={`px-3 py-1.5 rounded-lg font-semibold transition-colors shrink-0 ${
@@ -172,7 +172,7 @@ export default function BorrowerNotificationsPage() {
               className={`p-4 rounded-xl border transition-all flex items-start justify-between gap-4 ${
                 notif.isRead
                   ? 'bg-white border-slate-200 dark:bg-[#111827] dark:border-slate-800 opacity-80'
-                  : 'bg-blue-50/50 border-blue-200 dark:bg-blue-950/20 dark:border-blue-900/40 shadow-xs'
+                  : 'bg-brand-50/50 border-brand-200 dark:bg-brand-950/20 dark:border-brand-900/40 shadow-xs'
               }`}
             >
               <div className="flex items-start gap-3">
@@ -180,7 +180,7 @@ export default function BorrowerNotificationsPage() {
                   className={`p-2 rounded-lg mt-0.5 ${
                     notif.isRead
                       ? 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                      : 'bg-blue-100 dark:bg-blue-950/60 text-[var(--bkc-primary)] dark:text-blue-400'
+                      : 'bg-brand-100 dark:bg-brand-950/60 text-[var(--bkc-primary)] dark:text-brand-400'
                   }`}
                 >
                   <Bell className="w-4 h-4" />
@@ -212,9 +212,9 @@ export default function BorrowerNotificationsPage() {
                   </Link>
                 )}
                 {!notif.isRead && (
-                  <button
+                  <button type="button"
                     onClick={() => handleMarkAsRead(notif.id)}
-                    className="text-xs font-semibold text-[var(--bkc-primary)] dark:text-blue-400 hover:underline px-2 py-1"
+                    className="text-xs font-semibold text-[var(--bkc-primary)] dark:text-brand-400 hover:underline px-2 py-1"
                   >
                     {tp("Read")}
                   </button>

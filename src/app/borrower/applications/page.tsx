@@ -114,7 +114,7 @@ export default function BorrowerApplicationsPage() {
         description={t('b.apps.description')}
         actions={
           <div className="flex items-center gap-2">
-            <button
+            <button type="button"
               onClick={() => fetchApplications(true)}
               disabled={refreshing || loading}
               className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
@@ -183,7 +183,7 @@ export default function BorrowerApplicationsPage() {
           </span>
           {['ALL', 'DRAFT', 'SUBMITTED', 'UNDER_OPERATIONS_REVIEW', 'APPROVED_FOR_NEXT_STAGE', 'WITHDRAWN'].map(
             (status) => (
-              <button
+              <button type="button"
                 key={status}
                 onClick={() => setFilterStatus(status)}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-colors shrink-0 text-xs ${
@@ -237,7 +237,7 @@ export default function BorrowerApplicationsPage() {
             return (
               <div
                 key={app.id}
-                className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl hover:border-blue-400 dark:hover:border-blue-800 transition-all shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl hover:border-brand-400 dark:hover:border-brand-800 transition-all shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2.5">

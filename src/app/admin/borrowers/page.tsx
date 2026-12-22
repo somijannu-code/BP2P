@@ -122,7 +122,7 @@ export default function AdminBorrowersPage() {
 
       {total > 20 && (
         <div className="flex items-center justify-end gap-2 text-xs">
-          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-3 py-1 rounded border disabled:opacity-40">
+          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-3 py-1 rounded border disabled:opacity-40">
             Prev
           </button>
           <span>Page {page}</span>

@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { DatabaseClient } from '../../db/client';
+import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export type AccountType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE';
 export type Direction = 'DEBIT' | 'CREDIT';
@@ -97,7 +98,7 @@ export class LedgerService {
     );
 
     if (existing.rows.length > 0) {
-      console.log(`Idempotent journal replay for key: ${draft.idempotencyKey}`);
+      StructuredLogger.info(`Idempotent journal replay for key: ${draft.idempotencyKey}`);
       const entryRes = await client.query(
         'SELECT * FROM journal_entries WHERE id = $1;',
         [existing.rows[0].id]

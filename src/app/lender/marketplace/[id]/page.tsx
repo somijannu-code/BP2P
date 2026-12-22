@@ -305,7 +305,7 @@ export default function OpportunityDetailPage() {
                   );
                 })}
               </div>
-              <button
+              <button type="button"
                 onClick={() => {
                   setSelectedPreset(undefined);
                   setIsCommitModalOpen(true);

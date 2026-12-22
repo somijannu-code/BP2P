@@ -9,6 +9,7 @@ import { Pool, PoolClient } from 'pg';
 import { PGlite } from '@electric-sql/pglite';
 import fs from 'fs';
 import path from 'path';
+import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export type DatabaseEngineType = 'standalone_postgresql' | 'pglite_wasm';
 
@@ -58,7 +59,7 @@ export class PostgresConnectionManager {
         await pool.query('SELECT 1;');
         this.poolInstance = pool;
         this.activeEngine = 'standalone_postgresql';
-        console.log(`Connected to standalone PostgreSQL 16 server via pg.Pool (max=${maxPool}).`);
+        StructuredLogger.info(`Connected to standalone PostgreSQL 16 server via pg.Pool (max=${maxPool}).`);
 
         this.instance = {
           engineType: 'standalone_postgresql',
@@ -167,7 +168,7 @@ export class PostgresConnectionManager {
       },
     };
 
-    console.log('PostgreSQL 16 engine initialized via embedded WebAssembly (PGlite).');
+    StructuredLogger.info('PostgreSQL 16 engine initialized via embedded WebAssembly (PGlite).');
     return this.instance;
   }
 
@@ -311,7 +312,7 @@ export class PostgresConnectionManager {
           'APPROVE_RECOMMENDATION', true
         ) ON CONFLICT (id) DO NOTHING;
       `);
-      console.log('Initial demo marketplace listings seeded successfully.');
+      StructuredLogger.info('Initial demo marketplace listings seeded successfully.');
     } catch (sErr) {
       console.warn('Seeding marketplace demo listings:', (sErr as Error).message);
     }

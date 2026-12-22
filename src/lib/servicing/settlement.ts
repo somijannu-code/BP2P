@@ -8,6 +8,7 @@
 
 import { DatabaseClient, PostgresConnectionManager } from '../../db/client';
 import crypto from 'crypto';
+import { StructuredLogger } from '@/lib/infra/structured-logger';
 import { LoanServicingService } from './service';
 import { LedgerService } from '../financial/ledger';
 import { Money } from '../financial/money';
@@ -508,7 +509,7 @@ export class LoanSettlementService {
         [transactionId]
       );
       if (existingRepayment.rows.length > 0) {
-        console.log(`Idempotent settlement replay for transactionId: ${transactionId}`);
+        StructuredLogger.info(`Idempotent settlement replay for transactionId: ${transactionId}`);
         if (manageTx) {
           if (db.exec) await db.exec('COMMIT;');
           else await db.query('COMMIT;');

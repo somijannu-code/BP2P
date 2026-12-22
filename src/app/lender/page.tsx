@@ -139,7 +139,7 @@ export default function LenderDashboardPage() {
                 </p>
               </InfoTooltip>
             </span>
-            <button
+            <button type="button"
               onClick={fetchDashboard}
               className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-[var(--bkc-muted)] hover:bg-[var(--bkc-surface-alt)]"
               aria-label={tp('Refresh')}

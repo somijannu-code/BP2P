@@ -463,7 +463,7 @@ export default function LoanApplyPage() {
           { label: tp('New application') },
         ]}
         actions={
-          <button
+          <button type="button"
             onClick={handleSaveDraft}
             disabled={savingDraft}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors"
@@ -502,7 +502,7 @@ export default function LoanApplyPage() {
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     {tp("Required Loan Amount (₹)")}
                   </label>
-                  <span className="text-base font-bold text-[var(--bkc-primary)] dark:text-blue-400">
+                  <span className="text-base font-bold text-[var(--bkc-primary)] dark:text-brand-400">
                     {formatInr(principal)}
                   </span>
                 </div>
@@ -608,27 +608,27 @@ export default function LoanApplyPage() {
               </div>
 
               {/* Dynamic Repayment Projection Box */}
-              <div className="p-4 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40">
+              <div className="p-4 rounded-xl bg-brand-50/60 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-900/40">
                 <div className="flex items-center gap-2 mb-3">
                   <Percent className="w-4 h-4 text-[var(--bkc-primary)]" />
-                  <span className="text-xs font-bold text-blue-900 dark:text-blue-300">
+                  <span className="text-xs font-bold text-brand-900 dark:text-brand-300">
                     {tp('What you might repay')}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center">
-                  <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
+                  <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-brand-100 dark:border-slate-800">
                     <span className="text-xs text-slate-500 block font-medium">{tp('EMI')}</span>
-                    <span className="text-sm font-bold text-[var(--bkc-primary)] dark:text-blue-400">
+                    <span className="text-sm font-bold text-[var(--bkc-primary)] dark:text-brand-400">
                       {rupees(emiLow)}–{rupees(emiHigh)}{tp('/mo')}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
+                  <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-brand-100 dark:border-slate-800">
                     <span className="text-xs text-slate-500 block font-medium">{tp('Total interest')}</span>
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
                       {rupees(totalInterestLow)}–{rupees(totalInterestHigh)}
                     </span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
+                  <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-brand-100 dark:border-slate-800">
                     <span className="text-xs text-slate-500 block font-medium">{tp('Total to repay')}</span>
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
                       {rupees(emiLow * tenure)}–{rupees(emiHigh * tenure)}
@@ -883,7 +883,7 @@ export default function LoanApplyPage() {
                   </div>
                   <div>
                     <span className="text-slate-500 block">{tp("EMI (depends on your rate)")}</span>
-                    <span className="font-bold text-[var(--bkc-primary)] dark:text-blue-400 text-base">
+                    <span className="font-bold text-[var(--bkc-primary)] dark:text-brand-400 text-base">
                       {rupees(emiLow)}–{rupees(emiHigh)}{tp('/mo')}
                     </span>
                   </div>
@@ -914,7 +914,7 @@ export default function LoanApplyPage() {
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">{tp('Net Monthly:')}</span> {formatInr((parseFloat(formData.monthlyIncome) || 0))}</p>
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">{tp('Living expenses:')}</span> {formatInr((parseFloat(formData.monthlyExpenses) || 0))} • <span className="font-semibold text-slate-800 dark:text-slate-200">{tp('Existing EMIs:')}</span> {formatInr((parseFloat(formData.existingMonthlyEmi) || 0))}</p>
                     <p className="text-xs text-amber-700 dark:text-amber-300">{tp('Self-declared — not yet verified.')} {profileSaved ? tp('Saved to your financial profile.') : tp('Will be saved when you continue or submit.')}</p>
-                    <button type="button" onClick={() => setCurrentStep(2)} className="text-xs font-semibold text-[var(--bkc-primary)] dark:text-blue-300 hover:underline">{tp('Edit income and obligations')}</button>
+                    <button type="button" onClick={() => setCurrentStep(2)} className="text-xs font-semibold text-[var(--bkc-primary)] dark:text-brand-300 hover:underline">{tp('Edit income and obligations')}</button>
                   </div>
                 </div>
               </div>

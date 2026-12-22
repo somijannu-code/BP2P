@@ -440,7 +440,7 @@ export function CustomerOnboardingFlow({
 
       <div className="pt-4 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
         <span>{tp('Already have an account?')}</span>
-        <button
+        <button type="button"
           onClick={() => setCurrentScreen('LOGIN')}
           className="font-bold text-brand-600 dark:text-brand-400 hover:underline"
         >
@@ -550,7 +550,7 @@ export function CustomerOnboardingFlow({
 
       <div className="text-center pt-2 text-xs text-slate-500">
         {tp('Already registered?')}{' '}
-        <button onClick={() => setCurrentScreen('LOGIN')} className="font-bold text-brand-600 dark:text-brand-400 hover:underline">
+        <button type="button" onClick={() => setCurrentScreen('LOGIN')} className="font-bold text-brand-600 dark:text-brand-400 hover:underline">
           {tp('Sign In')}
         </button>
       </div>
@@ -965,7 +965,7 @@ export function CustomerOnboardingFlow({
 
       <div className="text-center pt-2 text-xs text-slate-500">
         {tp('New to Bankscart?')}{' '}
-        <button onClick={() => setCurrentScreen('ENTRY')} className="font-bold text-brand-600 dark:text-brand-400 hover:underline">
+        <button type="button" onClick={() => setCurrentScreen('ENTRY')} className="font-bold text-brand-600 dark:text-brand-400 hover:underline">
           {tp('Create Account')}
         </button>
       </div>

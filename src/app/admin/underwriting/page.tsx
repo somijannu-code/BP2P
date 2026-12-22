@@ -29,7 +29,7 @@ function ReviewActions({ q, act }: { q: any; act: (id: string, body: Record<stri
   const noteOk = note.trim().length >= 10;
   if (status === 'SUBMITTED' || status === 'RESUBMITTED') {
     return (
-      <button disabled={busy} onClick={() => run({ action: 'START_REVIEW' })} className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold disabled:opacity-50">
+      <button type="button" disabled={busy} onClick={() => run({ action: 'START_REVIEW' })} className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold disabled:opacity-50">
         Start review
       </button>
     );
@@ -56,14 +56,14 @@ function ReviewActions({ q, act }: { q: any; act: (id: string, body: Record<stri
       <div className="flex flex-wrap gap-1.5 justify-end">
         {isChecker ? (
           <>
-            <button disabled={busy || !noteOk} onClick={() => run({ action: 'CHECKER_DECISION', decision: 'REJECT', notes: note.trim() })} className="px-3 py-1.5 rounded-lg border border-red-300 text-red-700 font-semibold disabled:opacity-50">Reject</button>
-            <button disabled={busy || !noteOk} onClick={() => run({ action: 'CHECKER_DECISION', decision: 'APPROVE_FOR_NEXT_STAGE', notes: note.trim() })} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold disabled:opacity-50">Approve</button>
+            <button type="button" disabled={busy || !noteOk} onClick={() => run({ action: 'CHECKER_DECISION', decision: 'REJECT', notes: note.trim() })} className="px-3 py-1.5 rounded-lg border border-red-300 text-red-700 font-semibold disabled:opacity-50">Reject</button>
+            <button type="button" disabled={busy || !noteOk} onClick={() => run({ action: 'CHECKER_DECISION', decision: 'APPROVE_FOR_NEXT_STAGE', notes: note.trim() })} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold disabled:opacity-50">Approve</button>
           </>
         ) : (
           <>
-            <button disabled={busy || !noteOk} onClick={() => run({ action: 'MAKER_RECOMMENDATION', recommendation: 'REQUEST_MORE_INFORMATION', notes: note.trim() })} className="px-3 py-1.5 rounded-lg border border-rule font-semibold disabled:opacity-50">Ask for more info</button>
-            <button disabled={busy || !noteOk} onClick={() => run({ action: 'MAKER_RECOMMENDATION', recommendation: 'DECLINE_RECOMMENDATION', notes: note.trim() })} className="px-3 py-1.5 rounded-lg border border-red-300 text-red-700 font-semibold disabled:opacity-50">Recommend decline</button>
-            <button disabled={busy || !noteOk} onClick={() => run({ action: 'MAKER_RECOMMENDATION', recommendation: 'APPROVE_RECOMMENDATION', notes: note.trim() })} className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold disabled:opacity-50">Recommend approval</button>
+            <button type="button" disabled={busy || !noteOk} onClick={() => run({ action: 'MAKER_RECOMMENDATION', recommendation: 'REQUEST_MORE_INFORMATION', notes: note.trim() })} className="px-3 py-1.5 rounded-lg border border-rule font-semibold disabled:opacity-50">Ask for more info</button>
+            <button type="button" disabled={busy || !noteOk} onClick={() => run({ action: 'MAKER_RECOMMENDATION', recommendation: 'DECLINE_RECOMMENDATION', notes: note.trim() })} className="px-3 py-1.5 rounded-lg border border-red-300 text-red-700 font-semibold disabled:opacity-50">Recommend decline</button>
+            <button type="button" disabled={busy || !noteOk} onClick={() => run({ action: 'MAKER_RECOMMENDATION', recommendation: 'APPROVE_RECOMMENDATION', notes: note.trim() })} className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold disabled:opacity-50">Recommend approval</button>
           </>
         )}
       </div>

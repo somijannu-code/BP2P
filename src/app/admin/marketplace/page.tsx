@@ -102,10 +102,10 @@ export default function AdminMarketplaceOversightPage() {
                   <td className="px-4 py-3"><AdminStatusBadge status={l.status} /></td>
                   <td className="px-4 py-3 text-right space-x-2">
                     {l.status === 'ACTIVE' && (
-                      <button onClick={() => toggleListing(String(l.id), 'pause')} className="px-2.5 py-1 rounded bg-amber-600 text-white font-semibold">Pause</button>
+                      <button type="button" onClick={() => toggleListing(String(l.id), 'pause')} className="px-2.5 py-1 rounded bg-amber-600 text-white font-semibold">Pause</button>
                     )}
                     {l.status === 'PAUSED' && (
-                      <button onClick={() => toggleListing(String(l.id), 'resume')} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">Resume</button>
+                      <button type="button" onClick={() => toggleListing(String(l.id), 'resume')} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">Resume</button>
                     )}
                   </td>
                 </tr>

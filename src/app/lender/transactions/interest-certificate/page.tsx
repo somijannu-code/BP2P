@@ -36,7 +36,7 @@ function Certificate() {
     <article className="mx-auto max-w-3xl rounded-xl border border-rule bg-white p-8 text-ink print:border-0 print:p-0 dark:bg-slate-900 dark:text-slate-100">
       <div className="flex items-center justify-between gap-4 print:hidden mb-6">
         <Link href="/lender/transactions" className="inline-flex items-center gap-1 text-sm text-ink-soft hover:underline"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> {tp('Statements')}</Link>
-        <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700">
+        <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700">
           <Printer className="w-4 h-4" aria-hidden="true" /> {tp('Print or save as PDF')}
         </button>
         <a href={`/api/v1/lender/interest-certificate?format=pdf${fy ? `&fy=${encodeURIComponent(fy)}` : ''}`} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold border border-rule">

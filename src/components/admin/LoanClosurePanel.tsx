@@ -38,7 +38,7 @@ function NoteForm({ hint, actions }: { hint: string; actions: { label: string; t
       />
       <div className="flex flex-wrap justify-end gap-1.5">
         {actions.map((a) => (
-          <button
+          <button type="button"
             key={a.label}
             disabled={!ok || busy}
             onClick={async () => {

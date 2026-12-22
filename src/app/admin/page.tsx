@@ -66,7 +66,7 @@ export default function AdminOverviewPage() {
         description="Work waiting in each queue, money due and overdue, and the latest recorded actions."
         badge={<AdminStatusBadge status={data.environment} />}
         actions={
-          <button
+          <button type="button"
             onClick={loadOverview}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
           >

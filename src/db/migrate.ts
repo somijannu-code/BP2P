@@ -7,6 +7,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export interface MigrationClient {
   query<T = any>(sql: string, params?: any[]): Promise<{ rows: T[] }>;
@@ -92,7 +93,7 @@ export class MigrationRunner {
         continue; // Already applied cleanly
       }
 
-      console.log(`Applying migration ${file}...`);
+      StructuredLogger.info(`Applying migration ${file}...`);
       try {
         if (this.client.exec) {
           await this.client.exec('BEGIN;');
@@ -112,7 +113,7 @@ export class MigrationRunner {
           await this.client.query('COMMIT;');
         }
         appliedThisRun.push(file);
-        console.log(`Successfully applied ${file}.`);
+        StructuredLogger.info(`Successfully applied ${file}.`);
       } catch (err) {
         if (this.client.exec) {
           await this.client.exec('ROLLBACK;');

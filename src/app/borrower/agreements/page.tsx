@@ -150,7 +150,7 @@ export default function BorrowerAgreementsPage() {
         title={tp('Agreements')}
         description={tp('Read and sign the loan agreement between you, the lenders who funded you, and Bankscart.')}
         actions={
-          <button
+          <button type="button"
             onClick={fetchAgreements}
             disabled={loading}
             className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
@@ -224,7 +224,7 @@ export default function BorrowerAgreementsPage() {
 
                 <div className="flex items-center gap-2 shrink-0">
                   {isPending ? (
-                    <button
+                    <button type="button"
                       onClick={() => {
                         setSigningAgreement(ag);
                         setSignConsentChecked(false);
@@ -317,13 +317,13 @@ export default function BorrowerAgreementsPage() {
             </label>
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <button
+              <button type="button"
                 onClick={() => setSigningAgreement(null)}
                 className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
               >
                 {tp("Cancel")}
               </button>
-              <button
+              <button type="button"
                 onClick={handleSignAgreement}
                 disabled={!signConsentChecked || !kfsRead || !kfs || signingInProgress || !signingVersion?.rendered_agreement_text}
                 className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-xs transition-colors"

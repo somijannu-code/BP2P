@@ -288,7 +288,7 @@ export function LoanAgreementManagementConsole({
         {/* Global Action Bar */}
         <div className="flex items-center gap-3">
           {agreement.status === 'AGREEMENT_DRAFT' && (
-            <button
+            <button type="button"
               onClick={handlePublish}
               disabled={actionLoading}
               className="px-4 py-2 bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white text-sm font-medium rounded shadow-sm transition disabled:opacity-50"
@@ -298,7 +298,7 @@ export function LoanAgreementManagementConsole({
           )}
 
           {['ALL_PARTIES_ACCEPTED', 'PARTIAL_ACCEPTANCE', 'PRE_DISBURSEMENT_READY'].includes(agreement.status) && (
-            <button
+            <button type="button"
               onClick={handleEvaluateReadiness}
               disabled={actionLoading}
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded shadow-sm transition disabled:opacity-50"
@@ -319,7 +319,7 @@ export function LoanAgreementManagementConsole({
           }`}
         >
           <span>{message.text}</span>
-          <button onClick={() => setMessage(null)} className="text-gray-400 hover:text-gray-600">✕</button>
+          <button type="button" onClick={() => setMessage(null)} className="text-gray-400 hover:text-gray-600">✕</button>
         </div>
       )}
 
@@ -333,7 +333,7 @@ export function LoanAgreementManagementConsole({
             { id: 'readiness', label: 'Pre-Disbursement Checklist (10 Gates)' },
             { id: 'versions', label: `Version History (${versionHistory.length})` },
           ].map((tab) => (
-            <button
+            <button type="button"
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               className={`py-4 px-1 text-sm font-medium border-b-2 transition ${
@@ -446,7 +446,7 @@ export function LoanAgreementManagementConsole({
                   className="w-full text-xs p-2 border border-gray-300 rounded"
                 />
               </div>
-              <button
+              <button type="button"
                 onClick={handleRevise}
                 disabled={actionLoading || reviseReason.trim().length < 10}
                 className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium rounded transition disabled:opacity-50"
@@ -489,7 +489,7 @@ export function LoanAgreementManagementConsole({
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-xs font-semibold text-blue-900">Sandbox Acceptance Actions:</span>
               {!agreement.borrower_accepted && (
-                <button
+                <button type="button"
                   onClick={() => handleAccept('BORROWER')}
                   disabled={actionLoading}
                   className="px-3 py-1.5 bg-[var(--bkc-primary)] hover:bg-blue-800 text-white text-xs rounded transition"
@@ -498,7 +498,7 @@ export function LoanAgreementManagementConsole({
                 </button>
               )}
               {participations.map((p, idx) => (
-                <button
+                <button type="button"
                   key={p.id}
                   onClick={() => handleAccept('LENDER', p.commitment_id)}
                   disabled={actionLoading}
@@ -513,7 +513,7 @@ export function LoanAgreementManagementConsole({
             {!['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED'].includes(agreement.status) && (
               <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-blue-200">
                 <span className="text-xs font-semibold text-rose-900">Sandbox Rejection Actions:</span>
-                <button
+                <button type="button"
                   onClick={() => setShowRejectModal({ role: 'BORROWER', label: `Borrower (${agreement.borrower_id})` })}
                   disabled={actionLoading}
                   className="px-3 py-1 bg-rose-700 hover:bg-rose-800 text-white text-xs rounded transition"
@@ -521,7 +521,7 @@ export function LoanAgreementManagementConsole({
                   Reject Agreement as Borrower
                 </button>
                 {participations.map((p, idx) => (
-                  <button
+                  <button type="button"
                     key={`reject-${p.id}`}
                     onClick={() => setShowRejectModal({ role: 'LENDER', label: `Lender #${idx + 1} (${p.lender_id})` })}
                     disabled={actionLoading}
@@ -540,7 +540,7 @@ export function LoanAgreementManagementConsole({
                   <span className="text-xs font-bold text-rose-900">
                     Explicit Rejection by {showRejectModal.label}
                   </span>
-                  <button
+                  <button type="button"
                     onClick={() => { setShowRejectModal(null); setRejectReason(''); }}
                     className="text-xs text-gray-500 hover:text-gray-700"
                   >
@@ -558,13 +558,13 @@ export function LoanAgreementManagementConsole({
                   className="w-full text-xs p-2 border border-rose-300 rounded focus:ring-1 focus:ring-rose-500"
                 />
                 <div className="flex justify-end gap-2">
-                  <button
+                  <button type="button"
                     onClick={() => { setShowRejectModal(null); setRejectReason(''); }}
                     className="px-2.5 py-1 text-xs border border-gray-300 rounded text-gray-700 hover:bg-gray-100"
                   >
                     Cancel
                   </button>
-                  <button
+                  <button type="button"
                     onClick={() => handleReject(showRejectModal.role)}
                     disabled={actionLoading || !rejectReason.trim()}
                     className="px-3 py-1 text-xs bg-rose-700 text-white font-medium rounded hover:bg-rose-800 disabled:opacity-50"
@@ -628,7 +628,7 @@ export function LoanAgreementManagementConsole({
               <h3 className="text-md font-bold text-gray-900">Pre-Disbursement Readiness Gates (10 Mandatory Conditions)</h3>
               <p className="text-xs text-gray-500">RBI NBFC-P2P Directions 2025 Verification</p>
             </div>
-            <button
+            <button type="button"
               onClick={handleEvaluateReadiness}
               disabled={actionLoading}
               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded"

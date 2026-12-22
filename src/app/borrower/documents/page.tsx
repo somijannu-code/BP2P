@@ -92,7 +92,7 @@ export default function BorrowerDocumentsPage() {
         title={tp('Documents')}
         description={tp('Upload and see the documents you have shared with us. Every file is stored encrypted.')}
         actions={
-          <button
+          <button type="button"
             onClick={fetchDocuments}
             disabled={loading}
             className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
@@ -163,7 +163,7 @@ export default function BorrowerDocumentsPage() {
                 className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-[var(--bkc-primary)] dark:text-blue-400">
+                  <div className="p-2 rounded-lg bg-brand-100 dark:bg-brand-950/60 text-[var(--bkc-primary)] dark:text-brand-400">
                     <FileText className="w-4 h-4" />
                   </div>
                   <div>

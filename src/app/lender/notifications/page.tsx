@@ -91,14 +91,14 @@ export default function LenderNotificationsPage() {
         actions={
           <div className="flex items-center gap-2">
             {unreadCount > 0 && (
-              <button
+              <button type="button"
                 onClick={() => handleMarkRead()}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50"
               >
                 {tp("Mark All Read")}
               </button>
             )}
-            <button
+            <button type="button"
               onClick={fetchNotifications}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               title={tp('Refresh')}
@@ -151,7 +151,7 @@ export default function LenderNotificationsPage() {
                 </div>
               </div>
               {!n.isRead && (
-                <button
+                <button type="button"
                   onClick={() => handleMarkRead(n.id)}
                   className="text-xs font-semibold text-[var(--bkc-primary)] hover:underline shrink-0 inline-flex items-center gap-1"
                 >

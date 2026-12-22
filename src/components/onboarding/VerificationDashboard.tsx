@@ -317,7 +317,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           }`}
         >
           <span>{feedbackMessage.text}</span>
-          <button onClick={() => setFeedbackMessage(null)} className="font-bold ml-2">
+          <button type="button" onClick={() => setFeedbackMessage(null)} className="font-bold ml-2">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -325,7 +325,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
 
       {/* Navigation Tabs */}
       <div className="flex border-b border-slate-200 dark:border-slate-800 gap-1 overflow-x-auto text-xs font-semibold">
-        <button
+        <button type="button"
           onClick={() => setActiveTab('OVERVIEW')}
           className={`px-4 py-2.5 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'OVERVIEW'
@@ -336,7 +336,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           <ShieldCheck className="w-4 h-4" /> Overview & Tracker
         </button>
 
-        <button
+        <button type="button"
           onClick={() => setActiveTab('PAN')}
           className={`px-4 py-2.5 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'PAN'
@@ -348,7 +348,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           {panCase?.status === 'VERIFIED' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
         </button>
 
-        <button
+        <button type="button"
           onClick={() => setActiveTab('BANK')}
           className={`px-4 py-2.5 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'BANK'
@@ -360,7 +360,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           {bankCase?.status === 'VERIFIED' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
         </button>
 
-        <button
+        <button type="button"
           onClick={() => setActiveTab('CKYC')}
           className={`px-4 py-2.5 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'CKYC'
@@ -372,7 +372,7 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
           {ckycCase?.status === 'VERIFIED' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
         </button>
 
-        <button
+        <button type="button"
           onClick={() => setActiveTab('HISTORY')}
           className={`px-4 py-2.5 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'HISTORY'

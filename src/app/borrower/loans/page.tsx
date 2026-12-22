@@ -95,7 +95,7 @@ export default function BorrowerLoansPage() {
         description={t('b.loans.description')}
         actions={
           <div className="flex items-center gap-2">
-            <button
+            <button type="button"
               onClick={fetchLoans}
               disabled={loading}
               className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
@@ -181,7 +181,7 @@ export default function BorrowerLoansPage() {
             return (
               <div
                 key={loan.id}
-                className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs hover:border-blue-400 dark:hover:border-blue-800 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs hover:border-brand-400 dark:hover:border-brand-800 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -199,7 +199,7 @@ export default function BorrowerLoansPage() {
                     </span>
                     {/* A closed loan has no repayment status to show. */}
                     {loan.dpd_bucket && !['CLOSED', 'SETTLED', 'CANCELLED'].includes(String(loan.status)) && (
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                         {tp(humanizeCode(loan.dpd_bucket))}
                       </span>
                     )}
@@ -220,7 +220,7 @@ export default function BorrowerLoansPage() {
                   {emiRupees > 0 && (
                     <div className="text-left sm:text-right">
                       <span className="text-xs text-slate-400 font-semibold block">{tp('Monthly EMI')}</span>
-                      <span className="text-sm font-semibold text-[var(--bkc-primary)] dark:text-blue-400">
+                      <span className="text-sm font-semibold text-[var(--bkc-primary)] dark:text-brand-400">
                         {formatInr(emiRupees)}
                       </span>
                     </div>

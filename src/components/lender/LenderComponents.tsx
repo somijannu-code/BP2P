@@ -409,7 +409,7 @@ export function LenderErrorState({
       </div>
       <p className="text-sm text-rose-700 dark:text-rose-300 mb-4">{message}</p>
       {onRetry && (
-        <button
+        <button type="button"
           onClick={onRetry}
           className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors"
         >

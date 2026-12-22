@@ -145,11 +145,11 @@ export default function AdminStaffControlPage() {
                 </td>
                 <td className="px-4 py-3">{u.active_sessions_count} active</td>
                 <td className="px-4 py-3 text-right space-x-1.5">
-                  <button onClick={() => patchStaff(u.id, { action: 'REVOKE_SESSIONS' })} className="px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 font-semibold">Revoke Sessions</button>
+                  <button type="button" onClick={() => patchStaff(u.id, { action: 'REVOKE_SESSIONS' })} className="px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 font-semibold">Revoke Sessions</button>
                   {u.status === 'ACTIVE' ? (
-                    <button onClick={() => patchStaff(u.id, { action: 'UPDATE_STATUS', status: 'SUSPENDED' })} className="px-2 py-1 rounded bg-rose-600 text-white font-semibold">Suspend</button>
+                    <button type="button" onClick={() => patchStaff(u.id, { action: 'UPDATE_STATUS', status: 'SUSPENDED' })} className="px-2 py-1 rounded bg-rose-600 text-white font-semibold">Suspend</button>
                   ) : (
-                    <button onClick={() => patchStaff(u.id, { action: 'UPDATE_STATUS', status: 'ACTIVE' })} className="px-2 py-1 rounded bg-emerald-600 text-white font-semibold">Activate</button>
+                    <button type="button" onClick={() => patchStaff(u.id, { action: 'UPDATE_STATUS', status: 'ACTIVE' })} className="px-2 py-1 rounded bg-emerald-600 text-white font-semibold">Activate</button>
                   )}
                 </td>
               </tr>

@@ -101,7 +101,7 @@ export default function LenderRepaymentsPage() {
         title={tp('Repayments')}
         description={tp('Your share of each EMI borrowers pay, split into principal and interest, and paid from the borrowers\' escrow account.')}
         actions={
-          <button
+          <button type="button"
             onClick={fetchDashboard}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title={tp('Refresh')}

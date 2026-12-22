@@ -276,7 +276,7 @@ export function AdminErrorState({
         </div>
       </div>
       {onRetry && !forbidden && (
-        <button
+        <button type="button"
           onClick={onRetry}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700"
         >

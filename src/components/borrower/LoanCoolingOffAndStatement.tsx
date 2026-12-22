@@ -95,16 +95,16 @@ export function LoanCoolingOffAndStatement({ loanId }: { loanId: string }) {
                 <div><dt className="text-ink-muted">{t('co.wouldRepay')}</dt><dd className="font-bold text-ink dark:text-white">{inr(quote.totalPayablePaise)}</dd></div>
               </dl>
               {!confirming ? (
-                <button onClick={() => setConfirming(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border border-red-300 text-red-700">
+                <button type="button" onClick={() => setConfirming(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border border-red-300 text-red-700">
                   <LogOut className="w-3.5 h-3.5" /> {t('co.exit')}
                 </button>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs text-ink">{t('co.confirm', { amount: inr(quote.totalPayablePaise) })}</span>
-                  <button disabled={busy} onClick={requestExit} className="px-4 py-2 rounded-lg text-xs font-semibold bg-red-600 text-white disabled:opacity-50">
+                  <button type="button" disabled={busy} onClick={requestExit} className="px-4 py-2 rounded-lg text-xs font-semibold bg-red-600 text-white disabled:opacity-50">
                     {busy ? t('common.sending') : t('co.yesSend')}
                   </button>
-                  <button disabled={busy} onClick={() => setConfirming(false)} className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800">{t('co.keep')}</button>
+                  <button type="button" disabled={busy} onClick={() => setConfirming(false)} className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800">{t('co.keep')}</button>
                 </div>
               )}
             </>

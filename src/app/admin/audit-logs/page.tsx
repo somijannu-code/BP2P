@@ -97,7 +97,7 @@ export default function AdminAuditLogsPage() {
 
       {total > 25 && (
         <div className="flex justify-end gap-2 text-xs">
-          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-3 py-1 rounded border disabled:opacity-40">Prev</button>
+          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-3 py-1 rounded border disabled:opacity-40">Prev</button>
           <span>Page {page}</span>
           <button disabled={page * 25 >= total} onClick={() => setPage((p) => p + 1)} className="px-3 py-1 rounded border disabled:opacity-40">Next</button>
         </div>

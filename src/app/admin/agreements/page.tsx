@@ -101,7 +101,7 @@ export default function AdminAgreementsPage() {
                   <td className="px-4 py-3"><AdminStatusBadge status={a.status} /></td>
                   <td className="px-4 py-3 text-right">
                     {a.status === 'AGREEMENT_DRAFT' && canPublish && (
-                      <button onClick={() => publishAgreement(String(a.id))} className="px-2.5 py-1 rounded bg-[var(--bkc-primary)] text-white font-semibold">
+                      <button type="button" onClick={() => publishAgreement(String(a.id))} className="px-2.5 py-1 rounded bg-[var(--bkc-primary)] text-white font-semibold">
                         Publish for acceptance
                       </button>
                     )}

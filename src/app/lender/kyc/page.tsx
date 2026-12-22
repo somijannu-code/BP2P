@@ -131,7 +131,7 @@ export default function LenderKycPage() {
             >
               {profile.kycStatus === 'VERIFIED' ? 'Update my details' : 'Start identity check'}
             </Link>
-            <button
+            <button type="button"
               onClick={fetchProfile}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               title={tp('Refresh')}

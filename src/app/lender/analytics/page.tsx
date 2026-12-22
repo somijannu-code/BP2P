@@ -127,7 +127,7 @@ export default function LenderAnalyticsPage() {
             >
               {tp('Download PDF')}
             </Link>
-            <button
+            <button type="button"
               onClick={fetchAnalytics}
               className="p-2 rounded-lg text-[var(--bkc-muted)] hover:bg-[var(--bkc-surface-alt)]"
               title={tp('Refresh')}
