@@ -1,73 +1,34 @@
 # API and Database Map
 
-**Authorization legend**
+Updated 22 Dec 2026. 218 route files / 316 methods under `src/app/api/v1`; 163 tables across 66 migrations. The authoritative per-route authorisation list (auth, roles, CSRF, ownership, rate limit) is generated in `docs/security/ROUTE_AUTH_MATRIX.md` — regenerate with `npx tsx scripts/security/route-auth-matrix.ts`. Routes with no in-app caller are classified in `docs/architecture/UNUSED_ROUTES.md`.
 
-- `RBAC`: `RBACGuard.extractAuth` / `requireAuthenticated` / `assert*Authority` (`lib/auth/rbac.ts`).
-- `ADMIN:<PERM>`: `AdminRbacService.authorize(req, PERM)` (`lib/admin/admin-rbac.ts`).
-- `LenderAuth`: `lib/lender/lender-auth.ts`.
-- `CSRF+`: an explicit `requireCsrfForCookieMutation` call in the handler, in addition to middleware.
+Conventions: every mutating method passes CSRF in middleware (8 documented exemptions); staff checks use `AdminRbacService.authorize(permission)` or `RBACGuard.requireExactRole`; customer `[id]` routes check ownership; 5xx responses go through `redactInternal`.
 
-Authorization was derived by grepping each `route.ts` on 2026-12-05. A route marked RBAC may still do its own role checks inside the handler. This map records the entry guard only.
+| Stage | Main routes | Service | Main tables | Who | Tests |
+|---|---|---|---|---|---|
+| Auth | `auth/login`, `auth/logout`, `auth/csrf`, `auth/recovery`, `onboarding/register`, `onboarding/verify-email` | `lib/auth/*` | auth_users, auth_sessions, auth_*_tokens | public (throttled) | 12.x, 17, 62, 63, 77 |
+| Onboarding / KYC | `onboarding/borrower|lender`, `onboarding/digilocker/*`, `onboarding/selfie`, `admin/kyc` | `lib/onboarding/*`, `lib/kyc/*` | customer_onboarding_applications, identity_records, verification_cases, compliance_cases | customer; KYC staff | 18, 58, 65, 72 |
+| KYC files | `borrower/documents`, `lender/documents`, `documents/kyc/[id]/*` | `lib/documents/*` | kyc_documents, kyc_document_blobs, kyc_document_access_log | owner; ADMIN, COMPLIANCE, KYC_OFFICER, UNDERWRITER | 79 |
+| Loan request | `loan-requests`, `loan-requests/[id]`, `/[id]/submit` | `lib/loan-request/*` | borrower_loan_requests, loan_request_lifecycle_events | BORROWER (own) | 20, 65R, 74, 78 |
+| Underwriting | `underwriting/applications`, `admin/underwriting` | `lib/underwriting/*` | underwriting_applications, underwriting_review_events | UNDERWRITER maker/checker | 19, 70 |
+| Listing | `marketplace/listings` (POST maker), `admin/marketplace/listings/[id]/review`, `operations/listing-extensions` | `lib/marketplace/*` | marketplace_listings, listing_state_history, p2p_listing_deadline_extensions | OPS maker/checker; GET lists currently public (OPEN) | 21, 74, 75 |
+| Commitment | `lender/commitments`, `/preview`, `/[id]/confirm`, `/[id]/withdraw`, `/exposure` | `lib/lender-commitment/*` | lender_commitments, lender_commitment_lifecycle_events | LENDER (own) | 22, 59, 77, 78 |
+| Formation | `operations/loan-formation/evaluations`, `/[id]/maker-review`, `/[id]/checker-decision` | `lib/loan-formation/*` | p2p_loan_agreement_readiness_evaluations | OPS maker/checker | 23, 59 |
+| Agreement + KFS | `agreements`, `/[id]/publish`, `/[id]/accept`, `/[id]/kfs`, `/[id]?format=pdf` | `lib/agreements/*`, `lib/borrower/kfs.ts` | p2p_loan_agreements, _versions, _acceptances, p2p_kfs_acknowledgements | parties; staff | 25, 60, 73, 79 |
+| Funding | `operations/funding-calls`, `lender/payins/[id]/pay` | `lib/funding/*` | p2p_funding_calls, p2p_lender_payins | OPS; LENDER (own) | 65D |
+| Disbursement | `operations/disbursements`, `/[id]/approve`, `/[id]/execute` | `lib/disbursement/*` | p2p_disbursements, p2p_disbursement_lender_debits, journal_* | OPS maker/checker, FINANCE | 65C–65F |
+| Repayment | `borrower/repayments/pay`, `operations/collections/[id]/distribute` | `lib/collections/*` | p2p_borrower_collections, p2p_collection_payouts, p2p_repayment_installments | BORROWER (own); OPS | 65J–65M |
+| Servicing | `servicing/loans/[id]`, `/repayments`, delinquency routes | `lib/servicing/*` | p2p_repayment_schedules, delinquency_*, p2p_servicing_* | owner borrower; servicing staff | 26, 61 |
+| Cooling-off | `borrower/loans/[id]/cooling-off`, `operations/cooling-off-exits` | `lib/borrower/cooling-off.ts` | p2p_cooling_off_exits, p2p_cooling_off_lender_payouts | BORROWER; OPS maker/checker | 73 |
+| Write-off | `operations/write-offs` | `lib/servicing/write-off-service.ts` | p2p_loan_write_offs, p2p_write_off_lender_losses, p2p_write_off_recoveries | OPS maker/checker | 74, 75 |
+| Closure | `operations/loan-closures`, `/[agreementId]/decision`, `borrower/repayments/noc` | `lib/servicing/p2p-closure.ts` | p2p_loan_closures | OPS maker / checker; BORROWER | 70 |
+| Borrower views | `borrower/dashboard`, `borrower/loans`, `/[id]`, `/[id]/statement` | `lib/collections/views.ts`, `lib/borrower/statement.ts` | as above | BORROWER (own) | 70, 73, 78 |
+| Lender views | `lender/dashboard`, `lender/portfolio`, `lender/orders`, `lender/statements`, `lender/interest-certificate` | `lib/lender/portfolio-service.ts` | as above | LENDER (own) | 73, 78 |
+| Notifications | `notifications`, `me/notification-preferences`, `me/language` | `lib/notifications/*`, `lib/i18n/*` | in_app_notifications, notification_preferences | customer | 65N, 73, 75 |
+| Public | `public/portfolio-performance` | `lib/reporting/portfolio-performance.ts` | p2p_portfolio_snapshots | public | 73, 74 |
+| Staff reports | `admin/analytics` | `lib/reporting/staff-analytics.ts` | — | VIEW_REPORTS_ANALYTICS | 12.1, 79 |
+| Jobs | `internal/cron/run` (x-cron-secret), `admin/jobs/run` | `lib/jobs/job-runner.ts` | scheduled_job_runs | scheduler; ADMIN/OPS | 72, 73, 74 |
+| Webhooks | `webhooks/deepvue/workflow-run` | `lib/kyc/*` | identity_workflow_runs | unsigned, throttled, body not trusted (OPEN) | 68, 77 |
+| Refusal stubs (Model A) | `fmpp/invest`, `marketplace/pools`, `lender/investments/commit|preview` | — | — | always refuse | 17.1, 21.1 |
 
-## 1. Lending lifecycle, stage by stage
-
-| # | Stage | Route(s) | Entry guard | Service | Tables | Tests |
-|---|---|---|---|---|---|---|
-| 1 | Borrower / lender registration | `POST /api/v1/onboarding/register`, `/auth/register` | Public (CSRF-exempt) | `lib/auth/staging-auth-service.ts`, `lib/onboarding/onboarding-service.ts` | `auth_users`, `participants`, `onboarding_progress` | phase-17, phase-13 |
-| 2 | Email verification | `/onboarding/verify-email`, `/resend-verification` | Public / RBAC | `lib/onboarding/email-verification.ts` | `auth_email_verification_tokens` | phase-17.1 |
-| 3 | MFA / login / session | `/auth/login`, `/auth/session`, `/auth/logout`, `/auth/revoke`, `/auth/recovery` | Public → RBAC | `staging-auth-service.ts`, `totp.ts`, `session.ts` | `auth_sessions`, `auth_audit_events`, `auth_recovery_tokens` | phase-12.1.1, phase-13 |
-| 4 | Consent | `/onboarding/consents`, `/onboarding/verification/consent` | RBAC + `assertParticipantAuthority` | `lib/consent/manager.ts` | `consent_purposes`, `customer_consent_records` | phase-7.2.x |
-| 5 | KYC: PAN / bank / CKYC | `/onboarding/verification/{pan,bank,ckyc,overview,retry}` | RBAC | `lib/kyc/verification-service.ts` + sandbox providers | `verification_cases`, `verification_review_events`, `onboarding_progress` | phase-18.x |
-| 6 | KYC maker-checker (verification cases) | `/onboarding/verification/review`, `/admin/kyc` | RBAC (segregation enforced in service) / `ADMIN:VIEW_KYC_QUEUE`, `ASSIGN_KYC_CASE` | `VerificationService.submitMakerReview/submitCheckerDecision` | `verification_cases`, `verification_review_events` | phase-18.1 |
-| 7 | Borrower onboarding application | `/onboarding/borrower`, `/onboarding/applications` | RBAC + `assertParticipantAuthority('BORROWER')` | `lib/onboarding/borrower.ts`, `lifecycle.ts` | `customer_onboarding_applications` (auto → `KYC_VERIFIED`) | phase-17 |
-| 8 | Underwriting | `/underwriting/{profile,applications,assess,review,evaluate/[id]}`, `/admin/underwriting` | RBAC / ADMIN | `lib/underwriting/service.ts`, `rule-engine.ts`, `affordability.ts` | `underwriting_policy_versions`, `borrower_financial_profiles`, `borrower_income_sources`, `borrower_liabilities`, `underwriting_applications`, `underwriting_assessments`, `underwriting_review_events` | phase-19.x |
-| 9 | Loan request (draft → submit → maker → checker) | `/loan-requests`, `/loan-requests/[id]/{submit,review,withdraw,resubmit,respond-info,events,readiness}`, `/loan-requests/eligibility` | RBAC + CSRF+ on mutations | `lib/loan-request/service.ts` | `borrower_loan_requests`, `loan_request_lifecycle_events` | phase-20.x |
-| 10 | Listing creation / publication | `POST /marketplace/listings`, `/marketplace/listings/[id]/{pause,resume,withdraw}`, `/admin/marketplace/listings/pending`, `/admin/marketplace/listings/[id]/review` | RBAC / ADMIN | `lib/marketplace/service.ts` | `marketplace_listings`, `listing_state_history` | phase-21.x |
-| 11 | Lender onboarding | `/onboarding/lender` | RBAC + `assertParticipantAuthority('LENDER')` | `lib/onboarding/lender.ts` (PAN, bank, AML screening, exposure / CA cert) | `customer_onboarding_applications` (stops at `KYC_IN_PROGRESS` / `KYC_REVIEW_REQUIRED`), `lender_profiles` | phase-24 |
-| 12 | Lender KYC approval | `/admin/compliance/cases`, `/admin/compliance/cases/[id]/decision` | RBAC | `lib/compliance/maker-checker.ts` (checker approval → `KYC_VERIFIED` and participant `ACTIVE`) | `compliance_cases`, `compliance_case_actions` | **Gap: nothing creates `compliance_cases`** |
-| 13 | Lender eligibility | (inside commitment) | — | `lib/compliance/eligibility/service.ts`, `policy-engine.ts` | `participant_eligibility_*`, `identity_records` (DOB: **no writer**) | phase-24, 24.1 |
-| 14 | Manual discovery (Model A) | `GET /marketplace/listings`, `/[id]`, `/eligibility`, `/[id]/borrower-identity` | RBAC (+ `assertLenderInvestmentAuthority` for identity) | `lib/marketplace/service.ts` | `marketplace_listings`, `borrower_identity_access_logs` | phase-21.1 |
-| 15 | Manual commitment | `/lender/commitments/preview`, `POST /lender/commitments`, `/lender/commitments/exposure` | RBAC | `lib/lender-commitment/service.ts`, `exposure-service.ts` | `lender_commitments`, `lender_commitment_lifecycle_events`, `lender_consent_records` | phase-22.x |
-| 16 | Confirm / withdraw commitment | `/lender/commitments/[id]/confirm`, `/[id]/withdraw` | RBAC + CSRF+ | same | same | phase-22.x |
-| 17 | Funding threshold / loan formation | `/operations/loan-formation/evaluations(/[id]/maker-review|checker-decision|revoke)`, `/loan-formation/readiness/[id]` | RBAC / ops roles | `lib/loan-formation/aggregation-service.ts`, `readiness-service.ts` | `loan_formation_readiness_evaluations`, `_audit_events` | phase-23.x |
-| 18 | CA net-worth certification | `/operations/ca-certifications/**` | RBAC / ops | `lib/compliance/ca-certification-service.ts` | `ca_certification_verification_cases` | phase-22.1 |
-| 19 | Agreements | `/agreements`, `/agreements/[id]/{publish,accept,reject,revise,readiness}` | RBAC | `lib/agreements/agreement-service.ts`, `readiness-service.ts` | `p2p_loan_agreements`, `_versions`, `_lender_participations`, `_acceptances`, `_readiness_evaluations`, `_audit_events` | phase-25.x |
-| 20 | Servicing | `/servicing/schedules/**`, `/servicing/loans/**`, `/servicing/payments/simulate`, `/servicing/payments/[id]/reverse`, `/servicing/delinquency/evaluate`, `/servicing/collections`, `/servicing/reconciliation/**`, `/servicing/evidence/**` | RBAC + CSRF+ | `lib/servicing/*` | `p2p_repayment_*`, `p2p_simulated_payment_*`, `p2p_lender_repayment_attributions`, `p2p_servicing_*`, `p2p_reconciliation_*`, `p2p_chronology_*`, `p2p_servicing_evidence_objects` | phase-26 |
-| 21 | Grievance / privacy | `/compliance/grievances`, `/privacy/requests`, `/admin/grievances`, `/admin/privacy` | RBAC / ADMIN | `lib/compliance/grievance.ts`, `lib/security/privacy-governance.ts` | `grievance_tickets`, `dpdp_data_subject_requests` | phase-34, phase-24-privacy |
-| 22 | Notifications | `/notifications`, `/notifications/webhook` | RBAC / HMAC | `lib/notifications/provider.ts` | `in_app_notifications`, `notification_delivery_logs` | phase-13.2 |
-
-## 2. Model A guard routes (verified static 403)
-
-| Route | Response |
-|---|---|
-| `GET/POST /api/fmpp/invest` | 403 `FMPP_AUTO_INVEST_PROHIBITED` / `FMPP_DECOMMISSIONED` |
-| `GET/POST /api/v1/marketplace/auto-invest` | 403 `AUTOMATED_POOLING_PROHIBITED` |
-| `GET/POST /api/v1/marketplace/pools` | 403 `AUTOMATED_POOLING_PROHIBITED` |
-| `POST /api/v1/lender/investments/commit` | 403 (deprecated in favour of `/lender/commitments`) |
-
-## 3. Legacy prototype routes (SQLite `lendenclub_p2p.db`)
-
-| Route | Entry guard | Behaviour | Concern |
-|---|---|---|---|
-| `POST /api/escrow/deposit` | **None** | Credits the SQLite wallet; writes a `COMPLETED` "UPI" transaction with a random reference | Customer wallet (AGENTS rule 3); payment marked complete without confirmation (rule 17); float money (rule 11) |
-| `POST /api/escrow/withdraw` | **None** | Debits the wallet; writes a `COMPLETED` "IMPS" row | Same |
-| `POST /api/marketplace/fund` | **None** | `fundLoanDirectly` from the wallet | Direct funding outside the Model A commitment controls |
-| `POST /api/borrower/apply` | **None** | Creates a SQLite loan "listed on marketplace" | Bypasses underwriting / maker-checker (prototype data only) |
-| `POST /api/kyc/verify` | **None** | Marks KYC "verified" in SQLite | Fake verification |
-| `POST /api/simulate/monthly-cycle` | **None** | Simulates EMI payouts | — |
-| `POST /api/pin` | None (rate-limited) | PIN lock / unlock; seeded PIN `1234` | — |
-| `GET /api/state` | Returns 401 without a session (own check) | Reads SQLite user / wallet / FMPP | — |
-| `POST /api/role/switch` | Blocked with 403 unless the dev persona switch is enabled | — | — |
-
-Callers: `src/context/P2PContext.tsx`, used by `app/layout.tsx`, `app/page.tsx`, `Navbar`, `Header`, `LockScreen`, `KycModal`, `StatementModal`, `LenderDashboard`, `MarketplaceView`, `FmppView`, `BorrowerDashboard`, `CustomerOnboardingFlow`.
-
-Impact boundary: these routes only touch the local SQLite file, not the PostgreSQL ledger. They are still served by any deployed instance and they contradict the platform's stated controls.
-
-## 4. Two onboarding state models (reconciliation needed)
-
-| Table | Written by | Read by |
-|---|---|---|
-| `onboarding_progress.state` (migration 019) | `VerificationService` (→ `KYC_VERIFIED` / `BANK_VERIFIED` once PAN and bank are verified) | `loan-request/service.ts`, `marketplace/service.ts` |
-| `customer_onboarding_applications.status` (migration 007) | `onboarding/borrower.ts` (auto `KYC_VERIFIED`), `onboarding/lender.ts` (→ `KYC_IN_PROGRESS` / `KYC_REVIEW_REQUIRED`), `maker-checker.ts` (→ `KYC_VERIFIED`) | `compliance/eligibility/service.ts` (commitment gate) |
-
-Result: a lender can show `BANK_VERIFIED` in `onboarding_progress` while the commitment gate still sees `KYC_REVIEW_REQUIRED`.
+Ledger: `journal_entries` / `journal_lines` (balanced, immutable, DB-enforced), `ledger_accounts`, `escrow_*` (accounts, transfer requests, statement imports, reconciliation). Idempotency: `idempotency_keys` and per-entity unique keys (e.g. notification event_key, cooling-off payout keys).
