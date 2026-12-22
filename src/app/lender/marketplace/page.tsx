@@ -69,9 +69,11 @@ export default function LenderMarketplacePage() {
   const [purpose, setPurpose] = useState<string>('ALL');
   const [funding, setFunding] = useState<string>('ALL');
   const [moreFilters, setMoreFilters] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<'list' | 'card'>('list');
 
   // Modal commitment workflow
   const [commitmentListing, setCommitmentListing] = useState<any | null>(null);
+  const [initialAmount, setInitialAmount] = useState<number | undefined>(undefined);
 
   const fetchListingsRequest = useCallback(() => {
     const params = new URLSearchParams();
@@ -152,7 +154,25 @@ export default function LenderMarketplacePage() {
           </span>
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-[var(--bkc-rule)] bg-[var(--bkc-surface-alt)] p-0.5" role="group" aria-label={tp('View mode')}>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                aria-pressed={viewMode === 'list'}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'list' ? 'bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-xs' : 'text-[var(--bkc-muted)] hover:text-[var(--bkc-ink)]'}`}
+              >
+                {tp('List')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('card')}
+                aria-pressed={viewMode === 'card'}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'card' ? 'bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-xs' : 'text-[var(--bkc-muted)] hover:text-[var(--bkc-ink)]'}`}
+              >
+                {tp('Cards')}
+              </button>
+            </div>
             <button
               onClick={fetchListings}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
@@ -336,9 +356,134 @@ export default function LenderMarketplacePage() {
           />
         ))}
 
-      {/* Listings Grid */}
+      {/* Listings: Compact sortable List view (desktop) or Card view */}
+      {!loading && !error && listings.length > 0 && viewMode === 'list' && (
+        <div className="hidden md:block rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[var(--bkc-canvas)] border-b border-[var(--bkc-rule)] text-xs font-bold uppercase tracking-wide text-[var(--bkc-muted)]">
+                <tr>
+                  <th className="px-4 py-3">
+                    <button type="button" onClick={() => setSortBy('internal_score')} className="hover:text-[var(--bkc-ink)]">
+                      {tp('Grade')}
+                    </button>
+                  </th>
+                  <th className="px-4 py-3">
+                    <button type="button" onClick={() => setSortBy('interest_rate_bps')} className="hover:text-[var(--bkc-ink)]">
+                      {tp('Rate')} {sortBy === 'interest_rate_bps' ? '↓' : ''}
+                    </button>
+                  </th>
+                  <th className="px-4 py-3">
+                    <button type="button" onClick={() => setSortBy('tenure_months')} className="hover:text-[var(--bkc-ink)]">
+                      {tp('Tenure')} {sortBy === 'tenure_months' ? '↑' : ''}
+                    </button>
+                  </th>
+                  <th className="px-4 py-3">
+                    <button type="button" onClick={() => setSortBy('funding_pct')} className="hover:text-[var(--bkc-ink)]">
+                      {tp('% Funded')} {sortBy === 'funding_pct' ? '↓' : ''}
+                    </button>
+                  </th>
+                  <th className="px-4 py-3">{tp('Closes on')}</th>
+                  <th className="px-4 py-3 text-right">{tp('Action')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--bkc-rule)]">
+                {listings.map((l: any) => {
+                  const targetPrincipal = Number(l.targetPrincipalPaise || 0) / 100;
+                  const remainingPrincipal = Number(l.remainingPrincipalPaise ?? l.targetPrincipalPaise ?? 0) / 100;
+                  const fundingPercent =
+                    typeof l.fundingPercentage === 'number'
+                      ? l.fundingPercentage
+                      : targetPrincipal > 0
+                      ? ((Number(l.fundedPrincipalPaise || 0) / 100) / targetPrincipal) * 100
+                      : 0;
+                  const interestRate = Number(l.interestRateBps || 0) / 100;
+                  const tenureMonths = Number(l.tenureMonths || 0);
+                  const borrowerCode = l.anonymizedBorrowerCode || `Opportunity #${l.id}`;
+                  const purpose = l.purposeCategory ? humanizeCode(l.purposeCategory) : 'Loan';
+                  const openModal = (preset?: number) => {
+                    setInitialAmount(preset);
+                    setCommitmentListing({
+                      ...l,
+                      targetPrincipalAmount: targetPrincipal,
+                      remainingPrincipalAmount: remainingPrincipal,
+                      interestRatePercent: interestRate,
+                    });
+                  };
+
+                  return (
+                    <tr key={l.id} className="hover:bg-[var(--bkc-canvas)]/70">
+                      <td className="px-4 py-3.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <RiskGradeBadge grade={l.riskGrade || ''} />
+                          <Link href={`/lender/marketplace/${l.id}`} className="font-bold text-[var(--bkc-ink)] hover:text-[var(--bkc-primary)] hover:underline">
+                            {borrowerCode}
+                          </Link>
+                        </div>
+                        <p className="text-xs text-[var(--bkc-muted)] mt-0.5">
+                          {tp(purpose)} · {formatInr(targetPrincipal)}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5 bkc-money text-[var(--bkc-credit)] whitespace-nowrap">
+                        {interestRate.toFixed(2)}{tp('% a year')}
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-[var(--bkc-ink)]">
+                        {tenureMonths > 0 ? tpv('{n} months', { n: tenureMonths }) : '—'}
+                      </td>
+                      <td className="px-4 py-3.5 min-w-[130px]">
+                        <div className="text-xs font-semibold text-[var(--bkc-ink)] mb-1">
+                          {fundingPercent.toFixed(1)}{tp('% funded')}
+                        </div>
+                        <div className="w-full bg-[var(--bkc-surface-alt)] rounded-full h-1.5 overflow-hidden">
+                          <div className="bg-[var(--bkc-primary)] h-1.5 rounded-full" style={{ width: `${Math.min(fundingPercent, 100)}%` }} />
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs text-[var(--bkc-muted)]">
+                        {l.expiresAt ? formatIndiaDate(l.expiresAt) : '—'}
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        {kycVerified === false ? (
+                          <Link href="/lender/kyc" className="inline-flex rounded-lg border border-[var(--bkc-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-soft)] whitespace-nowrap">
+                            {tp('Identity check')}
+                          </Link>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            {[500, 1000, 5000].map((chip) => {
+                              const disabled = remainingPrincipal > 0 && chip > remainingPrincipal;
+                              return (
+                                <button
+                                  key={chip}
+                                  type="button"
+                                  disabled={disabled}
+                                  onClick={() => openModal(chip)}
+                                  className="rounded-lg border border-[var(--bkc-rule-strong)] bg-[var(--bkc-surface)] px-2 py-1 text-xs font-semibold text-[var(--bkc-ink)] hover:border-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-soft)] disabled:opacity-40 whitespace-nowrap"
+                                >
+                                  {formatInr(chip)}
+                                </button>
+                              );
+                            })}
+                            <button
+                              type="button"
+                              onClick={() => openModal(undefined)}
+                              className="rounded-lg bg-[var(--bkc-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--bkc-primary-hover)] whitespace-nowrap"
+                            >
+                              {tp('Lend')}
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Listings Grid (shown on mobile always, and on desktop when Cards is selected) */}
       {!loading && !error && listings.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+        <div className={`${viewMode === 'list' ? 'md:hidden ' : ''}grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6`}>
           {listings.map((l: any) => {
             const targetPrincipal = Number(l.targetPrincipalPaise || 0) / 100;
             const remainingPrincipal = Number(l.remainingPrincipalPaise ?? l.targetPrincipalPaise ?? 0) / 100;
@@ -442,19 +587,41 @@ export default function LenderMarketplacePage() {
                       {tp('Finish your identity check to fund loans')}
                     </Link>
                   ) : (
-                  <button
-                    onClick={() =>
-                      setCommitmentListing({
-                        ...l,
-                        targetPrincipalAmount: targetPrincipal,
-                        remainingPrincipalAmount: remainingPrincipal,
-                        interestRatePercent: interestRate,
-                      })
-                    }
-                    className="flex-1 min-w-[140px] rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-                  >
-                    {tp('Fund this loan')}
-                  </button>
+                  <div className="flex-1 flex flex-wrap gap-1.5">
+                    {[500, 1000, 5000].map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        disabled={remainingPrincipal > 0 && chip > remainingPrincipal}
+                        onClick={() => {
+                          setInitialAmount(chip);
+                          setCommitmentListing({
+                            ...l,
+                            targetPrincipalAmount: targetPrincipal,
+                            remainingPrincipalAmount: remainingPrincipal,
+                            interestRatePercent: interestRate,
+                          });
+                        }}
+                        className="rounded-lg border border-[var(--bkc-rule-strong)] bg-[var(--bkc-surface)] px-2.5 py-2 text-xs font-semibold text-[var(--bkc-ink)] hover:border-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-soft)] disabled:opacity-40"
+                      >
+                        {formatInr(chip)}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => {
+                        setInitialAmount(undefined);
+                        setCommitmentListing({
+                          ...l,
+                          targetPrincipalAmount: targetPrincipal,
+                          remainingPrincipalAmount: remainingPrincipal,
+                          interestRatePercent: interestRate,
+                        });
+                      }}
+                      className="flex-1 min-w-[90px] rounded-lg bg-[var(--bkc-primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--bkc-primary-hover)]"
+                    >
+                      {tp('Lend')}
+                    </button>
+                  </div>
                   )}
                 </div>
               </div>
@@ -467,8 +634,12 @@ export default function LenderMarketplacePage() {
       {commitmentListing && (
         <LenderCommitmentWorkflowModal
           isOpen={Boolean(commitmentListing)}
-          onClose={() => setCommitmentListing(null)}
+          onClose={() => {
+            setCommitmentListing(null);
+            setInitialAmount(undefined);
+          }}
           listing={commitmentListing}
+          initialAmountRupees={initialAmount}
           onCommitmentSuccess={() => {
             // Keep the window open on its "Done" step; just refresh funding progress behind it.
             fetchListings();

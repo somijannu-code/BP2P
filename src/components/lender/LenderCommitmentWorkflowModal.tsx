@@ -30,6 +30,7 @@ export interface LenderCommitmentWorkflowModalProps {
   isOpen: boolean;
   onClose: () => void;
   listing: any;
+  initialAmountRupees?: number;
   onCommitmentSuccess?: () => void;
 }
 
@@ -44,6 +45,7 @@ export function LenderCommitmentWorkflowModal({
   isOpen,
   onClose,
   listing,
+  initialAmountRupees,
   onCommitmentSuccess,
 }: LenderCommitmentWorkflowModalProps) {
   const { tp, tpv } = useI18n();
@@ -81,7 +83,12 @@ export function LenderCommitmentWorkflowModal({
       setConsentSingleBorrowerCap(false);
       setConsentAggregateCap(false);
       const remaining = Number(listing?.remainingPrincipalAmount || 0);
-      setAmountRupees(Math.min(10000, Math.max(1000, remaining)));
+      const preferred =
+        typeof initialAmountRupees === 'number' && initialAmountRupees >= 100
+          ? initialAmountRupees
+          : 10000;
+      const cap = remaining > 0 ? Math.min(50000, remaining) : 50000;
+      setAmountRupees(Math.max(100, Math.min(preferred, cap)));
     }
   }
 
@@ -356,24 +363,28 @@ export function LenderCommitmentWorkflowModal({
             <div className="space-y-1.5">
               <span className="text-sm font-medium text-ink-muted">{tp('Quick amounts')}</span>
               <div className="flex flex-wrap gap-2">
-                {[1000, 5000, 10000, 25000, 50000].map((amt) => (
-                  <button
-                    key={amt}
-                    type="button"
-                    onClick={() => {
-                      setAmountRupees(amt);
-                      setError(null);
-                    }}
-                    aria-pressed={amountRupees === amt}
-                    className={`px-2.5 py-1 rounded-md text-sm font-medium transition-colors ${
-                      amountRupees === amt
-                        ? 'bg-brand-600 text-white font-bold'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
-                    }`}
-                  >
-                    {formatInr(amt)}
-                  </button>
-                ))}
+                {[500, 1000, 5000, 10000, 25000, 50000].map((amt) => {
+                  const disabled = remainingPrincipal > 0 && amt > remainingPrincipal;
+                  return (
+                    <button
+                      key={amt}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        setAmountRupees(amt);
+                        setError(null);
+                      }}
+                      aria-pressed={amountRupees === amt}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                        amountRupees === amt
+                          ? 'bg-[var(--bkc-primary)] text-white font-bold'
+                          : 'bg-[var(--bkc-surface-alt)] text-[var(--bkc-ink)] hover:bg-[var(--bkc-primary-soft)]'
+                      }`}
+                    >
+                      {formatInr(amt)}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

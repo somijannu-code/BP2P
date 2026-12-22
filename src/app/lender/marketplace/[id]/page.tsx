@@ -42,6 +42,7 @@ export default function OpportunityDetailPage() {
   const kycVerified = useLenderKycVerified();
   const [error, setError] = useState<string | null>(null);
   const [isCommitModalOpen, setIsCommitModalOpen] = useState<boolean>(false);
+  const [selectedPreset, setSelectedPreset] = useState<number | undefined>(undefined);
   const [insightsKey, setInsightsKey] = useState<number>(0);
 
   const fetchDetailsRequest = useCallback(() => {
@@ -277,13 +278,37 @@ export default function OpportunityDetailPage() {
                 {tp("Finish your identity check to fund loans")}
               </Link>
             ) : (
-            <button
-              onClick={() => setIsCommitModalOpen(true)}
-              className="w-full py-3 rounded-xl text-base font-semibold bg-brand-600 text-white hover:bg-brand-700 flex items-center justify-center gap-2"
-            >
-              <Coins className="w-4 h-4" aria-hidden="true" />
-              {tp('Fund this loan')}
-            </button>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap gap-2">
+                {[500, 1000, 5000].map((chip) => {
+                  const disabled = remainingPrincipal > 0 && chip > remainingPrincipal;
+                  return (
+                    <button
+                      key={chip}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        setSelectedPreset(chip);
+                        setIsCommitModalOpen(true);
+                      }}
+                      className="flex-1 min-w-[76px] rounded-xl border border-[var(--bkc-rule-strong)] bg-[var(--bkc-surface)] px-3 py-2.5 text-sm font-semibold text-[var(--bkc-ink)] hover:border-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-soft)] disabled:opacity-40 bkc-touch-target"
+                    >
+                      {formatInr(chip)}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                onClick={() => {
+                  setSelectedPreset(undefined);
+                  setIsCommitModalOpen(true);
+                }}
+                className="w-full py-3 rounded-xl text-base font-semibold bg-[var(--bkc-primary)] text-white hover:bg-[var(--bkc-primary-hover)] flex items-center justify-center gap-2 bkc-touch-target"
+              >
+                <Coins className="w-4 h-4" aria-hidden="true" />
+                {tp('Lend')}
+              </button>
+            </div>
             )}
 
             <ul className="text-sm text-ink-muted space-y-1">
@@ -302,7 +327,11 @@ export default function OpportunityDetailPage() {
       {isCommitModalOpen && (
         <LenderCommitmentWorkflowModal
           isOpen={isCommitModalOpen}
-          onClose={() => setIsCommitModalOpen(false)}
+          onClose={() => {
+            setIsCommitModalOpen(false);
+            setSelectedPreset(undefined);
+          }}
+          initialAmountRupees={selectedPreset}
           listing={{
             ...opp,
             targetPrincipalAmount: targetPrincipal,
