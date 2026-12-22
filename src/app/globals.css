@@ -5,15 +5,15 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Phase 66 design system — "the open ledger". */
+/* Harbor Blue-Teal design system */
 :root {
-  --foreground-rgb: 14, 42, 71; /* ink */
-  --background-rgb: 246, 248, 251; /* paper */
+  --foreground-rgb: 10, 34, 57; /* ink */
+  --background-rgb: 242, 247, 250; /* paper */
 }
 
 .dark {
-  --foreground-rgb: 241, 245, 249;
-  --background-rgb: 11, 15, 25;
+  --foreground-rgb: 240, 246, 250;
+  --background-rgb: 8, 17, 27;
 }
 
 body {
@@ -33,9 +33,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Visible keyboard focus everywhere, in the action colour. */
+/* Headings use the self-hosted Plus Jakarta Sans display face with tight tracking. */
+h1, h2, h3 {
+  font-family: var(--font-heading), var(--font-body), "Anek Latin Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Visible keyboard focus everywhere, in the Bankscart blue-teal action colour. */
 :where(a, button, input, select, textarea, summary, [role='button'], [tabindex]):focus-visible {
-  outline: 2px solid #026bc5;
+  outline: 2px solid #0b6380;
   outline-offset: 2px;
 }
 

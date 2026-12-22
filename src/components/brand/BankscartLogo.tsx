@@ -31,9 +31,11 @@ export function BankscartLogo({
     tone === 'dark'
       ? 'text-white'
       : tone === 'light'
-      ? 'text-[#0B1F3A]'
-      : 'text-[#0B1F3A] dark:text-white';
-  const markBg = tone === 'dark' ? '#1E3A5F' : '#0B57D0';
+      ? 'text-[#0A2239]'
+      : 'text-[#0A2239] dark:text-white';
+  const gradId = tone === 'dark' ? 'bkc-mark-grad-dark' : 'bkc-mark-grad-light';
+  const gradStart = tone === 'dark' ? '#174463' : '#0D5E82';
+  const gradEnd = tone === 'dark' ? '#0F6270' : '#0A7380';
 
   const markSvg = (
     <svg
@@ -44,9 +46,15 @@ export function BankscartLogo({
       aria-hidden="true"
       className="shrink-0"
     >
-      <rect width="32" height="32" rx="8" fill={markBg} />
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={gradStart} />
+          <stop offset="100%" stopColor={gradEnd} />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="9" fill={`url(#${gradId})`} />
       <rect x="8" y="8" width="6.5" height="16" rx="2" fill="#FFFFFF" />
-      <rect x="17.5" y="8" width="6.5" height="9.5" rx="2" fill="#93C5FD" />
+      <rect x="17.5" y="8" width="6.5" height="9.5" rx="2" fill="#99DCE6" />
       <rect x="17.5" y="19.5" width="6.5" height="4.5" rx="2" fill="#FFFFFF" />
     </svg>
   );

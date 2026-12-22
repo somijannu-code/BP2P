@@ -160,7 +160,7 @@ export function PortalShell({
   return (
     <div className="bkc-shell min-h-screen flex flex-col">
       <SandboxRibbon />
-      <header className="sticky top-0 z-40 border-b border-[var(--bkc-rule)] bg-[var(--bkc-surface)]/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-[var(--bkc-rule)] bg-[var(--bkc-surface)]/95 backdrop-blur-md shadow-[0_1px_2px_rgba(10,34,57,0.03)]">
         <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -192,7 +192,7 @@ export function PortalShell({
             {primaryAction && (
               <Link
                 href={primaryAction.href}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-[var(--bkc-primary)] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[var(--bkc-primary-hover)] transition-colors"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bkc-btn-gradient px-4 py-2 text-sm font-semibold text-white"
               >
                 {primaryAction.icon}
                 {primaryAction.label}

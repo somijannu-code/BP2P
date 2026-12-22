@@ -1,6 +1,21 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
+import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
+
+const fontHeading = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['500', '600', '700', '800'],
+  variable: '--font-heading',
+  display: 'swap',
+});
+
+const fontBody = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-body',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_BASE_URL || 'https://app.bankscart.com'),
@@ -42,7 +57,7 @@ export default async function RootLayout({
   // Phase 63: per-request CSP nonce set by middleware (makes every page request-rendered).
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${fontHeading.variable} ${fontBody.variable}`} suppressHydrationWarning>
       <head>
         <script
           nonce={nonce}
@@ -60,7 +75,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen bg-paper dark:bg-[#0B0F19] text-ink dark:text-slate-100 antialiased selection:bg-brand-600 selection:text-white">
+      <body className="min-h-screen bg-[var(--bkc-canvas)] text-[var(--bkc-ink)] font-sans antialiased selection:bg-[var(--bkc-primary)] selection:text-white">
         {children}
       </body>
     </html>

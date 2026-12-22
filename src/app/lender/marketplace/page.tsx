@@ -28,6 +28,9 @@ import { LenderCommitmentWorkflowModal } from '@/components/lender/LenderCommitm
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Money } from '@/components/ui/Money';
+import { Amount } from '@/components/ui/Amount';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SkeletonList } from '@/components/ui/Skeleton';
 import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
 import { INCOME_BRACKETS } from '@/lib/marketplace/taxonomy';
 import { useI18n } from '@/lib/i18n/client';
@@ -161,24 +164,16 @@ export default function LenderMarketplacePage() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-[var(--bkc-rule)] bg-[var(--bkc-surface-alt)] p-0.5" role="group" aria-label={tp('View mode')}>
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                aria-pressed={viewMode === 'list'}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'list' ? 'bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-xs' : 'text-[var(--bkc-muted)] hover:text-[var(--bkc-ink)]'}`}
-              >
-                {tp('List')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('card')}
-                aria-pressed={viewMode === 'card'}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'card' ? 'bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-xs' : 'text-[var(--bkc-muted)] hover:text-[var(--bkc-ink)]'}`}
-              >
-                {tp('Cards')}
-              </button>
-            </div>
+            <SegmentedControl<'list' | 'card'>
+              ariaLabel={tp('View mode')}
+              size="sm"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: 'list', label: tp('List') },
+                { value: 'card', label: tp('Cards') },
+              ]}
+            />
             <button
               onClick={fetchListings}
               className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
@@ -193,7 +188,7 @@ export default function LenderMarketplacePage() {
 
 
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="bkc-card p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <div>
           <label htmlFor="mk-search" className="block text-sm font-medium text-ink-soft mb-1">{tp('Search by purpose or code')}</label>
           <div className="relative">
@@ -324,34 +319,35 @@ export default function LenderMarketplacePage() {
       {error && <LenderErrorState title={t('l.mkt.loadError')} message={error} onRetry={fetchListings} />}
 
       {/* Loading state */}
-      {loading && !error && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 animate-pulse">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-64 rounded-xl bg-slate-200 dark:bg-slate-800" />
-          ))}
-        </div>
-      )}
+      {loading && !error && <SkeletonList rows={4} />}
 
       {/* Empty state: say plainly whether nothing is open, or the filters hide everything */}
       {!loading && !error && listings.length === 0 &&
         (filtersActive ? (
           <EmptyState
-            icon={<Filter className="w-6 h-6" />}
+            illustration="loans"
             title={t('l.mkt.noMatchTitle')}
             description={t('l.mkt.noMatchBody')}
             action={{ label: tp('Clear filters'), onClick: clearFilters }}
           />
         ) : (
           <EmptyState
-            icon={<Search className="w-6 h-6" />}
+            illustration="loans"
             title={t('l.mkt.noneTitle')}
             description={t('l.mkt.noneBody')}
           />
         ))}
 
+      {/* Risk note beside contractual interest rates */}
+      {!loading && !error && listings.length > 0 && (
+        <p className="text-xs text-[var(--bkc-muted)] px-1">
+          {tp('P2P lending carries risk, including loss of principal.')}
+        </p>
+      )}
+
       {/* Listings: Compact sortable List view (desktop) or Card view */}
       {!loading && !error && listings.length > 0 && viewMode === 'list' && (
-        <div className="hidden md:block rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] overflow-hidden">
+        <div className="hidden md:block rounded-2xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] shadow-[var(--bkc-shadow-sm)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-[var(--bkc-canvas)] border-b border-[var(--bkc-rule)] text-xs font-semibold text-[var(--bkc-muted)]">
@@ -458,7 +454,7 @@ export default function LenderMarketplacePage() {
                             <button
                               type="button"
                               onClick={() => openModal(undefined)}
-                              className="rounded-lg bg-[var(--bkc-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--bkc-primary-hover)] whitespace-nowrap"
+                              className="rounded-xl bkc-btn-gradient px-3.5 py-1.5 text-xs font-semibold text-white whitespace-nowrap"
                             >
                               {tp('Lend')}
                             </button>
@@ -495,7 +491,7 @@ export default function LenderMarketplacePage() {
             return (
               <div
                 key={l.id}
-                className="min-w-0 flex flex-col justify-between space-y-4 rounded-xl border border-rule bg-white p-5 hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-800"
+                className="bkc-card min-w-0 flex flex-col justify-between space-y-4 p-5 hover:border-[var(--bkc-primary)]/50 hover:shadow-[var(--bkc-shadow-md)]"
               >
                 <div className="space-y-3 min-w-0">
                   {/* Top Bar: Grade & Anonymized Code */}
@@ -528,7 +524,7 @@ export default function LenderMarketplacePage() {
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                     <div className="min-w-0">
                       <span className="text-xs font-medium text-ink-muted block">{tp('Loan amount')}</span>
-                      <Money rupees={targetPrincipal} size="md" />
+                      <Amount rupees={targetPrincipal} size="md" />
                     </div>
                     <div className="min-w-0">
                       <span className="text-xs font-medium text-ink-muted block">{tp('Interest')}</span>
@@ -610,7 +606,7 @@ export default function LenderMarketplacePage() {
                           interestRatePercent: interestRate,
                         });
                       }}
-                      className="flex-1 min-w-[90px] rounded-lg bg-[var(--bkc-primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--bkc-primary-hover)]"
+                      className="flex-1 min-w-[90px] rounded-xl bkc-btn-gradient px-4 py-2 text-sm font-semibold text-white"
                     >
                       {tp('Lend')}
                     </button>

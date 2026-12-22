@@ -60,7 +60,7 @@ export function Modal({
       aria-modal="true"
       aria-labelledby="modal-title"
       aria-describedby={description ? 'modal-desc' : undefined}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#08111b]/65 backdrop-blur-[2px]"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -68,18 +68,21 @@ export function Modal({
       <div
         ref={modalRef}
         className={cn(
-          'w-full bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden flex flex-col max-h-[90vh]',
+          'bkc-sheet-enter w-full bg-[var(--bkc-surface)] rounded-t-[20px] sm:rounded-[20px] border border-[var(--bkc-rule)] shadow-[var(--bkc-shadow-lg)] overflow-hidden flex flex-col max-h-[88vh] sm:max-h-[90vh]',
           maxWidths[maxWidth]
         )}
       >
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
+          <span className="h-1 w-10 rounded-full bg-[var(--bkc-rule-strong)]" />
+        </div>
         {/* Header */}
-        <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between shrink-0">
+        <div className="p-5 border-b border-[var(--bkc-rule)] flex items-start justify-between shrink-0">
           <div>
-            <h2 id="modal-title" className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            <h2 id="modal-title" className="text-base font-bold text-[var(--bkc-ink)] tracking-tight">
               {title}
             </h2>
             {description && (
-              <p id="modal-desc" className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p id="modal-desc" className="text-xs text-[var(--bkc-muted)] mt-1">
                 {description}
               </p>
             )}
@@ -88,20 +91,20 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="p-1.5 rounded-xl text-[var(--bkc-muted)] hover:text-[var(--bkc-ink)] hover:bg-[var(--bkc-surface-alt)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bkc-primary)]"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="p-5 overflow-y-auto flex-1 text-slate-700 dark:text-slate-300 text-xs sm:text-sm">
+        <div className="p-5 overflow-y-auto flex-1 text-[var(--bkc-body)] text-xs sm:text-sm">
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0F19]/60 shrink-0 flex items-center justify-end gap-2.5">
+          <div className="p-4 border-t border-[var(--bkc-rule)] bg-[var(--bkc-surface-alt)]/50 shrink-0 flex items-center justify-end gap-2.5">
             {footer}
           </div>
         )}

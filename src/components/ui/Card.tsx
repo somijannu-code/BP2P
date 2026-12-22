@@ -7,13 +7,13 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Card({ className, variant = 'default', children, ...props }: CardProps) {
   const variants = {
-    default: 'bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs',
-    muted: 'bg-slate-50 dark:bg-[#0B0F19]/60 border border-slate-200 dark:border-slate-800/80',
-    outline: 'bg-transparent border border-slate-300 dark:border-slate-700',
+    default: 'bg-[var(--bkc-surface)] border border-[var(--bkc-rule)] shadow-[var(--bkc-shadow-sm)]',
+    muted: 'bg-[var(--bkc-surface-alt)]/70 border border-[var(--bkc-rule)]',
+    outline: 'bg-transparent border border-[var(--bkc-rule-strong)]',
   };
 
   return (
-    <div className={cn('rounded-xl transition-colors', variants[variant], className)} {...props}>
+    <div className={cn('rounded-2xl transition-colors', variants[variant], className)} {...props}>
       {children}
     </div>
   );

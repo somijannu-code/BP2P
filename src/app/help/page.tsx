@@ -39,7 +39,7 @@ export default async function HelpPage() {
   return (
     <LanguageProvider initialLang={lang} persist={false}>
     <main id="main" className="mx-auto max-w-3xl space-y-8 px-4 py-10 sm:px-6">
-      <header className="space-y-2">
+      <header className="bkc-card p-6 space-y-3">
         <p><Link href="/" aria-label="Bankscart home" className="inline-flex rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"><BankscartLogo variant="full" size="sm" /></Link></p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-3xl font-semibold text-ink dark:text-white">{t('help.title')}</h1>

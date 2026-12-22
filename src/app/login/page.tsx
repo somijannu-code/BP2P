@@ -10,9 +10,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
+import { WelcomeIllustration } from '@/components/ui/Illustrations';
+import { Toast } from '@/components/ui/Toast';
 import { resolvePostLoginRedirect } from '@/lib/auth/portal-routing';
 import { LanguageSwitch, useI18n } from '@/lib/i18n/client';
-import { AlertTriangle, KeyRound, Loader2, Lock, ShieldCheck } from 'lucide-react';
+import { KeyRound, Loader2, Lock, ShieldCheck } from 'lucide-react';
 
 type Step = 'credentials' | 'mfa';
 
@@ -127,32 +129,35 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative min-h-screen flex items-center justify-center bg-paper dark:bg-[#0B0F19] px-3 sm:px-4 py-8 sm:py-12 overflow-x-clip overflow-y-auto">
-      <div className="pointer-events-none absolute inset-0 ledger-grid-bg opacity-70 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_78%)]" aria-hidden="true" />
-      <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-72 w-[36rem] max-w-full rounded-full bg-brand-500/10 blur-3xl" aria-hidden="true" />
+    <main className="relative min-h-screen flex items-center justify-center bg-[var(--bkc-canvas)] px-3 sm:px-4 py-8 sm:py-12 overflow-x-clip overflow-y-auto">
+      <div className="pointer-events-none absolute inset-0 ledger-grid-bg opacity-60 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_78%)]" aria-hidden="true" />
+      <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-80 w-[36rem] max-w-full rounded-full bg-[var(--bkc-primary)]/12 blur-3xl" aria-hidden="true" />
 
       <div className="relative w-full max-w-md space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href="/" aria-label={tp('Bankscart home')} className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+          <Link href="/" aria-label={tp('Bankscart home')} className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bkc-primary)]">
             <BankscartLogo variant="full" size="md" />
           </Link>
           <LanguageSwitch />
         </div>
 
-        <div className="rounded-2xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] shadow-xl shadow-brand-950/5 overflow-hidden">
-          <div className="h-1 bg-gradient-to-r from-[var(--bkc-primary)] via-brand-500 to-sky-400" aria-hidden="true" />
+        <div className="rounded-[20px] border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] shadow-[var(--bkc-shadow-lg)] overflow-hidden">
+          <div className="h-1.5" style={{ background: 'var(--bkc-primary-gradient)' }} aria-hidden="true" />
           <div className="p-5 sm:p-8">
-            <div className="flex items-center gap-2.5 mb-1.5">
-              <div className="w-8 h-8 rounded-lg bg-brand-50 dark:bg-brand-950/70 text-[var(--bkc-primary)] dark:text-brand-300 flex items-center justify-center shrink-0">
-                {step === 'credentials' ? (
-                  <Lock className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <KeyRound className="w-4 h-4" aria-hidden="true" />
-                )}
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[var(--bkc-primary-soft)] text-[var(--bkc-primary)] flex items-center justify-center shrink-0">
+                  {step === 'credentials' ? (
+                    <Lock className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <KeyRound className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </div>
+                <h1 className="text-xl font-bold text-[var(--bkc-ink)] tracking-tight truncate">
+                  {step === 'credentials' ? tp('Sign in to Bankscart') : tp('Two-step verification')}
+                </h1>
               </div>
-              <h1 className="text-xl font-bold text-ink dark:text-slate-100 tracking-tight">
-                {step === 'credentials' ? tp('Sign in to Bankscart') : tp('Two-step verification')}
-              </h1>
+              <WelcomeIllustration size={52} className="hidden sm:block shrink-0" />
             </div>
             <p className="text-xs text-[var(--bkc-muted)] mb-6">
               {step === 'credentials'
@@ -161,13 +166,7 @@ export default function LoginPage() {
             </p>
 
             {error && (
-              <div
-                role="alert"
-                className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-800 dark:text-rose-200"
-              >
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{error}</span>
-              </div>
+              <Toast tone="error" message={error} className="mb-4 text-xs" />
             )}
 
             <form onSubmit={submit} className="space-y-4" noValidate>
@@ -235,7 +234,7 @@ export default function LoginPage() {
                 disabled={
                   submitting || (step === 'credentials' ? !email || !password : totpCode.length !== 6)
                 }
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2.5 min-h-[44px] text-sm font-semibold text-white shadow-sm shadow-brand-600/20 transition-all cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bkc-btn-gradient disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2.5 min-h-[46px] text-sm font-semibold text-white cursor-pointer"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 {step === 'credentials' ? tp('Continue') : tp('Verify and sign in')}

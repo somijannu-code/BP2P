@@ -1,6 +1,7 @@
 'use client';
 import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
+import { IdentityCheckIllustration } from '@/components/ui/Illustrations';
 
 // =============================================================================
 // Bankscart Institutional Lender KYC & Identity Verification Center
@@ -126,7 +127,7 @@ export default function LenderKycPage() {
           <div className="flex items-center gap-2">
             <Link
               href="/lender/onboarding"
-              className="px-3.5 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700"
+              className="px-4 py-2 rounded-xl text-sm font-semibold bkc-btn-gradient text-white"
             >
               {profile.kycStatus === 'VERIFIED' ? 'Update my details' : 'Start identity check'}
             </Link>
@@ -142,6 +143,13 @@ export default function LenderKycPage() {
         }
       />
 
+      <div className="bkc-card flex flex-col sm:flex-row sm:items-center gap-4 p-4 sm:p-5">
+        <IdentityCheckIllustration size={76} className="shrink-0" />
+        <p className="text-sm text-[var(--bkc-body)] leading-relaxed">
+          {tp('We confirm your PAN, Aadhaar and bank account before you can lend.')}
+        </p>
+      </div>
+
       <IdentityWorkflowPanel />
 
       <RulesDisclosure title={tp('How these checks work')}>
@@ -155,7 +163,7 @@ export default function LenderKycPage() {
       {/* The four checks */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* 1. PAN Verification */}
-        <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+        <div className="bkc-card p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="p-2.5 rounded-lg bg-brand-50 dark:bg-brand-950 text-brand-600">

@@ -365,6 +365,7 @@ export interface LenderEmptyStateProps {
   actionText?: string;
   actionHref?: string;
   icon?: React.ReactNode;
+  illustration?: 'portfolio' | 'loans' | 'error' | 'identity' | 'success' | 'welcome';
 }
 
 export function LenderEmptyState({
@@ -373,12 +374,14 @@ export function LenderEmptyState({
   actionText,
   actionHref,
   icon,
+  illustration,
 }: LenderEmptyStateProps) {
   return (
     <EmptyState
       title={title}
       description={description}
-      icon={icon || <FileText className="w-6 h-6" />}
+      illustration={illustration}
+      icon={!illustration ? (icon || <FileText className="w-6 h-6" />) : undefined}
       action={actionText && actionHref ? { label: actionText, href: actionHref } : undefined}
     />
   );

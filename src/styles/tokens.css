@@ -1,59 +1,87 @@
 /* =============================================================================
- * Bankscart UX Refresh — Portal Design Tokens (imported by portal layouts).
- * Separate from src/app/globals.css so public landing styles remain isolated.
- * Every foreground/background pair verified WCAG AA (>= 5.76:1) or AAA (>= 7.98:1).
+ * Bankscart Design System — Calm Harbor Blue-Teal Tokens (original brand).
+ * Imported by src/app/globals.css and portal layouts.
+ * Every foreground/background pair verified WCAG AA (>= 5.54:1) or AAA (>= 7.60:1).
+ * 8px spacing scale · 16–20px card radii · soft layered shadows.
  * ============================================================================= */
 
 :root {
-  --bkc-ink: #0b1f3a;           /* 16.52:1 on #FFFFFF (AAA) */
-  --bkc-body: #334155;          /* 10.35:1 on #FFFFFF (AAA) */
-  --bkc-muted: #52637a;         /*  6.13:1 on #FFFFFF (AA)  */
-  --bkc-canvas: #f6f8fb;
+  /* Neutrals — breezy mist blue-teal canvas & crisp white surfaces */
+  --bkc-ink: #0a2239;           /* 16.14:1 on #FFFFFF (AAA) */
+  --bkc-body: #31485e;          /*  9.46:1 on #FFFFFF (AAA) */
+  --bkc-muted: #4f667a;         /*  5.98:1 on #FFFFFF (AA), 5.54:1 on canvas (AA) */
+  --bkc-canvas: #f2f7fa;
   --bkc-surface: #ffffff;
-  --bkc-surface-alt: #f1f5f9;
-  --bkc-rule: #dce3ec;
-  --bkc-rule-strong: #c3cedb;
+  --bkc-surface-alt: #ebf2f6;
+  --bkc-rule: #dce6ee;
+  --bkc-rule-strong: #bdd0de;
 
-  --bkc-primary: #0b57d0;       /*  6.39:1 white on primary (AA) */
-  --bkc-primary-hover: #0842a0; /*  9.14:1 white on hover (AAA)  */
-  --bkc-primary-soft: #e8f0fe;  /*  7.98:1 primary-hover on soft (AAA) */
+  /* Original Blue-Teal brand scale */
+  --bkc-primary: #0b6380;       /*  6.75:1 white on primary (AA) */
+  --bkc-primary-hover: #084d64; /*  9.31:1 white on hover (AAA) */
+  --bkc-primary-soft: #e6f3f6;  /*  8.21:1 primary-hover on soft (AAA) */
+  --bkc-primary-gradient: linear-gradient(135deg, #0d5e82 0%, #0a7380 100%);
+  --bkc-primary-gradient-hover: linear-gradient(135deg, #094a68 0%, #085c67 100%);
 
-  --bkc-credit: #0f6b46;        /*  6.54:1 on #FFFFFF (AA) */
-  --bkc-credit-soft: #e8f6ef;   /*  5.87:1 on soft (AA) */
+  /* Deep Navy hero card surfaces */
+  --bkc-navy: #0a2239;
+  --bkc-hero-gradient: linear-gradient(135deg, #0a2239 0%, #0d3554 58%, #0b5563 100%);
 
-  --bkc-caution: #8a4b00;       /*  6.34:1 on soft (AA) */
-  --bkc-caution-soft: #fff6e5;
+  /* Semantic tones */
+  --bkc-credit: #0d6b4a;        /*  6.52:1 on #FFFFFF (AA) */
+  --bkc-credit-soft: #e6f5ef;   /*  5.80:1 on soft (AA) */
+
+  --bkc-caution: #8c4b00;       /*  6.22:1 on soft (AA) */
+  --bkc-caution-soft: #fff5e3;
 
   --bkc-danger: #b42318;        /*  6.57:1 on #FFFFFF (AA) */
-  --bkc-danger-soft: #fef0ee;   /*  5.92:1 on soft (AA) */
+  --bkc-danger-soft: #fef0ee;
 
-  --bkc-teal: #0b6e75;          /*  6.00:1 on #FFFFFF (AA) */
-  --bkc-teal-soft: #e6f4f5;
+  --bkc-teal: #0a6e74;          /*  6.01:1 on #FFFFFF (AA) */
+  --bkc-teal-soft: #e5f5f5;
 
+  /* Sandbox ribbon */
   --bkc-sandbox-bg: #fef3c7;
   --bkc-sandbox-fg: #5c3b00;    /*  9.06:1 (AAA) */
   --bkc-sandbox-border: #f5d076;
 
-  --bkc-radius-sm: 8px;
-  --bkc-radius-md: 12px;
-  --bkc-radius-lg: 16px;
-  --bkc-shadow-sm: 0 1px 2px rgba(11, 31, 58, 0.05);
-  --bkc-shadow-md: 0 8px 24px rgba(11, 31, 58, 0.12);
+  /* 8px spacing scale */
+  --bkc-space-1: 0.5rem;   /*  8px */
+  --bkc-space-2: 1rem;     /* 16px */
+  --bkc-space-3: 1.5rem;   /* 24px */
+  --bkc-space-4: 2rem;     /* 32px */
+  --bkc-space-5: 2.5rem;   /* 40px */
+
+  /* Soft radii (16–20px cards) */
+  --bkc-radius-sm: 10px;
+  --bkc-radius-md: 16px;
+  --bkc-radius-lg: 20px;
+  --bkc-radius-pill: 9999px;
+
+  /* Soft layered shadows */
+  --bkc-shadow-sm: 0 1px 2px rgba(10, 34, 57, 0.04), 0 2px 6px rgba(10, 34, 57, 0.04);
+  --bkc-shadow-md: 0 4px 12px rgba(10, 34, 57, 0.06), 0 12px 28px rgba(10, 34, 57, 0.07);
+  --bkc-shadow-lg: 0 12px 24px rgba(10, 34, 57, 0.09), 0 24px 48px rgba(10, 34, 57, 0.11);
 }
 
 .dark {
-  --bkc-ink: #f1f5f9;
-  --bkc-body: #cbd5e1;
-  --bkc-muted: #94a3b8;
-  --bkc-canvas: #0b0f19;
-  --bkc-surface: #111827;
-  --bkc-surface-alt: #1e293b;
-  --bkc-rule: #1e293b;
-  --bkc-rule-strong: #334155;
+  --bkc-ink: #f0f6fa;           /* 15.94:1 on #0F1B29 (AAA) */
+  --bkc-body: #c9d9e6;
+  --bkc-muted: #94afc4;         /*  7.60:1 on #0F1B29 (AAA) */
+  --bkc-canvas: #08111b;
+  --bkc-surface: #0f1b29;
+  --bkc-surface-alt: #162638;
+  --bkc-rule: #1e3147;
+  --bkc-rule-strong: #2d4661;
 
-  --bkc-primary: #3b82f6;
-  --bkc-primary-hover: #60a5fa;
-  --bkc-primary-soft: rgba(59, 130, 246, 0.16);
+  --bkc-primary: #38a8c7;
+  --bkc-primary-hover: #56ccf2; /*  9.36:1 on #0F1B29 (AAA) */
+  --bkc-primary-soft: rgba(56, 168, 199, 0.16);
+  --bkc-primary-gradient: linear-gradient(135deg, #0e6f94 0%, #0d8594 100%);
+  --bkc-primary-gradient-hover: linear-gradient(135deg, #1284ae 0%, #109cad 100%);
+
+  --bkc-navy: #0c1f33;
+  --bkc-hero-gradient: linear-gradient(135deg, #0b1e33 0%, #0f304c 58%, #0c4d5b 100%);
 
   --bkc-credit: #34d399;
   --bkc-credit-soft: rgba(16, 185, 129, 0.15);
@@ -64,11 +92,15 @@
   --bkc-danger: #f87171;
   --bkc-danger-soft: rgba(239, 68, 68, 0.15);
 
-  --bkc-teal: #5eead4;
-  --bkc-teal-soft: rgba(20, 184, 166, 0.15);
+  --bkc-teal: #2dd4bf;
+  --bkc-teal-soft: rgba(45, 212, 191, 0.14);
+
+  --bkc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 10px rgba(0, 0, 0, 0.18);
+  --bkc-shadow-md: 0 6px 16px rgba(0, 0, 0, 0.32), 0 16px 36px rgba(0, 0, 0, 0.24);
+  --bkc-shadow-lg: 0 14px 28px rgba(0, 0, 0, 0.42), 0 28px 56px rgba(0, 0, 0, 0.32);
 }
 
-/* Shared portal helper utilities */
+/* Shared design-system utilities */
 .bkc-shell {
   background-color: var(--bkc-canvas);
   color: var(--bkc-ink);
@@ -77,21 +109,53 @@
 .bkc-surface {
   background-color: var(--bkc-surface);
   border-color: var(--bkc-rule);
+  border-radius: var(--bkc-radius-md);
+  box-shadow: var(--bkc-shadow-sm);
+}
+
+.bkc-card {
+  background-color: var(--bkc-surface);
+  border: 1px solid var(--bkc-rule);
+  border-radius: var(--bkc-radius-md);
+  box-shadow: var(--bkc-shadow-sm);
+  transition: box-shadow 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.bkc-card-elevated {
+  background-color: var(--bkc-surface);
+  border: 1px solid var(--bkc-rule);
+  border-radius: var(--bkc-radius-lg);
+  box-shadow: var(--bkc-shadow-md);
 }
 
 .bkc-kpi-highlight {
-  border-color: #b7d2fa;
-  background: linear-gradient(180deg, #f5f9ff 0%, #ffffff 100%);
+  border-color: #a8d4df;
+  background: linear-gradient(180deg, #eff8fa 0%, #ffffff 100%);
+  box-shadow: var(--bkc-shadow-sm);
 }
 
 .dark .bkc-kpi-highlight {
-  border-color: rgba(59, 130, 246, 0.4);
-  background: linear-gradient(180deg, rgba(59, 130, 246, 0.12) 0%, #111827 100%);
+  border-color: rgba(56, 168, 199, 0.36);
+  background: linear-gradient(180deg, rgba(14, 111, 148, 0.18) 0%, #0f1b29 100%);
 }
 
 .bkc-hero-strip {
-  background-color: #0b1f3a;
+  background: var(--bkc-hero-gradient);
   color: #ffffff;
+  border-radius: var(--bkc-radius-lg);
+  box-shadow: var(--bkc-shadow-md);
+}
+
+.bkc-btn-gradient {
+  background: var(--bkc-primary-gradient);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(11, 99, 128, 0.24), 0 8px 18px rgba(10, 115, 128, 0.16);
+  transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.bkc-btn-gradient:hover:not(:disabled) {
+  background: var(--bkc-primary-gradient-hover);
+  box-shadow: 0 4px 10px rgba(11, 99, 128, 0.3), 0 10px 22px rgba(10, 115, 128, 0.2);
 }
 
 .bkc-touch-target {
@@ -101,5 +165,55 @@
 .bkc-money {
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
+}
+
+.bkc-heading {
+  font-family: var(--font-heading), var(--font-body), "Anek Latin Variable", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+/* Shimmer skeleton animation */
+.bkc-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bkc-surface-alt) 25%,
+    rgba(255, 255, 255, 0.65) 50%,
+    var(--bkc-surface-alt) 75%
+  );
+  background-size: 200% 100%;
+  animation: bkcShimmer 1.5s ease-in-out infinite;
+}
+
+.dark .bkc-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(22, 38, 56, 0.9) 25%,
+    rgba(39, 63, 90, 0.8) 50%,
+    rgba(22, 38, 56, 0.9) 75%
+  );
+  background-size: 200% 100%;
+}
+
+@keyframes bkcShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes bkcSheetUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes bkcToastIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.bkc-sheet-enter {
+  animation: bkcSheetUp 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bkc-toast-enter {
+  animation: bkcToastIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }

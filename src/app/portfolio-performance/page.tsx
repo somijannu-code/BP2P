@@ -31,10 +31,10 @@ async function load() {
 
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="rounded-xl border border-rule bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-      <dt className="text-xs font-medium text-ink-muted">{label}</dt>
-      <dd className="mt-1 text-xl font-semibold text-ink dark:text-white money">{value}</dd>
-      {note && <dd className="mt-0.5 text-xs text-ink-muted">{note}</dd>}
+    <div className="bkc-card p-4 sm:p-5">
+      <dt className="text-xs font-semibold text-[var(--bkc-muted)]">{label}</dt>
+      <dd className="mt-1.5 text-xl font-bold text-[var(--bkc-ink)] bkc-money">{value}</dd>
+      {note && <dd className="mt-1 text-xs text-[var(--bkc-muted)]">{note}</dd>}
     </div>
   );
 }

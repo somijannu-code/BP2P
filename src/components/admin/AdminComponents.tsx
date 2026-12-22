@@ -201,7 +201,7 @@ export function AdminStatCard({
 }) {
   const inner = (
     <div
-      className={`p-4 rounded-xl border transition-colors ${
+      className={`p-4 sm:p-5 rounded-2xl border transition-all shadow-[var(--bkc-shadow-sm)] ${
         highlight
           ? 'bkc-kpi-highlight'
           : 'border-[var(--bkc-rule)] bg-[var(--bkc-surface)]'

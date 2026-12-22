@@ -25,6 +25,8 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { formatInr, formatInrFromPaise } from '@/lib/ui/format';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { Amount } from '@/components/ui/Amount';
+import { StatTile } from '@/components/ui/StatTile';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 export default function LenderAnalyticsPage() {
@@ -138,50 +140,62 @@ export default function LenderAnalyticsPage() {
       />
 
       {/* 4 Headline Portfolio KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
-          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Active principal')}</p>
-          <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">{formatInrFromPaise(outstanding)}</p>
-          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">
-            {Number(metrics.activeInvestmentsCount || 0) === 1
-              ? tp('1 active loan')
-              : tpv('{n} active loans', { n: Number(metrics.activeInvestmentsCount || 0) })}
-          </p>
-          {notYetPaidOut > 0n && (
-            <p className="mt-0.5 text-[11px] text-[var(--bkc-muted)]">
-              {tpv('Committed, not yet paid out: {amount}', { amount: formatInrFromPaise(notYetPaidOut) })}
-            </p>
-          )}
+      <div className="space-y-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <StatTile
+            label={tp('Active principal')}
+            value={<Amount paise={outstanding} size="lg" />}
+            subtext={
+              <>
+                <span>
+                  {Number(metrics.activeInvestmentsCount || 0) === 1
+                    ? tp('1 active loan')
+                    : tpv('{n} active loans', { n: Number(metrics.activeInvestmentsCount || 0) })}
+                </span>
+                {notYetPaidOut > 0n && (
+                  <span className="block mt-0.5">
+                    {tpv('Committed, not yet paid out: {amount}', { amount: formatInrFromPaise(notYetPaidOut) })}
+                  </span>
+                )}
+              </>
+            }
+          />
+          <StatTile
+            highlight
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                <span>{tp('Annualised return')}</span>
+                <InfoTooltip title={tp('How returns % is calculated')}>
+                  <p>{tp('Annualised money-weighted return (XIRR) computed only from actual dated disbursement and repayment cash flows in this sandbox. Returns are not assured; borrower defaults reduce actual returns.')}</p>
+                </InfoTooltip>
+              </span>
+            }
+            value={
+              <span className="bkc-money text-2xl font-extrabold text-[var(--bkc-primary-hover)] dark:text-[#56ccf2]">
+                {annualisedReturnPct !== null ? `${annualisedReturnPct.toFixed(1)}% p.a.` : tp('Too early')}
+              </span>
+            }
+            subtext={tp('Annualised from actual cash flows · not assured')}
+          />
+          <StatTile
+            label={tp('Interest earned')}
+            value={<Amount paise={interestEarned} size="lg" tone="credit" />}
+            subtext={tp('Gross · before tax')}
+          />
+          <StatTile
+            label={tp('Interest still to come')}
+            value={<Amount paise={interestScheduled} size="lg" />}
+            subtext={tp('Contractual schedule (not yet received)')}
+          />
         </div>
-        <div className="rounded-xl border bkc-kpi-highlight p-4 min-w-0">
-          <p className="text-xs font-medium text-[var(--bkc-muted)] flex items-center gap-1.5">
-            <span>{tp('Annualised return')}</span>
-            <InfoTooltip title={tp('How returns % is calculated')}>
-              <p>{tp('Annualised money-weighted return (XIRR) computed only from actual dated disbursement and repayment cash flows in this sandbox. Returns are not assured; borrower defaults reduce actual returns.')}</p>
-            </InfoTooltip>
-          </p>
-          <p className="mt-1 text-xl bkc-money text-[var(--bkc-primary-hover)] truncate">
-            {annualisedReturnPct !== null ? `${annualisedReturnPct.toFixed(1)}% p.a.` : tp('Too early')}
-          </p>
-          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">
-            {tp('Annualised from actual cash flows · not assured')}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
-          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Interest earned')}</p>
-          <p className="mt-1 text-xl bkc-money text-[var(--bkc-credit)] truncate">{formatInrFromPaise(interestEarned)}</p>
-          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">{tp('Gross · before tax')}</p>
-        </div>
-        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
-          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Interest still to come')}</p>
-          <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">{formatInrFromPaise(interestScheduled)}</p>
-          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">{tp('Contractual schedule (not yet received)')}</p>
-        </div>
+        <p className="text-xs text-[var(--bkc-muted)] px-1">
+          {tp('P2P lending carries risk, including loss of principal.')}
+        </p>
       </div>
 
       {/* Pure SVG 6-Month Cash Flow Bar Chart */}
       {monthlyBuckets.length > 0 && (
-        <section className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
+        <section className="bkc-card p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h2 className="text-sm font-bold text-[var(--bkc-ink)]">{tp('Repayments received (last 6 months)')}</h2>
             <span className="text-xs text-[var(--bkc-muted)]">{tp('Principal + Interest')}</span>

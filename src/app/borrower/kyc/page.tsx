@@ -17,6 +17,7 @@ import {
 } from '@/components/borrower/BorrowerComponents';
 import { CheckCircle2, CircleDashed } from 'lucide-react';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
+import { IdentityCheckIllustration } from '@/components/ui/Illustrations';
 import { IdentityWorkflowPanel } from '@/components/onboarding/IdentityWorkflowPanel';
 
 const CHECKS = [
@@ -55,7 +56,7 @@ export default function BorrowerKycPage() {
           verified ? undefined : (
             <Link
               href="/borrower/onboarding"
-              className="px-4 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors"
+              className="px-4 py-2 rounded-xl text-sm font-semibold bkc-btn-gradient text-white"
             >
               {tp("Complete identity verification")}
             </Link>
@@ -63,10 +64,17 @@ export default function BorrowerKycPage() {
         }
       />
 
+      <div className="bkc-card flex flex-col sm:flex-row sm:items-center gap-4 p-4 sm:p-5">
+        <IdentityCheckIllustration size={76} className="shrink-0" />
+        <p className="text-sm text-[var(--bkc-body)] leading-relaxed">
+          {tp('We confirm your PAN, Aadhaar and bank account once — then reuse them whenever you apply for a loan.')}
+        </p>
+      </div>
+
       {/* Already verified: no fresh verification to start. */}
       {!loading && !verified && <IdentityWorkflowPanel />}
 
-      <ul className="divide-y divide-rule dark:divide-slate-800 rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827]" aria-busy={loading}>
+      <ul className="divide-y divide-[var(--bkc-rule)] rounded-2xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] shadow-[var(--bkc-shadow-sm)] overflow-hidden" aria-busy={loading}>
         {CHECKS.map((c) => (
           <li key={c.key} className="flex items-start justify-between gap-4 p-4">
             <div className="flex items-start gap-3">

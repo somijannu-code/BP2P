@@ -15,7 +15,6 @@ import {
   LenderPageHeader,
   CommitmentStatusBadge,
   KycStatusIndicator,
-  LenderEmptyState,
   LenderErrorState,
   RiskGradeBadge,
 } from '@/components/lender/LenderComponents';
@@ -30,6 +29,9 @@ import {
 import { LenderPayinsPanel } from '@/components/lender/LenderPayinsPanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Money } from '@/components/ui/Money';
+import { Amount } from '@/components/ui/Amount';
+import { StatTile } from '@/components/ui/StatTile';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { formatPersonName, formatInr, formatInrFromPaise, humanizeCode } from '@/lib/ui/format';
 import { useI18n } from '@/lib/i18n/client';
@@ -148,18 +150,18 @@ export default function LenderDashboardPage() {
       />
 
       {/* Primary Hero Strip: Received this month + Big Lend CTA */}
-      <section className="bkc-hero-strip rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <section className="bkc-hero-strip p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+          <p className="text-xs font-semibold text-sky-100/90 flex flex-wrap items-center gap-2">
             {tp('Money received this month')}
-            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-slate-200">
+            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
               {tp('Model A · You pick every loan')}
             </span>
           </p>
-          <div className="mt-1 text-3xl sm:text-4xl bkc-money text-white">
-            {formatInrFromPaise(receivedMonthPaise)}
+          <div className="mt-2">
+            <Amount paise={receivedMonthPaise} size="xl" tone="inverse" />
           </div>
-          <p className="mt-1 text-xs text-slate-300">
+          <p className="mt-1.5 text-xs text-sky-100/85">
             {tpv('{p} principal · {i} interest', {
               p: formatInrFromPaise(receivedMonthPrincipalPaise),
               i: formatInrFromPaise(receivedMonthInterestPaise),
@@ -168,12 +170,12 @@ export default function LenderDashboardPage() {
         </div>
         <Link
           href="/lender/marketplace"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-7 py-3.5 text-base font-bold text-[#0B1F3A] hover:bg-[#E8F0FE] transition-colors shrink-0 bkc-touch-target"
+          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-7 py-3.5 text-base font-bold text-[#0a2239] hover:bg-[#e6f3f6] shadow-[0_6px_18px_rgba(0,0,0,0.18)] transition-all shrink-0 bkc-touch-target"
         >
-          <Search className="w-4 h-4" aria-hidden="true" />
+          <Search className="w-4 h-4 text-[var(--bkc-primary)]" aria-hidden="true" />
           {tp('Lend')}
           {openLoans > 0 && (
-            <span className="rounded-full bg-[#E8F0FE] px-2 py-0.5 text-xs font-bold text-[#0842A0]">
+            <span className="rounded-full bg-[#e6f3f6] px-2.5 py-0.5 text-xs font-bold text-[#084d64]">
               {openLoans}
             </span>
           )}
@@ -181,58 +183,64 @@ export default function LenderDashboardPage() {
       </section>
 
       {/* 4 Headline KPIs (from real recorded data only — Received this month leads the hero strip above) */}
-      <section aria-label={tp('Portfolio')} className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
-          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Total lent')}</p>
-          <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">
-            {formatInrFromPaise(disbursedPaise)}
-          </p>
-          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">
-            {totalFundedLoansCount === 1
-              ? tp('1 loan funded')
-              : tpv('{n} loans funded', { n: totalFundedLoansCount })}
-          </p>
-          {notYetPaidOutPaise > 0n && (
-            <p className="mt-0.5 text-[11px] text-[var(--bkc-muted)]">
-              {tpv('Committed, not yet paid out: {amount}', { amount: formatInrFromPaise(notYetPaidOutPaise) })}
-            </p>
-          )}
-        </div>
+      <section aria-label={tp('Portfolio')} className="space-y-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <StatTile
+            label={tp('Total lent')}
+            value={<Amount paise={disbursedPaise} size="lg" />}
+            subtext={
+              <>
+                <span>
+                  {totalFundedLoansCount === 1
+                    ? tp('1 loan funded')
+                    : tpv('{n} loans funded', { n: totalFundedLoansCount })}
+                </span>
+                {notYetPaidOutPaise > 0n && (
+                  <span className="block mt-0.5">
+                    {tpv('Committed, not yet paid out: {amount}', { amount: formatInrFromPaise(notYetPaidOutPaise) })}
+                  </span>
+                )}
+              </>
+            }
+          />
 
-        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
-          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Outstanding')}</p>
-          <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">
-            {formatInrFromPaise(outstandingPaise)}
-          </p>
-          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">
-            {activeLoansCount === 1 ? tp('1 active loan') : tpv('{n} active loans', { n: activeLoansCount })}
-          </p>
-        </div>
+          <StatTile
+            label={tp('Outstanding')}
+            value={<Amount paise={outstandingPaise} size="lg" />}
+            subtext={activeLoansCount === 1 ? tp('1 active loan') : tpv('{n} active loans', { n: activeLoansCount })}
+          />
 
-        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
-          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Interest earned')}</p>
-          <p className="mt-1 text-xl bkc-money text-[var(--bkc-credit)] truncate">
-            {formatInrFromPaise(interestEarnedPaise)}
-          </p>
-          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">{tp('Gross · before tax')}</p>
-        </div>
+          <StatTile
+            label={tp('Interest earned')}
+            value={<Amount paise={interestEarnedPaise} size="lg" tone="credit" />}
+            subtext={tp('Gross · before tax')}
+          />
 
-        <div className="rounded-xl border bkc-kpi-highlight p-4 min-w-0">
-          <p className="text-xs font-medium text-[var(--bkc-muted)] flex items-center gap-1.5">
-            <span>{tp('Returns % p.a.')}</span>
-            <InfoTooltip title={tp('How returns % is calculated')}>
-              <p>{tp('Annualised money-weighted return (XIRR) computed only from actual dated disbursement and repayment cash flows in this sandbox. Returns are not assured; borrower defaults reduce actual returns.')}</p>
-            </InfoTooltip>
-          </p>
-          <p className="mt-1 text-xl bkc-money text-[var(--bkc-primary-hover)] truncate">
-            {annualisedReturnPct !== null ? `${annualisedReturnPct.toFixed(1)}% p.a.` : tp('Too early')}
-          </p>
-          <p className="mt-1 text-[11px] text-[var(--bkc-muted)] leading-snug">
-            {annualisedReturnPct !== null
-              ? tp('Annualised from actual cash flows · not assured')
-              : tp('After 30 days of repayments')}
-          </p>
+          <StatTile
+            highlight
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                <span>{tp('Returns % p.a.')}</span>
+                <InfoTooltip title={tp('How returns % is calculated')}>
+                  <p>{tp('Annualised money-weighted return (XIRR) computed only from actual dated disbursement and repayment cash flows in this sandbox. Returns are not assured; borrower defaults reduce actual returns.')}</p>
+                </InfoTooltip>
+              </span>
+            }
+            value={
+              <span className="bkc-money text-2xl font-extrabold text-[var(--bkc-primary-hover)] dark:text-[#56ccf2]">
+                {annualisedReturnPct !== null ? `${annualisedReturnPct.toFixed(1)}% p.a.` : tp('Too early')}
+              </span>
+            }
+            subtext={
+              annualisedReturnPct !== null
+                ? tp('Annualised from actual cash flows · not assured')
+                : tp('After 30 days of repayments')
+            }
+          />
         </div>
+        <p className="text-xs text-[var(--bkc-muted)] px-1">
+          {tp('P2P lending carries risk, including loss of principal.')}
+        </p>
       </section>
 
       {/* Needs Action: agreements, confirmations & T+1 pay-ins */}
@@ -275,7 +283,7 @@ export default function LenderDashboardPage() {
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section aria-labelledby="recent-commitments" className="space-y-4 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
+        <section aria-labelledby="recent-commitments" className="bkc-card space-y-4 p-5 sm:p-6">
           <div className="flex items-center justify-between border-b border-[var(--bkc-rule)] pb-3">
             <h2 id="recent-commitments" className="flex items-center gap-2 text-base font-semibold text-[var(--bkc-ink)]">
               <CheckSquare className="w-4 h-4 text-[var(--bkc-primary)]" aria-hidden="true" />
@@ -287,12 +295,11 @@ export default function LenderDashboardPage() {
           </div>
 
           {recentCommitments.length === 0 ? (
-            <LenderEmptyState
+            <EmptyState
+              illustration="portfolio"
               title={t('l.home.noFundedTitle')}
               description={t('l.home.noFundedBody')}
-              actionText="Browse loans"
-              actionHref="/lender/marketplace"
-              icon={<Search className="w-6 h-6" />}
+              action={{ label: tp('Browse loans'), href: '/lender/marketplace' }}
             />
           ) : (
             <ul className="divide-y divide-[var(--bkc-rule)]">
@@ -325,7 +332,7 @@ export default function LenderDashboardPage() {
           )}
         </section>
 
-        <section aria-labelledby="active-loans" className="space-y-4 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
+        <section aria-labelledby="active-loans" className="bkc-card space-y-4 p-5 sm:p-6">
           <div className="flex items-center justify-between border-b border-[var(--bkc-rule)] pb-3">
             <h2 id="active-loans" className="flex items-center gap-2 text-base font-semibold text-[var(--bkc-ink)]">
               <Wallet className="w-4 h-4 text-[var(--bkc-credit)]" aria-hidden="true" />
@@ -337,12 +344,11 @@ export default function LenderDashboardPage() {
           </div>
 
           {activeInvestments.length === 0 ? (
-            <LenderEmptyState
+            <EmptyState
+              illustration="loans"
               title={t('l.home.noActiveTitle')}
               description={t('l.home.noActiveBody')}
-              actionText="See my commitments"
-              actionHref="/lender/commitments"
-              icon={<Wallet className="w-6 h-6" />}
+              action={{ label: tp('See my commitments'), href: '/lender/commitments' }}
             />
           ) : (
             <ul className="divide-y divide-[var(--bkc-rule)]">

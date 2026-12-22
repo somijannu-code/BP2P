@@ -304,17 +304,17 @@ export async function runPhase16BrandingFoundationTests(): Promise<{
   await test('Design Tokens: Tailwind config defines Bankscart Royal Blue palette', () => {
     const tailwindConfigPath = path.join(rootDir, 'tailwind.config.js');
     const content = fs.readFileSync(tailwindConfigPath, 'utf-8');
-    assert(content.includes('#026bc5'), 'tailwind.config.js must define #026bc5 as primary brand 600');
-    assert(content.includes('#0b86e8'), 'tailwind.config.js must define #0b86e8 as brand 500');
-    assert(content.includes('Bankscart blue'), 'tailwind.config.js must label the Bankscart brand colour');
+    assert(content.includes('#0b6380'), 'tailwind.config.js must define #0b6380 as primary brand 600');
+    assert(content.includes('#0a7380'), 'tailwind.config.js must define #0a7380 as brand 500');
+    assert(content.includes('Bankscart blue-teal'), 'tailwind.config.js must label the Bankscart brand colour');
     // Phase 66: one action colour — indigo/violet/purple are mapped onto the brand scale.
     assert(/indigo:\s*brand/.test(content), 'indigo must map to the Bankscart brand scale (one identity)');
   });
 
-  await test('Design Tokens: globals.css uses Bankscart blue for keyboard focus and loads the brand typeface', () => {
+  await test('Design Tokens: globals.css uses Bankscart blue-teal for keyboard focus and loads the brand typeface', () => {
     const globalsCssPath = path.join(rootDir, 'src/app/globals.css');
     const content = fs.readFileSync(globalsCssPath, 'utf-8');
-    assert(/focus-visible[\s\S]*outline: 2px solid #026bc5/.test(content), 'globals.css must draw focus rings in Bankscart blue #026bc5');
+    assert(/focus-visible[\s\S]*outline: 2px solid #0b6380/.test(content), 'globals.css must draw focus rings in Bankscart blue-teal #0b6380');
     assert(content.includes('@fontsource-variable/anek-latin'), 'globals.css must load the self-hosted Anek Latin typeface');
   });
 

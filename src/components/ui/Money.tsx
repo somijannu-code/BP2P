@@ -1,4 +1,4 @@
-// Phase 66: amounts are the hero of each screen — wide, tabular figures, always with ₹.
+// Phase 66: amounts are the hero of each screen — wide, tabular figures, always with ₹ and muted paise.
 import React from 'react';
 import { SrRupees } from './SrRupees';
 
@@ -22,13 +22,17 @@ export interface MoneyProps {
 export function Money({ paise, rupees, decimals = false, size = 'md', tone = 'default', className = '' }: MoneyProps) {
   const value = rupees != null ? rupees : paise != null && paise !== '' ? Number(paise) / 100 : null;
   const sizes = { sm: 'text-sm', md: 'text-lg', lg: 'text-2xl', xl: 'text-3xl' };
-  const tones = { default: 'text-ink dark:text-slate-100', credit: 'text-credit', debit: 'text-debit', muted: 'text-ink-muted' };
-  if (value == null || !Number.isFinite(value)) return <span className={`text-ink-muted ${className}`}>—</span>;
+  const paiseSizes = { sm: 'text-xs', md: 'text-sm', lg: 'text-base', xl: 'text-lg' };
+  const tones = { default: 'text-[var(--bkc-ink)]', credit: 'text-[var(--bkc-credit)]', debit: 'text-[var(--bkc-danger)]', muted: 'text-[var(--bkc-muted)]' };
+  if (value == null || !Number.isFinite(value)) return <span className={`text-[var(--bkc-muted)] ${className}`}>—</span>;
+  const formatted = fmt(value, decimals);
+  const [whole, frac] = formatted.split('.');
   return (
-    <span className={`money ${sizes[size]} ${tones[tone]} ${className}`}>
-      <span aria-hidden="true">₹</span>
+    <span className={`bkc-money inline-flex items-baseline whitespace-nowrap tabular-nums ${sizes[size]} ${tones[tone]} ${className}`}>
+      <span aria-hidden="true" className="mr-[0.05em] opacity-90">₹</span>
       <SrRupees />
-      {fmt(value, decimals)}
+      <span>{whole}</span>
+      {frac !== undefined && <span className={`font-medium opacity-65 ${paiseSizes[size]}`}>.{frac}</span>}
     </span>
   );
 }

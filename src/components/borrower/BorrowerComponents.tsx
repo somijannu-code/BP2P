@@ -117,10 +117,10 @@ export function BorrowerStatCard({
 }: BorrowerStatCardProps) {
   return (
     <div
-      className={`p-5 rounded-xl border ${
+      className={`p-5 rounded-2xl border shadow-[var(--bkc-shadow-sm)] ${
         highlight
-          ? 'bg-brand-50/70 border-brand-200 dark:bg-brand-950/20 dark:border-brand-900/50'
-          : 'bg-white border-rule dark:bg-[#111827] dark:border-slate-800'
+          ? 'bkc-kpi-highlight'
+          : 'bg-[var(--bkc-surface)] border-[var(--bkc-rule)]'
       }`}
     >
       <div className="flex items-center justify-between">
@@ -348,7 +348,7 @@ export function FormSection({
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-white dark:bg-[#111827] border border-rule dark:border-slate-800 rounded-xl p-6 space-y-5">
+    <div className="bkc-card p-5 sm:p-6 space-y-5">
       <div>
         <h2 className="text-lg font-semibold text-ink dark:text-white">{title}</h2>
         {description && (

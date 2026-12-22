@@ -19,6 +19,9 @@ import { ArrowRight, ChevronRight } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { formatPersonName, formatIndiaDate, formatInrFromPaise } from '@/lib/ui/format';
 import { Money } from '@/components/ui/Money';
+import { Amount } from '@/components/ui/Amount';
+import { StatTile } from '@/components/ui/StatTile';
+import { SkeletonCard, SkeletonList } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useI18n } from '@/lib/i18n/client';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -58,10 +61,14 @@ export default function BorrowerDashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse" role="status" aria-label={tp('Loading your home page')}>
-        <div className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-        <div className="h-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-        <div className="h-48 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+      <div className="space-y-6 max-w-5xl" role="status" aria-label={tp('Loading your home page')}>
+        <SkeletonCard className="h-32" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+        <SkeletonList rows={3} />
       </div>
     );
   }
@@ -86,9 +93,9 @@ export default function BorrowerDashboardPage() {
 
       {/* Next step — primary navy hero strip */}
       {recommendedAction && (
-        <section aria-labelledby="next-step" className="bkc-hero-strip rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1 min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">{tp('Next step')}</p>
+        <section aria-labelledby="next-step" className="bkc-hero-strip p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="space-y-1.5 min-w-0">
+            <p className="text-xs font-semibold text-sky-100/90">{tp('Next step')}</p>
             <h2 id="next-step" className="text-2xl font-bold text-white tracking-tight">
               {recommendedAction.type === 'PAY_REPAYMENT' && recommendedAction.params
                 ? tpv('Next EMI due on {date}', { date: formatIndiaDate(String(recommendedAction.params.dueDate)) })
@@ -98,7 +105,7 @@ export default function BorrowerDashboardPage() {
                 ? tpv('Finish application {ref}', { ref: String(recommendedAction.params.reference) })
                 : tp(recommendedAction.title)}
             </h2>
-            <p className="text-sm text-slate-300 max-w-xl">
+            <p className="text-sm text-sky-100/85 max-w-xl">
               {recommendedAction.type === 'PAY_REPAYMENT' && recommendedAction.params
                 ? tpv('EMI {n} of {amount}', { n: recommendedAction.params.installmentNumber, amount: formatInrFromPaise(String(recommendedAction.params.amountPaise)) })
                 : tp(recommendedAction.description)}
@@ -106,7 +113,7 @@ export default function BorrowerDashboardPage() {
           </div>
           <Link
             href={recommendedAction.href}
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold bg-white text-[#0B1F3A] hover:bg-[#E8F0FE] transition-colors shrink-0 bkc-touch-target"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-sm font-bold bg-white text-[#0a2239] hover:bg-[#e6f3f6] shadow-[0_6px_18px_rgba(0,0,0,0.18)] transition-all shrink-0 bkc-touch-target"
           >
             {recommendedAction.type === 'APPLY_LOAN'
               ? tp('Start application')
@@ -126,28 +133,33 @@ export default function BorrowerDashboardPage() {
 
       {/* Money summary — only once there is a loan */}
       {hasLoans && (
-        <section aria-label={tp('Your loans at a glance')} className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
-            <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Still to repay')}</p>
-            <Money paise={servicing.totalOutstandingPrincipal} size="xl" />
-            <p className="text-xs text-[var(--bkc-muted)] mt-1">{Number(servicing.activeLoansCount) === 1 ? tp('Principal across 1 active loan') : tpv('Principal across {n} active loans', { n: servicing.activeLoansCount })}</p>
-          </div>
-          <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
-            <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Next EMI')}</p>
-            {servicing.nextInstallment ? (
-              <>
-                <Money paise={servicing.nextInstallment.amountPaise} decimals size="xl" />
-                <p className="text-xs text-[var(--bkc-muted)] mt-1">{tpv('EMI {n} · due on {date}', { n: servicing.nextInstallment.installmentNumber, date: formatIndiaDate(servicing.nextInstallment.dueDate) })}</p>
-              </>
-            ) : (
-              <p className="text-base text-[var(--bkc-muted)] mt-1">{tp('Nothing due right now')}</p>
-            )}
-          </div>
-          <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
-            <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Overdue')}</p>
-            <Money paise={servicing.totalOverdue} size="xl" tone={Number(servicing.totalOverdue) > 0 ? 'debit' : 'default'} />
-            <p className="text-xs text-[var(--bkc-muted)] mt-1">{Number(servicing.totalOverdue) > 0 ? tp('Pay now to avoid late charges') : tp('You are up to date')}</p>
-          </div>
+        <section aria-label={tp('Your loans at a glance')} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <StatTile
+            label={tp('Still to repay')}
+            value={<Amount paise={servicing.totalOutstandingPrincipal} size="xl" />}
+            subtext={Number(servicing.activeLoansCount) === 1 ? tp('Principal across 1 active loan') : tpv('Principal across {n} active loans', { n: servicing.activeLoansCount })}
+          />
+          <StatTile
+            highlight
+            label={tp('Next EMI')}
+            value={
+              servicing.nextInstallment ? (
+                <Amount paise={servicing.nextInstallment.amountPaise} size="xl" tone="primary" />
+              ) : (
+                <p className="text-base text-[var(--bkc-muted)]">{tp('Nothing due right now')}</p>
+              )
+            }
+            subtext={
+              servicing.nextInstallment
+                ? tpv('EMI {n} · due on {date}', { n: servicing.nextInstallment.installmentNumber, date: formatIndiaDate(servicing.nextInstallment.dueDate) })
+                : undefined
+            }
+          />
+          <StatTile
+            label={tp('Overdue')}
+            value={<Amount paise={servicing.totalOverdue} size="xl" tone={Number(servicing.totalOverdue) > 0 ? 'debit' : 'default'} />}
+            subtext={Number(servicing.totalOverdue) > 0 ? tp('Pay now to avoid late charges') : tp('You are up to date')}
+          />
         </section>
       )}
 
@@ -164,12 +176,13 @@ export default function BorrowerDashboardPage() {
           </div>
           {!hasApplications ? (
             <EmptyState
+              illustration="welcome"
               title={t('b.home.noApplicationsTitle')}
               description={t('b.home.noApplicationsBody')}
               action={{ label: tp('Apply for a loan'), href: '/borrower/apply' }}
             />
           ) : (
-            <ul className="divide-y divide-rule dark:divide-slate-800 rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827]">
+            <ul className="divide-y divide-[var(--bkc-rule)] rounded-2xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] shadow-[var(--bkc-shadow-sm)] overflow-hidden">
               {applications.recent.map((app: any) => (
                 <li key={app.id}>
                   <Link href={`/borrower/applications/${app.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-900/60">
@@ -199,6 +212,7 @@ export default function BorrowerDashboardPage() {
           </div>
           {servicing.schedules.length === 0 ? (
             <EmptyState
+              illustration="loans"
               title={t('b.home.noLoansTitle')}
               description={t('b.home.noLoansBody')}
             />
@@ -221,7 +235,7 @@ export default function BorrowerDashboardPage() {
                   String(outstandingPrincipalPaise) !== '';
 
                 return (
-                  <li key={key} className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] p-4 flex flex-wrap items-center justify-between gap-3">
+                  <li key={key} className="bkc-card p-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                       {agreementNumber && (
                         <p className="text-xs text-ink-muted truncate">{tp('Agreement')} {agreementNumber}</p>

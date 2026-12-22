@@ -976,7 +976,7 @@ export default function LoanApplyPage() {
                 type="button"
                 onClick={() => { void handleNext(); }}
                 disabled={savingProfile}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white shadow-xs transition-colors disabled:opacity-50 bkc-touch-target"
+                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-sm font-semibold bkc-btn-gradient text-white disabled:opacity-50 bkc-touch-target"
               >
                 <span>{savingProfile ? tp('Saving…') : tp('Continue')}</span>
                 <ArrowRight className="w-4 h-4" />

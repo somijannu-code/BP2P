@@ -107,7 +107,7 @@ function OpenLedgerPreviewCard() {
         aria-hidden="true"
         className="pointer-events-none absolute -inset-2 sm:-inset-3 rounded-3xl bg-gradient-to-tr from-brand-500/20 via-sky-400/15 to-emerald-400/15 blur-2xl"
       />
-      <div className="relative rounded-2xl border border-slate-700/70 dark:border-slate-700/80 bg-gradient-to-b from-[#0e2a47] via-[#0b223b] to-[#08192c] text-white shadow-2xl shadow-brand-950/20 overflow-hidden">
+      <div className="relative rounded-[20px] border border-slate-700/70 bg-gradient-to-br from-[#0a2239] via-[#0d3554] to-[#0b5563] text-white shadow-[var(--bkc-shadow-lg)] overflow-hidden">
         <div className="bg-white/[0.04] px-4 sm:px-5 py-3.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span
@@ -148,7 +148,7 @@ function OpenLedgerPreviewCard() {
               }`}
             >
               <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
-              EMI math
+              Borrower EMI example
             </button>
           </div>
         </div>
@@ -308,8 +308,8 @@ function OpenLedgerPreviewCard() {
                   <span className="text-xs font-medium text-emerald-100">Single-borrower statutory cap</span>
                   <span className="money text-sm text-emerald-300 shrink-0">₹50,000 max</span>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Illustrative arithmetic only — not a quote, credit decision, or assured return. Unsecured P2P loans carry risk of principal loss.
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  Illustrative borrower arithmetic only — not a quote, credit decision, or earnings calculator. P2P lending carries risk, including loss of principal.
                 </p>
               </div>
             </div>
@@ -749,7 +749,7 @@ export function PublicLandingView({
       {/* 4. Safeguards — rich Deep Ink institutional showcase band */}
       <section
         id="safeguards"
-        className="scroll-mt-24 relative rounded-3xl bg-gradient-to-br from-[#0e2a47] via-[#0b2138] to-[#071628] text-white p-6 sm:p-10 shadow-xl shadow-brand-950/15 border border-slate-800/80 overflow-hidden"
+        className="scroll-mt-24 relative rounded-[20px] bg-gradient-to-br from-[#0a2239] via-[#0d3554] to-[#0b5563] text-white p-6 sm:p-10 shadow-[var(--bkc-shadow-lg)] border border-white/10 overflow-hidden"
       >
         <div
           aria-hidden="true"
@@ -868,7 +868,7 @@ export function PublicLandingView({
 
       {/* 6. Closing Sandbox CTA Band */}
       <section aria-label="Get started">
-        <div className="relative rounded-3xl bg-gradient-to-r from-[#0e2a47] via-brand-700 to-brand-600 text-white p-7 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-xl shadow-brand-950/15 overflow-hidden">
+        <div className="relative rounded-[20px] bg-gradient-to-r from-[#0a2239] via-[#0d4d6d] to-[#0a7380] text-white p-7 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-[var(--bkc-shadow-lg)] overflow-hidden">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 opacity-20 [background-image:radial-gradient(rgba(255,255,255,0.4)_1px,transparent_1px)] [background-size:18px_18px]"
