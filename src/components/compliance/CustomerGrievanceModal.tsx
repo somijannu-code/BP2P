@@ -136,14 +136,14 @@ export function CustomerGrievanceModal({
       maxWidth="xl"
     >
       <div className="space-y-5">
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+        <div className="text-sm text-slate-600 dark:text-slate-300">
           We reply within 48 hours and resolve every complaint within 30 days.{' '}
           <TermsLink label={tp("How complaints are handled")} title={tp("How complaints are handled")}>
             <p>{tp("We aim to acknowledge every complaint within 48 hours. This is our own service target, not a legal deadline.")}</p>
             <p>{tp("The Grievance Redressal Officer resolves every complaint within one month (30 calendar days), as required by paragraph 51 of the RBI NBFC-P2P Directions, 2025. Escalation details are published under paragraph 52.")}</p>
             <p>{tp("If an eligible complaint is not resolved within one month, you may take it to the Reserve Bank – Integrated Ombudsman Scheme (RB-IOS), subject to its eligibility rules (paragraph 53).")}</p>
           </TermsLink>
-        </p>
+        </div>
 
         {/* Tab Switcher */}
         <div className="flex border-b border-slate-200 dark:border-slate-800 text-xs">
@@ -233,7 +233,7 @@ export function CustomerGrievanceModal({
                 </div>
 
                 {category === 'DATA_PRIVACY_DPDP' && (
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                  <div className="text-xs text-slate-600 dark:text-slate-400">
                     Some records must be kept by law even after a deletion request.{' '}
                     <TermsLink label={tp("Data privacy and retention")} title={tp("Data privacy and retention")}>
                       <p>{tp("You may send us requests about your personal data.")}</p>
@@ -246,17 +246,17 @@ export function CustomerGrievanceModal({
                       </ul>
                       <p>{tp("Data with no legal retention requirement (for example marketing preferences or expired tokens) may be deleted once its purpose ends.")}</p>
                     </TermsLink>
-                  </p>
+                  </div>
                 )}
 
                 {category === 'COLLECTIONS_CONDUCT' && (
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                  <div className="text-xs text-slate-600 dark:text-slate-400">
                     Harassment, coercion and calls outside 8 am – 7 pm are not allowed.{' '}
                     <TermsLink label={tp("Recovery code of conduct")} title={tp("Recovery code of conduct")}>
                       <p>{tp("Bankscart follows the recovery conduct rules in paragraph 47 of the RBI NBFC-P2P Directions, 2025 (separate from the wider Fair Practices Code duties in paragraphs 44–46).")}</p>
                       <p>{tp("Coercive tactics, harassment, uncivil conduct and contacting borrowers outside 08:00–19:00 IST are prohibited.")}</p>
                     </TermsLink>
-                  </p>
+                  </div>
                 )}
 
                 <Input

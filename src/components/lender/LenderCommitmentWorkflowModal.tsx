@@ -490,14 +490,14 @@ export function LenderCommitmentWorkflowModal({
                 <AlertTriangle className="w-4 h-4 text-caution shrink-0" aria-hidden="true" />
                 <span>{tp('Returns are not guaranteed')}</span>
               </div>
-              <p>
+              <div>
                 These figures are estimates. If the borrower doesn&apos;t repay, you can lose some or all of your money.{' '}
                 {previewData.simulationDisclaimer && (
                   <TermsLink label={tp('Read the full notice')} title={tp('About these estimates')}>
                     <p>{previewData.simulationDisclaimer}</p>
                   </TermsLink>
                 )}
-              </p>
+              </div>
             </div>
 
             <div className="flex justify-between items-center pt-2">

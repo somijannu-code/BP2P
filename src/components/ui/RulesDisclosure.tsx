@@ -4,10 +4,10 @@ import { TermsLink } from './TermsConsent';
 
 export function RulesDisclosure({ title = 'Rules that apply', children, className = '' }: { title?: string; children: React.ReactNode; className?: string }) {
   return (
-    <p className={`text-sm text-ink-muted dark:text-slate-400 ${className}`}>
+    <div className={`text-sm text-ink-muted dark:text-slate-400 ${className}`}>
       <TermsLink label={title} title={title}>
         {children}
       </TermsLink>
-    </p>
+    </div>
   );
 }
