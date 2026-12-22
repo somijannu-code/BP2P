@@ -27,6 +27,7 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 import { checkDevice } from '@/lib/client/device-risk';
 import { AgreeToTerms } from '@/components/ui/TermsConsent';
+import { useOnboardingJourney, OnboardingProgress, IdentityGate, VerifiedIdentityFields, VerifiedBankSummary } from './OnboardingJourney';
 
 export default function LenderOnboardingWizard() {
   const { tp } = useI18n();
@@ -68,13 +69,23 @@ export default function LenderOnboardingWizard() {
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Phase 82: one journey — identity comes from the DigiLocker identity check; ask only what it can't give.
+  const { journey, loading: journeyLoading, reload: reloadJourney } = useOnboardingJourney();
+  const wfMode = journey?.mode === 'WORKFLOW';
+  const verified = wfMode ? journey?.identity.verified ?? null : null;
+  const bankVerified = wfMode && journey?.bank.status === 'VERIFIED';
+  const identityGate = wfMode && (journey?.next === 'VERIFY_IDENTITY' || journey?.next === 'RETRY_IDENTITY');
+  const visibleSteps = wfMode ? [1, 3, 4, 5] : [1, 2, 3, 4, 5];
+  const goNext = () => setStep((prev) => visibleSteps.find((n) => n > prev) ?? 5);
+  const goBack = () => setStep((prev) => [...visibleSteps].reverse().find((n) => n < prev) ?? 1);
+
   const totalDeclaredExposure = (Number(formData.plannedExposure) || 0) + (Number(formData.outsideExposure) || 0);
   const requiresCaCert = totalDeclaredExposure > 1000000; // > ₹10 Lakhs
   const panValid = /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(formData.pan);
   const ifscValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(formData.bankIfsc);
   const step1Complete =
-    formData.firstName.trim() !== '' && formData.lastName.trim() !== '' && formData.dateOfBirth !== '' &&
-    panValid && formData.bankAccount.trim().length >= 6 && ifscValid &&
+    (Boolean(verified) || (formData.firstName.trim() !== '' && formData.lastName.trim() !== '' && formData.dateOfBirth !== '')) &&
+    (wfMode || panValid) && (bankVerified || (formData.bankAccount.trim().length >= 6 && ifscValid)) &&
     formData.occupationType !== '' && formData.sourceOfFunds !== '';
   const exposureComplete = Number(formData.plannedExposure) > 0;
   const canAdvance = step === 1 ? step1Complete : step === 3 ? exposureComplete : true;
@@ -115,14 +126,14 @@ export default function LenderOnboardingWizard() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          firstName: formData.firstName,
-          lastName: formData.lastName,
-          dateOfBirth: formData.dateOfBirth,
+          firstName: verified ? verified.firstName : formData.firstName,
+          lastName: verified ? verified.lastName : formData.lastName,
+          dateOfBirth: verified ? verified.dateOfBirth : formData.dateOfBirth,
           occupationType: formData.occupationType,
           sourceOfFunds: formData.sourceOfFunds,
-          pan: formData.pan,
-          bankAccountNumber: formData.bankAccount,
-          bankIfsc: formData.bankIfsc,
+          pan: wfMode ? undefined : formData.pan,
+          bankAccountNumber: bankVerified ? undefined : formData.bankAccount,
+          bankIfsc: bankVerified ? undefined : formData.bankIfsc,
           plannedP2pExposurePaise: (BigInt(formData.plannedExposure) * 100n).toString(),
           declaredOutsideP2pExposurePaise: (BigInt(formData.outsideExposure) * 100n).toString(),
           hasCaNetWorthCert: formData.hasCaCertificate,
@@ -143,6 +154,7 @@ export default function LenderOnboardingWizard() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
+        if (data?.code === 'IDENTITY_IN_PROGRESS' || data?.code === 'IDENTITY_RETRY_REQUIRED') void reloadJourney();
         throw apiError(data, 'Lender onboarding failed.');
       }
 
@@ -163,6 +175,16 @@ export default function LenderOnboardingWizard() {
     'KYC result',
   ];
 
+  if (identityGate && journey) {
+    return (
+      <div className="space-y-6 max-w-3xl mx-auto">
+        <PageHeader title={tp('Set up your lender account')} description={tp('First, verify your identity')} />
+        <OnboardingProgress journey={journey} showNextAction={false} />
+        <IdentityGate journey={journey} onCheckAgain={() => void reloadJourney()} checking={journeyLoading} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       <PageHeader
@@ -175,11 +197,13 @@ export default function LenderOnboardingWizard() {
         }
       />
 
+      <OnboardingProgress journey={journey} showNextAction={false} />
+
       {/* Progress Stepper */}
       <nav aria-label={tp('Progress')} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
         <ol className="flex items-center justify-between gap-2 overflow-x-auto">
-          {stepLabels.map((lbl, idx) => {
-            const stepNum = idx + 1;
+          {visibleSteps.map((stepNum, idx) => {
+            const lbl = stepLabels[stepNum - 1];
             const isActive = step === stepNum;
             const isDone = step > stepNum;
             return (
@@ -197,10 +221,10 @@ export default function LenderOnboardingWizard() {
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
                   }`}
                 >
-                  {isDone ? '✓' : stepNum}
+                  {isDone ? '✓' : idx + 1}
                 </div>
                 <span className={`hidden sm:inline ${isActive ? 'font-semibold text-slate-900 dark:text-slate-100' : 'text-slate-500'}`}>
-                  {lbl}
+                  {tp(lbl)}
                 </span>
               </li>
             );
@@ -222,10 +246,14 @@ export default function LenderOnboardingWizard() {
             <div className="space-y-4">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{tp('About you')}</h3>
-                <p className="text-xs text-slate-500">{tp('Enter your name exactly as it appears on your PAN.')}</p>
+                <p className="text-xs text-slate-500">{tp(verified ? 'Your name and date of birth come from your verified identity.' : 'Enter your name exactly as it appears on your PAN.')}</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {verified ? (
+                  <VerifiedIdentityFields verified={verified} />
+                ) : (
+                  <>
                 <Input
                   label={tp('First Name')}
                   value={formData.firstName}
@@ -245,6 +273,8 @@ export default function LenderOnboardingWizard() {
                   onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
                   required
                 />
+                  </>
+                )}
                 <Select
                   label={tp('Occupation')}
                   value={formData.occupationType}
@@ -266,6 +296,8 @@ export default function LenderOnboardingWizard() {
                   <option value="BUSINESS_PROFITS">{tp('Business income')}</option>
                   <option value="INVESTMENT_INCOME">{tp('Investments or savings')}</option>
                 </Select>
+                {!wfMode && (
+                  <>
                 <div className="sm:col-span-2">
                   <Input
                     label={tp('PAN')}
@@ -279,6 +311,18 @@ export default function LenderOnboardingWizard() {
                     required
                   />
                 </div>
+                  </>
+                )}
+                {bankVerified && journey ? (
+                  <div className="sm:col-span-2"><VerifiedBankSummary bank={journey.bank} /></div>
+                ) : (
+                  <>
+                {wfMode && (
+                  <p className="sm:col-span-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                    {tp('Use the same bank account you verified during your identity check. It must be in your own name.')}
+                    {journey?.bank.mustMatchLast4 ? ` ${tp('Account ending')} ${journey.bank.mustMatchLast4}.` : ''}
+                  </p>
+                )}
                 <Input
                   label={tp('Bank account number')}
                   value={formData.bankAccount}
@@ -294,6 +338,8 @@ export default function LenderOnboardingWizard() {
                   autoComplete="off"
                   required
                 />
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -491,7 +537,7 @@ export default function LenderOnboardingWizard() {
               variant="outline"
               size="sm"
               leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
-              onClick={() => setStep(step - 1)}
+              onClick={goBack}
             >
               {tp("Previous")}
             </Button>
@@ -505,7 +551,7 @@ export default function LenderOnboardingWizard() {
               size="sm"
               disabled={!canAdvance}
               rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-              onClick={() => setStep(step + 1)}
+              onClick={goNext}
             >
               {tp("Next Step")}
             </Button>

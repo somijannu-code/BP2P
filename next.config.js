@@ -1,6 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   serverExternalPackages: ['@electric-sql/pglite', 'pg', 'pdfkit'],
+  // Phase 82: PDF rendering reads fonts from disk at runtime (process.cwd()/assets/fonts); make sure
+  // traced / standalone deployments copy them, plus the app fonts and the SQL migrations the runtime applies.
+  outputFileTracingIncludes: {
+    '/api/**/*': ['./assets/fonts/**/*', './src/fonts/**/*', './src/db/migrations/**/*.sql'],
+  },
   async headers() {
     return [
       {

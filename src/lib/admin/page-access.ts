@@ -50,6 +50,24 @@ export const ADMIN_PAGE_ACCESS: Record<string, AdminPageAccess> = {
   '/admin/analytics': { permission: 'VIEW_REPORTS_ANALYTICS', api: '/api/v1/admin/analytics' },
   '/admin/staff': { permission: 'VIEW_STAFF_DIRECTORY', api: '/api/v1/admin/staff' },
   '/admin/settings': { permission: 'VIEW_SYSTEM_CONFIG', api: '/api/v1/admin/config' },
+  // Phase 82 (K1): screens for routes that were API-only. Roles copied from each route's requireExactRole.
+  '/admin/servicing-reconciliation': {
+    roles: ['OPERATIONS_MAKER', 'OPERATIONS_CHECKER', 'OPERATIONS', 'ADMIN'],
+    api: '/api/v1/servicing/reconciliation/cases',
+    note: 'Sections are narrower: run (ADMIN, OPERATIONS, maker, checker), daily batches (OPERATIONS, ADMIN), review and chronology (checker, ADMIN), verify evidence (checker, ADMIN, COMPLIANCE).',
+  },
+  '/admin/servicing-cases': {
+    roles: ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER'],
+    api: '/api/v1/servicing/operations/dashboard',
+    note: 'Notes use the same roles; the evidence list needs VIEW_SERVICING_OVERSIGHT or VIEW_DOCUMENT_VAULT and is hidden otherwise.',
+  },
+  '/admin/tasks': {
+    roles: ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER'],
+    api: '/api/v1/admin/tasks',
+    note: 'Decisions (POST /api/v1/admin/tasks/[id]) admit ADMIN, OPERATIONS and OPERATIONS_CHECKER only.',
+  },
+  '/admin/integrations': { roles: ['ADMIN', 'OPERATIONS', 'COMPLIANCE'], api: '/api/v1/admin/integrations' },
+  '/admin/outbox': { roles: ['ADMIN', 'COMPLIANCE'], api: '/api/v1/admin/outbox', note: 'Sandbox only (Phase 82); listed under Settings.' },
 };
 
 export interface StaffViewerLike {

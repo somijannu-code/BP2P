@@ -22,6 +22,7 @@ import { NotificationProviderService } from '@/lib/notifications/provider';
 import { CloudBackupService } from '@/lib/infra/cloud-backup';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
 import { SERVICING_EVIDENCE_STORAGE_ARCHITECTURE } from '@/lib/servicing/evidence-storage';
+import { configurationReadiness } from '@/lib/infra/config-readiness';
 
 export const dynamic = 'force-dynamic';
 
@@ -223,6 +224,8 @@ export async function GET(req: NextRequest) {
         redisCoordinationMode: redisHealth.mode,
       },
       checks,
+      // Phase 82: yes/no only — never values, lengths or fingerprints.
+      configuration: configurationReadiness(),
       executionGateStatus: {
         isRbiRegistrationGranted: false,
         financialEnvironment: gateStatus.environment,

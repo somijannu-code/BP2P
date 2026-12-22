@@ -28,6 +28,7 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { humanizeCode } from '@/lib/ui/format';
 import { IdentityWorkflowPanel } from '@/components/onboarding/IdentityWorkflowPanel';
+import { OnboardingProgress, useOnboardingJourney } from '@/components/onboarding/OnboardingJourney';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 
 /** Plain words for the service that ran a check (no internal provider codes on customer screens). */
@@ -149,6 +150,8 @@ export default function LenderKycPage() {
           {tp('We confirm your PAN, Aadhaar and bank account before you can lend.')}
         </p>
       </div>
+
+      <JourneyTracker />
 
       <IdentityWorkflowPanel />
 
@@ -286,4 +289,10 @@ export default function LenderKycPage() {
       </div>
     </div>
   );
+}
+
+/** Phase 82: one progress tracker for the whole onboarding, with the next step. */
+function JourneyTracker() {
+  const { journey } = useOnboardingJourney();
+  return <OnboardingProgress journey={journey} />;
 }

@@ -32,6 +32,9 @@ import {
   BarChart3,
   KeyRound,
   Settings,
+  ClipboardCheck,
+  Plug,
+  Mail,
 } from 'lucide-react';
 import { PortalShell, PortalNavGroup, PortalNavItem } from '@/components/layout/PortalShell';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
@@ -55,6 +58,7 @@ const NAV: { label?: string; items: AdminNavItem[] }[] = [
     label: 'Loans',
     items: [
       { label: 'Underwriting', href: '/admin/underwriting', icon: <FileSearch /> },
+      { label: 'Application review tasks', href: '/admin/tasks', icon: <ClipboardCheck /> },
       { label: 'Marketplace', href: '/admin/marketplace', icon: <Store /> },
       { label: 'Lender commitments', href: '/admin/commitments', icon: <CheckSquare /> },
       { label: 'Loan operations', href: '/admin/loans', icon: <Layers /> },
@@ -70,6 +74,8 @@ const NAV: { label?: string; items: AdminNavItem[] }[] = [
       { label: 'Ledger and controls', href: '/admin/ledger', icon: <BookOpen /> },
       { label: 'Repayments', href: '/admin/servicing', icon: <ReceiptIndianRupee /> },
       { label: 'Overdue and collections', href: '/admin/delinquency', icon: <AlertTriangle /> },
+      { label: 'Overdue loan cases', href: '/admin/servicing-cases', icon: <ClipboardCheck /> },
+      { label: 'Repayment reconciliation', href: '/admin/servicing-reconciliation', icon: <Scale /> },
     ],
   },
   {
@@ -88,6 +94,8 @@ const NAV: { label?: string; items: AdminNavItem[] }[] = [
     items: [
       { label: 'Staff and access', href: '/admin/staff', icon: <KeyRound /> },
       { label: 'System settings', href: '/admin/settings', icon: <Settings /> },
+      { label: 'Integrations', href: '/admin/integrations', icon: <Plug /> },
+      { label: 'Sandbox email outbox', href: '/admin/outbox', icon: <Mail /> },
     ],
   },
 ];

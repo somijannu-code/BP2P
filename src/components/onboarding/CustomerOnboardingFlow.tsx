@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import VerificationDashboard from './VerificationDashboard';
 import { AgreeToTerms } from '@/components/ui/TermsConsent';
+import { OnboardingProgress } from './OnboardingJourney';
 
 export type OnboardingScreen =
   | 'ENTRY'
@@ -41,6 +42,14 @@ export type OnboardingScreen =
   | 'PROGRESS_DASHBOARD'
   | 'VERIFICATION_SANDBOX'
   | 'RESUME_PROMPT';
+
+const ACCOUNT_SCREENS: OnboardingScreen[] = ['REGISTER', 'EMAIL_PENDING', 'EMAIL_SUCCESS', 'EMAIL_EXPIRED', 'EMAIL_FAILURE', 'PROFILE'];
+const ACCOUNT_STEPS = [
+  { key: 'ACCOUNT' as const, state: 'CURRENT' as const },
+  { key: 'IDENTITY' as const, state: 'UPCOMING' as const },
+  { key: 'DETAILS' as const, state: 'UPCOMING' as const },
+  { key: 'DONE' as const, state: 'UPCOMING' as const },
+];
 
 interface CustomerOnboardingFlowProps {
   initialRole?: 'BORROWER' | 'LENDER';
@@ -593,7 +602,7 @@ export function CustomerOnboardingFlow({
             {tp('Sandbox only')}
           </div>
           <p className="text-xs text-amber-800 dark:text-amber-400 leading-normal">
-            {tp("Email isn't set up yet, so no email was sent. In the sandbox you can confirm your address here:")}
+            {tp("Email isn't set up yet, so no email was sent; a copy is kept in the sandbox outbox for our staff. In the sandbox you can confirm your address here:")}
           </p>
           <Button
             type="button"
@@ -973,7 +982,13 @@ export function CustomerOnboardingFlow({
   );
 
   return (
-    <div className="w-full min-h-[500px] flex items-center justify-center p-4">
+    <div className="w-full min-h-[500px] flex flex-col items-center justify-center gap-4 p-4">
+      {/* Phase 82: the same Account → Identity → Details → Done tracker the customer sees after sign-in. */}
+      {ACCOUNT_SCREENS.includes(currentScreen) && (
+        <div className="w-full max-w-md">
+          <OnboardingProgress steps={ACCOUNT_STEPS} showNextAction={false} />
+        </div>
+      )}
       {currentScreen === 'ENTRY' && renderEntry()}
       {currentScreen === 'ROLE_SELECTION' && renderEntry()}
       {currentScreen === 'REGISTER' && renderRegister()}

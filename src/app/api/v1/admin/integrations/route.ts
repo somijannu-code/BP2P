@@ -16,7 +16,7 @@ import { istBusinessDate } from '@/lib/servicing/date-utils';
 import { FineractSyncService } from '@/lib/fineract/sync';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { ProviderStatusService } from '@/lib/infra/provider-status';
-import { requireExactRole, resolveActorUserId } from '@/lib/auth/route-auth';
+import { authErrorResponse, requireExactRole, resolveActorUserId } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,6 +121,9 @@ export async function GET(req: NextRequest) {
       })
     );
   } catch (err: any) {
+    // Role refusals from requireExactRole keep their 401/403 (they used to fall through to a 500).
+    const denied = authErrorResponse(err);
+    if (denied) return denied;
     if (err.message?.includes('Authentication Required') ||
       err.message?.includes('EMAIL_VERIFICATION_REQUIRED') || err.message?.includes('Unauthorized')) {
       return RBACGuard.handleAuthError(err);
@@ -182,6 +185,8 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   } catch (err: any) {
+    const denied = authErrorResponse(err);
+    if (denied) return denied;
     if (
       err.message?.includes('Authentication Required') ||
       err.message?.includes('EMAIL_VERIFICATION_REQUIRED') ||

@@ -8,8 +8,14 @@ import {
   AdminErrorState,
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
-  adminLabel
+  adminLabel,
+  StaffCode,
 } from '@/components/admin/AdminComponents';
+import { Modal } from '@/components/ui/Modal';
+import { Button } from '@/components/ui/Button';
+import { useStaffViewer, staffPost } from '@/components/admin/useStaffRole';
+import { formatIndiaDate } from '@/lib/ui/format';
+import { MIN_REVIEW_NOTE_LENGTH } from '@/lib/http/review-note';
 
 export default function AdminStaffControlPage() {
   const [data, setData] = useState<any>(null);
@@ -22,6 +28,28 @@ export default function AdminStaffControlPage() {
   const [newName, setNewName] = useState('');
   // Display-name edits per staff row (Phase 65P); a row shows the saved name until edited.
   const [nameDrafts, setNameDrafts] = useState<Record<number, string>>({});
+  // Phase 82 (K1): "Sign out everywhere" goes through /api/v1/auth/revoke, which only ADMIN may use
+  // on another person and which stores the typed reason on every revoked session.
+  const viewer = useStaffViewer();
+  const isAdmin = viewer?.role === 'ADMIN';
+  const [revokeTarget, setRevokeTarget] = useState<{ id: number; email: string } | null>(null);
+  const [revokeReason, setRevokeReason] = useState('');
+  const [revokeBusy, setRevokeBusy] = useState(false);
+  const confirmRevoke = async () => {
+    if (!revokeTarget) return;
+    setRevokeBusy(true);
+    try {
+      const j = await staffPost('/api/v1/auth/revoke', { targetAuthUserId: revokeTarget.id, reason: `ADMIN_REVOKE: ${revokeReason.trim()}` });
+      setMsg(`Signed out ${revokeTarget.email} on ${j.revokedCount ?? 'all'} session(s).`);
+      setRevokeTarget(null);
+      setRevokeReason('');
+      load();
+    } catch (e) {
+      setMsg(`Blocked: ${e instanceof Error ? e.message : 'request failed'}`);
+    } finally {
+      setRevokeBusy(false);
+    }
+  };
 
   const loadRequest = useCallback(() => {
     fetch('/api/v1/admin/staff', { credentials: 'same-origin' })
@@ -145,7 +173,9 @@ export default function AdminStaffControlPage() {
                 </td>
                 <td className="px-4 py-3">{u.active_sessions_count} active</td>
                 <td className="px-4 py-3 text-right space-x-1.5">
-                  <button type="button" onClick={() => patchStaff(u.id, { action: 'REVOKE_SESSIONS' })} className="px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 font-semibold">Revoke Sessions</button>
+                  {isAdmin && (
+                    <button type="button" onClick={() => { setRevokeTarget({ id: u.id, email: u.email }); setRevokeReason(''); }} className="px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 font-semibold">Sign out everywhere</button>
+                  )}
                   {u.status === 'ACTIVE' ? (
                     <button type="button" onClick={() => patchStaff(u.id, { action: 'UPDATE_STATUS', status: 'SUSPENDED' })} className="px-2 py-1 rounded bg-rose-600 text-white font-semibold">Suspend</button>
                   ) : (
@@ -157,6 +187,46 @@ export default function AdminStaffControlPage() {
           </tbody>
         </table>
       </div>
+
+      {Array.isArray(data.accessHistory) && data.accessHistory.length > 0 && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
+          <h3 className="px-4 pt-4 text-sm font-bold">Recent sign-in and access events</h3>
+          <table className="w-full text-left text-xs mt-2">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500">
+              <tr><th className="px-4 py-2">When</th><th className="px-4 py-2">Event</th><th className="px-4 py-2">Account</th><th className="px-4 py-2">Done by</th><th className="px-4 py-2">Result</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {data.accessHistory.map((ev: any) => (
+                <tr key={ev.id}>
+                  <td className="px-4 py-2">{formatIndiaDate(ev.created_at, { withTime: true })}</td>
+                  <td className="px-4 py-2"><StaffCode code={ev.event_type} /></td>
+                  <td className="px-4 py-2">#{ev.auth_user_id ?? '—'}</td>
+                  <td className="px-4 py-2">{ev.actor_role ? adminLabel(ev.actor_role) : '—'}</td>
+                  <td className="px-4 py-2"><AdminStatusBadge status={ev.outcome || 'UNKNOWN'} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <Modal
+        isOpen={Boolean(revokeTarget)}
+        onClose={() => { if (!revokeBusy) setRevokeTarget(null); }}
+        title="Sign this person out everywhere?"
+        description={revokeTarget ? `Every open session for ${revokeTarget.email} ends now. They will need to sign in again with their password and authenticator.` : undefined}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setRevokeTarget(null)} disabled={revokeBusy}>Cancel</Button>
+            <Button variant="destructive" onClick={confirmRevoke} isLoading={revokeBusy} disabled={revokeBusy || revokeReason.trim().length < MIN_REVIEW_NOTE_LENGTH}>Sign out everywhere</Button>
+          </div>
+        }
+      >
+        <label className="block text-xs font-medium text-[var(--bkc-muted)]">
+          Reason (kept with each ended session; at least {MIN_REVIEW_NOTE_LENGTH} characters)
+          <textarea value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} rows={3} maxLength={200} className="mt-1 w-full rounded-lg border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-2 text-sm text-[var(--bkc-ink)]" />
+        </label>
+      </Modal>
     </div>
   );
 }

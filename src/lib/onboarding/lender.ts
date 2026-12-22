@@ -10,6 +10,8 @@
 
 import { IdentityVerificationService, VerifiedIdentitySummary } from '../kyc/identity/identity-verification-service';
 import { finalizeKycDecision } from './kyc-finalization';
+import { resolveSubmitIdentity, resolveIdentityFields, confirmWorkflowBank, defaultReportClient, finalizeWorkflowSubmit, workflowIdentityOutcome } from './workflow-submit';
+import type { WorkflowReportClient } from './workflow-identity';
 import { PostgresConnectionManager } from '../../db/client';
 import { OnboardingLifecycleManager } from './lifecycle';
 import { submitTimePanCheck, submitTimeBankCheck, panFailureMessage, bankFailureMessage } from './submit-time-checks';
@@ -32,9 +34,10 @@ export interface LenderOnboardingInput {
   dateOfBirth: string;
   occupationType: string;
   sourceOfFunds: string;
-  pan: string;
-  bankAccountNumber: string;
-  bankIfsc: string;
+  /** Not needed when identity was verified through the Deepvue identity workflow (Phase 82). */
+  pan?: string;
+  bankAccountNumber?: string;
+  bankIfsc?: string;
   plannedP2pExposurePaise: bigint;
   declaredOutsideP2pExposurePaise: bigint;
   activePlatformExposurePaise?: bigint;
@@ -233,7 +236,8 @@ export class LenderOnboardingService {
    */
   public static async completeLenderOnboarding(
     input: LenderOnboardingInput,
-    dbClient?: any
+    dbClient?: any,
+    opts: { workflowClient?: WorkflowReportClient | null } = {}
   ): Promise<{
     applicationId: number;
     status: string;
@@ -259,6 +263,10 @@ export class LenderOnboardingService {
       hasCaNetWorthCert: input.hasCaNetWorthCert,
     });
 
+    // Phase 82: identity verified through the Deepvue workflow is authoritative (blocks while running / failed).
+    const submitIdentity = await resolveSubmitIdentity(db, input.participantId);
+    const wf = submitIdentity.mode === 'WORKFLOW' ? submitIdentity.state : null;
+
     // 2. Initiate or load active onboarding application
     const app = await OnboardingLifecycleManager.initiateApplication(
       input.participantId,
@@ -280,24 +288,30 @@ export class LenderOnboardingService {
       await OnboardingLifecycleManager.transitionStatus(app.id, 'KYC_IN_PROGRESS', undefined, undefined, db);
     }
 
-    // 3. PAN Verification
-    const fullName = `${input.firstName} ${input.lastName}`.trim();
-    // Phase 70: live Deepvue PAN Basic when the pilot applies; simulated adapter otherwise.
-    const panCheck = await submitTimePanCheck(db, input.participantId, input.pan, fullName);
-    const panResult = panCheck.result;
-    await recordSubmitCheck(db, input.participantId, 'PAN', panCheck.providerName, panResult);
+    // 3. PAN Verification (skipped when the identity workflow already verified identity)
+    const fullName = wf ? resolveIdentityFields(wf, input).fullName : `${input.firstName} ${input.lastName}`.trim();
+    let panResult: any = { status: 'VERIFIED_BY_IDENTITY_WORKFLOW', workflowRunId: wf?.runId ?? null };
+    let bankResult: any = null;
+    let panPrechecked: any;
+    if (!wf) {
+      // Phase 70: live Deepvue PAN Basic when the pilot applies; simulated adapter otherwise.
+      const panCheck = await submitTimePanCheck(db, input.participantId, String(input.pan || ''), fullName);
+      panResult = panCheck.result;
+      panPrechecked = panCheck.prechecked;
+      await recordSubmitCheck(db, input.participantId, 'PAN', panCheck.providerName, panResult);
 
-    if (panResult.status !== 'SUCCESS') {
-      throw new Error(panCheck.live ? panFailureMessage(panResult) : `PAN Verification Failed for Lender: ${panResult.status}.`);
-    }
+      if (panResult.status !== 'SUCCESS') {
+        throw new Error(panCheck.live ? panFailureMessage(panResult) : `PAN Verification Failed for Lender: ${panResult.status}.`);
+      }
 
-    // 4. Bank Account Verification (Phase 70: live Deepvue penny drop when the pilot applies)
-    const bankCheck = await submitTimeBankCheck(db, input.participantId, input.bankAccountNumber, input.bankIfsc, fullName);
-    const bankResult = bankCheck.result;
-    await recordSubmitCheck(db, input.participantId, 'BANK', bankCheck.providerName, bankResult);
+      // 4. Bank Account Verification (Phase 70: live Deepvue penny drop when the pilot applies)
+      const bankCheck = await submitTimeBankCheck(db, input.participantId, String(input.bankAccountNumber || ''), String(input.bankIfsc || ''), fullName);
+      bankResult = bankCheck.result;
+      await recordSubmitCheck(db, input.participantId, 'BANK', bankCheck.providerName, bankResult);
 
-    if (bankResult.status !== 'SUCCESS') {
-      throw new Error(bankCheck.live ? bankFailureMessage(bankResult) : `Bank Account Verification Failed for Lender: ${bankResult.status}.`);
+      if (bankResult.status !== 'SUCCESS') {
+        throw new Error(bankCheck.live ? bankFailureMessage(bankResult) : `Bank Account Verification Failed for Lender: ${bankResult.status}.`);
+      }
     }
 
     // 5. Capture Mandatory Lender Consents
@@ -320,6 +334,12 @@ export class LenderOnboardingService {
         },
         db
       );
+    }
+
+    // Phase 82: payout account for the workflow path (after BANK_VERIFICATION consent).
+    if (wf) {
+      const client = opts.workflowClient !== undefined ? opts.workflowClient : defaultReportClient();
+      bankResult = await confirmWorkflowBank(db, input.participantId, wf, fullName, input, client);
     }
 
     // 6. Persist lender_profiles with CA Certificate and exposure verification evidence
@@ -377,16 +397,18 @@ export class LenderOnboardingService {
 
     // 7. Phase 58 (ADR-001): Verified identity from PAN issuer + Aadhaar e-document (DigiLocker) + face match.
     //    Runs after consent capture. Identity attributes come from verified sources, not typed input.
-    const idv = await IdentityVerificationService.verifyAndRecord(
-      {
-        participantId: input.participantId,
-        pan: input.pan,
-        aadhaarConsent: Boolean(input.aadhaarConsent),
-        livePhotoCaptureRef: input.livePhotoCaptureRef,
-        precheckedPan: panCheck.prechecked,
-      },
-      db
-    );
+    const idv = wf
+      ? workflowIdentityOutcome(wf)
+      : await IdentityVerificationService.verifyAndRecord(
+          {
+            participantId: input.participantId,
+            pan: String(input.pan || ''),
+            aadhaarConsent: Boolean(input.aadhaarConsent),
+            livePhotoCaptureRef: input.livePhotoCaptureRef,
+            precheckedPan: panPrechecked,
+          },
+          db
+        );
     const screeningName = idv.identity?.fullLegalName || fullName;
 
     // 8. AML & Sanctions Screening on the VERIFIED legal name
@@ -394,10 +416,12 @@ export class LenderOnboardingService {
     const pepResult = await AmlComplianceEngine.screenPep(input.participantId, screeningName, Boolean(input.isPoliticallyExposed), db);
 
     // 9. Single KYC finalisation rule (straight-through when clean; maker-checker case otherwise)
-    const final = await finalizeKycDecision(
-      { applicationId: app.id, participantId: input.participantId, identity: idv, sanctions: sanctionsResult, pep: pepResult },
-      db
-    );
+    const final = wf
+      ? await finalizeWorkflowSubmit(db, { applicationId: app.id, participantId: input.participantId, state: wf, sanctions: sanctionsResult, pep: pepResult })
+      : await finalizeKycDecision(
+          { applicationId: app.id, participantId: input.participantId, identity: idv, sanctions: sanctionsResult, pep: pepResult },
+          db
+        );
 
     return {
       applicationId: app.id,

@@ -12,19 +12,22 @@ import { ConsentManagementService } from '../consent/manager';
 import { AmlComplianceEngine } from '../compliance/screening';
 import { IdentityVerificationService, VerifiedIdentitySummary } from '../kyc/identity/identity-verification-service';
 import { finalizeKycDecision } from './kyc-finalization';
+import { resolveSubmitIdentity, resolveIdentityFields, confirmWorkflowBank, defaultReportClient, finalizeWorkflowSubmit, workflowIdentityOutcome } from './workflow-submit';
+import type { WorkflowReportClient } from './workflow-identity';
 
 export interface BorrowerOnboardingInput {
   participantId: number;
   firstName: string;
   lastName: string;
-  dateOfBirth: string; // YYYY-MM-DD
+  dateOfBirth: string; // YYYY-MM-DD (ignored when a verified identity record exists)
   gender: 'MALE' | 'FEMALE' | 'TRANSGENDER' | 'OTHER';
   occupationType: string;
   sourceOfFunds: string;
   annualIncomePaise: bigint;
-  pan: string;
-  bankAccountNumber: string;
-  bankIfsc: string;
+  /** Not needed when identity was verified through the Deepvue identity workflow (Phase 82). */
+  pan?: string;
+  bankAccountNumber?: string;
+  bankIfsc?: string;
   addressLine1: string;
   city: string;
   state: string;
@@ -42,7 +45,8 @@ export class BorrowerOnboardingService {
    */
   public static async completeBorrowerOnboarding(
     input: BorrowerOnboardingInput,
-    dbClient?: any
+    dbClient?: any,
+    opts: { workflowClient?: WorkflowReportClient | null } = {}
   ): Promise<{
     applicationId: number;
     status: string;
@@ -59,6 +63,13 @@ export class BorrowerOnboardingService {
     };
   }> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
+
+    // Phase 82: identity verified through the Deepvue workflow is authoritative (blocks while running / failed).
+    const submitIdentity = await resolveSubmitIdentity(db, input.participantId);
+    const wf = submitIdentity.mode === 'WORKFLOW' ? submitIdentity.state : null;
+    const who = wf
+      ? resolveIdentityFields(wf, input)
+      : { firstName: input.firstName, lastName: input.lastName, dateOfBirth: input.dateOfBirth, fullName: `${input.firstName} ${input.lastName}`.trim() };
 
     // 1. Initiate or load active onboarding application
     const app = await OnboardingLifecycleManager.initiateApplication(
@@ -99,9 +110,9 @@ export class BorrowerOnboardingService {
          updated_at = CURRENT_TIMESTAMP;`,
       [
         input.participantId,
-        input.firstName,
-        input.lastName,
-        input.dateOfBirth,
+        who.firstName,
+        who.lastName,
+        who.dateOfBirth,
         input.gender,
         input.occupationType,
         input.sourceOfFunds,
@@ -119,10 +130,15 @@ export class BorrowerOnboardingService {
       [input.participantId, input.addressLine1, input.city, input.state, input.pincode]
     );
 
+    if (wf) return this.finishWithWorkflow(db, app.id, input, wf, who.fullName, opts);
+
     // 4. PAN Verification
     const fullName = `${input.firstName} ${input.lastName}`.trim();
+    const pan = String(input.pan || '');
+    const bankAccountNumber = String(input.bankAccountNumber || '');
+    const bankIfsc = String(input.bankIfsc || '');
     // Phase 70: live Deepvue PAN Basic when the pilot applies; simulated adapter otherwise.
-    const panCheck = await submitTimePanCheck(db, input.participantId, input.pan, fullName);
+    const panCheck = await submitTimePanCheck(db, input.participantId, pan, fullName);
     const panResult = panCheck.result;
 
     await db.query(
@@ -154,7 +170,7 @@ export class BorrowerOnboardingService {
 
     // 5. Bank Account Penny-Drop Verification
     // Phase 70: live Deepvue penny drop when the pilot applies; simulated adapter otherwise.
-    const bankCheck = await submitTimeBankCheck(db, input.participantId, input.bankAccountNumber, input.bankIfsc, fullName);
+    const bankCheck = await submitTimeBankCheck(db, input.participantId, bankAccountNumber, bankIfsc, fullName);
     const bankResult = bankCheck.result;
 
     await db.query(
@@ -188,23 +204,13 @@ export class BorrowerOnboardingService {
     }
 
     // 6. Capture Mandatory Borrower Consents
-    const mandatoryPurposes = ['TERMS_OF_SERVICE', 'PRIVACY_POLICY', 'KYC_PROCESSING', 'PAN_VERIFICATION', 'BANK_VERIFICATION', 'BUREAU_INQUIRY', 'CREDIT_REPORTING', 'MARKETPLACE_ANONYMOUS_LISTING'];
-    for (const code of mandatoryPurposes) {
-      await ConsentManagementService.grantConsent(
-        {
-          participantId: input.participantId,
-          purposeCode: code,
-          consentText: `Affirmative consent captured for ${code} during borrower onboarding.`,
-        },
-        db
-      );
-    }
+    await grantBorrowerConsents(input.participantId, db);
 
     // 7a. Phase 58 (ADR-001): Verified identity from PAN issuer + Aadhaar e-document (DigiLocker) + face match.
     const idv = await IdentityVerificationService.verifyAndRecord(
       {
         participantId: input.participantId,
-        pan: input.pan,
+        pan,
         aadhaarConsent: Boolean(input.aadhaarConsent),
         livePhotoCaptureRef: input.livePhotoCaptureRef,
         precheckedPan: panCheck.prechecked,
@@ -257,5 +263,60 @@ export class BorrowerOnboardingService {
         identity: idv.identity,
       },
     };
+  }
+
+  /** Phase 82: submit after the Deepvue identity workflow — no PAN / Aadhaar re-check, no KYC reset. */
+  private static async finishWithWorkflow(
+    db: any,
+    applicationId: number,
+    input: BorrowerOnboardingInput,
+    wf: import('./workflow-identity').WorkflowIdentityState,
+    verifiedName: string,
+    opts: { workflowClient?: WorkflowReportClient | null }
+  ) {
+    await grantBorrowerConsents(input.participantId, db);
+    const client = opts.workflowClient !== undefined ? opts.workflowClient : defaultReportClient();
+    const bank = await confirmWorkflowBank(db, input.participantId, wf, verifiedName, input, client);
+
+    const sanctionsResult = await AmlComplianceEngine.screenSanctions(input.participantId, verifiedName, db);
+    const pepResult = await AmlComplianceEngine.screenPep(input.participantId, verifiedName, Boolean(input.isPoliticallyExposed), db);
+    const risk = AmlComplianceEngine.assessCustomerRisk({
+      participantId: input.participantId,
+      customerType: 'INDIVIDUAL_BORROWER',
+      occupationType: input.occupationType,
+      annualIncomePaise: input.annualIncomePaise,
+      sourceOfFunds: input.sourceOfFunds,
+      isPoliticallyExposed: Boolean(input.isPoliticallyExposed) || pepResult.matchStatus !== 'NO_MATCH',
+      sanctionsMatchStatus: sanctionsResult.matchStatus,
+    });
+    const final = await finalizeWorkflowSubmit(db, {
+      applicationId, participantId: input.participantId, state: wf, sanctions: sanctionsResult, pep: pepResult, eddRequired: Boolean(risk.eddRequired),
+    });
+    const idv = workflowIdentityOutcome(wf);
+    return {
+      applicationId,
+      status: final.status,
+      panVerification: { status: 'VERIFIED_BY_IDENTITY_WORKFLOW', workflowRunId: wf.runId },
+      bankVerification: bank,
+      screeningResult: { sanctions: sanctionsResult, pep: pepResult },
+      riskAssessment: risk,
+      identityVerification: {
+        decision: idv.decision,
+        exceptionReasons: idv.exceptionReasons,
+        reviewReasons: final.reviewReasons,
+        identity: idv.identity,
+      },
+    };
+  }
+}
+
+const BORROWER_CONSENTS = ['TERMS_OF_SERVICE', 'PRIVACY_POLICY', 'KYC_PROCESSING', 'PAN_VERIFICATION', 'BANK_VERIFICATION', 'BUREAU_INQUIRY', 'CREDIT_REPORTING', 'MARKETPLACE_ANONYMOUS_LISTING'];
+
+async function grantBorrowerConsents(participantId: number, db: any): Promise<void> {
+  for (const code of BORROWER_CONSENTS) {
+    await ConsentManagementService.grantConsent(
+      { participantId, purposeCode: code, consentText: `Affirmative consent captured for ${code} during borrower onboarding.` },
+      db
+    );
   }
 }

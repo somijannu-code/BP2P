@@ -77,6 +77,11 @@ export async function POST(req: NextRequest) {
     ) {
       return RBACGuard.handleAuthError(err);
     }
+    // Phase 82: identity workflow still running, or needs a retry → the customer goes back to the identity step.
+    const journeyCode = /^(IDENTITY_IN_PROGRESS|IDENTITY_RETRY_REQUIRED)\b/.exec(String(err.message || ''))?.[1];
+    if (journeyCode) {
+      return NextResponse.json({ success: false, code: journeyCode, error: redactInternal(err.message), retryPath: '/borrower/kyc' }, { status: 409 });
+    }
     return NextResponse.json(
       {
         success: false,

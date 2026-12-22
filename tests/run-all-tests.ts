@@ -171,6 +171,9 @@ import { runPhase79DocumentTests } from './phase-79/documents.test';
 import { runLargestRemainderPropertyTestSuite } from './phase-26/largest-remainder-property.test';
 import { runPhase80WorkflowKycTests } from './phase-80/workflow-kyc.test';
 import { runPhase81IdentityPolicyTests } from './phase-81/identity-policy.test';
+import { runPhase82StaffTests } from './phase-82/staff-screens-2.test';
+import { runPhase82OpsTests } from './phase-82/ops.test';
+import { runPhase82OnboardingTests } from './phase-82/onboarding-journey.test';
 import { runReturnsHelperTests } from './unit/returns-helper.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
@@ -354,6 +357,9 @@ async function main() {
     { name: 'Phase 26 largest-remainder allocation properties', fn: runLargestRemainderPropertyTestSuite },
     { name: 'Phase 80 Deepvue workflow outcome to KYC decision', fn: runPhase80WorkflowKycTests },
     { name: 'Phase 81 identity policy (face-match threshold)', fn: runPhase81IdentityPolicyTests },
+    { name: 'Phase 82 staff screens for API-only features', fn: runPhase82StaffTests },
+    { name: 'Phase 82 sandbox outbox, scheduler, CI, readiness', fn: runPhase82OpsTests },
+    { name: 'Phase 82 one onboarding journey with the Deepvue workflow', fn: runPhase82OnboardingTests },
     { name: 'Lender returns helper (XIRR & trailing monthly cash flows)', fn: runReturnsHelperTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];

@@ -19,6 +19,7 @@ import { CheckCircle2, CircleDashed, Clock, AlertCircle, CreditCard, ShieldCheck
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 import { IdentityCheckIllustration } from '@/components/ui/Illustrations';
 import { IdentityWorkflowPanel } from '@/components/onboarding/IdentityWorkflowPanel';
+import { OnboardingProgress, useOnboardingJourney } from '@/components/onboarding/OnboardingJourney';
 
 const STEPS = [
   { key: 'PAN', step: 1, title: 'PAN', what: 'Confirms your PAN is valid and matches your name.', icon: CreditCard },
@@ -173,6 +174,8 @@ export default function BorrowerKycPage() {
       </ol>
 
       {/* Already verified: no fresh verification to start. */}
+      <JourneyTracker />
+
       {!loading && !verified && <IdentityWorkflowPanel />}
 
       <RulesDisclosure title={tp('How these checks work')}>
@@ -204,4 +207,10 @@ export default function BorrowerKycPage() {
       )}
     </div>
   );
+}
+
+/** Phase 82: one progress tracker for the whole onboarding, with the next step. */
+function JourneyTracker() {
+  const { journey } = useOnboardingJourney();
+  return <OnboardingProgress journey={journey} />;
 }

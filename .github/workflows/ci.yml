@@ -83,3 +83,56 @@ jobs:
         run: npx tsx scripts/verify-backup-restore.ts
       - name: "Gate 5: Next.js production build"
         run: npm run build
+
+  # Phase 82: the four real-PostgreSQL suites from docs/testing/MANUAL_SUITES.md.
+  # Synthetic, throwaway settings only: a disposable postgres:16 service container on the runner
+  # and keys generated inside the job (masked, never stored). No Neon, no staging hosts and no
+  # provider credentials. Advisory (continue-on-error) until it has a first green run on GitHub.
+  real-postgres:
+    name: "Gate 5: Real PostgreSQL 16 suites (advisory)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    services:
+      postgres:
+        image: "postgres:16"
+        env:
+          POSTGRES_USER: "bankscart_ci"
+          POSTGRES_PASSWORD: "ci-throwaway-not-a-secret"
+          POSTGRES_DB: "bankscart_scratch"
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U bankscart_ci -d bankscart_scratch"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      NODE_ENV: test
+      APP_ENV: development
+      DATABASE_URL: "postgres://bankscart_ci:ci-throwaway-not-a-secret@localhost:5432/bankscart_scratch"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      - name: Install locked dependencies
+        run: npm ci
+      - name: "Generate throwaway keys for this run"
+        run: |
+          set -euo pipefail
+          for pair in "ENCRYPTION_MASTER_KEY:hex 32" "BLIND_INDEX_SALT:hex 24" "DOCUMENT_VAULT_MASTER_KEY:base64 48" "DOCUMENT_VAULT_TOKEN_SECRET:base64 48" "SESSION_SECRET:base64 48" "CRON_SECRET:base64 48"; do
+            name="${pair%%:*}"; args="${pair#*:}"
+            value="$(openssl rand -${args} | tr -d '\n')"
+            echo "::add-mask::${value}"
+            echo "${name}=${value}" >> "$GITHUB_ENV"
+          done
+      - name: "PostgreSQL client tools available"
+        run: pg_dump --version && pg_restore --version
+      - name: "Phase 15.2.2: real-PostgreSQL row-lock concurrency (service container)"
+        run: npx tsx tests/phase-15.2.2/real-postgres-concurrency.test.ts
+      - name: "Phase 13: PostgreSQL 16 migrations, concurrency and staging regression (embedded server)"
+        run: npx tsx scripts/run-phase-13-standalone-pg16-verification.ts
+      - name: "Phase 13.1: encrypted backup and restore drill (embedded servers)"
+        run: npx tsx tests/phase-13.1/encrypted-dr-and-adapters.test.ts

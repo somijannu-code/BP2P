@@ -10,6 +10,7 @@
 //   - Explicitly reports NOT_CONFIGURED when provider credentials are absent
 // =============================================================================
 
+import { sandboxOutboxAllowed, storeSandboxEmail } from './sandbox-outbox';
 import crypto from 'crypto';
 import type { DatabaseClient } from '@/db/client';
 import { StructuredLogger } from '../infra/structured-logger';
@@ -33,6 +34,8 @@ export interface NotificationDeliveryResult {
   deduplicated?: boolean;
   providerMessageId?: string;
   failureReason?: string;
+  /** Phase 82: sandbox only — a copy was kept in the staff-readable sandbox email outbox. */
+  sandboxOutbox?: boolean;
 }
 
 export interface NotificationProviderStatus {
@@ -298,6 +301,25 @@ export class NotificationProviderService {
         status: 'NOT_CONFIGURED',
       });
 
+      // Phase 82: in the sandbox, keep a copy for staff instead of dropping the email (never in production).
+      let sandboxOutbox = false;
+      if (isEmail && sandboxOutboxAllowed()) {
+        try {
+          sandboxOutbox = await storeSandboxEmail(this.db as any, {
+            deliveryUuid,
+            participantId: params.participantId ?? null,
+            recipient: params.recipient,
+            recipientMasked,
+            templateCode: params.templateCode,
+            subject: params.subject,
+            bodyText: params.bodyText,
+            containsOtp: params.containsOtp,
+          });
+        } catch (err: any) {
+          StructuredLogger.warn('Sandbox email outbox write failed', { templateCode: params.templateCode, error: String(err?.message || err).slice(0, 120) });
+        }
+      }
+
       return {
         deliveryUuid,
         channel: params.channel,
@@ -305,6 +327,7 @@ export class NotificationProviderService {
         status: 'NOT_CONFIGURED',
         attempts: 0,
         failureReason: reason,
+        ...(sandboxOutbox ? { sandboxOutbox: true } : {}),
       };
     }
 

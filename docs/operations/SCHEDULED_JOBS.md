@@ -69,3 +69,47 @@ jobs:
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" -H "Content-Type: application/json" \
             -d "{\"job\":\"$JOB\"}"
 ```
+
+## Running the jobs on the sandbox from your Mac (Phase 82)
+
+`CRON_SECRET` is now set in `.env.local` (generated, 48 random bytes; keep a copy in your password manager). With the dev server running (`npm run dev`):
+
+```bash
+npm run jobs:daily                                # DAILY: listing expiry, pay-in sweep, overdue check, reminders, month-end snapshot
+npm run jobs:daily -- --job UN_SANCTIONS_REFRESH  # weekly sanctions list reload
+```
+
+The script posts to `http://localhost:3000/api/v1/internal/cron/run` with the `x-cron-secret` header and prints each job's outcome only. It refuses any target other than localhost unless you pass `--target https://…` (never plain http to another host), and it never prints the secret. Jobs are idempotent per business date, so running twice is safe.
+
+### Schedule it automatically on the Mac (sandbox only)
+
+**launchd (recommended on macOS).** Save as `~/Library/LaunchAgents/in.bankscart.sandbox-jobs.plist` (adjust the folder path), then `launchctl load ~/Library/LaunchAgents/in.bankscart.sandbox-jobs.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>in.bankscart.sandbox-jobs</string>
+  <key>WorkingDirectory</key><string>/Users/apple/Downloads/lendenclub-p2p-platform</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/zsh</string><string>-lc</string><string>npm run jobs:daily</string>
+  </array>
+  <!-- 00:20 IST daily (overdue check after midnight); a second run at 17:40 IST covers the T+1 pay-in sweep -->
+  <key>StartCalendarInterval</key><array>
+    <dict><key>Hour</key><integer>0</integer><key>Minute</key><integer>20</integer></dict>
+    <dict><key>Hour</key><integer>17</integer><key>Minute</key><integer>40</integer></dict>
+  </array>
+  <key>StandardOutPath</key><string>/tmp/bankscart-jobs.log</string>
+  <key>StandardErrorPath</key><string>/tmp/bankscart-jobs.log</string>
+</dict></plist>
+```
+
+**cron (alternative).** `crontab -e` and add (Mac clock in IST):
+
+```
+20 0 * * *  cd /Users/apple/Downloads/lendenclub-p2p-platform && /bin/zsh -lc 'npm run jobs:daily' >> /tmp/bankscart-jobs.log 2>&1
+40 17 * * * cd /Users/apple/Downloads/lendenclub-p2p-platform && /bin/zsh -lc 'npm run jobs:daily' >> /tmp/bankscart-jobs.log 2>&1
+0 3 * * 1   cd /Users/apple/Downloads/lendenclub-p2p-platform && /bin/zsh -lc 'npm run jobs:daily -- --job UN_SANCTIONS_REFRESH' >> /tmp/bankscart-jobs.log 2>&1
+```
+
+The Mac must be awake and the dev server running at those times. On a real server use the platform's scheduler instead (see above) with an https target.

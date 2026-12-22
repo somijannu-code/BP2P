@@ -25,4 +25,20 @@ NODE_ENV=test npx tsx tests/phase-13.1/encrypted-dr-and-adapters.test.ts
 DATABASE_URL=postgres://localhost:5432/bankscart_scratch NODE_ENV=test npx tsx tests/phase-15.2.2/real-postgres-concurrency.test.ts
 ```
 
-Each prints a pass/fail summary and exits non-zero on failure. Recommended: a separate, manually triggered CI job with a PostgreSQL 16 service container for these four.
+Each prints a pass/fail summary and exits non-zero on failure.
+
+## In CI (Phase 82)
+
+`.github/workflows/ci.yml` job **`real-postgres`** ("Gate 5: Real PostgreSQL 16 suites (advisory)") runs all four on every push and pull request:
+
+| Step | Suite(s) | Database |
+|---|---|---|
+| Phase 15.2.2 | `real-postgres-concurrency` | `postgres:16` service container, synthetic `DATABASE_URL` on `localhost:5432` (disposable, dies with the job) |
+| Phase 13 | `postgres16-migrations-and-concurrency` + `staging-e2e-regression` (via `scripts/run-phase-13-standalone-pg16-verification.ts`) | `embedded-postgres` 16 started by the script on the runner |
+| Phase 13.1 | `encrypted-dr-and-adapters` | Two embedded PostgreSQL 16 clusters; the runner's `pg_dump`/`pg_restore` |
+
+- No real secrets: the job generates throwaway `ENCRYPTION_MASTER_KEY`, `BLIND_INDEX_SALT`, vault keys, `SESSION_SECRET` and `CRON_SECRET` with `openssl rand`, masks them in the log, and they vanish with the runner. `FINANCIAL_ENVIRONMENT=sandbox`, `NODE_ENV=test`.
+- No staging hosts are needed: the "staging" regression drives the app's handlers in-process against the embedded server. Nothing reaches Neon, Deepvue or any provider.
+- The job is `continue-on-error: true` (advisory) until its first green run on GitHub has been checked; then remove that line to make it a required gate.
+- PostgreSQL 18 is not needed by these suites; Neon (PG18) compatibility is covered by the backup/restore drill on the Mac (`docs/operations/`).
+

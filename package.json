@@ -11,7 +11,8 @@
     "test:phase5": "npm test",
     "test:phase6": "npm test",
     "test": "tsx tests/run-all-tests.ts",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "jobs:daily": "tsx scripts/ops/run-daily-jobs.ts"
   },
   "dependencies": {
     "@fontsource-variable/anek-latin": "5.3.1",
