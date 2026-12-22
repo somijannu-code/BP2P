@@ -19,11 +19,8 @@ import { getIdentityProvider } from './provider-registry';
 import { ageInYearsIst, nameMatchScore } from './name-match';
 import { AadhaarEDocumentResult, FaceMatchResult, PanDetailedResult } from './types';
 
-export const IDENTITY_POLICY = {
-  MIN_AGE_YEARS: 18,
-  NAME_MATCH_MIN_SCORE: 80,
-  FACE_MATCH_MIN_SCORE: 80,
-} as const;
+import { IDENTITY_POLICY } from './identity-policy';
+export { IDENTITY_POLICY } from './identity-policy';
 
 export type IdentityCheckId =
   | 'PAN_FOUND'

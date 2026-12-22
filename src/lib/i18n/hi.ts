@@ -58,7 +58,7 @@ export const hi: Record<MessageKey, string> = {
   'nav.l.repaymentsShort': 'वापसी',
   'nav.l.portfolio': 'पोर्टफ़ोलियो',
   'nav.l.statements': 'स्टेटमेंट',
-  'nav.l.limits': 'निवेश सीमाएँ',
+  'nav.l.limits': 'मेरी सीमाएँ',
   'nav.l.sidebarNote': 'हर लोन आप ख़ुद चुनते हैं। कुछ भी अपने-आप निवेश नहीं होता, और आपके मूलधन पर जोखिम है।',
 
   'common.refresh': 'रीफ़्रेश करें',

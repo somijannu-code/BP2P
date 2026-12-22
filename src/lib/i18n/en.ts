@@ -61,7 +61,7 @@ export const en = {
   'nav.l.repaymentsShort': 'Repaid',
   'nav.l.portfolio': 'Portfolio',
   'nav.l.statements': 'Statements',
-  'nav.l.limits': 'Investment limits',
+  'nav.l.limits': 'My limits',
   'nav.l.sidebarNote': 'You choose every loan yourself. Nothing is invested automatically, and your principal is at risk.',
 
   // common
