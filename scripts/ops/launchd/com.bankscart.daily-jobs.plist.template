@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Sandbox daily jobs on the owner's Mac. Installed by scripts/ops/install-daily-jobs.sh, which fills in
+     __REPO__ and __PATH__. Runs `npm run jobs:daily` at 00:20 (overdue check after midnight)
+     and 17:40 (T+1 pay-in sweep), Mac clock in IST; a time missed while asleep runs at the next wake. The job only calls the local dev server; it prints job outcomes, never secrets. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.bankscart.daily-jobs</string>
+  <key>WorkingDirectory</key>
+  <string>__REPO__</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>-c</string>
+    <string>npm run --silent jobs:daily</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>0</integer><key>Minute</key><integer>20</integer></dict>
+    <dict><key>Hour</key><integer>17</integer><key>Minute</key><integer>40</integer></dict>
+  </array>
+  <key>StandardOutPath</key>
+  <string>__LOG__</string>
+  <key>StandardErrorPath</key>
+  <string>__LOG__</string>
+</dict>
+</plist>

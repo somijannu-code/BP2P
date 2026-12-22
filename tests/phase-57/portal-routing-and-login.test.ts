@@ -141,7 +141,8 @@ export async function runPhase57PortalRoutingAndLoginTests(): Promise<SuiteResul
   assert(login.includes('resolvePostLoginRedirect'), '57.3 /login uses the open-redirect-safe resolver');
   assert(login.includes('Email or password is incorrect.'), '57.3 /login uses a generic credential error (no account enumeration)');
 
-  const home = fs.readFileSync(path.join(ROOT, 'src/app/page.tsx'), 'utf8');
+  // The client page moved to HomePage; src/app/page.tsx only adds the language provider.
+  const home = fs.readFileSync(path.join(ROOT, 'src/components/public/HomePage.tsx'), 'utf8');
   // Phase 62: the home page renders only the public shell; no role-specific dashboards remain.
   // Public-site refresh: the public AppShell no longer takes a role at all (no persona switcher).
   const shellSrc = fs.readFileSync(path.join(ROOT, 'src/components/layout/AppShell.tsx'), 'utf8');

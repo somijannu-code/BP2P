@@ -17,6 +17,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { spawnSync } from 'child_process';
 import { Client } from 'pg';
+import { withStrictSslMode } from '../../src/db/strict-ssl-url';
 import { MigrationRunner } from '../../src/db/migrate';
 import { CloudBackupService } from '../../src/lib/infra/cloud-backup';
 
@@ -107,7 +108,7 @@ async function main() {
   const directUrl = url.toString();
   step('TARGET', 'INFO', { hostSuffix: url.hostname.replace(/^[^.]+/, '<endpoint>'), pooler: false });
 
-  const client = new Client({ connectionString: directUrl, ssl: { rejectUnauthorized: true }, connectionTimeoutMillis: 15000 });
+  const client = new Client({ connectionString: withStrictSslMode(directUrl), ssl: { rejectUnauthorized: true }, connectionTimeoutMillis: 15000 });
   await client.connect();
   try {
     const id = (await client.query("SELECT current_database() AS db, current_user AS usr, current_setting('server_version_num')::int AS ver")).rows[0];

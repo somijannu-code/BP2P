@@ -83,26 +83,16 @@ The script posts to `http://localhost:3000/api/v1/internal/cron/run` with the `x
 
 ### Schedule it automatically on the Mac (sandbox only)
 
-**launchd (recommended on macOS).** Save as `~/Library/LaunchAgents/in.bankscart.sandbox-jobs.plist` (adjust the folder path), then `launchctl load ~/Library/LaunchAgents/in.bankscart.sandbox-jobs.plist`:
+**launchd (recommended on macOS).** One command installs it (runs at 00:20 and 17:40 daily; a time missed while the Mac sleeps runs at the next wake):
 
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>in.bankscart.sandbox-jobs</string>
-  <key>WorkingDirectory</key><string>/Users/apple/Downloads/lendenclub-p2p-platform</string>
-  <key>ProgramArguments</key><array>
-    <string>/bin/zsh</string><string>-lc</string><string>npm run jobs:daily</string>
-  </array>
-  <!-- 00:20 IST daily (overdue check after midnight); a second run at 17:40 IST covers the T+1 pay-in sweep -->
-  <key>StartCalendarInterval</key><array>
-    <dict><key>Hour</key><integer>0</integer><key>Minute</key><integer>20</integer></dict>
-    <dict><key>Hour</key><integer>17</integer><key>Minute</key><integer>40</integer></dict>
-  </array>
-  <key>StandardOutPath</key><string>/tmp/bankscart-jobs.log</string>
-  <key>StandardErrorPath</key><string>/tmp/bankscart-jobs.log</string>
-</dict></plist>
+```bash
+zsh scripts/ops/install-daily-jobs.sh            # install or update
+launchctl kickstart gui/$(id -u)/com.bankscart.daily-jobs   # run once now
+tail -n 20 ~/Library/Logs/bankscart-daily-jobs.log           # job outcomes only
+zsh scripts/ops/install-daily-jobs.sh --remove   # stop and remove
 ```
+
+The installer fills in this folder and your npm path from `scripts/ops/launchd/com.bankscart.daily-jobs.plist.template`, checks that `CRON_SECRET` is set in `.env.local` (without printing it) and validates the plist with `plutil`.
 
 **cron (alternative).** `crontab -e` and add (Mac clock in IST):
 

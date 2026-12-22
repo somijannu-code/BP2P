@@ -1,9 +1,12 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import { Scale, Landmark, ShieldAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/rbi-disclosures';
 import { BankscartLogo } from '../brand/BankscartLogo';
+import { LegalPhrase, useI18n } from '@/lib/i18n/client';
 
 // Public grievance contact; set NEXT_PUBLIC_GRIEVANCE_EMAIL (mirrors GRIEVANCE_EMAIL) before launch.
 const GRIEVANCE_EMAIL = (process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL || '').trim();
@@ -24,6 +27,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 // Phase 66: every required grievance, escalation and risk detail is kept (RBI NBFC-P2P Directions,
 // 2025, paragraphs 46 and 51–53), laid out as three short, scannable columns.
 export function Footer({ openGrievance }: FooterProps) {
+  const { tp } = useI18n();
   return (
     <footer className="mt-16 border-t border-rule dark:border-slate-800/80 bg-white dark:bg-[#0B0F19] py-12 text-sm">
       <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
@@ -31,22 +35,22 @@ export function Footer({ openGrievance }: FooterProps) {
           <div className="flex items-center gap-3">
             <BankscartLogo variant="mark" size="md" />
             <div>
-              <p className="font-semibold text-ink dark:text-slate-200">Bankscart P2P Lending Platform</p>
-              <p className="text-xs text-ink-muted dark:text-slate-400">Built for the RBI NBFC-P2P Directions, 2025. Lenders choose every loan themselves.</p>
+              <p className="font-semibold text-ink dark:text-slate-200">{tp('Bankscart P2P Lending Platform')}</p>
+              <p className="text-xs text-ink-muted dark:text-slate-400">{tp('Built for the RBI NBFC-P2P Directions, 2025. Lenders choose every loan themselves.')}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <Badge variant="warning" size="sm" dot>
-              Sandbox preview — no real money
+              {tp('Sandbox preview — no real money')}
             </Badge>
             <Link href="/portfolio-performance" className="font-medium text-brand-700 hover:underline dark:text-brand-400">
-              Portfolio performance
+              {tp('Portfolio performance')}
             </Link>
             <Link href="/help" className="font-medium text-brand-700 hover:underline dark:text-brand-400">
-              Help centre
+              {tp('Help centre')}
             </Link>
             <Link href="/login" className="text-ink-muted hover:text-ink hover:underline dark:text-slate-400">
-              Staff sign in
+              {tp('Staff sign in')}
             </Link>
           </div>
         </div>
@@ -55,21 +59,21 @@ export function Footer({ openGrievance }: FooterProps) {
           <section aria-labelledby="footer-complaints" className="space-y-3">
             <h2 id="footer-complaints" className="flex items-center gap-2 text-base font-semibold text-ink dark:text-slate-100">
               <Scale className="h-4 w-4 text-brand-600" aria-hidden="true" />
-              Complaints
+              {tp('Complaints')}
             </h2>
-            <p className="text-ink-soft dark:text-slate-300">Contact our Grievance Redressal Officer about any problem with your account or a loan.</p>
+            <p className="text-ink-soft dark:text-slate-300">{tp('Contact our Grievance Redressal Officer about any problem with your account or a loan.')}</p>
             <dl className="space-y-1.5 text-xs">
-              <Row label="Officer">Principal Grievance Redressal Officer (designate)</Row>
-              <Row label="Address">To be published on registration</Row>
-              <Row label="Email">
+              <Row label={tp('Officer')}>{tp('Principal Grievance Redressal Officer (designate)')}</Row>
+              <Row label={tp('Address')}>{tp('To be published on registration')}</Row>
+              <Row label={tp('Email')}>
                 {GRIEVANCE_EMAIL ? (
                   <a href={`mailto:${GRIEVANCE_EMAIL}`} className="text-brand-700 hover:underline dark:text-brand-400">{GRIEVANCE_EMAIL}</a>
                 ) : (
-                  'To be published on registration. Until then, use the complaint form.'
+                  tp('To be published on registration. Until then, use the complaint form.')
                 )}
               </Row>
-              <Row label="We acknowledge">Within 48 hours (our own target)</Row>
-              <Row label="We resolve">Within one month (30 days), the RBI limit</Row>
+              <Row label={tp('We acknowledge')}>{tp('Within 48 hours (our own target)')}</Row>
+              <Row label={tp('We resolve')}>{tp('Within one month (30 days), the RBI limit')}</Row>
             </dl>
             {openGrievance && (
               <button
@@ -77,7 +81,7 @@ export function Footer({ openGrievance }: FooterProps) {
                 onClick={openGrievance}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700 transition-colors shadow-sm shadow-brand-600/15 cursor-pointer"
               >
-                Make a complaint
+                {tp('Make a complaint')}
               </button>
             )}
           </section>
@@ -85,31 +89,31 @@ export function Footer({ openGrievance }: FooterProps) {
           <section aria-labelledby="footer-escalate" className="space-y-3 md:border-l md:border-rule md:pl-6 dark:md:border-slate-800">
             <h2 id="footer-escalate" className="flex items-center gap-2 text-base font-semibold text-ink dark:text-slate-100">
               <Landmark className="h-4 w-4 text-brand-600" aria-hidden="true" />
-              If we don&apos;t resolve it
+              {tp('If we don\'t resolve it')}
             </h2>
             <p className="text-ink-soft dark:text-slate-300">
-              If we haven&apos;t resolved your complaint within one month, or you&apos;re not satisfied, you can go to the Officer-in-Charge of the RBI Regional Office. If your complaint is eligible, you can also use the Reserve Bank – Integrated Ombudsman Scheme, 2021.
+              <LegalPhrase text={'If we haven\'t resolved your complaint within one month, or you\'re not satisfied, you can go to the Officer-in-Charge of the RBI Regional Office. If your complaint is eligible, you can also use the Reserve Bank – Integrated Ombudsman Scheme, 2021.'} />
             </p>
             <dl className="space-y-1.5 text-xs">
-              <Row label="Online">
+              <Row label={tp('Online')}>
                 <a href="https://cms.rbi.org.in" target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline dark:text-brand-400">cms.rbi.org.in</a>
               </Row>
-              <Row label="Email">crpc@rbi.org.in</Row>
-              <Row label="Phone">14448 (toll-free, 9:30 am to 5:15 pm IST)</Row>
-              <Row label="Post">Centralised Receipt and Processing Centre (CRPC), Reserve Bank of India, 4th Floor, Sector 17, Chandigarh 160017</Row>
+              <Row label={tp('Email')}>crpc@rbi.org.in</Row>
+              <Row label={tp('Phone')}>{tp('14448 (toll-free, 9:30 am to 5:15 pm IST)')}</Row>
+              <Row label={tp('Post')}>Centralised Receipt and Processing Centre (CRPC), Reserve Bank of India, 4th Floor, Sector 17, Chandigarh 160017</Row>
             </dl>
           </section>
 
           <section aria-labelledby="footer-risk" className="space-y-3 md:border-l md:border-rule md:pl-6 dark:md:border-slate-800">
             <h2 id="footer-risk" className="flex items-center gap-2 text-base font-semibold text-ink dark:text-slate-100">
               <ShieldAlert className="h-4 w-4 text-caution" aria-hidden="true" />
-              Risk
+              {tp('Risk')}
             </h2>
             <p className="text-ink-soft dark:text-slate-300">
-              P2P lending is not an assured investment. Bankscart does not guarantee your principal or any interest. If a borrower doesn&apos;t repay, you can lose all the money you lent.
+              <LegalPhrase text={'P2P lending is not an assured investment. Bankscart does not guarantee your principal or any interest. If a borrower doesn\'t repay, you can lose all the money you lent.'} />
             </p>
             <p className="text-ink-soft dark:text-slate-300">
-              Every loan needs the lender&apos;s own approval of the borrower. There is no auto-invest and no pooling of lenders&apos; money.
+              {tp('Every loan needs the lender\'s own approval of the borrower. There is no auto-invest and no pooling of lenders\' money.')}
             </p>
           </section>
         </div>
@@ -118,7 +122,7 @@ export function Footer({ openGrievance }: FooterProps) {
           <p>{REGISTERED_NAME_LINE}</p>
           <p>{RBI_CAVEAT}</p>
           <div className="flex flex-col items-start justify-between gap-1 pt-1 sm:flex-row sm:items-center">
-            <p>© {new Date().getFullYear()} Bankscart. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} {tp('Bankscart. All rights reserved.')}</p>
             <p>Preview before registration — Bankscart is not yet registered with the RBI. Rules: RBI NBFC-P2P Directions, 2025, paragraphs 34, 46 and 51–53.</p>
           </div>
         </div>

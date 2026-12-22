@@ -152,7 +152,8 @@ export async function runPhase75HindiTests(): Promise<SuiteResult> {
     // ---- Phase 76: fixed-phrase translations (tp / tpv / LegalPhrase) ----------------------------
     const walk = (d: string): string[] => fs.readdirSync(path.join(process.cwd(), d), { withFileTypes: true })
       .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.tsx') ? [path.join(d, e.name)] : []));
-    const uiFiles = ['src/app/borrower', 'src/app/lender', 'src/components/borrower', 'src/components/lender', 'src/components/onboarding', 'src/components/notifications'].flatMap(walk);
+    const uiFiles = ['src/app/borrower', 'src/app/lender', 'src/components/borrower', 'src/components/lender', 'src/components/onboarding', 'src/components/notifications', 'src/components/public', 'src/app/reset-password'].flatMap(walk)
+      .concat(['src/components/layout/Header.tsx', 'src/components/layout/Footer.tsx', 'src/app/login/page.tsx']);
     const phrasesUsed = new Set<string>();
     const legalUsed = new Set<string>();
     const unquote = (x: string) => x.replace(/\\'/g, "'").replace(/\\\\/g, '\\');
@@ -164,6 +165,18 @@ export async function runPhase75HindiTests(): Promise<SuiteResult> {
     const untranslated = [...phrasesUsed].filter((k) => !PHRASES_HI[k] && !PHRASES_ENGLISH_ONLY.has(k));
     check('75H.31 every tp()/tpv() phrase has Hindi or is deliberately English-only', phrasesUsed.size > 900 && untranslated.length === 0, untranslated.slice(0, 10));
     check('75H.32 every LegalPhrase has a Hindi convenience translation', legalUsed.size >= 20 && [...legalUsed].every((k) => !!LEGAL_PHRASES_HI[k]), [...legalUsed].filter((k) => !LEGAL_PHRASES_HI[k]));
+    // Public site (22 Dec 2026): "/" and /reset-password follow the language cookie, the header has the switch,
+    // section labels translate, and risk notices keep the authoritative English (LegalPhrase).
+    const homeSrc = read('src/app/page.tsx');
+    check('75H.32a "/" and /reset-password render inside the language provider (cookie, not saved to a profile)',
+      homeSrc.includes('getRequestLang') && homeSrc.includes('persist={false}') && read('src/app/reset-password/layout.tsx').includes('persist={false}'));
+    check('75H.32b the public header has the English/Hindi switch and translated section labels',
+      read('src/components/layout/Header.tsx').includes('<LanguageSwitch') && ['How it works', 'You choose', 'Safeguards', 'FAQ'].every((k) => !!PHRASES_HI[k]));
+    const landing = read('src/components/public/PublicLandingView.tsx');
+    check('75H.32c public risk notices use LegalPhrase with a Hindi convenience translation',
+      (landing.match(/LegalPhrase/g) || []).length >= 5 && read('src/components/layout/Footer.tsx').includes('<LegalPhrase')
+      && !!LEGAL_PHRASES_HI['No. Loans are unsecured; there are no assured or promised returns, and loss of principal is possible.']
+      && !!LEGAL_PHRASES_HI['No. P2P loans are unsecured. Bankscart does not guarantee your principal or any interest. If a borrower does not repay, you can lose some or all of the money you lent.']);
     const allPhrase = { ...PHRASES_HI, ...LEGAL_PHRASES_HI };
     const badPhrase = Object.entries(allPhrase).filter(([k, v]) => !v.trim() || !DEVANAGARI.test(v)
       || placeholders(k).join() !== placeholders(v).join()

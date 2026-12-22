@@ -17,6 +17,7 @@
 import fs from 'fs';
 import path from 'path';
 import { Client } from 'pg';
+import { withStrictSslMode } from '../../src/db/strict-ssl-url';
 
 const REPO = path.resolve(__dirname, '../..');
 const LIVE_FLAGS = [
@@ -75,7 +76,7 @@ async function main() {
   console.log(`[INFO] Mode: ${apply ? 'APPLY' : 'DRY RUN (nothing will change)'}`);
   console.log(`[INFO] Evidence will be protected by ${target.variable} (fingerprint ${keyFingerprint(target.value)})`);
 
-  const client = new Client({ connectionString: dbUrl, ssl: dbUrl.includes('sslmode=disable') ? undefined : { rejectUnauthorized: true } });
+  const client = new Client({ connectionString: withStrictSslMode(dbUrl), ssl: dbUrl.includes('sslmode=disable') ? undefined : { rejectUnauthorized: true } });
   await client.connect();
   const evidence: Record<string, unknown> = {
     startedAt: new Date().toISOString(),

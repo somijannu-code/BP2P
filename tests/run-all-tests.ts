@@ -174,6 +174,7 @@ import { runPhase81IdentityPolicyTests } from './phase-81/identity-policy.test';
 import { runPhase82StaffTests } from './phase-82/staff-screens-2.test';
 import { runPhase82OpsTests } from './phase-82/ops.test';
 import { runPhase82OnboardingTests } from './phase-82/onboarding-journey.test';
+import { runPhase83Tests } from './phase-83/public-site-ssl-scheduler.test';
 import { runReturnsHelperTests } from './unit/returns-helper.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
@@ -360,6 +361,7 @@ async function main() {
     { name: 'Phase 82 staff screens for API-only features', fn: runPhase82StaffTests },
     { name: 'Phase 82 sandbox outbox, scheduler, CI, readiness', fn: runPhase82OpsTests },
     { name: 'Phase 82 one onboarding journey with the Deepvue workflow', fn: runPhase82OnboardingTests },
+    { name: 'Phase 83 public site Hindi, strict sslmode, daily-jobs schedule', fn: runPhase83Tests },
     { name: 'Lender returns helper (XIRR & trailing monthly cash flows)', fn: runReturnsHelperTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];

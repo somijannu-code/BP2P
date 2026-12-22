@@ -1,27 +1,24 @@
 # Current Blockers and Next Steps
 
-Updated 22 Dec 2026 (HEAD `3f3e2a1`; three commits ahead of `origin`). Priority order within each group.
+Updated 22 Dec 2026 (night). Neon is on migration 068 (APPLIED_AND_VERIFIED); `3d2abcb` is on GitHub; daily jobs ran successfully for 22 Dec.
 
 ## Owner actions
-1. **Push** `771d497`, `eb26745`, `3f3e2a1`: `git push origin phase-57/integrity-closure`; check GitHub Actions on the new head. *(Not yet verified for these commits.)*
-2. **Vault keys** (S1): `openssl rand -base64 48` ×2 → `.env.local` `DOCUMENT_VAULT_MASTER_KEY`, `DOCUMENT_VAULT_TOKEN_SECRET`; `npx tsx scripts/ops/vault-rekey.ts` then `--apply`; restart. Don't change `ENCRYPTION_MASTER_KEY` or `BLIND_INDEX_SALT`.
-3. **Migration 066**: `npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=066` (run while no work is writing migration files).
-4. **Scheduler**: set `CRON_SECRET` (24+ chars) and call `/api/v1/internal/cron/run` daily per `docs/operations/SCHEDULED_JOBS.md` (listing expiry, delinquency, reminders, snapshots, sanctions refresh).
-5. **Email** provider (+ verified domain); **SMS/OTP** provider with DLT templates.
+1. **Push** the latest commits: `git push origin phase-57/integrity-closure`; check GitHub Actions, including the advisory `real-postgres` job (remove its `continue-on-error` after the first green run).
+2. **Daily jobs schedule** (optional): `zsh scripts/ops/install-daily-jobs.sh` (runs at 00:20 and 17:40; see `docs/operations/SCHEDULED_JOBS.md`).
+3. **Deepvue**: request the "PAN Verification" product (or switch the workflow's PAN step to PAN Plus) and ask for their recommended face-match score (draft policy uses 60).
+4. Keep `DOCUMENT_VAULT_MASTER_KEY`, `DOCUMENT_VAULT_TOKEN_SECRET` and `CRON_SECRET` in a password manager.
+5. **Email** provider (+ verified domain); **SMS/OTP** provider with DLT templates. Until then emails go to the sandbox outbox (`/admin/outbox`).
 6. **https `APP_BASE_URL`, fixed server IP**, Deepvue IP and DigiLocker redirect allow-lists.
 7. Monitoring (`ALERT_WEBHOOK_URL`), `UN_SANCTIONS_XML_URL`, scheduled encrypted backups, KMS, optional ClamAV.
-8. Decide: other session's 9 uncommitted files (landing/login redesign, header/footer/css, AGENTS.md) — landing needs RBI disclaimer + help/performance links; login needs "Forgot password?".
-9. Decide: sign-in for marketplace listing GETs; overdue-stats access for collections/compliance/audit; confirm exposure-cap reading.
-10. Delete the untracked `_to_delete/` folder.
+8. Decide: sign-in for marketplace listing GETs; overdue-stats access for collections/compliance/audit; confirm exposure-cap reading.
+9. Delete the untracked `_to_delete/` folder.
 
 ## Engineering (agent-doable; none blocking sandbox use)
-1. After the owner applies 066 and sets keys: live-test KYC upload, file open and the four PDFs on Neon; live sweep of staff screens after Phase 79 menu changes.
-2. Observe scheduled jobs on Neon once the scheduler runs (reminders, overdue alerts, listing expiry, snapshots); exercise a cooling-off exit and a write-off recovery end to end.
-3. Add a CI job for the four real-Postgres suites (`docs/testing/MANUAL_SUITES.md`).
-4. Staff screens for the 25 API-only staff capabilities listed in `docs/architecture/UNUSED_ROUTES.md` (or retire them).
-5. Standalone deployment: add `outputFileTracingIncludes` for `assets/fonts` (PDFs read fonts from `process.cwd()/assets`).
-6. Plan major dependency upgrades (React 19, Tailwind 4, ESLint 10, TypeScript 7, ioredis 6) — deferred deliberately.
-7. Hindi for the public landing and login pages once the other session's changes are resolved; staff screens stay English.
+1. Exercise a cooling-off exit and a write-off recovery end to end on Neon.
+2. Plan major dependency upgrades (React 19, Tailwind 4, ESLint 10, TypeScript 7, ioredis 6, pg 9) — deferred deliberately. Database URLs are already pinned to strict TLS (`withStrictSslMode`), so pg 9 will not weaken certificate checks.
+3. Remaining API-only staff routes are listed (with reasons) in `docs/architecture/UNUSED_ROUTES.md`.
+
+Done on 22 Dec: public landing, header, footer and password reset in Hindi (risk notices stay authoritative English with a Hindi convenience line); "/" and /reset-password follow the language cookie; strict `sslmode=verify-full` for node-postgres; launchd installer for daily jobs; Phase 83 tests.
 
 ## Board / legal decisions
 Pricing grid; servicing policy (14-day funding window, ₹300 + GST penal charge — disclosed, not levied, 14-day extension cap); eligibility policy `BANKSCART_POLICY_2025_V1`; prepayment / interest waiver (early payoff blocked); fee collection (F65-12); servicing fee and TDS on lender interest (F65-18); T+1 calendar vs working days (F65-9); first-period interest for EMI-day choice; statutory NPA norms; Grievance Officer appointment.

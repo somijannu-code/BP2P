@@ -10,6 +10,7 @@ import { PGlite } from '@electric-sql/pglite';
 import fs from 'fs';
 import path from 'path';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
+import { withStrictSslMode } from './strict-ssl-url';
 
 export type DatabaseEngineType = 'standalone_postgresql' | 'pglite_wasm';
 
@@ -50,7 +51,7 @@ export class PostgresConnectionManager {
       try {
         const maxPool = Math.max(2, Math.min(100, Number(process.env.DATABASE_POOL_MAX || 20)));
         const pool = new Pool({
-          connectionString: databaseUrl,
+          connectionString: withStrictSslMode(databaseUrl),
           max: maxPool,
           idleTimeoutMillis: 30000,
           connectionTimeoutMillis: 5000,

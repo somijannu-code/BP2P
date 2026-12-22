@@ -11,6 +11,7 @@ import { Menu, X, Sun, Moon, HelpCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { BankscartLogo } from '../brand/BankscartLogo';
+import { LanguageSwitch, useI18n } from '@/lib/i18n/client';
 
 export const PUBLIC_SECTIONS = [
   { id: 'how-it-works', label: 'How it works' },
@@ -26,6 +27,7 @@ interface HeaderProps {
 }
 
 export function Header({ activeTab, setActiveTab, openGrievance }: HeaderProps) {
+  const { tp } = useI18n();
   // The public page renders only on the client (after the session check), so reading the DOM here is safe.
   const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
   const [menuOpen, setMenuOpen] = useState(false);
@@ -70,18 +72,18 @@ export function Header({ activeTab, setActiveTab, openGrievance }: HeaderProps) 
             type="button"
             onClick={goHome}
             className="flex items-center gap-3 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-lg"
-            aria-label="Bankscart home"
+            aria-label={tp('Bankscart home')}
           >
             <span className="sm:hidden"><BankscartLogo variant="mark" size="md" /></span>
             <span className="hidden sm:inline-flex">
               <BankscartLogo variant="full" size="md" />
             </span>
             <Badge variant="warning" size="sm" dot className="hidden sm:inline-flex">
-              Sandbox
+              {tp('Sandbox')}
             </Badge>
           </button>
 
-          <nav aria-label="Main" className="hidden lg:flex items-center gap-1 rounded-full bg-paper/80 dark:bg-slate-900/80 border border-rule/70 dark:border-slate-800 px-1.5 py-1">
+          <nav aria-label={tp('Main')} className="hidden lg:flex items-center gap-1 rounded-full bg-paper/80 dark:bg-slate-900/80 border border-rule/70 dark:border-slate-800 px-1.5 py-1">
             {PUBLIC_SECTIONS.map((s) => (
               <a
                 key={s.id}
@@ -89,7 +91,7 @@ export function Header({ activeTab, setActiveTab, openGrievance }: HeaderProps) 
                 onClick={(e) => { e.preventDefault(); goToSection(s.id); }}
                 className="px-3.5 py-1.5 text-sm font-medium text-ink-soft dark:text-slate-300 hover:text-ink dark:hover:text-white rounded-full hover:bg-white dark:hover:bg-slate-800 transition-all whitespace-nowrap cursor-pointer"
               >
-                {s.label}
+                {tp(s.label)}
               </a>
             ))}
           </nav>
@@ -99,21 +101,22 @@ export function Header({ activeTab, setActiveTab, openGrievance }: HeaderProps) 
               href="/login"
               className="hidden sm:inline-flex items-center whitespace-nowrap text-sm font-semibold px-3 py-1.5 min-h-[36px] rounded-lg text-ink dark:text-slate-200 hover:bg-paper dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
-              Sign in
+              {tp('Sign in')}
             </a>
             <Button variant="brand" size="sm" onClick={() => { setMenuOpen(false); setActiveTab('onboarding_flow'); }} className="whitespace-nowrap text-sm font-semibold px-4 py-1.5 min-h-[36px] shadow-sm shadow-brand-600/20">
-              Get started
+              {tp('Get started')}
             </Button>
+            <LanguageSwitch className="hidden sm:inline-flex" />
             {openGrievance && (
-              <button type="button" onClick={openGrievance} aria-label="Help and grievances" title="Help and grievances" className={`hidden sm:inline-flex cursor-pointer ${iconBtn}`}>
+              <button type="button" onClick={openGrievance} aria-label={tp('Help and grievances')} title={tp('Help and grievances')} className={`hidden sm:inline-flex cursor-pointer ${iconBtn}`}>
                 <HelpCircle className="w-4 h-4" />
               </button>
             )}
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
+              aria-label={isDarkTheme ? tp('Switch to light theme') : tp('Switch to dark theme')}
+              title={isDarkTheme ? tp('Switch to light theme') : tp('Switch to dark theme')}
               className={`cursor-pointer ${iconBtn}`}
             >
               {isDarkTheme ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4" />}
@@ -121,7 +124,7 @@ export function Header({ activeTab, setActiveTab, openGrievance }: HeaderProps) 
             <button
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-label={menuOpen ? tp('Close menu') : tp('Open menu')}
               aria-expanded={menuOpen}
               aria-controls="public-mobile-menu"
               className={`lg:hidden cursor-pointer ${iconBtn}`}
@@ -133,22 +136,23 @@ export function Header({ activeTab, setActiveTab, openGrievance }: HeaderProps) 
       </div>
 
       {menuOpen && (
-        <nav id="public-mobile-menu" aria-label="Main" className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A]">
+        <nav id="public-mobile-menu" aria-label={tp('Main')} className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A]">
           <div className="max-w-6xl mx-auto px-4 py-3 flex flex-col">
             {PUBLIC_SECTIONS.map((s) => (
               <a key={s.id} href={`#${s.id}`} onClick={(e) => { e.preventDefault(); goToSection(s.id); }}
                 className="px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                {s.label}
+                {tp(s.label)}
               </a>
             ))}
-            <a href="/portfolio-performance" className="px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Portfolio performance</a>
-            <a href="/help" className="px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Help centre</a>
-            <a href="/login" className="px-2 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Sign in</a>
+            <a href="/portfolio-performance" className="px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">{tp('Portfolio performance')}</a>
+            <a href="/help" className="px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">{tp('Help centre')}</a>
+            <a href="/login" className="px-2 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">{tp('Sign in')}</a>
             {openGrievance && (
               <button type="button" onClick={() => { setMenuOpen(false); openGrievance(); }} className="text-left px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                Help and grievances
+                {tp('Help and grievances')}
               </button>
             )}
+            <div className="px-2 py-2.5 sm:hidden"><LanguageSwitch /></div>
           </div>
         </nav>
       )}
