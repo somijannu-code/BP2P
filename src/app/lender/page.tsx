@@ -97,7 +97,7 @@ export default function LenderDashboardPage() {
 
   const disbursedPaise = BigInt(metrics.disbursedPrincipalPaise || metrics.totalDisbursedPaise || 0);
   const confirmedPaise = BigInt(metrics.confirmedCommitmentsPaise || metrics.totalCommittedPaise || 0);
-  const totalLentPaise = disbursedPaise > 0n ? disbursedPaise : confirmedPaise;
+  const notYetPaidOutPaise = confirmedPaise > disbursedPaise ? confirmedPaise - disbursedPaise : 0n;
   const outstandingPaise = BigInt(metrics.outstandingPrincipalPaise || 0);
   const interestEarnedPaise = BigInt(metrics.interestReceivedPaise || metrics.totalInterestEarnedPaise || 0);
   const receivedMonthPaise = BigInt(returns?.receivedThisMonthPaise || 0);
@@ -185,13 +185,18 @@ export default function LenderDashboardPage() {
         <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
           <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Total lent')}</p>
           <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">
-            {formatInrFromPaise(totalLentPaise)}
+            {formatInrFromPaise(disbursedPaise)}
           </p>
           <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">
             {totalFundedLoansCount === 1
               ? tp('1 loan funded')
               : tpv('{n} loans funded', { n: totalFundedLoansCount })}
           </p>
+          {notYetPaidOutPaise > 0n && (
+            <p className="mt-0.5 text-[11px] text-[var(--bkc-muted)]">
+              {tpv('Committed, not yet paid out: {amount}', { amount: formatInrFromPaise(notYetPaidOutPaise) })}
+            </p>
+          )}
         </div>
 
         <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">

@@ -205,11 +205,11 @@ export default function LenderAnalyticsPage() {
                     fill={val === 0 ? '#E2E8F0' : isLast ? '#0B57D0' : '#BFDBFE'}
                   />
                   {val > 0 && (
-                    <text x={x + 24} y={y - 6} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0B1F3A">
+                    <text x={x + 24} y={y - 6} textAnchor="middle" fontSize="11" fontWeight="700" className="fill-[var(--bkc-ink)]">
                       {formatInr(val / 100)}
                     </text>
                   )}
-                  <text x={x + 24} y={124} textAnchor="middle" fontSize="11" fill="#52637A">
+                  <text x={x + 24} y={124} textAnchor="middle" fontSize="11" className="fill-[var(--bkc-muted)]">
                     {b.label}
                   </text>
                 </g>

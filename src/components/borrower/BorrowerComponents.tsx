@@ -275,20 +275,21 @@ export function LoanApplicationStepper({
       <ol
         className={
           steps.length <= 3
-            ? 'grid grid-cols-3 gap-2'
+            ? 'grid grid-cols-3 gap-1.5 sm:gap-2'
             : 'flex items-stretch gap-1 overflow-x-auto pb-1.5 -mx-1 px-1 xl:gap-2'
         }
       >
         {steps.map((step) => {
           const isDone = step.number < currentStep;
           const isCurrent = step.number === currentStep;
+          const compactThree = steps.length <= 3;
 
           return (
             <li
               key={step.number}
               ref={isCurrent ? activeStepRef : null}
               aria-current={isCurrent ? 'step' : undefined}
-              className={`shrink-0 xl:flex-1 px-2 py-1.5 xl:px-2.5 xl:py-2 rounded-lg border text-left transition-all ${
+              className={`${compactThree ? 'min-w-0' : 'shrink-0 xl:flex-1'} px-2 py-2 sm:px-2.5 sm:py-2 rounded-lg border transition-all ${
                 isCurrent
                   ? 'border-brand-600 bg-brand-50/60 dark:border-brand-500 dark:bg-brand-950/20'
                   : isDone
@@ -296,9 +297,15 @@ export function LoanApplicationStepper({
                   : 'border-rule bg-white dark:border-slate-800 dark:bg-slate-900/50 text-ink-muted'
               }`}
             >
-              <div className="flex items-center justify-start gap-1 xl:gap-1.5 whitespace-nowrap">
+              <div
+                className={
+                  compactThree
+                    ? 'flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 text-center sm:text-left'
+                    : 'flex items-center justify-start gap-1 xl:gap-1.5 whitespace-nowrap'
+                }
+              >
                 <span
-                  className={`w-4 h-4 xl:w-5 xl:h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] xl:text-xs font-semibold ${
+                  className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[11px] xl:text-xs font-semibold ${
                     isCurrent
                       ? 'bg-brand-600 text-white'
                       : isDone
@@ -309,7 +316,7 @@ export function LoanApplicationStepper({
                   {isDone ? '✓' : step.number}
                 </span>
                 <span
-                  className={`text-[11px] xl:text-xs font-medium leading-snug ${
+                  className={`${compactThree ? 'text-[11px] sm:text-xs leading-tight break-words' : 'text-[11px] xl:text-xs leading-snug'} font-medium ${
                     isCurrent
                       ? 'text-brand-800 dark:text-brand-200'
                       : isDone

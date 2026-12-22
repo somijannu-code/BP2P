@@ -466,7 +466,7 @@ export default function LoanApplyPage() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 transition-colors"
           >
             <Save className="w-3.5 h-3.5 text-blue-600" />
-            <span>{savingDraft ? 'Saving…' : 'Save draft'}</span>
+            <span>{savingDraft ? tp('Saving…') : tp('Save draft')}</span>
           </button>
         }
       />
@@ -546,10 +546,10 @@ export default function LoanApplyPage() {
                     className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="6">{tp('6 Months')}</option>
-                    <option value="12">12 Months (1 Year)</option>
-                    <option value="18">18 Months (1.5 Years)</option>
-                    <option value="24">24 Months (2 Years)</option>
-                    <option value="36">36 Months (3 Years)</option>
+                    <option value="12">{tp('12 Months (1 Year)')}</option>
+                    <option value="18">{tp('18 Months (1.5 Years)')}</option>
+                    <option value="24">{tp('24 Months (2 Years)')}</option>
+                    <option value="36">{tp('36 Months (3 Years)')}</option>
                   </select>
                 </div>
 
@@ -687,7 +687,7 @@ export default function LoanApplyPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Net Monthly In-Hand Income (₹) *
+                    {tp('Net Monthly In-Hand Income (₹) *')}
                   </label>
                   <input
                     type="number"
@@ -797,7 +797,7 @@ export default function LoanApplyPage() {
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
                     }`}
                   >
-                    {foirPercent <= 50 ? 'Prudent (<50%)' : 'High Obligation (>50%)'}
+                    {foirPercent <= 50 ? tp('Prudent (<50%)') : tp('High Obligation (>50%)')}
                   </span>
                 </div>
                 <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
@@ -900,7 +900,7 @@ export default function LoanApplyPage() {
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">{tp('Employer:')}</span> {formData.employerName || 'Not specified'}</p>
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">{tp('Net Monthly:')}</span> {formatInr((parseFloat(formData.monthlyIncome) || 0))}</p>
                     <p><span className="font-semibold text-slate-800 dark:text-slate-200">{tp('Living expenses:')}</span> {formatInr((parseFloat(formData.monthlyExpenses) || 0))} • <span className="font-semibold text-slate-800 dark:text-slate-200">{tp('Existing EMIs:')}</span> {formatInr((parseFloat(formData.existingMonthlyEmi) || 0))}</p>
-                    <p className="text-xs text-amber-700 dark:text-amber-300">{tp('Self-declared — not yet verified.')} {profileSaved ? 'Saved to your financial profile.' : 'Will be saved when you continue or submit.'}</p>
+                    <p className="text-xs text-amber-700 dark:text-amber-300">{tp('Self-declared — not yet verified.')} {profileSaved ? tp('Saved to your financial profile.') : tp('Will be saved when you continue or submit.')}</p>
                     <button type="button" onClick={() => setCurrentStep(2)} className="text-xs font-semibold text-blue-700 dark:text-blue-300 hover:underline">{tp('Edit income and obligations')}</button>
                   </div>
                 </div>
@@ -910,7 +910,7 @@ export default function LoanApplyPage() {
               <div className="space-y-3 pt-2">
                 <label className="block p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-1.5">
                   <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    How much do you currently owe on other P2P lending platforms? (₹, whole rupees — enter 0 if nothing)
+                    {tp('How much do you currently owe on other P2P lending platforms? (₹, whole rupees — enter 0 if nothing)')}
                   </span>
                   <input
                     type="text"
@@ -976,7 +976,7 @@ export default function LoanApplyPage() {
                 disabled={savingProfile}
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white shadow-xs transition-colors disabled:opacity-50 bkc-touch-target"
               >
-                <span>{savingProfile ? 'Saving…' : 'Continue'}</span>
+                <span>{savingProfile ? tp('Saving…') : tp('Continue')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
@@ -987,7 +987,7 @@ export default function LoanApplyPage() {
                 className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-sm font-semibold bg-[var(--bkc-credit)] hover:opacity-90 disabled:opacity-50 text-white shadow-xs transition-colors bkc-touch-target"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{submitting ? 'Submitting Application...' : 'Submit application'}</span>
+                <span>{submitting ? tp('Submitting…') : tp('Submit application')}</span>
               </button>
             )}
           </div>

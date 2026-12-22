@@ -307,6 +307,24 @@ export async function GET(req: NextRequest) {
         repaymentRows.push({ date: dt, principalPaise: p, interestPaise: i });
         if (p + i > 0n) cashFlows.push({ date: dt, amountPaise: p + i });
       }
+      // Include settled cooling-off refunds (not stored in p2p_lender_repayment_attributions).
+      // Write-off recoveries already reference attribution_id, so they are included above with no double counting.
+      const coolOffFlowsRes = await db
+        .query<any>(
+          `SELECT paid_on, principal_paise, cost_paise
+           FROM p2p_cooling_off_lender_payouts
+           WHERE lender_id = $1 AND status = 'PAID' AND paid_on IS NOT NULL;`,
+          [ctx.lenderId.toString()]
+        )
+        .catch(() => ({ rows: [] as any[] }));
+      for (const r of coolOffFlowsRes.rows) {
+        const dt = indiaDate(r.paid_on);
+        if (!dt) continue;
+        const p = BigInt(r.principal_paise || 0);
+        const i = BigInt(r.cost_paise || 0);
+        repaymentRows.push({ date: dt, principalPaise: p, interestPaise: i });
+        if (p + i > 0n) cashFlows.push({ date: dt, amountPaise: p + i });
+      }
       if (totalOutstandingPrincipalPaise > 0n) {
         cashFlows.push({ date: asOfDate, amountPaise: totalOutstandingPrincipalPaise });
       }
