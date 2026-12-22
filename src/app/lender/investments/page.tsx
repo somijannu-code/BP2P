@@ -4,6 +4,7 @@
 // Bankscart lender loans — Route: /lender/investments
 // Phase 20; Phase 73: active and closed loans from the lender portfolio API with principal and
 // interest received, fees, outstanding principal, days past due and NPA flag. Own loans only.
+// Upgraded with SegmentedControl tabs and responsive app-like list rows.
 // =============================================================================
 
 import { apiError } from '@/lib/client/api-error';
@@ -11,23 +12,27 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   LenderPageHeader,
-  LenderStatCard,
-  LenderEmptyState,
+  RiskGradeBadge,
   LenderErrorState,
 } from '@/components/lender/LenderComponents';
-import { Wallet, Receipt, TrendingUp, Coins, ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronRight, RefreshCw } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
+import { Amount } from '@/components/ui/Amount';
+import { StatTile } from '@/components/ui/StatTile';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { SkeletonList } from '@/components/ui/Skeleton';
 import { useI18n } from '@/lib/i18n/client';
 
 const rs = (paise: string | number | null | undefined) => formatInr(Number(paise || 0) / 100);
 
 const STATUS_STYLE: Record<string, string> = {
-  ON_TIME: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300',
-  OVERDUE: 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300',
-  NPA: 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300',
-  CLOSED: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  WRITTEN_OFF: 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300',
+  ON_TIME: 'bg-[var(--bkc-credit-soft)] text-[var(--bkc-credit)]',
+  OVERDUE: 'bg-[var(--bkc-caution-soft)] text-[var(--bkc-caution)]',
+  NPA: 'bg-[var(--bkc-debit-soft)] text-[var(--bkc-debit)]',
+  CLOSED: 'bg-[var(--bkc-surface-alt)] text-[var(--bkc-body)]',
+  WRITTEN_OFF: 'bg-[var(--bkc-debit-soft)] text-[var(--bkc-debit)]',
 };
 
 type Tpv = (phrase: string, vars: Record<string, string | number | null | undefined>) => string;
@@ -84,86 +89,163 @@ export default function LenderLoansPage() {
         title={tr('l.inv.title')}
         description={tr('l.inv.description')}
         actions={
-          <div className="flex items-center gap-2">
-            <button onClick={load} className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title={tp('Refresh')} aria-label={tp('Refresh loans')}>
-              <RefreshCw className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={load}
+            className="p-2 rounded-xl text-[var(--bkc-muted)] hover:bg-[var(--bkc-surface-alt)]"
+            title={tp('Refresh')}
+            aria-label={tp('Refresh loans')}
+          >
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
+          </button>
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <LenderStatCard label={tp('Principal lent')} value={rs(t.principalLentPaise)} subtext={`${active.length} active · ${closed.length} closed`} icon={<Wallet className="w-5 h-5" />} highlight />
-        <LenderStatCard label={tp('Principal received')} value={rs(t.principalReceivedPaise)} subtext={tp('Paid back to you')} icon={<Receipt className="w-5 h-5" />} />
-        <LenderStatCard label={tp('Interest received')} value={rs(t.interestReceivedPaise)} subtext={tp('Fees deducted: ₹0')} icon={<TrendingUp className="w-5 h-5" />} />
-        <LenderStatCard label={tp('Outstanding principal')} value={rs(t.outstandingPrincipalPaise)} subtext={tpv('In NPA: {amount}', { amount: rs(t.npaOutstandingPaise) })} icon={<Coins className="w-5 h-5" />} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatTile
+          highlight
+          label={tp('Principal lent')}
+          value={<Amount paise={t.principalLentPaise || '0'} size="md" />}
+          subtext={tpv('{a} active · {c} closed', { a: active.length, c: closed.length })}
+        />
+        <StatTile
+          label={tp('Principal received')}
+          value={<Amount paise={t.principalReceivedPaise || '0'} size="md" />}
+          subtext={tp('Paid back to you')}
+        />
+        <StatTile
+          label={tp('Interest received')}
+          value={<Amount paise={t.interestReceivedPaise || '0'} size="md" tone="credit" />}
+          subtext={tp('Fees deducted: ₹0')}
+        />
+        <StatTile
+          label={tp('Outstanding principal')}
+          value={<Amount paise={t.outstandingPrincipalPaise || '0'} size="md" />}
+          subtext={tpv('In NPA: {amount}', { amount: rs(t.npaOutstandingPaise) })}
+        />
       </div>
 
-      <div role="tablist" aria-label={tp('Loan status')} className="inline-flex rounded-lg border border-rule dark:border-slate-800 p-1 bg-white dark:bg-slate-900">
-        {(['active', 'closed'] as const).map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium ${tab === k ? 'bg-brand-600 text-white' : 'text-ink-soft hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
-            {k === 'active' ? tr('l.inv.tabActive', { count: active.length }) : tr('l.inv.tabClosed', { count: closed.length })}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl<'active' | 'closed'>
+        ariaLabel={tp('Loan status')}
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'active', label: tr('l.inv.tabActive', { count: active.length }) },
+          { value: 'closed', label: tr('l.inv.tabClosed', { count: closed.length }) },
+        ]}
+      />
 
       {error && <LenderErrorState title={tr('l.inv.loadError')} message={error} onRetry={load} />}
-      {loading && !error && <div className="h-40 rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" aria-hidden="true" />}
+      {loading && !error && <SkeletonList rows={4} />}
 
       {!loading && !error && rows.length === 0 && (
-        <LenderEmptyState
+        <EmptyState
+          illustration="portfolio"
           title={tab === 'active' ? tr('l.inv.noActive') : tr('l.inv.noClosed')}
           description={tab === 'active' ? tr('l.inv.emptyActiveBody') : tr('l.inv.emptyClosedBody')}
-          actionText={tab === 'active' ? 'Browse loans' : undefined}
-          actionHref={tab === 'active' ? '/lender/marketplace' : undefined}
-          icon={<Wallet className="w-6 h-6" />}
+          action={tab === 'active' ? { label: tp('Browse loans'), href: '/lender/marketplace' } : undefined}
         />
       )}
 
       {!loading && !error && rows.length > 0 && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bkc-card overflow-hidden">
+          {/* Mobile & Compact List Rows */}
+          <ul className="divide-y divide-[var(--bkc-rule)] md:hidden">
+            {rows.map((l) => (
+              <li key={l.participationId}>
+                <Link
+                  href={`/lender/investments/${l.participationId}`}
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--bkc-surface-alt)]/60 transition-colors"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-[var(--bkc-ink)] truncate">
+                        {l.borrowerCode || l.agreementNumber}
+                      </span>
+                      {l.riskGrade && <RiskGradeBadge grade={l.riskGrade} />}
+                    </div>
+                    <p className="text-xs text-[var(--bkc-muted)] truncate">
+                      {l.agreementNumber} · {l.purpose ? tp(humanizeCode(l.purpose)) : tp('Loan')}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLE[l.status] || STATUS_STYLE.ON_TIME}`}>
+                        {statusText(l, tpv)}
+                      </span>
+                      {l.disbursedOn && (
+                        <span className="text-[11px] text-[var(--bkc-muted)]">
+                          {formatIndiaDate(l.disbursedOn)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 text-right">
+                    <div>
+                      <span className="block text-[11px] text-[var(--bkc-muted)]">{tp('Outstanding')}</span>
+                      <Amount paise={l.outstandingPrincipalPaise || '0'} size="sm" />
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-[var(--bkc-muted)]" aria-hidden="true" />
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          {/* Desktop List Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <caption className="sr-only">{tab === 'active' ? 'Active loans' : 'Closed loans'}</caption>
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold text-ink-muted">
+              <caption className="sr-only">{tab === 'active' ? tp('Active loans') : tp('Closed loans')}</caption>
+              <thead className="bg-[var(--bkc-canvas)] border-b border-[var(--bkc-rule)] text-xs font-semibold text-[var(--bkc-muted)]">
                 <tr>
                   <th className="px-4 py-3">{tp('Loan')}</th>
                   <th className="px-4 py-3">{tp('Terms')}</th>
                   <th className="px-4 py-3 text-right">{tp('Lent')}</th>
                   <th className="px-4 py-3 text-right">{tp('Principal back')}</th>
                   <th className="px-4 py-3 text-right">{tp('Interest')}</th>
-                  <th className="px-4 py-3 text-right">{tp('Fees')}</th>
                   <th className="px-4 py-3 text-right">{tp('Outstanding')}</th>
                   <th className="px-4 py-3">{tp('Status')}</th>
-                  <th className="px-4 py-3 md:sticky md:right-0 bg-slate-50 dark:bg-slate-800/60"><span className="sr-only">{tp('Actions')}</span></th>
+                  <th className="px-4 py-3"><span className="sr-only">{tp('Actions')}</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[var(--bkc-rule)]">
                 {rows.map((l) => (
-                  <tr key={l.participationId}>
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-ink dark:text-white">{l.agreementNumber}</div>
-                      <div className="text-xs text-ink-muted">{l.borrowerCode || 'Borrower'} · {l.purpose ? humanizeCode(l.purpose) : 'Loan'}</div>
+                  <tr key={l.participationId} className="hover:bg-[var(--bkc-canvas)]/60 transition-colors">
+                    <td className="px-4 py-3.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-[var(--bkc-ink)]">{l.borrowerCode || l.agreementNumber}</span>
+                        {l.riskGrade && <RiskGradeBadge grade={l.riskGrade} />}
+                      </div>
+                      <div className="text-xs text-[var(--bkc-muted)] mt-0.5">
+                        {l.agreementNumber} · {l.purpose ? tp(humanizeCode(l.purpose)) : tp('Loan')}
+                      </div>
                     </td>
-                    <td className="px-4 py-3">
-                      <div>{(l.interestRateBps / 100).toFixed(2)}{tp('% a year')}</div>
-                      <div className="text-xs text-ink-muted">{l.tenureMonths} {tp('months · paid out')} {formatIndiaDate(l.disbursedOn)}</div>
+                    <td className="px-4 py-3.5">
+                      <div className="font-semibold text-[var(--bkc-ink)]">
+                        {(l.interestRateBps / 100).toFixed(2)}{tp('% a year')}
+                      </div>
+                      <div className="text-xs text-[var(--bkc-muted)]">
+                        {l.tenureMonths} {tp('months · paid out')} {formatIndiaDate(l.disbursedOn)}
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-right money">{rs(l.principalLentPaise)}</td>
-                    <td className="px-4 py-3 text-right money">{rs(l.principalReceivedPaise)}</td>
-                    <td className="px-4 py-3 text-right money">{rs(l.interestReceivedPaise)}</td>
-                    <td className="px-4 py-3 text-right money">{rs(l.feesDeductedPaise)}</td>
-                    <td className="px-4 py-3 text-right money">{rs(l.outstandingPrincipalPaise)}</td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex px-2 py-0.5 rounded-md text-xs font-semibold ${STATUS_STYLE[l.status] || STATUS_STYLE.ON_TIME}`}>{statusText(l, tpv)}</span>
+                    <td className="px-4 py-3.5 text-right"><Amount paise={l.principalLentPaise} size="sm" /></td>
+                    <td className="px-4 py-3.5 text-right"><Amount paise={l.principalReceivedPaise} size="sm" /></td>
+                    <td className="px-4 py-3.5 text-right"><Amount paise={l.interestReceivedPaise} size="sm" tone="credit" /></td>
+                    <td className="px-4 py-3.5 text-right"><Amount paise={l.outstandingPrincipalPaise} size="sm" /></td>
+                    <td className="px-4 py-3.5">
+                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_STYLE[l.status] || STATUS_STYLE.ON_TIME}`}>
+                        {statusText(l, tpv)}
+                      </span>
                       {BigInt(l.awaitingPayoutPaise || '0') > 0n && (
-                        <div className="text-xs text-ink-muted mt-1">{rs(l.awaitingPayoutPaise)} {tp('on its way to your bank')}</div>
+                        <div className="text-xs text-[var(--bkc-muted)] mt-1">
+                          {rs(l.awaitingPayoutPaise)} {tp('on its way to your bank')}
+                        </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right md:sticky md:right-0 bg-white dark:bg-slate-900">
-                      <Link href={`/lender/investments/${l.participationId}`} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200">
-                        {tp('Schedule')} <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    <td className="px-4 py-3.5 text-right">
+                      <Link
+                        href={`/lender/investments/${l.participationId}`}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--bkc-surface-alt)] text-[var(--bkc-ink)] hover:bg-[var(--bkc-primary-soft)] hover:text-[var(--bkc-primary)] transition-colors"
+                      >
+                        {tp('Timeline')} <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                       </Link>
                     </td>
                   </tr>
@@ -171,7 +253,7 @@ export default function LenderLoansPage() {
               </tbody>
             </table>
           </div>
-          <p className="px-4 py-3 text-xs text-ink-muted border-t border-rule dark:border-slate-800">
+          <p className="px-4 py-3 text-xs text-[var(--bkc-muted)] border-t border-[var(--bkc-rule)]">
             {tpv('A loan is an NPA (non-performing asset) when an EMI is more than {n} days overdue. Returns are not assured, and money comes back only as the borrower repays.', { n: data?.npaDpdThreshold ?? 90 })}
           </p>
         </div>

@@ -187,6 +187,87 @@ export default function LenderMarketplacePage() {
       />
 
 
+      {/* Quick filter chips: Grade, Tenure, Purpose */}
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <span className="shrink-0 text-xs font-semibold text-[var(--bkc-muted)]">{tp('Grade')}:</span>
+          {[
+            ['ALL', tp('All')],
+            ['GRADE_A', tp('Grade A')],
+            ['GRADE_B', tp('Grade B')],
+            ['GRADE_C', tp('Grade C')],
+            ['GRADE_D', tp('Grade D')],
+          ].map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => setRiskGrade(val)}
+              aria-pressed={riskGrade === val}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                riskGrade === val
+                  ? 'bg-[var(--bkc-primary)] text-white shadow-[0_2px_8px_rgba(11,99,128,0.28)]'
+                  : 'border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-body)] hover:border-[var(--bkc-primary)]/50'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          <span className="mx-1 h-4 w-px shrink-0 bg-[var(--bkc-rule)]" aria-hidden="true" />
+          <span className="shrink-0 text-xs font-semibold text-[var(--bkc-muted)]">{tp('Tenure')}:</span>
+          {[
+            ['ALL', tp('Any')],
+            ['6', tp('6m')],
+            ['12', tp('12m')],
+            ['24', tp('24m')],
+            ['36', tp('36m')],
+          ].map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => setTenure(val)}
+              aria-pressed={tenure === val}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                tenure === val
+                  ? 'bg-[var(--bkc-primary)] text-white shadow-[0_2px_8px_rgba(11,99,128,0.28)]'
+                  : 'border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-body)] hover:border-[var(--bkc-primary)]/50'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <span className="shrink-0 text-xs font-semibold text-[var(--bkc-muted)]">{tp('Purpose')}:</span>
+          <button
+            type="button"
+            onClick={() => setPurpose('ALL')}
+            aria-pressed={purpose === 'ALL'}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+              purpose === 'ALL'
+                ? 'bg-[var(--bkc-primary)] text-white shadow-[0_2px_8px_rgba(11,99,128,0.28)]'
+                : 'border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-body)] hover:border-[var(--bkc-primary)]/50'
+            }`}
+          >
+            {tp('All purposes')}
+          </button>
+          {PURPOSES.map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => setPurpose(val)}
+              aria-pressed={purpose === val}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                purpose === val
+                  ? 'bg-[var(--bkc-primary)] text-white shadow-[0_2px_8px_rgba(11,99,128,0.28)]'
+                  : 'border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-body)] hover:border-[var(--bkc-primary)]/50'
+              }`}
+            >
+              {tp(label)}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Filter and Search Bar */}
       <div className="bkc-card p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <div>

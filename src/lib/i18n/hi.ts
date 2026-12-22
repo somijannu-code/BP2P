@@ -27,6 +27,7 @@ export const hi: Record<MessageKey, string> = {
   'nav.helpComplaints': 'सहायता और शिकायत',
   'nav.settings': 'सेटिंग्स',
   'nav.account': 'खाता',
+  'nav.more': 'और',
   'nav.agreements': 'एग्रीमेंट',
   'nav.myLoans': 'मेरे लोन',
   'nav.groupYou': 'आप',

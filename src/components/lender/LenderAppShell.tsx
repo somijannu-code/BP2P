@@ -14,6 +14,7 @@ import {
   PieChart,
   FileText,
   UserCheck,
+  MoreHorizontal,
 } from 'lucide-react';
 import { PortalShell, PortalNavGroup, PortalNavItem } from '@/components/layout/PortalShell';
 import { getLenderCsrfHeaders } from '@/components/lender/LenderComponents';
@@ -80,10 +81,26 @@ function buildNav(t: T) {
     ],
   };
 
+  const MORE: PortalNavItem = {
+    label: t('nav.more'),
+    short: t('nav.more'),
+    href: '/lender/profile',
+    icon: <MoreHorizontal />,
+    matchPrefixes: [
+      '/lender/transactions',
+      '/lender/profile',
+      '/lender/kyc',
+      '/lender/documents',
+      '/lender/notifications',
+      '/lender/support',
+      '/lender/settings',
+    ],
+  };
+
   const groups: PortalNavGroup[] = [
     { items: [HOME, LEND, PORTFOLIO, STATEMENTS, ACCOUNT] },
   ];
-  return { groups, mobileTabs: [HOME, LEND, PORTFOLIO, STATEMENTS, ACCOUNT] };
+  return { groups, mobileTabs: [HOME, LEND, PORTFOLIO, MORE] };
 }
 
 export function LenderAppShell({ children }: { children: React.ReactNode }) {

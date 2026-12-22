@@ -28,6 +28,7 @@ export const en = {
   'nav.helpComplaints': 'Help and complaints',
   'nav.settings': 'Settings',
   'nav.account': 'Account',
+  'nav.more': 'More',
   'nav.agreements': 'Agreements',
   'nav.myLoans': 'My loans',
   'nav.groupYou': 'You',

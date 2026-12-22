@@ -14,22 +14,19 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
   LenderPageHeader,
-  LenderStatCard,
   LenderErrorState,
 } from '@/components/lender/LenderComponents';
 import {
-  Wallet,
-  Receipt,
-  TrendingUp,
-  Coins,
   ArrowLeft,
   Calendar,
   CheckCircle2,
   Clock,
   FileCheck2,
-  AlertTriangle,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { Amount } from '@/components/ui/Amount';
+import { StatTile } from '@/components/ui/StatTile';
+import { SkeletonCard, SkeletonList } from '@/components/ui/Skeleton';
 
 export default function InvestmentDetailPage() {
   const { tp, tpv } = useI18n();
@@ -69,14 +66,9 @@ export default function InvestmentDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-          ))}
-        </div>
-        <div className="h-64 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+      <div className="space-y-5">
+        <SkeletonCard />
+        <SkeletonList rows={4} />
       </div>
     );
   }
@@ -90,11 +82,6 @@ export default function InvestmentDetailPage() {
       />
     );
   }
-
-  const committedRupees = Number(investment.committedAmountPaise) / 100;
-  const principalRecoveredRupees = Number(investment.principalRecoveredPaise) / 100;
-  const interestEarnedRupees = Number(investment.interestEarnedPaise) / 100;
-  const outstandingRupees = Number(investment.outstandingPrincipalPaise) / 100;
 
   return (
     <div className="space-y-6">
@@ -122,113 +109,107 @@ export default function InvestmentDetailPage() {
 
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <LenderStatCard
-          label={tp('Committed Capital')}
-          value={formatInr(committedRupees)}
-          subtext={`Share: ${(investment.shareBps / 100).toFixed(2)}%`}
-          icon={<Wallet className="w-5 h-5" />}
-          highlight={true}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatTile
+          highlight
+          label={tp('Committed capital')}
+          value={<Amount paise={investment.committedAmountPaise} size="md" />}
+          subtext={tpv('Share: {share}%', { share: (investment.shareBps / 100).toFixed(2) })}
         />
-        <LenderStatCard
-          label={tp('Outstanding Principal')}
-          value={formatInr(outstandingRupees)}
+        <StatTile
+          label={tp('Outstanding principal')}
+          value={<Amount paise={investment.outstandingPrincipalPaise} size="md" />}
           subtext={tp('Net unpaid principal')}
-          icon={<Coins className="w-5 h-5" />}
         />
-        <LenderStatCard
-          label={tp('Principal Recovered')}
-          value={formatInr(principalRecoveredRupees)}
+        <StatTile
+          label={tp('Principal recovered')}
+          value={<Amount paise={investment.principalRecoveredPaise} size="md" />}
           subtext={tp('Paid back to you')}
-          icon={<Receipt className="w-5 h-5" />}
         />
-        <LenderStatCard
-          label={tp('Interest Earned')}
-          value={formatInr(interestEarnedRupees)}
-          subtext={tp('Realized interest income')}
-          icon={<TrendingUp className="w-5 h-5" />}
-          trend={{ value: `${(investment.interestRateBps / 100).toFixed(2)}% p.a.`, positive: true }}
+        <StatTile
+          label={tp('Interest earned')}
+          value={<Amount paise={investment.interestEarnedPaise} size="md" tone="credit" />}
+          subtext={`${(investment.interestRateBps / 100).toFixed(2)}${tp('% a year')}`}
         />
       </div>
 
-      {/* Repayment Installment Schedule */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs space-y-4 p-5">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+      {/* Visual Repayment Timeline */}
+      <div className="bkc-card p-5 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--bkc-rule)]">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-indigo-600" />
-              {tp('Repayment schedule and your share')}
+            <h2 className="text-sm font-bold text-[var(--bkc-ink)] flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[var(--bkc-primary)]" aria-hidden="true" />
+              {tp('Repayment timeline')}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--bkc-muted)] mt-0.5">
               {tp('Each monthly EMI is split between lenders in proportion to what they lent. Your share is')} {(investment.shareBps / 100).toFixed(2)}%.
             </p>
           </div>
           <Link
-            href={`/lender/agreements`}
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
+            href="/lender/agreements"
+            className="text-xs font-semibold text-[var(--bkc-primary)] hover:underline flex items-center gap-1"
           >
-            <FileCheck2 className="w-3.5 h-3.5" /> {tp('View Signed Agreement')}
+            <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" /> {tp('View Signed Agreement')}
           </Link>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
-              <tr>
-                <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">{tp('Due date')}</th>
-                <th className="px-4 py-3">{tp('Total installment')}</th>
-                <th className="px-4 py-3">{tp('Principal component')}</th>
-                <th className="px-4 py-3">{tp('Interest component')}</th>
-                <th className="px-4 py-3">{tp('Your share')}</th>
-                <th className="px-4 py-3">{tp('Status')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {(investment.schedule || []).map((leg: any) => {
-                const totalInst = Number(leg.total_installment_paise) / 100;
-                const prinComp = Number(leg.principal_component_paise) / 100;
-                const intComp = Number(leg.interest_component_paise) / 100;
-                const yourShare = Number(leg.lender_total_share || 0) / 100;
-                const isPaid = leg.installment_status === 'PAID';
+        {/* Vertical Timeline Steps */}
+        <ol className="relative ml-3 border-l-2 border-[var(--bkc-rule)] space-y-5">
+          {(investment.schedule || []).map((leg: any) => {
+            const totalInst = Number(leg.total_installment_paise) / 100;
+            const prinComp = Number(leg.principal_component_paise) / 100;
+            const intComp = Number(leg.interest_component_paise) / 100;
+            const yourSharePaise = Number(leg.lender_total_share || 0);
+            const isPaid = leg.installment_status === 'PAID';
 
-                return (
-                  <tr key={leg.installment_number} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
-                    <td className="px-4 py-3 font-bold text-slate-700 dark:text-slate-300">
-                      {leg.installment_number}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
-                      {leg.due_date ? formatIndiaDate(leg.due_date) : 'N/A'}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
-                      {formatInr(totalInst)}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
-                      {formatInr(prinComp)}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
-                      {formatInr(intComp)}
-                    </td>
-                    <td className="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400">
-                      {formatInr(yourShare)}
-                    </td>
-                    <td className="px-4 py-3">
+            return (
+              <li key={leg.installment_number} className="relative pl-6">
+                <span
+                  aria-hidden="true"
+                  className={`absolute -left-[11px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 ${
+                    isPaid
+                      ? 'border-[var(--bkc-credit)] bg-[var(--bkc-credit)] text-white'
+                      : 'border-[var(--bkc-rule-strong)] bg-[var(--bkc-surface)] text-[var(--bkc-muted)]'
+                  }`}
+                >
+                  {isPaid ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                </span>
+                <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-[var(--bkc-ink)]">
+                        {tpv('Installment #{n}', { n: leg.installment_number })}
+                      </span>
+                      <span className="text-xs text-[var(--bkc-muted)]">
+                        {leg.due_date ? formatIndiaDate(leg.due_date) : '—'}
+                      </span>
                       {isPaid ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                          <CheckCircle2 className="w-3 h-3" /> Paid & Attributed
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bkc-credit-soft)] text-[var(--bkc-credit)]">
+                          {tp('Paid & attributed')}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          <Clock className="w-3 h-3" /> {tp('Scheduled')}
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bkc-surface-alt)] text-[var(--bkc-muted)]">
+                          {tp('Scheduled')}
                         </span>
                       )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                    <p className="text-xs text-[var(--bkc-muted)]">
+                      {tpv('Total {total} ({p} principal · {i} interest)', {
+                        total: formatInr(totalInst),
+                        p: formatInr(prinComp),
+                        i: formatInr(intComp),
+                      })}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="block text-[11px] text-[var(--bkc-muted)]">{tp('Your share')}</span>
+                    <Amount paise={yourSharePaise} size="sm" tone={isPaid ? 'credit' : 'default'} />
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       </div>
     </div>
   );

@@ -3,7 +3,9 @@ import { apiError } from '@/lib/client/api-error';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 import React, { useState } from 'react';
-import { Modal } from '@/components/ui/Modal';
+import { BottomSheet } from '@/components/ui/BottomSheet';
+import { Amount } from '@/components/ui/Amount';
+import { SuccessIllustration } from '@/components/ui/Illustrations';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { 
@@ -224,7 +226,7 @@ export function LenderCommitmentWorkflowModal({
   };
 
   return (
-    <Modal
+    <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
       title={tp('Fund this loan')}
@@ -317,9 +319,19 @@ export function LenderCommitmentWorkflowModal({
               </p>
             </div>
 
-            <div className="flex justify-end pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <a
+                href={`/lender/marketplace/${listing.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--bkc-primary)] hover:underline"
+              >
+                <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+                {tp('Key facts & loan details')}
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              </a>
               <Button
-                variant="primary"
+                variant="gradient"
                 size="sm"
                 onClick={() => setStep(2)}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
@@ -359,11 +371,11 @@ export function LenderCommitmentWorkflowModal({
               </span>
             </div>
 
-            {/* Quick Amount Chips */}
-            <div className="space-y-1.5">
-              <span className="text-sm font-medium text-ink-muted">{tp('Quick amounts')}</span>
+            {/* Pill Quick Amount Chips */}
+            <div className="space-y-2">
+              <span className="text-xs font-semibold text-[var(--bkc-muted)]">{tp('Quick amounts')}</span>
               <div className="flex flex-wrap gap-2">
-                {[500, 1000, 5000, 10000, 25000, 50000].map((amt) => {
+                {[500, 1000, 5000].map((amt) => {
                   const disabled = remainingPrincipal > 0 && amt > remainingPrincipal;
                   return (
                     <button
@@ -375,16 +387,19 @@ export function LenderCommitmentWorkflowModal({
                         setError(null);
                       }}
                       aria-pressed={amountRupees === amt}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                      className={`rounded-full px-4 py-2 text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
                         amountRupees === amt
-                          ? 'bg-[var(--bkc-primary)] text-white font-bold'
-                          : 'bg-[var(--bkc-surface-alt)] text-[var(--bkc-ink)] hover:bg-[var(--bkc-primary-soft)]'
+                          ? 'bg-[var(--bkc-primary)] text-white shadow-[0_2px_10px_rgba(11,99,128,0.28)]'
+                          : 'border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] hover:border-[var(--bkc-primary)]/50 hover:bg-[var(--bkc-primary-soft)]'
                       }`}
                     >
                       {formatInr(amt)}
                     </button>
                   );
                 })}
+                <span className="inline-flex items-center rounded-full border border-dashed border-[var(--bkc-rule-strong)] px-3.5 py-2 text-xs font-medium text-[var(--bkc-muted)]">
+                  {tp('Or enter custom above')}
+                </span>
               </div>
             </div>
 
@@ -414,13 +429,13 @@ export function LenderCommitmentWorkflowModal({
                 {tp('Back')}
               </Button>
               <Button
-                variant="primary"
+                variant="gradient"
                 size="sm"
                 onClick={handleFetchPreview}
                 disabled={loading || amountRupees <= 0 || amountRupees > 50000}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               >
-                {loading ? 'Checking your limits…' : 'See expected returns'}
+                {loading ? tp('Checking your limits…') : tp('Check limits & preview')}
               </Button>
             </div>
           </div>
@@ -431,45 +446,42 @@ export function LenderCommitmentWorkflowModal({
           <div className="space-y-4">
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-ink dark:text-slate-200">
-                  {tp('Expected returns')}
+                <span className="font-semibold text-[var(--bkc-ink)]">
+                  {tp('Indicative schedule (not guaranteed)')}
                 </span>
                 <Badge variant="info" size="sm">{tp('Estimate only')}</Badge>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-                <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-ink-muted block">{tp('You lend')}</span>
-                  <span className="money text-ink dark:text-slate-100">
-                    {formatInr(amountRupees)}
-                  </span>
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--bkc-rule)]">
+                <div className="p-2.5 rounded-xl bg-[var(--bkc-surface)] border border-[var(--bkc-rule)]">
+                  <span className="text-xs text-[var(--bkc-muted)] block">{tp('You lend')}</span>
+                  <Amount rupees={amountRupees} size="sm" />
                 </div>
-                <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-ink-muted block">{tp('Interest rate')}</span>
-                  <span className="money text-brand-700 dark:text-brand-400">
+                <div className="p-2.5 rounded-xl bg-[var(--bkc-surface)] border border-[var(--bkc-rule)]">
+                  <span className="text-xs text-[var(--bkc-muted)] block">{tp('Contractual rate')}</span>
+                  <span className="bkc-money text-sm font-bold text-[var(--bkc-primary)]">
                     {previewData.indicativeAnnualRatePercent}{tp('% a year')}
                   </span>
                 </div>
-                <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-ink-muted block">{tp('Expected interest')}</span>
-                  <span className="money text-credit">
-                    {formatInr(Number(previewData.indicativeTotalInterestPaise) / 100)}
-                  </span>
+                <div className="p-2.5 rounded-xl bg-[var(--bkc-surface)] border border-[var(--bkc-rule)]">
+                  <span className="text-xs text-[var(--bkc-muted)] block">{tp('Scheduled interest')}</span>
+                  <Amount paise={previewData.indicativeTotalInterestPaise} size="sm" tone="credit" />
                 </div>
-                <div className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-ink-muted block">{tp('Expected total back')}</span>
-                  <span className="money text-ink dark:text-slate-100">
-                    {formatInr(Number(previewData.indicativeTotalReceivablePaise) / 100)}
-                  </span>
+                <div className="p-2.5 rounded-xl bg-[var(--bkc-surface)] border border-[var(--bkc-rule)]">
+                  <span className="text-xs text-[var(--bkc-muted)] block">{tp('Scheduled total')}</span>
+                  <Amount paise={previewData.indicativeTotalReceivablePaise} size="sm" />
                 </div>
               </div>
 
-              <div className="p-2 rounded bg-slate-100 dark:bg-slate-800/80 flex justify-between items-center">
-                <span className="text-ink-muted">{tp('Expected monthly instalment')}</span>
-                <span className="money text-ink dark:text-slate-200">
+              <div className="p-2.5 rounded-xl bg-[var(--bkc-surface-alt)] flex justify-between items-center">
+                <span className="text-[var(--bkc-muted)]">{tp('Scheduled monthly instalment')}</span>
+                <span className="bkc-money font-semibold text-[var(--bkc-ink)]">
                   {formatInr(Number(previewData.indicativeMonthlyEmiPaise) / 100)} {tp('/ month')}
                 </span>
               </div>
+              <p className="text-xs text-[var(--bkc-muted)]">
+                {tp('P2P lending carries risk, including loss of principal.')}
+              </p>
             </div>
 
             {/* Mandatory Disclaimers Alert */}
@@ -535,7 +547,7 @@ export function LenderCommitmentWorkflowModal({
                 {tp('Back')}
               </Button>
               <Button
-                variant="primary"
+                variant="gradient"
                 size="sm"
                 onClick={handleConfirmCommitment}
                 disabled={
@@ -556,16 +568,15 @@ export function LenderCommitmentWorkflowModal({
         {/* STEP 5: Confirmed Commitment & Financial Isolation Notice */}
         {step === 5 && confirmedCommitment && (
           <div className="space-y-4">
-            <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/80 text-center space-y-2">
-              <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
+            <div className="p-5 rounded-2xl bg-[var(--bkc-credit-soft)] border border-[#b4e0cc] text-center space-y-2">
+              <div className="flex justify-center">
+                <SuccessIllustration size={120} />
               </div>
-              <h3 className="text-base font-semibold text-emerald-900 dark:text-emerald-200">
+              <h3 className="text-lg font-bold text-[var(--bkc-credit)]">
                 {tp('Commitment recorded')}
               </h3>
-              <p className="text-emerald-800 dark:text-emerald-300">
-                {tp('You committed')} <strong className="money">{formatInr(amountRupees)}</strong> to this loan. It&apos;s saved in
-                the platform&apos;s audit record.
+              <p className="text-sm text-[var(--bkc-ink)]">
+                {tp('You committed')} <strong className="bkc-money">{formatInr(amountRupees)}</strong> {tp("to this loan. It's saved in the platform's audit record.")}
               </p>
             </div>
 
@@ -624,6 +635,6 @@ export function LenderCommitmentWorkflowModal({
           </div>
         )}
       </div>
-    </Modal>
+    </BottomSheet>
   );
 }
