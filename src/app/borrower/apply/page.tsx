@@ -590,7 +590,7 @@ export default function LoanApplyPage() {
                     {tp('What you might repay')}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center">
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-blue-100 dark:border-slate-800">
                     <span className="text-xs text-slate-500 block font-medium">{tp('EMI')}</span>
                     <span className="text-sm font-bold text-blue-600 dark:text-blue-400">

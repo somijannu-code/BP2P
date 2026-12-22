@@ -174,7 +174,7 @@ export default function LenderMarketplacePage() {
 
 
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <div>
           <label htmlFor="mk-search" className="block text-sm font-medium text-ink-soft mb-1">{tp('Search by purpose or code')}</label>
           <div className="relative">
@@ -240,7 +240,7 @@ export default function LenderMarketplacePage() {
           </select>
         </div>
 
-        <div className="sm:col-span-2 lg:col-span-4 flex items-center justify-between">
+        <div className="sm:col-span-2 xl:col-span-4 flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setMoreFilters((v) => !v)}
@@ -312,7 +312,7 @@ export default function LenderMarketplacePage() {
 
       {/* Loading state */}
       {loading && !error && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 animate-pulse">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="h-64 rounded-xl bg-slate-200 dark:bg-slate-800" />
           ))}
@@ -338,7 +338,7 @@ export default function LenderMarketplacePage() {
 
       {/* Listings Grid */}
       {!loading && !error && listings.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
           {listings.map((l: any) => {
             const targetPrincipal = Number(l.targetPrincipalPaise || 0) / 100;
             const remainingPrincipal = Number(l.remainingPrincipalPaise ?? l.targetPrincipalPaise ?? 0) / 100;
@@ -357,13 +357,13 @@ export default function LenderMarketplacePage() {
             return (
               <div
                 key={l.id}
-                className="flex flex-col justify-between space-y-4 rounded-xl border border-rule bg-white p-5 hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-800"
+                className="min-w-0 flex flex-col justify-between space-y-4 rounded-xl border border-rule bg-white p-5 hover:border-brand-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-800"
               >
-                <div className="space-y-3">
+                <div className="space-y-3 min-w-0">
                   {/* Top Bar: Grade & Anonymized Code */}
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <RiskGradeBadge grade={grade} />
-                    <span className="text-xs font-medium text-ink-muted">
+                    <span className="text-xs font-medium text-ink-muted min-w-0 break-all">
                       {borrowerCode}
                     </span>
                   </div>
@@ -387,14 +387,14 @@ export default function LenderMarketplacePage() {
                   </div>
 
                   {/* Key Financial Badges */}
-                  <div className="grid grid-cols-2 gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                    <div>
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                    <div className="min-w-0">
                       <span className="text-xs font-medium text-ink-muted block">{tp('Loan amount')}</span>
                       <Money rupees={targetPrincipal} size="md" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <span className="text-xs font-medium text-ink-muted block">{tp('Interest')}</span>
-                      <span className="money text-lg text-credit">
+                      <span className="money text-lg text-credit whitespace-nowrap">
                         {interestRate.toFixed(2)}{tp('% a year')}
                       </span>
                     </div>
@@ -402,7 +402,7 @@ export default function LenderMarketplacePage() {
 
                   {/* Funding Progress Bar */}
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
                       <span className="text-ink-muted">{fundingPercent.toFixed(1)}{tp('% funded')}</span>
                       <span className="font-semibold text-ink-soft dark:text-slate-300">
                         {formatInr(remainingPrincipal)} {tp('still needed')}
@@ -427,17 +427,17 @@ export default function LenderMarketplacePage() {
                 </div>
 
                 {/* Actions: View Details / Commit */}
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-stretch gap-2">
                   <Link
                     href={`/lender/marketplace/${l.id}`}
-                    className="flex-1 rounded-lg border border-rule px-3 py-2 text-center text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    className="flex-1 min-w-[140px] flex items-center justify-center rounded-lg border border-rule px-3 py-2 text-center text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                   >
                     {tp('See details and key facts')}
                   </Link>
                   {kycVerified === false ? (
                     <Link
                       href="/lender/kyc"
-                      className="rounded-lg border border-brand-600 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+                      className="flex-1 min-w-[160px] flex items-center justify-center text-center rounded-lg border border-brand-600 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"
                     >
                       {tp('Finish your identity check to fund loans')}
                     </Link>
@@ -451,7 +451,7 @@ export default function LenderMarketplacePage() {
                         interestRatePercent: interestRate,
                       })
                     }
-                    className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+                    className="flex-1 min-w-[140px] rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
                   >
                     {tp('Fund this loan')}
                   </button>

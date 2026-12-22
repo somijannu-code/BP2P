@@ -4,7 +4,7 @@ import { getRequestLang } from '@/lib/i18n/server';
 import { LenderAppShell } from '@/components/lender/LenderAppShell';
 
 export const metadata = {
-  title: 'Lender Portal | Bankscart Institutional P2P',
+  title: 'Bankscart — Lender',
   description: 'Browse loans, choose what to fund and track your repayments.',
 };
 

@@ -103,6 +103,7 @@ export class DashboardService {
         totalRepayablePaise: schedule.total_repayable_paise,
         paidTotalPaise: schedule.paid_total_paise,
         outstandingTotalPaise: schedule.outstanding_total_paise,
+        outstandingPrincipalPaise: schedule.outstanding_principal_paise,
         status: schedule.status,
         installments,
         recentPayments,

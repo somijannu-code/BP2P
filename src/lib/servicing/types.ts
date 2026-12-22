@@ -1116,6 +1116,7 @@ export interface BorrowerServicingDashboardView {
     totalRepayablePaise: bigint;
     paidTotalPaise: bigint;
     outstandingTotalPaise: bigint;
+    outstandingPrincipalPaise: bigint;
     status: RepaymentScheduleStatus;
     installments: P2pRepaymentInstallmentRecord[];
     recentPayments: P2pSimulatedPaymentEventRecord[];

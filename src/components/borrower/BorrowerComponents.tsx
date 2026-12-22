@@ -8,7 +8,7 @@ import { useI18n } from '@/lib/i18n/client';
 // thin rules instead of shadows, plain-language labels.
 // =============================================================================
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -76,7 +76,7 @@ export function BorrowerPageHeader({
       )}
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight text-ink dark:text-white">
               {title}
@@ -89,7 +89,7 @@ export function BorrowerPageHeader({
             </p>
           )}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2.5 shrink-0">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2.5 shrink-0 max-w-full">{actions}</div>}
       </div>
     </div>
   );
@@ -257,10 +257,22 @@ export function LoanApplicationStepper({
   steps: StepItem[];
   currentStep: number;
 }) {
-  const { tp } = useI18n();
+  const { tp, tpv } = useI18n();
+  const activeStepRef = useRef<HTMLLIElement | null>(null);
+
+  useEffect(() => {
+    const el = activeStepRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [currentStep]);
+
   return (
     <nav aria-label={tp('Progress')} className="mb-8">
-      <ol className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+      <p className="sm:hidden text-xs font-medium text-ink-muted mb-1.5">
+        {tpv('Step {n} of {total}', { n: currentStep, total: steps.length })}
+      </p>
+      <ol className="flex items-stretch gap-1 overflow-x-auto pb-1.5 -mx-1 px-1 xl:gap-2">
         {steps.map((step) => {
           const isDone = step.number < currentStep;
           const isCurrent = step.number === currentStep;
@@ -268,7 +280,9 @@ export function LoanApplicationStepper({
           return (
             <li
               key={step.number}
-              className={`p-3 rounded-lg border text-left transition-all ${
+              ref={isCurrent ? activeStepRef : null}
+              aria-current={isCurrent ? 'step' : undefined}
+              className={`shrink-0 xl:flex-1 px-2 py-1.5 xl:px-2.5 xl:py-2 rounded-lg border text-left transition-all ${
                 isCurrent
                   ? 'border-brand-600 bg-brand-50/60 dark:border-brand-500 dark:bg-brand-950/20'
                   : isDone
@@ -276,9 +290,9 @@ export function LoanApplicationStepper({
                   : 'border-rule bg-white dark:border-slate-800 dark:bg-slate-900/50 text-ink-muted'
               }`}
             >
-              <div className="flex items-start gap-2" aria-current={isCurrent ? 'step' : undefined}>
+              <div className="flex items-center justify-start gap-1 xl:gap-1.5 whitespace-nowrap">
                 <span
-                  className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold ${
+                  className={`w-4 h-4 xl:w-5 xl:h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] xl:text-xs font-semibold ${
                     isCurrent
                       ? 'bg-brand-600 text-white'
                       : isDone
@@ -289,7 +303,7 @@ export function LoanApplicationStepper({
                   {isDone ? '✓' : step.number}
                 </span>
                 <span
-                  className={`text-xs font-medium leading-snug ${
+                  className={`text-[11px] xl:text-xs font-medium leading-snug ${
                     isCurrent
                       ? 'text-brand-800 dark:text-brand-200'
                       : isDone
@@ -297,7 +311,7 @@ export function LoanApplicationStepper({
                       : 'text-ink-muted'
                   }`}
                 >
-                  {step.title}
+                  {tp(step.title)}
                 </span>
               </div>
             </li>

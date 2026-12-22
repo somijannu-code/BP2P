@@ -140,7 +140,7 @@ export default function LenderLoansPage() {
                   <th className="px-4 py-3 text-right">{tp('Fees')}</th>
                   <th className="px-4 py-3 text-right">{tp('Outstanding')}</th>
                   <th className="px-4 py-3">{tp('Status')}</th>
-                  <th className="px-4 py-3 sticky right-0 bg-slate-50 dark:bg-slate-800/60"><span className="sr-only">{tp('Actions')}</span></th>
+                  <th className="px-4 py-3 md:sticky md:right-0 bg-slate-50 dark:bg-slate-800/60"><span className="sr-only">{tp('Actions')}</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -165,7 +165,7 @@ export default function LenderLoansPage() {
                         <div className="text-xs text-ink-muted mt-1">{rs(l.awaitingPayoutPaise)} {tp('on its way to your bank')}</div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right sticky right-0 bg-white dark:bg-slate-900">
+                    <td className="px-4 py-3 text-right md:sticky md:right-0 bg-white dark:bg-slate-900">
                       <Link href={`/lender/investments/${l.participationId}`} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200">
                         {tp('Schedule')} <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                       </Link>

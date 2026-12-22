@@ -181,7 +181,70 @@ export default function LenderAgreementsPage() {
 
       {!loading && !error && agreements.length > 0 && (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
-          <div className="overflow-x-auto">
+          {/* Compact cards on mobile/portrait tablet so action buttons stay visible without overlapping data */}
+          <ul className="lg:hidden divide-y divide-slate-100 dark:divide-slate-800">
+            {agreements.map((a) => {
+              const principal = Number(a.principal_amount_paise) / 100;
+              const emi = Number(a.monthly_emi_paise) / 100;
+              const rate = a.interest_rate_bps ? Number(a.interest_rate_bps) / 100 : null;
+              const isPaidOut = ['DISBURSED', 'CLOSED'].includes(a.status);
+              const isAccepted = isPaidOut || ['ALL_PARTIES_ACCEPTED', 'PRE_DISBURSEMENT_READY', 'EXECUTED_SETTLED'].includes(a.status);
+              const needsMySignature = ['AGREEMENT_PENDING_ACCEPTANCE', 'PARTIAL_ACCEPTANCE'].includes(a.status) && !a.my_accepted;
+
+              return (
+                <li key={a.id} className="p-4 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 font-bold text-sm text-slate-900 dark:text-white break-all">
+                        <FileCheck2 className="w-4 h-4 text-indigo-600 shrink-0" />
+                        <span>{a.agreement_number}</span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {a.loan_purpose ? tp(humanizeCode(a.loan_purpose)) : tp('Loan')} · {tp('Created:')} {formatIndiaDate(a.created_at)}
+                      </p>
+                    </div>
+                    {isAccepted ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+                        <CheckCircle2 className="w-3 h-3" /> {a.is_closed ? tp('Closed') : isPaidOut ? tp(statusLabel(a.status)) : tp('Fully Executed')}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+                        <Clock className="w-3 h-3" /> {a.my_accepted ? tp('Signed by you · waiting for others') : tp(statusLabel(a.status))}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <span className="text-slate-400 block">{tp('Loan amount')}</span>
+                      <span className="font-bold text-slate-900 dark:text-white">{formatInr(principal)}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">{tp('Terms')}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        {rate !== null ? tpv('{rate}% a year', { rate: rate.toFixed(2) }) : '—'}
+                      </span>
+                      <span className="text-slate-500 block">{Number(a.tenure_months) === 1 ? tp('1 month') : tpv('{n} months', { n: a.tenure_months })}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">{tp('Monthly EMI')}</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{formatInr(emi)}</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      onClick={() => handleInspect(a.id)}
+                      disabled={inspectLoading}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                    >
+                      <Eye className="w-3.5 h-3.5" /> {needsMySignature ? tp('Review and sign') : tp('View agreement')}
+                    </button>
+                    <a href={`/api/v1/agreements/${a.id}?format=pdf`} className="inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold border border-rule whitespace-nowrap">{tp('Download PDF')}</a>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500">
                 <tr>
@@ -240,16 +303,18 @@ export default function LenderAgreementsPage() {
                           </span>
                         )}
                       </td>
-                      {/* Kept visible on narrow screens: the action column sticks to the right edge. */}
+                      {/* Action column stays pinned right on wide tables. */}
                       <td className="px-5 py-4 text-right sticky right-0 bg-white dark:bg-slate-900 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.15)]">
-                        <button
-                          onClick={() => handleInspect(a.id)}
-                          disabled={inspectLoading}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
-                        >
-                          <Eye className="w-3.5 h-3.5" /> {needsMySignature ? tp('Review and sign') : tp('View agreement')}
-                        </button>
-                        <a href={`/api/v1/agreements/${a.id}?format=pdf`} className="ml-2 inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold border border-rule whitespace-nowrap">{tp('Download PDF')}</a>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <button
+                            onClick={() => handleInspect(a.id)}
+                            disabled={inspectLoading}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> {needsMySignature ? tp('Review and sign') : tp('View agreement')}
+                          </button>
+                          <a href={`/api/v1/agreements/${a.id}?format=pdf`} className="inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold border border-rule whitespace-nowrap">{tp('Download PDF')}</a>
+                        </div>
                       </td>
                     </tr>
                   );

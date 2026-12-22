@@ -56,16 +56,18 @@ function Certificate() {
       {c.loans.length === 0 ? (
         <p className="text-sm text-ink-soft">{tp('No interest was paid to you in this financial year.')}</p>
       ) : (
-        <table className="w-full text-sm">
-          <caption className="sr-only">{tp('Interest paid by loan')}</caption>
-          <thead><tr className="text-left border-b border-rule"><th className="py-2">{tp('Loan agreement')}</th><th className="py-2 text-right">{tp('Payments')}</th><th className="py-2 text-right">{tp('Principal returned')}</th><th className="py-2 text-right">{tp('Interest paid')}</th></tr></thead>
-          <tbody>
-            {c.loans.map((l: any) => (
-              <tr key={l.loan} className="border-b border-rule"><td className="py-2">{l.loan}</td><td className="py-2 text-right">{l.payouts}</td><td className="py-2 text-right money">{rs(l.principalPaise)}</td><td className="py-2 text-right money">{rs(l.interestPaise)}</td></tr>
-            ))}
-          </tbody>
-          <tfoot><tr className="font-semibold"><td className="py-2">{tp('Total')}</td><td /><td className="py-2 text-right money">{rs(c.totalPrincipalReturnedPaise)}</td><td className="py-2 text-right money">{rs(c.totalInterestPaise)}</td></tr></tfoot>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <caption className="sr-only">{tp('Interest paid by loan')}</caption>
+            <thead><tr className="text-left border-b border-rule"><th className="py-2">{tp('Loan agreement')}</th><th className="py-2 text-right">{tp('Payments')}</th><th className="py-2 text-right">{tp('Principal returned')}</th><th className="py-2 text-right">{tp('Interest paid')}</th></tr></thead>
+            <tbody>
+              {c.loans.map((l: any) => (
+                <tr key={l.loan} className="border-b border-rule"><td className="py-2">{l.loan}</td><td className="py-2 text-right">{l.payouts}</td><td className="py-2 text-right money">{rs(l.principalPaise)}</td><td className="py-2 text-right money">{rs(l.interestPaise)}</td></tr>
+              ))}
+            </tbody>
+            <tfoot><tr className="font-semibold"><td className="py-2">{tp('Total')}</td><td /><td className="py-2 text-right money">{rs(c.totalPrincipalReturnedPaise)}</td><td className="py-2 text-right money">{rs(c.totalInterestPaise)}</td></tr></tfoot>
+          </table>
+        </div>
       )}
       <dl className="grid grid-cols-2 gap-2 text-sm mt-6">
         <dt className="text-ink-muted">{tp('Tax deducted at source')}</dt><dd>{rs(c.taxDeductedPaise)}</dd>

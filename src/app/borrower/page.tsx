@@ -203,22 +203,45 @@ export default function BorrowerDashboardPage() {
             />
           ) : (
             <ul className="space-y-3">
-              {servicing.schedules.slice(0, 3).map((sched: any) => (
-                <li key={sched.schedule_id} className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs text-ink-muted">{tp('Agreement')} {sched.agreement_number}</p>
-                    <p className="text-sm text-ink dark:text-white mt-0.5">
-                      <Money paise={sched.outstanding_principal_paise} size="md" /> {tp('left to repay')}
-                    </p>
-                    <p className="text-xs text-ink-muted">
-                      {sched.installments_paid} of {sched.total_installments} {tp('EMIs paid')}
-                    </p>
-                  </div>
-                  <Link href="/borrower/repayments" className="px-3 py-1.5 rounded-lg text-sm font-medium border border-rule dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
-                    {tp('View EMIs')}
-                  </Link>
-                </li>
-              ))}
+              {servicing.schedules.slice(0, 3).map((sched: any) => {
+                const key = String(sched.agreementId ?? sched.agreementNumber ?? sched.schedule_id);
+                const agreementNumber = sched.agreementNumber ?? sched.agreement_number;
+                const outstandingPrincipalPaise = sched.outstandingPrincipalPaise ?? sched.outstanding_principal_paise ?? null;
+                const installments = Array.isArray(sched.installments) ? sched.installments : [];
+                const totalInstallments =
+                  typeof sched.total_installments === 'number' ? sched.total_installments : installments.length;
+                const paidInstallments =
+                  typeof sched.installments_paid === 'number'
+                    ? sched.installments_paid
+                    : installments.filter((inst: any) => String(inst.status).toUpperCase() === 'PAID').length;
+                const showOutstanding =
+                  outstandingPrincipalPaise !== null &&
+                  outstandingPrincipalPaise !== undefined &&
+                  String(outstandingPrincipalPaise) !== '';
+
+                return (
+                  <li key={key} className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      {agreementNumber && (
+                        <p className="text-xs text-ink-muted truncate">{tp('Agreement')} {agreementNumber}</p>
+                      )}
+                      {showOutstanding && (
+                        <p className="text-sm text-ink dark:text-white mt-0.5">
+                          <Money paise={outstandingPrincipalPaise} size="md" /> {tp('left to repay')}
+                        </p>
+                      )}
+                      {totalInstallments > 0 && (
+                        <p className="text-xs text-ink-muted">
+                          {tpv('{paid} of {total} EMIs paid', { paid: paidInstallments, total: totalInstallments })}
+                        </p>
+                      )}
+                    </div>
+                    <Link href="/borrower/repayments" className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-medium border border-rule dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+                      {tp('View EMIs')}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
