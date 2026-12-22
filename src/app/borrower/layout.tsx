@@ -7,6 +7,7 @@ import { BorrowerAppShell } from '@/components/borrower/BorrowerAppShell';
 export const metadata = {
   title: 'Bankscart — Borrower',
   description: 'Apply for a personal loan, sign agreements and manage repayments.',
+  manifest: '/manifest-borrower.webmanifest',
 };
 
 export default async function BorrowerLayout({ children }: { children: React.ReactNode }) {

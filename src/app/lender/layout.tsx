@@ -7,6 +7,7 @@ import { LenderAppShell } from '@/components/lender/LenderAppShell';
 export const metadata = {
   title: 'Bankscart — Lender',
   description: 'Browse loans, choose what to fund and track your repayments.',
+  manifest: '/manifest-lender.webmanifest',
 };
 
 export default async function LenderLayout({ children }: { children: React.ReactNode }) {
