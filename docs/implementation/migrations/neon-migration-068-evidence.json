@@ -1,0 +1,91 @@
+{
+  "startedAt": "2026-12-22T16:13:24.430Z",
+  "steps": [
+    {
+      "at": "2026-12-22T16:13:24.432Z",
+      "name": "ENVIRONMENT_GATES",
+      "status": "PASS",
+      "detail": {
+        "financialEnvironment": "sandbox",
+        "liveFlagsFalse": 11,
+        "appEnv": "staging"
+      }
+    },
+    {
+      "at": "2026-12-22T16:13:24.432Z",
+      "name": "TARGET",
+      "status": "INFO",
+      "detail": {
+        "hostSuffix": "<endpoint>.c-9.us-east-2.aws.neon.tech",
+        "pooler": false
+      }
+    },
+    {
+      "at": "2026-12-22T16:13:28.545Z",
+      "name": "DATABASE_IDENTITY",
+      "status": "PASS",
+      "detail": {
+        "database": "neondb",
+        "serverVersionNum": 180007,
+        "participants": 7,
+        "auth_users": 20
+      }
+    },
+    {
+      "at": "2026-12-22T16:13:28.917Z",
+      "name": "MIGRATION_PREFLIGHT",
+      "status": "PASS",
+      "detail": {
+        "appliedCount": 67,
+        "pending": [
+          "068"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-22T16:15:10.922Z",
+      "name": "BACKUP",
+      "status": "PASS",
+      "detail": {
+        "file": ".staging-backups/neon/neondb-pre-068-2026-12-22T16-15-10-917Z.dump.enc",
+        "keyFile": "~/.bankscart-backup-keys/neondb-pre-068-2026-12-22T16-15-10-917Z.dump.enc.key",
+        "plaintextBytes": 989924,
+        "ciphertextSha256": "cbb5abb717c5916beef35c4e36b17f8001c8ff804ed653a1c76f616515e1bbf9",
+        "plaintextSha256": "666d913f7f902a89f6f5d14951034bf188f69227e45135d9561d98715872125f",
+        "tocEntries": 1734,
+        "durationMs": 101885,
+        "decryptRoundTrip": true
+      }
+    },
+    {
+      "at": "2026-12-22T16:15:12.673Z",
+      "name": "APPLY",
+      "status": "PASS",
+      "detail": {
+        "applied": [
+          "068_sandbox_email_outbox.sql"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-22T16:15:13.046Z",
+      "name": "POST_VERIFY",
+      "status": "PASS",
+      "detail": {
+        "migrations": 68,
+        "latest": "068",
+        "decisions_table": true,
+        "new_indexes": 2,
+        "triggers": 2,
+        "aadhaar_nullable": "YES",
+        "participants": 7
+      }
+    }
+  ],
+  "expectedMigrations": [
+    "068"
+  ],
+  "outcome": "APPLIED_AND_VERIFIED",
+  "rollback": "Migration is additive. To roll back, restore the encrypted pre-040 backup into a NEW Neon branch, verify, then repoint DATABASE_URL (owner-approved).",
+  "finishedAt": "2026-12-22T16:15:13.336Z"
+}
