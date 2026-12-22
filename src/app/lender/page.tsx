@@ -186,14 +186,14 @@ export default function LenderDashboardPage() {
           </Link>
         </div>
 
-        {/* White inner strip: Amount lent + Returns so far */}
-        <div className="rounded-2xl bg-white text-[#0a2239] p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:divide-x divide-[#dce6ee] shadow-[0_4px_16px_rgba(0,0,0,0.12)]">
+        {/* Inner strip: Amount lent + Returns so far (token-aware in both light & dark mode) */}
+        <div className="rounded-2xl bg-white dark:bg-[#0f1b29] text-[var(--bkc-ink)] p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:divide-x divide-[var(--bkc-rule)] shadow-[0_4px_16px_rgba(0,0,0,0.12)]">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-[#5a6c7e]">{tp('Amount lent')}</p>
+            <p className="text-xs font-semibold text-[var(--bkc-muted)]">{tp('Amount lent')}</p>
             <div className="mt-1">
-              <Amount paise={disbursedPaise} size="lg" className="text-[#0a2239]" />
+              <Amount paise={disbursedPaise} size="lg" />
             </div>
-            <p className="mt-1 text-xs text-[#5a6c7e]">
+            <p className="mt-1 text-xs text-[var(--bkc-muted)]">
               {totalFundedLoansCount === 1
                 ? tp('1 loan funded')
                 : tpv('{n} loans funded', { n: totalFundedLoansCount })}
@@ -205,23 +205,23 @@ export default function LenderDashboardPage() {
             </p>
           </div>
           <div className="min-w-0 sm:pl-5">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#5a6c7e]">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--bkc-muted)]">
               <span>{tp('Returns so far')}</span>
               <InfoTooltip title={tp('How returns % is calculated')}>
                 <p>{tp('Past performance computed only from actual dated disbursement and repayment cash flows (XIRR) in this sandbox. It is not a promise of future returns; borrower defaults reduce actual returns.')}</p>
               </InfoTooltip>
             </div>
             <div className="mt-1 flex flex-wrap items-baseline gap-2">
-              <span className="bkc-money text-2xl font-extrabold text-[#084d64]">
+              <span className="bkc-money text-2xl font-extrabold text-[var(--bkc-primary-hover)] dark:text-[#56ccf2]">
                 {annualisedReturnPct !== null ? `${annualisedReturnPct.toFixed(1)}% p.a.` : tp('Too early')}
               </span>
               {interestEarnedPaise > 0n && (
-                <span className="text-xs font-semibold text-[#0d6b4a]">
+                <span className="text-xs font-semibold text-[var(--bkc-credit)]">
                   ({formatInrFromPaise(interestEarnedPaise)} {tp('interest')})
                 </span>
               )}
             </div>
-            <p className="mt-1 text-xs text-[#5a6c7e]">
+            <p className="mt-1 text-xs text-[var(--bkc-muted)]">
               {annualisedReturnPct !== null
                 ? tp('Actual realised · past performance, not a promise')
                 : tp('After 30 days of repayments')}

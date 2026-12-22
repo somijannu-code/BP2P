@@ -30,9 +30,9 @@ const rs = (paise: string | number | null | undefined) => formatInr(Number(paise
 const STATUS_STYLE: Record<string, string> = {
   ON_TIME: 'bg-[var(--bkc-credit-soft)] text-[var(--bkc-credit)]',
   OVERDUE: 'bg-[var(--bkc-caution-soft)] text-[var(--bkc-caution)]',
-  NPA: 'bg-[var(--bkc-debit-soft)] text-[var(--bkc-debit)]',
+  NPA: 'bg-[var(--bkc-danger-soft)] text-[var(--bkc-danger)]',
   CLOSED: 'bg-[var(--bkc-surface-alt)] text-[var(--bkc-body)]',
-  WRITTEN_OFF: 'bg-[var(--bkc-debit-soft)] text-[var(--bkc-debit)]',
+  WRITTEN_OFF: 'bg-[var(--bkc-danger-soft)] text-[var(--bkc-danger)]',
 };
 
 type Tpv = (phrase: string, vars: Record<string, string | number | null | undefined>) => string;

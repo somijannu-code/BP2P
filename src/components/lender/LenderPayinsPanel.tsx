@@ -50,11 +50,11 @@ const day = (v: string | null) => (v ? formatIndiaDate(String(v).slice(0, 10)) |
 const rupees = (paise: string) => formatInrFromPaise(paise || '0');
 
 const STATUS: Record<Payin['status'], { label: string; cls: string; icon: React.ReactNode }> = {
-  AWAITING_FUNDS: { label: 'Payment due', cls: 'text-[#8a5200] bg-[#fff5e1] dark:bg-amber-950/40 dark:text-amber-300', icon: <Clock className="w-3.5 h-3.5" aria-hidden="true" /> },
-  RECEIVED: { label: 'Received — awaiting disbursement', cls: 'text-[var(--bkc-primary-hover)] bg-[var(--bkc-primary-soft)] dark:bg-sky-950/40 dark:text-sky-300', icon: <Landmark className="w-3.5 h-3.5" aria-hidden="true" /> },
-  ALLOCATED: { label: 'Disbursed to borrower', cls: 'text-[var(--bkc-credit)] bg-[var(--bkc-credit-soft)] dark:bg-emerald-950/40 dark:text-emerald-300', icon: <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> },
+  AWAITING_FUNDS: { label: 'Payment due', cls: 'text-[var(--bkc-caution)] bg-[var(--bkc-caution-soft)]', icon: <Clock className="w-3.5 h-3.5" aria-hidden="true" /> },
+  RECEIVED: { label: 'Received — awaiting disbursement', cls: 'text-[var(--bkc-primary-hover)] bg-[var(--bkc-primary-soft)]', icon: <Landmark className="w-3.5 h-3.5" aria-hidden="true" /> },
+  ALLOCATED: { label: 'Disbursed to borrower', cls: 'text-[var(--bkc-credit)] bg-[var(--bkc-credit-soft)]', icon: <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> },
   REFUNDED: { label: 'Returned to your bank account', cls: 'text-[var(--bkc-body)] bg-[var(--bkc-surface-alt)]', icon: <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> },
-  EXPIRED: { label: 'Expired — not paid in time', cls: 'text-[var(--bkc-debit)] bg-[var(--bkc-debit-soft)]', icon: <XCircle className="w-3.5 h-3.5" aria-hidden="true" /> },
+  EXPIRED: { label: 'Expired — not paid in time', cls: 'text-[var(--bkc-danger)] bg-[var(--bkc-danger-soft)]', icon: <XCircle className="w-3.5 h-3.5" aria-hidden="true" /> },
 };
 
 export function LenderPayinsPanel() {
@@ -157,7 +157,7 @@ export function LenderPayinsPanel() {
           </div>
         </div>
 
-        {error && <p className="text-xs text-[var(--bkc-debit)]" role="alert">{error}</p>}
+        {error && <p className="text-xs text-[var(--bkc-danger)]" role="alert">{error}</p>}
 
         <div className="divide-y divide-[var(--bkc-rule)]">
           {(payins || []).slice(0, 10).map((p) => {
@@ -228,7 +228,7 @@ export function LenderPayinsPanel() {
           ) : (
             <div className="space-y-4">
               {/* Prominent Sandbox Notice */}
-              <div className="flex items-start gap-2.5 rounded-xl border border-[#f4d59a] bg-[var(--bkc-caution-soft)] px-3.5 py-2.5 text-xs text-[var(--bkc-ink)]">
+              <div className="flex items-start gap-2.5 rounded-xl border border-[var(--bkc-caution)]/30 bg-[var(--bkc-caution-soft)] px-3.5 py-2.5 text-xs text-[var(--bkc-ink)]">
                 <ShieldAlert className="w-4 h-4 text-[var(--bkc-caution)] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <span className="font-bold">{tp('Sandbox: no real payment')}</span>
@@ -250,7 +250,7 @@ export function LenderPayinsPanel() {
               </div>
 
               {sheetError && (
-                <p role="alert" className="rounded-xl border border-[#f2b8b2] bg-[var(--bkc-debit-soft)] px-3 py-2 text-xs font-medium text-[var(--bkc-debit)]">
+                <p role="alert" className="rounded-xl border border-[var(--bkc-danger)]/30 bg-[var(--bkc-danger-soft)] px-3 py-2 text-xs font-medium text-[var(--bkc-danger)]">
                   {sheetError}
                 </p>
               )}

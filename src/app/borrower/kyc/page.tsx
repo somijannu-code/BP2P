@@ -56,7 +56,7 @@ export default function BorrowerKycPage() {
           : underReview
           ? 'bg-[var(--bkc-primary-soft)] text-[var(--bkc-primary)]'
           : tryAgain
-          ? 'bg-[var(--bkc-debit-soft)] text-[var(--bkc-debit)]'
+          ? 'bg-[var(--bkc-danger-soft)] text-[var(--bkc-danger)]'
           : 'bg-[var(--bkc-caution-soft)] text-[var(--bkc-caution)]'
       }`}
     >
@@ -126,7 +126,7 @@ export default function BorrowerKycPage() {
             <li
               key={c.key}
               className={`bkc-card p-3.5 flex flex-col justify-between gap-3 relative ${
-                verified ? 'border-[#b4e0cc] bg-[var(--bkc-credit-soft)]/35' : ''
+                verified ? 'border-[var(--bkc-credit)]/35 bg-[var(--bkc-credit-soft)]/35' : ''
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -153,7 +153,7 @@ export default function BorrowerKycPage() {
               <div className="pt-1">
                 <span
                   className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-                    verified ? 'text-[var(--bkc-credit)]' : underReview ? 'text-[var(--bkc-primary)]' : tryAgain ? 'text-[var(--bkc-debit)]' : 'text-[var(--bkc-caution)]'
+                    verified ? 'text-[var(--bkc-credit)]' : underReview ? 'text-[var(--bkc-primary)]' : tryAgain ? 'text-[var(--bkc-danger)]' : 'text-[var(--bkc-caution)]'
                   }`}
                 >
                   {loading

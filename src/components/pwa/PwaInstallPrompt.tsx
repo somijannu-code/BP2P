@@ -109,7 +109,7 @@ export function PwaInstallPrompt() {
   return (
     <aside
       aria-label={hi ? 'Bankscart इंस्टॉल करें' : 'Install Bankscart'}
-      className="fixed inset-x-3 bottom-[4.75rem] z-40 md:hidden rounded-2xl border border-[#DCE6EE] dark:border-slate-700 bg-white dark:bg-[#0F1B29] shadow-[0_14px_34px_rgba(10,34,57,0.22)] p-3.5"
+      className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 md:hidden rounded-2xl border border-[#DCE6EE] dark:border-slate-700 bg-white dark:bg-[#0F1B29] shadow-[0_14px_34px_rgba(10,34,57,0.22)] p-3.5"
     >
       <div className="flex items-start gap-3">
         <div className="shrink-0 mt-0.5">

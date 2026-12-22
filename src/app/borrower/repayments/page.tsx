@@ -159,7 +159,7 @@ export default function BorrowerRepaymentsPage() {
         <StatTile
           label={tp('Overdue EMIs')}
           value={
-            <span className={`text-2xl font-extrabold ${(dashboard?.overdueInstallmentsCount || 0) > 0 ? 'text-[var(--bkc-debit)]' : 'text-[var(--bkc-credit)]'}`}>
+            <span className={`text-2xl font-extrabold ${(dashboard?.overdueInstallmentsCount || 0) > 0 ? 'text-[var(--bkc-danger)]' : 'text-[var(--bkc-credit)]'}`}>
               {dashboard?.overdueInstallmentsCount || 0}
             </span>
           }
@@ -229,7 +229,7 @@ export default function BorrowerRepaymentsPage() {
                       isPaid
                         ? 'border-[var(--bkc-credit)] bg-[var(--bkc-credit)] text-white'
                         : isOverdue
-                        ? 'border-[var(--bkc-debit)] bg-[var(--bkc-debit)] text-white'
+                        ? 'border-[var(--bkc-danger)] bg-[var(--bkc-danger)] text-white'
                         : isDue
                         ? 'border-[var(--bkc-caution)] bg-[var(--bkc-caution)] text-white'
                         : 'border-[var(--bkc-rule-strong)] bg-[var(--bkc-surface)] text-[var(--bkc-muted)]'
@@ -258,7 +258,7 @@ export default function BorrowerRepaymentsPage() {
                             isPaid
                               ? 'bg-[var(--bkc-credit-soft)] text-[var(--bkc-credit)]'
                               : isOverdue
-                              ? 'bg-[var(--bkc-debit-soft)] text-[var(--bkc-debit)]'
+                              ? 'bg-[var(--bkc-danger-soft)] text-[var(--bkc-danger)]'
                               : isDue
                               ? 'bg-[var(--bkc-caution-soft)] text-[var(--bkc-caution)]'
                               : 'bg-[var(--bkc-surface-alt)] text-[var(--bkc-muted)]'

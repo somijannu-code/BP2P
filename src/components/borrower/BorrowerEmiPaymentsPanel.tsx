@@ -178,7 +178,7 @@ export function BorrowerEmiPaymentsPanel() {
           )}
         </div>
 
-        {error && <p role="alert" className="text-xs text-[var(--bkc-debit)]">{error}</p>}
+        {error && <p role="alert" className="text-xs text-[var(--bkc-danger)]">{error}</p>}
 
         {installments === null && !error ? (
           <p className="text-xs text-[var(--bkc-muted)]">{tp('Loading your instalments…')}</p>
@@ -311,7 +311,7 @@ export function BorrowerEmiPaymentsPanel() {
           ) : (
             <div className="space-y-4">
               {/* Prominent Sandbox Notice */}
-              <div className="flex items-start gap-2.5 rounded-xl border border-[#f4d59a] bg-[var(--bkc-caution-soft)] px-3.5 py-2.5 text-xs text-[var(--bkc-ink)]">
+              <div className="flex items-start gap-2.5 rounded-xl border border-[var(--bkc-caution)]/30 bg-[var(--bkc-caution-soft)] px-3.5 py-2.5 text-xs text-[var(--bkc-ink)]">
                 <ShieldAlert className="w-4 h-4 text-[var(--bkc-caution)] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <span className="font-bold">{tp('Sandbox: no real payment')}</span>
@@ -333,7 +333,7 @@ export function BorrowerEmiPaymentsPanel() {
               </div>
 
               {sheetError && (
-                <p role="alert" className="rounded-xl border border-[#f2b8b2] bg-[var(--bkc-debit-soft)] px-3 py-2 text-xs font-medium text-[var(--bkc-debit)]">
+                <p role="alert" className="rounded-xl border border-[var(--bkc-danger)]/30 bg-[var(--bkc-danger-soft)] px-3 py-2 text-xs font-medium text-[var(--bkc-danger)]">
                   {sheetError}
                 </p>
               )}
