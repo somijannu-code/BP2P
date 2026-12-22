@@ -10,7 +10,7 @@ import React, { useEffect, useState } from 'react';
 import { RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/rbi-disclosures';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell, LogOut, Menu, X } from 'lucide-react';
+import { Bell, ChevronRight, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, X } from 'lucide-react';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { SandboxRibbon } from '@/components/ui/SandboxRibbon';
 import { usePageTitle } from '@/lib/ui/use-page-title';
@@ -73,22 +73,92 @@ function isSubActive(pathname: string | null, sub: PortalNavSubItem) {
   return pathname === sub.href || pathname.startsWith(sub.href + '/');
 }
 
-function NavLink({ item, active, onClick }: { item: PortalNavItem; active: boolean; onClick?: () => void }) {
+function NavLink({
+  item,
+  active,
+  collapsed = false,
+  pathname,
+  onClick,
+}: {
+  item: PortalNavItem;
+  active: boolean;
+  collapsed?: boolean;
+  pathname?: string | null;
+  onClick?: () => void;
+}) {
+  const bestSubHref =
+    active && item.subItems && item.subItems.length > 1
+      ? item.subItems
+          .filter((s) => isSubActive(pathname ?? null, s))
+          .sort((a, b) => b.href.length - a.href.length)[0]?.href
+      : undefined;
+
   return (
-    <Link
-      href={item.href}
-      onClick={onClick}
-      aria-current={active ? 'page' : undefined}
-      className={`relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors bkc-touch-target ${
-        active
-          ? 'bg-[var(--bkc-primary-soft)] text-[var(--bkc-primary-hover)] font-bold dark:bg-brand-950/60 dark:text-brand-200'
-          : 'text-[var(--bkc-body)] hover:bg-[var(--bkc-surface-alt)] hover:text-[var(--bkc-ink)] dark:text-slate-300 dark:hover:bg-slate-800'
-      }`}
-    >
-      {active && <span aria-hidden="true" className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-[var(--bkc-primary)]" />}
-      <span className="shrink-0 [&>svg]:h-4 [&>svg]:w-4" aria-hidden="true">{item.icon}</span>
-      <span className="truncate">{item.label}</span>
-    </Link>
+    <div className="space-y-0.5">
+      <Link
+        href={item.href}
+        onClick={onClick}
+        title={collapsed ? item.label : undefined}
+        aria-label={collapsed ? item.label : undefined}
+        aria-current={active ? 'page' : undefined}
+        className={`group relative flex items-center rounded-xl text-sm transition-all bkc-touch-target ${
+          collapsed ? 'justify-center px-2 py-2' : 'gap-2.5 px-2.5 py-2'
+        } ${
+          active
+            ? 'bg-[var(--bkc-primary-soft)] text-[var(--bkc-primary-hover)] font-bold dark:text-[#56ccf2] shadow-[0_1px_2px_rgba(11,99,128,0.08)]'
+            : 'font-medium text-[var(--bkc-body)] hover:bg-[var(--bkc-surface-alt)] hover:text-[var(--bkc-ink)]'
+        }`}
+      >
+        {active && !collapsed && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[var(--bkc-primary)]"
+          />
+        )}
+        <span
+          aria-hidden="true"
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors [&>svg]:h-4 [&>svg]:w-4 ${
+            active
+              ? 'bg-[var(--bkc-primary)] text-white shadow-[0_2px_6px_rgba(11,99,128,0.28)]'
+              : 'bg-[var(--bkc-surface-alt)]/70 text-[var(--bkc-muted)] group-hover:bg-[var(--bkc-surface)] group-hover:text-[var(--bkc-primary)]'
+          }`}
+        >
+          {item.icon}
+        </span>
+        {!collapsed && (
+          <>
+            <span className="truncate flex-1">{item.label}</span>
+            {active && item.subItems && item.subItems.length > 1 && (
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 rotate-90 text-[var(--bkc-primary)]/80" aria-hidden="true" />
+            )}
+          </>
+        )}
+      </Link>
+
+      {/* Nested sub-links shown under the active section when expanded */}
+      {!collapsed && active && item.subItems && item.subItems.length > 1 && (
+        <div className="ml-[25px] mt-1 space-y-0.5 border-l border-[var(--bkc-rule)] pl-3">
+          {item.subItems.map((sub) => {
+            const subActive = bestSubHref === sub.href;
+            return (
+              <Link
+                key={sub.href}
+                href={sub.href}
+                onClick={onClick}
+                aria-current={subActive ? 'page' : undefined}
+                className={`block truncate rounded-lg px-2.5 py-1.5 text-[13px] transition-colors ${
+                  subActive
+                    ? 'bg-[var(--bkc-surface-alt)] font-semibold text-[var(--bkc-primary-hover)] dark:text-[#56ccf2]'
+                    : 'font-medium text-[var(--bkc-muted)] hover:bg-[var(--bkc-surface-alt)]/60 hover:text-[var(--bkc-ink)]'
+                }`}
+              >
+                {sub.label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -110,6 +180,29 @@ export function PortalShell({
   const pathname = usePathname();
   const { t, lang } = useI18n();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('bkc_sidebar_collapsed_v1') === '1') {
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }, []);
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('bkc_sidebar_collapsed_v1', next ? '1' : '0');
+      } catch {
+        // Ignore storage errors.
+      }
+      return next;
+    });
+  };
   const all = groups.flatMap((g) => g.items);
   const current = all
     .filter((i) => isActive(pathname, i))
@@ -147,12 +240,26 @@ export function PortalShell({
     </button>
   );
 
-  const navGroups = (onNavigate?: () => void) =>
+  const navGroups = (onNavigate?: () => void, collapsed = false) =>
     groups.map((g, gi) => (
-      <div key={gi} className="space-y-0.5">
-        {g.label && <p className="px-3 pb-1 pt-2 text-xs font-semibold text-ink-muted dark:text-slate-400">{g.label}</p>}
+      <div
+        key={gi}
+        className={`space-y-1 ${gi > 0 ? 'pt-3 mt-3 border-t border-[var(--bkc-rule)]' : ''}`}
+      >
+        {g.label && !collapsed && (
+          <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--bkc-muted)]">
+            {g.label}
+          </p>
+        )}
         {g.items.map((item) => (
-          <NavLink key={item.href} item={item} active={current?.href === item.href} onClick={onNavigate} />
+          <NavLink
+            key={item.href}
+            item={item}
+            active={current?.href === item.href}
+            collapsed={collapsed}
+            pathname={pathname}
+            onClick={onNavigate}
+          />
         ))}
       </div>
     ));
@@ -205,23 +312,82 @@ export function PortalShell({
       </header>
 
       <div className="mx-auto flex w-full max-w-[1600px] flex-1">
-        <aside className="hidden md:flex w-56 shrink-0 flex-col gap-2 border-r border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-3">
-          <nav aria-label={`${portalLabel} navigation`} className="space-y-1">{navGroups()}</nav>
-          {sidebarNote && <div className="mt-auto border-t border-[var(--bkc-rule)] px-3 pt-3 text-xs leading-snug text-[var(--bkc-muted)]">{sidebarNote}</div>}
+        <aside
+          className={`hidden md:flex sticky top-14 h-[calc(100vh-3.5rem)] shrink-0 flex-col border-r border-[var(--bkc-rule)] bg-[var(--bkc-surface)] transition-[width] duration-200 ease-out ${
+            sidebarCollapsed ? 'w-[76px] p-2.5' : 'w-64 p-3.5'
+          }`}
+        >
+          {/* Portal Header & Collapse Toggle */}
+          <div
+            className={`mb-3 flex items-center ${
+              sidebarCollapsed ? 'justify-center' : 'justify-between px-1.5'
+            }`}
+          >
+            {!sidebarCollapsed && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bkc-surface-alt)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--bkc-body)] border border-[var(--bkc-rule)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--bkc-primary)]" aria-hidden="true" />
+                {portalLabel}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-expanded={!sidebarCollapsed}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="rounded-lg p-1.5 text-[var(--bkc-muted)] hover:bg-[var(--bkc-surface-alt)] hover:text-[var(--bkc-ink)] transition-colors"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          {/* Scrollable Navigation */}
+          <nav
+            aria-label={`${portalLabel} navigation`}
+            className="flex-1 overflow-y-auto pr-0.5 bkc-no-scrollbar space-y-1"
+          >
+            {navGroups(undefined, sidebarCollapsed)}
+          </nav>
+
+          {/* Bottom Note Card */}
+          {sidebarNote && !sidebarCollapsed && (
+            <div className="mt-3 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface-alt)]/75 p-3 text-xs leading-relaxed text-[var(--bkc-body)]">
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--bkc-primary)]" aria-hidden="true" />
+                <span>{sidebarNote}</span>
+              </div>
+            </div>
+          )}
         </aside>
 
         {drawerOpen && (
           <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label={t('shell.menu')}>
-            <button type="button" aria-label={t('shell.closeMenu')} className="fixed inset-0 bg-ink/50" onClick={() => setDrawerOpen(false)} />
-            <div className="relative flex h-full w-72 flex-col gap-3 overflow-y-auto bg-white p-4 shadow-xl dark:bg-[#111827]">
-              <div className="flex items-center justify-between border-b border-rule pb-3">
-                <BankscartLogo variant="full" size="sm" />
-                <button type="button" onClick={() => setDrawerOpen(false)} className="rounded-lg p-1 text-ink-muted hover:bg-slate-100" aria-label={t('shell.closeMenu')}>
+            <button type="button" aria-label={t('shell.closeMenu')} className="fixed inset-0 bg-[#08111b]/60 backdrop-blur-[1px]" onClick={() => setDrawerOpen(false)} />
+            <div className="relative flex h-full w-72 max-w-[85vw] flex-col gap-3 overflow-y-auto rounded-r-2xl bg-[var(--bkc-surface)] p-4 shadow-[var(--bkc-shadow-lg)]">
+              <div className="flex items-center justify-between border-b border-[var(--bkc-rule)] pb-3">
+                <div className="flex items-center gap-2">
+                  <BankscartLogo variant="full" size="sm" />
+                  <span className="rounded-full bg-[var(--bkc-surface-alt)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--bkc-body)]">
+                    {portalLabel}
+                  </span>
+                </div>
+                <button type="button" onClick={() => setDrawerOpen(false)} className="rounded-lg p-1.5 text-[var(--bkc-muted)] hover:bg-[var(--bkc-surface-alt)] hover:text-[var(--bkc-ink)]" aria-label={t('shell.closeMenu')}>
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <nav aria-label={`${portalLabel} navigation`} className="space-y-2">{navGroups(() => setDrawerOpen(false))}</nav>
-              <div className="mt-auto space-y-2 border-t border-rule pt-3">
+              <nav aria-label={`${portalLabel} navigation`} className="flex-1 overflow-y-auto bkc-no-scrollbar space-y-1">
+                {navGroups(() => setDrawerOpen(false), false)}
+              </nav>
+              <div className="mt-auto space-y-2 border-t border-[var(--bkc-rule)] pt-3">
+                {sidebarNote && (
+                  <p className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface-alt)]/75 px-3 py-2 text-[11px] leading-snug text-[var(--bkc-body)]">
+                    {sidebarNote}
+                  </p>
+                )}
                 {showLanguageSwitch && <LanguageSwitch className="w-full justify-center" />}
                 {signOutButton('w-full justify-center')}
               </div>
