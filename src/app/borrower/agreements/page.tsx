@@ -247,6 +247,7 @@ export default function BorrowerAgreementsPage() {
                       {waitingForOthers ? 'You signed. Waiting for lenders.' : humanizeCode(ag.status)}
                     </span>
                   )}
+                  <a href={`/api/v1/agreements/${ag.id}?format=pdf`} className="inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold border border-rule whitespace-nowrap">{tp('Download PDF')}</a>
                 </div>
               </div>
             );

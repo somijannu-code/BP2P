@@ -10,10 +10,15 @@ import {
   AdminStatusBadge,
   adminLabel,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { RefreshCw } from 'lucide-react';
+import { formatInr, formatIndiaDate } from '@/lib/ui/format';
+import { canOpenAdminPage } from '@/lib/admin/page-access';
+import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
 
 export default function AdminOverviewPage() {
+  const { viewer } = useStaffPermissions();
+  /** Link a tile only to pages this role can open (same rule as the menu). */
+  const linkIf = (href: string) => (canOpenAdminPage(href, viewer) ? href : undefined);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
@@ -71,26 +76,28 @@ export default function AdminOverviewPage() {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <AdminStatCard label="Borrowers" value={m.totalBorrowers} subtext="People registered as borrowers" href="/admin/borrowers" />
-        <AdminStatCard label="Lenders" value={m.totalLenders} subtext="Individual and institutional lenders" href="/admin/lenders" />
-        <AdminStatCard label="Identity checks waiting" value={m.pendingKycCases} subtext={`${m.pendingOnboardingKyc} from onboarding`} href="/admin/kyc" highlight={m.pendingKycCases > 0} />
-        <AdminStatCard label="Loan requests to review" value={m.pendingUnderwritingCases} subtext="Waiting for underwriting" href="/admin/underwriting" highlight={m.pendingUnderwritingCases > 0} />
-        <AdminStatCard label="Live listings" value={m.activeMarketplaceListings} subtext={`${formatRupees(Number(m.marketplaceFundedPaise) / 100)} committed so far`} href="/admin/marketplace" />
-        <AdminStatCard label="Commitments to confirm" value={m.pendingLenderCommitments} subtext={`${m.confirmedLenderCommitments} confirmed · ${formatRupees(Number(m.confirmedCommitmentsPaise) / 100)}`} href="/admin/commitments" />
-        <AdminStatCard label="Loans to check before agreement" value={m.pendingFormationReadiness} subtext={`${m.readyForAgreementFormation} ready for agreement`} href="/admin/disbursement-readiness" />
-        <AdminStatCard label="Active agreements" value={m.activeLoansCount} subtext={`${m.pendingAgreementsCount} waiting for signatures`} href="/admin/loans" />
-        <AdminStatCard label="Repayments due" value={formatRupees(Number(m.repaymentDuePaise) / 100)} subtext="Scheduled instalments due (sandbox)" href="/admin/servicing" />
-        <AdminStatCard label="Overdue" value={formatRupees(Number(m.overdueRepaymentsPaise) / 100)} subtext={`${m.overdueInstallmentsCount} overdue instalments`} href="/admin/delinquency" highlight={m.overdueInstallmentsCount > 0} />
-        <AdminStatCard label="Open complaints" value={m.openGrievances} subtext={`${m.breachedSlaGrievances} past the response deadline`} href="/admin/grievances" highlight={m.breachedSlaGrievances > 0} />
-        <AdminStatCard label="Compliance tasks open" value={m.pendingComplianceTasks} subtext={`${m.blockedComplianceTasks} block going live`} href="/admin/compliance" />
+        <AdminStatCard label="Borrowers" value={m.totalBorrowers} subtext="People registered as borrowers" href={linkIf("/admin/borrowers")} />
+        <AdminStatCard label="Lenders" value={m.totalLenders} subtext="Individual and institutional lenders" href={linkIf("/admin/lenders")} />
+        <AdminStatCard label="Identity checks waiting" value={m.pendingKycCases} subtext={`${m.pendingOnboardingKyc} from onboarding`} href={linkIf("/admin/kyc")} highlight={m.pendingKycCases > 0} />
+        <AdminStatCard label="Loan requests to review" value={m.pendingUnderwritingCases} subtext="Waiting for underwriting" href={linkIf("/admin/underwriting")} highlight={m.pendingUnderwritingCases > 0} />
+        <AdminStatCard label="Live listings" value={m.activeMarketplaceListings} subtext={`${formatInr(Number(m.marketplaceFundedPaise) / 100)} committed so far`} href={linkIf("/admin/marketplace")} />
+        <AdminStatCard label="Commitments to confirm" value={m.pendingLenderCommitments} subtext={`${m.confirmedLenderCommitments} confirmed · ${formatInr(Number(m.confirmedCommitmentsPaise) / 100)}`} href={linkIf("/admin/commitments")} />
+        <AdminStatCard label="Loans to check before agreement" value={m.pendingFormationReadiness} subtext={`${m.readyForAgreementFormation} ready for agreement`} href={linkIf("/admin/disbursement-readiness")} />
+        <AdminStatCard label="Active agreements" value={m.activeLoansCount} subtext={`${m.pendingAgreementsCount} waiting for signatures`} href={linkIf("/admin/loans")} />
+        <AdminStatCard label="Repayments due" value={formatInr(Number(m.repaymentDuePaise) / 100)} subtext="Scheduled instalments due (sandbox)" href={linkIf("/admin/servicing")} />
+        <AdminStatCard label="Overdue" value={formatInr(Number(m.overdueRepaymentsPaise) / 100)} subtext={`${m.overdueInstallmentsCount} overdue instalments`} href={linkIf("/admin/delinquency")} highlight={m.overdueInstallmentsCount > 0} />
+        <AdminStatCard label="Open complaints" value={m.openGrievances} subtext={`${m.breachedSlaGrievances} past the response deadline`} href={linkIf("/admin/grievances")} highlight={m.breachedSlaGrievances > 0} />
+        <AdminStatCard label="Compliance tasks open" value={m.pendingComplianceTasks} subtext={`${m.blockedComplianceTasks} block going live`} href={linkIf("/admin/compliance")} />
       </div>
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-ink dark:text-white">Latest recorded actions</h2>
-          <Link href="/admin/audit-logs" className="text-xs font-semibold text-indigo-600 hover:underline">
-            Open audit log
-          </Link>
+          {canOpenAdminPage('/admin/audit-logs', viewer) && (
+            <Link href="/admin/audit-logs" className="text-xs font-semibold text-indigo-600 hover:underline">
+              Open audit log
+            </Link>
+          )}
         </div>
         {(data.recentAuditEvents || []).length === 0 ? (
           <p className="text-sm text-ink-muted">No actions recorded yet.</p>
@@ -108,7 +115,7 @@ export default function AdminOverviewPage() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {data.recentAuditEvents.map((ev: any) => (
                   <tr key={ev.id}>
-                    <td className="py-2 pr-4 font-mono text-xs text-slate-500">{String(ev.created_at).slice(0, 19).replace('T', ' ')}</td>
+                    <td className="py-2 pr-4 font-mono text-xs text-slate-500">{formatIndiaDate(ev.created_at, { withTime: true })}</td>
                     <td className="py-2 pr-4 font-semibold">{adminLabel(ev.actor_role)}</td>
                     <td className="py-2 pr-4" title={ev.action_type}>{adminLabel(ev.action_type)}</td>
                     <td className="py-2 pr-4 text-xs text-ink-muted">{adminLabel(ev.target_entity_type)} {ev.target_entity_id}</td>

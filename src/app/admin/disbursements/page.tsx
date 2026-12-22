@@ -16,9 +16,10 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
-  adminLabel
+  adminLabel,
+  StaffCode,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
+import { formatInr, formatIndiaDate } from '@/lib/ui/format';
 
 type Stage = 'OPEN_FUNDING_CALL' | 'AWAITING_LENDER_PAYMENTS' | 'REQUEST_DISBURSEMENT' | 'AWAITING_CHECKER_APPROVAL' | 'READY_TO_EXECUTE' | 'DISBURSED' | 'FUNDING_CLOSED';
 
@@ -39,7 +40,7 @@ interface Row {
 type ActionKind = 'OPEN_CALL' | 'REQUEST' | 'APPROVE' | 'EXECUTE' | 'CANCEL';
 interface PendingAction { kind: ActionKind; row: Row; idempotencyKey: string }
 
-const rupees = (paise: string) => formatRupees(Number(BigInt(paise || '0')) / 100);
+const rupees = (paise: string) => formatInr(Number(BigInt(paise || '0')) / 100);
 const MAKERS = ['OPERATIONS_MAKER', 'OPERATIONS', 'ADMIN'];
 const CHECKERS = ['OPERATIONS_CHECKER', 'ADMIN'];
 
@@ -209,7 +210,7 @@ export default function AdminDisbursementDeskPage() {
                           <AdminStatusBadge status={r.fundingCall.status} />
                           <div className="text-xs text-slate-500 mt-1">
                             Paid {r.fundingCall.paid}/{r.fundingCall.total}
-                            {r.fundingCall.status === 'OPEN' && r.fundingCall.payByDate && <> • pay by {r.fundingCall.payByDate}</>}
+                            {r.fundingCall.status === 'OPEN' && r.fundingCall.payByDate && <> • pay by {formatIndiaDate(r.fundingCall.payByDate)}</>}
                             {r.fundingCall.mustClearBy && r.fundingCall.status !== 'CONSUMED' && <> • clear by {r.fundingCall.mustClearBy}</>}
                           </div>
                           {r.fundingCall.clearsToday && r.stage !== 'DISBURSED' && <div className="text-xs font-bold text-rose-600">clears today</div>}
@@ -222,7 +223,7 @@ export default function AdminDisbursementDeskPage() {
                           <AdminStatusBadge status={r.disbursement.status} />
                           <div className="text-xs text-slate-500 mt-1">
                             #{r.disbursement.id} • to {r.disbursement.beneficiaryMasked}
-                            {r.disbursement.valueDate && <> • value {r.disbursement.valueDate}</>}
+                            {r.disbursement.valueDate && <> • value {formatIndiaDate(r.disbursement.valueDate)}</>}
                             {r.disbursement.utr && <> • UTR {r.disbursement.utr}</>}
                           </div>
                           {(r.disbursement.makerLabel || r.disbursement.checkerLabel) && (
@@ -308,7 +309,7 @@ function DetailPanel({ data }: { data: any }) {
             {payins.map((p) => (
               <li key={p.id}>Lender #{p.lender_id} • {rupees(String(p.amount_paise))} • <strong>{adminLabel(p.status)}</strong>
                 {p.source_account_masked && <> • from {p.source_account_masked}</>}
-                {p.must_clear_by && <> • clear by {String(p.must_clear_by).slice(0, 10)}</>}
+                {p.must_clear_by && <> • clear by {formatIndiaDate(p.must_clear_by)}</>}
               </li>
             ))}
           </ul>
@@ -318,7 +319,7 @@ function DetailPanel({ data }: { data: any }) {
         <div className="font-bold mb-1">Audit trail</div>
         {events.length === 0 ? <div className="text-slate-500">No events.</div> : (
           <ul className="space-y-0.5">
-            {events.map((e, i) => <li key={i}>{e.when.slice(0, 19).replace('T', ' ')} • {e.what}{e.who && <> • {e.who}</>}</li>)}
+            {events.map((e, i) => <li key={i}>{formatIndiaDate(e.when, { withTime: true })} • <StaffCode code={e.what} className="align-top" />{e.who && <> • {adminLabel(e.who)}</>}</li>)}
           </ul>
         )}
       </div>

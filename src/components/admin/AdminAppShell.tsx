@@ -37,56 +37,57 @@ import { PortalShell, PortalNavGroup, PortalNavItem } from '@/components/layout/
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { humanizeCode } from '@/lib/ui/format';
 import { getAdminCsrfHeaders } from './AdminComponents';
+import { canOpenAdminPage } from '@/lib/admin/page-access';
 
-type AdminNavItem = PortalNavItem & { permission: string };
+type AdminNavItem = PortalNavItem;
 
 const NAV: { label?: string; items: AdminNavItem[] }[] = [
-  { items: [{ label: 'Overview', href: '/admin', permission: 'VIEW_EXECUTIVE_OVERVIEW', icon: <LayoutDashboard />, exact: true }] },
+  { items: [{ label: 'Overview', href: '/admin', icon: <LayoutDashboard />, exact: true }] },
   {
     label: 'People',
     items: [
-      { label: 'Borrowers', href: '/admin/borrowers', permission: 'VIEW_BORROWERS', icon: <Users /> },
-      { label: 'Lenders', href: '/admin/lenders', permission: 'VIEW_LENDERS', icon: <Briefcase /> },
-      { label: 'Identity checks (KYC)', href: '/admin/kyc', permission: 'VIEW_KYC_QUEUE', icon: <UserCheck /> },
+      { label: 'Borrowers', href: '/admin/borrowers', icon: <Users /> },
+      { label: 'Lenders', href: '/admin/lenders', icon: <Briefcase /> },
+      { label: 'Identity checks (KYC)', href: '/admin/kyc', icon: <UserCheck /> },
     ],
   },
   {
     label: 'Loans',
     items: [
-      { label: 'Underwriting', href: '/admin/underwriting', permission: 'VIEW_UNDERWRITING_QUEUE', icon: <FileSearch /> },
-      { label: 'Marketplace', href: '/admin/marketplace', permission: 'VIEW_MARKETPLACE_OVERSIGHT', icon: <Store /> },
-      { label: 'Lender commitments', href: '/admin/commitments', permission: 'VIEW_MARKETPLACE_OVERSIGHT', icon: <CheckSquare /> },
-      { label: 'Loan operations', href: '/admin/loans', permission: 'VIEW_LOAN_OPERATIONS', icon: <Layers /> },
-      { label: 'Agreements', href: '/admin/agreements', permission: 'VIEW_LOAN_OPERATIONS', icon: <FileSignature /> },
+      { label: 'Underwriting', href: '/admin/underwriting', icon: <FileSearch /> },
+      { label: 'Marketplace', href: '/admin/marketplace', icon: <Store /> },
+      { label: 'Lender commitments', href: '/admin/commitments', icon: <CheckSquare /> },
+      { label: 'Loan operations', href: '/admin/loans', icon: <Layers /> },
+      { label: 'Agreements', href: '/admin/agreements', icon: <FileSignature /> },
     ],
   },
   {
     label: 'Money',
     items: [
-      { label: 'Ready to disburse', href: '/admin/disbursement-readiness', permission: 'VIEW_LOAN_OPERATIONS', icon: <ShieldCheck /> },
-      { label: 'Disbursement desk', href: '/admin/disbursements', permission: 'VIEW_LOAN_OPERATIONS', icon: <Banknote /> },
-      { label: 'Escrow reconciliation', href: '/admin/reconciliation', permission: 'VIEW_LOAN_OPERATIONS', icon: <Scale /> },
-      { label: 'Ledger and controls', href: '/admin/ledger', permission: 'VIEW_AUDIT_LOGS', icon: <BookOpen /> },
-      { label: 'Repayments', href: '/admin/servicing', permission: 'VIEW_SERVICING_OVERSIGHT', icon: <Receipt /> },
-      { label: 'Overdue and collections', href: '/admin/delinquency', permission: 'VIEW_DELINQUENCY_COLLECTIONS', icon: <AlertTriangle /> },
+      { label: 'Ready to disburse', href: '/admin/disbursement-readiness', icon: <ShieldCheck /> },
+      { label: 'Disbursement desk', href: '/admin/disbursements', icon: <Banknote /> },
+      { label: 'Escrow reconciliation', href: '/admin/reconciliation', icon: <Scale /> },
+      { label: 'Ledger and controls', href: '/admin/ledger', icon: <BookOpen /> },
+      { label: 'Repayments', href: '/admin/servicing', icon: <Receipt /> },
+      { label: 'Overdue and collections', href: '/admin/delinquency', icon: <AlertTriangle /> },
     ],
   },
   {
     label: 'Compliance',
     items: [
-      { label: 'Complaints', href: '/admin/grievances', permission: 'VIEW_GRIEVANCES', icon: <MessageSquareWarning /> },
-      { label: 'Compliance centre', href: '/admin/compliance', permission: 'VIEW_COMPLIANCE_CENTRE', icon: <Scale /> },
-      { label: 'Privacy and retention', href: '/admin/privacy', permission: 'VIEW_PRIVACY_GOVERNANCE', icon: <Lock /> },
-      { label: 'Audit log', href: '/admin/audit-logs', permission: 'VIEW_AUDIT_LOGS', icon: <History /> },
-      { label: 'Documents', href: '/admin/documents', permission: 'VIEW_DOCUMENT_VAULT', icon: <FolderLock /> },
-      { label: 'Reports', href: '/admin/analytics', permission: 'VIEW_REPORTS_ANALYTICS', icon: <BarChart3 /> },
+      { label: 'Complaints', href: '/admin/grievances', icon: <MessageSquareWarning /> },
+      { label: 'Compliance centre', href: '/admin/compliance', icon: <Scale /> },
+      { label: 'Privacy and retention', href: '/admin/privacy', icon: <Lock /> },
+      { label: 'Audit log', href: '/admin/audit-logs', icon: <History /> },
+      { label: 'Documents', href: '/admin/documents', icon: <FolderLock /> },
+      { label: 'Reports', href: '/admin/analytics', icon: <BarChart3 /> },
     ],
   },
   {
     label: 'Settings',
     items: [
-      { label: 'Staff and access', href: '/admin/staff', permission: 'VIEW_STAFF_DIRECTORY', icon: <KeyRound /> },
-      { label: 'System settings', href: '/admin/settings', permission: 'VIEW_SYSTEM_CONFIG', icon: <Settings /> },
+      { label: 'Staff and access', href: '/admin/staff', icon: <KeyRound /> },
+      { label: 'System settings', href: '/admin/settings', icon: <Settings /> },
     ],
   },
 ];
@@ -131,7 +132,7 @@ export default function AdminAppShell({ children }: { children: React.ReactNode 
   };
 
   const groups: PortalNavGroup[] = staffCtx
-    ? NAV.map((g) => ({ label: g.label, items: g.items.filter((i) => staffCtx.permissions.includes(i.permission)) })).filter((g) => g.items.length > 0)
+    ? NAV.map((g) => ({ label: g.label, items: g.items.filter((i) => canOpenAdminPage(String(i.href), staffCtx)) })).filter((g) => g.items.length > 0)
     : [];
 
   const roleText = staffCtx ? `${staffCtx.roleLabel || humanizeCode(staffCtx.role)}${staffCtx.readOnly ? ' · read-only' : ''}` : undefined;

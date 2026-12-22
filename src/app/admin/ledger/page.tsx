@@ -7,7 +7,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { AdminPageHeader, AdminErrorState, AdminLoadingSkeleton } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
+import { formatInr } from '@/lib/ui/format';
 
 interface TbRow { accountCode: string; accountName: string; accountType: string; totalDebitsPaise: string; totalCreditsPaise: string; netBalancePaise: string }
 interface Control { code: string; passed: boolean; detail: Record<string, unknown> }
@@ -18,7 +18,7 @@ interface Report {
   allControlsPassed: boolean;
 }
 
-const rupees = (paise: string | undefined) => formatRupees(Number(BigInt(paise || '0')) / 100);
+const rupees = (paise: string | undefined) => formatInr(Number(BigInt(paise || '0')) / 100);
 
 const CONTROL_TEXT: Record<string, string> = {
   GL_BALANCED: 'Total debits equal total credits across the whole ledger',

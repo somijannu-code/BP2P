@@ -10,6 +10,7 @@ import { useI18n } from '@/lib/i18n/client';
 // =============================================================================
 
 import { formatIndiaDate } from '@/lib/ui/format';
+import { OpenKycFileButton } from '@/components/documents/OpenKycFileButton';
 import React, { useState, useEffect } from 'react';
 import {
   LenderPageHeader,
@@ -234,6 +235,7 @@ export default function LenderDocumentsPage() {
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
                     <Lock className="w-3 h-3" /> {tp('Encrypted')}
                   </span>
+                  <OpenKycFileButton documentId={d.id} hasStoredFile={Boolean(d.has_stored_file)} scanStatus={d.malware_scan_status} />
                 </div>
               </div>
             ))}

@@ -8,7 +8,7 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
+import { formatInr } from '@/lib/ui/format';
 
 export default function AdminLoanOperationsPage() {
   const [data, setData] = useState<any>(null);
@@ -73,7 +73,7 @@ export default function AdminLoanOperationsPage() {
                     <div className="text-xs text-slate-500">v{a.current_version_number || 1} • Hash: {String(a.latest_version_hash || '').slice(0, 10)}...</div>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-bold">{formatRupees(Number(a.principal_amount_paise) / 100)}</div>
+                    <div className="font-bold">{formatInr(Number(a.principal_amount_paise) / 100)}</div>
                     <div className="text-xs text-slate-500">{a.tenure_months}M @ {(a.interest_rate_bps / 100).toFixed(2)}%</div>
                   </td>
                   <td className="px-4 py-3">

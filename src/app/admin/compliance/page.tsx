@@ -9,7 +9,7 @@ import {
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatIndiaDate } from '@/lib/ui/format';
 
 /** Shows stored codes inside free text (e.g. NOT_INTEGRATED) as plain words; stored data is unchanged. */
 const plainCodes = (text?: string | null) =>
@@ -96,7 +96,7 @@ export default function AdminComplianceCentrePage() {
                   <AdminStatusBadge status={t.status} />
                   <AdminStatusBadge status={t.formal_approval_status} />
                 </td>
-                <td className="px-4 py-3 font-mono">{String(t.due_date).slice(0, 10)}</td>
+                <td className="px-4 py-3 font-mono">{formatIndiaDate(t.due_date)}</td>
                 <td className="px-4 py-3 text-right">
                   {t.formal_approval_status === 'PENDING_COMPLIANCE_APPROVAL' && can('APPROVE_COMPLIANCE_TASK') && (
                     <ReviewNoteBox

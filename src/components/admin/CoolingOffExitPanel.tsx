@@ -5,9 +5,8 @@
 // which pays each lender back (sandbox rail) and closes the loan with its no-dues certificate.
 import React, { useCallback, useEffect, useState } from 'react';
 import { getAdminCsrfHeaders } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr } from '@/lib/ui/format';
 
 type Req = {
   id: string; agreementNumber: string; status: string; disbursedOn: string | null; requestedOn: string | null; daysUsed: number;
@@ -81,7 +80,6 @@ export function CoolingOffExitPanel() {
   };
 
   if (rows === null && !error) return null;
-  if (rows && rows.length === 0) return null;
 
   return (
     <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
@@ -109,8 +107,8 @@ export function CoolingOffExitPanel() {
                 <td className="pr-3">{r.disbursedOn || '—'} / {r.requestedOn || '—'}</td>
                 <td className="pr-3">{r.daysUsed}</td>
                 <td className="pr-3">
-                  <strong>{formatRupees(Number(r.totalPayablePaise) / 100, true)}</strong>
-                  <p className="text-ink-muted">{formatRupees(Number(r.principalPaise) / 100, true)} + {formatRupees(Number(r.proportionateCostPaise) / 100, true)} at {(r.aprBps / 100).toFixed(2)}% APR</p>
+                  <strong>{formatInr(Number(r.totalPayablePaise) / 100, { always: true })}</strong>
+                  <p className="text-ink-muted">{formatInr(Number(r.principalPaise) / 100, { always: true })} + {formatInr(Number(r.proportionateCostPaise) / 100, { always: true })} at {(r.aprBps / 100).toFixed(2)}% APR</p>
                 </td>
                 <td className="pr-3">
                   {humanizeCode(r.status)}
@@ -146,6 +144,9 @@ export function CoolingOffExitPanel() {
                 </td>
               </tr>
             ))}
+            {rows && rows.length === 0 && (
+              <tr><td colSpan={6} className="py-3 text-ink-muted">No cooling-off requests right now.</td></tr>
+            )}
           </tbody>
         </table>
       </div>

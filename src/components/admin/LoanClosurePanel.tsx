@@ -4,8 +4,8 @@
 // loan, issues the NOC) or rejects. The server re-checks that nothing is owed or pending before closing.
 import React, { useCallback, useEffect, useState } from 'react';
 import { getAdminCsrfHeaders } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { formatInr } from '@/lib/ui/format';
 
 type Row = {
   agreementId: string;
@@ -125,8 +125,8 @@ export function LoanClosurePanel() {
             <div>
               <div className="font-semibold font-mono">{r.agreementNumber}</div>
               <div className="text-xs text-ink-muted">
-                {formatRupees(Number(r.principalPaise) / 100)} loan · {formatRupees(Number(r.paidPaise) / 100)} repaid ·{' '}
-                {formatRupees(Number(r.outstandingPaise) / 100)} left
+                {formatInr(Number(r.principalPaise) / 100)} loan · {formatInr(Number(r.paidPaise) / 100)} repaid ·{' '}
+                {formatInr(Number(r.outstandingPaise) / 100)} left
               </div>
               {r.makerNotes && r.closureStatus !== 'CLOSED' && <div className="text-xs text-ink-muted mt-1">Maker note: {r.makerNotes}</div>}
               {r.closureStatus === 'REJECTED' && r.checkerNotes && (

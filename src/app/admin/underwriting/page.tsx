@@ -9,9 +9,8 @@ import {
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr } from '@/lib/ui/format';
 
 /** Only the next valid step for this request; every decision needs the reviewer's own note. */
 function ReviewActions({ q, act }: { q: any; act: (id: string, body: Record<string, any>) => Promise<void> }) {
@@ -164,7 +163,7 @@ export default function AdminUnderwritingPage() {
                       {q.pan_masked ? `PAN ${q.pan_masked} · identity verified` : 'Identity not verified'}
                     </div>
                     <div className="text-xs text-slate-500">
-                      Income {formatRupees(Number(q.verified_monthly_income_paise || 0) / 100)}/month
+                      Income {formatInr(Number(q.verified_monthly_income_paise || 0) / 100)}/month
                       {q.income_verification_status === 'SELF_DECLARED' || q.income_verification_status === 'UNVERIFIED' ? ' (self-declared)' : ''}
                       {' · '}EMI burden {q.calculated_foir_bps ? `${(q.calculated_foir_bps / 100).toFixed(1)}%` : 'not assessed'}
                     </div>
@@ -173,7 +172,7 @@ export default function AdminUnderwritingPage() {
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-bold">{formatRupees(Number(q.requested_amount_paise) / 100)}</div>
+                    <div className="font-bold">{formatInr(Number(q.requested_amount_paise) / 100)}</div>
                     <div className="text-xs text-slate-500">{q.requested_tenure_months} months</div>
                   </td>
                   <td className="px-4 py-3"><AdminStatusBadge status={q.status} /></td>

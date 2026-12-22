@@ -232,7 +232,7 @@ export default function LenderAgreementsPage() {
                       <td className="px-5 py-4">
                         {isAccepted ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                            <CheckCircle2 className="w-3 h-3" /> {isPaidOut ? tp(statusLabel(a.status)) : tp('Fully Executed')}
+                            <CheckCircle2 className="w-3 h-3" /> {a.is_closed ? tp('Closed') : isPaidOut ? tp(statusLabel(a.status)) : tp('Fully Executed')}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
@@ -249,6 +249,7 @@ export default function LenderAgreementsPage() {
                         >
                           <Eye className="w-3.5 h-3.5" /> {needsMySignature ? tp('Review and sign') : tp('View agreement')}
                         </button>
+                        <a href={`/api/v1/agreements/${a.id}?format=pdf`} className="ml-2 inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold border border-rule whitespace-nowrap">{tp('Download PDF')}</a>
                       </td>
                     </tr>
                   );

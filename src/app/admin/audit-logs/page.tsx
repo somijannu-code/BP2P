@@ -8,6 +8,7 @@ import {
   AdminLoadingSkeleton,
   adminLabel
 } from '@/components/admin/AdminComponents';
+import { formatIndiaDate } from '@/lib/ui/format';
 
 export default function AdminAuditLogsPage() {
   const [logs, setLogs] = useState<any[]>([]);
@@ -81,7 +82,7 @@ export default function AdminAuditLogsPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {logs.map((l) => (
                 <tr key={l.id}>
-                  <td className="px-4 py-2.5 font-mono text-xs">{String(l.created_at).slice(0, 19).replace('T', ' ')}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs">{formatIndiaDate(l.created_at, { withTime: true })}</td>
                   <td className="px-4 py-2.5">{adminLabel(l.actor_role)} (#{l.actor_id || '-'})</td>
                   <td className="px-4 py-2.5" title={l.action_type}>{adminLabel(l.action_type)}</td>
                   <td className="px-4 py-2.5 text-xs text-ink-muted">{adminLabel(l.target_entity_type)} {l.target_entity_id}</td>

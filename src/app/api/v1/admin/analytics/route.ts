@@ -1,23 +1,15 @@
+// GET /api/v1/admin/analytics — platform analytics (participants, origination, marketplace, servicing,
+// grievances) plus the Phase 79 loan-book report. Needs VIEW_REPORTS_ANALYTICS, the same permission as the menu item.
 import { NextRequest, NextResponse } from 'next/server';
-import { redactInternal } from '@/lib/http/safe-error';
-import { RBACGuard } from '@/lib/auth/rbac';
+import { AdminRbacService } from '@/lib/admin/admin-rbac';
+import { staffAnalytics } from '@/lib/reporting/staff-analytics';
 import { PostgresConnectionManager } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await RBACGuard.extractAuthVerified(req);
-    if (!auth || !auth.userId) {
-      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
-    }
-    const isAdminOrOps = auth.isOperations || auth.isCompliance || auth.role === 'ADMIN';
-    if (!isAdminOrOps) {
-      return NextResponse.json(
-        { success: false, error: 'Forbidden: Platform Analytics requires Admin, Operations, or Compliance authorization.' },
-        { status: 403 }
-      );
-    }
+    await AdminRbacService.authorize(req, 'VIEW_REPORTS_ANALYTICS');
 
     const db = await PostgresConnectionManager.getClient();
 
@@ -116,8 +108,12 @@ export async function GET(req: NextRequest) {
       grievancesBreakdown[row.status] = Number(row.count);
     }
 
+    // Phase 79: loan-book figures (same snapshot as the public performance page) for the Reports screen.
+    const report = await staffAnalytics(db);
+
     return NextResponse.json({
       success: true,
+      report,
       timestamp: new Date().toISOString(),
       analytics: {
         participants: {
@@ -161,10 +157,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (error: any) {
-    console.error('Error fetching admin analytics:', error);
-    return NextResponse.json(
-      { success: false, error: redactInternal(error.message) || 'Failed to aggregate analytics' },
-      { status: 500 }
-    );
+    // Authorisation errors keep their 401/403; anything else is a redacted 500.
+    return AdminRbacService.handleError(error);
   }
 }

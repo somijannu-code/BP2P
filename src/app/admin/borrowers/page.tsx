@@ -9,8 +9,8 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { Search } from 'lucide-react';
+import { formatInr } from '@/lib/ui/format';
 
 export default function AdminBorrowersPage() {
   const [borrowers, setBorrowers] = useState<any[]>([]);
@@ -102,7 +102,7 @@ export default function AdminBorrowersPage() {
                   </td>
                   <td className="px-4 py-3"><AdminStatusBadge status={b.kycStatus} /></td>
                   <td className="px-4 py-3">
-                    <div className="font-semibold">{formatRupees(Number(b.verifiedMonthlyIncomePaise) / 100)}/mo</div>
+                    <div className="font-semibold">{formatInr(Number(b.verifiedMonthlyIncomePaise) / 100)}/mo</div>
                     <div className="text-xs text-slate-500">FOIR: {b.foirBps ? `${(b.foirBps / 100).toFixed(1)}%` : 'N/A'}</div>
                   </td>
                   <td className="px-4 py-3">

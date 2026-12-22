@@ -8,7 +8,8 @@ import { useI18n } from '@/lib/i18n/client';
 // Enforces AES-256-GCM Envelope Encryption & SHA-256 Digest Verification
 // =============================================================================
 
-import { formatIndiaDate } from '@/lib/ui/format';
+import { formatIndiaDate, statusLabel } from '@/lib/ui/format';
+import { OpenKycFileButton } from '@/components/documents/OpenKycFileButton';
 import React, { useState, useEffect } from 'react';
 import {
   BorrowerPageHeader,
@@ -37,6 +38,8 @@ interface VaultDocument {
   sha256Hash?: string;
   verificationStatus?: string;
   createdAt: string;
+  hasStoredFile?: boolean;
+  malwareScanStatus?: string;
 }
 
 export default function BorrowerDocumentsPage() {
@@ -53,7 +56,18 @@ export default function BorrowerDocumentsPage() {
       if (!res.ok || !data.success) {
         throw apiError(data, 'Failed to retrieve vaulted documents.');
       }
-      setDocuments(data.documents || []);
+      // The API returns database column names; map them to the fields this page shows.
+      setDocuments((data.documents || []).map((d: any) => ({
+        id: d.id,
+        documentType: String(d.document_type ?? d.documentType ?? ''),
+        originalFilename: d.file_name ?? d.originalFilename,
+        fileSizeBytes: d.file_size_bytes != null ? Number(d.file_size_bytes) : d.fileSizeBytes,
+        sha256Hash: d.file_hash_sha256 ?? d.sha256Hash,
+        verificationStatus: d.verification_status ?? d.verificationStatus,
+        createdAt: d.created_at ?? d.createdAt,
+        hasStoredFile: Boolean(d.has_stored_file ?? d.hasStoredFile),
+        malwareScanStatus: d.malware_scan_status ?? d.malwareScanStatus,
+      })));
     })
       .catch((err: any) => {
       setError(friendlyErrorMessage(err));
@@ -170,8 +184,9 @@ export default function BorrowerDocumentsPage() {
                     {tp('Encrypted')}
                   </span>
                   <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    {doc.verificationStatus || 'VERIFIED'}
+                    {statusLabel(doc.verificationStatus || 'PENDING')}
                   </span>
+                  <OpenKycFileButton documentId={doc.id} hasStoredFile={doc.hasStoredFile} scanStatus={doc.malwareScanStatus} />
                 </div>
               </div>
             ))}

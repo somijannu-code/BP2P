@@ -2,7 +2,7 @@
 
 // Phase 68: recent Deepvue hosted identity runs, for the staff identity-check queue.
 import React, { useEffect, useState } from 'react';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatIndiaDate } from '@/lib/ui/format';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 interface StaffRun {
@@ -17,7 +17,7 @@ interface StaffRun {
   completed_at: string | null;
 }
 
-const fmt = (v: string | null) => (v ? new Date(v).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const fmt = (v: string | null) => (v ? formatIndiaDate(v, { withTime: true }) || '—' : '—');
 
 export function IdentityWorkflowRunsTable() {
   const [runs, setRuns] = useState<StaffRun[] | null>(null);

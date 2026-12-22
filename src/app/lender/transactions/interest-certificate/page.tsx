@@ -39,6 +39,9 @@ function Certificate() {
         <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700">
           <Printer className="w-4 h-4" aria-hidden="true" /> {tp('Print or save as PDF')}
         </button>
+        <a href={`/api/v1/lender/interest-certificate?format=pdf${fy ? `&fy=${encodeURIComponent(fy)}` : ''}`} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold border border-rule">
+          {tp('Download PDF')}
+        </a>
       </div>
       <header className="border-b border-rule pb-4 mb-4">
         <p className="text-xs uppercase tracking-wide text-ink-muted">{tp('Sandbox document, not valid for tax filing')}</p>

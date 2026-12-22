@@ -8,7 +8,7 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
+import { formatInr } from '@/lib/ui/format';
 
 export default function AdminCommitmentsPage() {
   const [commitments, setCommitments] = useState<any[]>([]);
@@ -66,7 +66,7 @@ export default function AdminCommitmentsPage() {
                 <tr key={c.id}>
                   <td className="px-4 py-3 font-mono text-xs">{String(c.commitment_uuid).slice(0, 14)}...</td>
                   <td className="px-4 py-3">Lender #{c.lender_id} → Listing #{c.marketplace_listing_id} ({c.anonymized_borrower_code})</td>
-                  <td className="px-4 py-3 font-bold">{formatRupees(Number(c.commitment_amount_paise) / 100)}</td>
+                  <td className="px-4 py-3 font-bold">{formatInr(Number(c.commitment_amount_paise) / 100)}</td>
                   <td className="px-4 py-3"><AdminStatusBadge status={c.status} /></td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{c.consent_hash ? String(c.consent_hash).slice(0, 12) + '...' : 'PENDING'}</td>
                 </tr>

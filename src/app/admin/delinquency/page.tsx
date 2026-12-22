@@ -8,9 +8,9 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { CollectionsDistributionPanel } from '@/components/admin/CollectionsDistributionPanel';
 import { JobRunPanel } from '@/components/admin/JobRunPanel';
+import { formatInr } from '@/lib/ui/format';
 
 export default function AdminDelinquencyPage() {
   const [data, setData] = useState<any>(null);
@@ -76,7 +76,7 @@ export default function AdminDelinquencyPage() {
         </div>
         <div className="p-4 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <div className="text-slate-500 font-semibold text-xs">Overdue Exposure</div>
-          <div className="text-2xl font-bold mt-1">{formatRupees(Number(data.totalOverduePaise || 0) / 100)}</div>
+          <div className="text-2xl font-bold mt-1">{formatInr(Number(data.totalOverduePaise || 0) / 100)}</div>
         </div>
         <div className="p-4 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <div className="text-slate-500 font-semibold text-xs">Open Collection Cases</div>
@@ -105,7 +105,7 @@ export default function AdminDelinquencyPage() {
                 <tr key={b.bucket}>
                   <td className="px-4 py-3"><AdminStatusBadge status={b.bucket} /></td>
                   <td className="px-4 py-3 font-bold">{b.count}</td>
-                  <td className="px-4 py-3">{formatRupees(Number(b.principalPaise) / 100)}</td>
+                  <td className="px-4 py-3">{formatInr(Number(b.principalPaise) / 100)}</td>
                 </tr>
               ))}
             </tbody>

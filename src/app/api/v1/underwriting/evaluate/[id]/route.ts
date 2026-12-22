@@ -1,38 +1,23 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { redactInternal } from '@/lib/http/safe-error';
-import { UnderwritingEngine } from '@/lib/underwriting/engine';
-import { RBACGuard } from '@/lib/auth/rbac';
-import { requireExactRole } from '@/lib/auth/route-auth';
+// Phase 79: RETIRED (410 Gone). No screen or script called this route. Applications are scored when the borrower submits
+// (/api/v1/borrower/applications/[id]/submit); re-running the engine outside the maker-checker review could change a
+// decision without review, so this manual trigger is withdrawn. Staff review uses /api/v1/admin/underwriting.
+// See docs/architecture/UNUSED_ROUTES.md.
+import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }) {
-  const params = await context.params;
-  try {
-    const auth = await RBACGuard.extractAuthVerified(req);
-    requireExactRole(auth, ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER']);
-    RBACGuard.requireCsrfForCookieMutation(req, auth);
+function gone() {
+  return NextResponse.json(
+    {
+      success: false,
+      code: 'ROUTE_RETIRED',
+      error: 'This endpoint has been retired.',
+      replacement: '/api/v1/admin/underwriting',
+    },
+    { status: 410 }
+  );
+}
 
-    const applicationId = BigInt(params.id);
-    const result = await UnderwritingEngine.evaluateApplication(applicationId);
-
-    return NextResponse.json({
-      success: true,
-      evaluationUuid: result.evaluationUuid,
-      decision: result.decision,
-      scorecard: result.scorecard,
-      knockouts: result.knockouts,
-      adverseReasons: result.adverseReasons,
-      loanId: result.loanId ? result.loanId.toString() : null,
-      manualTaskId: result.manualTaskId ? result.manualTaskId.toString() : null,
-    });
-  } catch (err: any) {
-    if (err.message?.includes('Authentication Required') ||
-      err.message?.includes('EMAIL_VERIFICATION_REQUIRED') || err.message?.includes('Unauthorized') || err.message?.includes('CSRF_')) {
-      return RBACGuard.handleAuthError(err);
-    }
-    return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 400 });
-  }
+export async function POST() {
+  return gone();
 }

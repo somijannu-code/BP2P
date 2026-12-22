@@ -89,6 +89,9 @@ export function BorrowerNoDuesPanel() {
             >
               {tp("Print or save as PDF")}
             </button>
+            <a href={`/api/v1/borrower/repayments/noc?format=pdf&agreementId=${encodeURIComponent(String(open.agreementId))}`} className="ml-2 inline-flex px-3 py-1.5 rounded-lg border border-rule text-sm font-semibold">
+              {tp('Download PDF')}
+            </a>
           </div>
         )}
       </TermsPopup>

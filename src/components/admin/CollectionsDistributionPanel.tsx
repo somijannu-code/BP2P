@@ -3,9 +3,8 @@
 // (sandbox escrow). The daily T+1 job does the same automatically; this is the manual control.
 import React, { useCallback, useEffect, useState } from 'react';
 import { getAdminCsrfHeaders } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr } from '@/lib/ui/format';
 
 type Collection = {
   id: string;
@@ -99,7 +98,7 @@ export function CollectionsDistributionPanel() {
             <li key={c.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
               <div>
                 <div className="font-semibold">
-                  {formatRupees(Number(c.amount_paise) / 100)} · {c.agreement_number || `Agreement #${c.installment_id}`}
+                  {formatInr(Number(c.amount_paise) / 100)} · {c.agreement_number || `Agreement #${c.installment_id}`}
                 </div>
                 <div className="text-xs text-ink-muted">
                   Received {c.received_on || '—'} · pay out by {c.must_clear_by || '—'} · {humanizeCode(c.status)} · {c.payouts_paid}/{c.payouts_total} lenders paid

@@ -3,15 +3,14 @@
 // at most 14 extra days, only for a published listing that is not fully funded and still open.
 import React, { useCallback, useEffect, useState } from 'react';
 import { getAdminCsrfHeaders } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
 
 type OpenListing = { id: string; borrowerCode: string; status: string; deadlineDate: string | null; targetPrincipalPaise: string; fundedPrincipalPaise: string; canPropose: boolean };
 type Extension = { id: string; listingId: string; status: string; extraDays: number; previousDeadlineDate: string | null; newDeadlineDate: string | null; makerNotes: string; checkerNotes: string | null };
 type Data = { maxExtraDays: number; listings: OpenListing[]; extensions: Extension[] };
 
-const rupees = (p: string) => formatRupees(Number(p) / 100, true);
+const rupees = (p: string) => formatInr(Number(p) / 100, { always: true });
 const API = '/api/v1/operations/listing-extensions';
 
 function NoteForm({ hint, withDays, maxDays, buttons, onRun }: {
@@ -53,11 +52,12 @@ export function ListingDeadlineExtensionPanel() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch(API, { credentials: 'same-origin' });
-      if (res.status === 401 || res.status === 403) { setData({ maxExtraDays: 14, listings: [], extensions: [] }); return; }
+      if (res.status === 401 || res.status === 403) { setForbidden(true); setData({ maxExtraDays: 14, listings: [], extensions: [] }); return; }
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.success) throw new Error(d.error || 'Could not load funding deadlines.');
       setData({ maxExtraDays: d.maxExtraDays, listings: d.listings || [], extensions: d.extensions || [] });
@@ -89,7 +89,15 @@ export function ListingDeadlineExtensionPanel() {
   const pending = (data?.extensions || []).filter((e) => e.status === 'PENDING_CHECKER');
   const proposable = (data?.listings || []).filter((l) => l.canPropose);
   const history = (data?.extensions || []).filter((e) => e.status !== 'PENDING_CHECKER').slice(0, 10);
-  if (data && proposable.length === 0 && pending.length === 0 && history.length === 0 && !error) return null;
+  if (forbidden) {
+    return (
+      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 text-xs text-ink-muted" aria-labelledby="deadline-extensions">
+        <h3 id="deadline-extensions" className="text-sm font-bold text-ink dark:text-white">Funding deadlines</h3>
+        <p className="mt-1">You don&apos;t have access to this queue. Funding deadline extensions are handled by the operations team.</p>
+      </section>
+    );
+  }
+  const nothingToShow = Boolean(data) && proposable.length === 0 && pending.length === 0 && history.length === 0 && !error;
 
   return (
     <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3" aria-labelledby="deadline-extensions">
@@ -102,6 +110,7 @@ export function ListingDeadlineExtensionPanel() {
       </div>
       {error && <p role="alert" className="text-xs text-debit">{error}</p>}
       {done && <p className="text-xs text-emerald-700">{done}</p>}
+      {nothingToShow && <p className="text-xs text-ink-muted">No open listings need more time right now.</p>}
 
       {pending.length > 0 && (
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -109,7 +118,7 @@ export function ListingDeadlineExtensionPanel() {
             <div key={e.id} className="py-2 flex flex-wrap items-start justify-between gap-3 text-xs">
               <div>
                 <p className="font-semibold">Listing #{e.listingId}: +{e.extraDays} days</p>
-                <p className="text-ink-muted">Closes {e.previousDeadlineDate} → {e.newDeadlineDate}</p>
+                <p className="text-ink-muted">Closes {formatIndiaDate(e.previousDeadlineDate)} → {formatIndiaDate(e.newDeadlineDate)}</p>
                 <p className="text-ink-muted">Maker: {e.makerNotes}</p>
               </div>
               <NoteForm hint="Checker (not the maker): approve or reject."
@@ -126,7 +135,7 @@ export function ListingDeadlineExtensionPanel() {
             <div key={l.id} className="py-2 flex flex-wrap items-start justify-between gap-3 text-xs">
               <div>
                 <p className="font-semibold">Listing #{l.id} · {l.borrowerCode}</p>
-                <p className="text-ink-muted">{rupees(l.fundedPrincipalPaise)} of {rupees(l.targetPrincipalPaise)} funded · closes {l.deadlineDate}</p>
+                <p className="text-ink-muted">{rupees(l.fundedPrincipalPaise)} of {rupees(l.targetPrincipalPaise)} funded · closes {formatIndiaDate(l.deadlineDate)}</p>
               </div>
               <NoteForm hint="Maker: propose more time for lenders to fund this loan." withDays maxDays={data?.maxExtraDays}
                 buttons={[{ label: 'Propose extension', value: 'PROPOSE' }]}
@@ -140,7 +149,7 @@ export function ListingDeadlineExtensionPanel() {
         <ul className="text-xs text-ink-muted space-y-1">
           {history.map((e) => (
             <li key={e.id}>
-              Listing #{e.listingId}: +{e.extraDays} days — {e.status === 'APPROVED' ? `extended to ${e.newDeadlineDate}` : humanizeCode(e.status)}
+              Listing #{e.listingId}: +{e.extraDays} days — {e.status === 'APPROVED' ? `extended to ${formatIndiaDate(e.newDeadlineDate)}` : humanizeCode(e.status)}
               {e.checkerNotes ? ` (checker: ${e.checkerNotes})` : ''}
             </li>
           ))}

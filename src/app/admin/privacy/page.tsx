@@ -20,6 +20,7 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
 import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
+import { formatIndiaDate } from '@/lib/ui/format';
 
 export default function AdminPrivacyGovernancePage() {
   const [data, setData] = useState<any>(null);
@@ -232,7 +233,7 @@ export default function AdminPrivacyGovernancePage() {
                     {e.legal_hold_reason && <div className="text-xs text-rose-600">{e.legal_hold_reason}</div>}
                   </td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">
-                    Until {String(e.retention_end_date).slice(0, 10)}
+                    Until {formatIndiaDate(e.retention_end_date)}
                   </td>
                   <td className="px-4 py-3">
                     <AdminStatusBadge status={e.retention_status} />

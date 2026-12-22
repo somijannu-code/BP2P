@@ -2,6 +2,12 @@
 // Phrases left out on purpose fall back to English: legal declarations and consents a customer ticks,
 // risk notices and agreement governance text (English is authoritative), technical labels, codes and sample values.
 export const PHRASES_HI: Record<string, string> = {
+  'File not stored (uploaded before 21 Dec)': 'फ़ाइल सहेजी नहीं गई (21 दिसंबर से पहले अपलोड)',
+  'Blocked after malware check': 'मैलवेयर जाँच के बाद रोकी गई',
+  'Opening…': 'खुल रहा है…',
+  'Open file': 'फ़ाइल खोलें',
+  'Download PDF': 'PDF डाउनलोड करें',
+  'Preparing PDF…': 'PDF तैयार हो रहा है…',
   'Validated (Sandbox)': 'सत्यापित (सैंडबॉक्स)',
   '(limit ₹10 lakh)': '(सीमा ₹10 लाख)',
   '; assessed {date}': '; आकलन {date}',

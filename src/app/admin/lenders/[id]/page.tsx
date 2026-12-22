@@ -9,10 +9,10 @@ import {
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
 import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
+import { formatInr, formatIndiaDate } from '@/lib/ui/format';
 
 export default function AdminLenderDetailPage() {
   const params = useParams();
@@ -113,9 +113,9 @@ export default function AdminLenderDetailPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-1.5">
           <h3 className="font-bold text-slate-900 dark:text-white">Investment-limit headroom (across all P2P platforms)</h3>
-          <div>Applicable Cap: <strong>{formatRupees(Number(exp.applicableCapPaise) / 100)}</strong></div>
-          <div>Current Total Exposure: {formatRupees(Number(exp.totalCurrentP2pExposurePaise) / 100)}</div>
-          <div>Remaining Headroom: <strong className="text-emerald-600">{formatRupees(Number(exp.remainingExposureHeadroomPaise) / 100)}</strong></div>
+          <div>Applicable Cap: <strong>{formatInr(Number(exp.applicableCapPaise) / 100)}</strong></div>
+          <div>Current Total Exposure: {formatInr(Number(exp.totalCurrentP2pExposurePaise) / 100)}</div>
+          <div>Remaining Headroom: <strong className="text-emerald-600">{formatInr(Number(exp.remainingExposureHeadroomPaise) / 100)}</strong></div>
           <div>CA Net-Worth Valid: {String(exp.hasValidCaNetWorthCert)}</div>
         </div>
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-1.5">
@@ -136,7 +136,7 @@ export default function AdminLenderDetailPage() {
             {data.caCertificationCases.map((c: any) => (
               <div key={c.id} className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="font-mono font-bold">UDIN: {c.ca_udin} • Net Worth: {formatRupees(Number(c.ca_certified_net_worth_paise) / 100)}</div>
+                  <div className="font-mono font-bold">UDIN: {c.ca_udin} • Net Worth: {formatInr(Number(c.ca_certified_net_worth_paise) / 100)}</div>
                   <div className="text-xs text-slate-500">Status: <AdminStatusBadge status={c.status} /> • Submitted by {c.submitter_label || c.maker_label || '-'}{c.checker_label ? ` • Checker: ${c.checker_label}` : ''}</div>
                 </div>
                 {c.status === 'PENDING_MAKER' && can('SUBMIT_CA_CERT_MAKER') && (
@@ -180,7 +180,7 @@ export default function AdminLenderDetailPage() {
         )}
         {(data.notes || []).map((n: any) => (
           <div key={n.id} className="p-2 rounded bg-slate-50 dark:bg-slate-800/50">
-            <span className="text-xs text-slate-500">{n.author_label || n.author_role} • {String(n.created_at).slice(0, 19).replace('T', ' ')}: </span>
+            <span className="text-xs text-slate-500">{n.author_label || n.author_role} • {formatIndiaDate(n.created_at, { withTime: true })}: </span>
             {n.note_text}
           </div>
         ))}

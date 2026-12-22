@@ -8,10 +8,11 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
+  adminLabel,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { ListingPipeline } from '@/components/admin/ListingPipeline';
 import { ListingDeadlineExtensionPanel } from '@/components/admin/ListingDeadlineExtensionPanel';
+import { formatInr } from '@/lib/ui/format';
 
 export default function AdminMarketplaceOversightPage() {
   const [listings, setListings] = useState<any[]>([]);
@@ -89,12 +90,12 @@ export default function AdminMarketplaceOversightPage() {
                 <tr key={l.id}>
                   <td className="px-4 py-3">
                     <div className="font-bold">Listing #{l.id} ({l.anonymized_borrower_code})</div>
-                    <div className="text-xs text-slate-500">{l.risk_grade} • {l.tenure_months}M @ {(l.interest_rate_bps / 100).toFixed(2)}%</div>
+                    <div className="text-xs text-slate-500">{adminLabel(String(l.risk_grade || '').startsWith('GRADE_') ? l.risk_grade : `GRADE_${l.risk_grade}`)} • {l.tenure_months} months @ {(l.interest_rate_bps / 100).toFixed(2)}%</div>
                   </td>
                   <td className="px-4 py-3">
-                    <div>Target: {formatRupees(Number(l.target_principal_paise) / 100)}</div>
+                    <div>Target: {formatInr(Number(l.target_principal_paise) / 100)}</div>
                     <div className="text-xs text-slate-500">
-                      Funded: {formatRupees(Number(l.funded_principal_paise) / 100)} • Rem: {formatRupees(Number(l.remaining_principal_paise) / 100)}
+                      Funded: {formatInr(Number(l.funded_principal_paise) / 100)} • Rem: {formatInr(Number(l.remaining_principal_paise) / 100)}
                     </div>
                   </td>
                   <td className="px-4 py-3">{l.confirmed_lenders_count} confirmed / {l.pending_lenders_count} pending</td>

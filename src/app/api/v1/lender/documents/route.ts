@@ -10,6 +10,7 @@ import { LenderAuthHelper } from '@/lib/lender/lender-auth';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { DocumentVault, KycDocumentType } from '@/lib/security/document-vault';
 import { PostgresConnectionManager } from '@/db/client';
+import { uploadErrorResponse, HAS_STORED_FILE_SQL } from '@/lib/documents/upload-errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,8 +29,9 @@ export async function GET(req: NextRequest) {
     const docRes = await db.query<any>(
       `SELECT id, participant_id, document_type, file_name, mime_type, file_size_bytes,
               file_hash_sha256, is_encrypted, encryption_algorithm, malware_scan_status,
-              verification_status, created_at, verified_at
-       FROM kyc_documents
+              verification_status, created_at, verified_at,
+              ${HAS_STORED_FILE_SQL}
+       FROM kyc_documents kd
        WHERE participant_id = $1
        ORDER BY created_at DESC;`,
       [ctx.lenderId.toString()]
@@ -154,6 +156,6 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err: any) {
-    return LenderAuthHelper.handleError(err);
+    return uploadErrorResponse(err) ?? LenderAuthHelper.handleError(err);
   }
 }

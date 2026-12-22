@@ -23,6 +23,7 @@ import { FinancialExecutionGate } from '../safety/execution-gate';
 import { SessionManager } from '../auth/session';
 import { evaluateKycProviderPilot } from '../kyc/providers/provider-pilot';
 import { secretReadiness } from '../security/vault-keys';
+import { malwareScannerStatus } from '@/lib/documents/malware-scanner';
 
 export type ProviderConnectionStatus =
   | 'CONNECTED_AND_VERIFIED'
@@ -286,6 +287,21 @@ export class ProviderStatusService {
         ? null
         : `Not set up: ${keyRows.filter((k) => !k.configured).map((k) => `${k.variable} (${k.problem})`).join('; ')}. Document uploads and evidence fail until fixed. See docs/operations/VAULT_KEYS.md.`,
       healthCheckResult: Object.fromEntries(keyRows.map((k) => [`${k.variable}_configured`, k.configured])),
+      liveExecutionGateLocked: false,
+    });
+
+    // Phase 79: malware scanning of KYC uploads (ClamAV). Without it, files are recorded SKIPPED, never CLEAN.
+    const scanner = malwareScannerStatus();
+    entries.push({
+      providerKey: 'malware_scanner',
+      providerName: 'Malware scanning of uploaded files (ClamAV)',
+      category: 'INFRASTRUCTURE',
+      environment: appEnv,
+      status: scanner.configured ? 'CONNECTED_NOT_VERIFIED' : 'NOT_CONFIGURED',
+      lastVerifiedAt: null,
+      lastFailureAt: null,
+      errorSummary: scanner.configured ? null : 'CLAMAV_HOST is not set: uploaded files are stored but recorded as not scanned (SKIPPED).',
+      healthCheckResult: { engine: scanner.engine, configured: scanner.configured },
       liveExecutionGateLocked: false,
     });
 

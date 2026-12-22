@@ -30,7 +30,7 @@ export function LoanCoolingOffAndStatement({ loanId }: { loanId: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { t, lang } = useI18n();
+  const { t, tp, lang } = useI18n();
   const hi = lang === 'hi';
 
   const load = useCallback(async () => {
@@ -122,6 +122,9 @@ export function LoanCoolingOffAndStatement({ loanId }: { loanId: string }) {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border border-rule dark:border-slate-700"
           >
             <Download className="w-3.5 h-3.5" /> {t('stmt.download')}
+          </a>
+          <a href={`/api/v1/borrower/loans/${loanId}/statement?format=pdf`} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border border-rule dark:border-slate-700">
+            <Download className="w-3.5 h-3.5" /> {tp('Download PDF')}
           </a>
         </div>
         {fyLoaded === null ? (

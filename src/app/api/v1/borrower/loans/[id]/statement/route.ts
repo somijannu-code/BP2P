@@ -6,6 +6,8 @@ import { requireExactRole, resolveActorUserId } from '@/lib/auth/route-auth';
 import { requireBorrowerParticipantId } from '@/lib/funding/lender-identity';
 import { buildBorrowerStatement, statementCsv } from '@/lib/borrower/statement';
 import { borrowerFeatureErrorResponse, json } from '@/lib/borrower/http';
+import { borrowerStatementPdf } from '@/lib/documents/pdf/customer-documents';
+import { pdfResponseHeaders } from '@/lib/documents/pdf/render';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +19,10 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
     const borrowerId = await requireBorrowerParticipantId(resolveActorUserId(auth));
     const st = await buildBorrowerStatement(String(borrowerId), String(id));
     if (!st) return json({ success: false, code: 'NOT_FOUND', error: 'Loan not found.' }, 404);
+    if (req.nextUrl.searchParams.get('format') === 'pdf') {
+      const pdf = await borrowerStatementPdf(st);
+      return new NextResponse(new Uint8Array(pdf), { status: 200, headers: pdfResponseHeaders(`statement-${String(st.loan.agreementNumber)}-${st.generatedOn}.pdf`) });
+    }
     if (req.nextUrl.searchParams.get('format') === 'csv') {
       const name = `statement-${String(st.loan.agreementNumber).replace(/[^A-Za-z0-9-]/g, '')}-${st.generatedOn}.csv`;
       return new NextResponse(statementCsv(st), {

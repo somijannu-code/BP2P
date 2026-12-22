@@ -9,8 +9,8 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { Search } from 'lucide-react';
+import { formatInr } from '@/lib/ui/format';
 
 export default function AdminLendersPage() {
   const [lenders, setLenders] = useState<any[]>([]);
@@ -98,8 +98,8 @@ export default function AdminLendersPage() {
                     <div className="text-xs text-slate-500">CA Cert: {l.caCertVerificationStatus}</div>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-semibold">{formatRupees(Number(l.committedPaise) / 100)} committed</div>
-                    <div className="text-xs text-slate-500">Outside P2P: {formatRupees(Number(l.outsideExposurePaise) / 100)}</div>
+                    <div className="font-semibold">{formatInr(Number(l.committedPaise) / 100)} committed</div>
+                    <div className="text-xs text-slate-500">Outside P2P: {formatInr(Number(l.outsideExposurePaise) / 100)}</div>
                   </td>
                   <td className="px-4 py-3">{l.complianceFlagsCount} open flags</td>
                   <td className="px-4 py-3 text-right">

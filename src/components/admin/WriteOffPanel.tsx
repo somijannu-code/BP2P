@@ -5,9 +5,8 @@
 // paid out to lenders as usual.
 import React, { useCallback, useEffect, useState } from 'react';
 import { getAdminCsrfHeaders } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
 
 type Candidate = { agreementId: string; agreementNumber: string; dpd: number; principalPaise: string; interestPaise: string; lines: { lenderId: string; principalLossPaise: string; interestLossPaise: string }[] };
 type WriteOff = {
@@ -15,7 +14,7 @@ type WriteOff = {
   makerNotes: string; checkerNotes: string | null; writtenOffOn: string | null;
 };
 
-const rupees = (p: string) => formatRupees(Number(p) / 100, true);
+const rupees = (p: string) => formatInr(Number(p) / 100, { always: true });
 
 function NoteAction({ hint, buttons, onRun }: { hint: string; buttons: { label: string; value: string; danger?: boolean }[]; onRun: (v: string, note: string) => Promise<void> }) {
   const [note, setNote] = useState('');
@@ -76,7 +75,6 @@ export function WriteOffPanel() {
   if (data === null && !error) return null;
   const pending = new Set((data?.writeOffs || []).filter((w) => w.status === 'PENDING_CHECKER' || w.status === 'WRITTEN_OFF').map((w) => w.agreementId));
   const candidates = (data?.candidates || []).filter((c) => !pending.has(c.agreementId));
-  if (data && candidates.length === 0 && data.writeOffs.length === 0) return null;
 
   return (
     <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
@@ -88,6 +86,9 @@ export function WriteOffPanel() {
         </p>
       </div>
       {error && <p role="alert" className="text-xs text-debit">{error}</p>}
+      {data && candidates.length === 0 && data.writeOffs.length === 0 && (
+        <p className="text-xs text-ink-muted">No loans are more than 90 days past due, and no write-offs have been proposed.</p>
+      )}
       {candidates.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
@@ -128,7 +129,7 @@ export function WriteOffPanel() {
                   <td className="py-2 pr-3 font-semibold">{w.agreementNumber}<p className="font-normal text-ink-muted">{w.dpdAtProposal} days past due when proposed</p></td>
                   <td className="pr-3">{rupees(w.principalPaise)} principal<p className="text-ink-muted">{rupees(w.interestPaise)} interest</p></td>
                   <td className="pr-3">
-                    {w.status === 'WRITTEN_OFF' ? `Written off${w.writtenOffOn ? ` on ${w.writtenOffOn}` : ''}` : humanizeCode(w.status)}
+                    {w.status === 'WRITTEN_OFF' ? `Written off${w.writtenOffOn ? ` on ${formatIndiaDate(w.writtenOffOn)}` : ''}` : humanizeCode(w.status)}
                     <p className="text-ink-muted">Maker: {w.makerNotes}</p>
                     {w.checkerNotes && <p className="text-ink-muted">Checker: {w.checkerNotes}</p>}
                   </td>

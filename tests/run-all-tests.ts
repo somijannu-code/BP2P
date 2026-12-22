@@ -165,6 +165,10 @@ import { runPhase77RouteAuthTests } from './phase-77/route-auth-matrix.test';
 import { runPhase78SecurityTests } from './phase-78/security-config.test';
 import { runPhase78BorrowerTests } from './phase-78/borrower-fixes.test';
 import { runPhase78LenderTests } from './phase-78/lender-fixes.test';
+import { runPhase79StaffTests } from './phase-79/staff-screens.test';
+import { runPhase79ModuleTests } from './phase-79/modules-and-routes.test';
+import { runPhase79DocumentTests } from './phase-79/documents.test';
+import { runLargestRemainderPropertyTestSuite } from './phase-26/largest-remainder-property.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
 async function main() {
@@ -341,6 +345,10 @@ async function main() {
     { name: 'Phase 78 secrets fail closed, vault rekey, env parity, RBAC 500', fn: runPhase78SecurityTests },
     { name: 'Phase 78 borrower fixes (next EMI, IST dates, timeline, KYC states)', fn: runPhase78BorrowerTests },
     { name: 'Phase 78 lender fixes (holdings, exposure, paise, agreements)', fn: runPhase78LenderTests },
+    { name: 'Phase 79 staff screens, menus and analytics', fn: runPhase79StaffTests },
+    { name: 'Phase 79 modules and retired routes', fn: runPhase79ModuleTests },
+    { name: 'Phase 79 KYC document storage, scanning, PDFs', fn: runPhase79DocumentTests },
+    { name: 'Phase 26 largest-remainder allocation properties', fn: runLargestRemainderPropertyTestSuite },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
 

@@ -10,10 +10,10 @@ import {
   AdminLoadingSkeleton,
   adminLabel
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { LoanClosurePanel } from '@/components/admin/LoanClosurePanel';
 import { CoolingOffExitPanel } from '@/components/admin/CoolingOffExitPanel';
 import { WriteOffPanel } from '@/components/admin/WriteOffPanel';
+import { formatInr } from '@/lib/ui/format';
 
 export default function AdminServicingPage() {
   const [data, setData] = useState<any>(null);
@@ -67,8 +67,8 @@ export default function AdminServicingPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <AdminStatCard label="Active Schedules" value={summary.totalActiveSchedules || 0} />
-        <AdminStatCard label="Total Scheduled Repayable" value={formatRupees(Number(summary.totalActiveAgreementsPaise || 0) / 100)} />
-        <AdminStatCard label="Simulated Paid Total" value={formatRupees(Number(summary.totalPaidPaise || 0) / 100)} />
+        <AdminStatCard label="Total Scheduled Repayable" value={formatInr(Number(summary.totalActiveAgreementsPaise || 0) / 100)} />
+        <AdminStatCard label="Simulated Paid Total" value={formatInr(Number(summary.totalPaidPaise || 0) / 100)} />
         <AdminStatCard label="Open Recon Exceptions" value={summary.totalOpenExceptions || 0} highlight={(summary.totalOpenExceptions || 0) > 0} />
       </div>
 
@@ -89,8 +89,8 @@ export default function AdminServicingPage() {
               {schedules.map((s: any) => (
                 <tr key={s.id}>
                   <td className="px-4 py-3 font-mono font-bold">{s.agreement_number}</td>
-                  <td className="px-4 py-3">{formatRupees(Number(s.total_principal_paise) / 100)} / {formatRupees(Number(s.total_repayable_paise) / 100)}</td>
-                  <td className="px-4 py-3">{formatRupees(Number(s.paid_total_paise) / 100)} paid • {formatRupees(Number(s.outstanding_total_paise) / 100)} due</td>
+                  <td className="px-4 py-3">{formatInr(Number(s.total_principal_paise) / 100)} / {formatInr(Number(s.total_repayable_paise) / 100)}</td>
+                  <td className="px-4 py-3">{formatInr(Number(s.paid_total_paise) / 100)} paid • {formatInr(Number(s.outstanding_total_paise) / 100)} due</td>
                   <td className="px-4 py-3"><AdminStatusBadge status={s.status} /></td>
                 </tr>
               ))}

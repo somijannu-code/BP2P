@@ -14,10 +14,11 @@ import {
   AdminEmptyState,
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
+  adminLabel,
+  plainCodesInText,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
-import { humanizeCode } from '@/lib/ui/format';
+import { humanizeCode, formatInr } from '@/lib/ui/format';
 
 type Evaluation = {
   id: string;
@@ -68,12 +69,15 @@ async function postJson(url: string, body: Record<string, unknown>) {
 }
 
 function blockerText(b: unknown): string {
-  if (typeof b === 'string') return b;
+  if (typeof b === 'string') return plainCodesInText(b);
   if (b && typeof b === 'object') {
     const o = b as Record<string, unknown>;
-    return String(o.message || o.reason || o.description || o.code || JSON.stringify(o));
+    const code = o.code ? String(o.code) : '';
+    const text = String(o.message || o.reason || o.description || '');
+    if (text) return plainCodesInText(text) + (code ? ` (${code})` : '');
+    return code ? `${adminLabel(code)} (${code})` : JSON.stringify(o);
   }
-  return String(b);
+  return plainCodesInText(String(b));
 }
 
 /** Note box plus the decision buttons for one step. Buttons stay disabled until the note has 10+ characters. */
@@ -269,7 +273,7 @@ export default function AdminDisbursementReadinessPage() {
                     <div className="font-semibold">Listing #{f.listingId} · {f.anonymizedBorrowerCode}</div>
                     <div className="text-xs text-ink-muted">
                       {f.referenceNumber ? `${f.referenceNumber} · ` : ''}
-                      {formatRupees(Number(f.fundedPaise) / 100)} committed of {formatRupees(Number(f.targetPaise) / 100)} · {f.tenureMonths} months ·{' '}
+                      {formatInr(Number(f.fundedPaise) / 100)} committed of {formatInr(Number(f.targetPaise) / 100)} · {f.tenureMonths} months ·{' '}
                       {(f.interestRateBps / 100).toFixed(2)}%
                     </div>
                   </div>
@@ -330,7 +334,7 @@ export default function AdminDisbursementReadinessPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 font-semibold">
-                        {formatRupees(Number(e.eligibleCommittedPaise) / 100)} / {formatRupees(Number(e.requestedPrincipalPaise) / 100)}
+                        {formatInr(Number(e.eligibleCommittedPaise) / 100)} / {formatInr(Number(e.requestedPrincipalPaise) / 100)}
                       </td>
                       <td className="px-4 py-3"><AdminStatusBadge status={e.readinessStatus} /></td>
                       <td className="px-4 py-3 text-right">{nextStep(e)}</td>

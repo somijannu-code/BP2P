@@ -10,7 +10,7 @@ import React from 'react';
 import Link from 'next/link';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { AlertTriangle, ChevronRight, Lock, RefreshCw } from 'lucide-react';
-import { humanizeCode } from '@/lib/ui/format';
+import { statusLabel } from '@/lib/ui/format';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 // Phase 66: plain words for the system codes staff see most. Anything not listed falls back
@@ -47,13 +47,80 @@ const ADMIN_LABELS: Record<string, string> = {
   INSTITUTIONAL_LENDER: 'Institutional lender',
   ADMIN: 'Admin',
   SYSTEM: 'System',
+  // Loan formation and underwriting checks (staff see the label; the code stays in the tooltip / mono line)
+  FUNDING_TARGET_MATCH: 'Commitments match the loan amount',
+  BORROWER_STATUS_ACTIVE: 'Borrower account active',
+  BORROWER_STATUTORY_CAP: 'Borrower within the RBI borrowing cap',
+  LENDER_STATUTORY_CAPS: 'Lenders within the RBI lending caps',
+  SINGLE_BORROWER_CAP: 'Within the ₹50,000 per-borrower cap',
+  STATUTORY_LENDER_AGGREGATE_CAP_EXCEEDED: 'A lender would exceed the RBI aggregate cap',
+  CONSENT_INTEGRITY: 'Consents recorded and intact',
+  TERMS_COMPATIBILITY: 'Loan terms match the listing',
+  MARKETPLACE_LISTING_STATE: 'Listing in the right state',
+  VERIFICATION_PREREQUISITE: 'Identity checks complete',
+  STATUTORY_REQUIREMENT: 'RBI requirement',
+  OPERATIONAL_CONTROL: 'Operational control',
+  PLATFORM_SECURITY: 'Platform security',
+  ALL_GATES_PASSED: 'All checks passed',
+  GATES_FAILED: 'Some checks failed',
+  FORMATION_READY: 'Ready to form the loan',
+  FORMATION_BLOCKED: 'Loan formation blocked',
+  FULLY_COMMITTED: 'Fully committed',
+  PARTIALLY_COMMITTED: 'Partly committed',
+  OVER_COMMITTED: 'Over-committed',
+  NO_COMMITMENTS: 'No commitments yet',
+  NO_LISTING: 'No listing',
+  COMMITMENTS_INVALID: 'Some commitments are no longer valid',
+  COMMITMENTS_REQUIRE_REVALIDATION: 'Commitments need re-checking',
+  READINESS_INVALIDATED: 'Readiness no longer valid',
+  READINESS_REVOKED: 'Readiness withdrawn',
+  ELIGIBILITY_SERVICE_ERROR: 'Eligibility check could not run',
+  RECOMMEND_FORMATION: 'Recommended: form the loan',
+  RECOMMEND_BLOCK: 'Recommended: block',
+  APPROVE_FOR_NEXT_STAGE: 'Approve for next stage',
+  APPROVED_FOR_NEXT_STAGE: 'Approved for next stage',
+  APPROVE_RECOMMENDATION: 'Recommended: approve',
+  DECLINE_RECOMMENDATION: 'Recommended: decline',
+  REQUEST_MORE_INFORMATION: 'Ask for more information',
+  ADDITIONAL_INFORMATION_REQUIRED: 'More information needed',
+  RETURN_TO_BORROWER: 'Return to borrower',
+  RETURNED_TO_BORROWER: 'Returned to borrower',
+  INSUFFICIENT_EVIDENCE: 'Not enough evidence',
+  INTERNAL_UNDERWRITING: 'Internal credit review',
+  UNDER_OPERATIONS_REVIEW: 'Under operations review',
+  READY_FOR_SUBMISSION: 'Ready to submit',
+  MAKER_REVIEW_SUBMITTED: 'Maker review submitted',
+  CHECKER_DECISION_RECORDED: 'Checker decision recorded',
+  EVALUATION_COMPLETED: 'Check completed',
+  WRITTEN_OFF: 'Written off',
+  DISBURSED: 'Paid out',
+  OPERATIONS_MAKER: 'Operations (maker)',
+  OPERATIONS_CHECKER: 'Operations (checker)',
 };
+
+/** Replaces system codes inside free text (e.g. "FUNDING_TARGET_MATCH failed") with staff labels; stored data is unchanged. */
+export function plainCodesInText(text?: string | null): string {
+  return String(text ?? '').replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, (code) => adminLabel(code));
+}
+
+/** A staff label with its system code underneath, for screens where staff may need the code (audit, support). */
+export function StaffCode({ code, className = '' }: { code?: string | null; className?: string }) {
+  const c = String(code ?? '').trim();
+  if (!c) return <span className={className}>—</span>;
+  const label = adminLabel(c);
+  return (
+    <span className={`inline-flex flex-col ${className}`}>
+      <span>{label}</span>
+      {label !== c && <span className="font-mono text-[10px] text-slate-400">{c}</span>}
+    </span>
+  );
+}
 
 /** Plain-language label for a system code (display only). */
 export function adminLabel(code?: string | null): string {
   const c = String(code ?? '').trim();
   if (!c) return '—';
-  return ADMIN_LABELS[c.toUpperCase()] || humanizeCode(c);
+  return ADMIN_LABELS[c.toUpperCase()] || statusLabel(c);
 }
 
 export function getAdminCsrfHeaders(): Record<string, string> {

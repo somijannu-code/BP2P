@@ -13,7 +13,10 @@ import crypto from 'crypto';
 import path from 'path';
 import { PostgresConnectionManager } from '../../db/client';
 import { SecurityCrypto } from './crypto';
-import { requireSecret } from './vault-keys';
+import { requireSecret, keyFingerprint } from './vault-keys';
+import { configuredMalwareScanner } from '../documents/malware-scanner';
+import { kycBlobStore, kycStorageSchemaReady, retainUntilFrom } from '../documents/document-blob-store';
+import { StructuredLogger } from '../infra/structured-logger';
 
 export type KycDocumentType =
   | 'PAN_CARD'
@@ -48,7 +51,9 @@ export interface StoredDocument {
   fileHashSha256: string;
   storageVaultPath: string;
   isEncrypted: boolean;
-  malwareScanStatus: 'CLEAN' | 'INFECTED' | 'PENDING' | 'SKIPPED';
+  malwareScanStatus: 'CLEAN' | 'INFECTED' | 'PENDING' | 'SKIPPED' | 'QUARANTINED';
+  /** Phase 79: true when the encrypted file bytes are kept (migration 066 applied). */
+  hasStoredFile?: boolean;
   verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED' | 'EXPIRED';
   createdAt: Date;
 }
@@ -269,33 +274,91 @@ export class DocumentVaultService {
     // 3. Compute SHA-256 Digest
     const fileHash = crypto.createHash('sha256').update(params.fileBuffer).digest('hex');
 
+    // 3b. Phase 79: malware scan. No scanner configured -> SKIPPED (never CLEAN). Infected -> refused and
+    // audited, nothing stored. Scanner error or timeout -> kept but QUARANTINED and never served.
+    const scan = await configuredMalwareScanner().scan(params.fileBuffer);
+    if (scan.outcome === 'INFECTED') {
+      StructuredLogger.audit('KYC_DOCUMENT_REJECTED_MALWARE', String(params.participantId), `kyc_upload:${params.documentType}`, 'DENIED', {
+        engine: scan.engine,
+        signature: scan.detail || null,
+        sha256: fileHash,
+      });
+      throw new Error('MALWARE_DETECTED: The file failed a malware check and was not accepted. Please upload a clean copy.');
+    }
+    const storageReady = await kycStorageSchemaReady(db);
+    if (scan.outcome === 'ERROR' && !storageReady) {
+      // Before migration 066 there is no QUARANTINED state: refuse rather than mark it clean or skipped.
+      throw new Error('MALWARE_SCAN_UNAVAILABLE: The malware check could not run. Please try again in a few minutes.');
+    }
+    const scanStatus = scan.outcome === 'CLEAN' ? 'CLEAN' : scan.outcome === 'ERROR' ? 'QUARANTINED' : 'SKIPPED';
+
     // 4. Encrypt File Payload with authentic AES-256-GCM
-    const key = this.deriveEncryptionKey();
+    const vaultSecret = requireSecret('DOCUMENT_VAULT_MASTER_KEY');
+    const key = this.deriveEncryptionKey(vaultSecret);
     const aad = Buffer.from(`PARTICIPANT:${params.participantId}:DOC:${params.documentType}`);
     const encrypted = this.encryptPayload(params.fileBuffer, key, aad);
 
     const vaultPath = `vault/${params.participantId}/${params.documentType}-${Date.now()}-${fileHash.slice(0, 8)}.enc`;
 
-    // 5. Store Metadata in Database
-    // Phase 71: no malware scanner is connected, so the record says so ('SKIPPED') instead of
-    // claiming the file was scanned clean. Type and signature checks above still apply.
-    const res = await db.query(
-      `INSERT INTO kyc_documents
-       (participant_id, document_type, file_name, mime_type, file_size_bytes,
-        file_hash_sha256, storage_vault_path, is_encrypted, encryption_algorithm,
-        malware_scan_status, verification_status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, 'AES-256-GCM', 'SKIPPED', 'PENDING')
-       RETURNING *;`,
-      [
-        params.participantId,
-        params.documentType,
-        params.fileName,
-        params.mimeType,
-        params.fileBuffer.length,
-        fileHash,
-        vaultPath,
-      ]
-    );
+    // 5. Store metadata, and (Phase 79, once migration 066 is applied) the encrypted bytes, in one transaction.
+    const insertMetadata = (c: any) =>
+      storageReady
+        ? c.query(
+            `INSERT INTO kyc_documents
+             (participant_id, document_type, file_name, mime_type, file_size_bytes,
+              file_hash_sha256, storage_vault_path, is_encrypted, encryption_algorithm,
+              malware_scan_status, verification_status, has_stored_file,
+              malware_scan_engine, malware_scan_detail, malware_scanned_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, 'AES-256-GCM', $8, 'PENDING', TRUE, $9, $10,
+                     CASE WHEN $11::boolean THEN CURRENT_TIMESTAMP ELSE NULL END)
+             RETURNING *;`,
+            [
+              params.participantId, params.documentType, params.fileName, params.mimeType, params.fileBuffer.length,
+              fileHash, vaultPath, scanStatus, scan.engine, scan.detail ? scan.detail.slice(0, 200) : null, scan.outcome !== 'SKIPPED',
+            ]
+          )
+        : c.query(
+            `INSERT INTO kyc_documents
+             (participant_id, document_type, file_name, mime_type, file_size_bytes,
+              file_hash_sha256, storage_vault_path, is_encrypted, encryption_algorithm,
+              malware_scan_status, verification_status)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, 'AES-256-GCM', $8, 'PENDING')
+             RETURNING *;`,
+            [params.participantId, params.documentType, params.fileName, params.mimeType, params.fileBuffer.length, fileHash, vaultPath, scanStatus]
+          );
+
+    const persist = async (c: any) => {
+      const inserted = await insertMetadata(c);
+      if (storageReady) {
+        await kycBlobStore.put(c, {
+          documentId: String(inserted.rows[0].id),
+          participantId: params.participantId,
+          envelope: {
+            ciphertext: encrypted.ciphertext,
+            iv: encrypted.iv,
+            authTag: encrypted.authTag,
+            keyLabel: `vault:${keyFingerprint(vaultSecret)}`,
+            plaintextSha256: fileHash,
+            plaintextBytes: params.fileBuffer.length,
+          },
+          retainUntil: retainUntilFrom(),
+        });
+      }
+      return inserted;
+    };
+    let res: any;
+    if (dbClient) res = await persist(dbClient);
+    else if (typeof (db as any).withTransaction === 'function') res = await (db as any).withTransaction(persist);
+    else {
+      await db.query('BEGIN;');
+      try {
+        res = await persist(db);
+        await db.query('COMMIT;');
+      } catch (e) {
+        await db.query('ROLLBACK;').catch(() => {});
+        throw e;
+      }
+    }
 
     const r = res.rows[0];
     return {
@@ -310,6 +373,7 @@ export class DocumentVaultService {
       isEncrypted: Boolean(r.is_encrypted),
       malwareScanStatus: r.malware_scan_status,
       verificationStatus: r.verification_status,
+      hasStoredFile: Boolean(r.has_stored_file),
       createdAt: new Date(r.created_at),
     };
   }
@@ -330,7 +394,7 @@ export class DocumentVaultService {
     return {
       token: `${token}.${expiresAtMs}`,
       expiresAt,
-      secureUrl: `/api/v1/onboarding/documents/${documentId}/download?token=${token}.${expiresAtMs}&user=${requestingUserId}`,
+      secureUrl: `/api/v1/documents/kyc/${documentId}/download?token=${token}.${expiresAtMs}`,
     };
   }
 
@@ -363,7 +427,9 @@ export class DocumentVaultService {
     const expectedPayload = `${documentId}:${requestingUserId}:${expiresAtMs}`;
     const expectedSig = crypto.createHmac('sha256', this.TOKEN_SECRET).update(expectedPayload).digest('hex');
 
-    if (signature !== expectedSig) {
+    const a = Buffer.from(signature, 'utf8');
+    const b = Buffer.from(expectedSig, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
       return { isValid: false, reason: 'UNAUTHORIZED_TOKEN: Signature mismatch or cross-user token forgery.' };
     }
 

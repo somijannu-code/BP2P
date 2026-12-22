@@ -8,6 +8,8 @@ import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
+import { loanAgreementPdf } from '@/lib/documents/pdf/customer-documents';
+import { pdfResponseHeaders } from '@/lib/documents/pdf/render';
 
 export const dynamic = 'force-dynamic';
 
@@ -168,6 +170,14 @@ export async function GET(
       });
     }
 
+    if (req.nextUrl.searchParams.get('format') === 'pdf') {
+      // Same access checks as above; same (sanitised) published text as the JSON view.
+      if (!sanitizedActiveVersion?.rendered_agreement_text) {
+        return NextResponse.json({ success: false, code: 'AGREEMENT_NOT_PUBLISHED', error: 'This agreement has no published text yet.' }, { status: 409 });
+      }
+      const pdf = await loanAgreementPdf(agreement, sanitizedActiveVersion);
+      return new NextResponse(new Uint8Array(pdf), { status: 200, headers: pdfResponseHeaders(`agreement-${String(agreement.agreement_number)}-v${sanitizedActiveVersion.version_number}.pdf`) });
+    }
     return NextResponse.json({
       success: true,
       agreement: serializeWithBigInt(agreement),

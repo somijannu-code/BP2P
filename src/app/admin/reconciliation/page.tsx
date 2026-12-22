@@ -17,7 +17,7 @@ import {
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
+import { formatInr, formatIndiaDate } from '@/lib/ui/format';
 
 interface Account { id: string; label: string; accountType: string; accountNumberMasked: string; bankName: string }
 interface Run {
@@ -36,7 +36,7 @@ interface Pending { kind: Kind; item?: Item }
 
 const MAKERS = ['OPERATIONS_MAKER', 'OPERATIONS', 'ADMIN'];
 const CHECKERS = ['OPERATIONS_CHECKER', 'ADMIN'];
-const rupees = (p: string | null) => (p === null || p === undefined ? '—' : formatRupees(Number(BigInt(p)) / 100));
+const rupees = (p: string | null) => (p === null || p === undefined ? '—' : formatInr(Number(BigInt(p)) / 100));
 
 const KIND_TEXT: Record<string, string> = {
   MATCHED: 'Matched',
@@ -210,7 +210,7 @@ export default function AdminReconciliationPage() {
                   {runs.map((r) => (
                     <tr key={r.id} className={runId === String(r.id) ? 'bg-indigo-50/60 dark:bg-indigo-950/30' : ''}>
                       <td className="px-4 py-2">
-                        <button type="button" onClick={() => setRunId(String(r.id))} className="font-bold text-indigo-700 dark:text-indigo-300 hover:underline">{r.business_date} · run {r.run_number}</button>
+                        <button type="button" onClick={() => setRunId(String(r.id))} className="font-bold text-indigo-700 dark:text-indigo-300 hover:underline">{formatIndiaDate(r.business_date)} · run {r.run_number}</button>
                       </td>
                       <td className="px-4 py-2"><AdminStatusBadge status={r.status} /></td>
                       <td className="px-4 py-2">{r.matched_count}</td>

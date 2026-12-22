@@ -9,7 +9,7 @@ import {
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
+import { formatInr, formatIndiaDate } from '@/lib/ui/format';
 
 export default function AdminBorrowerDetailPage() {
   const params = useParams();
@@ -81,7 +81,7 @@ export default function AdminBorrowerDetailPage() {
           <div>Email: <span className="font-mono">{b.email}</span></div>
           <div>PAN (Masked): <span className="font-mono">{b.panMasked}</span></div>
           <div>Aadhaar (Masked): <span className="font-mono">{b.aadhaarMasked}</span></div>
-          <div>Verified Monthly Income: <span className="font-semibold">{formatRupees(Number(b.profile.verifiedMonthlyIncomePaise) / 100)}</span></div>
+          <div>Verified Monthly Income: <span className="font-semibold">{formatInr(Number(b.profile.verifiedMonthlyIncomePaise) / 100)}</span></div>
           <div>FOIR: {b.profile.foirBps ? `${(b.profile.foirBps / 100).toFixed(2)}%` : 'N/A'}</div>
         </div>
 
@@ -119,7 +119,7 @@ export default function AdminBorrowerDetailPage() {
           {(data.notes || []).map((n: any) => (
             <div key={n.id} className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
               <div className="text-xs text-slate-500">
-                By <strong>{n.author_label || n.author_role}</strong> • {String(n.created_at).slice(0, 19).replace('T', ' ')}
+                By <strong>{n.author_label || n.author_role}</strong> • {formatIndiaDate(n.created_at, { withTime: true })}
               </div>
               <p className="mt-1">{n.note_text}</p>
             </div>

@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { LenderAuthHelper } from '@/lib/lender/lender-auth';
 import { PostgresConnectionManager } from '@/db/client';
 import { interestCertificate, currentFinancialYear } from '@/lib/lender/portfolio-service';
+import { interestCertificatePdf } from '@/lib/documents/pdf/customer-documents';
+import { pdfResponseHeaders } from '@/lib/documents/pdf/render';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +16,12 @@ export async function GET(req: NextRequest) {
     const db = await PostgresConnectionManager.getClient();
     try {
       const certificate = await interestCertificate(db, ctx.lenderId, fy);
-      return NextResponse.json({ success: true, lender: { name: ctx.fullName, participantRef: `L-${ctx.lenderId.toString().padStart(6, '0')}` }, certificate });
+      const lender = { name: ctx.fullName, participantRef: `L-${ctx.lenderId.toString().padStart(6, '0')}` };
+      if (req.nextUrl.searchParams.get('format') === 'pdf') {
+        const pdf = await interestCertificatePdf(lender, certificate);
+        return new NextResponse(new Uint8Array(pdf), { status: 200, headers: pdfResponseHeaders(`interest-certificate-${lender.participantRef}-${certificate.financialYear}.pdf`) });
+      }
+      return NextResponse.json({ success: true, lender, certificate });
     } catch (e: any) {
       if (/^INVALID_FINANCIAL_YEAR/.test(String(e?.message))) {
         return NextResponse.json({ success: false, code: 'INVALID_FINANCIAL_YEAR', error: 'Choose a financial year such as 2026-27.' }, { status: 400 });

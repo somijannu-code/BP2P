@@ -3,11 +3,10 @@
 // 1) An operations maker creates the listing; 2) a maker recommends it; 3) a different checker
 // publishes or rejects it. Every decision needs the reviewer's own note. Lenders then choose each
 // listing themselves (Model A): nothing is matched or allocated automatically.
-import { statusLabel } from '@/lib/ui/format';
+import { statusLabel, formatInr } from '@/lib/ui/format';
 import { PRICING_POLICY_NOTICE } from '@/lib/pricing/draft-pricing-policy';
 import React, { useCallback, useEffect, useState } from 'react';
 import { getAdminCsrfHeaders } from '@/components/admin/AdminComponents';
-import { formatRupees } from '@/lib/utils';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 type Ready = {
@@ -133,7 +132,22 @@ export function ListingPipeline({ onChanged }: { onChanged?: () => void }) {
     }
   };
 
-  if (forbidden || (loaded && ready.length === 0 && pending.length === 0 && !msg)) return null;
+  if (forbidden) {
+    return (
+      <section className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm text-ink-muted" aria-labelledby="listing-pipeline">
+        <h2 id="listing-pipeline" className="text-sm font-semibold text-ink dark:text-white">To list</h2>
+        <p className="mt-1">You don&apos;t have access to this queue. Listing and publishing loans is done by the operations team.</p>
+      </section>
+    );
+  }
+  if (loaded && ready.length === 0 && pending.length === 0 && !msg) {
+    return (
+      <section className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm text-ink-muted" aria-labelledby="listing-pipeline">
+        <h2 id="listing-pipeline" className="text-sm font-semibold text-ink dark:text-white">To list</h2>
+        <p className="mt-1">Nothing is waiting to be listed or published.</p>
+      </section>
+    );
+  }
 
   return (
     <section className="space-y-4" aria-labelledby="listing-pipeline">
@@ -154,7 +168,7 @@ export function ListingPipeline({ onChanged }: { onChanged?: () => void }) {
               <div>
                 <div className="font-semibold font-mono">{r.reference}</div>
                 <div className="text-xs text-ink-muted">
-                  {formatRupees(Number(r.amountPaise) / 100)} · {r.tenureMonths} months · {r.purpose}
+                  {formatInr(Number(r.amountPaise) / 100)} · {r.tenureMonths} months · {r.purpose}
                 </div>
               </div>
               {r.disclosureConsentGiven ? (
@@ -186,7 +200,7 @@ export function ListingPipeline({ onChanged }: { onChanged?: () => void }) {
                   Listing #{l.id} · {l.anonymizedBorrowerCode}
                 </div>
                 <div className="text-xs text-ink-muted">
-                  {l.loanRequestReference} · {formatRupees(Number(l.targetPrincipalPaise) / 100)} · {l.tenureMonths} months ·{' '}
+                  {l.loanRequestReference} · {formatInr(Number(l.targetPrincipalPaise) / 100)} · {l.tenureMonths} months ·{' '}
                   {(l.interestRateBps / 100).toFixed(2)}% · {statusLabel(String(l.riskGrade).startsWith('GRADE_') ? l.riskGrade : `GRADE_${l.riskGrade}`)}
                 </div>
                 {l.makerNotes && l.makerNotes !== 'Staged for Maker review' && (

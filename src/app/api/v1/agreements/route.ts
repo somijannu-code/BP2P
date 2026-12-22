@@ -67,7 +67,9 @@ export async function GET(req: NextRequest) {
                          WHERE acc.agreement_id = a.id AND acc.participant_id = $1
                            AND acc.acceptance_status = 'ACCEPTED'
                            AND acc.agreement_version_id IN (SELECT v.id FROM p2p_loan_agreement_versions v
-                                                             WHERE v.agreement_id = a.id AND v.version_number = a.current_version_number)) AS my_accepted
+                                                             WHERE v.agreement_id = a.id AND v.version_number = a.current_version_number)) AS my_accepted,
+                EXISTS (SELECT 1 FROM p2p_loan_closures c
+                         WHERE c.agreement_id = a.id AND c.status = 'CLOSED') AS is_closed
          FROM p2p_loan_agreements a
          JOIN borrower_loan_requests r ON a.loan_request_id = r.id
          JOIN p2p_loan_agreement_lender_participations p ON a.id = p.agreement_id
