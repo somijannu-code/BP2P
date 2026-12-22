@@ -10,7 +10,9 @@ import { LenderAuthHelper } from '@/lib/lender/lender-auth';
 import { PostgresConnectionManager } from '@/db/client';
 import { LenderExposureService } from '@/lib/lender-commitment/exposure-service';
 import { STATUTORY_LIMITS } from '@/lib/lender-commitment/types';
-import { listLenderLoans } from '@/lib/lender/portfolio-service';
+import { listLenderLoans, todayIndia } from '@/lib/lender/portfolio-service';
+import { computeXirrPct, computeMonthlyCashFlows, type DatedCashFlow, type RepaymentCashRow } from '@/lib/lender/returns-helper';
+import { indiaDate } from '@/lib/time/india-date';
 
 export const dynamic = 'force-dynamic';
 
@@ -268,6 +270,61 @@ export async function GET(req: NextRequest) {
         ? Number((totalUtilizedPaise * 10000n) / statutoryCapPaise) / 100
         : 0;
 
+    // 7. Actual dated cash flows -> trailing 6-month receipts & XIRR (never fabricated)
+    const asOfDate = todayIndia();
+    let returnsSummary = {
+      annualisedReturnPct: null as number | null,
+      method: 'XIRR_ACTUAL_CASH_FLOWS' as const,
+      minDaysRequired: 30,
+      assured: false as const,
+      receivedThisMonthPaise: '0',
+      receivedThisMonthPrincipalPaise: '0',
+      receivedThisMonthInterestPaise: '0',
+      monthlyCashFlows: computeMonthlyCashFlows([], asOfDate, 6).buckets,
+    };
+    try {
+      const cashFlows: DatedCashFlow[] = [];
+      for (const loan of allBookLoans) {
+        const dDate = loan.disbursedOn ? String(loan.disbursedOn) : '';
+        const amt = BigInt(loan.principalLentPaise || 0);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dDate) && amt > 0n) {
+          cashFlows.push({ date: dDate, amountPaise: -amt });
+        }
+      }
+      const attrFlowsRes = await db.query<any>(
+        `SELECT created_at, principal_share_paise, interest_share_paise
+         FROM p2p_lender_repayment_attributions
+         WHERE lender_id = $1 AND attribution_status = 'ATTRIBUTED'
+         ORDER BY created_at ASC;`,
+        [ctx.lenderId.toString()]
+      );
+      const repaymentRows: RepaymentCashRow[] = [];
+      for (const r of attrFlowsRes.rows) {
+        const dt = indiaDate(r.created_at);
+        if (!dt) continue;
+        const p = BigInt(r.principal_share_paise || 0);
+        const i = BigInt(r.interest_share_paise || 0);
+        repaymentRows.push({ date: dt, principalPaise: p, interestPaise: i });
+        if (p + i > 0n) cashFlows.push({ date: dt, amountPaise: p + i });
+      }
+      if (totalOutstandingPrincipalPaise > 0n) {
+        cashFlows.push({ date: asOfDate, amountPaise: totalOutstandingPrincipalPaise });
+      }
+      const monthly = computeMonthlyCashFlows(repaymentRows, asOfDate, 6);
+      returnsSummary = {
+        annualisedReturnPct: computeXirrPct(cashFlows, { minSpanDays: 30 }),
+        method: 'XIRR_ACTUAL_CASH_FLOWS',
+        minDaysRequired: 30,
+        assured: false,
+        receivedThisMonthPaise: monthly.receivedThisMonthPaise.toString(),
+        receivedThisMonthPrincipalPaise: monthly.receivedThisMonthPrincipalPaise.toString(),
+        receivedThisMonthInterestPaise: monthly.receivedThisMonthInterestPaise.toString(),
+        monthlyCashFlows: monthly.buckets,
+      };
+    } catch {
+      // If attribution rows are unavailable in a minimal schema, leave neutral zeros & null XIRR.
+    }
+
     return NextResponse.json(
       serializeWithBigInt({
         success: true,
@@ -331,6 +388,7 @@ export async function GET(req: NextRequest) {
             pendingAgreementSignaturesCount,
             pendingConfirmationsCount,
           },
+          returns: returnsSummary,
         },
       })
     );

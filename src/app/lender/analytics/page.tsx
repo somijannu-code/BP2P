@@ -1,38 +1,33 @@
 'use client';
+
+// =============================================================================
+// Bankscart lender portfolio overview — Route: /lender/analytics
+// Refreshed layout: 4 KPIs (active principal, annualised XIRR return from real
+// cash flows, interest received, interest scheduled), trailing 6-month SVG
+// repayment bar chart, tenure breakdown, and concise risk disclosure pop-up.
+// =============================================================================
+
 import { apiError } from '@/lib/client/api-error';
-import { useI18n, LegalPhrase } from '@/lib/i18n/client';
-
-// =============================================================================
-// Bankscart Portfolio Analytics & Risk Concentration Page
-// Route: /lender/analytics
-// Phase 20: Complete Lender Portal Modernization
-// Derived strictly from verified PostgreSQL records — zero guaranteed return claims
-// =============================================================================
-
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
   LenderPageHeader,
-  LenderStatCard,
   LenderEmptyState,
   LenderErrorState,
 } from '@/components/lender/LenderComponents';
 import {
-  PieChart,
-  TrendingUp,
-  Wallet,
-  ShieldCheck,
-  AlertTriangle,
-  Receipt,
-  Coins,
-  RefreshCw,
   BarChart3,
-  Percent,
+  PieChart,
+  RefreshCw,
+  ShieldCheck,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { formatInr, formatInrFromPaise } from '@/lib/ui/format';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
-import { formatInr } from '@/lib/ui/format';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
-export default function PortfolioAnalyticsPage() {
+export default function LenderAnalyticsPage() {
   const { tp, tpv } = useI18n();
   const [loading, setLoading] = useState<boolean>(true);
   const [dashboardData, setDashboardData] = useState<any | null>(null);
@@ -44,10 +39,10 @@ export default function PortfolioAnalyticsPage() {
       fetch('/api/v1/lender/dashboard', { credentials: 'same-origin' }).then((r) => r.json()),
       fetch('/api/v1/lender/investments', { credentials: 'same-origin' }).then((r) => r.json()),
     ])
-      .then(([dash, inv]) => {
-        if (!dash.success) throw apiError(dash, "Couldn't load your home page. Please try again.");
-        setDashboardData(dash.data);
-        setInvestments(inv.investments || []);
+      .then(([dashJson, invJson]) => {
+        if (!dashJson.success) throw apiError(dashJson, 'Failed to load portfolio analytics.');
+        setDashboardData(dashJson.data);
+        setInvestments(invJson.investments || []);
       })
       .catch((err) => {
         setError(friendlyErrorMessage(err));
@@ -69,8 +64,8 @@ export default function PortfolioAnalyticsPage() {
   if (loading) {
     return (
       <div className="space-y-6 animate-pulse">
-        <div className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div className="h-14 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
           ))}
@@ -82,30 +77,37 @@ export default function PortfolioAnalyticsPage() {
   if (error || !dashboardData) {
     return (
       <LenderErrorState
-        title={tp('Couldn\'t load your portfolio')}
+        title={tp("Couldn't load your portfolio")}
         message={error || 'Unable to compute portfolio metrics.'}
         onRetry={fetchAnalytics}
       />
     );
   }
 
-  const { metrics, analyticsTruthfulness } = dashboardData;
-  const pendingCommitments = BigInt(metrics.pendingCommitmentsPaise || 0);
+  const { metrics, analyticsTruthfulness, returns } = dashboardData;
   const confirmedCommitments = BigInt(metrics.confirmedCommitmentsPaise || metrics.totalCommittedPaise || 0);
   const disbursedPrincipal = BigInt(metrics.disbursedPrincipalPaise || metrics.totalDisbursedPaise || 0);
-  const principalRecovered = BigInt(metrics.principalRepaidPaise || metrics.totalPrincipalRecoveredPaise || 0);
+  const notYetPaidOut = confirmedCommitments > disbursedPrincipal ? confirmedCommitments - disbursedPrincipal : 0n;
+  const outstanding = BigInt(metrics.outstandingPrincipalPaise || 0);
   const interestScheduled = BigInt(metrics.interestScheduledPaise || 0);
   const interestEarned = BigInt(metrics.interestReceivedPaise || metrics.totalInterestEarnedPaise || 0);
-  const outstanding = BigInt(metrics.outstandingPrincipalPaise || 0);
-  // Confirmed but not yet paid out to a borrower (Phase 78): never negative.
-  const notYetPaidOut = confirmedCommitments > disbursedPrincipal ? confirmedCommitments - disbursedPrincipal : 0n;
-  const actualBankSettlementInterest = BigInt(metrics.actualBankSettlementInterestPaise || 0);
+  const annualisedReturnPct: number | null =
+    typeof returns?.annualisedReturnPct === 'number' && Number.isFinite(returns.annualisedReturnPct)
+      ? returns.annualisedReturnPct
+      : null;
+  const monthlyBuckets: Array<{ month: string; label: string; totalPaise: string }> =
+    Array.isArray(returns?.monthlyCashFlows) ? returns.monthlyCashFlows : [];
+  const maxMonthTotal = monthlyBuckets.reduce(
+    (mx, b) => (Number(b.totalPaise) > mx ? Number(b.totalPaise) : mx),
+    0
+  );
 
-  // Breakdown by tenure using strict integer-paise BigInt arithmetic (never floating point accumulation)
+  // Breakdown by tenure using strict integer-paise BigInt arithmetic
   const tenureMapPaise: Record<number, bigint> = {};
   let totalTenurePrincipalPaise = 0n;
   investments.forEach((inv) => {
-    const t = Number(inv.tenureMonths || 24);
+    const t = Number(inv.tenureMonths || 0);
+    if (t <= 0) return;
     const amt = BigInt(inv.committedAmountPaise || 0);
     tenureMapPaise[t] = (tenureMapPaise[t] || 0n) + amt;
     totalTenurePrincipalPaise += amt;
@@ -115,68 +117,119 @@ export default function PortfolioAnalyticsPage() {
     <div className="space-y-6">
       <LenderPageHeader
         title={tp('Portfolio')}
-        description={tp('Where your money is lent, for how long, how repayments are going and what you have actually earned. Built only from recorded transactions.')}
         actions={
-          <button
-            onClick={fetchAnalytics}
-            className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title={tp('Refresh')}
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/lender/transactions/interest-certificate"
+              className="rounded-lg border border-[var(--bkc-rule-strong)] bg-[var(--bkc-surface)] px-3 py-1.5 text-sm font-medium text-[var(--bkc-ink)] hover:bg-[var(--bkc-surface-alt)]"
+            >
+              {tp('Download PDF')}
+            </Link>
+            <button
+              onClick={fetchAnalytics}
+              className="p-2 rounded-lg text-[var(--bkc-muted)] hover:bg-[var(--bkc-surface-alt)]"
+              title={tp('Refresh')}
+              aria-label={tp('Refresh')}
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+          </div>
         }
         breadcrumbs={[{ label: tp('Portfolio') }]}
       />
 
-
-      {/* How to read these figures (truthfulness notice, kept short) */}
-      <p className="rounded-xl border border-rule bg-white p-4 text-sm text-ink-soft dark:border-slate-800 dark:bg-slate-900">
-        <strong className="font-semibold text-ink dark:text-white">{tp('How to read these figures.')} </strong>
-        {tpv("Commitments you haven't confirmed are never counted as lent. Money committed is shown apart from money paid out to borrowers, and scheduled interest is shown apart from interest you have received. Repayments here are sandbox tests ({sim} test repayments, {real} real bank settlements).", { sim: analyticsTruthfulness?.simulatedRepaymentEventsCount || 0, real: analyticsTruthfulness?.actualSettlementEventsCount || 0 })}
-      </p>
-
-      {/* Primary Metrics: Pipeline vs Disbursed vs Simulated Cashflows */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <LenderStatCard
-          label={tp('Confirmed Commitments')}
-          value={formatInr(Number(confirmedCommitments) / 100)}
-          subtext={tpv('Pending review: {amount} (not realized)', { amount: formatInr(Number(pendingCommitments) / 100) })}
-          icon={<Wallet className="w-5 h-5" />}
-          highlight={true}
-        />
-        <LenderStatCard
-          label={tp('Still owed to you')}
-          value={formatInr(Number(outstanding) / 100)}
-          subtext={tpv('Paid out: {d} • Principal repaid (sandbox): {r}', { d: formatInr(Number(disbursedPrincipal) / 100), r: formatInr(Number(principalRecovered) / 100) })}
-          icon={<Coins className="w-5 h-5" />}
-        />
-        <LenderStatCard
-          label={tp('Interest still to come')}
-          value={formatInr(Number(interestScheduled) / 100)}
-          subtext={tp('Contractual schedule (not yet received)')}
-          icon={<Receipt className="w-5 h-5" />}
-        />
-        <LenderStatCard
-          label={tp('Interest received (sandbox)')}
-          value={formatInr(Number(interestEarned) / 100)}
-          subtext={tpv('Reached your bank: {s} • Committed, not yet paid out: {p}', { s: formatInr(Number(actualBankSettlementInterest) / 100), p: formatInr(Number(notYetPaidOut) / 100) })}
-          icon={<TrendingUp className="w-5 h-5" />}
-          trend={{ value: 'Sandbox', positive: true }}
-        />
+      {/* 4 Headline Portfolio KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
+          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Active principal')}</p>
+          <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">{formatInrFromPaise(outstanding)}</p>
+          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">
+            {Number(metrics.activeInvestmentsCount || 0) === 1
+              ? tp('1 active loan')
+              : tpv('{n} active loans', { n: Number(metrics.activeInvestmentsCount || 0) })}
+          </p>
+          {notYetPaidOut > 0n && (
+            <p className="mt-0.5 text-[11px] text-[var(--bkc-muted)]">
+              {tpv('Committed, not yet paid out: {amount}', { amount: formatInrFromPaise(notYetPaidOut) })}
+            </p>
+          )}
+        </div>
+        <div className="rounded-xl border bkc-kpi-highlight p-4 min-w-0">
+          <p className="text-xs font-medium text-[var(--bkc-muted)] flex items-center gap-1.5">
+            <span>{tp('Annualised return')}</span>
+            <InfoTooltip title={tp('How returns % is calculated')}>
+              <p>{tp('Annualised money-weighted return (XIRR) computed only from actual dated disbursement and repayment cash flows in this sandbox. Returns are not assured; borrower defaults reduce actual returns.')}</p>
+            </InfoTooltip>
+          </p>
+          <p className="mt-1 text-xl bkc-money text-[var(--bkc-primary-hover)] truncate">
+            {annualisedReturnPct !== null ? `${annualisedReturnPct.toFixed(1)}% p.a.` : tp('Too early')}
+          </p>
+          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">
+            {tp('Annualised from actual cash flows · not assured')}
+          </p>
+        </div>
+        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
+          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Interest earned')}</p>
+          <p className="mt-1 text-xl bkc-money text-[var(--bkc-credit)] truncate">{formatInrFromPaise(interestEarned)}</p>
+          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">{tp('Gross · before tax')}</p>
+        </div>
+        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
+          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Interest still to come')}</p>
+          <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">{formatInrFromPaise(interestScheduled)}</p>
+          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">{tp('Contractual schedule (not yet received)')}</p>
+        </div>
       </div>
 
-      {/* Analytics Breakdown Grid */}
+      {/* Pure SVG 6-Month Cash Flow Bar Chart */}
+      {monthlyBuckets.length > 0 && (
+        <section className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 className="text-sm font-bold text-[var(--bkc-ink)]">{tp('Repayments received (last 6 months)')}</h2>
+            <span className="text-xs text-[var(--bkc-muted)]">{tp('Principal + Interest')}</span>
+          </div>
+          <svg viewBox="0 0 600 135" className="w-full h-36" role="img" aria-label={tp('Repayments received (last 6 months)')}>
+            {monthlyBuckets.map((b, i) => {
+              const val = Number(b.totalPaise || 0);
+              const barH = maxMonthTotal > 0 ? Math.max(val > 0 ? 6 : 2, Math.round((val / maxMonthTotal) * 86)) : 2;
+              const x = 28 + i * 94;
+              const y = 104 - barH;
+              const isLast = i === monthlyBuckets.length - 1;
+              return (
+                <g key={b.month}>
+                  <rect
+                    x={x}
+                    y={y}
+                    width={48}
+                    height={barH}
+                    rx={6}
+                    fill={val === 0 ? '#E2E8F0' : isLast ? '#0B57D0' : '#BFDBFE'}
+                  />
+                  {val > 0 && (
+                    <text x={x + 24} y={y - 6} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0B1F3A">
+                      {formatInr(val / 100)}
+                    </text>
+                  )}
+                  <text x={x + 24} y={124} textAnchor="middle" fontSize="11" fill="#52637A">
+                    {b.label}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </section>
+      )}
+
+      {/* Breakdown Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Tenure Exposure Breakdown */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xs">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-indigo-600" />
-                {tp('Loan lengths')}
-              </h3>
-              <p className="text-xs text-slate-500">{tp("How your lending is spread across loan lengths")}</p>
-            </div>
+        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[var(--bkc-rule)]">
+            <h3 className="text-sm font-bold text-[var(--bkc-ink)] flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-[var(--bkc-primary)]" aria-hidden="true" />
+              {tp('Loan lengths')}
+            </h3>
+            <InfoTooltip title={tp('How to read these figures.')}>
+              <p>{tpv("Commitments you haven't confirmed are never counted as lent. Money committed is shown apart from money paid out to borrowers, and scheduled interest is shown apart from interest you have received. Repayments here are sandbox tests ({sim} test repayments, {real} real bank settlements).", { sim: analyticsTruthfulness?.simulatedRepaymentEventsCount || 0, real: analyticsTruthfulness?.actualSettlementEventsCount || 0 })}</p>
+            </InfoTooltip>
           </div>
 
           {Object.keys(tenureMapPaise).length === 0 ? (
@@ -197,16 +250,16 @@ export default function PortfolioAnalyticsPage() {
                 return (
                   <div key={months} className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
+                      <span className="font-semibold text-[var(--bkc-body)]">
                         {Number(months) === 1 ? tp('1 month') : tpv('{n} months', { n: months })}
                       </span>
-                      <span className="font-bold text-slate-900 dark:text-white">
+                      <span className="font-bold text-[var(--bkc-ink)]">
                         {formatInr(Number(amtPaise) / 100)} ({pct.toFixed(1)}%)
                       </span>
                     </div>
-                    <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div className="w-full bg-[var(--bkc-surface-alt)] rounded-full h-2 overflow-hidden">
                       <div
-                        className="bg-indigo-600 h-2 rounded-full"
+                        className="bg-[var(--bkc-primary)] h-2 rounded-full"
                         style={{ width: `${Math.min(pct, 100)}%` }}
                       />
                     </div>
@@ -217,34 +270,28 @@ export default function PortfolioAnalyticsPage() {
           )}
         </div>
 
-        {/* Regulatory Truthfulness & Return Disclaimers */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xs">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                {tp('Risks and rules to know')}
-              </h3>
-            </div>
-          </div>
-
-          <div className="space-y-3 text-sm text-ink-soft dark:text-slate-400 leading-relaxed">
-            <p><LegalPhrase text={'Returns are not guaranteed: P2P loans are unsecured and you can lose some or all of what you lend.'} /></p>
-            <RulesDisclosure title={tp('View risks and limits')}>
-              <h3>{tp("Returns are not guaranteed (paras 26 and 40)")}</h3>
-              <p>
-                <LegalPhrase text={'P2P loans are unsecured, so you can lose some or all of what you lend. Bankscart does not guarantee that your principal or any minimum return will be repaid. Rates shown are what borrowers agreed to pay, not a promised return.'} />
-              </p>
-              <h3>{tp('How repayments shrink what you are owed')}</h3>
-              <p>
-                {tp('Loans are repaid in monthly EMIs on a reducing balance. As borrowers repay principal, the amount you are owed falls, and so does the interest charged on it.')}
-              </p>
-              <h3>{tp("Lending limits (paras 26 and 28)")}</h3>
-              <p>
-                <LegalPhrase text={'You can lend at most ₹50,000 to any one borrower across all P2P platforms. Your total P2P lending across platforms is capped at ₹50,00,000, or ₹10,00,000 without a CA net-worth certificate. These rules come from the RBI NBFC-P2P Directions, 2025.'} />
-              </p>
-            </RulesDisclosure>
-          </div>
+        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5 space-y-3">
+          <h3 className="text-sm font-bold text-[var(--bkc-ink)] flex items-center gap-2 pb-3 border-b border-[var(--bkc-rule)]">
+            <ShieldCheck className="w-4 h-4 text-[var(--bkc-credit)]" aria-hidden="true" />
+            {tp('Risks and rules to know')}
+          </h3>
+          <p className="text-sm text-[var(--bkc-body)] leading-relaxed">
+            <LegalPhrase text={'Returns are not guaranteed: P2P loans are unsecured and you can lose some or all of what you lend.'} />
+          </p>
+          <RulesDisclosure title={tp('View risks and limits')}>
+            <h3>{tp('Returns are not guaranteed (paras 26 and 40)')}</h3>
+            <p>
+              <LegalPhrase text={'P2P loans are unsecured, so you can lose some or all of what you lend. Bankscart does not guarantee that your principal or any minimum return will be repaid. Rates shown are what borrowers agreed to pay, not a promised return.'} />
+            </p>
+            <h3>{tp('How repayments shrink what you are owed')}</h3>
+            <p>
+              {tp('Loans are repaid in monthly EMIs on a reducing balance. As borrowers repay principal, the amount you are owed falls, and so does the interest charged on it.')}
+            </p>
+            <h3>{tp('Lending limits (paras 26 and 28)')}</h3>
+            <p>
+              <LegalPhrase text={'You can lend at most ₹50,000 to any one borrower across all P2P platforms. Your total P2P lending across platforms is capped at ₹50,00,000, or ₹10,00,000 without a CA net-worth certificate. These rules come from the RBI NBFC-P2P Directions, 2025.'} />
+            </p>
+          </RulesDisclosure>
         </div>
       </div>
     </div>

@@ -2,8 +2,10 @@
 
 // =============================================================================
 // Bankscart lender home — Route: /lender
-// Phase 20; Phase 66: leads with the remaining limit and the next step. Real data only:
-// no invented tenure, rate or purpose when a value is missing.
+// UX refresh: leads with real cash-flow metrics (total lent, outstanding, interest
+// earned, annualised return % from actual cash flows, received this month) and
+// a prominent "Lend" button, followed by Needs action items.
+// Model A: lenders pick every loan themselves; no auto-invest or assured returns.
 // =============================================================================
 
 import { apiError } from '@/lib/client/api-error';
@@ -11,33 +13,25 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   LenderPageHeader,
-  LenderStatCard,
   CommitmentStatusBadge,
   KycStatusIndicator,
-  StatutoryExposureMeter,
   LenderEmptyState,
   LenderErrorState,
   RiskGradeBadge,
 } from '@/components/lender/LenderComponents';
 import {
   Wallet,
-  TrendingUp,
-  Receipt,
   Search,
   CheckSquare,
-  ShieldCheck,
-  Coins,
   ArrowRight,
   Clock,
   RefreshCw,
-  FileCheck2,
-  AlertCircle,
-  ExternalLink,
 } from 'lucide-react';
 import { LenderPayinsPanel } from '@/components/lender/LenderPayinsPanel';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Money } from '@/components/ui/Money';
-import { formatPersonName, formatInr, humanizeCode } from '@/lib/ui/format';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { formatPersonName, formatInr, formatInrFromPaise, humanizeCode } from '@/lib/ui/format';
 import { useI18n } from '@/lib/i18n/client';
 
 const inr = (rupees: number) => formatInr(rupees);
@@ -77,14 +71,14 @@ export default function LenderDashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-20 bg-slate-200 dark:bg-slate-800 rounded-xl" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-32 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+      <div className="space-y-5 animate-pulse" role="status" aria-label={tp('Loading…')}>
+        <div className="h-14 rounded-xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-28 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="h-28 rounded-xl bg-slate-200 dark:bg-slate-800" />
           ))}
         </div>
-        <div className="h-48 bg-slate-200 dark:bg-slate-800 rounded-xl" />
       </div>
     );
   }
@@ -99,134 +93,203 @@ export default function LenderDashboardPage() {
     );
   }
 
-  const { lender, metrics, limits, recentCommitments, activeInvestments, marketplaceSummary, pendingActions } = data;
+  const { lender, metrics, limits, recentCommitments, activeInvestments, marketplaceSummary, pendingActions, returns } = data;
 
-  const totalCommittedRupees = Number(metrics.confirmedCommitmentsPaise || metrics.totalCommittedPaise) / 100;
-  const pendingCommitmentsRupees = Number(metrics.pendingCommitmentsPaise || 0) / 100;
-  const principalRecoveredRupees = Number(metrics.simulatedPrincipalRepaidPaise || metrics.totalPrincipalRecoveredPaise) / 100;
-  const interestEarnedRupees = Number(metrics.simulatedInterestCreditedPaise || metrics.totalInterestEarnedPaise) / 100;
-  const interestScheduledRupees = Number(metrics.interestScheduledPaise || 0) / 100;
-  const outstandingRupees = Number(metrics.outstandingPrincipalPaise) / 100;
-  const upcomingRepaymentsRupees = Number(metrics.upcomingRepaymentsPaise) / 100;
+  const disbursedPaise = BigInt(metrics.disbursedPrincipalPaise || metrics.totalDisbursedPaise || 0);
+  const confirmedPaise = BigInt(metrics.confirmedCommitmentsPaise || metrics.totalCommittedPaise || 0);
+  const totalLentPaise = disbursedPaise > 0n ? disbursedPaise : confirmedPaise;
+  const outstandingPaise = BigInt(metrics.outstandingPrincipalPaise || 0);
+  const interestEarnedPaise = BigInt(metrics.interestReceivedPaise || metrics.totalInterestEarnedPaise || 0);
+  const receivedMonthPaise = BigInt(returns?.receivedThisMonthPaise || 0);
+  const receivedMonthPrincipalPaise = BigInt(returns?.receivedThisMonthPrincipalPaise || 0);
+  const receivedMonthInterestPaise = BigInt(returns?.receivedThisMonthInterestPaise || 0);
+  const annualisedReturnPct: number | null =
+    typeof returns?.annualisedReturnPct === 'number' && Number.isFinite(returns.annualisedReturnPct)
+      ? returns.annualisedReturnPct
+      : null;
 
-  const hasPortfolio =
-    totalCommittedRupees > 0 || pendingCommitmentsRupees > 0 || Number(metrics.activeInvestmentsCount || 0) > 0 || principalRecoveredRupees > 0;
+  const activeLoansCount = Number(metrics.activeInvestmentsCount || 0);
+  const totalFundedLoansCount = activeLoansCount + Number(metrics.closedLoansCount || 0);
   const openLoans = Number(marketplaceSummary?.totalOpportunitiesAvailable || 0);
   const pendingSignatures = Number(pendingActions.pendingAgreementSignaturesCount || 0);
   const pendingConfirmations = Number(pendingActions.pendingConfirmationsCount || 0);
+  const actionCount = (pendingSignatures > 0 ? 1 : 0) + (pendingConfirmations > 0 ? 1 : 0);
 
   return (
     <div className="space-y-6">
       <LenderPageHeader
         title={formatPersonName(lender.fullName) ? t('l.home.welcome', { name: formatPersonName(lender.fullName) }) : t('l.home.welcomePlain')}
-        description={t('l.home.description')}
         badge={<KycStatusIndicator status={lender.kycStatus} />}
         actions={
-          <button
-            onClick={fetchDashboard}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-ink-soft hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <RefreshCw className="w-4 h-4" aria-hidden="true" />
-            {tp('Refresh')}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bkc-surface-alt)] px-3 py-1.5 text-xs font-semibold text-[var(--bkc-body)] border border-[var(--bkc-rule)]">
+              {tpv('Cap: {used} / {cap} used', {
+                used: formatInrFromPaise(limits.totalUtilizedPaise),
+                cap: formatInrFromPaise(limits.statutoryAggregateCapPaise),
+              })}
+              <InfoTooltip title={tp('Investment limits')}>
+                <p>{tp('Up to ₹50,000 per borrower across all P2P platforms. Overall limit is ₹10,00,000 without a CA net-worth certificate, or ₹50,00,000 with one.')}</p>
+                <p>
+                  <Link href="/lender/limits" className="font-semibold text-[var(--bkc-primary)] hover:underline">
+                    {tp('See my limits')}
+                  </Link>
+                </p>
+              </InfoTooltip>
+            </span>
+            <button
+              onClick={fetchDashboard}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-[var(--bkc-muted)] hover:bg-[var(--bkc-surface-alt)]"
+              aria-label={tp('Refresh')}
+            >
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         }
       />
 
-      {/* Hero: what the lender can still lend, and the next step */}
-      <section aria-labelledby="limit-heading" className="grid gap-4 rounded-xl border border-rule bg-white p-5 dark:border-slate-800 dark:bg-slate-900 md:grid-cols-[1fr_auto] md:items-center">
-        <div className="space-y-1">
-          <h2 id="limit-heading" className="text-sm font-medium text-ink-muted">{t('l.home.canLend')}</h2>
-          <Money paise={limits.remainingHeadroomPaise} size="xl" />
-          <p className="text-sm text-ink-muted">
-            of your {inr(Number(limits.statutoryAggregateCapPaise) / 100)} {tp('limit across all P2P platforms. Up to ₹50,000 per borrower.')}
+      {/* Primary Hero Strip: Received this month + Big Lend CTA */}
+      <section className="bkc-hero-strip rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            {tp('Money received this month')}
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-slate-200">
+              {tp('Model A · You pick every loan')}
+            </span>
+          </p>
+          <div className="mt-1 text-3xl sm:text-4xl bkc-money text-white">
+            {formatInrFromPaise(receivedMonthPaise)}
+          </div>
+          <p className="mt-1 text-xs text-slate-300">
+            {tpv('{p} principal · {i} interest', {
+              p: formatInrFromPaise(receivedMonthPrincipalPaise),
+              i: formatInrFromPaise(receivedMonthInterestPaise),
+            })}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href="/lender/marketplace"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-          >
-            <Search className="w-4 h-4" aria-hidden="true" />
-            {openLoans > 0 ? (openLoans === 1 ? tp('Browse 1 open loan') : tpv('Browse {n} open loans', { n: openLoans })) : tp('Browse loans')}
-          </Link>
-          <Link
-            href="/lender/limits"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rule px-4 py-2 text-sm font-medium text-ink-soft hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-          >
-            {tp("See my limits")}
-          </Link>
+        <Link
+          href="/lender/marketplace"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-7 py-3.5 text-base font-bold text-[#0B1F3A] hover:bg-[#E8F0FE] transition-colors shrink-0 bkc-touch-target"
+        >
+          <Search className="w-4 h-4" aria-hidden="true" />
+          {tp('Lend')}
+          {openLoans > 0 && (
+            <span className="rounded-full bg-[#E8F0FE] px-2 py-0.5 text-xs font-bold text-[#0842A0]">
+              {openLoans}
+            </span>
+          )}
+        </Link>
+      </section>
+
+      {/* 5 Headline KPIs (from real recorded data only) */}
+      <section aria-label={tp('Portfolio')} className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
+          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Total lent')}</p>
+          <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">
+            {formatInrFromPaise(totalLentPaise)}
+          </p>
+          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">
+            {totalFundedLoansCount === 1
+              ? tp('1 loan funded')
+              : tpv('{n} loans funded', { n: totalFundedLoansCount })}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
+          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Outstanding')}</p>
+          <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">
+            {formatInrFromPaise(outstandingPaise)}
+          </p>
+          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">
+            {activeLoansCount === 1 ? tp('1 active loan') : tpv('{n} active loans', { n: activeLoansCount })}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
+          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Interest earned')}</p>
+          <p className="mt-1 text-xl bkc-money text-[var(--bkc-credit)] truncate">
+            {formatInrFromPaise(interestEarnedPaise)}
+          </p>
+          <p className="mt-1 text-[11px] text-[var(--bkc-muted)]">{tp('Gross · before tax')}</p>
+        </div>
+
+        <div className="rounded-xl border bkc-kpi-highlight p-4 min-w-0">
+          <p className="text-xs font-medium text-[var(--bkc-muted)] flex items-center gap-1.5">
+            <span>{tp('Returns % p.a.')}</span>
+            <InfoTooltip title={tp('How returns % is calculated')}>
+              <p>{tp('Annualised money-weighted return (XIRR) computed only from actual dated disbursement and repayment cash flows in this sandbox. Returns are not assured; borrower defaults reduce actual returns.')}</p>
+            </InfoTooltip>
+          </p>
+          <p className="mt-1 text-xl bkc-money text-[var(--bkc-primary-hover)] truncate">
+            {annualisedReturnPct !== null ? `${annualisedReturnPct.toFixed(1)}% p.a.` : tp('Too early')}
+          </p>
+          <p className="mt-1 text-[11px] text-[var(--bkc-muted)] leading-snug">
+            {annualisedReturnPct !== null
+              ? tp('Annualised from actual cash flows · not assured')
+              : tp('After 30 days of repayments')}
+          </p>
+        </div>
+
+        <div className="col-span-2 lg:col-span-1 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-4 min-w-0">
+          <p className="text-xs font-medium text-[var(--bkc-muted)]">{tp('Received this month')}</p>
+          <p className="mt-1 text-xl bkc-money text-[var(--bkc-ink)] truncate">
+            {formatInrFromPaise(receivedMonthPaise)}
+          </p>
+          <p className="mt-1 text-[11px] text-[var(--bkc-muted)] truncate">
+            {tpv('{p} principal · {i} interest', {
+              p: formatInrFromPaise(receivedMonthPrincipalPaise),
+              i: formatInrFromPaise(receivedMonthInterestPaise),
+            })}
+          </p>
         </div>
       </section>
 
-      {(pendingSignatures > 0 || pendingConfirmations > 0) && (
-        <div className="flex flex-col gap-3 rounded-xl border border-caution/30 bg-caution-soft p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3 text-sm text-ink">
-            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-caution" aria-hidden="true" />
-            <p>
-              <span className="font-semibold">{tp('Waiting for you:')} </span>
-              {pendingSignatures > 0 && <span>{pendingSignatures} {tp('loan agreement')}{pendingSignatures === 1 ? '' : 's'} {tp('to sign.')} </span>}
-              {pendingConfirmations > 0 && <span>{pendingConfirmations} {tp('commitment')}{pendingConfirmations === 1 ? '' : 's'} {tp('to confirm.')} </span>}
-            </p>
-          </div>
-          <Link
-            href={pendingSignatures > 0 ? '/lender/agreements' : '/lender/commitments'}
-            className="shrink-0 rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-          >
-            {pendingSignatures > 0 ? 'Review agreements' : 'Review commitments'}
+      {/* Needs Action: agreements, confirmations & T+1 pay-ins */}
+      <section aria-labelledby="needs-action-heading" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 id="needs-action-heading" className="text-base font-bold text-[var(--bkc-ink)] flex items-center gap-2">
+            {tp('Needs your action')}
+            {actionCount > 0 && (
+              <span className="rounded-full bg-[var(--bkc-caution-soft)] px-2 py-0.5 text-xs font-bold text-[var(--bkc-caution)]">
+                {actionCount}
+              </span>
+            )}
+          </h2>
+          <Link href="/lender/analytics" className="text-sm font-semibold text-[var(--bkc-primary)] hover:underline">
+            {tp('Portfolio')} →
           </Link>
         </div>
-      )}
 
-      {/* Money to send for loans the lender chose to fund (Phase 65E) */}
-      <LenderPayinsPanel />
+        {(pendingSignatures > 0 || pendingConfirmations > 0) && (
+          <div className="flex flex-col gap-3 rounded-xl border border-[#F4D59A] bg-[var(--bkc-caution-soft)] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 text-sm text-[var(--bkc-ink)]">
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--bkc-caution)]" aria-hidden="true" />
+              <p>
+                <span className="font-semibold">{tp('Waiting for you:')} </span>
+                {pendingSignatures > 0 && <span>{pendingSignatures} {tp('loan agreement')}{pendingSignatures === 1 ? '' : 's'} {tp('to sign.')} </span>}
+                {pendingConfirmations > 0 && <span>{pendingConfirmations} {tp('commitment')}{pendingConfirmations === 1 ? '' : 's'} {tp('to confirm.')} </span>}
+              </p>
+            </div>
+            <Link
+              href={pendingSignatures > 0 ? '/lender/agreements' : '/lender/commitments'}
+              className="shrink-0 rounded-xl bg-[var(--bkc-primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--bkc-primary-hover)] text-center"
+            >
+              {pendingSignatures > 0 ? tp('Review agreements') : tp('Review commitments')}
+            </Link>
+          </div>
+        )}
 
-      {hasPortfolio && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <LenderStatCard
-            label={tp('Committed')}
-            value={inr(totalCommittedRupees)}
-            subtext={Number(metrics.activeInvestmentsCount) === 1 ? tpv('{amount} waiting to be confirmed · 1 active loan', { amount: inr(pendingCommitmentsRupees) }) : tpv('{amount} waiting to be confirmed · {n} active loans', { amount: inr(pendingCommitmentsRupees), n: metrics.activeInvestmentsCount })}
-            icon={<Coins className="w-5 h-5" />}
-            highlight={true}
-          />
-          <LenderStatCard
-            label={tp('Still owed to you')}
-            value={inr(outstandingRupees)}
-            subtext={tpv('{amount} paid out to borrowers', { amount: inr(Number(metrics.disbursedPrincipalPaise || 0) / 100) })}
-            icon={<Wallet className="w-5 h-5" />}
-          />
-          <LenderStatCard
-            label={tp('Principal repaid')}
-            value={inr(principalRecoveredRupees)}
-            subtext={tp('Sandbox figure — no money reached your bank')}
-            icon={<Receipt className="w-5 h-5" />}
-          />
-          <LenderStatCard
-            label={tp('Interest received')}
-            value={inr(interestEarnedRupees)}
-            subtext={tpv('{amount} scheduled, not yet received', { amount: inr(interestScheduledRupees) })}
-            icon={<TrendingUp className="w-5 h-5" />}
-          />
-        </div>
-      )}
-
-      <StatutoryExposureMeter
-        utilizedPaise={limits.totalUtilizedPaise}
-        maxCapPaise={limits.statutoryAggregateCapPaise}
-        hasCaCert={limits.hasCaNetWorthCert}
-      />
+        {/* Money to send for loans the lender chose to fund (T+1 escrow pay-ins) */}
+        <LenderPayinsPanel />
+      </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section aria-labelledby="recent-commitments" className="space-y-4 rounded-xl border border-rule bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-rule pb-3 dark:border-slate-800">
-            <div>
-              <h2 id="recent-commitments" className="flex items-center gap-2 text-base font-semibold text-ink dark:text-white">
-                <CheckSquare className="w-4 h-4 text-brand-600" aria-hidden="true" />
-                {tp('Recent commitments')}
-              </h2>
-              <p className="text-sm text-ink-muted">{tp('Loans you chose to fund')}</p>
-            </div>
-            <Link href="/lender/commitments" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
+        <section aria-labelledby="recent-commitments" className="space-y-4 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
+          <div className="flex items-center justify-between border-b border-[var(--bkc-rule)] pb-3">
+            <h2 id="recent-commitments" className="flex items-center gap-2 text-base font-semibold text-[var(--bkc-ink)]">
+              <CheckSquare className="w-4 h-4 text-[var(--bkc-primary)]" aria-hidden="true" />
+              {tp('Recent commitments')}
+            </h2>
+            <Link href="/lender/commitments" className="flex items-center gap-1 text-sm font-semibold text-[var(--bkc-primary)] hover:underline">
               {tp('See all')} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -240,15 +303,15 @@ export default function LenderDashboardPage() {
               icon={<Search className="w-6 h-6" />}
             />
           ) : (
-            <ul className="divide-y divide-rule dark:divide-slate-800">
-              {recentCommitments.map((c: any) => (
-                <li key={c.id} className="flex items-center justify-between gap-3 py-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-ink dark:text-slate-200">{c.borrower_code || tpv('Commitment {n}', { n: c.id })}</span>
+            <ul className="divide-y divide-[var(--bkc-rule)]">
+              {recentCommitments.slice(0, 5).map((c: any) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-[var(--bkc-ink)]">{c.borrower_code || tpv('Commitment {n}', { n: c.id })}</span>
                       {c.borrower_risk_grade && <RiskGradeBadge grade={c.borrower_risk_grade} />}
                     </div>
-                    <p className="text-sm text-ink-muted">
+                    <p className="text-xs text-[var(--bkc-muted)]">
                       {[
                         c.loan_purpose ? tp(humanizeCode(c.loan_purpose)) : null,
                         c.loan_tenure_months ? tpv('{n} months', { n: c.loan_tenure_months }) : null,
@@ -258,7 +321,7 @@ export default function LenderDashboardPage() {
                         .join(' · ') || tp('Loan details not available')}
                     </p>
                   </div>
-                  <div className="space-y-1 text-right">
+                  <div className="space-y-1 text-right shrink-0">
                     <Money paise={c.commitment_amount_paise} size="sm" />
                     <div>
                       <CommitmentStatusBadge status={c.status} />
@@ -270,16 +333,13 @@ export default function LenderDashboardPage() {
           )}
         </section>
 
-        <section aria-labelledby="active-loans" className="space-y-4 rounded-xl border border-rule bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-rule pb-3 dark:border-slate-800">
-            <div>
-              <h2 id="active-loans" className="flex items-center gap-2 text-base font-semibold text-ink dark:text-white">
-                <Wallet className="w-4 h-4 text-credit" aria-hidden="true" />
-                {tp('Active loans')}
-              </h2>
-              <p className="text-sm text-ink-muted">{tp('Loans that have been paid out and are being repaid')}</p>
-            </div>
-            <Link href="/lender/investments" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
+        <section aria-labelledby="active-loans" className="space-y-4 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-5">
+          <div className="flex items-center justify-between border-b border-[var(--bkc-rule)] pb-3">
+            <h2 id="active-loans" className="flex items-center gap-2 text-base font-semibold text-[var(--bkc-ink)]">
+              <Wallet className="w-4 h-4 text-[var(--bkc-credit)]" aria-hidden="true" />
+              {tp('Active loans')}
+            </h2>
+            <Link href="/lender/investments" className="flex items-center gap-1 text-sm font-semibold text-[var(--bkc-primary)] hover:underline">
               {tp('See all')} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -293,22 +353,22 @@ export default function LenderDashboardPage() {
               icon={<Wallet className="w-6 h-6" />}
             />
           ) : (
-            <ul className="divide-y divide-rule dark:divide-slate-800">
-              {activeInvestments.map((inv: any) => (
-                <li key={inv.id} className="flex items-center justify-between gap-3 py-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-ink dark:text-slate-200">{inv.agreementNumber}</span>
-                      <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-xs text-ink-muted dark:bg-slate-800">{inv.borrowerCode}</span>
+            <ul className="divide-y divide-[var(--bkc-rule)]">
+              {activeInvestments.slice(0, 5).map((inv: any) => (
+                <li key={inv.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-[var(--bkc-ink)]">{inv.agreementNumber}</span>
+                      <span className="rounded-sm bg-[var(--bkc-surface-alt)] px-1.5 py-0.5 text-xs text-[var(--bkc-muted)]">{inv.borrowerCode}</span>
                     </div>
-                    <p className="text-sm text-ink-muted">
+                    <p className="text-xs text-[var(--bkc-muted)]">
                       {tp('Your share')} {(inv.shareBps / 100).toFixed(2)}% ·{' '}
                       {Number(inv.currentDpd) > 0 ? tpv('{n} days overdue', { n: inv.currentDpd }) : tp('On time')}
                     </p>
                   </div>
-                  <div className="space-y-1 text-right">
+                  <div className="space-y-1 text-right shrink-0">
                     <Money paise={inv.committedAmountPaise} size="sm" />
-                    <div className="text-sm font-semibold text-credit">
+                    <div className="text-xs font-semibold text-[var(--bkc-credit)]">
                       {inr((Number(inv.principalRecoveredPaise) + Number(inv.interestEarnedPaise)) / 100)} {tp('repaid')}
                     </div>
                   </div>
