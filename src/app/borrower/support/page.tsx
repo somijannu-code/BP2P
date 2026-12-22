@@ -1,6 +1,7 @@
 'use client';
 import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
+import { SelectField } from '@/components/ui/SelectField';
 
 // =============================================================================
 // Bankscart borrower help and complaints — Route: /borrower/support
@@ -131,8 +132,8 @@ export default function BorrowerSupportPage() {
     },
   ];
 
-  const field = 'w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-700 bg-white dark:bg-slate-900 text-ink dark:text-white';
-  const label = 'text-sm font-medium text-ink dark:text-slate-300 block mb-1';
+  const field = 'w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]';
+  const label = 'text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5';
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -155,7 +156,7 @@ export default function BorrowerSupportPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="ticket-category" className={label}>{tp('What is it about?')}</label>
-              <select id="ticket-category" value={category} onChange={(e) => setCategory(e.target.value)} className={field}>
+              <SelectField id="ticket-category" value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option value="REPAYMENT_ISSUE">{tp('EMIs and repayments')}</option>
                 <option value="LOAN_APPLICATION">{tp('My loan application')}</option>
                 <option value="DISBURSEMENT">{tp('Loan payout')}</option>
@@ -163,15 +164,15 @@ export default function BorrowerSupportPage() {
                 <option value="CREDIT_BUREAU">{tp('Credit bureau reporting')}</option>
                 <option value="TECHNICAL_SUPPORT">{tp('Signing in or using the site')}</option>
                 <option value="OTHER">{tp('Something else')}</option>
-              </select>
+              </SelectField>
             </div>
 
             <div>
               <label htmlFor="ticket-priority" className={label}>{tp('How urgent is it?')}</label>
-              <select id="ticket-priority" value={priority} onChange={(e) => setPriority(e.target.value)} className={field}>
+              <SelectField id="ticket-priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
                 <option value="NORMAL">{tp('Normal')}</option>
                 <option value="URGENT">{tp("Urgent (overdue EMI or payout blocked)")}</option>
-              </select>
+              </SelectField>
             </div>
           </div>
 

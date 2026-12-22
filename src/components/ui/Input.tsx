@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import { SelectField } from './SelectField';
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -37,15 +38,15 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             aria-describedby={describedBy}
             aria-invalid={Boolean(error)}
             className={cn(
-              'w-full rounded-lg text-xs sm:text-sm bg-white dark:bg-slate-900 border transition-colors',
-              'px-3 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:border-brand-500',
-              'disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed',
+              'w-full min-h-[42px] rounded-xl text-sm bg-[var(--bkc-surface,#ffffff)] border transition-all shadow-[0_1px_2px_rgba(11,31,58,0.04)]',
+              'px-3.5 py-2 text-[var(--bkc-ink,#0e2a47)] placeholder:text-[var(--bkc-muted,#52637a)]/75',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bkc-primary,#0b57d0)]/20 focus-visible:border-[var(--bkc-primary,#0b57d0)]',
+              'disabled:bg-[var(--bkc-surface-alt,#f1f5f9)] disabled:opacity-65 disabled:cursor-not-allowed',
               leftAddon ? 'pl-9' : '',
               rightAddon ? 'pr-9' : '',
               error
-                ? 'border-rose-500 focus-visible:ring-rose-500'
-                : 'border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600',
+                ? 'border-rose-500 focus-visible:ring-rose-500/20 focus-visible:border-rose-500'
+                : 'border-[var(--bkc-rule,#d8e0ea)] hover:border-[var(--bkc-rule-strong,#b9c6d6)]',
               className
             )}
             {...props}
@@ -78,8 +79,8 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
   error?: string;
 }
 
-export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
-  ({ className, label, helperText, error, id, children, disabled, ...props }, ref) => {
+export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
+  ({ className, label, helperText, error, id, children, disabled, value, defaultValue, onChange, name, required, title, ...props }, _ref) => {
     const generatedId = React.useId();
     const selectId = id || generatedId;
     const helperId = helperText ? `${selectId}-help` : undefined;
@@ -87,38 +88,38 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     const describedBy = [errorId, helperId].filter(Boolean).join(' ') || undefined;
 
     return (
-      <div className="w-full space-y-1">
+      <div className="w-full space-y-1.5">
         {label && (
-          <label htmlFor={selectId} className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <label htmlFor={selectId} className="block text-xs font-semibold text-[var(--bkc-ink,#0e2a47)]">
             {label}
           </label>
         )}
-        <select
-          ref={ref}
+        <SelectField
           id={selectId}
+          name={name}
+          value={value !== undefined ? (Array.isArray(value) ? value[0] : value) : undefined}
+          defaultValue={defaultValue !== undefined ? (Array.isArray(defaultValue) ? defaultValue[0] : defaultValue) : undefined}
+          onChange={onChange as any}
           disabled={disabled}
+          required={required}
+          title={title}
+          aria-label={props['aria-label']}
+          aria-labelledby={props['aria-labelledby']}
           aria-describedby={describedBy}
           aria-invalid={Boolean(error)}
           className={cn(
-            'w-full rounded-lg text-xs sm:text-sm bg-white dark:bg-slate-900 border transition-colors',
-            'px-3 py-2 text-slate-900 dark:text-slate-100',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:border-brand-500',
-            'disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed',
-            error
-              ? 'border-rose-500 focus-visible:ring-rose-500'
-              : 'border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600',
+            error && 'border-rose-500 focus-visible:border-rose-500 focus-visible:ring-rose-500/20',
             className
           )}
-          {...props}
         >
           {children}
-        </select>
+        </SelectField>
         {error ? (
           <p id={errorId} role="alert" className="text-xs font-semibold text-rose-500">
             {error}
           </p>
         ) : helperText ? (
-          <p id={helperId} className="text-xs text-slate-500 dark:text-slate-400">
+          <p id={helperId} className="text-xs text-[var(--bkc-muted,#52637a)]">
             {helperText}
           </p>
         ) : null}

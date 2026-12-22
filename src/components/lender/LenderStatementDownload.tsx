@@ -1,5 +1,6 @@
 'use client';
 import { useI18n } from '@/lib/i18n/client';
+import { SelectField } from '@/components/ui/SelectField';
 
 // Phase 73: download the lender's own statement for a date range (CSV, built on the server from
 // recorded pay-ins, refunds and payouts), and open the yearly interest certificate.
@@ -51,11 +52,12 @@ export function LenderStatementDownload() {
         <h2 className="text-base font-semibold text-ink dark:text-white">{tp('Interest certificate')}</h2>
         <p className="text-sm text-ink-muted">{tp("Interest paid to your bank account in a financial year (April to March), loan by loan, for your tax return.")}</p>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-sm text-ink-soft">{tp('Financial year')}
-            <select value={fy} onChange={(e) => setFy(e.target.value)} className="block mt-1 px-3 py-2 rounded-lg border border-rule dark:border-slate-700 bg-white dark:bg-slate-800 text-ink dark:text-white">
+          <div className="min-w-[160px] space-y-1">
+            <label htmlFor="stmt-fy" className="block text-xs font-semibold text-[var(--bkc-ink)]">{tp('Financial year')}</label>
+            <SelectField id="stmt-fy" value={fy} onChange={(e) => setFy(e.target.value)}>
               {fys.map((f) => <option key={f} value={f}>{tp('FY')} {f}</option>)}
-            </select>
-          </label>
+            </SelectField>
+          </div>
           <Link href={`/lender/transactions/interest-certificate?fy=${fy}`} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold border border-brand-600 text-brand-700 hover:bg-brand-50 dark:text-brand-300">
             <FileText className="w-4 h-4" aria-hidden="true" /> {tp('View certificate')}
           </Link>

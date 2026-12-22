@@ -1,6 +1,7 @@
 'use client';
 import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
+import { SelectField } from '@/components/ui/SelectField';
 
 // =============================================================================
 // Bankscart Lender Support & Grievance Redressal Portal
@@ -148,13 +149,13 @@ export default function LenderSupportPage() {
           )}
 
           <form onSubmit={handleSubmitTicket} className="space-y-4 text-xs">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">{tp('Inquiry Category')}</label>
-                <select
+                <label htmlFor="ls-cat" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Inquiry Category')}</label>
+                <SelectField
+                  id="ls-cat"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 >
                   <option value="ESCROW_DISBURSEMENT">{tp('Commitments, escrow and payouts to borrowers')}</option>
                   <option value="REPAYMENT_ALLOCATION">{tp('Repayments and my share')}</option>
@@ -163,43 +164,45 @@ export default function LenderSupportPage() {
                   <option value="DATA_PRIVACY_DPDP">{tp("My data and consents (DPDP Act 2023)")}</option>
                   <option value="UNAUTHORIZED_DISCLOSURE">{tp('Unauthorized Disclosure Concern')}</option>
                   <option value="OTHER">{tp('General Operational Inquiry')}</option>
-                </select>
+                </SelectField>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">{tp('Priority')}</label>
-                <select
+                <label htmlFor="ls-pri" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Priority')}</label>
+                <SelectField
+                  id="ls-pri"
                   value={priority}
                   onChange={(e) => setPriority(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 >
                   <option value="NORMAL">{tp('Normal')}</option>
                   <option value="HIGH">{tp('High')}</option>
                   <option value="URGENT">{tp('Urgent')}</option>
-                </select>
+                </SelectField>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">{tp('Subject')}</label>
+              <label htmlFor="ls-sub" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Subject')}</label>
               <input
+                id="ls-sub"
                 type="text"
                 placeholder={tp('Brief summary of your inquiry')}
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 required
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">{tp('Detailed Description')}</label>
+              <label htmlFor="ls-desc" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Detailed Description')}</label>
               <textarea
+                id="ls-desc"
                 rows={4}
                 placeholder={tp('Provide complete details including commitment UUID, agreement number, or UDIN reference...')}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]"
               />
             </div>
 

@@ -1,6 +1,7 @@
 'use client';
 import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
+import { SelectField } from '@/components/ui/SelectField';
 
 // =============================================================================
 // Bankscart Lender Profile & Investor Governance
@@ -253,48 +254,47 @@ export default function LenderProfilePage() {
             </div>
 
             <div>
-              <label htmlFor="lp-nominee" className="block text-sm font-medium text-ink-soft mb-1">{tp("Nominee's full name")}</label>
+              <label htmlFor="lp-nominee" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp("Nominee's full name")}</label>
               <input
                 id="lp-nominee"
                 type="text"
                 placeholder={tp('e.g. Priya Sharma')}
                 value={nomineeName}
                 onChange={(e) => setNomineeName(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="lp-rel" className="block text-sm font-medium text-ink-soft mb-1">{tp('Relationship')}</label>
-                <select
+                <label htmlFor="lp-rel" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Relationship')}</label>
+                <SelectField
                   id="lp-rel"
                   value={nomineeRelationship}
                   onChange={(e) => setNomineeRelationship(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
                 >
                   <option value="">{tp('Choose…')}</option>
                   <option value="SPOUSE">{tp('Spouse')}</option>
                   <option value="CHILD">{tp('Child')}</option>
                   <option value="PARENT">{tp('Parent')}</option>
                   <option value="SIBLING">{tp('Sibling')}</option>
-                </select>
+                </SelectField>
               </div>
               <div>
-                <label htmlFor="lp-ncontact" className="block text-sm font-medium text-ink-soft mb-1">{tp("Nominee's phone")}</label>
+                <label htmlFor="lp-ncontact" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp("Nominee's phone")}</label>
                 <input
                   id="lp-ncontact"
-                  type="text"
+                  type="tel"
                   placeholder="+91 98765 43210"
                   value={nomineeContact}
                   onChange={(e) => setNomineeContact(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="lp-outside" className="block text-sm font-medium text-ink-soft mb-1">
+              <label htmlFor="lp-outside" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">
                 P2P lending on other platforms (₹)
               </label>
               <input
@@ -305,27 +305,26 @@ export default function LenderProfilePage() {
                 value={outsideExposureRupees}
                 onChange={(e) => setOutsideExposureRupees(e.target.value)}
                 placeholder="0"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]"
               />
-              <span id="lp-outside-help" className="text-sm text-ink-muted mt-0.5 block">
+              <span id="lp-outside-help" className="text-xs text-[var(--bkc-muted)] mt-1 block">
                 {tp('What you have lent on other P2P platforms. It counts towards your overall limit.')}
               </span>
             </div>
 
             <div>
-              <label htmlFor="lp-risk" className="block text-sm font-medium text-ink-soft mb-1">{tp('Your risk appetite')}</label>
-              <select
+              <label htmlFor="lp-risk" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Your risk appetite')}</label>
+              <SelectField
                 id="lp-risk"
                 aria-describedby="lp-risk-help"
                 value={riskProfile}
                 onChange={(e) => setRiskProfile(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
               >
                 <option value="CONSERVATIVE">{tp("Cautious (mostly grade A)")}</option>
                 <option value="MODERATE">{tp("Balanced (grades A and B)")}</option>
                 <option value="AGGRESSIVE">{tp("Adventurous (all grades, including higher risk)")}</option>
-              </select>
-              <span id="lp-risk-help" className="text-sm text-ink-muted mt-0.5 block">
+              </SelectField>
+              <span id="lp-risk-help" className="text-xs text-[var(--bkc-muted)] mt-1 block">
                 {tp('For your own reference. It never picks or funds loans for you.')}
               </span>
             </div>

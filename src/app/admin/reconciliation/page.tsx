@@ -1,5 +1,7 @@
 'use client';
 
+import { SelectField } from '@/components/ui/SelectField';
+
 // =============================================================================
 // Escrow Reconciliation (Phase 65K) — operations screen over the Phase 65H reconciliation API.
 //   Maker: import the bank statement (or, in sandbox only, generate it), run reconciliation, propose
@@ -179,14 +181,13 @@ export default function AdminReconciliationPage() {
           <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-wrap items-end gap-3 text-xs">
             <label className="space-y-1">
               <span className="block font-semibold">Escrow account</span>
-              <select value={accountId} onChange={(e) => { setAccountId(e.target.value); setRunId(null); setItems([]); }}
-                className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-1.5">
+              <SelectField size="sm" value={accountId} onChange={(e) => { setAccountId(e.target.value); setRunId(null); setItems([]); }} className="w-auto min-w-[240px]" aria-label="Escrow account">
                 {accounts.map((a) => <option key={a.id} value={a.id}>{a.label} — {a.accountNumberMasked}</option>)}
-              </select>
+              </SelectField>
             </label>
             <label className="space-y-1">
               <span className="block font-semibold">Business date (IST)</span>
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-1.5" />
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="min-h-[36px] rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] px-3 py-1.5 text-xs text-[var(--bkc-ink)]" />
             </label>
             <div className="flex flex-wrap gap-2">
               {isMaker && env === 'SANDBOX' && (

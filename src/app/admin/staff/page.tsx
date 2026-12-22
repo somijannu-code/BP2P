@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { SelectField } from '@/components/ui/SelectField';
 import {
   AdminPageHeader,
   AdminStatusBadge,
@@ -95,14 +96,14 @@ export default function AdminStaffControlPage() {
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 text-xs">
         <h3 className="font-bold">Provision Privileged Staff Account (ADMIN Only)</h3>
         <form onSubmit={handleProvision} className="grid grid-cols-1 sm:grid-cols-5 gap-2">
-          <input type="text" placeholder="Display name (e.g. Priya Sharma)" aria-label="Display name" maxLength={80} value={newName} onChange={(e) => setNewName(e.target.value)} className="px-3 py-2 rounded-lg border bg-slate-50 dark:bg-slate-800" />
-          <input type="email" placeholder="staff@bankscart.test" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} required className="px-3 py-2 rounded-lg border bg-slate-50 dark:bg-slate-800" />
-          <input type="password" placeholder="Strong password (12+ chars)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required className="px-3 py-2 rounded-lg border bg-slate-50 dark:bg-slate-800" />
-          <select value={newRole} onChange={(e) => setNewRole(e.target.value)} className="px-3 py-2 rounded-lg border bg-slate-50 dark:bg-slate-800">
+          <input type="text" placeholder="Display name (e.g. Priya Sharma)" aria-label="Display name" maxLength={80} value={newName} onChange={(e) => setNewName(e.target.value)} className="min-h-[42px] px-3 py-2 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-sm text-[var(--bkc-ink)]" />
+          <input type="email" placeholder="staff@bankscart.test" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} required className="min-h-[42px] px-3 py-2 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-sm text-[var(--bkc-ink)]" />
+          <input type="password" placeholder="Strong password (12+ chars)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required className="min-h-[42px] px-3 py-2 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-sm text-[var(--bkc-ink)]" />
+          <SelectField value={newRole} onChange={(e) => setNewRole(e.target.value)} aria-label="Staff role">
             {(data.roleMatrix || []).map((r: any) => (
               <option key={r.role} value={r.role}>{r.label || adminLabel(r.role)}</option>
             ))}
-          </select>
+          </SelectField>
           <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Provision Account</button>
         </form>
       </div>

@@ -11,6 +11,7 @@ import { apiError } from '@/lib/client/api-error';
 import { useLenderKycVerified } from '@/lib/client/use-lender-kyc';
 import { PRICING_POLICY_NOTICE } from '@/lib/pricing/draft-pricing-policy';
 import React, { useState, useEffect, useCallback } from 'react';
+import { SelectField } from '@/components/ui/SelectField';
 import Link from 'next/link';
 import {
   LenderPageHeader,
@@ -203,34 +204,32 @@ export default function LenderMarketplacePage() {
               placeholder={tp('e.g. Debt consolidation')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
+              className="w-full min-h-[42px] pl-9 pr-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="mk-grade" className="block text-sm font-medium text-ink-soft mb-1">{tp('Risk grade')}</label>
-          <select
+          <label htmlFor="mk-grade" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Risk grade')}</label>
+          <SelectField
             id="mk-grade"
             value={riskGrade}
             onChange={(e) => setRiskGrade(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
             <option value="ALL">{tp('All grades')}</option>
             <option value="GRADE_A">{tp('Grade A (lowest risk)')}</option>
             <option value="GRADE_B">{tp('Grade B (low risk)')}</option>
             <option value="GRADE_C">{tp('Grade C (moderate risk)')}</option>
             <option value="GRADE_D">{tp('Grade D (higher risk)')}</option>
-          </select>
+          </SelectField>
         </div>
 
         <div>
-          <label htmlFor="mk-tenure" className="block text-sm font-medium text-ink-soft mb-1">{tp('Length')}</label>
-          <select
+          <label htmlFor="mk-tenure" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Length')}</label>
+          <SelectField
             id="mk-tenure"
             value={tenure}
             onChange={(e) => setTenure(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
             <option value="ALL">{tp('Any length')}</option>
             <option value="3">{tp('3 months')}</option>
@@ -238,16 +237,15 @@ export default function LenderMarketplacePage() {
             <option value="12">{tp('12 months')}</option>
             <option value="24">{tp('24 months')}</option>
             <option value="36">{tp('36 months')}</option>
-          </select>
+          </SelectField>
         </div>
 
         <div>
-          <label htmlFor="mk-sort" className="block text-sm font-medium text-ink-soft mb-1">{tp('Sort by')}</label>
-          <select
+          <label htmlFor="mk-sort" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Sort by')}</label>
+          <SelectField
             id="mk-sort"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
             <option value="created_at">{tp('Newest first')}</option>
             <option value="interest_rate_bps">{tp('Highest interest rate')}</option>
@@ -255,7 +253,7 @@ export default function LenderMarketplacePage() {
             <option value="tenure_months">{tp('Shortest length')}</option>
             <option value="funding_pct">{tp('Most funded')}</option>
             <option value="internal_score">{tp('Highest platform score')}</option>
-          </select>
+          </SelectField>
         </div>
 
         <div className="sm:col-span-2 xl:col-span-4 flex flex-wrap items-center justify-between gap-2">
@@ -296,30 +294,27 @@ export default function LenderMarketplacePage() {
               </div>
             </fieldset>
             <div>
-              <label htmlFor="mk-income" className="block text-sm font-medium text-ink-soft mb-1">{tp('Borrower monthly income')}</label>
-              <select id="mk-income" value={incomeBand} onChange={(e) => setIncomeBand(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white">
+              <label htmlFor="mk-income" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Borrower monthly income')}</label>
+              <SelectField id="mk-income" value={incomeBand} onChange={(e) => setIncomeBand(e.target.value)}>
                 <option value="ALL">{tp('Any income')}</option>
                 {INCOME_BRACKETS.map((b) => <option key={b} value={b}>{b}</option>)}
-              </select>
+              </SelectField>
             </div>
             <div>
-              <label htmlFor="mk-purpose" className="block text-sm font-medium text-ink-soft mb-1">{tp('Purpose')}</label>
-              <select id="mk-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white">
+              <label htmlFor="mk-purpose" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Purpose')}</label>
+              <SelectField id="mk-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)}>
                 <option value="ALL">{tp('Any purpose')}</option>
                 {PURPOSES.map(([v, label]) => <option key={v} value={v}>{tp(label)}</option>)}
-              </select>
+              </SelectField>
             </div>
             <div>
-              <label htmlFor="mk-funding" className="block text-sm font-medium text-ink-soft mb-1">{tp('Funded so far')}</label>
-              <select id="mk-funding" value={funding} onChange={(e) => setFunding(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white">
+              <label htmlFor="mk-funding" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Funded so far')}</label>
+              <SelectField id="mk-funding" value={funding} onChange={(e) => setFunding(e.target.value)}>
                 <option value="ALL">{tp('Any')}</option>
                 <option value="NEW">{tp('Under 25%')}</option>
                 <option value="MID">{tp('25% to 75%')}</option>
                 <option value="NEAR">{tp('Over 75%')}</option>
-              </select>
+              </SelectField>
             </div>
           </>
         )}

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { SelectField } from '@/components/ui/SelectField';
 import {
   AdminPageHeader,
   AdminStatusBadge,
@@ -110,11 +111,12 @@ export default function AdminKycOperationsPage() {
 
       <div className="flex items-center gap-3 text-sm">
         <label htmlFor="kyc-status" className="text-ink-muted">Show</label>
-        <select
+        <SelectField
           id="kyc-status"
+          size="sm"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+          className="w-auto min-w-[190px]"
         >
           <option value="">All checks</option>
           <option value="PENDING">Pending</option>
@@ -122,7 +124,7 @@ export default function AdminKycOperationsPage() {
           <option value="VERIFIED">Verified</option>
           <option value="REJECTED">Rejected</option>
           <option value="FAILED">Failed</option>
-        </select>
+        </SelectField>
       </div>
 
       {loading ? (

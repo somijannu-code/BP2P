@@ -1,6 +1,7 @@
 'use client';
 import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
+import { SelectField } from '@/components/ui/SelectField';
 
 // =============================================================================
 // Bankscart Lender Document Vault Portal
@@ -157,18 +158,18 @@ export default function LenderDocumentsPage() {
 
         <form onSubmit={handleUploadSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">{tp('Document Category')}</label>
-            <select
+            <label htmlFor="ldoc-category" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Document Category')}</label>
+            <SelectField
+              id="ldoc-category"
               value={documentType}
               onChange={(e) => setDocumentType(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
               <option value="CA_NETWORTH_CERTIFICATE">{tp("CA net-worth certificate (to raise your limit)")}</option>
               <option value="PAN_CARD">{tp('PAN Card Copy')}</option>
               <option value="BANK_STATEMENT">{tp('Bank Statement / Cancelled Cheque')}</option>
               <option value="ITR_V">{tp("Income Tax Return (ITR-V)")}</option>
               <option value="PASSPORT">{tp('Passport / Identity Proof')}</option>
-            </select>
+            </SelectField>
           </div>
 
           <div>

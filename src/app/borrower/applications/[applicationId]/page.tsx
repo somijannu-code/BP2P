@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { apiError } from '@/lib/client/api-error';
+import { SelectField } from '@/components/ui/SelectField';
 import { formatIndiaDate, statusLabel, formatInr } from '@/lib/ui/format';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -534,20 +535,20 @@ export default function ApplicationDetailPage() {
               {tp('Are you sure you wish to withdraw application #')}{refNumber}? This action is irreversible. The listing will be immediately removed from the marketplace.
             </p>
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="withdraw-reason" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
                 {tp('Reason for Withdrawal')}
               </label>
-              <select
+              <SelectField
+                id="withdraw-reason"
                 value={withdrawReason}
                 onChange={(e) => setWithdrawReason(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
               >
                 <option value="Change of financial plans">{tp('Change of financial plans')}</option>
                 <option value="Secured alternate financing">{tp('Secured alternate financing')}</option>
                 <option value="Requested amount no longer needed">{tp('Requested amount no longer needed')}</option>
                 <option value="Terms not acceptable">{tp('Terms not acceptable')}</option>
                 <option value="Other">{tp('Other')}</option>
-              </select>
+              </SelectField>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">

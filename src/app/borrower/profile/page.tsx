@@ -1,6 +1,7 @@
 'use client';
 import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
+import { SelectField } from '@/components/ui/SelectField';
 
 // =============================================================================
 // Bankscart Borrower Profile & Settings Editor
@@ -219,30 +220,32 @@ export default function BorrowerProfilePage() {
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="bp-legal-name" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
                 {tp('Full Legal Name')}
               </label>
               <input
+                id="bp-legal-name"
                 type="text"
                 value={formData.legalName}
                 readOnly
                 aria-describedby="legal-name-help"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white cursor-not-allowed"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface-alt)] text-[var(--bkc-muted)] cursor-not-allowed"
               />
-              <p id="legal-name-help" className="mt-1 text-xs text-slate-500">
+              <p id="legal-name-help" className="mt-1 text-xs text-[var(--bkc-muted)]">
                 {tp('Taken from your verified PAN and Aadhaar. To correct it, raise a request in Support.')}
               </p>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="bp-phone" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
                 {tp('Contact Phone Number')}
               </label>
               <input
-                type="text"
+                id="bp-phone"
+                type="tel"
                 value={formData.phone}
                 onChange={(e) => setFormData((p) => ({ ...p, phone: e.target.value }))}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]"
               />
             </div>
           </div>
@@ -264,58 +267,60 @@ export default function BorrowerProfilePage() {
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="bp-employment-type" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
                 {tp('Employment Type')}
               </label>
-              <select
+              <SelectField
+                id="bp-employment-type"
                 value={formData.employmentType}
                 onChange={(e) => setFormData((p) => ({ ...p, employmentType: e.target.value }))}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
               >
                 <option value="">{tp('— Not given —')}</option>
                 <option value="SALARIED">{tp('Salaried')}</option>
                 <option value="SELF_EMPLOYED_PROFESSIONAL">{tp('Self-Employed Professional')}</option>
                 <option value="BUSINESS_OWNER">{tp('Business Owner / Partner')}</option>
-              </select>
+              </SelectField>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="bp-residential-status" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
                 {tp('Your home')}
               </label>
-              <select
+              <SelectField
+                id="bp-residential-status"
                 value={formData.residentialStatus}
                 onChange={(e) => setFormData((p) => ({ ...p, residentialStatus: e.target.value }))}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
               >
                 <option value="">{tp('— Not given —')}</option>
                 <option value="OWNED">{tp('I own it')}</option>
                 <option value="RENTED">{tp('I rent it')}</option>
                 <option value="PARENTAL">{tp('I live with family')}</option>
-              </select>
+              </SelectField>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="bp-employer-name" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
                 {tp('Employer / Business Name')}
               </label>
               <input
+                id="bp-employer-name"
                 type="text"
                 value={formData.employerName}
                 onChange={(e) => setFormData((p) => ({ ...p, employerName: e.target.value }))}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="bp-monthly-income" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
                 {tp("Net Monthly In-Hand (₹)")}
               </label>
               <input
+                id="bp-monthly-income"
                 type="number"
                 value={formData.monthlyIncome}
                 onChange={(e) => setFormData((p) => ({ ...p, monthlyIncome: e.target.value }))}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]"
               />
             </div>
 

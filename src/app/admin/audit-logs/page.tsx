@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { SelectField } from '@/components/ui/SelectField';
 import {
   AdminPageHeader,
   AdminErrorState,
@@ -53,12 +54,12 @@ export default function AdminAuditLogsPage() {
       />
 
       <div className="flex flex-wrap gap-2 text-xs">
-        <select value={source} onChange={(e) => { setPage(1); setSource(e.target.value as any); }} className="px-3 py-1.5 rounded-lg border bg-white dark:bg-slate-900">
+        <SelectField size="sm" value={source} onChange={(e) => { setPage(1); setSource(e.target.value as any); }} className="w-auto min-w-[210px]" aria-label="Audit log source">
           <option value="platform">Platform Audit Events</option>
           <option value="auth">Authentication Audit Events</option>
-        </select>
-        <input type="text" placeholder="Filter by actor role..." value={roleFilter} onChange={(e) => { setPage(1); setRoleFilter(e.target.value); }} className="px-3 py-1.5 rounded-lg border bg-white dark:bg-slate-900" />
-        <input type="text" placeholder="Filter by action type..." value={actionFilter} onChange={(e) => { setPage(1); setActionFilter(e.target.value); }} className="px-3 py-1.5 rounded-lg border bg-white dark:bg-slate-900" />
+        </SelectField>
+        <input type="text" placeholder="Filter by actor role..." value={roleFilter} onChange={(e) => { setPage(1); setRoleFilter(e.target.value); }} className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-xs text-[var(--bkc-ink)]" />
+        <input type="text" placeholder="Filter by action type..." value={actionFilter} onChange={(e) => { setPage(1); setActionFilter(e.target.value); }} className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-xs text-[var(--bkc-ink)]" />
       </div>
 
       {loading ? (
