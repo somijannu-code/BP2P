@@ -4,6 +4,7 @@
 import { errorTextInUiLang } from '@/lib/ui/friendly-error';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 export default function ResetPasswordPage() {
@@ -77,8 +78,14 @@ export default function ResetPasswordPage() {
   const input = 'w-full rounded-lg border border-rule dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm';
 
   return (
-    <main className="min-h-[70vh] flex items-center justify-center px-4 py-16 bg-paper dark:bg-slate-950">
-      <div className="w-full max-w-md rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+    <main className="min-h-screen flex items-center justify-center px-4 py-12 bg-paper dark:bg-[#0B0F19]">
+      <div className="w-full max-w-md space-y-5">
+        <div className="flex justify-center">
+          <Link href="/" aria-label="Bankscart home" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+            <BankscartLogo variant="full" size="md" />
+          </Link>
+        </div>
+        <div className="rounded-2xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4 shadow-sm">
         {!ready ? null : done ? (
           <>
             <h1 className="text-2xl font-semibold text-ink dark:text-white">Password changed</h1>
@@ -121,6 +128,7 @@ export default function ResetPasswordPage() {
             </Link>
           </form>
         )}
+      </div>
       </div>
     </main>
   );

@@ -1,6 +1,8 @@
 import React from 'react';
+import Link from 'next/link';
 import { Scale, Landmark, ShieldAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/rbi-disclosures';
 import { BankscartLogo } from '../brand/BankscartLogo';
 
 // Public grievance contact; set NEXT_PUBLIC_GRIEVANCE_EMAIL (mirrors GRIEVANCE_EMAIL) before launch.
@@ -23,8 +25,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 // 2025, paragraphs 46 and 51–53), laid out as three short, scannable columns.
 export function Footer({ openGrievance }: FooterProps) {
   return (
-    <footer className="mt-12 border-t border-rule dark:border-slate-800/80 bg-white dark:bg-[#0B0F19] py-10 text-sm">
-      <div className="mx-auto max-w-7xl space-y-8 px-4 sm:px-6 lg:px-8">
+    <footer className="mt-16 border-t border-rule dark:border-slate-800/80 bg-white dark:bg-[#0B0F19] py-12 text-sm">
+      <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
           <div className="flex items-center gap-3">
             <BankscartLogo variant="mark" size="md" />
@@ -37,9 +39,15 @@ export function Footer({ openGrievance }: FooterProps) {
             <Badge variant="warning" size="sm" dot>
               Sandbox preview — no real money
             </Badge>
-            <a href="/login" className="text-ink-muted hover:text-ink hover:underline dark:text-slate-400">
+            <Link href="/portfolio-performance" className="font-medium text-brand-700 hover:underline dark:text-brand-400">
+              Portfolio performance
+            </Link>
+            <Link href="/help" className="font-medium text-brand-700 hover:underline dark:text-brand-400">
+              Help centre
+            </Link>
+            <Link href="/login" className="text-ink-muted hover:text-ink hover:underline dark:text-slate-400">
               Staff sign in
-            </a>
+            </Link>
           </div>
         </div>
 
@@ -67,7 +75,7 @@ export function Footer({ openGrievance }: FooterProps) {
               <button
                 type="button"
                 onClick={openGrievance}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700 transition-colors shadow-sm shadow-brand-600/15 cursor-pointer"
               >
                 Make a complaint
               </button>
@@ -106,9 +114,13 @@ export function Footer({ openGrievance }: FooterProps) {
           </section>
         </div>
 
-        <div className="flex flex-col items-center justify-between gap-2 border-t border-rule pt-4 text-xs text-ink-muted sm:flex-row dark:border-slate-800/60">
-          <p>© {new Date().getFullYear()} Bankscart. All rights reserved.</p>
-          <p>Preview before registration — Bankscart is not yet registered with the RBI. Rules: RBI NBFC-P2P Directions, 2025, paragraphs 34, 46 and 51–53.</p>
+        <div className="space-y-2 border-t border-rule pt-4 text-xs leading-relaxed text-ink-muted dark:border-slate-800/60 dark:text-slate-400">
+          <p>{REGISTERED_NAME_LINE}</p>
+          <p>{RBI_CAVEAT}</p>
+          <div className="flex flex-col items-start justify-between gap-1 pt-1 sm:flex-row sm:items-center">
+            <p>© {new Date().getFullYear()} Bankscart. All rights reserved.</p>
+            <p>Preview before registration — Bankscart is not yet registered with the RBI. Rules: RBI NBFC-P2P Directions, 2025, paragraphs 34, 46 and 51–53.</p>
+          </div>
         </div>
       </div>
     </footer>

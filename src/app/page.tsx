@@ -20,10 +20,17 @@ function initialParam(name: string): string | null {
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<string>(() => initialParam('tab') || 'public_overview');
+  const [onboardingRole, setOnboardingRole] = useState<'BORROWER' | 'LENDER' | undefined>(undefined);
   const [showGrievance, setShowGrievance] = useState<boolean>(() => {
     const v = initialParam('support') || initialParam('grievance');
     return v === 'open' || v === 'true';
   });
+
+  const startOnboarding = useCallback((role?: 'BORROWER' | 'LENDER') => {
+    setOnboardingRole(role);
+    setActiveTab('onboarding_flow');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const redirectIfSignedIn = useCallback(async (): Promise<boolean> => {
     try {
@@ -51,18 +58,34 @@ export default function Home() {
   return (
     <>
       <CustomerGrievanceModal isOpen={showGrievance} onClose={() => setShowGrievance(false)} participantRole="PUBLIC" />
-      <AppShell activeTab={activeTab} setActiveTab={setActiveTab} openGrievance={() => setShowGrievance(true)}>
+      <AppShell
+        activeTab={activeTab}
+        setActiveTab={(tab) => {
+          if (tab === 'onboarding_flow') setOnboardingRole(undefined);
+          setActiveTab(tab);
+        }}
+        openGrievance={() => setShowGrievance(true)}
+      >
         {activeTab === 'onboarding_flow' ? (
           <CustomerOnboardingFlow
+            key={onboardingRole || 'ENTRY'}
+            initialRole={onboardingRole}
+            initialScreen={onboardingRole ? 'REGISTER' : 'ENTRY'}
             onCompleted={() => {
               redirectIfSignedIn().then((redirected) => {
                 if (!redirected) setActiveTab('public_overview');
               });
             }}
-            onCancel={() => setActiveTab('public_overview')}
+            onCancel={() => {
+              setOnboardingRole(undefined);
+              setActiveTab('public_overview');
+            }}
           />
         ) : (
-          <PublicLandingView setActiveTab={setActiveTab} />
+          <PublicLandingView
+            onStartOnboarding={startOnboarding}
+            openGrievance={() => setShowGrievance(true)}
+          />
         )}
       </AppShell>
     </>

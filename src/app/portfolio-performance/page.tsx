@@ -6,6 +6,7 @@
 
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { PostgresConnectionManager } from '@/db/client';
 import { portfolioPerformance, RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/portfolio-performance';
 
@@ -45,7 +46,7 @@ export default async function PortfolioPerformancePage() {
   return (
     <main id="main" className="mx-auto max-w-5xl space-y-8 px-4 py-10 sm:px-6">
       <header className="space-y-2">
-        <p className="text-sm font-medium text-brand-700 dark:text-brand-300"><Link href="/" className="hover:underline">Bankscart</Link></p>
+        <p><Link href="/" aria-label="Bankscart home" className="inline-flex rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"><BankscartLogo variant="full" size="sm" /></Link></p>
         <h1 className="text-3xl font-semibold text-ink dark:text-white">Portfolio performance</h1>
         <p className="text-ink-soft dark:text-slate-300">
           How loans arranged on Bankscart are being repaid, published every month. Figures are for the whole book, not for any one lender, and are worked out from recorded repayments.

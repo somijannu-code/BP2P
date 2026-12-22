@@ -1,4 +1,5 @@
 @import '@fontsource-variable/anek-latin/standard.css';
+@import '../styles/tokens.css';
 
 @tailwind base;
 @tailwind components;
@@ -63,4 +64,14 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #9fb1c6;
+}
+
+/* Open Ledger architectural dot-grid backdrop */
+.ledger-grid-bg {
+  background-image: radial-gradient(rgba(14, 42, 71, 0.1) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.dark .ledger-grid-bg {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
 }

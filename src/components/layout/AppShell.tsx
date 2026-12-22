@@ -15,9 +15,9 @@ interface AppShellProps {
 
 export function AppShell({ activeTab, setActiveTab, openGrievance, children }: AppShellProps) {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen flex flex-col bg-paper dark:bg-[#0B0F19] text-ink dark:text-slate-100 transition-colors">
       <Header activeTab={activeTab} setActiveTab={setActiveTab} openGrievance={openGrievance} />
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">{children}</main>
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 overflow-x-clip">{children}</main>
       <Footer openGrievance={openGrievance} />
     </div>
   );
