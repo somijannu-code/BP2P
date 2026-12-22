@@ -5,7 +5,7 @@ import { useI18n } from '@/lib/i18n/client';
 // exposure for one listing. Information only (Model A): nothing here suggests or chooses a loan.
 import React, { useEffect, useState } from 'react';
 import { humanizeCode, formatInrFromPaise } from '@/lib/ui/format';
-import { Info, Receipt, Users, PieChart } from 'lucide-react';
+import { Info, ReceiptIndianRupee, Users, PieChart } from 'lucide-react';
 
 const rupees = (paise: string | number | null | undefined) => formatInrFromPaise(paise || 0);
 
@@ -88,7 +88,7 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
       </section>
 
       <section className={card} aria-labelledby="li-fees">
-        <h2 id="li-fees" className={heading}><Receipt className="w-5 h-5 text-brand-600" aria-hidden="true" /> {tp('Fees, before you decide')}</h2>
+        <h2 id="li-fees" className={heading}><ReceiptIndianRupee className="w-5 h-5 text-brand-600" aria-hidden="true" /> {tp('Fees, before you decide')}</h2>
         <dl className="divide-y divide-rule dark:divide-slate-800">
           <Row label={tp('Fee charged to you')} value={fees.lender.amountText} />
           <Row label={tp('Fee charged to the borrower')} value={`${(fees.borrower.feeBps / 100).toFixed(2)}% + ${fees.borrower.gstPct}% GST = ${rupees(fees.borrower.amountPaise)}`} />

@@ -18,7 +18,7 @@ import {
   LenderErrorState,
 } from '@/components/lender/LenderComponents';
 import {
-  Receipt,
+  ReceiptIndianRupee,
   TrendingUp,
   Calendar,
   Clock,
@@ -127,7 +127,7 @@ export default function LenderRepaymentsPage() {
           label={tp('Principal Recovered')}
           value={formatInr(principalReceivedRupees)}
           subtext={tp('Sandbox figure, no real money')}
-          icon={<Receipt className="w-5 h-5" />}
+          icon={<ReceiptIndianRupee className="w-5 h-5" />}
         />
         <LenderStatCard
           label={tp('Interest Earned')}
@@ -164,7 +164,7 @@ export default function LenderRepaymentsPage() {
             description={tp('Once a loan you funded starts repaying, your share of each EMI appears here.')}
             actionText="Browse Marketplace"
             actionHref="/lender/marketplace"
-            icon={<Receipt className="w-6 h-6" />}
+            icon={<ReceiptIndianRupee className="w-6 h-6" />}
           />
         ) : (
           <div className="overflow-x-auto">

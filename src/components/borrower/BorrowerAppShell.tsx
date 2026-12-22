@@ -10,7 +10,7 @@ import {
   Home,
   FilePlus,
   Wallet,
-  Receipt,
+  ReceiptIndianRupee,
   UserCheck,
 } from 'lucide-react';
 import { PortalShell, PortalNavGroup, PortalNavItem } from '@/components/layout/PortalShell';
@@ -44,7 +44,7 @@ function buildNav(t: T) {
     label: t('nav.b.payShort'),
     short: t('nav.b.payShort'),
     href: '/borrower/repayments',
-    icon: <Receipt />,
+    icon: <ReceiptIndianRupee />,
     matchPrefixes: ['/borrower/repayments'],
   };
   const ACCOUNT: PortalNavItem = {
