@@ -70,6 +70,8 @@ export const ADMIN_PAGE_ACCESS: Record<string, AdminPageAccess> = {
   '/admin/outbox': { roles: ['ADMIN', 'COMPLIANCE'], api: '/api/v1/admin/outbox', note: 'Sandbox only (Phase 82); listed under Settings.' },
   // Phase 87: requests (ADMIN, COMPLIANCE), approvals (ADMIN, COMPLIANCE, OPERATIONS_CHECKER, never the requester), downloads (requester only).
   '/admin/business-continuity': { roles: ['ADMIN', 'COMPLIANCE', 'OPERATIONS_CHECKER', 'AUDITOR'], api: '/api/v1/admin/bcp-register', note: 'Auditors see counts, totals and fingerprints only; they cannot request, approve or download.' },
+  // Phase 88: the para 75 quarterly return (read only; nothing is filed from the platform).
+  '/admin/regulatory-returns': { roles: ['ADMIN', 'COMPLIANCE', 'AUDITOR', 'FINANCE_OPERATOR'], api: '/api/v1/admin/regulatory-returns/quarterly' },
 };
 
 export interface StaffViewerLike {

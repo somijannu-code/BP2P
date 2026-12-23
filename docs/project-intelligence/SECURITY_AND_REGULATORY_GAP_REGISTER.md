@@ -33,6 +33,7 @@ All categories in `src/lib/compliance/regulatory-evidence-registry.ts` are **PEN
 | eSign provider contract | Not on file |
 | Grievance Redressal Officer / Principal Nodal Officer | "To be appointed" |
 | DPDP compliance record; BCP / DR policy; cybersecurity assessment; vendor and outsourcing agreements | Not on file. The software side of the BCP (para 56/58 servicing register, dual control, encrypted export) is built (Phase 87); the Board-approved plan, the successor servicer and its agreement are not |
+| Quarterly statements to the RBI Regional Office (para 75) | The platform produces the loans, escrow funds and complaints statements (Phase 88; sandbox figures not for filing). The leverage ratio (75(4)) must come from the company accounts. Nothing to file before registration |
 | Statutory NPA prudential norms; TDS on lender interest; fee collection route; T+1 calendar basis; prepayment policy; penal charges | Board/legal decisions pending |
 
 ## C. Compliance confirmations requested

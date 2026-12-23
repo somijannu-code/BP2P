@@ -1,6 +1,6 @@
 # Current Blockers and Next Steps
 
-Updated 23 Dec 2026. Neon (Ohio, USA — to be moved into India, see owner action 0) is on migration 069 (APPLIED_AND_VERIFIED); the whole loan journey was run live on the Neon sandbox on 22 Dec (docs/implementation/phase-85/live-sandbox-journey-2026-12-22.json).
+Updated 23 Dec 2026. Neon (Ohio, USA — to be moved into India, see owner action 0) is on migration 070 (APPLIED_AND_VERIFIED 23 Dec); the whole loan journey was run live on the Neon sandbox on 22 Dec (docs/implementation/phase-85/live-sandbox-journey-2026-12-22.json).
 
 ## Owner actions
 0. **Move the data into India before onboarding anyone else.** RBI's P2P Directions 2025, para 22(10), require platform and participant data on hardware in India; the sandbox database is on Neon in Ohio (USA) and already holds one real person's KYC data. Neon has no Indian region, so create PostgreSQL 17+ in India (Supabase Mumbai is quickest for the sandbox; AWS RDS Mumbai/Hyderabad or Azure Central/South India also work), then run `npx tsx scripts/ops/neon-move-to-india.ts --copy`. Move Upstash to a Mumbai-primary database too. Steps: `docs/operations/DATA_RESIDENCY_INDIA.md`.
@@ -20,6 +20,14 @@ Updated 23 Dec 2026. Neon (Ohio, USA — to be moved into India, see owner actio
 2. Plan major dependency upgrades (React 19, Tailwind 4, ESLint 10, TypeScript 7, ioredis 6, pg 9) — deferred deliberately. Database URLs are already pinned to strict TLS (`withStrictSslMode`), so pg 9 will not weaken certificate checks.
 3. Remaining API-only staff routes are listed (with reasons) in `docs/architecture/UNUSED_ROUTES.md`.
 
+Done on 23 Dec (Phase 88): the RBI quarterly return (RBI P2P Directions 2025, para 75).
+
+- **Admin → RBI quarterly return** produces the statements due at the RBI Regional Office within 15 days after each quarter ends: loans (75(1)), escrow funds (75(2)) and complaints (75(3)), with a CSV copy.
+- Each section checks itself. Loans add up and match the published portfolio figures. Escrow balances are not negative, and every rupee is matched to what it is held for. Complaints add up.
+- The leverage ratio (75(4)) is left to the company accounts.
+- Live on Neon (quarter to 23 Dec): 3 loans paid out (₹60,000), 2 closed (1 by cooling-off exit), ₹36,867.92 outstanding. Escrow 1 holds ₹900, all of it fees withheld at payout. 1 borrower complaint is open. All checks pass (`docs/implementation/phase-88/live-check-2026-12-23.json`).
+- Sandbox figures are marked "not for filing"; nothing is due until registration. Runbook: `docs/operations/RBI_QUARTERLY_RETURN.md`.
+
 Done on 23 Dec (Phase 87): business-continuity servicing register (RBI P2P Directions 2025 paras 9(4), 56, 58).
 
 - **Admin → Business continuity** builds one record of every live loan: terms, agreement text, full schedule, each lender's share and what they are owed, money in transit, escrow balances, and contacts (masked bank and PAN only). It reconciles the record and encrypts it with a one-time key.
@@ -27,7 +35,8 @@ Done on 23 Dec (Phase 87): business-continuity servicing register (RBI P2P Direc
 - Handover to a successor servicer stays blocked until the Board-approved BCP, a servicing agreement and participant consent exist (paras 33, 48).
 - Open a file offline with `scripts/ops/bcp-register-open.ts`.
 - Live preview on Neon: 1 live loan, 2 closed, outstanding principal ₹36,867.92, all checks passed.
-- Owner action: apply migration 070 on Neon (`npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=070`).
+- Migration 070 applied on Neon on 23 Dec. First live drill passed: a register was requested, approved by a second person, downloaded and opened (`docs/implementation/phase-87/live-drill-2026-12-23.json`).
+- Repeat the drill monthly; the compliance centre shows it as overdue after 35 days.
 
 Done on 23 Dec (Phase 86): data residency. `/api/ready`, Admin → Integrations and the staging preflight now say whether the database is in India (from the host name, or a declared `DATABASE_REGION` when the host hides it). New owner-run tool `scripts/ops/neon-move-to-india.ts` copies the Neon sandbox into an Indian PostgreSQL: one consistent snapshot, encrypted backup, single-transaction restore, then a table-by-table, rupee-by-rupee check. Rehearsed on two local PostgreSQL servers with all 69 migrations (`docs/implementation/phase-86/local-rehearsal-2026-12-23.json`). The migration tool and sandbox UAT scripts accept the new database after the move.
 

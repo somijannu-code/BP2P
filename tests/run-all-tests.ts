@@ -179,6 +179,7 @@ import { runPhase84Tests } from './phase-84/security-saved-searches.test';
 import { runPhase85OperationalFixesTests } from './phase-85/operational-fixes.test';
 import { runPhase86DataResidencyTests } from './phase-86/data-residency.test';
 import { runPhase87BcpRegisterTests } from './phase-87/bcp-register.test';
+import { runPhase88QuarterlyReturnTests } from './phase-88/quarterly-return.test';
 import { runReturnsHelperTests } from './unit/returns-helper.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
@@ -370,6 +371,7 @@ async function main() {
     { name: 'Phase 85 fixes from the live sandbox journey', fn: runPhase85OperationalFixesTests },
     { name: 'Phase 86 data stored in India and the verified move tool', fn: runPhase86DataResidencyTests },
     { name: 'Phase 87 business-continuity servicing register', fn: runPhase87BcpRegisterTests },
+    { name: 'Phase 88 RBI quarterly return', fn: runPhase88QuarterlyReturnTests },
     { name: 'Lender returns helper (XIRR & trailing monthly cash flows)', fn: runReturnsHelperTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];

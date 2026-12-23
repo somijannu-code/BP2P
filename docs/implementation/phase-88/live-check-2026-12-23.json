@@ -1,0 +1,56 @@
+{
+  "purpose": "RBI quarterly return (NBFC-P2P Directions 2025, para 75), built from the live Neon sandbox through the running dev server, signed in as admin@sandbox. Counts and totals only.",
+  "ranAt": "2026-12-23T05:30:00Z",
+  "route": "GET /api/v1/admin/regulatory-returns/quarterly",
+  "environment": "SANDBOX (forFiling: false)",
+  "currentQuarter": {
+    "quarter": { "label": "Quarter ended 31 Dec 2026", "start": "2026-10-01", "asOn": "2026-12-23", "complete": false, "dueDate": "2027-01-15" },
+    "status": 200,
+    "checks": { "loans": true, "matchesPublishedBook": true, "escrow": true, "escrowMatchesObligations": true, "complaints": true },
+    "loans": {
+      "outstandingAtStart": { "count": 0, "principalPaise": "0" },
+      "disbursed": { "count": 3, "principalPaise": "6000000" },
+      "closed": { "count": 2, "principalPaise": "2000000", "coolingOffExits": 1 },
+      "writtenOff": { "count": 0, "principalPaise": "0" },
+      "reducedByRepaymentsPaise": "2313208",
+      "outstandingAtEnd": { "count": 1, "principalPaise": "3686792" },
+      "lendersWithOutstanding": 1,
+      "borrowersWithOutstanding": 1
+    },
+    "escrow": {
+      "lenders": { "ledgerAccount": "1001", "openingPaise": "0", "creditsPaise": "6000000", "debitsPaise": "5910000", "closingPaise": "90000" },
+      "borrowers": { "ledgerAccount": "1002", "openingPaise": "0", "creditsPaise": "2369458", "debitsPaise": "2369458", "closingPaise": "0" },
+      "heldFor": { "lendersNotYetLentPaise": "0", "feesWithheldAtPayoutPaise": "90000", "lendersUnmatchedPaise": "0", "repaymentsOwedToLendersPaise": "0", "borrowersUnmatchedPaise": "0" }
+    },
+    "complaints": {
+      "lenders": { "outstandingAtStart": 0, "received": 0, "disposed": 0, "outstandingAtEnd": 0 },
+      "borrowers": { "outstandingAtStart": 0, "received": 1, "disposed": 0, "outstandingAtEnd": 1 },
+      "others": { "outstandingAtStart": 0, "received": 0, "disposed": 0, "outstandingAtEnd": 0 }
+    },
+    "leverageRatio": "not computed: from the company accounts (para 75(4))",
+    "timingMs": { "firstRequestWithDevCompile": 5024, "afterCodeChangeWithDevCompile": 9973, "warm": 1133 }
+  },
+  "previousQuarter": {
+    "quarter": "Quarter ended 30 Sept 2026 (complete, due 2026-10-15)",
+    "status": 200,
+    "result": "every figure zero; the four checks then on the return (loans, matchesPublishedBook, escrow, complaints) passed",
+    "timingMs": 1146
+  },
+  "refused": [
+    { "quarterEnd": "2026-11-30", "status": 400, "code": "VALIDATION_ERROR", "reason": "not a quarter's last day" },
+    { "quarterEnd": "2027-03-31", "status": 400, "code": "VALIDATION_ERROR", "reason": "that quarter has not started yet" }
+  ],
+  "crossChecks": [
+    "Outstanding principal ₹36,867.92 equals the published portfolio figure and the Phase 87 servicing-register preview (docs/implementation/phase-87/live-preview-2026-12-23.json).",
+    "Loan identity: ₹0.00 + ₹60,000.00 disbursed − ₹23,132.08 repaid − ₹0.00 written off = ₹36,867.92.",
+    "The ₹900.00 left in Escrow 1 is entirely fees withheld at payout (ledger account 2003); no lender money is waiting to be lent."
+  ],
+  "screen": "Admin → RBI quarterly return showed the same figures, the 'still running, not final' and 'sandbox, not for filing' notices, and the escrow split. The native quarter picker's arrow overlapped the date, so the screen now uses the shared SelectField dropdown (Business continuity changed the same way).",
+  "notTested": [
+    "filing: no Certificate of Registration",
+    "leverage ratio: from the company accounts, not the platform",
+    "escrow figures against trustee bank statements: no escrow bank yet"
+  ],
+  "personalData": "none: counts and amounts only",
+  "secrets": "none"
+}

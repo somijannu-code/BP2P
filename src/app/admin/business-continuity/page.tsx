@@ -15,6 +15,7 @@ import {
   getAdminCsrfHeaders,
 } from '@/components/admin/AdminComponents';
 import { Card } from '@/components/ui/Card';
+import { SelectField } from '@/components/ui/SelectField';
 import { staffGet, staffPost, StaffApiError } from '@/components/admin/useStaffRole';
 import { formatIndiaDate, formatInrFromPaise, humanizeCode } from '@/lib/ui/format';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
@@ -184,13 +185,13 @@ export default function BusinessContinuityPage() {
             <Card className="p-4 space-y-3">
               <h2 className="text-base font-semibold">Ask for a register</h2>
               <div className="grid md:grid-cols-2 gap-3">
-                <label className="text-sm space-y-1 block">
-                  <span>What it is for</span>
-                  <select value={purpose} onChange={(e) => setPurpose(e.target.value)} className={fieldCls}>
+                <div className="text-sm space-y-1">
+                  <label htmlFor="register-purpose" className="block">What it is for</label>
+                  <SelectField id="register-purpose" size="sm" value={purpose} onChange={(e) => setPurpose(e.target.value)} className="w-full" aria-describedby="register-purpose-hint">
                     {PURPOSES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-                  </select>
-                  <span className="block text-xs text-[var(--bkc-muted)]">{chosen?.hint}</span>
-                </label>
+                  </SelectField>
+                  <span id="register-purpose-hint" className="block text-xs text-[var(--bkc-muted)]">{chosen?.hint}</span>
+                </div>
                 <label className="text-sm space-y-1 block">
                   <span>Who will hold it</span>
                   <input value={recipient} onChange={(e) => setRecipient(e.target.value)} maxLength={200} placeholder="Name and organisation" className={fieldCls} />
