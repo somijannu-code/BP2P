@@ -41,8 +41,8 @@ export async function GET(req: NextRequest) {
       db.query<any>(
         `SELECT d.id, d.participant_id, p.participant_type, d.document_type, d.file_name,
                 d.mime_type, d.file_size_bytes, d.file_hash_sha256, d.is_encrypted,
-                d.encryption_algorithm, d.malware_scan_status, d.verification_status,
-                d.verified_by_user_id, d.verified_at, d.created_at
+                d.encryption_algorithm, d.malware_scan_status, d.has_stored_file,
+                d.verification_status, d.verified_by_user_id, d.verified_at, d.created_at
          FROM kyc_documents d
          JOIN participants p ON p.id = d.participant_id
          WHERE ${whereClause}

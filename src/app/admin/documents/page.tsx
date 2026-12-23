@@ -9,6 +9,7 @@ import {
   AdminLoadingSkeleton,
   adminLabel
 } from '@/components/admin/AdminComponents';
+import { OpenKycFileButton } from '@/components/documents/OpenKycFileButton';
 
 export default function AdminDocumentsPage() {
   const [data, setData] = useState<any>(null);
@@ -63,6 +64,7 @@ export default function AdminDocumentsPage() {
                 <th className="px-4 py-3">SHA-256 digest</th>
                 <th className="px-4 py-3">Encryption / malware</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">File</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -75,6 +77,9 @@ export default function AdminDocumentsPage() {
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{String(d.file_hash_sha256).slice(0, 18)}...</td>
                   <td className="px-4 py-3">{d.encryption_algorithm} • {({ CLEAN: 'Virus scan clean', INFECTED: 'Virus found', PENDING: 'Virus scan pending', SKIPPED: 'Not virus-scanned' } as Record<string, string>)[d.malware_scan_status] || d.malware_scan_status}</td>
                   <td className="px-4 py-3"><AdminStatusBadge status={d.verification_status} /></td>
+                  <td className="px-4 py-3 text-right">
+                    <OpenKycFileButton documentId={d.id} hasStoredFile={Boolean(d.has_stored_file)} scanStatus={d.malware_scan_status} />
+                  </td>
                 </tr>
               ))}
             </tbody>

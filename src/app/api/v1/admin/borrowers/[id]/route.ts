@@ -70,7 +70,8 @@ export async function GET(
         ),
         canViewDocs
           ? db.query<any>(
-              `SELECT id, document_type, file_name, mime_type, file_size_bytes, file_hash_sha256, verification_status, created_at
+              `SELECT id, document_type, file_name, mime_type, file_size_bytes, file_hash_sha256,
+                      malware_scan_status, has_stored_file, verification_status, created_at
                FROM kyc_documents WHERE participant_id = $1 ORDER BY created_at DESC;`,
               [borrowerId]
             )

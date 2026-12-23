@@ -17,8 +17,9 @@ import { StructuredLogger } from '@/lib/infra/structured-logger';
 import type { Db } from '@/lib/documents/document-blob-store';
 import { kycBlobStore, kycStorageSchemaReady, type DocumentBlobStore } from '@/lib/documents/document-blob-store';
 
-/** Staff who may open customers' KYC files. Everyone else may open only their own. */
-export const KYC_DOCUMENT_STAFF_ROLES = ['ADMIN', 'COMPLIANCE', 'KYC_OFFICER', 'UNDERWRITER'] as const;
+/** Staff who may open customers' KYC files (aligned with admin-rbac VIEW_BORROWER_DOCUMENTS).
+ * Everyone else may open only their own. OPERATIONS_MAKER remains excluded (P21-AUD-01). */
+export const KYC_DOCUMENT_STAFF_ROLES = ['ADMIN', 'COMPLIANCE', 'KYC_OFFICER', 'UNDERWRITER', 'OPERATIONS_CHECKER'] as const;
 const CUSTOMER_ROLES = ['BORROWER', 'LENDER'];
 
 export interface DocumentActor {
