@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import {
   AdminPageHeader,
   AdminStatusBadge,
@@ -16,6 +17,39 @@ const plainCodes = (text?: string | null) =>
   String(text || '').replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, (code) => humanizeCode(code).toLowerCase());
 import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
 import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
+
+// Phase 87: where the data is stored (para 22(10)) and when the business-continuity register was last produced
+// (paras 56, 58). Region names and dates only.
+function OperationalControls({ controls }: { controls: any }) {
+  const db = controls.dataResidency?.database || {};
+  const bcp = controls.businessContinuity || {};
+  const residency = db.inIndia === true
+    ? { tone: 'ok', text: `Yes: ${db.region}${db.basis === 'DECLARED' ? ' (declared)' : ''}` }
+    : db.inIndia === false
+    ? { tone: 'bad', text: `No: the database is in ${db.region}` }
+    : db.provider === 'LOCAL'
+    ? { tone: 'ok', text: 'Local database (on this server)' }
+    : { tone: 'warn', text: 'Region not confirmed' };
+  const drill = !bcp.schemaReady
+    ? { tone: 'warn', text: 'Not set up (database migration 070)' }
+    : bcp.lastApprovedAt
+    ? { tone: bcp.overdue ? 'warn' : 'ok', text: `Last produced ${formatIndiaDate(bcp.lastApprovedAt)} (${bcp.daysSince} day${bcp.daysSince === 1 ? '' : 's'} ago)${bcp.overdue ? `: older than ${bcp.maxAgeDays} days, run a drill` : ''}` }
+    : { tone: 'bad', text: 'Never produced: run a continuity drill' };
+  const cls = (t: string) => (t === 'ok' ? 'text-emerald-700' : t === 'bad' ? 'text-rose-700' : 'text-amber-700');
+  return (
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2 text-sm">
+      <h2 className="text-base font-semibold">Operational controls</h2>
+      <div className="flex flex-wrap justify-between gap-2">
+        <span>Data stored in India (RBI P2P Directions 2025, para 22(10))</span>
+        <Link href="/admin/integrations" className={`font-semibold underline-offset-2 hover:underline ${cls(residency.tone)}`}>{residency.text}</Link>
+      </div>
+      <div className="flex flex-wrap justify-between gap-2">
+        <span>Business-continuity register (paras 56 and 58)</span>
+        <Link href="/admin/business-continuity" className={`font-semibold underline-offset-2 hover:underline ${cls(drill.tone)}`}>{drill.text}</Link>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminComplianceCentrePage() {
   const [data, setData] = useState<any>(null);
@@ -74,6 +108,8 @@ export default function AdminComplianceCentrePage() {
         {data.complianceBoundaryNotice}
       </div>
       {msg && <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900">{msg}</div>}
+
+      {data.controls && <OperationalControls controls={data.controls} />}
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
         <table className="w-full text-left text-xs">

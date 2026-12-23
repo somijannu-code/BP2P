@@ -327,6 +327,14 @@ export async function runPhase87BcpRegisterTests(): Promise<SuiteResult> {
   check('87.29 the runbook covers paras 56 and 58, dual control, the blocked handover, opening a file and how often to drill',
     /para 56/.test(runbook) && /Para 58/.test(runbook) && /different\* person/.test(runbook) && /not available yet/.test(runbook) && /bcp-register-open\.ts/.test(runbook) && /at least monthly/.test(runbook));
 
+  const { BcpRegisterService: Svc, BCP_DRILL_MAX_AGE_DAYS: MAX_AGE } = await import('../../src/lib/bcp/register-exports');
+  const fresh = await Svc.freshness(db);
+  const later = await Svc.freshness(db, new Date(Date.now() + (MAX_AGE + 2) * 86_400_000));
+  const centre = read('src/app/api/v1/admin/compliance-centre/route.ts');
+  check('87.32 the compliance centre shows where the data is stored and when the last register was produced, and flags a drill older than 35 days',
+    fresh.schemaReady && !!fresh.lastApprovedAt && fresh.daysSince === 0 && !fresh.overdue && later.overdue &&
+    /dataResidency: dataResidencyReport\(\)/.test(centre) && /BcpRegisterService\.freshness\(db\)/.test(centre) &&
+    /OperationalControls/.test(read('src/app/admin/compliance/page.tsx')), { fresh, laterOverdue: later.overdue });
   const svc = read('src/lib/bcp/register-exports.ts');
   check('87.30 the register is built from one consistent snapshot (REPEATABLE READ), and a clash between two approvers is reported plainly',
     /SET TRANSACTION ISOLATION LEVEL REPEATABLE READ/.test(svc) && svc.indexOf('REPEATABLE READ') < svc.indexOf('buildServicingRegister(tx') &&

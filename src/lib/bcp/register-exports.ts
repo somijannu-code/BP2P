@@ -24,6 +24,8 @@ export const BCP_VIEW_ROLES = ['ADMIN', 'COMPLIANCE', 'OPERATIONS_CHECKER', 'AUD
 export const BCP_PURPOSES: readonly RegisterPurpose[] = ['BCP_DRILL', 'REGULATOR_INSPECTION', 'SUCCESSOR_SERVICER_HANDOVER'];
 export const BCP_EXPORT_TTL_DAYS = 7;
 export const BCP_MIN_NOTE = 10;
+/** A continuity drill is expected at least monthly; after this many days without one, staff screens flag it. */
+export const BCP_DRILL_MAX_AGE_DAYS = 35;
 
 export const HANDOVER_BLOCK_REASON =
   'A handover to a successor servicer needs the Board-approved Business Continuity Plan naming the servicer, a signed servicing agreement and the participants\u2019 consent to share their details (RBI P2P Directions 2025, paras 33, 48, 56 and 58). These are not on file yet.';
@@ -199,6 +201,15 @@ export class BcpRegisterService {
       const bytes: Buffer = Buffer.isBuffer(row.ciphertext) ? row.ciphertext : Buffer.from(row.ciphertext);
       return { fileName: `bankscart-servicing-register-${asOf}-${row.id}.bksreg`, bytes, sha256: String(row.ciphertext_sha256) };
     });
+  }
+
+  /** Last approved register and whether a drill is overdue (for the compliance centre). */
+  static async freshness(db?: DatabaseClient, now: Date = new Date()) {
+    const client = db || (await PostgresConnectionManager.getClient());
+    if (!(await this.schemaReady(client))) return { schemaReady: false, lastApprovedAt: null as string | null, daysSince: null as number | null, overdue: true };
+    const lastApprovedAt = await this.lastApproved(client);
+    const daysSince = lastApprovedAt ? Math.floor((now.getTime() - Date.parse(lastApprovedAt)) / 86_400_000) : null;
+    return { schemaReady: true, lastApprovedAt, daysSince, overdue: daysSince === null || daysSince > BCP_DRILL_MAX_AGE_DAYS };
   }
 
   /** Days since the last approved register (for the "is it fresh?" indicator). */
