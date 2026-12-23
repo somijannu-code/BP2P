@@ -16,6 +16,7 @@ import { istBusinessDate } from '@/lib/servicing/date-utils';
 import { FineractSyncService } from '@/lib/fineract/sync';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { ProviderStatusService } from '@/lib/infra/provider-status';
+import { dataResidencyReport } from '@/lib/infra/data-residency';
 import { authErrorResponse, requireExactRole, resolveActorUserId } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
@@ -117,6 +118,8 @@ export async function GET(req: NextRequest) {
         outboxCounts,
         recentReconciliationBatches: batchesRes.rows,
         glMappings: glMappingsRes.rows,
+        // Phase 86: region names only (RBI P2P Directions 2025 para 22(10)) — never hosts or URLs.
+        dataResidency: dataResidencyReport(),
         timestamp: new Date().toISOString(),
       })
     );

@@ -46,6 +46,41 @@ function CountList({ title, counts }: { title: string; counts: Record<string, nu
   );
 }
 
+// Phase 86: RBI (NBFC-P2P) Directions 2025 para 22(10) — platform and participant data must be stored and
+// processed on hardware in India. Shows the provider and region names only.
+const PROVIDER_NAMES: Record<string, string> = {
+  NEON: 'Neon', AWS_RDS: 'AWS RDS', SUPABASE: 'Supabase', OCI: 'Oracle Cloud', AZURE: 'Azure', UNKNOWN: 'Database host',
+};
+
+function DataResidencyCard({ residency }: { residency: any }) {
+  if (!residency) return null;
+  const db = residency.database || {};
+  const outside = db.inIndia === false;
+  const who = PROVIDER_NAMES[db.provider] || 'Database host';
+  const dbText = db.provider === 'LOCAL'
+    ? 'On this server (local database)'
+    : db.inIndia === true && db.basis === 'DECLARED'
+    ? `${who}, declared as ${db.region} (the host name doesn't show it)`
+    : db.inIndia === true
+    ? `${who}, in India (${db.region})`
+    : outside
+    ? `${who}, outside India (${db.region})`
+    : `${who}, region not shown: set DATABASE_REGION after confirming it with the provider`;
+  return (
+    <Card className={`p-4 space-y-2 ${outside ? 'border-rose-300' : ''}`}>
+      <h2 className="text-base font-semibold">Where data is stored</h2>
+      <ul className="text-sm space-y-1">
+        <li className="flex justify-between gap-2"><span>Database</span><strong className={outside ? 'text-rose-700' : db.inIndia === true ? 'text-emerald-700' : ''}>{dbText}</strong></li>
+        <li className="flex justify-between gap-2"><span>Session and rate-limit store</span><span>{residency.redis?.configured ? 'Confirm in the provider console that it is in Mumbai' : 'Not used (in-memory)'}</span></li>
+      </ul>
+      <p className="text-xs text-[var(--bkc-muted)]">
+        RBI&apos;s P2P Directions (2025, para 22(10)) require all platform and participant data to be stored and processed in India.
+        {outside ? ' Move the database to an Indian region before real customers are onboarded: see docs/operations/DATA_RESIDENCY_INDIA.md.' : ''}
+      </p>
+    </Card>
+  );
+}
+
 export default function AdminIntegrationsPage() {
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<{ msg: string; forbidden: boolean } | null>(null);
@@ -56,7 +91,8 @@ export default function AdminIntegrationsPage() {
       .then(setData)
       .catch((e) => setError({ msg: e.message, forbidden: e instanceof StaffApiError && e.forbidden }));
   }, []);
-  useEffect(load, [load]);
+  // Load after the first render (not synchronously inside the effect).
+  useEffect(() => { Promise.resolve().then(load); }, [load]);
 
   const gate = data?.gateStatus || {};
   const providers: any[] = Array.isArray(data?.providers) ? data.providers : [];
@@ -89,6 +125,8 @@ export default function AdminIntegrationsPage() {
               ))}
             </ul>
           </Card>
+
+          <DataResidencyCard residency={data.dataResidency} />
 
           <Card className="p-4 space-y-2 overflow-x-auto">
             <h2 className="text-base font-semibold">Providers</h2>

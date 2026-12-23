@@ -3,6 +3,8 @@
 // Reports PASS / WARN / FAIL per check with a reason; NEVER includes a configuration value.
 // =============================================================================
 
+import { databaseRegion } from '../infra/data-residency';
+
 export const LIVE_FLAGS = [
   'LIVE_ESCROW_ENABLED', 'LIVE_DISBURSEMENT_ENABLED', 'LIVE_COLLECTIONS_ENABLED', 'LIVE_ESIGN_ENABLED',
   'LIVE_FINERACT_POSTING_ENABLED', 'LIVE_AADHAAR_KYC_ENABLED', 'LIVE_PAN_VERIFICATION_ENABLED',
@@ -57,8 +59,27 @@ export function evaluateStagingConfig(env: Record<string, string | undefined>, r
     add('DATABASE_URL', local || tls ? 'PASS' : 'FAIL', local ? 'local/compose database' : tls ? 'remote database with TLS (sslmode)' : 'remote database without sslmode=require');
     const prodHost = host(v('PROD_DATABASE_URL'));
     add('DATABASE_ISOLATION', prodHost && prodHost === dbHost ? 'FAIL' : 'PASS', prodHost && prodHost === dbHost ? 'staging DATABASE_URL points at the production database host' : 'staging database is not the production database host');
+    // Phase 86: RBI P2P Directions 2025 para 22(10) — data must be stored and processed on hardware in India.
+    // Outside India fails. A region the host name does not show is a warning: declare it (DATABASE_REGION) and keep
+    // the provider's confirmation on file; a declared region is still only a warning, because nothing here can check it.
+    const residency = databaseRegion(db, v('DATABASE_REGION'));
+    const declared = residency.basis === 'DECLARED';
+    add('DATA_RESIDENCY_INDIA',
+      residency.inIndia === false ? 'FAIL' : (residency.inIndia === true && !declared) || residency.provider === 'LOCAL' ? 'PASS' : 'WARN',
+      residency.inIndia === false
+        ? `database is in ${residency.region}${declared ? ' (declared)' : ''}, outside India (RBI P2P Directions 2025 para 22(10)): move it first, see docs/operations/DATA_RESIDENCY_INDIA.md`
+        : residency.inIndia === true && !declared ? `database is in an Indian region (${residency.region})`
+        : residency.inIndia === true ? `database region declared as ${residency.region} (the host name does not show it): keep the provider's confirmation on file`
+        : residency.provider === 'LOCAL' ? 'local database (it is wherever this server is)'
+        : 'database region is not visible from the host name: confirm with the provider that it is in India and set DATABASE_REGION');
   }
   add('REDIS', v('REDIS_URL') || v('UPSTASH_REDIS_REST_URL') ? 'PASS' : 'WARN', v('REDIS_URL') || v('UPSTASH_REDIS_REST_URL') ? 'shared revocation/rate-limit store configured' : 'no Redis configured: revocation falls back to PostgreSQL, rate limits are per-instance');
+  // Rate-limit keys include IP addresses and sign-in names, so the Redis store must be in India too. No common
+  // Redis host name shows its region, so a remote Redis is always a confirmation item.
+  const redisHost = host(v('REDIS_URL') || v('UPSTASH_REDIS_REST_URL'));
+  if (redisHost && !/^(localhost|127\.0\.0\.1|redis)(:\d+)?$/.test(redisHost)) {
+    add('REDIS_RESIDENCY_INDIA', 'WARN', 'confirm the Redis store is hosted in India (Upstash: primary region Mumbai, ap-south-1, and no read regions outside India)');
+  }
 
   const placeholders = Object.entries(env).filter(([k, val]) => /^[A-Z0-9_]+$/.test(k) && val && PLACEHOLDER.test(val.trim())).map(([k]) => k);
   add('PLACEHOLDERS', placeholders.length === 0 ? 'PASS' : 'FAIL', placeholders.length === 0 ? 'no placeholder values' : `placeholder values in: ${placeholders.join(', ')}`);

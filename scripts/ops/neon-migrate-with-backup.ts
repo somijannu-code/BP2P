@@ -6,7 +6,8 @@
 //   npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=041
 //
 // Refuses to run unless: FINANCIAL_ENVIRONMENT=sandbox, all 11 LIVE_*_ENABLED=false,
-// APP_ENV != production, the target is the Neon `neondb` database, DATABASE_URL is not
+// APP_ENV != production, the target is the Neon `neondb` database (or, after the Phase 86 move, a database in
+// an Indian region), DATABASE_URL is not
 // PROD_DATABASE_URL, and the ONLY pending migration(s) are the ones passed in --expect.
 // Never prints connection strings or secrets. Backup key is written OUTSIDE the repo.
 // =============================================================================
@@ -20,6 +21,7 @@ import { Client } from 'pg';
 import { withStrictSslMode } from '../../src/db/strict-ssl-url';
 import { MigrationRunner } from '../../src/db/migrate';
 import { CloudBackupService } from '../../src/lib/infra/cloud-backup';
+import { databaseRegion } from '../../src/lib/infra/data-residency';
 
 const REPO = path.resolve(__dirname, '../..');
 const MIGRATIONS_DIR = path.join(REPO, 'src/db/migrations');
@@ -96,23 +98,30 @@ async function main() {
   if (env.PROD_DATABASE_URL && env.PROD_DATABASE_URL.trim() === rawUrl) fail('DATABASE_URL equals PROD_DATABASE_URL');
   step('ENVIRONMENT_GATES', 'PASS', { financialEnvironment: 'sandbox', liveFlagsFalse: LIVE_FLAGS.length, appEnv: env.APP_ENV || '(unset)' });
 
-  // 2. Direct (unpooled) Neon endpoint — never pg_dump through -pooler (Phase 56.5 finding)
+  // 2. Direct (unpooled) Neon endpoint — never pg_dump through -pooler (Phase 56.5 finding).
+  // Phase 86: after the move to India (docs/operations/DATA_RESIDENCY_INDIA.md) the sandbox is no longer on Neon,
+  // so a database in an Indian region is accepted too (DATABASE_REGION when the host name does not show it).
   let url: URL;
   try {
     url = new URL(rawUrl);
   } catch {
     return fail('DATABASE_URL is not a valid URL');
   }
-  if (!url.hostname.endsWith('.neon.tech')) fail('Target host is not a Neon endpoint');
-  url.hostname = url.hostname.replace('-pooler.', '.');
+  const isNeon = url.hostname.endsWith('.neon.tech');
+  if (!isNeon && databaseRegion(rawUrl, env.DATABASE_REGION).inIndia !== true) {
+    fail('Target is neither the Neon sandbox nor a database in an Indian region (set DATABASE_REGION if the host name does not show the region)');
+  }
+  if (isNeon) url.hostname = url.hostname.replace('-pooler.', '.');
+  const rootCert = url.searchParams.get('sslrootcert') || '';
   const directUrl = url.toString();
-  step('TARGET', 'INFO', { hostSuffix: url.hostname.replace(/^[^.]+/, '<endpoint>'), pooler: false });
+  const where = databaseRegion(rawUrl, env.DATABASE_REGION);
+  step('TARGET', 'INFO', { provider: where.provider, region: where.region, regionBasis: where.basis, pooler: false });
 
   const client = new Client({ connectionString: withStrictSslMode(directUrl), ssl: { rejectUnauthorized: true }, connectionTimeoutMillis: 15000 });
   await client.connect();
   try {
     const id = (await client.query("SELECT current_database() AS db, current_user AS usr, current_setting('server_version_num')::int AS ver")).rows[0];
-    if (id.db !== 'neondb') fail(`Unexpected database '${id.db}' (expected neondb)`);
+    if (isNeon && id.db !== 'neondb') fail(`Unexpected database '${id.db}' (expected neondb)`);
     if (id.ver < 180000) fail(`Unexpected server version ${id.ver}`);
     const counts = (await client.query('SELECT (SELECT COUNT(*) FROM participants)::int AS participants, (SELECT COUNT(*) FROM auth_users)::int AS auth_users')).rows[0];
     step('DATABASE_IDENTITY', 'PASS', { database: id.db, serverVersionNum: id.ver, ...counts });
@@ -149,7 +158,9 @@ async function main() {
       PGUSER: decodeURIComponent(url.username),
       PGPASSWORD: decodeURIComponent(url.password),
       PGDATABASE: url.pathname.replace(/^\//, ''),
-      PGSSLMODE: 'require',
+      // With the provider's CA file (sslrootcert in DATABASE_URL) libpq checks the certificate and host name too.
+      PGSSLMODE: rootCert ? 'verify-full' : 'require',
+      ...(rootCert ? { PGSSLROOTCERT: rootCert } : {}),
     };
     const t0 = Date.now();
     const dump = spawnSync(pgDump, ['-Fc', '--no-owner', '--no-privileges'], { env: pgEnv, maxBuffer: 1024 * 1024 * 512 });

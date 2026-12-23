@@ -1,8 +1,9 @@
 # Current Blockers and Next Steps
 
-Updated 23 Dec 2026. Neon is on migration 069 (APPLIED_AND_VERIFIED); the whole loan journey was run live on the Neon sandbox on 22 Dec (docs/implementation/phase-85/live-sandbox-journey-2026-12-22.json).
+Updated 23 Dec 2026. Neon (Ohio, USA — to be moved into India, see owner action 0) is on migration 069 (APPLIED_AND_VERIFIED); the whole loan journey was run live on the Neon sandbox on 22 Dec (docs/implementation/phase-85/live-sandbox-journey-2026-12-22.json).
 
 ## Owner actions
+0. **Move the data into India before onboarding anyone else.** RBI's P2P Directions 2025, para 22(10), require platform and participant data on hardware in India; the sandbox database is on Neon in Ohio (USA) and already holds one real person's KYC data. Neon has no Indian region, so create PostgreSQL 17+ in India (Supabase Mumbai is quickest for the sandbox; AWS RDS Mumbai/Hyderabad or Azure Central/South India also work), then run `npx tsx scripts/ops/neon-move-to-india.ts --copy`. Move Upstash to a Mumbai-primary database too. Steps: `docs/operations/DATA_RESIDENCY_INDIA.md`.
 1. **Push** the latest commits: `git push origin phase-57/integrity-closure`; check GitHub Actions, including the advisory `real-postgres` job (remove its `continue-on-error` after the first green run).
 2. **Daily jobs schedule** (optional): `zsh scripts/ops/install-daily-jobs.sh` (runs at 00:20 and 17:40; see `docs/operations/SCHEDULED_JOBS.md`).
 3. **Deepvue**: request the "PAN Verification" product (or switch the workflow's PAN step to PAN Plus) and ask for their recommended face-match score (draft policy uses 60).
@@ -14,10 +15,12 @@ Updated 23 Dec 2026. Neon is on migration 069 (APPLIED_AND_VERIFIED); the whole 
 9. Delete the untracked `_to_delete/` folder.
 
 ## Engineering (agent-doable; none blocking sandbox use)
-0. Hosting choice affects speed: Neon is in us-east-2 and the app in India (~250 ms per query). Same-region hosting (e.g. Neon aws-ap-south-1 + a Mumbai app server) would make pages ~5x faster; the slowest screens were already parallelised (Phase 85).
+0. Hosting: Neon is in us-east-2 and the app runs in India (~250 ms per query). Once the database is in India (owner action 0), run the app server in the same Indian region too: required for production by para 22(10) ("store and process"), and pages get several times faster. The slowest screens were already parallelised (Phase 85).
 1. Exercise a cooling-off exit and a write-off recovery end to end on Neon.
 2. Plan major dependency upgrades (React 19, Tailwind 4, ESLint 10, TypeScript 7, ioredis 6, pg 9) — deferred deliberately. Database URLs are already pinned to strict TLS (`withStrictSslMode`), so pg 9 will not weaken certificate checks.
 3. Remaining API-only staff routes are listed (with reasons) in `docs/architecture/UNUSED_ROUTES.md`.
+
+Done on 23 Dec (Phase 86): data residency. `/api/ready`, Admin → Integrations and the staging preflight now say whether the database is in India (from the host name, or a declared `DATABASE_REGION` when the host hides it). New owner-run tool `scripts/ops/neon-move-to-india.ts` copies the Neon sandbox into an Indian PostgreSQL: one consistent snapshot, encrypted backup, single-transaction restore, then a table-by-table, rupee-by-rupee check. Rehearsed on two local PostgreSQL servers with all 69 migrations (`docs/implementation/phase-86/local-rehearsal-2026-12-23.json`). The migration tool and sandbox UAT scripts accept the new database after the move.
 
 Done on 23 Dec (Phase 85): live-journey fixes — agreement-ready notifications now sent; officer-verified customers no longer asked to verify again; cooling-off exits leave the published outstanding book; overdue recalculation can be scoped and refuses future dates outside a scoped sandbox run; lender dashboard ~4x and admin analytics ~7x faster.
 

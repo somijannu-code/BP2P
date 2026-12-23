@@ -1,6 +1,6 @@
 # Security and Regulatory Gap Register
 
-Updated 22 Dec 2026 (HEAD `3f3e2a1`). Status: **production NO-GO**. Sandbox controls verified: `FINANCIAL_ENVIRONMENT=sandbox`, all 11 `LIVE_*_ENABLED=false` (checked in `.env.local` as true/false only, 21 Dec).
+Updated 23 Dec 2026. Status: **production NO-GO**. Sandbox controls verified: `FINANCIAL_ENVIRONMENT=sandbox`, all 11 `LIVE_*_ENABLED=false` (checked in `.env.local` as true/false only, 21 Dec).
 
 ## A. Security — open
 | # | Gap | Evidence | Risk | Resolution | Owner |
@@ -16,6 +16,7 @@ Updated 22 Dec 2026 (HEAD `3f3e2a1`). Status: **production NO-GO**. Sandbox cont
 | S9 | Agreement text returned unmasked to lenders (existing) | `api/v1/agreements/[id]`; PDF same scope | Identity disclosure after consent only | Review against RBI disclosure rule | Compliance |
 | S10 | Manual Postgres suites not in CI | `docs/testing/MANUAL_SUITES.md` (4 suites) | Concurrency regressions unseen | Add CI job with real Postgres | Eng |
 | S11 | Independent IS audit and penetration test not done | — | Unknown vulnerabilities | Commission before go-live | Board/External |
+| S12 | Data stored outside India: Neon database in us-east-2 (Ohio); Upstash region to confirm | `/api/ready` `databaseOutsideIndia: true`; staging preflight `DATA_RESIDENCY_INDIA` FAIL; Neon offers no Indian region | Breach of RBI P2P Directions 2025 para 22(10) once real participants are onboarded; one real person's KYC data is already there | Move to PostgreSQL in India with `scripts/ops/neon-move-to-india.ts`; Upstash Mumbai-primary; app server in India for production. `docs/operations/DATA_RESIDENCY_INDIA.md` | Owner |
 
 Closed since 5 Dec (verified by tests): CI YAML failure; admin KYC 500; registration account takeover; hard-coded secret fallbacks; RBAC unknown errors as 403; commitment routes' login-id fallback; servicing loan read/repay scope; open PAN/bank verify route; throttles on recovery/sign-up/verification/webhook; raw 5xx error text; dependency vulnerabilities (npm audit 0).
 

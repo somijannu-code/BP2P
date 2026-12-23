@@ -6,6 +6,7 @@
  */
 import { secretReadiness } from '@/lib/security/vault-keys';
 import { NotificationProviderService } from '@/lib/notifications/provider';
+import { databaseRegion } from '@/lib/infra/data-residency';
 
 export interface ConfigurationReadiness {
   vaultKeysConfigured: boolean;
@@ -15,6 +16,12 @@ export interface ConfigurationReadiness {
   deepvueOnboardingWorkflowConfigured: boolean;
   schedulerSecretConfigured: boolean;
   sandboxEmailOutboxActive: boolean;
+  /** Phase 86 (RBI P2P Directions 2025 para 22(10)). Yes/no only: in India (from the host name, or declared by the
+   *  operator when the host name shows no region), positively outside India, and whether it rests on a declaration.
+   *  Both of the first two false means it cannot be told (a local database, or no region shown or declared). */
+  databaseInIndia: boolean;
+  databaseOutsideIndia: boolean;
+  databaseRegionDeclaredByOperator: boolean;
 }
 
 const present = (v: string | undefined) => typeof v === 'string' && v.trim().length > 0;
@@ -31,6 +38,7 @@ export function configurationReadiness(env: NodeJS.ProcessEnv = process.env): Co
   }
   const vaultKeysConfigured = secretReadiness(env).every((r) => r.configured);
   const deepvueConfigured = present(env.DEEPVUE_CLIENT_ID) && present(env.DEEPVUE_CLIENT_SECRET);
+  const residency = databaseRegion(env.DATABASE_URL, env.DATABASE_REGION);
   const cron = (env.CRON_SECRET || '').trim();
   const appEnv = (env.APP_ENV || '').toLowerCase();
   return {
@@ -42,5 +50,8 @@ export function configurationReadiness(env: NodeJS.ProcessEnv = process.env): Co
     schedulerSecretConfigured: cron.length >= 24,
     sandboxEmailOutboxActive:
       !emailConfigured && env.FINANCIAL_ENVIRONMENT === 'sandbox' && appEnv !== 'production' && appEnv !== 'prod',
+    databaseInIndia: residency.inIndia === true,
+    databaseOutsideIndia: residency.inIndia === false,
+    databaseRegionDeclaredByOperator: residency.basis === 'DECLARED',
   };
 }

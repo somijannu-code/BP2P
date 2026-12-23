@@ -1,0 +1,30 @@
+{
+  "purpose": "Rehearsal of scripts/ops/neon-move-to-india.ts steps 2-7 before the owner runs it against Neon: two local PostgreSQL servers, the repo's 69 migrations, synthetic data only.",
+  "ranAt": "2026-12-23T02:50:00Z",
+  "environment": {
+    "postgres": "PostgreSQL 16.15 (server, pg_dump, pg_restore) — the owner's run uses PostgreSQL 18 tools against Neon PostgreSQL 18; the flags used exist in both",
+    "source": "local cluster, all 69 migrations applied (168 tables) plus a 5,000-row synthetic ledger table",
+    "target": "separate local cluster, empty database"
+  },
+  "steps": [
+    { "name": "TARGET_EMPTY_BEFORE", "status": "PASS", "detail": "0 objects in public" },
+    { "name": "SNAPSHOT_EXPORTED", "status": "PASS", "detail": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; pg_export_snapshot()" },
+    { "name": "WRITE_AFTER_SNAPSHOT", "status": "INFO", "detail": "one row inserted into the source by another session after the snapshot, to simulate the app still running" },
+    { "name": "PG_DUMP_WITH_SNAPSHOT", "status": "PASS", "detail": { "exit": 0, "bytes": 916160, "ms": 188 } },
+    { "name": "PG_RESTORE_SINGLE_TRANSACTION", "status": "PASS", "detail": { "exit": 0, "ms": 957 } },
+    { "name": "VERIFY_WITHIN_SNAPSHOT", "status": "PASS", "detail": { "ok": true, "tables": 169, "rows": "5156", "moneyColumns": 185, "sequences": 123, "migrations": 69, "mismatches": [] } },
+    { "name": "WRITE_DURING_COPY_DETECTED", "status": "PASS", "detail": "changedTables returned [\"p86_ledger\"]: the script would stop and ask for the app to be stopped" },
+    { "name": "COPY_EXCLUDES_LATE_WRITE", "status": "PASS", "detail": "target ledger has the 5,000 snapshot rows and the snapshot's paise total; the late row is absent" },
+    { "name": "SEQUENCE_CARRIED_OVER", "status": "PASS", "detail": "a new row in the copy takes the next id after the source's sequence" },
+    { "name": "ATOMIC_RESTORE_ON_ERROR", "status": "PASS", "detail": "restore into a database with one conflicting table exited 1 and left exactly that one object: nothing partly restored" },
+    { "name": "TLS_NODE_PG_VERIFY_FULL_WITH_CA_FILE", "status": "PASS", "detail": "sslmode=verify-full&sslrootcert=<test CA> connected with SSL" },
+    { "name": "TLS_NODE_PG_UNTRUSTED_CERTIFICATE", "status": "PASS", "detail": "without the CA file the connection was refused ('unable to verify the first certificate'), which the script turns into CA-file guidance" },
+    { "name": "TLS_PG_RESTORE_VERIFY_FULL", "status": "PASS", "detail": "pg_restore with PGSSLMODE=verify-full and PGSSLROOTCERT restored successfully" },
+    { "name": "TLS_LIBPQ_WRONG_CA_REFUSED", "status": "PASS", "detail": "libpq refused the server when given a CA that did not sign its certificate" }
+  ],
+  "notTested": [
+    "the run against Neon and an Indian provider (owner-run: the workspace cannot reach Neon)",
+    "pg_dump 18 --no-statistics and restoring a PostgreSQL 18 dump into a PostgreSQL 17 server"
+  ],
+  "secrets": "none: local trust authentication and a throwaway test CA; no connection strings, host names or passwords recorded"
+}

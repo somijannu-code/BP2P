@@ -11,6 +11,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { sandboxDatabaseCheck } from '../../src/lib/infra/data-residency';
 
 const REPO = path.resolve(__dirname, '../..');
 require('dotenv').config({ path: path.join(REPO, '.env.local'), quiet: true });
@@ -33,12 +34,13 @@ async function main() {
   const on = LIVE_FLAGS.filter((f) => (env[f] || '').toLowerCase() === 'true');
   if (on.length) refuse(`LIVE flags enabled: ${on.join(', ')}`);
   if ((env.APP_ENV || '').toLowerCase() === 'production') refuse('APP_ENV is production');
-  if (!(env.DATABASE_URL || '').includes('.neon.tech')) refuse('DATABASE_URL is not the Neon sandbox');
+  const where = sandboxDatabaseCheck(env);
+  if (!where.ok) refuse(where.reason || 'DATABASE_URL is not the sandbox database');
 
   const { PostgresConnectionManager } = await import('../../src/db/client');
   const db = await PostgresConnectionManager.getClient();
   const id = (await db.query("SELECT current_database() AS db, (SELECT MAX(version) FROM schema_migrations) AS latest")).rows[0];
-  if (id.db !== 'neondb') refuse(`unexpected database ${id.db}`);
+  if (where.neon && id.db !== 'neondb') refuse(`unexpected database ${id.db}`);
   if (id.latest < '040') refuse(`migration 040 not applied (latest ${id.latest})`);
 
   const { runPhase61ServicingUat } = await import('../uat/phase61-servicing-flow');
