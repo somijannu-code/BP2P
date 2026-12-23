@@ -10,6 +10,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
+import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import {
   WelcomeIllustration,
   IdentityCheckIllustration,
@@ -114,6 +115,7 @@ export function LenderWelcomeCarousel({ userKey }: LenderWelcomeCarouselProps) {
       }
     >
       <div className="flex flex-col items-center text-center py-2 space-y-4">
+        <BankscartLogo variant="full" size="sm" />
         <div className="py-1">{current.illustration}</div>
         <span className="inline-flex items-center rounded-full bg-[var(--bkc-primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--bkc-primary)]">
           {current.eyebrow}

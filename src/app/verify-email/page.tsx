@@ -2,6 +2,7 @@
 // Phase 71: target of the sign-up verification email (/verify-email?token=...).
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 type State = 'checking' | 'verified' | 'expired' | 'failed' | 'missing';
@@ -50,6 +51,11 @@ export default function VerifyEmailPage() {
   return (
     <main className="min-h-[70vh] flex items-center justify-center px-4 py-16 bg-paper dark:bg-slate-950">
       <div className="w-full max-w-md rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3">
+        <div className="pb-1">
+          <Link href="/" aria-label="Bankscart home" className="inline-flex rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+            <BankscartLogo variant="full" size="md" />
+          </Link>
+        </div>
         <h1 className="text-2xl font-semibold text-ink dark:text-white">{copy[state].title}</h1>
         <p className="text-sm text-ink-soft dark:text-slate-300" role="status">
           {copy[state].body}

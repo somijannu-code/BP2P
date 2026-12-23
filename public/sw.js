@@ -8,7 +8,7 @@
 // ONLY caches verified immutable static assets (/_next/static/*, /icons/*, /splash/*, /favicon*).
 // =============================================================================
 
-const CACHE_NAME = 'bankscart-static-v2';
+const CACHE_NAME = 'bankscart-static-v3';
 const IS_LOCAL_DEV =
   self.location.hostname === 'localhost' ||
   self.location.hostname === '127.0.0.1';

@@ -56,9 +56,22 @@ export function renderPdf(spec: PdfSpec): Promise<Buffer> {
       if (doc.y + h > doc.page.height - doc.page.margins.bottom) doc.addPage();
     };
 
-    doc.font('bold').fontSize(16).fillColor('#111827').text('Bankscart', left, doc.y);
-    doc.moveDown(0.2);
-    doc.font('bold').fontSize(13).text(spec.title);
+    // Brand header: Open Ledger geometric split-bar mark (matching BankscartLogo.tsx) + wordmark.
+    const markSize = 22;
+    const markY = doc.y;
+    const s = markSize / 32;
+    const grad = doc.linearGradient(left, markY, left + markSize, markY + markSize);
+    grad.stop(0, '#0D5E82').stop(1, '#0A7380');
+    doc.save();
+    doc.roundedRect(left, markY, markSize, markSize, 9 * s).fill(grad);
+    doc.roundedRect(left + 8 * s, markY + 8 * s, 6.5 * s, 16 * s, 2 * s).fill('#FFFFFF');
+    doc.roundedRect(left + 17.5 * s, markY + 8 * s, 6.5 * s, 9.5 * s, 2 * s).fill('#99DCE6');
+    doc.roundedRect(left + 17.5 * s, markY + 19.5 * s, 6.5 * s, 4.5 * s, 2 * s).fill('#FFFFFF');
+    doc.restore();
+    doc.font('bold').fontSize(16).fillColor('#0A2239').text('Bankscart', left + markSize + 8, markY + 2);
+    doc.y = Math.max(doc.y, markY + markSize + 4);
+    doc.moveDown(0.35);
+    doc.font('bold').fontSize(13).fillColor('#111827').text(spec.title, left, doc.y);
     if (spec.subtitle) doc.font('regular').fontSize(9.5).fillColor('#4b5563').text(spec.subtitle);
     doc.moveDown(0.6);
 

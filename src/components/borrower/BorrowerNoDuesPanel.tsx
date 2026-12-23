@@ -5,6 +5,7 @@ import { useI18n } from '@/lib/i18n/client';
 // fully repaid loan (maker-checker). The certificate opens in a popup and can be printed or saved as PDF.
 import React, { useEffect, useState } from 'react';
 import { TermsPopup } from '@/components/ui/TermsConsent';
+import { BankscartLogo } from '@/components/brand/BankscartLogo';
 
 type Noc = {
   agreementId: string;
@@ -64,6 +65,9 @@ export function BorrowerNoDuesPanel() {
       <TermsPopup open={Boolean(open)} onClose={() => setOpen(null)} title={tp('No-dues certificate')}>
         {open && (
           <div className="space-y-3">
+            <div className="pb-2 border-b border-rule/70 dark:border-slate-800">
+              <BankscartLogo variant="full" size="sm" />
+            </div>
             <p className="text-xs text-ink-muted">{tp('Certificate number')} {open.nocNumber}</p>
             <p>
               {tp('This is to certify that')} <strong>{open.borrowerName || 'the borrower'}</strong>

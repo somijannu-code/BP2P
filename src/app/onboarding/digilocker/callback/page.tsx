@@ -4,6 +4,7 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 function Callback() {
@@ -50,6 +51,7 @@ function Callback() {
   return (
     <main className="min-h-screen flex items-center justify-center bg-paper dark:bg-slate-950 p-6">
       <div className="w-full max-w-md rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4" aria-live="polite">
+        <BankscartLogo variant="full" size="md" />
         <h1 className="text-lg font-semibold text-ink dark:text-white">Aadhaar via DigiLocker</h1>
         <p className={`text-sm ${state.done && !state.ok ? 'text-ink-soft dark:text-slate-300' : 'text-ink dark:text-slate-200'}`}>{state.message}</p>
         {state.done && (
