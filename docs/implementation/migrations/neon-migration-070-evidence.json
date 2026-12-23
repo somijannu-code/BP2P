@@ -1,0 +1,57 @@
+{
+  "startedAt": "2026-12-23T05:11:28.854Z",
+  "steps": [
+    {
+      "at": "2026-12-23T05:11:28.856Z",
+      "name": "ENVIRONMENT_GATES",
+      "status": "PASS",
+      "detail": {
+        "financialEnvironment": "sandbox",
+        "liveFlagsFalse": 11,
+        "appEnv": "staging"
+      }
+    },
+    {
+      "at": "2026-12-23T05:11:28.856Z",
+      "name": "TARGET",
+      "status": "INFO",
+      "detail": {
+        "provider": "NEON",
+        "region": "us-east-2",
+        "regionBasis": "HOST_NAME",
+        "pooler": false
+      }
+    },
+    {
+      "at": "2026-12-23T05:11:31.402Z",
+      "name": "DATABASE_IDENTITY",
+      "status": "PASS",
+      "detail": {
+        "database": "neondb",
+        "serverVersionNum": 180007,
+        "participants": 7,
+        "auth_users": 20
+      }
+    },
+    {
+      "at": "2026-12-23T05:11:31.672Z",
+      "name": "MIGRATION_PREFLIGHT",
+      "status": "PASS",
+      "detail": {
+        "appliedCount": 70,
+        "pending": []
+      }
+    },
+    {
+      "at": "2026-12-23T05:11:31.672Z",
+      "name": "ABORTED",
+      "status": "FAIL",
+      "detail": "Pending migrations [] differ from expected [\"070\"]"
+    }
+  ],
+  "expectedMigrations": [
+    "070"
+  ],
+  "outcome": "ABORTED_NO_CHANGES_APPLIED",
+  "finishedAt": "2026-12-23T05:11:31.673Z"
+}

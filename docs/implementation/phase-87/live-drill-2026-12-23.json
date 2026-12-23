@@ -1,0 +1,25 @@
+{
+  "purpose": "First business-continuity drill on the live Neon sandbox after migration 070 (RBI NBFC-P2P Directions 2025 paras 9(4), 56, 58). Counts, hashes and fingerprints only: no key, no personal data.",
+  "ranAt": "2026-12-23T05:10:00Z",
+  "migration070": "docs/implementation/migrations/neon-migration-070-evidence.json (APPLIED_AND_VERIFIED, owner-run, 05:09 UTC)",
+  "steps": [
+    { "name": "REQUEST", "status": "PASS", "detail": { "actor": "admin@sandbox (ADMIN)", "purpose": "BCP_DRILL", "exportId": "1", "status": "PENDING_APPROVAL", "http": 201 } },
+    { "name": "APPROVE", "status": "PASS", "detail": { "actor": "operations.checker@sandbox (OPERATIONS_CHECKER, a different person)", "status": "READY", "fileBytes": 4535, "keyFingerprint": "4db03afa1bb9a87e", "keyShownOnce": "64 hex characters in 8 groups; kept only in the browser page for the check below, then cleared", "liveLoans": 1, "participants": 2, "outstandingTotalPaise": "3940290", "reconciled": true, "expiresAt": "2026-12-30T05:10:40Z", "approvalMs": 8452 } },
+    { "name": "DOWNLOAD", "status": "PASS", "detail": { "actor": "admin@sandbox (the requester)", "http": 200, "bytes": 4535, "fileSha256MatchesRecord": true, "responseHeaderSha256Matches": true } },
+    { "name": "OPEN_AND_VERIFY", "status": "PASS", "detail": {
+      "method": "AES-256-GCM with the file header as authenticated data, then gunzip (same format the offline tool reads)",
+      "plaintextSha256MatchesRecordAndHeader": true,
+      "schema": "bankscart.servicing-register/v1",
+      "asOfDate": "2026-12-23",
+      "counts": { "liveLoans": 1, "closedLoans": 2, "participants": 2, "installments": 12, "lenderShares": 1 },
+      "reconciliationOk": true,
+      "outstandingPrincipalPaise": { "header": "3686792", "recomputedFromInstalments": "3686792" },
+      "liveLoan": { "servicingStatus": "ACTIVE", "installments": 12, "lenders": 1, "sharesBps": 10000, "agreementTextChars": 2007, "agreementHashPresent": true },
+      "closedLoans": [ { "closureType": "NORMAL_MATURITY", "nocNumberPresent": true }, { "closureType": "COOLING_OFF_EXIT", "nocNumberPresent": true } ],
+      "contactsComplete": true,
+      "bankAccountsMaskedOnly": true
+    } }
+  ],
+  "afterwards": "the key was cleared from the page and the test sessions were signed out; the encrypted file is removed on 30 Dec 2026",
+  "secrets": "none"
+}
