@@ -31,13 +31,19 @@ export default function AdminTasksPage() {
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [showDone, setShowDone] = useState(false);
 
-  const load = useCallback(() => {
-    setError(null);
+  const loadRequest = useCallback(() => {
     staffGet('/api/v1/admin/tasks')
-      .then((j) => setTasks(Array.isArray(j.tasks) ? j.tasks : []))
+      .then((j) => {
+        setError(null);
+        setTasks(Array.isArray(j.tasks) ? j.tasks : []);
+      })
       .catch((e) => setError({ msg: e.message, forbidden: e instanceof StaffApiError && e.forbidden }));
   }, []);
-  useEffect(load, [load]);
+  const load = useCallback(() => {
+    setError(null);
+    loadRequest();
+  }, [loadRequest]);
+  useEffect(loadRequest, [loadRequest]);
 
   const decide = async (taskId: string, action: string, notes: string) => {
     setBusyId(taskId);

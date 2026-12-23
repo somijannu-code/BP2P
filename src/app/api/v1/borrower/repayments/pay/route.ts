@@ -8,6 +8,7 @@ import { requireExactRole, resolveActorUserId } from '@/lib/auth/route-auth';
 import { CollectionService } from '@/lib/collections/collection-service';
 import { requireBorrowerParticipantId } from '@/lib/funding/lender-identity';
 import { disbursementErrorResponse, serialize } from '@/lib/disbursement/http';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,8 @@ export async function POST(req: NextRequest) {
     RBACGuard.requireCsrfForCookieMutation(req, auth);
     requireExactRole(auth, ['BORROWER']);
     const actor = resolveActorUserId(auth);
+    const limited = await throttle(req, THROTTLE_RULES.paymentAction, String(actor));
+    if (limited) return limited;
     const borrowerId = await requireBorrowerParticipantId(actor);
     const b = await req.json().catch(() => ({}));
     if (!/^\d+$/.test(String(b.installmentId ?? ''))) return NextResponse.json({ success: false, code: 'INVALID_PAYLOAD', error: 'installmentId is required.' }, { status: 400 });

@@ -80,15 +80,21 @@ export default function ServicingReconciliationPage() {
   const [batchErr, setBatchErr] = useState<Err>(null);
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchDate, setBatchDate] = useState('');
-  const loadBatches = useCallback(() => {
-    setBatchErr(null);
+  const loadBatchesRequest = useCallback(() => {
     staffGet('/api/v1/servicing/reconciliation')
-      .then((j) => setBatches(Array.isArray(j.data) ? j.data : []))
+      .then((j) => {
+        setBatchErr(null);
+        setBatches(Array.isArray(j.data) ? j.data : []);
+      })
       .catch((e) => setBatchErr(toErr(e)));
   }, []);
+  const loadBatches = useCallback(() => {
+    setBatchErr(null);
+    loadBatchesRequest();
+  }, [loadBatchesRequest]);
   useEffect(() => {
-    if (canBatches) loadBatches();
-  }, [canBatches, loadBatches]);
+    if (canBatches) loadBatchesRequest();
+  }, [canBatches, loadBatchesRequest]);
   const runBatch = async () => {
     setBatchBusy(true);
     setBatchErr(null);

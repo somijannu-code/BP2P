@@ -7,6 +7,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { BorrowerAuthHelper } from '@/lib/borrower/borrower-auth';
+import { RBACGuard } from '@/lib/auth/rbac';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 import { DocumentVault, KycDocumentType } from '@/lib/security/document-vault';
 import { PostgresConnectionManager } from '@/db/client';
 import { uploadErrorResponse, HAS_STORED_FILE_SQL } from '@/lib/documents/upload-errors';
@@ -71,6 +73,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ctx = await BorrowerAuthHelper.resolveBorrower(req);
+    RBACGuard.requireCsrfForCookieMutation(req, ctx.auth);
+    const limited = await throttle(req, THROTTLE_RULES.documentUpload, String(ctx.authUserId));
+    if (limited) return limited;
     const formData = await req.formData();
 
     const file = formData.get('file') as File | null;

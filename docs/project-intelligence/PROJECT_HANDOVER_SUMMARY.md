@@ -1,6 +1,6 @@
 # Project Handover Summary
 
-Updated 22 Dec 2026 · HEAD `3f3e2a1` on `phase-57/integrity-closure` (origin at `b8096e0`; 3 commits to push) · repo `somijannu-code/BP2P`.
+Updated 23 Dec 2026 · HEAD `76c5577` on `phase-57/integrity-closure` (11 commits ahead of `origin`, unpushed) · repo `somijannu-code/BP2P`.
 
 ## What this is
 Bankscart, an RBI NBFC-P2P lending platform, complete end to end **in sandbox**: onboarding with KYC, underwriting, listings, manual lender selection (Model A), loan formation, agreements with KFS, funding, disbursement, repayments, payouts, delinquency, write-off, cooling-off exit, closure and NOC, plus customer statements, PDFs, notifications, help centre, public performance page and Hindi. Not live: no RBI registration, trustee, escrow bank, CIC or live KYC contracts — **NO-GO** for production. See `CURRENT_BLOCKERS_AND_NEXT_STEPS.md`.
@@ -14,18 +14,18 @@ Bankscart, an RBI NBFC-P2P lending platform, complete end to end **in sandbox**:
 
 ## Running things
 - Dev server: `npm run dev` (owner's Mac, reads `.env.local`). Build: `npx next build --webpack`.
-- Tests: `npx tsx tests/run-all-tests.ts` (sets `NODE_ENV=test`). Large suite — run shards: `TEST_SHARD=k/8` for k=1..8; focus with `TEST_FILTER="Phase 78"`. Latest: 4,158 assertions, 0 failed. Real-Postgres suites are manual (`docs/testing/MANUAL_SUITES.md`).
+- Tests: `npx tsx tests/run-all-tests.ts` (sets `NODE_ENV=test`). Large suite — run shards: `TEST_SHARD=k/8` for k=1..8; focus with `TEST_FILTER="Phase 78"`. Latest (Phase 93): 4,429 assertions, 0 failed. Real-Postgres suites are manual (`docs/testing/MANUAL_SUITES.md`).
 - Static: `npx tsc --noEmit -p .`, `npx eslint src tests --quiet`, `npm audit` (0).
 - CI: `.github/workflows/ci.yml` — tsc, ESLint, prod audit, 8 test shards, migration/backup proof, build.
 - Route security doc: `npx tsx scripts/security/route-auth-matrix.ts` (Phase 77 test fails if the doc is stale).
 
 ## Database and migrations
-- 66 migrations on disk (001–066); Neon sandbox verified at 065; **066 pending** (owner).
+- 73 migrations on disk (`001–073`); Neon sandbox verified at `073/073` (latest: `073_grievance_messages.sql`).
 - Apply only via `npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=NNN[,MMM]` on the owner's Mac (needs PG 18 tools): environment gates, encrypted backup with decrypt round-trip, exact pending-set check, checksum-validated transactional apply, post-verify, evidence JSON in `docs/implementation/migrations/`. Since `2fa7c7f` it re-checks the pending set after the backup (a 21 Dec run applied 062–064 because 064 appeared during the backup; see that folder's README). Don't create migration files while the owner runs it.
 - Migration-count assertions live in `tests/database/schema.test.ts`, `tests/phase-26/repayment-schedule-servicing-delinquency.test.ts`, `tests/phase56/production-foundation.test.ts`.
 
 ## Operations
-- Scheduled jobs (`docs/operations/SCHEDULED_JOBS.md`): DAILY = LISTING_EXPIRY, DAILY_DELINQUENCY, CUSTOMER_REMINDERS, PORTFOLIO_SNAPSHOT; plus UN_SANCTIONS_REFRESH and the lender pay-in sweep. Triggered by `POST /api/v1/internal/cron/run` with `x-cron-secret` (`CRON_SECRET` ≥ 24 chars, not yet set) or staff "Run now".
+- Scheduled jobs (`docs/operations/SCHEDULED_JOBS.md`): DAILY = LISTING_EXPIRY, DAILY_DELINQUENCY, CUSTOMER_REMINDERS, PORTFOLIO_SNAPSHOT; plus UN_SANCTIONS_REFRESH and the lender pay-in sweep. Triggered by `POST /api/v1/internal/cron/run` with `x-cron-secret` (`CRON_SECRET` is set in `.env.local`) or staff "Run now".
 - Secrets fail closed outside tests (`lib/security/vault-keys.ts`); vault keys and rekey in `docs/operations/VAULT_KEYS.md`.
 - Sandbox test accounts for every role: owner-run `scripts/ops/seed-sandbox-test-accounts.ts`; credentials in the git-ignored `SANDBOX_TEST_ACCOUNTS.local.md` (never copy into docs). Staff sign-in needs TOTP.
 - Money in paise (`formatInr` / `formatInrFromPaise`); dates read as the India calendar day (`lib/time/india-date.ts`, `formatIndiaDate`) — never `toISOString().slice(0,10)` on DATE columns.

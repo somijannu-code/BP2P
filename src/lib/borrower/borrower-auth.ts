@@ -134,8 +134,8 @@ export class BorrowerAuthHelper {
     if (message.includes('AUTH_REQUIRED') || message.includes('INVALID_SESSION')) {
       return NextResponse.json({ success: false, code: 'AUTH_REQUIRED', error: message }, { status: 401 });
     }
-    if (message.includes('FORBIDDEN_ROLE') || message.includes('BOLA_IDOR_VIOLATION') || message.includes('Tenant Isolation')) {
-      return NextResponse.json({ success: false, code: 'FORBIDDEN', error: message }, { status: 403 });
+    if (message.includes('CSRF_') || message.includes('FORBIDDEN_ROLE') || message.includes('BOLA_IDOR_VIOLATION') || message.includes('Tenant Isolation')) {
+      return NextResponse.json({ success: false, code: message.includes('CSRF_') ? 'CSRF_VALIDATION_FAILED' : 'FORBIDDEN', error: message }, { status: 403 });
     }
     if (message.includes('NOT_FOUND')) {
       return NextResponse.json({ success: false, code: 'NOT_FOUND', error: message }, { status: 404 });

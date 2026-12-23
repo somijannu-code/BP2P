@@ -12,6 +12,7 @@ import { PostgresConnectionManager } from '@/db/client';
 import { LenderExposureService } from '@/lib/lender-commitment/exposure-service';
 import { STATUTORY_LIMITS } from '@/lib/lender-commitment/types';
 import { normalizeIndianMobile, maskIndianMobile } from '@/lib/validation/indian-mobile';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 
 export const dynamic = 'force-dynamic';
 
@@ -162,6 +163,8 @@ export async function PUT(req: NextRequest) {
   try {
     const ctx = await LenderAuthHelper.resolveLender(req);
     RBACGuard.requireCsrfForCookieMutation(req, ctx.auth);
+    const limited = await throttle(req, THROTTLE_RULES.profileUpdate, String(ctx.authUserId));
+    if (limited) return limited;
     const body = await req.json();
     const db = await PostgresConnectionManager.getClient();
 

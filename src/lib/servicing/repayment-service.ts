@@ -16,6 +16,7 @@
 // =============================================================================
 
 import crypto from 'crypto';
+import { StructuredLogger } from '../infra/structured-logger';
 import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
 import {
   P2pSimulatedPaymentEventRecord,
@@ -1073,7 +1074,9 @@ export class RepaymentService {
             );
           }
         } catch (logErr) {
-          console.error('Failed to log chronology reversal block exception/audit:', logErr);
+          StructuredLogger.error('Failed to log chronology reversal block exception/audit', {
+            error: logErr instanceof Error ? logErr.message : String(logErr),
+          });
         }
       }
       if (err.message && err.message.includes('LEDGER_SHIFT_DETECTED') && invalidatedCaseId) {
@@ -1089,7 +1092,9 @@ export class RepaymentService {
             [invalidatedCaseId]
           );
         } catch (invalErr) {
-          console.error('Failed to persist case invalidation on rollback:', invalErr);
+          StructuredLogger.error('Failed to persist case invalidation on rollback', {
+            error: invalErr instanceof Error ? invalErr.message : String(invalErr),
+          });
         }
       }
       throw err;

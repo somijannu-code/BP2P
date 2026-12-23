@@ -127,8 +127,8 @@ export default function VerificationDashboard({ onBack, onComplete }: Verificati
         setShowTestPresets(data.liveChecksActive === false);
       }
     })
-      .catch((err: any) => {
-      console.error('Failed to fetch verification overview:', err);
+      .catch(() => {
+      // Keep the current verification state visible if the background refresh fails.
     })
       .finally(() => {
       setLoading(false);

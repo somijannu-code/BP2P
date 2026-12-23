@@ -142,13 +142,19 @@ export default function ServicingCasesPage() {
   const [error, setError] = useState<{ msg: string; forbidden: boolean } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    setError(null);
+  const loadRequest = useCallback(() => {
     staffGet('/api/v1/servicing/operations/dashboard')
-      .then((j) => setData(j.data))
+      .then((j) => {
+        setError(null);
+        setData(j.data);
+      })
       .catch((e) => setError({ msg: e.message, forbidden: e instanceof StaffApiError && e.forbidden }));
   }, []);
-  useEffect(load, [load]);
+  const load = useCallback(() => {
+    setError(null);
+    loadRequest();
+  }, [loadRequest]);
+  useEffect(loadRequest, [loadRequest]);
 
   const canNote = viewerHasRole(viewer, NOTE_ROLES);
   const canEvidence = Boolean(viewer && EVIDENCE_PERMISSIONS.some((p) => viewer.permissions.includes(p)));

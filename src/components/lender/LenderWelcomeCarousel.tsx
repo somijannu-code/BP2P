@@ -33,14 +33,17 @@ export function LenderWelcomeCarousel({ userKey }: LenderWelcomeCarouselProps) {
   const storageKey = `${STORAGE_PREFIX}${userKey || 'default'}`;
 
   useEffect(() => {
-    try {
-      const seen = window.localStorage.getItem(storageKey);
-      if (!seen) {
-        setOpen(true);
+    const id = window.requestAnimationFrame(() => {
+      try {
+        const seen = window.localStorage.getItem(storageKey);
+        if (!seen) {
+          setOpen(true);
+        }
+      } catch {
+        // If storage is blocked, fail quietly rather than nagging on every load.
       }
-    } catch {
-      // If storage is blocked, fail quietly rather than nagging on every load.
-    }
+    });
+    return () => window.cancelAnimationFrame(id);
   }, [storageKey]);
 
   const dismiss = () => {

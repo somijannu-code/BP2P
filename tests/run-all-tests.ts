@@ -184,6 +184,7 @@ import { runPhase89AuditDefectTests } from './phase-89/audit-defects-closure.tes
 import { runPhase90IncomeAndDocViewerTests } from './phase-90/income-verification-and-doc-viewer.test';
 import { runPhase92DeepCheckAndThreadsTests } from './phase-92/grievance-threads-and-deepcheck.test';
 import { runPhase93AlertsExportsHardeningTests } from './phase-93/alerts-grievance-hardening-and-exports.test';
+import { runPhase94HardeningHygieneTests } from './phase-94/throttling-logging-and-hygiene.test';
 import { runReturnsHelperTests } from './unit/returns-helper.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
@@ -380,6 +381,7 @@ async function main() {
     { name: 'Phase 90 income verification (A5) & staff document viewer (A6)', fn: runPhase90IncomeAndDocViewerTests },
     { name: 'Phase 92 deep-check fixes & grievance reply threads', fn: runPhase92DeepCheckAndThreadsTests },
     { name: 'Phase 93 staff alerts, grievance route hardening & CSV exports', fn: runPhase93AlertsExportsHardeningTests },
+    { name: 'Phase 94 customer mutation throttling, CSRF parity & logging hygiene', fn: runPhase94HardeningHygieneTests },
     { name: 'Lender returns helper (XIRR & trailing monthly cash flows)', fn: runReturnsHelperTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];

@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager, DatabaseClient } from '@/db/client';
 import { PrivacyGovernanceService } from '@/lib/security/privacy-governance';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 
 export const dynamic = 'force-dynamic';
 
@@ -122,6 +123,8 @@ export async function POST(req: NextRequest) {
     const { auth, authUserId, participantId, db } = resolved;
 
     RBACGuard.requireCsrfForCookieMutation(req, auth);
+    const limited = await throttle(req, THROTTLE_RULES.privacyRequest, String(authUserId));
+    if (limited) return limited;
 
     const rawBody = await req.json().catch(() => ({}));
     const parsed = submitSchema.safeParse(rawBody);

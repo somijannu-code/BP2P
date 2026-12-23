@@ -7,6 +7,7 @@ import { requireExactRole, resolveActorUserId } from '@/lib/auth/route-auth';
 import { LenderPayinService } from '@/lib/funding/payin-service';
 import { requireLenderParticipantId } from '@/lib/funding/lender-identity';
 import { disbursementErrorResponse, serialize } from '@/lib/disbursement/http';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,8 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     RBACGuard.requireCsrfForCookieMutation(req, auth);
     requireExactRole(auth, ['LENDER']);
     const actor = resolveActorUserId(auth);
+    const limited = await throttle(req, THROTTLE_RULES.paymentAction, String(actor));
+    if (limited) return limited;
     if (!/^\d+$/.test(id)) return NextResponse.json({ success: false, code: 'INVALID_ID' }, { status: 400 });
     const lenderId = await requireLenderParticipantId(actor);
     const body = await req.json().catch(() => ({}));

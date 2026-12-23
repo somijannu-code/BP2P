@@ -173,7 +173,7 @@ Routes: 234. Methods: 343. Session-authenticated: 269. Public: 14. Refusal stubs
 | `v1/borrower/consents/identity-disclosure` | DELETE | CUSTOMER | SESSION | BORROWER; BORROWER(helper) | ROUTE | MIDDLEWARE+ROUTE | N/A | N/A |  |
 | `v1/borrower/dashboard` | GET | CUSTOMER | SESSION | BORROWER(helper) | ROUTE | N/A | N/A | N/A |  |
 | `v1/borrower/documents` | GET | CUSTOMER | SESSION | BORROWER(helper) | ROUTE | N/A | N/A | N/A |  |
-| `v1/borrower/documents` | POST | CUSTOMER | SESSION | BORROWER(helper) | ROUTE | MIDDLEWARE | N/A | N/A |  |
+| `v1/borrower/documents` | POST | CUSTOMER | SESSION | BORROWER(helper) | ROUTE | MIDDLEWARE+ROUTE | N/A | N/A |  |
 | `v1/borrower/loans/[id]/cooling-off` | GET | CUSTOMER | SESSION | BORROWER; BORROWER(helper) | ROUTE | N/A | CHECKED | N/A |  |
 | `v1/borrower/loans/[id]/cooling-off` | POST | CUSTOMER | SESSION | BORROWER; BORROWER(helper) | ROUTE | MIDDLEWARE+ROUTE | CHECKED | N/A |  |
 | `v1/borrower/loans/[id]` | GET | CUSTOMER | SESSION | BORROWER; BORROWER(helper) | ROUTE | N/A | CHECKED | N/A |  |
@@ -181,7 +181,7 @@ Routes: 234. Methods: 343. Session-authenticated: 269. Public: 14. Refusal stubs
 | `v1/borrower/loans` | GET | CUSTOMER | SESSION | BORROWER; BORROWER(helper) | ROUTE | N/A | N/A | N/A |  |
 | `v1/borrower/offers` | GET | CUSTOMER | SESSION | BORROWER(helper) | ROUTE | N/A | N/A | N/A |  |
 | `v1/borrower/profile` | GET | CUSTOMER | SESSION | BORROWER(helper) | ROUTE | N/A | N/A | N/A |  |
-| `v1/borrower/profile` | PUT | CUSTOMER | SESSION | BORROWER(helper) | ROUTE | MIDDLEWARE | N/A | N/A |  |
+| `v1/borrower/profile` | PUT | CUSTOMER | SESSION | BORROWER(helper) | ROUTE | MIDDLEWARE+ROUTE | N/A | N/A |  |
 | `v1/borrower/repayments/collections` | GET | CUSTOMER | SESSION | BORROWER; BORROWER(helper) | ROUTE | N/A | N/A | N/A |  |
 | `v1/borrower/repayments/installments` | GET | CUSTOMER | SESSION | BORROWER; BORROWER(helper) | ROUTE | N/A | N/A | N/A |  |
 | `v1/borrower/repayments/noc` | GET | CUSTOMER | SESSION | BORROWER; BORROWER(helper) | ROUTE | N/A | N/A | N/A |  |

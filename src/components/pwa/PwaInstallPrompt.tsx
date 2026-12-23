@@ -95,8 +95,6 @@ export function PwaInstallPrompt() {
       return;
     }
 
-    setDismissed(false);
-
     // Count distinct sessions/visits once per tab session.
     let visitCount = 1;
     try {
@@ -110,23 +108,30 @@ export function PwaInstallPrompt() {
       visitCount = 1;
     }
 
-    // Eligible on 2nd+ visit, OR after 30s AND at least 1 navigation.
-    if (visitCount >= 2) {
-      setEligible(true);
-    }
+    const syncLang = () => setHi(document.documentElement.lang === 'hi');
+    const syncUiBlock = () => setBlockedByUi(isOverlayOrFormActive());
+    const initRaf = window.requestAnimationFrame(() => {
+      setDismissed(false);
+      // Eligible on 2nd+ visit, OR after 30s AND at least 1 navigation.
+      if (visitCount >= 2) {
+        setEligible(true);
+      }
+      syncLang();
+      syncUiBlock();
+      if (isIosSafari()) {
+        setShowIosGuide(true);
+      }
+    });
+
     const timer = window.setTimeout(() => {
       timerDoneRef.current = true;
       if (navigatedRef.current) setEligible(true);
     }, MIN_ENGAGE_MS);
 
-    const syncLang = () => setHi(document.documentElement.lang === 'hi');
-    syncLang();
     const langObs = new MutationObserver(syncLang);
     langObs.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 
     // Never show over an open sheet/modal or focused form field.
-    const syncUiBlock = () => setBlockedByUi(isOverlayOrFormActive());
-    syncUiBlock();
     const domObs = new MutationObserver(syncUiBlock);
     domObs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'aria-modal'] });
     document.addEventListener('focusin', syncUiBlock);
@@ -145,11 +150,8 @@ export function PwaInstallPrompt() {
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onInstalled);
 
-    if (isIosSafari()) {
-      setShowIosGuide(true);
-    }
-
     return () => {
+      window.cancelAnimationFrame(initRaf);
       window.clearTimeout(timer);
       langObs.disconnect();
       domObs.disconnect();

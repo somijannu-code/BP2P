@@ -42,7 +42,7 @@ export default function LenderTransactionsPage() {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [filterType, setFilterType] = useState<string>('ALL');
 
-  const fetchLedgerRequest = () => {
+  const fetchLedgerRequest = React.useCallback(() => {
     Promise.all([
       fetch('/api/v1/lender/commitments', { credentials: 'same-origin' }).then((r) => r.json()),
       fetch('/api/v1/lender/investments', { credentials: 'same-origin' }).then((r) => r.json()),
@@ -93,7 +93,7 @@ export default function LenderTransactionsPage() {
       .finally(() => {
         setLoading(false);
       });
-  };
+  }, [tp, tpv]);
   const fetchLedger = () => {
     setLoading(true);
     setError(null);
@@ -102,7 +102,7 @@ export default function LenderTransactionsPage() {
 
   useEffect(() => {
     fetchLedgerRequest();
-  }, []);
+  }, [fetchLedgerRequest]);
 
   const filtered = transactions.filter((t) => {
     if (filterType === 'ALL') return true;

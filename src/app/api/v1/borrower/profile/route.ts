@@ -7,6 +7,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { BorrowerAuthHelper } from '@/lib/borrower/borrower-auth';
+import { RBACGuard } from '@/lib/auth/rbac';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 import { PostgresConnectionManager } from '@/db/client';
 import { normalizeIndianMobile, maskIndianMobile } from '@/lib/validation/indian-mobile';
 
@@ -81,6 +83,9 @@ export async function GET(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   try {
     const ctx = await BorrowerAuthHelper.resolveBorrower(req);
+    RBACGuard.requireCsrfForCookieMutation(req, ctx.auth);
+    const limited = await throttle(req, THROTTLE_RULES.profileUpdate, String(ctx.authUserId));
+    if (limited) return limited;
     const body = await req.json();
     const db = await PostgresConnectionManager.getClient();
 

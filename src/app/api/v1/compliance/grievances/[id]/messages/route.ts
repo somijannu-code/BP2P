@@ -11,6 +11,7 @@ import { RBACGuard } from '@/lib/auth/rbac';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { notify } from '@/lib/notifications/lifecycle';
 import { internalErrorMessage } from '@/lib/http/safe-error';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 
 export const dynamic = 'force-dynamic';
 
@@ -105,6 +106,8 @@ export async function POST(
     if (!access.ok) return access.error;
 
     const { auth, db, ticket, senderKind } = access;
+    const limited = await throttle(req, THROTTLE_RULES.grievanceReply, String(auth.authUserId || auth.userId));
+    if (limited) return limited;
     const body = await req.json().catch(() => ({}));
     const messageText = String(body?.messageText || '').trim();
     if (messageText.length < 2 || messageText.length > 2000) {
@@ -158,6 +161,10 @@ export async function POST(
       { status: 201 }
     );
   } catch (err: any) {
+    const msg = String(err?.message || '');
+    if (msg.includes('CSRF_') || msg.includes('Authentication Required')) {
+      return RBACGuard.handleAuthError(err);
+    }
     return NextResponse.json(
       { success: false, error: internalErrorMessage(err, 'Could not post complaint reply.') },
       { status: 500 }

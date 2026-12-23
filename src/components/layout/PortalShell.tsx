@@ -183,13 +183,16 @@ export function PortalShell({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
-    try {
-      if (window.localStorage.getItem('bkc_sidebar_collapsed_v1') === '1') {
-        setSidebarCollapsed(true);
+    const id = window.requestAnimationFrame(() => {
+      try {
+        if (window.localStorage.getItem('bkc_sidebar_collapsed_v1') === '1') {
+          setSidebarCollapsed(true);
+        }
+      } catch {
+        // Ignore storage errors.
       }
-    } catch {
-      // Ignore storage errors.
-    }
+    });
+    return () => window.cancelAnimationFrame(id);
   }, []);
 
   const toggleSidebar = () => {

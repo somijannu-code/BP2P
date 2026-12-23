@@ -42,8 +42,7 @@ export function GrievanceThread({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const loadMessages = useCallback(() => {
-    setLoading(true);
+  const loadMessagesRequest = useCallback(() => {
     fetch(`/api/v1/compliance/grievances/${encodeURIComponent(ticketId)}/messages`, {
       credentials: 'same-origin',
     })
@@ -57,9 +56,14 @@ export function GrievanceThread({
       .finally(() => setLoading(false));
   }, [ticketId]);
 
+  const loadMessages = useCallback(() => {
+    setLoading(true);
+    loadMessagesRequest();
+  }, [loadMessagesRequest]);
+
   useEffect(() => {
-    if (open) loadMessages();
-  }, [open, loadMessages]);
+    if (open) loadMessagesRequest();
+  }, [open, loadMessagesRequest]);
 
   const sendReply = async (e: React.FormEvent) => {
     e.preventDefault();
