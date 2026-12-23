@@ -7,6 +7,7 @@ import {
   AdminErrorState,
   AdminLoadingSkeleton,
 } from '@/components/admin/AdminComponents';
+import { StaffSecurityCard } from '@/components/admin/StaffSecurityCard';
 
 export default function AdminSystemConfigPage() {
   const [data, setData] = useState<any>(null);
@@ -45,6 +46,8 @@ export default function AdminSystemConfigPage() {
         description="Platform settings, safety switches and which outside providers are connected. Regulatory limits cannot be changed here."
         breadcrumbs={[{ label: 'System settings' }]}
       />
+
+      <StaffSecurityCard />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">

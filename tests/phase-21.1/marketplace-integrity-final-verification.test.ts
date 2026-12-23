@@ -448,6 +448,9 @@ export async function runPhase211MarketplaceIntegrityTests(): Promise<{
     const discovery = await MarketplaceService.getOpportunityDiscovery({}, db);
     const jsonString = JSON.stringify(discovery, (_, v) => typeof v === 'bigint' ? v.toString() : v);
 
+    // Strip RFC 4122 UUIDs before checking Aadhaar/phone regexes so random all-digit UUID segments don't false-match.
+    const withoutUuids = jsonString.replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '');
+
     // Regex checks for PII
     const panRegex = /[A-Z]{5}[0-9]{4}[A-Z]{1}/;
     const aadhaarRegex = /\b\d{4}\s?\d{4}\s?\d{4}\b/;
@@ -455,9 +458,9 @@ export async function runPhase211MarketplaceIntegrityTests(): Promise<{
     const phoneRegex = /\b(?:\+91|0)?[6-9]\d{9}\b/;
 
     assert.strictEqual(panRegex.test(jsonString), false, 'Public discovery must not leak PAN');
-    assert.strictEqual(aadhaarRegex.test(jsonString), false, 'Public discovery must not leak Aadhaar');
+    assert.strictEqual(aadhaarRegex.test(withoutUuids), false, 'Public discovery must not leak Aadhaar');
     assert.strictEqual(emailRegex.test(jsonString), false, 'Public discovery must not leak Email');
-    assert.strictEqual(phoneRegex.test(jsonString), false, 'Public discovery must not leak Phone numbers');
+    assert.strictEqual(phoneRegex.test(withoutUuids), false, 'Public discovery must not leak Phone numbers');
 
     // Verify pseudonym token format
     const activeItem = discovery.listings.find(i => i.id === testListingId.toString());

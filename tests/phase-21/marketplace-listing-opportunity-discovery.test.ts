@@ -515,8 +515,9 @@ export async function runPhase21MarketplaceOpportunityDiscoveryTests(): Promise<
     // 4. PAN format (5 letters, 4 digits, 1 letter)
     assert.ok(!/[A-Z]{5}[0-9]{4}[A-Z]{1}/.test(jsonStr), 'PAN cards must never appear in discovery payload');
 
-    // 5. Raw 12-digit Aadhaar
-    assert.ok(!/\b\d{4}\s?\d{4}\s?\d{4}\b/.test(jsonStr), 'Aadhaar must never appear');
+    // 5. Raw 12-digit Aadhaar (strip RFC 4122 UUIDs so a random all-digit 12-hex tail segment doesn't false-match)
+    const withoutUuids = jsonStr.replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '');
+    assert.ok(!/\b\d{4}\s?\d{4}\s?\d{4}\b/.test(withoutUuids), 'Aadhaar must never appear');
   });
 
   await test('3.4: Internal maker/checker notes and audit metadata are redacted from public discovery', async () => {

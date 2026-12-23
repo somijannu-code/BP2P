@@ -60,7 +60,8 @@ export async function GET(
       db
     );
 
-    const [kycRes, bankRes, commitmentsRes, investmentsRes, repaymentsRes, caCasesRes, flagsRes, notesRes] =
+    const canViewDocs = AdminRbacService.hasPermission(auth, 'VIEW_BORROWER_DOCUMENTS');
+    const [kycRes, bankRes, commitmentsRes, investmentsRes, repaymentsRes, caCasesRes, flagsRes, notesRes, docsRes] =
       await Promise.all([
         db.query<any>(
           `SELECT id, verification_type, provider_name, status, input_identifier_masked, is_simulated, created_at
@@ -120,6 +121,14 @@ export async function GET(
            WHERE n.entity_type = 'LENDER' AND n.entity_id = $1 ORDER BY n.created_at DESC;`,
           [lenderId]
         ),
+        canViewDocs
+          ? db.query<any>(
+              `SELECT id, document_type, file_name, mime_type, file_size_bytes, file_hash_sha256,
+                      malware_scan_status, has_stored_file, verification_status, created_at
+               FROM kyc_documents WHERE participant_id = $1 ORDER BY created_at DESC;`,
+              [lenderId]
+            )
+          : Promise.resolve({ rows: [] }),
       ]);
 
     await recordAdminAuditEvent({
@@ -162,6 +171,8 @@ export async function GET(
           })
         ),
         complianceFlags: flagsRes.rows,
+        documents: docsRes.rows,
+        documentsAccessRestricted: !canViewDocs,
         notes: notesRes.rows.map(({ author_display_name, ...n }: any) => ({
           ...n,
           author_label: staffLabel(n.author_auth_user_id, n.author_role, viewerId, author_display_name),

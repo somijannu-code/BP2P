@@ -8,7 +8,9 @@ import {
   AdminErrorState,
   AdminLoadingSkeleton,
   getAdminCsrfHeaders,
+  adminLabel,
 } from '@/components/admin/AdminComponents';
+import { OpenKycFileButton } from '@/components/documents/OpenKycFileButton';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
 import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
@@ -125,6 +127,43 @@ export default function AdminLenderDetailPage() {
           <div>Repayment attributions (Simulated): {(data.repaymentHistory || []).length}</div>
           <div>Bank accounts verified: {(data.bankAccounts || []).filter((b: any) => b.is_penny_drop_verified).length}</div>
         </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 text-xs">
+        <h3 className="font-bold text-slate-900 dark:text-white">Uploaded Documents</h3>
+        {data.documentsAccessRestricted ? (
+          <p className="text-amber-700 dark:text-amber-300">Documents are hidden because your role can&apos;t view customer documents.</p>
+        ) : (data.documents || []).length === 0 ? (
+          <p className="text-slate-500">No documents uploaded by this lender yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                <tr>
+                  <th className="px-3 py-2">Document</th>
+                  <th className="px-3 py-2">Digest</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2 text-right">File</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {data.documents.map((d: any) => (
+                  <tr key={d.id}>
+                    <td className="px-3 py-2">
+                      <div className="font-semibold">{adminLabel(d.document_type)}</div>
+                      <div className="text-slate-500">{d.file_name}</div>
+                    </td>
+                    <td className="px-3 py-2 font-mono text-slate-500">{String(d.file_hash_sha256 || '').slice(0, 14)}…</td>
+                    <td className="px-3 py-2"><AdminStatusBadge status={d.verification_status} /></td>
+                    <td className="px-3 py-2 text-right">
+                      <OpenKycFileButton documentId={d.id} hasStoredFile={Boolean(d.has_stored_file)} scanStatus={d.malware_scan_status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 text-xs">
