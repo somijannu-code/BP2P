@@ -88,8 +88,11 @@ export async function onboardingJourney(
   }
   doneStep = detailsSubmitted && kycDone ? 'DONE' : detailsSubmitted ? 'WAITING' : 'UPCOMING';
 
-  if (mode === 'WORKFLOW' && id.state === 'FAILED') next = 'RETRY_IDENTITY';
-  else if (mode === 'WORKFLOW' && (id.state === 'NONE' || id.state === 'IN_PROGRESS')) next = 'VERIFY_IDENTITY';
+  // A customer whose KYC is already verified (by any route, including the officer review used before the
+  // Deepvue journey existed) is never sent back to verify their identity again.
+  if (kycDone && detailsSubmitted) next = 'DONE';
+  else if (mode === 'WORKFLOW' && id.state === 'FAILED') next = 'RETRY_IDENTITY';
+  else if (mode === 'WORKFLOW' && !kycDone && (id.state === 'NONE' || id.state === 'IN_PROGRESS')) next = 'VERIFY_IDENTITY';
   else if (!detailsSubmitted) next = 'ENTER_DETAILS';
   else next = kycDone ? 'DONE' : 'WAIT_FOR_REVIEW';
   if (doneStep === 'DONE') {

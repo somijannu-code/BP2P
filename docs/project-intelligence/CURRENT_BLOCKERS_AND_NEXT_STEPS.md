@@ -1,9 +1,8 @@
 # Current Blockers and Next Steps
 
-Updated 22 Dec 2026 (night). Neon is on migration 068 (APPLIED_AND_VERIFIED); `3d2abcb` is on GitHub; daily jobs ran successfully for 22 Dec.
+Updated 23 Dec 2026. Neon is on migration 069 (APPLIED_AND_VERIFIED); the whole loan journey was run live on the Neon sandbox on 22 Dec (docs/implementation/phase-85/live-sandbox-journey-2026-12-22.json).
 
 ## Owner actions
-1. **Migration 069** (saved searches, watchlist, SECURITY notifications): `npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=069`.
 1. **Push** the latest commits: `git push origin phase-57/integrity-closure`; check GitHub Actions, including the advisory `real-postgres` job (remove its `continue-on-error` after the first green run).
 2. **Daily jobs schedule** (optional): `zsh scripts/ops/install-daily-jobs.sh` (runs at 00:20 and 17:40; see `docs/operations/SCHEDULED_JOBS.md`).
 3. **Deepvue**: request the "PAN Verification" product (or switch the workflow's PAN step to PAN Plus) and ask for their recommended face-match score (draft policy uses 60).
@@ -15,9 +14,12 @@ Updated 22 Dec 2026 (night). Neon is on migration 068 (APPLIED_AND_VERIFIED); `3
 9. Delete the untracked `_to_delete/` folder.
 
 ## Engineering (agent-doable; none blocking sandbox use)
+0. Hosting choice affects speed: Neon is in us-east-2 and the app in India (~250 ms per query). Same-region hosting (e.g. Neon aws-ap-south-1 + a Mumbai app server) would make pages ~5x faster; the slowest screens were already parallelised (Phase 85).
 1. Exercise a cooling-off exit and a write-off recovery end to end on Neon.
 2. Plan major dependency upgrades (React 19, Tailwind 4, ESLint 10, TypeScript 7, ioredis 6, pg 9) — deferred deliberately. Database URLs are already pinned to strict TLS (`withStrictSslMode`), so pg 9 will not weaken certificate checks.
 3. Remaining API-only staff routes are listed (with reasons) in `docs/architecture/UNUSED_ROUTES.md`.
+
+Done on 23 Dec (Phase 85): live-journey fixes — agreement-ready notifications now sent; officer-verified customers no longer asked to verify again; cooling-off exits leave the published outstanding book; overdue recalculation can be scoped and refuses future dates outside a scoped sandbox run; lender dashboard ~4x and admin analytics ~7x faster.
 
 Done on 22 Dec (Phase 84): customer sign-in security (change password, devices and sign-out, optional two-step sign-in, new-device and change alerts); lender saved searches with new-listing alerts (notify only) and a watchlist; "How your money is spread" on lender analytics (information only).
 

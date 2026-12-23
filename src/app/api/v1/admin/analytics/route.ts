@@ -13,28 +13,21 @@ export async function GET(req: NextRequest) {
 
     const db = await PostgresConnectionManager.getClient();
 
-    // 1 & 2: Borrowers and Lenders count
-    const borrowersRes = await db.query(
+    const borrowersResP = db.query(
       `SELECT COUNT(*)::int as count FROM participants WHERE participant_type = 'BORROWER';`
     );
-    const lendersRes = await db.query(
+    const lendersResP = db.query(
       `SELECT COUNT(*)::int as count FROM participants WHERE participant_type IN ('INDIVIDUAL_LENDER', 'INSTITUTIONAL_LENDER');`
     );
-
-    // 3: Total loan applications received
-    const applicationsRes = await db.query(
+    const applicationsResP = db.query(
       `SELECT COUNT(*)::int as count,
               COALESCE(AVG(requested_amount_paise), 0)::bigint as avg_amount_paise
        FROM loan_applications;`
     );
-
-    // 4: Applications approved for listing
-    const approvedRes = await db.query(
+    const approvedResP = db.query(
       `SELECT COUNT(*)::int as count FROM loan_applications WHERE status IN ('APPROVED', 'LISTED', 'FUNDED', 'DISBURSED');`
     );
-
-    // 5 & 6 & 8: Marketplace listings, funding conversion & duration
-    const listingsRes = await db.query(
+    const listingsResP = db.query(
       `SELECT 
          COUNT(*) FILTER (WHERE status = 'ACTIVE')::int as active_listings,
          COUNT(*)::int as total_listings,
@@ -47,14 +40,7 @@ export async function GET(req: NextRequest) {
          )::int as avg_duration_sec
        FROM marketplace_listings;`
     );
-
-    const listingData = listingsRes.rows[0] || {};
-    const totalTarget = Number(listingData.total_target_paise || 0);
-    const totalFunded = Number(listingData.total_funded_paise || 0);
-    const fundingConversionRatio = totalTarget > 0 ? (totalFunded / totalTarget) * 100 : 0;
-
-    // 9 & 11: Active loan principal outstanding & delinquency distribution
-    const servicingRes = await db.query(
+    const servicingResP = db.query(
       `SELECT 
          COALESCE(SUM(current_principal_outstanding_paise), 0)::bigint as outstanding_paise,
          COUNT(*) FILTER (WHERE dpd_bucket = 'CURRENT' OR current_dpd = 0)::int as current_count,
@@ -65,20 +51,10 @@ export async function GET(req: NextRequest) {
          COUNT(*) FILTER (WHERE status = 'CLOSED')::int as closed_count
        FROM loan_servicing_accounts;`
     );
-
-    const servicingData = servicingRes.rows[0] || {};
-
-    // 12: Closed loans count
-    const closedRecordsRes = await db.query(
+    const closedRecordsResP = db.query(
       `SELECT COUNT(*)::int as count FROM loan_closure_records;`
     );
-    const totalClosedLoans = Math.max(
-      Number(servicingData.closed_count || 0),
-      Number(closedRecordsRes.rows[0]?.count || 0)
-    );
-
-    // 10: Repayment performance
-    const repaymentsRes = await db.query(
+    const repaymentsResP = db.query(
       `SELECT 
          COUNT(*) FILTER (WHERE status = 'PAID')::int as paid_count,
          COUNT(*) FILTER (WHERE status = 'OVERDUE')::int as overdue_count,
@@ -86,6 +62,35 @@ export async function GET(req: NextRequest) {
          COUNT(*)::int as total_installments
        FROM repayment_schedules;`
     );
+    const grievancesResP = db.query(
+      `SELECT status, COUNT(*)::int as count 
+       FROM grievance_tickets 
+       GROUP BY status;`
+    );
+
+    // Phase 85: the counts above are independent; they run at the same time (the database is far from the app
+    // server, so nine sequential round trips plus the loan-book report made this screen take 5–7 s).
+    const [borrowersRes, lendersRes, applicationsRes, approvedRes, listingsRes, servicingRes, closedRecordsRes, repaymentsRes, grievancesRes, report] = await Promise.all([
+      borrowersResP, lendersResP, applicationsResP, approvedResP, listingsResP, servicingResP, closedRecordsResP, repaymentsResP, grievancesResP,
+      staffAnalytics(db),
+    ]);
+
+    // 5 & 6 & 8: Marketplace listings, funding conversion & duration
+    const listingData = listingsRes.rows[0] || {};
+    const totalTarget = Number(listingData.total_target_paise || 0);
+    const totalFunded = Number(listingData.total_funded_paise || 0);
+    const fundingConversionRatio = totalTarget > 0 ? (totalFunded / totalTarget) * 100 : 0;
+
+    // 9 & 11: Active loan principal outstanding & delinquency distribution
+    const servicingData = servicingRes.rows[0] || {};
+
+    // 12: Closed loans count
+    const totalClosedLoans = Math.max(
+      Number(servicingData.closed_count || 0),
+      Number(closedRecordsRes.rows[0]?.count || 0)
+    );
+
+    // 10: Repayment performance
     const repaymentData = repaymentsRes.rows[0] || {};
     const totalInstallmentsDue = Number(repaymentData.paid_count || 0) + Number(repaymentData.overdue_count || 0);
     const onTimeRatePercent = totalInstallmentsDue > 0 
@@ -93,11 +98,6 @@ export async function GET(req: NextRequest) {
       : 100;
 
     // 13: Grievance tickets status breakdown
-    const grievancesRes = await db.query(
-      `SELECT status, COUNT(*)::int as count 
-       FROM grievance_tickets 
-       GROUP BY status;`
-    );
     const grievancesBreakdown: Record<string, number> = {
       OPEN: 0,
       INVESTIGATING: 0,
@@ -108,8 +108,7 @@ export async function GET(req: NextRequest) {
       grievancesBreakdown[row.status] = Number(row.count);
     }
 
-    // Phase 79: loan-book figures (same snapshot as the public performance page) for the Reports screen.
-    const report = await staffAnalytics(db);
+    // Phase 79: loan-book figures (same snapshot as the public performance page) for the Reports screen (loaded above).
 
     return NextResponse.json({
       success: true,

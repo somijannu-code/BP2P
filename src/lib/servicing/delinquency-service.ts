@@ -89,7 +89,9 @@ export class DelinquencyService {
    */
   public static async evaluateDelinquency(
     asOfDate?: string,
-    externalClient?: DatabaseClient
+    externalClient?: DatabaseClient,
+    /** Phase 85: limit the run to one agreement (staff re-check of a single loan; sandbox what-if dates). */
+    scope?: { agreementId?: string | number | bigint }
   ): Promise<{
     evaluatedDate: string;
     totalInstallmentsUpdated: number;
@@ -98,6 +100,10 @@ export class DelinquencyService {
   }> {
     // Phase 64: default to the Indian business date (the UTC date lags by a day before 05:30 IST).
     const evaluationDate = asOfDate || istBusinessDate();
+    const scopeAgreementId = scope?.agreementId === undefined || scope?.agreementId === null ? null : String(scope.agreementId);
+    if (scopeAgreementId !== null && !/^\d+$/.test(scopeAgreementId)) {
+      throw new Error('INVALID_AGREEMENT: agreementId must be a number.');
+    }
 
     return this.withTransaction(async (client) => {
       // 0. Neutralize servicing cases for all terminal agreements (prevent ghost delinquency)
@@ -112,7 +118,9 @@ export class DelinquencyService {
          FROM p2p_loan_agreements a
          WHERE sc.agreement_id = a.id
            AND a.status IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
-           AND (sc.current_dpd > 0 OR sc.total_overdue_paise > 0 OR sc.case_status != 'CLOSED');`
+           AND (sc.current_dpd > 0 OR sc.total_overdue_paise > 0 OR sc.case_status != 'CLOSED')
+           AND ($1::bigint IS NULL OR sc.agreement_id = $1::bigint);`,
+        [scopeAgreementId]
       );
 
       // 1. Fetch all installments from active schedules of non-terminal agreements
@@ -124,7 +132,9 @@ export class DelinquencyService {
          WHERE s.status = 'ACTIVE'
            AND a.status NOT IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
            AND i.status NOT IN ('CANCELLED')
-         ORDER BY i.agreement_id, i.installment_number;`
+           AND ($1::bigint IS NULL OR i.agreement_id = $1::bigint)
+         ORDER BY i.agreement_id, i.installment_number;`,
+        [scopeAgreementId]
       );
 
       const bucketCounts: Record<DpdBucket, number> = {

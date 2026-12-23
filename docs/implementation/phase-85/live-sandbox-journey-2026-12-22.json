@@ -1,0 +1,191 @@
+{
+  "title": "Live sandbox journey on Neon through the running server (owner's Mac, Next dev server, Neon neondb, Upstash)",
+  "date": "2026-12-22",
+  "environment": {
+    "financialEnvironment": "sandbox",
+    "liveFlagsFalse": 11,
+    "neonMigrationsApplied": "001-069",
+    "money": "simulated sandbox rails only"
+  },
+  "accounts": "Seeded sandbox accounts (…@sandbox.bankscart.test); staff signed in with password + TOTP; no personal data recorded here",
+  "steps": [
+    {
+      "step": "LENDER_SAVED_SEARCHES_CREATED",
+      "result": "PASS",
+      "detail": "one matching (6-month loans), one non-matching (min rate 30%); lender.new (not yet onboarded) also saved one"
+    },
+    {
+      "step": "BORROWER_FINANCIAL_PROFILE_SAVED",
+      "result": "PASS"
+    },
+    {
+      "step": "BORROWER_LOAN_REQUEST_DRAFTED",
+      "result": "PASS",
+      "detail": "₹10,000, 6 months, EMI day 5"
+    },
+    {
+      "step": "BORROWER_CREDIT_ASSESSMENT_RUN",
+      "result": "PASS"
+    },
+    {
+      "step": "BORROWER_REQUEST_SUBMITTED_WITH_DECLARATIONS",
+      "result": "PASS",
+      "detail": "status SUBMITTED"
+    },
+    {
+      "step": "OPS_MAKER_REVIEW_AND_RECOMMENDATION",
+      "result": "PASS"
+    },
+    {
+      "step": "OPS_CHECKER_APPROVED_FOR_LISTING",
+      "result": "PASS",
+      "detail": "status APPROVED_FOR_NEXT_STAGE"
+    },
+    {
+      "step": "LISTING_CREATED_BY_MAKER",
+      "result": "PASS",
+      "detail": "first attempt refused without a written reason (control working); listing #10"
+    },
+    {
+      "step": "LISTING_RECOMMENDED_AND_PUBLISHED",
+      "result": "PASS",
+      "detail": "maker RECOMMEND, checker PUBLISH; status ACTIVE"
+    },
+    {
+      "step": "SAVED_SEARCH_ALERT_DELIVERED",
+      "result": "PASS",
+      "detail": "matching active lender alerted once (in Hindi, their chosen language), link /lender/marketplace/10; inactive lender not alerted"
+    },
+    {
+      "step": "LENDER_COMMITMENT_PREVIEW_DRAFT_CONFIRM",
+      "result": "PASS",
+      "detail": "commitment #7 COMMITTED with all Model A acknowledgements; listing fully funded"
+    },
+    {
+      "step": "LOAN_FORMATION_MAKER_CHECKER",
+      "result": "PASS",
+      "detail": "evaluation #4 FULLY_COMMITTED → approved with snapshot hash"
+    },
+    {
+      "step": "AGREEMENT_DRAFTED_AND_PUBLISHED",
+      "result": "PASS",
+      "detail": "agreement #3 drafted by maker, published by checker"
+    },
+    {
+      "step": "AGREEMENT_READY_NOTIFICATIONS",
+      "result": "FAIL → FIXED",
+      "detail": "borrower and lender were not told the agreement was ready; publish route passed the shared DB client, which suppresses the post-commit hook. Fixed in the route; test 85.2"
+    },
+    {
+      "step": "BORROWER_READ_KFS_AND_SIGNED",
+      "result": "PASS"
+    },
+    {
+      "step": "LENDER_ACCEPTED_AGREEMENT",
+      "result": "PASS"
+    },
+    {
+      "step": "PRE_DISBURSEMENT_READINESS",
+      "result": "PASS",
+      "detail": "PRE_DISBURSEMENT_READY, no blockers"
+    },
+    {
+      "step": "FUNDING_CALL_AND_LENDER_PAYIN",
+      "result": "PASS",
+      "detail": "funding call #3 OPEN; pay-in #3 RECEIVED (simulated)"
+    },
+    {
+      "step": "DISBURSEMENT_MAKER_CHECKER_EXECUTE",
+      "result": "PASS",
+      "detail": "disbursement #3 REQUESTED → APPROVED → SETTLED (sandbox escrow)"
+    },
+    {
+      "step": "REPAYMENT_SCHEDULE",
+      "result": "PASS",
+      "detail": "EMI ₹1,732.90; first EMI 2027-02-05 (EMI day 5, at least 15 days after payout)"
+    },
+    {
+      "step": "COOLING_OFF_QUOTE",
+      "result": "PASS",
+      "detail": "eligible until 2026-12-25; ₹10,000 payable for 0 days used"
+    },
+    {
+      "step": "COOLING_OFF_EXIT_SIX_STAGES",
+      "result": "PASS",
+      "detail": "request → maker recommend → checker approve → finance records payment → maker proposes settlement → checker approves; SETTLED"
+    },
+    {
+      "step": "LOAN_CLOSED_LENDER_REPAID",
+      "result": "PASS",
+      "detail": "loan CLOSED; lender portfolio shows ₹10,000 returned; borrower and lender notified"
+    },
+    {
+      "step": "ONBOARDING_NEXT_STEP_FOR_OFFICER_VERIFIED_CUSTOMER",
+      "result": "FAIL → FIXED",
+      "detail": "an officer-verified borrower was shown 'verify identity' as the next step; fixed in journey.ts; tests 85.3–85.4"
+    },
+    {
+      "step": "CUSTOMER_API_SWEEP",
+      "result": "PASS",
+      "detail": "54 GET routes as borrower and as lender: no 5xx (403 for the other role, 410 for retired routes, 400 for missing parameters)"
+    },
+    {
+      "step": "STAFF_API_SWEEP",
+      "result": "PASS",
+      "detail": "55 GET routes as ADMIN (2026-12-23): 51 OK, 4 ask for a required query parameter (400 by design); no 5xx"
+    },
+    {
+      "step": "PUBLISHED_PORTFOLIO_FIGURES",
+      "result": "FAIL → FIXED",
+      "detail": "the cooling-off exit loan was still counted as ₹10,000 outstanding on staff Reports and the public portfolio-performance page (its repayment is not an EMI payment event). Fixed in portfolio-performance.ts; live figure now ₹36,867.92; tests 85.11–85.12"
+    },
+    {
+      "step": "OVERDUE_RUN_SAFETY",
+      "result": "IMPROVED",
+      "detail": "staff overdue recalculation can be scoped to one agreement; a future date is refused unless sandbox and scoped (the Phase 61 owner script previously re-aged every sandbox loan to a future date); tests 85.7–85.10"
+    }
+  ],
+  "notifications_observed": {
+    "borrower": [
+      "Loan request submitted",
+      "Loan request approved",
+      "Your loan is now listed",
+      "Your loan is fully funded",
+      "Loan amount paid to your bank account",
+      "Loan closed after your cooling-off exit"
+    ],
+    "lender": [
+      "Saved-search match",
+      "Commitment recorded",
+      "Fully funded",
+      "Pay-in requested",
+      "Loan paid out",
+      "Borrower exited — money returned"
+    ]
+  },
+  "performance": {
+    "note": "Neon is in AWS us-east-2 and the app runs in India (~250 ms per database round trip), so sequential queries add up. Independent reads now run together; results unchanged.",
+    "lenderDashboard": {
+      "beforeMs": "7,400–7,950",
+      "afterMs": "1,900–2,050"
+    },
+    "adminAnalytics": {
+      "beforeMs": "5,500–7,100",
+      "afterMs": "790–910"
+    },
+    "lenderPortfolio": {
+      "afterMs": "1,650–1,730"
+    },
+    "publicPortfolioPerformance": {
+      "afterMs": "1,020–1,110"
+    },
+    "recommendation": "Host the app and database in the same region (e.g. Neon aws-ap-south-1 with an app server in Mumbai) to bring these under ~0.3 s."
+  },
+  "verification": {
+    "date": "2026-12-23",
+    "tests": "4,322 passed / 0 failed",
+    "typecheck": "clean",
+    "lint": "clean",
+    "offlineBuild": "93/93 pages"
+  }
+}

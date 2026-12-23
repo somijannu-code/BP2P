@@ -116,19 +116,35 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
       ORDER BY d.value_date DESC, a.id DESC;`, [lid])).rows;
   if (parts.length === 0) return { active: [], closed: [], totals: emptyTotals() };
   const ids = parts.map((p) => String(p.agreement_id));
-  const attr = (await db.query(
-    `SELECT at.agreement_id, COALESCE(SUM(at.principal_share_paise),0) AS principal, COALESCE(SUM(at.interest_share_paise),0) AS interest,
-            COALESCE(SUM(CASE WHEN po.status = 'PAID' THEN po.amount_paise ELSE 0 END),0) AS paid_out
-       FROM p2p_lender_repayment_attributions at
-       LEFT JOIN p2p_collection_payouts po ON po.attribution_id = at.id
-      WHERE at.lender_id = $1 AND at.attribution_status = 'ATTRIBUTED' AND at.agreement_id::text = ANY($2::text[])
-      GROUP BY at.agreement_id;`, [lid, ids])).rows;
-  const byAg = new Map(attr.map((r) => [String(r.agreement_id), r]));
-  // Money paid back when a borrower exited within the cooling-off period (principal + interest for the days used).
-  const coolOff = (await db.query(
-    `SELECT agreement_id, SUM(principal_paise) AS principal, SUM(cost_paise) AS interest, SUM(amount_paise) AS paid_out
-       FROM p2p_cooling_off_lender_payouts WHERE lender_id = $1 AND status = 'PAID' AND agreement_id::text = ANY($2::text[])
-      GROUP BY agreement_id;`, [lid, ids]).catch(() => ({ rows: [] as any[] }))).rows;
+  // Phase 85: these five reads only depend on the agreement ids, so they run at the same time (the database is
+  // far from the app server; one round trip each, in sequence, made the lender pages slow).
+  const [attr, coolOff, woRows, recRows, inst] = await Promise.all([
+    db.query(
+      `SELECT at.agreement_id, COALESCE(SUM(at.principal_share_paise),0) AS principal, COALESCE(SUM(at.interest_share_paise),0) AS interest,
+              COALESCE(SUM(CASE WHEN po.status = 'PAID' THEN po.amount_paise ELSE 0 END),0) AS paid_out
+         FROM p2p_lender_repayment_attributions at
+         LEFT JOIN p2p_collection_payouts po ON po.attribution_id = at.id
+        WHERE at.lender_id = $1 AND at.attribution_status = 'ATTRIBUTED' AND at.agreement_id::text = ANY($2::text[])
+        GROUP BY at.agreement_id;`, [lid, ids]).then((r: any) => r.rows),
+    // Money paid back when a borrower exited within the cooling-off period (principal + interest for the days used).
+    db.query(
+      `SELECT agreement_id, SUM(principal_paise) AS principal, SUM(cost_paise) AS interest, SUM(amount_paise) AS paid_out
+         FROM p2p_cooling_off_lender_payouts WHERE lender_id = $1 AND status = 'PAID' AND agreement_id::text = ANY($2::text[])
+        GROUP BY agreement_id;`, [lid, ids]).then((r: any) => r.rows, () => [] as any[]),
+    // Write-offs (Phase 74, migration 063): the lender's recorded loss on loans written off.
+    db.query(
+      `SELECT l.agreement_id, l.principal_loss_paise, l.interest_loss_paise, w.written_off_on
+         FROM p2p_write_off_lender_losses l JOIN p2p_loan_write_offs w ON w.id = l.write_off_id AND w.status = 'WRITTEN_OFF'
+        WHERE l.lender_id = $1 AND l.agreement_id::text = ANY($2::text[]);`, [lid, ids]).then((r: any) => r.rows, () => [] as any[]),
+    // Recoveries after a write-off (Phase 75, migration 064): the lender's share of later borrower payments.
+    db.query(
+      `SELECT agreement_id, SUM(principal_paise + interest_paise) AS recovered FROM p2p_write_off_recoveries
+        WHERE lender_id = $1 AND agreement_id::text = ANY($2::text[]) GROUP BY agreement_id;`, [lid, ids]).then((r: any) => r.rows, () => [] as any[]),
+    db.query(
+      `SELECT i.agreement_id, i.due_date, i.status, i.outstanding_total_paise FROM p2p_repayment_installments i
+        WHERE i.agreement_id::text = ANY($1::text[]) AND i.status NOT IN ('PAID','WAIVED','CANCELLED') AND i.outstanding_total_paise > 0;`, [ids]).then((r: any) => r.rows),
+  ]);
+  const byAg = new Map<string, any>(attr.map((r: any) => [String(r.agreement_id), r]));
   for (const r of coolOff) {
     const k = String(r.agreement_id);
     const prev = byAg.get(k);
@@ -139,20 +155,8 @@ export async function listLenderLoans(db: Db, lenderId: bigint | string, asOf: s
       paid_out: (big(prev?.paid_out) + big(r.paid_out)).toString(),
     });
   }
-  // Write-offs (Phase 74, migration 063): the lender's recorded loss on loans written off.
-  const woRows = (await db.query(
-    `SELECT l.agreement_id, l.principal_loss_paise, l.interest_loss_paise, w.written_off_on
-       FROM p2p_write_off_lender_losses l JOIN p2p_loan_write_offs w ON w.id = l.write_off_id AND w.status = 'WRITTEN_OFF'
-      WHERE l.lender_id = $1 AND l.agreement_id::text = ANY($2::text[]);`, [lid, ids]).catch(() => ({ rows: [] as any[] }))).rows;
-  const writeOffs = new Map(woRows.map((r: any) => [String(r.agreement_id), r]));
-  // Recoveries after a write-off (Phase 75, migration 064): the lender's share of later borrower payments.
-  const recRows = (await db.query(
-    `SELECT agreement_id, SUM(principal_paise + interest_paise) AS recovered FROM p2p_write_off_recoveries
-      WHERE lender_id = $1 AND agreement_id::text = ANY($2::text[]) GROUP BY agreement_id;`, [lid, ids]).catch(() => ({ rows: [] as any[] }))).rows;
-  const recovered = new Map(recRows.map((r: any) => [String(r.agreement_id), big(r.recovered)]));
-  const inst = (await db.query(
-    `SELECT i.agreement_id, i.due_date, i.status, i.outstanding_total_paise FROM p2p_repayment_installments i
-      WHERE i.agreement_id::text = ANY($1::text[]) AND i.status NOT IN ('PAID','WAIVED','CANCELLED') AND i.outstanding_total_paise > 0;`, [ids])).rows;
+  const writeOffs = new Map<string, any>(woRows.map((r: any) => [String(r.agreement_id), r]));
+  const recovered = new Map<string, bigint>(recRows.map((r: any) => [String(r.agreement_id), big(r.recovered)]));
   const oldestUnpaid = new Map<string, string>();
   for (const i of inst) {
     const due = indiaDate(i.due_date) as string;

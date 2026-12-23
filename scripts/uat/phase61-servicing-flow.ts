@@ -198,20 +198,21 @@ async function servicing(ctx: ReadyAgreementContext) {
   rec.step('BORROWER_DASHBOARD_REFUSED_FOR_LENDER', crossed.status === 403, { status: crossed.status });
 
   // ---- Delinquency: evaluate 35 days after EMI 2 is due → EMI 2 overdue with DPD 35 -------------------------
+  // Phase 85: scoped to this agreement, so a future what-if date never touches other sandbox loans on Neon.
   const asOfDate = addDays(String(i2.due_date instanceof Date ? i2.due_date.toISOString().slice(0, 10) : i2.due_date).slice(0, 10), 35);
-  const dq = await call(evaluateDelinquency, '/api/v1/servicing/delinquency/evaluate', maker.token, { asOfDate });
+  const dq = await call(evaluateDelinquency, '/api/v1/servicing/delinquency/evaluate', maker.token, { asOfDate, agreementId });
   const i2Dq = (await db.query('SELECT status, dpd, dpd_bucket FROM p2p_repayment_installments WHERE id = $1;', [i2.id])).rows[0];
   const i1Dq = (await db.query('SELECT status, dpd FROM p2p_repayment_installments WHERE id = $1;', [i1.id])).rows[0];
   rec.step('DELINQUENCY_DPD_COMPUTED', dq.status === 200 && i2Dq?.status === 'OVERDUE' && Number(i2Dq?.dpd) === 35 && i1Dq?.status === 'PAID', {
     status: dq.status, asOfDate, emi2: i2Dq, emi1: i1Dq, error: dq.json?.error,
   });
-  const dqByBorrower = await call(evaluateDelinquency, '/api/v1/servicing/delinquency/evaluate', borrower.token, { asOfDate });
+  const dqByBorrower = await call(evaluateDelinquency, '/api/v1/servicing/delinquency/evaluate', borrower.token, { asOfDate, agreementId });
   rec.step('DELINQUENCY_RUN_REFUSED_FOR_BORROWER', dqByBorrower.status === 403, { status: dqByBorrower.status });
 
   // ---- Revoked session is refused (servicing routes now check revocation) ---------------------------------
   const sidRow = (await db.query(`SELECT session_id FROM auth_sessions WHERE auth_user_id = $1 AND revoked_at IS NULL ORDER BY issued_at DESC LIMIT 1;`, [maker.authUserId])).rows[0];
   if (sidRow) await db.query(`UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP, revocation_reason = 'UAT revocation check' WHERE session_id = $1;`, [sidRow.session_id]);
-  const afterRevoke = await call(evaluateDelinquency, '/api/v1/servicing/delinquency/evaluate', maker.token, { asOfDate });
+  const afterRevoke = await call(evaluateDelinquency, '/api/v1/servicing/delinquency/evaluate', maker.token, { asOfDate, agreementId });
   rec.step('REVOKED_SESSION_REFUSED_BY_SERVICING', !!sidRow && afterRevoke.status === 401, { status: afterRevoke.status, code: afterRevoke.json?.code });
 
   // ---- Money stays simulated ----------------------------------------------------------------------------------

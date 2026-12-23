@@ -9,7 +9,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { LoanAgreementService } from '@/lib/agreements/agreement-service';
-import { PostgresConnectionManager } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,12 +42,12 @@ export async function POST(
       );
     }
 
-    const db = await PostgresConnectionManager.getClient();
+    // No client is passed: the service then runs its own transaction and, once it has committed, sends
+    // "your loan agreement is ready" to the borrower and every lender (a shared client suppressed it).
     const updated = await LoanAgreementService.publishAgreementForAcceptance(
       BigInt(params.id),
       BigInt(authUserId),
-      auth.role,
-      db
+      auth.role
     );
 
     return NextResponse.json({

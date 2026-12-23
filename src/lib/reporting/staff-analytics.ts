@@ -12,18 +12,20 @@ type Db = { query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> };
 export async function staffAnalytics(db: Db, opts: { today?: string } = {}) {
   const today = opts.today || todayIndia();
   const monthStart = `${today.slice(0, 7)}-01`;
-  const facts = await loadPerformanceFacts(db);
-  const book = snapshot(facts.loans, facts.collections, today, facts.payins);
-  const c = (
-    await db.query(
+  // Phase 85: the loan-book facts and this month's collections are independent reads; run them together.
+  const [facts, monthRes] = await Promise.all([
+    loadPerformanceFacts(db),
+    db.query(
       `SELECT COUNT(*)::int AS n,
               COALESCE(SUM(amount_paise), 0)::text AS received,
               COALESCE(SUM(amount_paise) FILTER (WHERE status = 'DISTRIBUTED'), 0)::text AS distributed
          FROM p2p_borrower_collections
         WHERE received_on >= $1::date AND received_on <= $2::date;`,
       [monthStart, today]
-    )
-  ).rows[0] || { n: 0, received: '0', distributed: '0' };
+    ),
+  ]);
+  const book = snapshot(facts.loans, facts.collections, today, facts.payins);
+  const c = monthRes.rows[0] || { n: 0, received: '0', distributed: '0' };
   return {
     asOn: today,
     book,

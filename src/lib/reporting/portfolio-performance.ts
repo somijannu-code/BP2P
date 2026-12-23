@@ -32,6 +32,8 @@ export interface LoanFacts {
   payments: { installmentId: string; date: string; amountPaise: bigint; principalPaise: bigint }[];
   /** Set when the loan was written off (Phase 74): the lenders' recorded loss on that date. */
   writeOff?: { on: string; principalPaise: bigint; interestPaise: bigint; recoveries?: { on: string; amountPaise: bigint }[] } | null;
+  /** Set when the borrower left within the cooling-off period and the lenders were paid back (Phase 73 settlement). */
+  coolingOffExit?: { on: string; principalPaise: bigint } | null;
 }
 export interface CollectionFacts { receivedOn: string; mustClearBy: string; distributedOn: string | null }
 /** A lender pay-in (Phase 75): when it reached the Lenders' Escrow, its T+1 date, and when it left (paid out to the borrower, or refunded). */
@@ -61,6 +63,15 @@ export function snapshot(loans: LoanFacts[], collections: CollectionFacts[], asO
     count++;
     disbursedPaise += l.principalPaise;
     const pays = l.payments.filter((p) => p.date <= asOn);
+    if (l.coolingOffExit && l.coolingOffExit.on <= asOn) {
+      // Phase 85: the borrower left within the cooling-off period and every lender was paid back on this date:
+      // repaid in full, so off the outstanding book with no loss (the repayment is not an EMI payment event).
+      const ck = l.disbursedOn.slice(0, 7);
+      const cc = cohorts.get(ck) || { disbursedPaise: 0n, loans: 0, outstandingPaise: 0n, npaPaise: 0n };
+      cc.loans++; cc.disbursedPaise += l.principalPaise;
+      cohorts.set(ck, cc);
+      continue;
+    }
     if (l.writeOff && l.writeOff.on <= asOn) {
       // Written off: off the outstanding book. The loss is what was written off, less anything
       // recovered from the borrower after the write-off date.
@@ -133,19 +144,50 @@ export function snapshot(loans: LoanFacts[], collections: CollectionFacts[], asO
 }
 
 export async function loadPerformanceFacts(db: Db): Promise<{ loans: LoanFacts[]; collections: CollectionFacts[]; payins: PayinFacts[] }> {
-  const ag = (await db.query(
-    `SELECT a.id, a.principal_amount_paise, d.value_date FROM p2p_loan_agreements a
-       JOIN LATERAL (SELECT value_date FROM p2p_disbursements dx WHERE dx.agreement_id = a.id AND dx.status = 'SETTLED' ORDER BY dx.id DESC LIMIT 1) d ON TRUE
-      WHERE d.value_date IS NOT NULL;`)).rows;
-  const payins = await loadPayinFacts(db);
+  // Phase 85: reads that do not depend on each other run at the same time (two rounds instead of nine
+  // sequential round trips to a database far from the app server). Results are identical.
+  const [agRes, payins, collectionsRes, tables] = await Promise.all([
+    db.query(
+      `SELECT a.id, a.principal_amount_paise, d.value_date FROM p2p_loan_agreements a
+         JOIN LATERAL (SELECT value_date FROM p2p_disbursements dx WHERE dx.agreement_id = a.id AND dx.status = 'SETTLED' ORDER BY dx.id DESC LIMIT 1) d ON TRUE
+        WHERE d.value_date IS NOT NULL;`),
+    loadPayinFacts(db),
+    db.query(`SELECT received_on, must_clear_by, distributed_on FROM p2p_borrower_collections;`),
+    // Write-offs (migration 063) and recoveries (064): before they are applied the tables do not exist — treat as none.
+    db.query(`SELECT to_regclass('public.p2p_loan_write_offs') IS NOT NULL AS wo, to_regclass('public.p2p_write_off_recoveries') IS NOT NULL AS rec,
+                     to_regclass('public.p2p_cooling_off_lender_payouts') IS NOT NULL AS co;`),
+  ]);
+  const ag = agRes.rows;
   if (ag.length === 0) return { loans: [], collections: [], payins };
   const ids = ag.map((r) => String(r.id));
-  const inst = (await db.query(
-    `SELECT id, agreement_id, due_date, total_installment_paise, scheduled_principal_paise, status FROM p2p_repayment_installments
-      WHERE agreement_id::text = ANY($1::text[]) AND status <> 'CANCELLED';`, [ids])).rows;
-  const pays = (await db.query(
-    `SELECT agreement_id, installment_id, payment_date, amount_paise, principal_component_paise FROM p2p_simulated_payment_events
-      WHERE agreement_id::text = ANY($1::text[]) AND status = 'RECORDED';`, [ids])).rows;
+  const hasWriteOffs = tables.rows[0]?.wo === true;
+  const hasRecoveries = hasWriteOffs && tables.rows[0]?.rec === true;
+  const hasCoolingOff = tables.rows[0]?.co === true;
+  const [inst, pays, wos, recs, exits] = await Promise.all([
+    db.query(
+      `SELECT id, agreement_id, due_date, total_installment_paise, scheduled_principal_paise, status FROM p2p_repayment_installments
+        WHERE agreement_id::text = ANY($1::text[]) AND status <> 'CANCELLED';`, [ids]).then((r) => r.rows),
+    db.query(
+      `SELECT agreement_id, installment_id, payment_date, amount_paise, principal_component_paise FROM p2p_simulated_payment_events
+        WHERE agreement_id::text = ANY($1::text[]) AND status = 'RECORDED';`, [ids]).then((r) => r.rows),
+    hasWriteOffs
+      ? db.query(
+          `SELECT agreement_id, written_off_on, principal_paise, interest_paise FROM p2p_loan_write_offs
+            WHERE status = 'WRITTEN_OFF' AND agreement_id::text = ANY($1::text[]);`, [ids]).then((r) => r.rows)
+      : Promise.resolve([] as any[]),
+    hasRecoveries
+      ? db.query(
+          `SELECT r.agreement_id, r.received_on, (r.principal_paise + r.interest_paise) AS amount FROM p2p_write_off_recoveries r
+             JOIN p2p_loan_write_offs w ON w.id = r.write_off_id AND w.status = 'WRITTEN_OFF'
+            WHERE r.agreement_id::text = ANY($1::text[]);`, [ids]).then((r) => r.rows)
+      : Promise.resolve([] as any[]),
+    // Cooling-off exits (migration 061): principal paid back to lenders, and the date the last lender was paid.
+    hasCoolingOff
+      ? db.query(
+          `SELECT agreement_id, MAX(paid_on) AS paid_on, SUM(principal_paise) AS principal FROM p2p_cooling_off_lender_payouts
+            WHERE status = 'PAID' AND paid_on IS NOT NULL AND agreement_id::text = ANY($1::text[]) GROUP BY agreement_id;`, [ids]).then((r) => r.rows)
+      : Promise.resolve([] as any[]),
+  ]);
   const loans: LoanFacts[] = ag.map((a) => ({
     id: String(a.id),
     principalPaise: BigInt(a.principal_amount_paise),
@@ -159,16 +201,6 @@ export async function loadPerformanceFacts(db: Db): Promise<{ loans: LoanFacts[]
       amountPaise: BigInt(p.amount_paise), principalPaise: BigInt(p.principal_component_paise || 0),
     })),
   }));
-  // Write-offs (migration 063). Before 063 is applied the table does not exist: treat as none.
-  const hasWriteOffs = (await db.query(`SELECT to_regclass('public.p2p_loan_write_offs') IS NOT NULL AS ok;`)).rows[0]?.ok === true;
-  const wos = hasWriteOffs ? (await db.query(
-    `SELECT agreement_id, written_off_on, principal_paise, interest_paise FROM p2p_loan_write_offs
-      WHERE status = 'WRITTEN_OFF' AND agreement_id::text = ANY($1::text[]);`, [ids])).rows : [];
-  const hasRecoveries = hasWriteOffs && (await db.query(`SELECT to_regclass('public.p2p_write_off_recoveries') IS NOT NULL AS ok;`)).rows[0]?.ok === true;
-  const recs = hasRecoveries ? (await db.query(
-    `SELECT r.agreement_id, r.received_on, (r.principal_paise + r.interest_paise) AS amount FROM p2p_write_off_recoveries r
-       JOIN p2p_loan_write_offs w ON w.id = r.write_off_id AND w.status = 'WRITTEN_OFF'
-      WHERE r.agreement_id::text = ANY($1::text[]);`, [ids])).rows : [];
   for (const w of wos) {
     const l = loans.find((x) => x.id === String(w.agreement_id));
     if (l) {
@@ -178,7 +210,11 @@ export async function loadPerformanceFacts(db: Db): Promise<{ loans: LoanFacts[]
       };
     }
   }
-  const collections = (await db.query(`SELECT received_on, must_clear_by, distributed_on FROM p2p_borrower_collections;`)).rows.map((c) => ({
+  for (const x of exits) {
+    const l = loans.find((y) => y.id === String(x.agreement_id));
+    if (l && x.paid_on) l.coolingOffExit = { on: indiaDate(x.paid_on) as string, principalPaise: BigInt(x.principal || 0) };
+  }
+  const collections = collectionsRes.rows.map((c) => ({
     receivedOn: indiaDate(c.received_on) as string, mustClearBy: indiaDate(c.must_clear_by) as string, distributedOn: indiaDate(c.distributed_on),
   }));
   return { loans, collections, payins };

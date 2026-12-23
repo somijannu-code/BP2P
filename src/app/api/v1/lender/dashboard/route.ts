@@ -26,9 +26,48 @@ export async function GET(req: NextRequest) {
   try {
     const ctx = await LenderAuthHelper.resolveLender(req);
     const db = await PostgresConnectionManager.getClient();
+    const lid = ctx.lenderId.toString();
+
+    // Phase 85: the reads below do not depend on each other, so they start together and are awaited where they
+    // are used (the database is far from the app server; ~30 sequential round trips made this page take ~8 s).
+    // `early` attaches a no-op handler so a failure is not reported as unhandled before it is awaited; awaiting
+    // the original promise still throws exactly where the sequential code did.
+    const early = <T,>(p: Promise<T>): Promise<T> => { p.catch(() => undefined); return p; };
+    const bookP = early(listLenderLoans(db, ctx.lenderId));
+    const pendingAgrP = early(db.query<any>(
+      `SELECT COUNT(*)::int as pending_count
+       FROM p2p_loan_agreement_lender_participations lp
+       JOIN p2p_loan_agreements a ON lp.agreement_id = a.id
+       LEFT JOIN p2p_loan_agreement_acceptances acc
+              ON acc.agreement_id = a.id AND acc.participant_id = lp.lender_id
+       WHERE lp.lender_id = $1 AND acc.id IS NULL AND a.status IN ('AGREEMENT_DRAFT', 'AGREEMENT_PENDING_ACCEPTANCE');`,
+      [lid]
+    ));
+    const mktP = early(db.query<any>(
+      `SELECT COUNT(*)::int as total_available,
+              COALESCE(AVG(interest_rate_bps), 0)::int as avg_rate_bps
+       FROM marketplace_listings
+       WHERE status = 'ACTIVE' AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP);`
+    ));
+    const exposureP = early(LenderExposureService.calculateLenderExposure(ctx.lenderId, BigInt(ctx.authUserId), 0n, undefined, db));
+    const attrFlowsP = early(db.query<any>(
+      `SELECT created_at, principal_share_paise, interest_share_paise
+       FROM p2p_lender_repayment_attributions
+       WHERE lender_id = $1 AND attribution_status = 'ATTRIBUTED'
+       ORDER BY created_at ASC;`,
+      [lid]
+    ));
+    const coolOffFlowsP = db
+      .query<any>(
+        `SELECT paid_on, principal_paise, cost_paise
+         FROM p2p_cooling_off_lender_payouts
+         WHERE lender_id = $1 AND status = 'PAID' AND paid_on IS NOT NULL;`,
+        [lid]
+      )
+      .catch(() => ({ rows: [] as any[] }));
 
     // 1. Fetch Lender Profile & Exposure
-    const profRes = await db.query<any>(
+    const profP = early(db.query<any>(
       `SELECT lp.declared_outside_p2p_exposure_paise, lp.active_platform_investments_paise,
               lp.unallocated_escrow_float_paise, lp.has_valid_ca_net_worth_cert,
               p.participant_type, p.status as participant_status,
@@ -38,19 +77,52 @@ export async function GET(req: NextRequest) {
        LEFT JOIN identity_records i ON i.participant_id = p.id
        WHERE p.id = $1;`,
       [ctx.lenderId.toString()]
-    );
-
-    const prof = profRes.rows[0] || {};
-    const hasCaNetWorthCert = Boolean(prof.has_valid_ca_net_worth_cert);
+    ));
 
     // 2. Query Complete Commitment Totals (never truncated by LIMIT) & Top 10 Recent Commitments
-    const comTotalsRes = await db.query<any>(
+    const comTotalsP = early(db.query<any>(
       `SELECT status, COALESCE(SUM(commitment_amount_paise), 0) as total_paise, COUNT(*)::int as cnt
        FROM lender_commitments
        WHERE lender_id = $1
        GROUP BY status;`,
       [ctx.lenderId.toString()]
-    );
+    ));
+
+
+    const comP = early(db.query<any>(
+      `SELECT c.id, c.commitment_uuid as reference_number, c.marketplace_listing_id,
+              c.commitment_amount_paise, c.status, c.created_at,
+              c.commitment_amount_paise as allocated_amount_paise,
+              m.risk_grade as borrower_risk_grade, m.purpose_category as loan_purpose,
+              m.anonymized_borrower_code as borrower_code,
+              m.interest_rate_bps as annual_interest_rate_bps,
+              m.tenure_months as loan_tenure_months
+       FROM lender_commitments c
+       LEFT JOIN marketplace_listings m ON c.marketplace_listing_id = m.id
+       WHERE c.lender_id = $1
+       ORDER BY c.created_at DESC
+       LIMIT 10;`,
+      [ctx.lenderId.toString()]
+    ));
+
+    // 3. Query Loan Participations & Distinguish Disbursed vs Draft, Scheduled vs Simulated Received
+    const partsP = early(db.query<any>(
+      `SELECT lp.id, lp.agreement_id, lp.committed_amount_paise, lp.share_bps,
+              lp.monthly_emi_share_paise, lp.created_at,
+              a.agreement_number, a.status as agreement_status, a.principal_amount_paise,
+              a.interest_rate_bps, a.tenure_months, a.borrower_id,
+              sc.current_dpd, COALESCE(sc.dpd_bucket, 'NOT_DUE') as dpd_bucket
+       FROM p2p_loan_agreement_lender_participations lp
+       JOIN p2p_loan_agreements a ON lp.agreement_id = a.id
+       LEFT JOIN p2p_servicing_cases sc ON sc.agreement_id = a.id
+       WHERE lp.lender_id = $1
+         AND a.status NOT IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
+       ORDER BY lp.created_at DESC;`,
+      [ctx.lenderId.toString()]
+    ));
+    const [profRes, comTotalsRes, comRes, partsRes] = await Promise.all([profP, comTotalsP, comP, partsP]);
+    const prof = profRes.rows[0] || {};
+    const hasCaNetWorthCert = Boolean(prof.has_valid_ca_net_worth_cert);
 
     let draftCommitmentsPaise = 0n;
     let pendingCommitmentsPaise = 0n;
@@ -74,37 +146,30 @@ export async function GET(req: NextRequest) {
     const requestedCommitmentsPaise = draftCommitmentsPaise + pendingCommitmentsPaise + confirmedCommitmentsPaise;
     const totalCommittedPaise = confirmedCommitmentsPaise;
 
-    const comRes = await db.query<any>(
-      `SELECT c.id, c.commitment_uuid as reference_number, c.marketplace_listing_id,
-              c.commitment_amount_paise, c.status, c.created_at,
-              c.commitment_amount_paise as allocated_amount_paise,
-              m.risk_grade as borrower_risk_grade, m.purpose_category as loan_purpose,
-              m.anonymized_borrower_code as borrower_code,
-              m.interest_rate_bps as annual_interest_rate_bps,
-              m.tenure_months as loan_tenure_months
-       FROM lender_commitments c
-       LEFT JOIN marketplace_listings m ON c.marketplace_listing_id = m.id
-       WHERE c.lender_id = $1
-       ORDER BY c.created_at DESC
-       LIMIT 10;`,
-      [ctx.lenderId.toString()]
-    );
-
-    // 3. Query Loan Participations & Distinguish Disbursed vs Draft, Scheduled vs Simulated Received
-    const partsRes = await db.query<any>(
-      `SELECT lp.id, lp.agreement_id, lp.committed_amount_paise, lp.share_bps,
-              lp.monthly_emi_share_paise, lp.created_at,
-              a.agreement_number, a.status as agreement_status, a.principal_amount_paise,
-              a.interest_rate_bps, a.tenure_months, a.borrower_id,
-              sc.current_dpd, COALESCE(sc.dpd_bucket, 'NOT_DUE') as dpd_bucket
-       FROM p2p_loan_agreement_lender_participations lp
-       JOIN p2p_loan_agreements a ON lp.agreement_id = a.id
-       LEFT JOIN p2p_servicing_cases sc ON sc.agreement_id = a.id
-       WHERE lp.lender_id = $1
-         AND a.status NOT IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
-       ORDER BY lp.created_at DESC;`,
-      [ctx.lenderId.toString()]
-    );
+    // Per-agreement figures in two grouped reads (previously two reads per participation).
+    const partAgreementIds = [...new Set(partsRes.rows.map((r: any) => String(r.agreement_id)))];
+    const [schedIntAll, attrAll] = partAgreementIds.length === 0
+      ? [{ rows: [] as any[] }, { rows: [] as any[] }]
+      : await Promise.all([
+          db.query<any>(
+            `SELECT agreement_id, COALESCE(SUM(scheduled_interest_paise), 0) as total_sched_interest
+             FROM p2p_repayment_installments
+             WHERE agreement_id::text = ANY($1::text[])
+             GROUP BY agreement_id;`,
+            [partAgreementIds]
+          ),
+          db.query<any>(
+            `SELECT agreement_id, COALESCE(SUM(principal_share_paise), 0) as recovered_prin,
+                    COALESCE(SUM(interest_share_paise), 0) as earned_int,
+                    COUNT(*)::int as evt_count
+             FROM p2p_lender_repayment_attributions
+             WHERE agreement_id::text = ANY($1::text[]) AND lender_id = $2 AND attribution_status = 'ATTRIBUTED'
+             GROUP BY agreement_id;`,
+            [partAgreementIds, lid]
+          ),
+        ]);
+    const schedIntByAgreement = new Map(schedIntAll.rows.map((r: any) => [String(r.agreement_id), r]));
+    const attrByAgreement = new Map(attrAll.rows.map((r: any) => [String(r.agreement_id), r]));
 
     let totalDisbursedPrincipalPaise = 0n; // Escrow disbursement is NOT_INTEGRATED in pre-registration sandbox
     let readyParticipationsPrincipalPaise = 0n;
@@ -125,13 +190,7 @@ export async function GET(req: NextRequest) {
         readyParticipationsPrincipalPaise += committed;
       }
 
-      const schedIntRes = await db.query<any>(
-        `SELECT COALESCE(SUM(scheduled_interest_paise), 0) as total_sched_interest
-         FROM p2p_repayment_installments
-         WHERE agreement_id = $1;`,
-        [pRow.agreement_id.toString()]
-      );
-      const agreementSchedInt = BigInt(schedIntRes.rows[0]?.total_sched_interest || 0);
+      const agreementSchedInt = BigInt(schedIntByAgreement.get(String(pRow.agreement_id))?.total_sched_interest || 0);
       const lenderScheduledInterest =
         loanPrincipal > 0n
           ? (agreementSchedInt * committed) / loanPrincipal
@@ -140,18 +199,10 @@ export async function GET(req: NextRequest) {
         totalInterestScheduledPaise += lenderScheduledInterest;
       }
 
-      const attrRes = await db.query<any>(
-        `SELECT COALESCE(SUM(principal_share_paise), 0) as recovered_prin,
-                COALESCE(SUM(interest_share_paise), 0) as earned_int,
-                COUNT(*)::int as evt_count
-         FROM p2p_lender_repayment_attributions
-         WHERE agreement_id = $1 AND lender_id = $2 AND attribution_status = 'ATTRIBUTED';`,
-        [pRow.agreement_id.toString(), ctx.lenderId.toString()]
-      );
-
-      const recoveredPrin = BigInt(attrRes.rows[0]?.recovered_prin || 0);
-      const earnedInt = BigInt(attrRes.rows[0]?.earned_int || 0);
-      simulatedRepaymentEventsCount += Number(attrRes.rows[0]?.evt_count || 0);
+      const attrRow: any = attrByAgreement.get(String(pRow.agreement_id));
+      const recoveredPrin = BigInt(attrRow?.recovered_prin || 0);
+      const earnedInt = BigInt(attrRow?.earned_int || 0);
+      simulatedRepaymentEventsCount += Number(attrRow?.evt_count || 0);
 
       const outstanding = isFormedParticipation
         ? (committed > recoveredPrin ? committed - recoveredPrin : 0n)
@@ -192,7 +243,7 @@ export async function GET(req: NextRequest) {
 
     // 3b. Holdings come from the lender's loan book (Phase 78): the same source as /api/v1/lender/portfolio,
     //     so paid-out (DISBURSED) loans count as active and closed or written-off loans drop out.
-    const book = await listLenderLoans(db, ctx.lenderId);
+    const book = await bookP;
     const activeAgreementIds = new Set(book.active.map((l: any) => String(l.agreementId)));
     const allBookLoans = [...book.active, ...book.closed];
     const bookDisbursedPaise = allBookLoans.reduce((t: bigint, l: any) => t + BigInt(l.principalLentPaise || 0), 0n);
@@ -230,37 +281,18 @@ export async function GET(req: NextRequest) {
     }
 
     // 4. Pending Loan Agreements requiring execution
-    const pendingAgrRes = await db.query<any>(
-      `SELECT COUNT(*)::int as pending_count
-       FROM p2p_loan_agreement_lender_participations lp
-       JOIN p2p_loan_agreements a ON lp.agreement_id = a.id
-       LEFT JOIN p2p_loan_agreement_acceptances acc 
-              ON acc.agreement_id = a.id AND acc.participant_id = lp.lender_id
-       WHERE lp.lender_id = $1 AND acc.id IS NULL AND a.status IN ('AGREEMENT_DRAFT', 'AGREEMENT_PENDING_ACCEPTANCE');`,
-      [ctx.lenderId.toString()]
-    );
+    const pendingAgrRes = await pendingAgrP;
     const pendingAgreementSignaturesCount = pendingAgrRes.rows[0]?.pending_count || 0;
 
     // 5. Active Marketplace Stats (never fabricate default rate when 0 active listings)
-    const mktRes = await db.query<any>(
-      `SELECT COUNT(*)::int as total_available,
-              COALESCE(AVG(interest_rate_bps), 0)::int as avg_rate_bps
-       FROM marketplace_listings
-       WHERE status = 'ACTIVE' AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP);`
-    );
+    const mktRes = await mktP;
     const marketplaceSummary = {
       totalOpportunitiesAvailable: mktRes.rows[0]?.total_available || 0,
       averageInterestRateBps: mktRes.rows[0]?.avg_rate_bps || 0,
     };
 
     // 6. Canonical Statutory Cap & Headroom Calculations (via LenderExposureService — Phase 22.1 Fail-Safe)
-    const exposure = await LenderExposureService.calculateLenderExposure(
-      ctx.lenderId,
-      BigInt(ctx.authUserId),
-      0n,
-      undefined,
-      db
-    );
+    const exposure = await exposureP;
     const verifiedCaCert = exposure.hasValidCaNetWorthCert;
     const totalUtilizedPaise = exposure.totalCurrentP2pExposurePaise;
     const statutoryCapPaise = exposure.applicableCapPaise; // ₹10,00,000 uncertified; ₹50,00,000 Maker-Checker verified CA cert
@@ -291,13 +323,7 @@ export async function GET(req: NextRequest) {
           cashFlows.push({ date: dDate, amountPaise: -amt });
         }
       }
-      const attrFlowsRes = await db.query<any>(
-        `SELECT created_at, principal_share_paise, interest_share_paise
-         FROM p2p_lender_repayment_attributions
-         WHERE lender_id = $1 AND attribution_status = 'ATTRIBUTED'
-         ORDER BY created_at ASC;`,
-        [ctx.lenderId.toString()]
-      );
+      const attrFlowsRes = await attrFlowsP;
       const repaymentRows: RepaymentCashRow[] = [];
       for (const r of attrFlowsRes.rows) {
         const dt = indiaDate(r.created_at);
@@ -309,14 +335,7 @@ export async function GET(req: NextRequest) {
       }
       // Include settled cooling-off refunds (not stored in p2p_lender_repayment_attributions).
       // Write-off recoveries already reference attribution_id, so they are included above with no double counting.
-      const coolOffFlowsRes = await db
-        .query<any>(
-          `SELECT paid_on, principal_paise, cost_paise
-           FROM p2p_cooling_off_lender_payouts
-           WHERE lender_id = $1 AND status = 'PAID' AND paid_on IS NOT NULL;`,
-          [ctx.lenderId.toString()]
-        )
-        .catch(() => ({ rows: [] as any[] }));
+      const coolOffFlowsRes = await coolOffFlowsP;
       for (const r of coolOffFlowsRes.rows) {
         const dt = indiaDate(r.paid_on);
         if (!dt) continue;
