@@ -5,6 +5,8 @@ import { LoanSettlementService } from '@/lib/servicing/settlement';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { authErrorResponse } from '@/lib/auth/route-auth';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }) {

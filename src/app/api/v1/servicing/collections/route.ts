@@ -4,6 +4,8 @@ import { CollectionsService } from '@/lib/servicing/collections';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { requireExactRole, authErrorResponse } from '@/lib/auth/route-auth';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(request);

@@ -5,6 +5,8 @@ import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { requireExactRole } from '@/lib/auth/route-auth';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(request);

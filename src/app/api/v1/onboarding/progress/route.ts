@@ -10,6 +10,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { OnboardingService } from '@/lib/onboarding/onboarding-service';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);

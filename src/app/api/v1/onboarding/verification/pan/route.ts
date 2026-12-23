@@ -11,6 +11,8 @@ import { RBACGuard } from '@/lib/auth/rbac';
 import { VerificationService } from '@/lib/kyc/verification-service';
 import { SecurityCrypto } from '@/lib/security/crypto';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(req: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);

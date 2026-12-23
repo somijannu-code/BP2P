@@ -5,6 +5,8 @@ import { PostgresConnectionManager } from '@/db/client';
 import { MakerCheckerEngine } from '@/lib/compliance/maker-checker';
 import { maskIndianMobile } from '@/lib/validation/indian-mobile';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);

@@ -22,6 +22,7 @@ import { SessionManager } from '@/lib/auth/session';
 import { RedisService } from '@/lib/infra/redis';
 import { SecurityRateLimiter } from '@/lib/security/rate-limiter';
 import { describeDevice, maskIp, sessionRef } from '@/lib/auth/account-security';
+import { MfaRecoveryService } from '@/lib/auth/mfa-recovery';
 import { internalErrorMessage } from '@/lib/http/safe-error';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,7 @@ export const dynamic = 'force-dynamic';
 const LIMIT = { maxAttempts: 5, windowMs: 15 * 60 * 1000, lockoutMs: 15 * 60 * 1000 };
 const ACTIVITY_EVENTS = [
   'LOGIN_SUCCESS', 'LOGIN_FAILED', 'LOGIN_MFA_FAILED', 'LOGIN_ACCOUNT_LOCKED',
-  'PASSWORD_CHANGED', 'STAFF_MFA_ROTATED', 'SESSION_SIGNED_OUT_BY_USER', 'OTHER_SESSIONS_SIGNED_OUT',
+  'PASSWORD_CHANGED', 'STAFF_MFA_ROTATED', 'MFA_RECOVERY_CODES_GENERATED', 'LOGIN_MFA_RECOVERY_CODE_USED', 'SESSION_SIGNED_OUT_BY_USER', 'OTHER_SESSIONS_SIGNED_OUT',
 ];
 
 async function audit(db: any, eventType: string, outcome: string, authUserId: number, sessionId: string | null, role: string, details: Record<string, unknown> = {}) {
@@ -85,11 +86,14 @@ export async function GET(req: NextRequest) {
       at: new Date(a.created_at).toISOString(),
     }));
 
+    const recoveryCodesRemaining = await MfaRecoveryService.countRemaining(db, authUserId);
+
     return NextResponse.json({
       success: true,
       twoStepEnabled: Boolean(user.mfa_enabled),
       twoStepRotationPending: Boolean(user.mfa_pending_secret),
       mfaMandatory: true,
+      recoveryCodesRemaining,
       sessions,
       activity,
     });
@@ -238,6 +242,21 @@ export async function POST(req: NextRequest) {
       SecurityRateLimiter.reset(rlKey);
       await audit(db, 'STAFF_MFA_ROTATED', 'SUCCESS', authUserId, auth.sessionId || null, user.role);
       return NextResponse.json({ success: true, twoStepEnabled: true });
+    }
+
+    if (action === 'GENERATE_RECOVERY_CODES') {
+      checkLimit();
+      if (!verifyPassword(String(body.currentPassword || ''), user.password_hash, user.password_salt)) {
+        SecurityRateLimiter.recordFailure(rlKey, LIMIT);
+        return NextResponse.json({ success: false, code: 'WRONG_PASSWORD', error: 'Confirm your current password to generate recovery codes.' }, { status: 400 });
+      }
+      if (!user.mfa_enabled) {
+        return NextResponse.json({ success: false, code: 'MFA_NOT_ENABLED', error: 'Enable multi-factor authentication first.' }, { status: 409 });
+      }
+      const codes = await MfaRecoveryService.generateCodes(db, authUserId, 10);
+      SecurityRateLimiter.reset(rlKey);
+      await audit(db, 'MFA_RECOVERY_CODES_GENERATED', 'SUCCESS', authUserId, auth.sessionId || null, user.role, { count: codes.length });
+      return NextResponse.json({ success: true, codes, remaining: codes.length });
     }
 
     return NextResponse.json({ success: false, code: 'INVALID_ACTION', error: 'Unknown action.' }, { status: 400 });

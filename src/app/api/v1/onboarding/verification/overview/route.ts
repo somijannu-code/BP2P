@@ -11,6 +11,8 @@ import { VerificationService } from '@/lib/kyc/verification-service';
 import { PostgresConnectionManager } from '@/db/client';
 import { liveKycActive, participantEmailFor } from '@/lib/kyc/providers/live-checks';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);

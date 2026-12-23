@@ -9,6 +9,7 @@ import crypto from 'crypto';
 import type { DatabaseClient } from '@/db/client';
 import { SessionManager, SessionPayload } from './session';
 import { TotpMfa } from './totp';
+import { MfaRecoveryService } from './mfa-recovery';
 import { AuthContext, UserRole } from './rbac';
 import { SecurityRateLimiter } from '../security/rate-limiter';
 import { RedisService } from '../infra/redis';
@@ -369,6 +370,7 @@ export class StagingAuthService {
     email: string;
     password: string;
     totpCode?: string;
+    recoveryCode?: string;
     ipAddress?: string;
     userAgent?: string;
     sessionTtlSeconds?: number;
@@ -491,10 +493,10 @@ export class StagingAuthService {
       };
     }
 
-    // MFA enforcement if user has MFA enabled
+    // MFA enforcement if user has MFA enabled (accepts TOTP code OR single-use recovery code)
     let mfaVerified = false;
     if (row.mfa_enabled) {
-      if (!params.totpCode) {
+      if (!params.totpCode && !params.recoveryCode) {
         return {
           success: false,
           requiresMfa: true,
@@ -502,27 +504,58 @@ export class StagingAuthService {
           error: 'Multi-factor authentication (TOTP) code is required.',
         };
       }
-      if (!row.mfa_totp_secret || !TotpMfa.verifyCode(row.mfa_totp_secret, params.totpCode)) {
-        await RedisService.recordDistributedFailure(
-          rateKey,
-          MAX_FAILED_ATTEMPTS,
-          LOCKOUT_MINUTES * 60,
-          LOCKOUT_MINUTES * 60
-        );
-        SecurityRateLimiter.recordFailure(rateKey);
-        await this.logAudit('LOGIN_MFA_FAILED', 'FAILED', {
+      if (params.totpCode) {
+        if (!row.mfa_totp_secret || !TotpMfa.verifyCode(row.mfa_totp_secret, params.totpCode)) {
+          await RedisService.recordDistributedFailure(
+            rateKey,
+            MAX_FAILED_ATTEMPTS,
+            LOCKOUT_MINUTES * 60,
+            LOCKOUT_MINUTES * 60
+          );
+          SecurityRateLimiter.recordFailure(rateKey);
+          await this.logAudit('LOGIN_MFA_FAILED', 'FAILED', {
+            authUserId,
+            actorRole: row.role,
+            ipAddress: params.ipAddress,
+          });
+          return {
+            success: false,
+            requiresMfa: true,
+            code: 'INVALID_MFA_CODE',
+            error: 'Invalid or expired MFA verification code.',
+          };
+        }
+        mfaVerified = true;
+      } else if (params.recoveryCode) {
+        const consumed = await MfaRecoveryService.consumeCode(this.db, authUserId, params.recoveryCode);
+        if (!consumed) {
+          await RedisService.recordDistributedFailure(
+            rateKey,
+            MAX_FAILED_ATTEMPTS,
+            LOCKOUT_MINUTES * 60,
+            LOCKOUT_MINUTES * 60
+          );
+          SecurityRateLimiter.recordFailure(rateKey);
+          await this.logAudit('LOGIN_MFA_FAILED', 'FAILED', {
+            authUserId,
+            actorRole: row.role,
+            ipAddress: params.ipAddress,
+            details: { reason: 'INVALID_OR_USED_RECOVERY_CODE' },
+          });
+          return {
+            success: false,
+            requiresMfa: true,
+            code: 'INVALID_MFA_CODE',
+            error: 'Invalid or already used MFA recovery code.',
+          };
+        }
+        await this.logAudit('LOGIN_MFA_RECOVERY_CODE_USED', 'SUCCESS', {
           authUserId,
           actorRole: row.role,
           ipAddress: params.ipAddress,
         });
-        return {
-          success: false,
-          requiresMfa: true,
-          code: 'INVALID_MFA_CODE',
-          error: 'Invalid or expired MFA verification code.',
-        };
+        mfaVerified = true;
       }
-      mfaVerified = true;
     }
 
     // Reset failed counters on successful verification

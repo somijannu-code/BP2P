@@ -6,6 +6,8 @@ import { ConsentManagementService } from '@/lib/consent/manager';
 import { canonicalConsentText } from '@/lib/consent/consent-texts';
 import { PostgresConnectionManager } from '@/db/client';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);

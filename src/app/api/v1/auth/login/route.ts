@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
       email: body.email,
       password: body.password,
       totpCode: body.totpCode,
+      recoveryCode: typeof body.recoveryCode === 'string' ? body.recoveryCode : undefined,
       ipAddress,
       userAgent,
     });

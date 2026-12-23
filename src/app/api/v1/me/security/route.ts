@@ -14,6 +14,8 @@ import { getDb } from '@/db/client';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { requireExactRole, resolveActorUserId, authErrorResponse } from '@/lib/auth/route-auth';
 import { AccountSecurityService } from '@/lib/auth/account-security';
+import { MfaRecoveryService } from '@/lib/auth/mfa-recovery';
+import { verifyPassword } from '@/lib/auth/staging-auth-service';
 import { SecurityRateLimiter } from '@/lib/security/rate-limiter';
 import { internalErrorMessage } from '@/lib/http/safe-error';
 
@@ -21,7 +23,7 @@ export const dynamic = 'force-dynamic';
 
 const STATUS: Record<string, number> = {
   WRONG_PASSWORD: 400, WEAK_PASSWORD: 400, SAME_PASSWORD: 400, INVALID_CODE: 400, INVALID_SESSION: 404,
-  TWO_STEP_ALREADY_ON: 409, TWO_STEP_NOT_STARTED: 409, STAFF_ACCOUNT: 403, ACCOUNT_NOT_ACTIVE: 403,
+  TWO_STEP_ALREADY_ON: 409, TWO_STEP_NOT_STARTED: 409, MFA_NOT_ENABLED: 409, STAFF_ACCOUNT: 403, ACCOUNT_NOT_ACTIVE: 403,
   ACCOUNT_NOT_FOUND: 404, TOO_MANY_ATTEMPTS: 429, INVALID_ACTION: 400,
 };
 
@@ -41,8 +43,11 @@ export async function GET(req: NextRequest) {
   try {
     const auth = await RBACGuard.extractAuthVerified(req);
     requireExactRole(auth, ['BORROWER', 'LENDER']);
-    const svc = new AccountSecurityService(await getDb());
-    return NextResponse.json({ success: true, ...(await svc.overview(resolveActorUserId(auth), auth.sessionId)) });
+    const db = await getDb();
+    const authUserId = resolveActorUserId(auth);
+    const svc = new AccountSecurityService(db);
+    const recoveryCodesRemaining = await MfaRecoveryService.countRemaining(db, authUserId);
+    return NextResponse.json({ success: true, ...(await svc.overview(authUserId, auth.sessionId)), recoveryCodesRemaining });
   } catch (err) {
     return errorResponse(err);
   }
@@ -84,6 +89,23 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true, ...(await guarded(() => svc.confirmTwoStep(authUserId, auth.sessionId, String(body.code || '')))) });
       case 'TWO_STEP_DISABLE':
         return NextResponse.json({ success: true, ...(await guarded(() => svc.disableTwoStep({ authUserId, currentSessionId: auth.sessionId, password: body.password, code: String(body.code || '') }))) });
+      case 'GENERATE_RECOVERY_CODES':
+        return NextResponse.json({
+          success: true,
+          ...(await guarded(async () => {
+            const db = await getDb();
+            const u = (await db.query<any>(`SELECT password_hash, password_salt, mfa_enabled FROM auth_users WHERE id = $1;`, [authUserId])).rows[0];
+            if (!u) throw new Error('ACCOUNT_NOT_FOUND: Account not found.');
+            if (!verifyPassword(String(body.password || ''), u.password_hash, u.password_salt)) {
+              throw new Error('WRONG_PASSWORD: Confirm your current password to generate recovery codes.');
+            }
+            if (!u.mfa_enabled) {
+              throw new Error('MFA_NOT_ENABLED: Turn on two-step sign-in before generating recovery codes.');
+            }
+            const codes = await MfaRecoveryService.generateCodes(db, authUserId, 10);
+            return { codes, remaining: codes.length };
+          })),
+        });
       default:
         throw new Error('INVALID_ACTION: Unknown action.');
     }
