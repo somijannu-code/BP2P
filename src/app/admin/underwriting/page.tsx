@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import {
   AdminPageHeader,
   AdminStatusBadge,
@@ -158,7 +159,15 @@ export default function AdminUnderwritingPage() {
                     <div className="text-xs text-slate-500">{q.loan_purpose}</div>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-semibold">{q.full_legal_name || 'Name not on file'}</div>
+                    <div className="font-semibold">
+                      {q.borrower_participant_id ? (
+                        <Link href={`/admin/borrowers/${q.borrower_participant_id}`} className="text-[var(--bkc-primary)] hover:underline">
+                          {q.full_legal_name || `Borrower #${q.borrower_participant_id}`}
+                        </Link>
+                      ) : (
+                        q.full_legal_name || 'Name not on file'
+                      )}
+                    </div>
                     <div className="text-xs text-slate-500">
                       {q.pan_masked ? `PAN ${q.pan_masked} · identity verified` : 'Identity not verified'}
                     </div>
@@ -169,6 +178,16 @@ export default function AdminUnderwritingPage() {
                     </div>
                     {q.assessment_recommendation && (
                       <div className="text-xs text-slate-500">Policy check: {humanizeCode(String(q.assessment_recommendation))}</div>
+                    )}
+                    {q.borrower_participant_id && (
+                      <div className="pt-1.5">
+                        <Link
+                          href={`/admin/borrowers/${q.borrower_participant_id}`}
+                          className="inline-flex items-center px-2.5 py-1 rounded-lg border border-[var(--bkc-rule)] bg-[var(--bkc-surface-muted)] text-[11px] font-semibold text-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-soft)]"
+                        >
+                          Open documents &amp; verify income
+                        </Link>
+                      </div>
                     )}
                   </td>
                   <td className="px-4 py-3">

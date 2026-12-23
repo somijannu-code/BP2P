@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { SelectField } from '@/components/ui/SelectField';
 import {
   AdminPageHeader,
@@ -150,7 +151,18 @@ export default function AdminKycOperationsPage() {
                 <React.Fragment key={c.id}>
                 <tr>
                   <td className="px-4 py-3">
-                    <div className="font-semibold">{adminLabel(c.verification_type)} <span className="font-normal text-ink-muted">· customer #{c.participant_id}</span></div>
+                    <div className="font-semibold">
+                      {adminLabel(c.verification_type)}{' '}
+                      <span className="font-normal text-ink-muted">
+                        ·{' '}
+                        <Link
+                          href={String(c.participant_type || '').includes('LENDER') ? `/admin/lenders/${c.participant_id}` : `/admin/borrowers/${c.participant_id}`}
+                          className="text-[var(--bkc-primary)] font-medium hover:underline"
+                        >
+                          customer #{c.participant_id}
+                        </Link>
+                      </span>
+                    </div>
                     <div className="text-xs text-ink-muted">{c.email} · {c.input_identifier_masked}</div>
                   </td>
                   <td className="px-4 py-3">

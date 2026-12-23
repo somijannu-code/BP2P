@@ -7,6 +7,7 @@
 // Page gate: the roles GET admits. Decisions: the roles POST admits, with a typed note.
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   AdminPageHeader,
   AdminStatusBadge,
@@ -86,9 +87,23 @@ export default function AdminTasksPage() {
                 <h2 className="text-base font-semibold text-[var(--bkc-ink)]">
                   Application {t.applicationId} · {formatInrFromPaise(t.requestedAmountPaise, { always: true })} for {t.tenureMonths} months
                 </h2>
-                <p className="text-xs text-[var(--bkc-muted)]">Task {t.id} · borrower {t.borrowerId} · raised {formatIndiaDate(t.createdAt, { withTime: true })}</p>
+                <p className="text-xs text-[var(--bkc-muted)]">
+                  Task {t.id} ·{' '}
+                  <Link href={`/admin/borrowers/${t.borrowerId}`} className="font-semibold text-[var(--bkc-primary)] hover:underline">
+                    borrower #{t.borrowerId}
+                  </Link>{' '}
+                  · raised {formatIndiaDate(t.createdAt, { withTime: true })}
+                </p>
               </div>
-              <AdminStatusBadge status={t.status} />
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/admin/borrowers/${t.borrowerId}`}
+                  className="inline-flex items-center px-2.5 py-1 rounded-lg border border-[var(--bkc-rule)] text-xs font-semibold text-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-soft)]"
+                >
+                  Open borrower &amp; documents
+                </Link>
+                <AdminStatusBadge status={t.status} />
+              </div>
             </div>
             <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
               <div><dt className="text-xs text-[var(--bkc-muted)]">Score / grade</dt><dd>{t.score ?? '—'} / {t.riskGrade ?? '—'}</dd></div>
