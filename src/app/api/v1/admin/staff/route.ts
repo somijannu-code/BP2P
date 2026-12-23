@@ -123,7 +123,18 @@ export async function POST(req: NextRequest) {
       client: db,
     });
 
-    return NextResponse.json({ success: true, user: { ...created.user, display_name: displayName } }, { status: 201 });
+    return NextResponse.json(
+      {
+        success: true,
+        user: { ...created.user, display_name: displayName },
+        // Phase 89 (A7): Return authenticator enrollment details ONCE at creation so the new staff
+        // member can set up MFA and sign in. Never written to logs or audit events.
+        mfaEnrollment: created.mfaSecret
+          ? { secret: created.mfaSecret, otpAuthUri: created.otpAuthUri || null }
+          : null,
+      },
+      { status: 201 }
+    );
   } catch (err: any) {
     return AdminRbacService.handleError(err);
   }

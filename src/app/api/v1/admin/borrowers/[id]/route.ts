@@ -24,7 +24,7 @@ export async function GET(
     const pRes = await db.query<any>(
       `SELECT p.id, p.participant_type, p.email, p.mobile_number, p.status, p.registered_at,
               i.full_legal_name, i.pan_masked, i.aadhaar_masked,
-              bp.employment_type, bp.employer_name, bp.verified_monthly_income_paise,
+              bp.employment_type, bp.employer_name, bp.verified_monthly_income_paise, bp.declared_monthly_income_paise,
               bp.residential_status, bp.bureau_score, bp.calculated_foir_bps, bp.declared_outside_p2p_debt_paise
        FROM participants p
        LEFT JOIN identity_records i ON i.participant_id = p.id
@@ -120,6 +120,7 @@ export async function GET(
           employmentType: row.employment_type || null,
           employerName: row.employer_name || null,
           verifiedMonthlyIncomePaise: row.verified_monthly_income_paise ? String(row.verified_monthly_income_paise) : '0',
+          declaredMonthlyIncomePaise: row.declared_monthly_income_paise ? String(row.declared_monthly_income_paise) : null,
           residentialStatus: row.residential_status || null,
           bureauScore: row.bureau_score || null,
           foirBps: row.calculated_foir_bps || null,

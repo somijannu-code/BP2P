@@ -81,7 +81,8 @@ export default function AdminBorrowerDetailPage() {
           <div>Email: <span className="font-mono">{b.email}</span></div>
           <div>PAN (Masked): <span className="font-mono">{b.panMasked}</span></div>
           <div>Aadhaar (Masked): <span className="font-mono">{b.aadhaarMasked}</span></div>
-          <div>Verified Monthly Income: <span className="font-semibold">{formatInr(Number(b.profile.verifiedMonthlyIncomePaise) / 100)}</span></div>
+          <div>Verified Monthly Income: <span className="font-semibold">{Number(b.profile.verifiedMonthlyIncomePaise) > 0 ? formatInr(Number(b.profile.verifiedMonthlyIncomePaise) / 100) : 'Not verified yet'}</span></div>
+          <div>Self-Declared Monthly Income: <span className="font-semibold">{Number(b.profile.declaredMonthlyIncomePaise || 0) > 0 ? formatInr(Number(b.profile.declaredMonthlyIncomePaise) / 100) : 'Not provided'}</span></div>
           <div>FOIR: {b.profile.foirBps ? `${(b.profile.foirBps / 100).toFixed(2)}%` : 'N/A'}</div>
         </div>
 

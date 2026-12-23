@@ -82,6 +82,51 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Action: REOPEN (Phase 89 A9: customer or staff reopens a RESOLVED ticket without creating a duplicate)
+    if (action === 'REOPEN') {
+      const ticketId = String(body.ticketId || '').trim();
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      if (!ticketId || reason.length < 10) {
+        return NextResponse.json(
+          { success: false, code: 'VALIDATION_ERROR', error: 'VALIDATION_ERROR: Provide the ticket ID and explain why it should be reopened (at least 10 characters).' },
+          { status: 400 }
+        );
+      }
+      const db = await PostgresConnectionManager.getClient();
+      const tRes = await db.query<any>(`SELECT * FROM grievance_tickets WHERE id = $1;`, [ticketId]);
+      if (tRes.rows.length === 0) {
+        return NextResponse.json({ success: false, code: 'NOT_FOUND', error: 'Grievance ticket not found.' }, { status: 404 });
+      }
+      const ticket = tRes.rows[0];
+      if (!isAdminOrOps && Number(ticket.participant_id) !== Number(auth.userId)) {
+        return NextResponse.json(
+          { success: false, code: 'FORBIDDEN', error: 'Forbidden: you can only reopen your own complaint.' },
+          { status: 403 }
+        );
+      }
+      if (ticket.status !== 'RESOLVED') {
+        return NextResponse.json(
+          { success: false, code: 'INVALID_STATUS_TRANSITION', error: `Only a RESOLVED complaint can be reopened (current status: ${ticket.status}).` },
+          { status: 400 }
+        );
+      }
+      const reopenedNote = `\n\n[Reopened ${new Date().toISOString()}] ${reason}`;
+      const updated = await db.query<any>(
+        `UPDATE grievance_tickets
+         SET status = 'REOPENED',
+             description = description || $2,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1
+         RETURNING *;`,
+        [ticketId, reopenedNote]
+      );
+      return NextResponse.json({
+        success: true,
+        message: `Complaint ${ticket.ticket_number || ticketId} reopened.`,
+        ticket: updated.rows[0],
+      });
+    }
+
     // Action: SUBMIT
     // BOLA/IDOR check: customers can only submit complaints under their own participant ID
     let participantId = Number(auth.userId);

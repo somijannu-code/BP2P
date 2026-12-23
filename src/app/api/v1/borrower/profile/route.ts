@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { BorrowerAuthHelper } from '@/lib/borrower/borrower-auth';
 import { PostgresConnectionManager } from '@/db/client';
+import { normalizeIndianMobile, maskIndianMobile } from '@/lib/validation/indian-mobile';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,7 @@ export async function GET(req: NextRequest) {
               p.registered_at, p.updated_at,
               i.full_legal_name, i.pan_masked, i.aadhaar_masked,
               bp.employment_type, bp.employer_name, bp.verified_monthly_income_paise,
+              bp.declared_monthly_income_paise,
               bp.residential_status, bp.bureau_score, bp.calculated_foir_bps
        FROM participants p
        LEFT JOIN identity_records i ON i.participant_id = p.id
@@ -53,7 +55,17 @@ export async function GET(req: NextRequest) {
           employment: {
             employmentType: profile.employment_type || null,
             employerName: profile.employer_name || '',
-            monthlyIncomePaise: profile.verified_monthly_income_paise?.toString() || null,
+            monthlyIncomePaise:
+              profile.verified_monthly_income_paise?.toString() ||
+              profile.declared_monthly_income_paise?.toString() ||
+              null,
+            verifiedMonthlyIncomePaise: profile.verified_monthly_income_paise?.toString() || null,
+            declaredMonthlyIncomePaise: profile.declared_monthly_income_paise?.toString() || null,
+            incomeVerificationStatus: profile.verified_monthly_income_paise
+              ? 'VERIFIED'
+              : profile.declared_monthly_income_paise
+              ? 'SELF_DECLARED'
+              : 'MISSING',
             residentialStatus: profile.residential_status || null,
             bureauScore: profile.bureau_score ?? null, // F65-28: no invented score
             calculatedFoirBps: profile.calculated_foir_bps ?? null,
@@ -80,15 +92,49 @@ export async function PUT(req: NextRequest) {
       residentialStatus,
     } = body;
 
-    // 1. Update Participant Details
-    if (phone) {
-      await db.query(
-        `UPDATE participants
-         SET mobile_number = COALESCE($1, mobile_number),
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2;`,
-        [phone, ctx.borrowerId.toString()]
+    // 1. Validate and update participant mobile number (Phase 89 A3).
+    //    Rejects malformed values, handles uniqueness collisions, and records an audit event on change.
+    if (phone !== undefined && phone !== null && String(phone).trim() !== '') {
+      const normalizedPhone = normalizeIndianMobile(String(phone));
+      if (!normalizedPhone) {
+        return NextResponse.json(
+          { success: false, code: 'VALIDATION_ERROR', error: 'Enter a valid 10-digit Indian mobile number.' },
+          { status: 400 }
+        );
+      }
+      const prevRes = await db.query<{ mobile_number: string | null }>(
+        `SELECT mobile_number FROM participants WHERE id = $1;`,
+        [ctx.borrowerId.toString()]
       );
+      const prevPhone = prevRes.rows[0]?.mobile_number || null;
+      if (prevPhone !== normalizedPhone) {
+        try {
+          await db.query(
+            `UPDATE participants
+             SET mobile_number = $1,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = $2;`,
+            [normalizedPhone, ctx.borrowerId.toString()]
+          );
+        } catch (err: any) {
+          if (err?.code === '23505' || String(err?.message || '').includes('participants_mobile_number_key')) {
+            return NextResponse.json(
+              { success: false, code: 'MOBILE_ALREADY_IN_USE', error: 'This mobile number is already registered with another account.' },
+              { status: 409 }
+            );
+          }
+          throw err;
+        }
+        await db.query(
+          `INSERT INTO auth_audit_events (event_type, auth_user_id, session_id, actor_role, ip_address, outcome, details_json)
+           VALUES ('MOBILE_NUMBER_CHANGED', $1, $2, 'BORROWER', NULL, 'SUCCESS', $3);`,
+          [
+            ctx.authUserId || null,
+            ctx.auth.sessionId || null,
+            JSON.stringify({ previousMasked: maskIndianMobile(prevPhone), nextMasked: maskIndianMobile(normalizedPhone), verified: false }),
+          ]
+        ).catch(() => {});
+      }
     }
 
     // 2. The legal name is NOT editable here (ADR-001): identity_records.full_legal_name comes only from
@@ -112,13 +158,15 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, code: 'VALIDATION_ERROR', error: 'Enter your monthly income in rupees.' }, { status: 400 });
     }
     if (emp || employer || home || incomeRaw) {
+      // Phase 89 (A4): Borrower-typed income is ALWAYS stored as declared_monthly_income_paise.
+      // verified_monthly_income_paise is reserved for document/bank-statement verified values only.
       const existing = await db.query(`SELECT 1 FROM borrower_profiles WHERE participant_id = $1;`, [ctx.borrowerId.toString()]);
       if (existing.rows.length > 0) {
         await db.query(
           `UPDATE borrower_profiles SET
              employment_type = COALESCE($2, employment_type),
              employer_name = COALESCE($3, employer_name),
-             verified_monthly_income_paise = COALESCE($4::bigint, verified_monthly_income_paise),
+             declared_monthly_income_paise = COALESCE($4::bigint, declared_monthly_income_paise),
              residential_status = COALESCE($5, residential_status)
            WHERE participant_id = $1;`,
           [ctx.borrowerId.toString(), emp, employer, incomeRaw, home]
@@ -131,8 +179,8 @@ export async function PUT(req: NextRequest) {
           );
         }
         await db.query(
-          `INSERT INTO borrower_profiles (participant_id, employment_type, employer_name, verified_monthly_income_paise, residential_status)
-           VALUES ($1, $2, $3, $4::bigint, $5);`,
+          `INSERT INTO borrower_profiles (participant_id, employment_type, employer_name, declared_monthly_income_paise, verified_monthly_income_paise, residential_status)
+           VALUES ($1, $2, $3, $4::bigint, NULL, $5);`,
           [ctx.borrowerId.toString(), emp, employer, incomeRaw, home]
         );
       }

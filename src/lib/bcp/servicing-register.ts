@@ -497,6 +497,10 @@ export async function buildServicingRegister(
     };
   });
   for (const pid of pids) if (!participants.some((p) => p.participantId === pid)) issues.push(`participant ${pid} is referenced but has no participant record`);
+  const missingMobileCount = participants.filter((p) => !p.mobile || !/^[6-9]\d{9}$/.test(p.mobile)).length;
+  if (missingMobileCount > 0) {
+    notes.push(`${missingMobileCount} participant(s) have a missing or invalid mobile number — contact details are not complete until verified.`);
+  }
 
   const escrowAccounts = escrow.rows.map((e: any) => ({
     id: String(e.id), accountMasked: str(e.account_number_masked), bankName: str(e.bank_name), trusteeName: str(e.trustee_name),

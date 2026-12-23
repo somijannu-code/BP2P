@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
+import { notify } from '@/lib/notifications/lifecycle';
 
 export const dynamic = 'force-dynamic';
 
@@ -167,6 +168,24 @@ export async function PATCH(req: NextRequest) {
       details: { previousStatus: current.status, newStatus: nextStatus, assignedGroId },
       client: db,
     });
+
+    // Phase 89 (A9): Inform the customer when their complaint is acknowledged, resolved, or reopened.
+    if (nextStatus !== current.status && current.participant_id) {
+      const pRes = await db.query<{ participant_type: string }>(
+        `SELECT participant_type FROM participants WHERE id = $1;`,
+        [current.participant_id]
+      );
+      const isLender = String(pRes.rows[0]?.participant_type || '').includes('LENDER');
+      const actionUrl = isLender ? '/lender/support' : '/borrower/support';
+      const reference = current.ticket_number || `#${ticketId}`;
+      if (nextStatus === 'RESOLVED' || nextStatus === 'CLOSED') {
+        await notify('GRIEVANCE_RESOLVED', [current.participant_id], { entityKey: `grievance:${ticketId}:resolved:${updatedRes.rows[0].updated_at}`, reference, actionUrl }, db);
+      } else if (nextStatus === 'REOPENED') {
+        await notify('GRIEVANCE_REOPENED', [current.participant_id], { entityKey: `grievance:${ticketId}:reopened:${updatedRes.rows[0].updated_at}`, reference, actionUrl }, db);
+      } else if (current.status === 'SUBMITTED' && (nextStatus === 'ACKNOWLEDGED' || nextStatus === 'IN_INVESTIGATION' || nextStatus === 'ESCALATED_TO_GRO')) {
+        await notify('GRIEVANCE_ACKNOWLEDGED', [current.participant_id], { entityKey: `grievance:${ticketId}:acknowledged`, reference, actionUrl }, db);
+      }
+    }
 
     return NextResponse.json({ success: true, ticket: updatedRes.rows[0] });
   } catch (err: any) {

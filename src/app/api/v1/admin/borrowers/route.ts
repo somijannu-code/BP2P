@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
       `SELECT
          p.id, p.status AS participant_status, p.email, p.mobile_number, p.registered_at,
          i.full_legal_name, i.pan_masked, i.aadhaar_masked,
-         bp.employment_type, bp.verified_monthly_income_paise, bp.bureau_score, bp.calculated_foir_bps,
+         bp.employment_type, bp.verified_monthly_income_paise, bp.declared_monthly_income_paise, bp.bureau_score, bp.calculated_foir_bps,
          (SELECT status FROM customer_onboarding_applications coa WHERE coa.participant_id = p.id ORDER BY coa.created_at DESC LIMIT 1) AS kyc_status,
          (SELECT COUNT(*)::int FROM borrower_loan_requests lr WHERE lr.borrower_id = p.id) AS loan_requests_count,
          (SELECT COUNT(*)::int FROM grievance_tickets gt WHERE gt.participant_id = p.id AND gt.status NOT IN ('RESOLVED','CLOSED')) AS open_grievances_count
@@ -78,6 +78,7 @@ export async function GET(req: NextRequest) {
         kycStatus: r.kyc_status || 'REGISTRATION_STARTED',
         employmentType: r.employment_type || null,
         verifiedMonthlyIncomePaise: r.verified_monthly_income_paise ? String(r.verified_monthly_income_paise) : '0',
+        declaredMonthlyIncomePaise: r.declared_monthly_income_paise ? String(r.declared_monthly_income_paise) : null,
         bureauScore: r.bureau_score || null,
         foirBps: r.calculated_foir_bps || null,
         loanRequestsCount: Number(r.loan_requests_count || 0),

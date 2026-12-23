@@ -13,6 +13,7 @@ import { AuthContext, UserRole } from './rbac';
 import { SecurityRateLimiter } from '../security/rate-limiter';
 import { RedisService } from '../infra/redis';
 import { StructuredLogger } from '../infra/structured-logger';
+import { normalizeIndianMobile } from '../validation/indian-mobile';
 
 const SELF_REGISTER_ROLES: ReadonlySet<UserRole> = new Set(['BORROWER', 'LENDER']);
 const PRIVILEGED_ROLES: ReadonlySet<UserRole> = new Set([
@@ -188,13 +189,20 @@ export class StagingAuthService {
 
     if (participantId === null) {
       const participantType = params.role === 'BORROWER' ? 'BORROWER' : 'INDIVIDUAL_LENDER';
-      const syntheticMobile =
-        params.mobileNumber || `99${Math.floor(10000000 + crypto.randomInt(89999999))}`;
+      // Phase 89 (A1): Never invent a random mobile number at sign-up.
+      // Store NULL until the customer supplies a valid number during onboarding/profile update.
+      let mobileToStore: string | null = null;
+      if (params.mobileNumber && String(params.mobileNumber).trim()) {
+        mobileToStore = normalizeIndianMobile(String(params.mobileNumber));
+        if (!mobileToStore) {
+          throw new Error('VALIDATION_ERROR: A valid 10-digit Indian mobile number is required.');
+        }
+      }
       const pRes = await this.db.query<{ id: string }>(
         `INSERT INTO participants (participant_type, mobile_number, email, status)
          VALUES ($1, $2, $3, 'PENDING_VERIFICATION')
          RETURNING id;`,
-        [participantType, syntheticMobile, normalizedEmail]
+        [participantType, mobileToStore, normalizedEmail]
       );
       participantId = Number(pRes.rows[0].id);
 
@@ -256,7 +264,7 @@ export class StagingAuthService {
     enableMfa?: boolean;
     actorAuth?: AuthContext;
     allowBootstrap?: boolean;
-  }): Promise<{ user: AuthUserRecord; mfaSecret?: string }> {
+  }): Promise<{ user: AuthUserRecord; mfaSecret?: string; otpAuthUri?: string }> {
     if (!params.allowBootstrap) {
       if (!params.actorAuth?.isAuthenticated || params.actorAuth.role !== 'ADMIN') {
         throw new Error('UNAUTHORIZED_PROVISIONING: Only an authenticated ADMIN may provision privileged accounts.');
@@ -273,28 +281,62 @@ export class StagingAuthService {
     }
 
     const normalizedEmail = params.email.trim().toLowerCase();
+
+    // Phase 89 (A8): Never silently convert or overwrite an existing customer account (or overwrite
+    // an existing staff account outside explicit CLI bootstrap).
+    const existingRes = await this.db.query<{ id: string; role: string }>(
+      `SELECT id, role FROM auth_users WHERE LOWER(email) = $1 LIMIT 1;`,
+      [normalizedEmail]
+    );
+    const existing = existingRes.rows[0];
+    if (existing) {
+      const existingRole = String(existing.role) as UserRole;
+      if (!PRIVILEGED_ROLES.has(existingRole)) {
+        await this.logAudit('PRIVILEGED_ACCOUNT_TAKEOVER_BLOCKED', 'DENIED', {
+          authUserId: Number(existing.id),
+          actorRole: params.actorAuth?.role || 'SYSTEM_BOOTSTRAP',
+          details: { existingRole, requestedRole: params.role },
+        });
+        throw new Error('EMAIL_ALREADY_EXISTS: An account with this email already exists and cannot be converted into a staff account.');
+      }
+      if (!params.allowBootstrap) {
+        await this.logAudit('PRIVILEGED_ACCOUNT_DUPLICATE_BLOCKED', 'DENIED', {
+          authUserId: Number(existing.id),
+          actorRole: params.actorAuth?.role || 'ADMIN',
+          details: { existingRole, requestedRole: params.role },
+        });
+        throw new Error('EMAIL_ALREADY_EXISTS: A staff account with this email already exists.');
+      }
+    }
+
     const { hash, salt } = hashPassword(params.password);
     const mfaEnabled = params.enableMfa ?? true;
     const mfaSecret = mfaEnabled ? TotpMfa.generateSecret() : null;
 
-    const res = await this.db.query<any>(
-      `INSERT INTO auth_users (
-        email, password_hash, password_salt, role, participant_id,
-        email_verified, status, mfa_enabled, mfa_totp_secret
-      ) VALUES ($1, $2, $3, $4, NULL, TRUE, 'ACTIVE', $5, $6)
-      ON CONFLICT (email) DO UPDATE SET
-        password_hash = EXCLUDED.password_hash,
-        password_salt = EXCLUDED.password_salt,
-        role = EXCLUDED.role,
-        mfa_enabled = EXCLUDED.mfa_enabled,
-        mfa_totp_secret = EXCLUDED.mfa_totp_secret,
-        status = 'ACTIVE',
-        failed_login_attempts = 0,
-        locked_until = NULL,
-        updated_at = CURRENT_TIMESTAMP
-      RETURNING id, email, role, participant_id, email_verified, status, mfa_enabled;`,
-      [normalizedEmail, hash, salt, params.role, mfaEnabled, mfaSecret]
-    );
+    const res = existing
+      ? await this.db.query<any>(
+          `UPDATE auth_users SET
+             password_hash = $2,
+             password_salt = $3,
+             role = $4,
+             mfa_enabled = $5,
+             mfa_totp_secret = $6,
+             status = 'ACTIVE',
+             failed_login_attempts = 0,
+             locked_until = NULL,
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1
+           RETURNING id, email, role, participant_id, email_verified, status, mfa_enabled;`,
+          [existing.id, hash, salt, params.role, mfaEnabled, mfaSecret]
+        )
+      : await this.db.query<any>(
+          `INSERT INTO auth_users (
+             email, password_hash, password_salt, role, participant_id,
+             email_verified, status, mfa_enabled, mfa_totp_secret
+           ) VALUES ($1, $2, $3, $4, NULL, TRUE, 'ACTIVE', $5, $6)
+           RETURNING id, email, role, participant_id, email_verified, status, mfa_enabled;`,
+          [normalizedEmail, hash, salt, params.role, mfaEnabled, mfaSecret]
+        );
 
     const user: AuthUserRecord = {
       id: Number(res.rows[0].id),
@@ -312,7 +354,11 @@ export class StagingAuthService {
       details: { assignedRole: user.role, mfaEnabled },
     });
 
-    return { user, mfaSecret: mfaSecret || undefined };
+    return {
+      user,
+      mfaSecret: mfaSecret || undefined,
+      otpAuthUri: mfaSecret ? TotpMfa.buildOtpAuthUri(normalizedEmail, mfaSecret) : undefined,
+    };
   }
 
   /**

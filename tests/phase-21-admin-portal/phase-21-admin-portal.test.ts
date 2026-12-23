@@ -445,6 +445,7 @@ export async function runPhase21AdminPortalTests(): Promise<{
     await db.query(`DELETE FROM lender_profiles WHERE participant_id = $1;`, [lenderParticipantId]);
     await db.query(`DELETE FROM borrower_profiles WHERE participant_id = $1;`, [borrowerParticipantId]);
     await db.query(`DELETE FROM identity_records WHERE participant_id = $1;`, [borrowerParticipantId]);
+    await db.query(`DELETE FROM in_app_notifications WHERE recipient_id IN ($1, $2);`, [borrowerParticipantId, lenderParticipantId]);
     await db.query(`DELETE FROM participants WHERE id IN ($1, $2);`, [borrowerParticipantId, lenderParticipantId]);
   }
 

@@ -414,6 +414,12 @@ export class AdminRbacService {
         { status: 403 }
       );
     }
+    if (msg.includes('EMAIL_ALREADY_EXISTS')) {
+      return NextResponse.json(
+        { success: false, code: 'EMAIL_ALREADY_EXISTS', error: redactInternal(msg) },
+        { status: 409 }
+      );
+    }
     if (
       msg.includes('INVALID_') ||
       msg.includes('MISSING_') ||

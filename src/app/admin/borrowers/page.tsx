@@ -102,7 +102,13 @@ export default function AdminBorrowersPage() {
                   </td>
                   <td className="px-4 py-3"><AdminStatusBadge status={b.kycStatus} /></td>
                   <td className="px-4 py-3">
-                    <div className="font-semibold">{formatInr(Number(b.verifiedMonthlyIncomePaise) / 100)}/mo</div>
+                    {Number(b.verifiedMonthlyIncomePaise) > 0 ? (
+                      <div className="font-semibold">{formatInr(Number(b.verifiedMonthlyIncomePaise) / 100)}/mo <span className="text-[11px] font-normal text-emerald-700 dark:text-emerald-400">(verified)</span></div>
+                    ) : Number(b.declaredMonthlyIncomePaise || 0) > 0 ? (
+                      <div className="font-semibold">{formatInr(Number(b.declaredMonthlyIncomePaise) / 100)}/mo <span className="text-[11px] font-normal text-amber-700 dark:text-amber-400">(self-declared)</span></div>
+                    ) : (
+                      <div className="font-medium text-slate-500">Not provided</div>
+                    )}
                     <div className="text-xs text-slate-500">FOIR: {b.foirBps ? `${(b.foirBps / 100).toFixed(1)}%` : 'N/A'}</div>
                   </td>
                   <td className="px-4 py-3">

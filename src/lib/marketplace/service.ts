@@ -216,11 +216,12 @@ export class MarketplaceService {
       throw new Error(`Cannot publish loan in status '${loan.status}'. Only APPROVED_FOR_LISTING loans can be published.`);
     }
 
-    // 2. Anonymize Borrower Identity (Format: BL-1000 + ID)
+    // 2. Anonymize Borrower Identity (Format: BL-1000 + ID).
+    // Phase 89 (A10): never invent city tier, industry or income bracket when not provided.
     const anonymizedCode = `BL-${(1000 + Number(loan.borrower_id)).toString()}`;
-    const cityTier = options?.borrowerCityTier || 'TIER_1_METRO';
-    const industry = options?.borrowerIndustry || 'Technology & IT Services';
-    const incomeBracket = options?.borrowerIncomeBracket || '₹75,000 - ₹1,00,000';
+    const cityTier = options?.borrowerCityTier || null;
+    const industry = options?.borrowerIndustry || null;
+    const incomeBracket = options?.borrowerIncomeBracket || null;
     // F65-28: never invent a grade or score. A loan without a completed underwriting evaluation
     // cannot be published to lenders.
     if (!loan.assigned_risk_grade || loan.total_credit_score === null || loan.total_credit_score === undefined) {

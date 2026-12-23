@@ -35,6 +35,9 @@ export default function AdminStaffControlPage() {
   const [revokeTarget, setRevokeTarget] = useState<{ id: number; email: string } | null>(null);
   const [revokeReason, setRevokeReason] = useState('');
   const [revokeBusy, setRevokeBusy] = useState(false);
+  // Phase 89 (A7): One-time authenticator setup shown immediately after creating a new staff account.
+  const [mfaSetup, setMfaSetup] = useState<{ email: string; secret: string; otpAuthUri: string | null } | null>(null);
+  const [mfaCopied, setMfaCopied] = useState(false);
   const confirmRevoke = async () => {
     if (!revokeTarget) return;
     setRevokeBusy(true);
@@ -83,6 +86,14 @@ export default function AdminStaffControlPage() {
     const j = await res.json();
     setMsg(res.ok && j.success ? `Provisioned staff user #${j.user.id} (${j.user.role}).` : `Blocked: ${j.error}`);
     if (res.ok && j.success) {
+      if (j.mfaEnrollment?.secret) {
+        setMfaCopied(false);
+        setMfaSetup({
+          email: j.user.email || newEmail,
+          secret: j.mfaEnrollment.secret,
+          otpAuthUri: j.mfaEnrollment.otpAuthUri || null,
+        });
+      }
       setNewEmail('');
       setNewPassword('');
       setNewName('');
@@ -226,6 +237,45 @@ export default function AdminStaffControlPage() {
           Reason (kept with each ended session; at least {MIN_REVIEW_NOTE_LENGTH} characters)
           <textarea value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} rows={3} maxLength={200} className="mt-1 w-full rounded-lg border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-2 text-sm text-[var(--bkc-ink)]" />
         </label>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(mfaSetup)}
+        onClose={() => setMfaSetup(null)}
+        title="One-time authenticator setup"
+        description={mfaSetup ? `Share this setup key securely with ${mfaSetup.email}. It is shown only once and is not stored in logs.` : undefined}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (!mfaSetup?.secret) return;
+                navigator.clipboard?.writeText(mfaSetup.secret).then(() => setMfaCopied(true)).catch(() => {});
+              }}
+            >
+              {mfaCopied ? 'Copied' : 'Copy setup key'}
+            </Button>
+            <Button onClick={() => setMfaSetup(null)}>Done</Button>
+          </div>
+        }
+      >
+        {mfaSetup && (
+          <div className="space-y-3 text-xs">
+            <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/40 p-2.5 text-amber-900 dark:text-amber-200">
+              This staff member cannot sign in until they add this key to an authenticator app (TOTP). Close this dialog only after recording it safely.
+            </div>
+            <div>
+              <div className="font-semibold text-[var(--bkc-muted)] mb-1">Setup key (Base32)</div>
+              <div className="font-mono text-sm break-all rounded-lg border border-[var(--bkc-rule)] bg-[var(--bkc-surface-muted)] p-2.5 select-all">{mfaSetup.secret}</div>
+            </div>
+            {mfaSetup.otpAuthUri && (
+              <div>
+                <div className="font-semibold text-[var(--bkc-muted)] mb-1">Authenticator URI</div>
+                <div className="font-mono text-[11px] break-all rounded-lg border border-[var(--bkc-rule)] bg-[var(--bkc-surface-muted)] p-2.5 select-all">{mfaSetup.otpAuthUri}</div>
+              </div>
+            )}
+          </div>
+        )}
       </Modal>
     </div>
   );

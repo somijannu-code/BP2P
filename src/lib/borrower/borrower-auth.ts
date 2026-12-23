@@ -95,13 +95,12 @@ export class BorrowerAuthHelper {
       borrowerId = BigInt(row.participant_id);
       kycStatus = 'PENDING';
     } else {
-      // Auto-provision borrower participant record if missing in sandbox
-      const syntheticMobile = `98${Math.floor(10000000 + Math.random() * 89999999)}`;
+      // Auto-provision borrower participant record without inventing a fake mobile number.
       const partInsert = await db.query<any>(
         `INSERT INTO participants (participant_type, mobile_number, email, status)
-         VALUES ('BORROWER', $1, $2, 'PENDING_VERIFICATION')
+         VALUES ('BORROWER', NULL, $1, 'PENDING_VERIFICATION')
          RETURNING id, status;`,
-        [syntheticMobile, row.email || `borrower_${authUserId}@bankscart.internal`]
+        [row.email || `borrower_${authUserId}@bankscart.internal`]
       );
       borrowerId = BigInt(partInsert.rows[0].id);
       kycStatus = 'PENDING';

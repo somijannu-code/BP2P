@@ -6,6 +6,7 @@
 
 import { getDb, DatabaseClient } from '@/db/client';
 import { UserRole } from '@/lib/auth/rbac';
+import { normalizeIndianMobile } from '@/lib/validation/indian-mobile';
 
 export type OnboardingState =
   | 'ACCOUNT_CREATED'
@@ -240,8 +241,8 @@ export class OnboardingService {
       throw new Error('VALIDATION_ERROR: Full legal name is required (minimum 2 characters).');
     }
 
-    const mobile = (input.mobileNumber || '').trim().replace(/[\s-]/g, '');
-    if (!/^[6-9]\d{9}$/.test(mobile)) {
+    const mobile = normalizeIndianMobile(input.mobileNumber);
+    if (!mobile) {
       throw new Error('VALIDATION_ERROR: A valid 10-digit Indian mobile number is required.');
     }
 
@@ -255,6 +256,34 @@ export class OnboardingService {
       throw new Error(
         'RISK_ACKNOWLEDGEMENT_REQUIRED: Lenders must explicitly acknowledge that peer-to-peer lending carries capital risk under Model A.'
       );
+    }
+
+    const db = clientDb || (await getDb());
+    let targetParticipantId = current.participantId;
+    if (!targetParticipantId) {
+      const userRes = await db.query<{ participant_id: string | null }>(
+        `SELECT participant_id FROM auth_users WHERE id = $1;`,
+        [authUserId]
+      );
+      if (userRes.rows[0]?.participant_id) {
+        targetParticipantId = Number(userRes.rows[0].participant_id);
+      }
+    }
+    if (targetParticipantId) {
+      try {
+        await db.query(
+          `UPDATE participants
+           SET mobile_number = $1,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $2;`,
+          [mobile, targetParticipantId]
+        );
+      } catch (err: any) {
+        if (err?.code === '23505' || String(err?.message || '').includes('participants_mobile_number_key')) {
+          throw new Error('VALIDATION_ERROR: This mobile number is already registered with another account.');
+        }
+        throw err;
+      }
     }
 
     const basicProfile = {

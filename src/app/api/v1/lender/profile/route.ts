@@ -11,6 +11,7 @@ import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
 import { LenderExposureService } from '@/lib/lender-commitment/exposure-service';
 import { STATUTORY_LIMITS } from '@/lib/lender-commitment/types';
+import { normalizeIndianMobile, maskIndianMobile } from '@/lib/validation/indian-mobile';
 
 export const dynamic = 'force-dynamic';
 
@@ -216,26 +217,54 @@ export async function PUT(req: NextRequest) {
       }
     }
 
-    // 1. Update Participant phone
-    if (phone) {
-      await db.query(
-        `UPDATE participants
-         SET mobile_number = COALESCE($1, mobile_number),
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2;`,
-        [phone, ctx.lenderId.toString()]
+    // 1. Validate and update participant mobile number (Phase 89 A3).
+    //    Rejects malformed values, handles uniqueness collisions, and records an audit event on change.
+    if (phone !== undefined && phone !== null && String(phone).trim() !== '') {
+      const normalizedPhone = normalizeIndianMobile(String(phone));
+      if (!normalizedPhone) {
+        return NextResponse.json(
+          { success: false, code: 'VALIDATION_ERROR', error: 'Enter a valid 10-digit Indian mobile number.' },
+          { status: 400 }
+        );
+      }
+      const prevRes = await db.query<{ mobile_number: string | null }>(
+        `SELECT mobile_number FROM participants WHERE id = $1;`,
+        [ctx.lenderId.toString()]
       );
+      const prevPhone = prevRes.rows[0]?.mobile_number || null;
+      if (prevPhone !== normalizedPhone) {
+        try {
+          await db.query(
+            `UPDATE participants
+             SET mobile_number = $1,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = $2;`,
+            [normalizedPhone, ctx.lenderId.toString()]
+          );
+        } catch (err: any) {
+          if (err?.code === '23505' || String(err?.message || '').includes('participants_mobile_number_key')) {
+            return NextResponse.json(
+              { success: false, code: 'MOBILE_ALREADY_IN_USE', error: 'This mobile number is already registered with another account.' },
+              { status: 409 }
+            );
+          }
+          throw err;
+        }
+        await db.query(
+          `INSERT INTO auth_audit_events (event_type, auth_user_id, session_id, actor_role, ip_address, outcome, details_json)
+           VALUES ('MOBILE_NUMBER_CHANGED', $1, $2, 'LENDER', NULL, 'SUCCESS', $3);`,
+          [
+            ctx.authUserId || null,
+            ctx.auth.sessionId || null,
+            JSON.stringify({ previousMasked: maskIndianMobile(prevPhone), nextMasked: maskIndianMobile(normalizedPhone), verified: false }),
+          ]
+        ).catch(() => {});
+      }
     }
 
-    // 2. Update Identity record name if provided
-    if (fullName) {
-      await db.query(
-        `UPDATE identity_records
-         SET full_legal_name = $1
-         WHERE participant_id = $2;`,
-        [fullName, ctx.lenderId.toString()]
-      );
-    }
+    // 2. Legal name is NOT editable here (ADR-001): identity_records.full_legal_name comes only from
+    //    verified sources (PAN issuer / Aadhaar e-document). Any typed fullName is ignored.
+    void fullName;
 
     // 3. Update Lender Profile
     await db.query(
