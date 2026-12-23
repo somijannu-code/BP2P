@@ -32,6 +32,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -79,7 +81,11 @@ export default function LoginPage() {
         body: JSON.stringify({
           email: email.trim(),
           password,
-          ...(step === 'mfa' ? { totpCode: totpCode.trim() } : {}),
+          ...(step === 'mfa'
+            ? useRecovery
+              ? { recoveryCode: recoveryCode.trim() }
+              : { totpCode: totpCode.trim() }
+            : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -99,8 +105,11 @@ export default function LoginPage() {
           setStep('mfa');
           return;
         }
-        setError(tp('The authentication code is incorrect or has expired. Enter the current 6-digit code.'));
-        setTotpCode('');
+        setError(useRecovery
+          ? tp('That recovery code is invalid or has already been used.')
+          : tp('The authentication code is incorrect or has expired. Enter the current 6-digit code.'));
+        if (useRecovery) setRecoveryCode('');
+        else setTotpCode('');
         return;
       }
       if (res.status === 429) {
@@ -162,7 +171,9 @@ export default function LoginPage() {
             <p className="text-xs text-[var(--bkc-muted)] mb-6">
               {step === 'credentials'
                 ? tp('Lenders, borrowers and staff sign in here.')
-                : tpv('Enter the 6-digit code from your authenticator app for {email}.', { email: maskEmail(email, tp('your account')) })}
+                : useRecovery
+                  ? tpv('Enter one of your single-use recovery codes for {email}.', { email: maskEmail(email, tp('your account')) })
+                  : tpv('Enter the 6-digit code from your authenticator app for {email}.', { email: maskEmail(email, tp('your account')) })}
             </p>
 
             {error && (
@@ -209,6 +220,23 @@ export default function LoginPage() {
                     />
                   </div>
                 </>
+              ) : useRecovery ? (
+                <div>
+                  <label htmlFor="recoveryCode" className="block text-xs font-semibold text-ink dark:text-slate-300 mb-1.5">
+                    {tp('Recovery code')}
+                  </label>
+                  <input
+                    id="recoveryCode"
+                    type="text"
+                    autoComplete="one-time-code"
+                    placeholder="XXXX-XXXX"
+                    maxLength={9}
+                    required
+                    value={recoveryCode}
+                    onChange={(e) => setRecoveryCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9))}
+                    className="w-full rounded-xl border border-rule dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 min-h-[44px] text-center text-base tracking-[0.2em] font-mono text-ink dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                </div>
               ) : (
                 <div>
                   <label htmlFor="totp" className="block text-xs font-semibold text-ink dark:text-slate-300 mb-1.5">
@@ -232,7 +260,11 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={
-                  submitting || (step === 'credentials' ? !email || !password : totpCode.length !== 6)
+                  submitting || (step === 'credentials'
+                    ? !email || !password
+                    : useRecovery
+                      ? recoveryCode.replace(/[^A-Z0-9]/g, '').length !== 8
+                      : totpCode.length !== 6)
                 }
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl bkc-btn-gradient disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2.5 min-h-[46px] text-sm font-semibold text-white cursor-pointer"
               >
@@ -241,17 +273,33 @@ export default function LoginPage() {
               </button>
 
               {step === 'mfa' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep('credentials');
-                    setTotpCode('');
-                    setError(null);
-                  }}
-                  className="w-full min-h-[36px] text-xs font-semibold text-[var(--bkc-muted)] hover:text-ink dark:hover:text-slate-300 cursor-pointer rounded-lg"
-                >
-                  {tp('Use a different account')}
-                </button>
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseRecovery((v) => !v);
+                      setTotpCode('');
+                      setRecoveryCode('');
+                      setError(null);
+                    }}
+                    className="w-full min-h-[36px] text-xs font-semibold text-brand-700 dark:text-brand-400 hover:underline cursor-pointer rounded-lg"
+                  >
+                    {useRecovery ? tp('Use authenticator app code instead') : tp('Use a recovery code instead')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep('credentials');
+                      setUseRecovery(false);
+                      setTotpCode('');
+                      setRecoveryCode('');
+                      setError(null);
+                    }}
+                    className="w-full min-h-[36px] text-xs font-semibold text-[var(--bkc-muted)] hover:text-ink dark:hover:text-slate-300 cursor-pointer rounded-lg"
+                  >
+                    {tp('Use a different account')}
+                  </button>
+                </div>
               )}
             </form>
 

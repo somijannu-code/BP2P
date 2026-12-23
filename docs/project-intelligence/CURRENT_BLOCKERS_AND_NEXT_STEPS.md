@@ -1,6 +1,6 @@
 # Current Blockers and Next Steps
 
-Updated 23 Dec 2026. Neon (Ohio, USA — to be moved into India, see owner action 0) is on migration `073/073` (verified read-only 23 Dec); the whole loan journey was run live on the Neon sandbox on 22 Dec (docs/implementation/phase-85/live-sandbox-journey-2026-12-22.json).
+Updated 23 Dec 2026. Neon (Ohio, USA — to be moved into India, see owner action 0) is on migration `074/074` (`APPLIED_AND_VERIFIED` 23 Dec); the whole loan journey was run live on the Neon sandbox on 22 Dec (docs/implementation/phase-85/live-sandbox-journey-2026-12-22.json).
 
 ## Owner actions
 0. **Move the data into India before onboarding anyone else.** RBI's P2P Directions 2025, para 22(10), require platform and participant data on hardware in India; the sandbox database is on Neon in Ohio (USA) and already holds one real person's KYC data. Neon has no Indian region, so create PostgreSQL 17+ in India (Supabase Mumbai is quickest for the sandbox; AWS RDS Mumbai/Hyderabad or Azure Central/South India also work), then run `npx tsx scripts/ops/neon-move-to-india.ts --copy`. Move Upstash to a Mumbai-primary database too. Steps: `docs/operations/DATA_RESIDENCY_INDIA.md`.

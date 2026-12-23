@@ -13,7 +13,7 @@ import { formatIndiaDate } from '@/lib/ui/format';
 
 interface Session { ref: string; current: boolean; device: string; location: string; signedInAt: string; expiresAt: string }
 interface Activity { event: string; outcome: string; location: string; at: string }
-interface Overview { twoStepEnabled: boolean; twoStepPending: boolean; sessions: Session[]; activity: Activity[] }
+interface Overview { twoStepEnabled: boolean; twoStepPending: boolean; recoveryCodesRemaining?: number; sessions: Session[]; activity: Activity[] }
 
 const ACTIVITY_LABEL: Record<string, string> = {
   LOGIN_SUCCESS: 'Signed in',
@@ -54,6 +54,9 @@ export default function AccountSecurityPanel() {
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
   const [code, setCode] = useState('');
   const [offForm, setOffForm] = useState({ open: false, password: '', code: '' });
+  const [rcForm, setRcForm] = useState({ open: false, password: '' });
+  const [freshCodes, setFreshCodes] = useState<string[] | null>(null);
+  const [copiedCodes, setCopiedCodes] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -194,9 +197,61 @@ export default function AccountSecurityPanel() {
           )}
 
           {data.twoStepEnabled && !offForm.open && (
-            <button type="button" className={`${btn} border border-rose-200 text-rose-700`} onClick={() => setOffForm({ open: true, password: '', code: '' })}>
-              {tp('Turn off two-step sign-in')}
-            </button>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+                <span>{tpv('Recovery codes remaining: {n}', { n: Number(data.recoveryCodesRemaining ?? 0) })}</span>
+                <button type="button" className={`${btn} border border-slate-300 dark:border-slate-700 text-xs`} onClick={() => setRcForm({ open: !rcForm.open, password: '' })}>
+                  {tp('Generate recovery codes')}
+                </button>
+              </div>
+              {rcForm.open && (
+                <form className="space-y-2" onSubmit={(e) => {
+                  e.preventDefault();
+                  void run('rc', async () => {
+                    const r = await post({ action: 'GENERATE_RECOVERY_CODES', password: rcForm.password });
+                    setFreshCodes(Array.isArray(r.codes) ? r.codes : []);
+                    setCopiedCodes(false);
+                    setRcForm({ open: false, password: '' });
+                    return tp('Recovery codes generated. Save them somewhere safe now — they will not be shown again.');
+                  });
+                }}>
+                  <input type="password" autoComplete="current-password" required value={rcForm.password} onChange={(e) => setRcForm({ ...rcForm, password: e.target.value })} className={input} aria-label={tp('Current password')} placeholder={tp('Current password')} />
+                  <div className="flex gap-2">
+                    <button type="submit" disabled={busy === 'rc'} className={`${btn} bg-[var(--bkc-primary)] text-white text-xs`}>{tp('Create 10 codes')}</button>
+                    <button type="button" className={`${btn} border border-slate-300 dark:border-slate-700 text-xs`} onClick={() => setRcForm({ open: false, password: '' })}>{tp('Cancel')}</button>
+                  </div>
+                </form>
+              )}
+              {freshCodes && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50/80 dark:border-amber-800 dark:bg-amber-950/30 p-3 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-amber-900 dark:text-amber-200">{tp('Save these single-use codes now')}</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(freshCodes.join('\n'));
+                          setCopiedCodes(true);
+                        } catch {
+                          // Clipboard unavailable; codes remain selectable.
+                        }
+                      }}
+                      className="rounded border border-amber-400 bg-white dark:bg-slate-900 px-2.5 py-1 font-semibold text-amber-900 dark:text-amber-200"
+                    >
+                      {copiedCodes ? tp('Copied') : tp('Copy all')}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 font-mono select-all">
+                    {freshCodes.map((c) => (
+                      <div key={c} className="rounded border border-amber-200 dark:border-amber-900 bg-white dark:bg-slate-900 px-2 py-1 text-center text-slate-900 dark:text-slate-100">{c}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <button type="button" className={`${btn} border border-rose-200 text-rose-700`} onClick={() => setOffForm({ open: true, password: '', code: '' })}>
+                {tp('Turn off two-step sign-in')}
+              </button>
+            </div>
           )}
           {data.twoStepEnabled && offForm.open && (
             <form className="space-y-2" onSubmit={(e) => {

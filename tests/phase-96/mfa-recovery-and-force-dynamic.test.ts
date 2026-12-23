@@ -120,6 +120,22 @@ export async function runPhase96MfaRecoveryAndDynamicTests(): Promise<SuiteResul
     return fresh.length === 10 && !oldAttempt && remaining === 10;
   });
 
+  await check('P96-06 MFA recovery-code UI is wired across customer, staff, and login pages', () => {
+    const cust = read('src/components/account/AccountSecurityPanel.tsx');
+    const staff = read('src/components/admin/StaffSecurityCard.tsx');
+    const login = read('src/app/login/page.tsx');
+    const hi = read('src/lib/i18n/phrases-hi.ts');
+    return (
+      cust.includes('GENERATE_RECOVERY_CODES') &&
+      cust.includes('recoveryCodesRemaining') &&
+      staff.includes('GENERATE_RECOVERY_CODES') &&
+      staff.includes('recoveryCodesRemaining') &&
+      login.includes('recoveryCode') &&
+      login.includes('Use a recovery code instead') &&
+      hi.includes("'Use a recovery code instead'")
+    );
+  });
+
   console.log(`\nPhase 96 Summary: ${passed} passed, ${failed} failed\n`);
   return { passed, failed, errors };
 }

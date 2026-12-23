@@ -1966,6 +1966,19 @@ export const PHRASES_HI: Record<string, string> = {
   "By purpose": "मक़सद के अनुसार",
   "By payment status": "भुगतान की स्थिति के अनुसार",
   "RBI limits still apply: at most ₹50,000 from you to any one borrower across all P2P platforms. Spreading money across loans does not remove the risk of losing principal.": "RBI की सीमाएँ लागू रहती हैं: सभी P2P प्लेटफ़ॉर्म पर मिलाकर आपसे किसी एक उधारकर्ता को अधिकतम ₹50,000। पैसा कई लोन में बाँटने से मूलधन खोने का जोखिम ख़त्म नहीं होता।",
+  // Phase 97: MFA recovery codes.
+  'Recovery codes remaining: {n}': 'शेष रिकवरी कोड: {n}',
+  'Generate recovery codes': 'रिकवरी कोड बनाएँ',
+  'Create 10 codes': '10 कोड बनाएँ',
+  'Recovery codes generated. Save them somewhere safe now — they will not be shown again.': 'रिकवरी कोड बन गए। इन्हें अभी सुरक्षित जगह पर सेव कर लें — ये दोबारा नहीं दिखाए जाएँगे।',
+  'Save these single-use codes now': 'ये एक-बार उपयोग होने वाले कोड अभी सेव करें',
+  'Copied': 'कॉपी हो गया',
+  'Copy all': 'सभी कॉपी करें',
+  'Recovery code': 'रिकवरी कोड',
+  'Use a recovery code instead': 'इसके बजाय रिकवरी कोड इस्तेमाल करें',
+  'Use authenticator app code instead': 'इसके बजाय ऑथेंटिकेटर ऐप कोड इस्तेमाल करें',
+  'That recovery code is invalid or has already been used.': 'यह रिकवरी कोड अमान्य है या पहले ही इस्तेमाल हो चुका है।',
+  'Enter one of your single-use recovery codes for {email}.': '{email} के लिए अपना एक एक-बार उपयोग होने वाला रिकवरी कोड दर्ज करें।',
 };
 
 /**

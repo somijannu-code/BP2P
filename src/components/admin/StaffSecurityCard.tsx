@@ -23,6 +23,11 @@ export function StaffSecurityCard() {
   const [pendingEnrollment, setPendingEnrollment] = useState<{ secret: string; otpauthUri?: string } | null>(null);
   const [totpCode, setTotpCode] = useState('');
 
+  // MFA recovery codes state (shown once on generation)
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [freshRecoveryCodes, setFreshRecoveryCodes] = useState<string[] | null>(null);
+  const [copiedCodes, setCopiedCodes] = useState(false);
+
   const load = useCallback(() => {
     fetch('/api/v1/admin/me/security', { credentials: 'same-origin' })
       .then(async (r) => {
@@ -104,6 +109,28 @@ export function StaffSecurityCard() {
       setTotpCode('');
       setMsg({ kind: 'ok', text: 'Authenticator app rotated. Your old setup key is no longer accepted.' });
       load();
+    }
+  };
+
+  const handleGenerateRecoveryCodes = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await callApi({ action: 'GENERATE_RECOVERY_CODES', currentPassword: recoveryPassword });
+    if (res?.codes) {
+      setRecoveryPassword('');
+      setFreshRecoveryCodes(res.codes);
+      setCopiedCodes(false);
+      setMsg({ kind: 'ok', text: `Generated ${res.codes.length} single-use recovery codes. Save them somewhere safe now — they will not be shown again.` });
+      load();
+    }
+  };
+
+  const handleCopyCodes = async () => {
+    if (!freshRecoveryCodes) return;
+    try {
+      await navigator.clipboard.writeText(freshRecoveryCodes.join('\n'));
+      setCopiedCodes(true);
+    } catch {
+      // Clipboard may be blocked; codes remain selectable.
     }
   };
 
@@ -218,6 +245,57 @@ export function StaffSecurityCard() {
             </form>
           )}
         </div>
+      </div>
+
+      <div className="space-y-2.5 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="font-semibold text-slate-900 dark:text-white">Recovery codes (single-use)</div>
+          <span className="text-[11px] font-semibold text-slate-500">
+            {Number(data.recoveryCodesRemaining ?? 0)} unused remaining
+          </span>
+        </div>
+        <p className="text-slate-500">
+          Use a recovery code if you lose access to your authenticator app. Generating a new set replaces any previous unused codes.
+        </p>
+        <form onSubmit={handleGenerateRecoveryCodes} className="flex flex-wrap items-center gap-2">
+          <input
+            type="password"
+            value={recoveryPassword}
+            onChange={(e) => setRecoveryPassword(e.target.value)}
+            placeholder="Confirm current password"
+            aria-label="Confirm current password for recovery codes"
+            required
+            className="flex-1 min-w-[200px] min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+          />
+          <button
+            type="submit"
+            disabled={busy || !data.twoStepEnabled}
+            className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Generate new recovery codes
+          </button>
+        </form>
+        {freshRecoveryCodes && (
+          <div className="mt-2 p-3 rounded-lg border border-amber-300 bg-amber-50/80 dark:border-amber-800 dark:bg-amber-950/30 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-amber-900 dark:text-amber-200">Save these codes now — shown once only</span>
+              <button
+                type="button"
+                onClick={handleCopyCodes}
+                className="px-2.5 py-1 rounded border border-amber-400 bg-white dark:bg-slate-900 font-semibold text-amber-900 dark:text-amber-200"
+              >
+                {copiedCodes ? 'Copied' : 'Copy all'}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs text-slate-900 dark:text-slate-100 select-all">
+              {freshRecoveryCodes.map((c) => (
+                <div key={c} className="px-2 py-1.5 rounded bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900 text-center">
+                  {c}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="space-y-2">
