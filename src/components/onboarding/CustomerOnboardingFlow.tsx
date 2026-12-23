@@ -4,6 +4,7 @@ import { apiError } from '@/lib/client/api-error';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import {
   Lock,
   Mail,
@@ -33,7 +34,6 @@ export type OnboardingScreen =
   | 'ENTRY'
   | 'ROLE_SELECTION'
   | 'REGISTER'
-  | 'LOGIN'
   | 'EMAIL_PENDING'
   | 'EMAIL_SUCCESS'
   | 'EMAIL_EXPIRED'
@@ -186,60 +186,6 @@ export function CustomerOnboardingFlow({
       setCurrentScreen('EMAIL_PENDING');
     } catch (err: any) {
       setErrorMessage(errorTextInUiLang(err, 'An unexpected error occurred during account creation.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    clearMessages();
-    setLoading(true);
-
-    try {
-      const res = await fetch('/api/v1/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getCsrfHeader(),
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify({ email, password }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw apiError(data, 'Invalid credentials or login failed.');
-      }
-
-      // The server session (cookie) is the source of truth for the role.
-      if (data.user?.role) {
-        setSelectedRole(data.user.role === 'BORROWER' ? 'BORROWER' : 'LENDER');
-      }
-
-      // Check onboarding progress
-      const progressRes = await fetch('/api/v1/onboarding/progress', {
-        credentials: 'same-origin',
-      });
-      if (progressRes.ok) {
-        const progressData = await progressRes.json();
-        if (progressData.success && progressData.progress) {
-          setProgressState(progressData.progress.state);
-          setCompletedSteps(progressData.progress.completedSteps || []);
-          if (progressData.progress.state === 'EMAIL_VERIFICATION_PENDING') {
-            setCurrentScreen('EMAIL_PENDING');
-          } else if (progressData.progress.state === 'PROFILE_COMPLETED') {
-            setCurrentScreen('PROGRESS_DASHBOARD');
-          } else {
-            setCurrentScreen('PROFILE');
-          }
-          return;
-        }
-      }
-
-      setCurrentScreen('PROFILE');
-    } catch (err: any) {
-      setErrorMessage(errorTextInUiLang(err, 'Failed to authenticate.'));
     } finally {
       setLoading(false);
     }
@@ -449,12 +395,12 @@ export function CustomerOnboardingFlow({
 
       <div className="pt-4 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
         <span>{tp('Already have an account?')}</span>
-        <button type="button"
-          onClick={() => setCurrentScreen('LOGIN')}
+        <Link
+          href="/login"
           className="font-bold text-brand-600 dark:text-brand-400 hover:underline"
         >
           {tp("Sign In")}
-        </button>
+        </Link>
       </div>
     </div>
   );
@@ -559,9 +505,9 @@ export function CustomerOnboardingFlow({
 
       <div className="text-center pt-2 text-xs text-slate-500">
         {tp('Already registered?')}{' '}
-        <button type="button" onClick={() => setCurrentScreen('LOGIN')} className="font-bold text-brand-600 dark:text-brand-400 hover:underline">
+        <Link href="/login" className="font-bold text-brand-600 dark:text-brand-400 hover:underline">
           {tp('Sign In')}
-        </button>
+        </Link>
       </div>
     </div>
   );
@@ -909,78 +855,6 @@ export function CustomerOnboardingFlow({
     </div>
   );
 
-  // Screen 9: Sign In View
-  const renderLogin = () => (
-    <div className="max-w-md mx-auto py-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setCurrentScreen('ENTRY')}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900 font-medium"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          {tp('Back')}
-        </button>
-        <Badge variant="neutral" size="sm">
-          {tp('Account Login')}
-        </Badge>
-      </div>
-
-      <div className="space-y-1">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-          {tp('Sign In to Bankscart')}
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          {tp('Enter your credentials to resume your onboarding progress or manage your account.')}
-        </p>
-      </div>
-
-      {errorMessage && (
-        <div role="alert" className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-xs text-rose-700 dark:text-rose-300">
-          {errorMessage}
-        </div>
-      )}
-
-      <form onSubmit={handleLogin} className="space-y-4">
-        <Input
-          label={tp('Email Address')}
-          type="email"
-          placeholder={tp('name@example.com')}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-
-        <Input
-          label={tp('Password')}
-          type="password"
-          placeholder="••••••••••••"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-
-        <Button
-          type="submit"
-          variant="brand"
-          size="lg"
-          className="w-full"
-          disabled={loading}
-          rightIcon={loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
-        >
-          {loading ? 'Authenticating...' : 'Sign In & Resume'}
-        </Button>
-      </form>
-
-      <div className="text-center pt-2 text-xs text-slate-500">
-        {tp('New to Bankscart?')}{' '}
-        <button type="button" onClick={() => setCurrentScreen('ENTRY')} className="font-bold text-brand-600 dark:text-brand-400 hover:underline">
-          {tp('Create Account')}
-        </button>
-      </div>
-    </div>
-  );
-
   return (
     <div className="w-full min-h-[500px] flex flex-col items-center justify-center gap-4 p-4">
       {/* Phase 82: the same Account → Identity → Details → Done tracker the customer sees after sign-in. */}
@@ -992,7 +866,6 @@ export function CustomerOnboardingFlow({
       {currentScreen === 'ENTRY' && renderEntry()}
       {currentScreen === 'ROLE_SELECTION' && renderEntry()}
       {currentScreen === 'REGISTER' && renderRegister()}
-      {currentScreen === 'LOGIN' && renderLogin()}
       {currentScreen === 'EMAIL_PENDING' && renderEmailPending()}
       {currentScreen === 'EMAIL_SUCCESS' && renderEmailSuccess()}
       {currentScreen === 'EMAIL_EXPIRED' && renderEmailExpired()}
