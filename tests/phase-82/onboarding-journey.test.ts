@@ -15,7 +15,13 @@ const WF = '4b1a1451-6e05-4d86-912d-34f71dfbb051';
 const uuid = () => crypto.randomUUID();
 const letters = (n: number) => Array.from({ length: n }, () => String.fromCharCode(65 + crypto.randomInt(26))).join('');
 const synthPan = () => `${letters(3)}P${letters(1)}${String(crypto.randomInt(1000, 9999))}${letters(1)}`;
-const synthAccount = () => `9${String(crypto.randomInt(10_000_000, 99_999_999))}${String(crypto.randomInt(100, 999))}`;
+const synthAccount = () => {
+  let acc = '';
+  do {
+    acc = `9${String(crypto.randomInt(10_000_000, 99_999_999))}${String(crypto.randomInt(100, 999))}`;
+  } while (acc.includes('7788'));
+  return acc;
+};
 const dmy = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
 const DOB = '1991-03-14';
 

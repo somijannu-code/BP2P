@@ -130,6 +130,21 @@ jobs:
           done
       - name: "PostgreSQL client tools available"
         run: pg_dump --version && pg_restore --version
+      - name: "Run migrations against disposable PostgreSQL 16"
+        run: |
+          npx tsx -e "
+            import { Pool } from 'pg';
+            import { MigrationRunner } from './src/db/migrate';
+            (async () => {
+              const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+              try {
+                const applied = await new MigrationRunner(pool).migrate();
+                console.log('Applied migrations:', applied.length);
+              } finally {
+                await pool.end();
+              }
+            })();
+          "
       - name: "Phase 15.2.2: real-PostgreSQL row-lock concurrency (service container)"
         run: npx tsx tests/phase-15.2.2/real-postgres-concurrency.test.ts
       - name: "Phase 13: PostgreSQL 16 migrations, concurrency and staging regression (embedded server)"
