@@ -158,7 +158,7 @@ export default function OpportunityDetailPage() {
               {tp('Key facts')}
             </h2>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
               <div className="p-3 rounded-lg bg-paper dark:bg-slate-800/60 border border-rule dark:border-slate-800">
                 <span className="text-xs font-medium text-ink-muted block">{tp('Loan amount')}</span>
                 <Money rupees={targetPrincipal} size="md" />

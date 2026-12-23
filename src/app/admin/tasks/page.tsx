@@ -90,7 +90,7 @@ export default function AdminTasksPage() {
               </div>
               <AdminStatusBadge status={t.status} />
             </div>
-            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+            <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
               <div><dt className="text-xs text-[var(--bkc-muted)]">Score / grade</dt><dd>{t.score ?? '—'} / {t.riskGrade ?? '—'}</dd></div>
               <div><dt className="text-xs text-[var(--bkc-muted)]">Bureau score</dt><dd>{t.bureauScore ?? '—'}</dd></div>
               <div><dt className="text-xs text-[var(--bkc-muted)]">Monthly income</dt><dd>{t.monthlyIncome != null ? formatInr(t.monthlyIncome, { always: true }) : '—'}</dd></div>

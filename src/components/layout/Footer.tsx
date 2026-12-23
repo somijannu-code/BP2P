@@ -31,23 +31,23 @@ export function Footer({ openGrievance }: FooterProps) {
   return (
     <footer className="mt-16 border-t border-rule dark:border-slate-800/80 bg-white dark:bg-[#0B0F19] py-12 text-sm">
       <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
-          <div className="flex flex-col items-start gap-1.5">
+        <div className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="flex flex-col items-start gap-1.5 min-w-0">
             <BankscartLogo variant="full" size="md" />
             <p className="text-xs font-medium text-ink dark:text-slate-200">{tp('Bankscart P2P Lending Platform')}</p>
             <p className="text-xs text-ink-muted dark:text-slate-400">{tp('Built for the RBI NBFC-P2P Directions, 2025. Lenders choose every loan themselves.')}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <Badge variant="warning" size="sm" dot>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs lg:shrink-0 lg:flex-nowrap lg:justify-end">
+            <Badge variant="warning" size="sm" dot className="whitespace-nowrap">
               {tp('Sandbox preview — no real money')}
             </Badge>
-            <Link href="/portfolio-performance" className="font-medium text-brand-700 hover:underline dark:text-brand-400">
+            <Link href="/portfolio-performance" className="whitespace-nowrap font-medium text-brand-700 hover:underline dark:text-brand-400">
               {tp('Portfolio performance')}
             </Link>
-            <Link href="/help" className="font-medium text-brand-700 hover:underline dark:text-brand-400">
+            <Link href="/help" className="whitespace-nowrap font-medium text-brand-700 hover:underline dark:text-brand-400">
               {tp('Help centre')}
             </Link>
-            <Link href="/login" className="text-ink-muted hover:text-ink hover:underline dark:text-slate-400">
+            <Link href="/login" className="whitespace-nowrap text-ink-muted hover:text-ink hover:underline dark:text-slate-400">
               {tp('Staff sign in')}
             </Link>
           </div>

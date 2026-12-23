@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import localFont from 'next/font/local';
+import Script from 'next/script';
 import { PwaRegistrar } from '@/components/pwa/PwaRegistrar';
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 import './globals.css';
@@ -87,24 +88,12 @@ export default async function RootLayout({
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <html lang="en" className={`${fontHeading.variable} ${fontBody.variable}`} suppressHydrationWarning>
-      <head>
-        <script
-          nonce={nonce}
-          dangerouslySetInnerHTML={{
-            __html: `
-              try {
-                var theme = localStorage.getItem('bankscart-theme') || localStorage.getItem('ldc-theme');
-                if (theme === 'dark') {
-                  document.documentElement.classList.add('dark');
-                } else {
-                  document.documentElement.classList.remove('dark');
-                }
-              } catch (_) {}
-            `,
-          }}
-        />
-      </head>
       <body className="min-h-screen bg-[var(--bkc-canvas)] text-[var(--bkc-ink)] font-sans antialiased selection:bg-[var(--bkc-primary)] selection:text-white">
+        <Script
+          id="bkc-theme-init"
+          strategy="beforeInteractive"
+          nonce={nonce}
+        >{`try{var t=localStorage.getItem('bankscart-theme')||localStorage.getItem('ldc-theme');if(t==='dark'){document.documentElement.classList.add('dark');}else{document.documentElement.classList.remove('dark');}}catch(_){}`}</Script>
         {children}
         <PwaRegistrar />
         <PwaInstallPrompt />

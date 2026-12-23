@@ -65,7 +65,7 @@ export default function AdminServicingPage() {
         Sandbox: repayment data here is simulated and no real money moves. Escrow bank connection: <strong>{adminLabel(data.settlementTruthfulness?.escrowRailStatus)}</strong>. Real bank settlements recorded: {data.settlementTruthfulness?.actualBankSettlementsCount ?? 0}.
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <AdminStatCard label="Active Schedules" value={summary.totalActiveSchedules || 0} />
         <AdminStatCard label="Total Scheduled Repayable" value={formatInr(Number(summary.totalActiveAgreementsPaise || 0) / 100)} />
         <AdminStatCard label="Simulated Paid Total" value={formatInr(Number(summary.totalPaidPaise || 0) / 100)} />

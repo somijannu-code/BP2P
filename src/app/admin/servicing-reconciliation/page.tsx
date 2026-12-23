@@ -249,21 +249,23 @@ export default function ServicingReconciliationPage() {
               </p>
               <span className="font-mono text-xs text-[var(--bkc-muted)] break-all">{runResult.run.run_uuid}</span>
               {Array.isArray(runResult.exceptions) && runResult.exceptions.length > 0 && (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-[var(--bkc-muted)]"><th className="py-1">Problem</th><th>Severity</th><th>Loan / instalment</th><th>Status</th></tr>
-                  </thead>
-                  <tbody>
-                    {runResult.exceptions.map((x: any, i: number) => (
-                      <tr key={i} className="border-t border-[var(--bkc-rule)] align-top">
-                        <td className="py-1">{x.description || humanizeCode(x.exception_type)}<div><StaffCode code={x.exception_type} /></div></td>
-                        <td>{humanizeCode(x.severity)}</td>
-                        <td>{x.agreement_id ?? '—'} / {x.installment_id ?? '—'}</td>
-                        <td><AdminStatusBadge status={x.status} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-[var(--bkc-muted)]"><th className="py-1 pr-3">Problem</th><th className="pr-3">Severity</th><th className="pr-3">Loan / instalment</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                      {runResult.exceptions.map((x: any, i: number) => (
+                        <tr key={i} className="border-t border-[var(--bkc-rule)] align-top">
+                          <td className="py-1 pr-3">{x.description || humanizeCode(x.exception_type)}<div><StaffCode code={x.exception_type} /></div></td>
+                          <td className="pr-3 whitespace-nowrap">{humanizeCode(x.severity)}</td>
+                          <td className="pr-3 whitespace-nowrap">{x.agreement_id ?? '—'} / {x.installment_id ?? '—'}</td>
+                          <td className="whitespace-nowrap"><AdminStatusBadge status={x.status} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           )}
@@ -283,26 +285,28 @@ export default function ServicingReconciliationPage() {
           {batches === null && !batchErr && <AdminLoadingSkeleton />}
           {batches && batches.length === 0 && <AdminEmptyState title="No daily balances yet" description="Run the daily balance to create the first one." />}
           {batches && batches.length > 0 && (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-[var(--bkc-muted)]"><th className="py-1">Day</th><th>Collected</th><th>Principal</th><th>Interest</th><th>Paid to lenders</th><th>Result</th></tr>
-              </thead>
-              <tbody>
-                {batches.map((b: any) => (
-                  <tr key={String(b.id)} className="border-t border-[var(--bkc-rule)]">
-                    <td className="py-1">{formatIndiaDate(b.reconciliation_date)}</td>
-                    <td>{formatInrFromPaise(b.total_collections_verified_paise, { always: true })}</td>
-                    <td>{formatInrFromPaise(b.total_allocated_principal_paise, { always: true })}</td>
-                    <td>{formatInrFromPaise(b.total_allocated_interest_paise, { always: true })}</td>
-                    <td>{formatInrFromPaise(b.total_lender_disbursed_paise, { always: true })}</td>
-                    <td>
-                      <AdminStatusBadge status={b.status} />
-                      {Number(b.discrepancy_count) > 0 && <div className="text-xs text-rose-700">{b.discrepancy_count} difference(s)</div>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[var(--bkc-muted)]"><th className="py-1 pr-3">Day</th><th className="pr-3">Collected</th><th className="pr-3">Principal</th><th className="pr-3">Interest</th><th className="pr-3">Paid to lenders</th><th>Result</th></tr>
+                </thead>
+                <tbody>
+                  {batches.map((b: any) => (
+                    <tr key={String(b.id)} className="border-t border-[var(--bkc-rule)]">
+                      <td className="py-1 pr-3 whitespace-nowrap">{formatIndiaDate(b.reconciliation_date)}</td>
+                      <td className="pr-3 whitespace-nowrap">{formatInrFromPaise(b.total_collections_verified_paise, { always: true })}</td>
+                      <td className="pr-3 whitespace-nowrap">{formatInrFromPaise(b.total_allocated_principal_paise, { always: true })}</td>
+                      <td className="pr-3 whitespace-nowrap">{formatInrFromPaise(b.total_allocated_interest_paise, { always: true })}</td>
+                      <td className="pr-3 whitespace-nowrap">{formatInrFromPaise(b.total_lender_disbursed_paise, { always: true })}</td>
+                      <td className="whitespace-nowrap">
+                        <AdminStatusBadge status={b.status} />
+                        {Number(b.discrepancy_count) > 0 && <div className="text-xs text-rose-700">{b.discrepancy_count} difference(s)</div>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Section>
       )}

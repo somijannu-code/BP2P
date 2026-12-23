@@ -83,18 +83,23 @@ export default async function PortfolioPerformancePage() {
           <section aria-labelledby="dpd-h" className="space-y-3">
             <h2 id="dpd-h" className="text-xl font-semibold text-ink dark:text-white">Days past due</h2>
             <div className="overflow-x-auto rounded-xl border border-rule dark:border-slate-800">
-              <table className="w-full text-sm">
+              <table className="w-full text-xs sm:text-sm">
                 <caption className="sr-only">Outstanding principal by days past due, as on {c.asOn}</caption>
                 <thead className="bg-slate-50 text-left text-xs text-ink-muted dark:bg-slate-800/60">
-                  <tr><th className="px-4 py-2">Days past due</th><th className="px-4 py-2 text-right">Loans</th><th className="px-4 py-2 text-right">Outstanding</th><th className="px-4 py-2 text-right">Share</th></tr>
+                  <tr>
+                    <th className="px-2.5 sm:px-4 py-2 whitespace-nowrap">Days past due</th>
+                    <th className="px-2 sm:px-4 py-2 text-right whitespace-nowrap">Loans</th>
+                    <th className="px-2 sm:px-4 py-2 text-right whitespace-nowrap">Outstanding</th>
+                    <th className="px-2.5 sm:px-4 py-2 text-right whitespace-nowrap">Share</th>
+                  </tr>
                 </thead>
                 <tbody>
                   {c.dpdBuckets.map((b) => (
                     <tr key={b.bucket} className="border-t border-rule dark:border-slate-800">
-                      <td className="px-4 py-2">{b.bucket === '0' ? 'Not overdue' : `${b.bucket} days`}</td>
-                      <td className="px-4 py-2 text-right">{b.loans}</td>
-                      <td className="px-4 py-2 text-right money">{rs(b.outstandingPaise)}</td>
-                      <td className="px-4 py-2 text-right">{b.sharePct.toFixed(2)}%</td>
+                      <td className="px-2.5 sm:px-4 py-2 whitespace-nowrap">{b.bucket === '0' ? 'Not overdue' : `${b.bucket} days`}</td>
+                      <td className="px-2 sm:px-4 py-2 text-right whitespace-nowrap">{b.loans}</td>
+                      <td className="px-2 sm:px-4 py-2 text-right money whitespace-nowrap">{rs(b.outstandingPaise)}</td>
+                      <td className="px-2.5 sm:px-4 py-2 text-right whitespace-nowrap">{b.sharePct.toFixed(2)}%</td>
                     </tr>
                   ))}
                 </tbody>
@@ -108,25 +113,42 @@ export default async function PortfolioPerformancePage() {
             {c.npaByDisbursalCohort.length === 0 ? (
               <p className="text-sm text-ink-muted">No loans have been paid out yet.</p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-rule dark:border-slate-800">
-                <table className="w-full text-sm">
-                  <caption className="sr-only">NPA by disbursal month, as on {c.asOn}</caption>
-                  <thead className="bg-slate-50 text-left text-xs text-ink-muted dark:bg-slate-800/60">
-                    <tr><th className="px-4 py-2">Paid out in</th><th className="px-4 py-2 text-right">Loans</th><th className="px-4 py-2 text-right">Paid out</th><th className="px-4 py-2 text-right">Outstanding</th><th className="px-4 py-2 text-right">NPA</th></tr>
-                  </thead>
-                  <tbody>
-                    {c.npaByDisbursalCohort.map((k) => (
-                      <tr key={k.disbursalMonth} className="border-t border-rule dark:border-slate-800">
-                        <td className="px-4 py-2">{monthName(k.disbursalMonth)}</td>
-                        <td className="px-4 py-2 text-right">{k.loans}</td>
-                        <td className="px-4 py-2 text-right money">{rs(k.disbursedPaise)}</td>
-                        <td className="px-4 py-2 text-right money">{rs(k.outstandingPaise)}</td>
-                        <td className="px-4 py-2 text-right">{k.npaPct.toFixed(2)}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                <div className="sm:hidden space-y-2.5">
+                  {c.npaByDisbursalCohort.map((k) => (
+                    <div key={k.disbursalMonth} className="rounded-xl border border-rule dark:border-slate-800 bg-[var(--bkc-surface)] p-3.5 text-xs space-y-2">
+                      <div className="flex items-center justify-between gap-2 font-semibold text-sm text-[var(--bkc-ink)]">
+                        <span>{monthName(k.disbursalMonth)}</span>
+                        <span>{k.loans} {k.loans === 1 ? 'loan' : 'loans'}</span>
+                      </div>
+                      <dl className="grid grid-cols-3 gap-2">
+                        <div><dt className="text-[var(--bkc-muted)]">Paid out</dt><dd className="mt-0.5 font-semibold money text-[var(--bkc-ink)]">{rs(k.disbursedPaise)}</dd></div>
+                        <div><dt className="text-[var(--bkc-muted)]">Outstanding</dt><dd className="mt-0.5 font-semibold money text-[var(--bkc-ink)]">{rs(k.outstandingPaise)}</dd></div>
+                        <div className="text-right"><dt className="text-[var(--bkc-muted)]">NPA</dt><dd className="mt-0.5 font-semibold text-[var(--bkc-ink)]">{k.npaPct.toFixed(2)}%</dd></div>
+                      </dl>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden sm:block overflow-x-auto rounded-xl border border-rule dark:border-slate-800">
+                  <table className="w-full text-sm">
+                    <caption className="sr-only">NPA by disbursal month, as on {c.asOn}</caption>
+                    <thead className="bg-slate-50 text-left text-xs text-ink-muted dark:bg-slate-800/60">
+                      <tr><th className="px-4 py-2">Paid out in</th><th className="px-4 py-2 text-right">Loans</th><th className="px-4 py-2 text-right">Paid out</th><th className="px-4 py-2 text-right">Outstanding</th><th className="px-4 py-2 text-right">NPA</th></tr>
+                    </thead>
+                    <tbody>
+                      {c.npaByDisbursalCohort.map((k) => (
+                        <tr key={k.disbursalMonth} className="border-t border-rule dark:border-slate-800">
+                          <td className="px-4 py-2">{monthName(k.disbursalMonth)}</td>
+                          <td className="px-4 py-2 text-right">{k.loans}</td>
+                          <td className="px-4 py-2 text-right money">{rs(k.disbursedPaise)}</td>
+                          <td className="px-4 py-2 text-right money">{rs(k.outstandingPaise)}</td>
+                          <td className="px-4 py-2 text-right">{k.npaPct.toFixed(2)}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </section>
 

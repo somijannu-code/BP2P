@@ -69,7 +69,7 @@ export default function AdminDelinquencyPage() {
       {header}
       {panels}
 
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 text-xs">
         <div className="p-4 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <div className="text-slate-500 font-semibold text-xs">Overdue Installments</div>
           <div className="text-2xl font-bold mt-1">{data.overdueInstallments || 0}</div>

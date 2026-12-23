@@ -285,7 +285,8 @@ export function PortalShell({
               <Menu className="h-5 w-5" />
             </button>
             <Link href={homeHref} className="flex items-center gap-2.5 shrink-0" aria-label={`Bankscart ${portalLabel} home`}>
-              <BankscartLogo variant="full" size="md" />
+              <span className="sm:hidden"><BankscartLogo variant="full" size="sm" /></span>
+              <span className="hidden sm:inline-flex"><BankscartLogo variant="full" size="md" /></span>
               <span className="hidden sm:inline text-xs font-semibold text-[var(--bkc-muted)] border-l border-[var(--bkc-rule)] pl-2.5">{portalLabel}</span>
             </Link>
           </div>

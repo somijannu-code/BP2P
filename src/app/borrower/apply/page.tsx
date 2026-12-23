@@ -861,7 +861,7 @@ export default function LoanApplyPage() {
                 <h4 className="text-xs font-bold text-slate-500 mb-3">
                   {tp('Proposed Financing Terms')}
                 </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                   <div>
                     <span className="text-slate-500 block">{tp('Amount')}</span>
                     <span className="font-bold text-slate-900 dark:text-white text-base">
