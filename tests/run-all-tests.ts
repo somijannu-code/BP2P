@@ -187,6 +187,7 @@ import { runPhase93AlertsExportsHardeningTests } from './phase-93/alerts-grievan
 import { runPhase94HardeningHygieneTests } from './phase-94/throttling-logging-and-hygiene.test';
 import { runPhase95BoundariesPaiseHeadersTests } from './phase-95/boundaries-paise-and-headers.test';
 import { runPhase96MfaRecoveryAndDynamicTests } from './phase-96/mfa-recovery-and-force-dynamic.test';
+import { runPhase98GrievanceAttachmentTests } from './phase-98/grievance-attachments.test';
 import { runReturnsHelperTests } from './unit/returns-helper.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
@@ -386,6 +387,7 @@ async function main() {
     { name: 'Phase 94 customer mutation throttling, CSRF parity & logging hygiene', fn: runPhase94HardeningHygieneTests },
     { name: 'Phase 95 boundaries, strict paise parsing, bounded APIs & COOP header', fn: runPhase95BoundariesPaiseHeadersTests },
     { name: 'Phase 96 MFA recovery codes, FK indexes (074) & force-dynamic parity', fn: runPhase96MfaRecoveryAndDynamicTests },
+    { name: 'Phase 98 encrypted grievance file attachments (075)', fn: runPhase98GrievanceAttachmentTests },
     { name: 'Lender returns helper (XIRR & trailing monthly cash flows)', fn: runReturnsHelperTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];

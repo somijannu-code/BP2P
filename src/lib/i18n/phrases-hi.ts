@@ -1979,6 +1979,11 @@ export const PHRASES_HI: Record<string, string> = {
   'Use authenticator app code instead': 'इसके बजाय ऑथेंटिकेटर ऐप कोड इस्तेमाल करें',
   'That recovery code is invalid or has already been used.': 'यह रिकवरी कोड अमान्य है या पहले ही इस्तेमाल हो चुका है।',
   'Enter one of your single-use recovery codes for {email}.': '{email} के लिए अपना एक एक-बार उपयोग होने वाला रिकवरी कोड दर्ज करें।',
+  // Phase 98: Grievance attachments.
+  'File attached securely.': 'फ़ाइल सुरक्षित रूप से जोड़ दी गई।',
+  'Attachments': 'संलग्न फ़ाइलें',
+  'Uploading…': 'अपलोड हो रहा है…',
+  'Attach file': 'फ़ाइल जोड़ें',
 };
 
 /**
