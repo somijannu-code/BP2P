@@ -32,7 +32,7 @@ All categories in `src/lib/compliance/regulatory-evidence-registry.ts` are **PEN
 | CKYC (CERSAI) access; live KYC vendor contracts and DPAs (data residency) | Not on file |
 | eSign provider contract | Not on file |
 | Grievance Redressal Officer / Principal Nodal Officer | "To be appointed" |
-| DPDP compliance record; BCP / DR policy; cybersecurity assessment; vendor and outsourcing agreements | Not on file |
+| DPDP compliance record; BCP / DR policy; cybersecurity assessment; vendor and outsourcing agreements | Not on file. The software side of the BCP (para 56/58 servicing register, dual control, encrypted export) is built (Phase 87); the Board-approved plan, the successor servicer and its agreement are not |
 | Statutory NPA prudential norms; TDS on lender interest; fee collection route; T+1 calendar basis; prepayment policy; penal charges | Board/legal decisions pending |
 
 ## C. Compliance confirmations requested

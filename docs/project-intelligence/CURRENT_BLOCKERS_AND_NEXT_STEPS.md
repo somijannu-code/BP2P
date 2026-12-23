@@ -20,6 +20,15 @@ Updated 23 Dec 2026. Neon (Ohio, USA — to be moved into India, see owner actio
 2. Plan major dependency upgrades (React 19, Tailwind 4, ESLint 10, TypeScript 7, ioredis 6, pg 9) — deferred deliberately. Database URLs are already pinned to strict TLS (`withStrictSslMode`), so pg 9 will not weaken certificate checks.
 3. Remaining API-only staff routes are listed (with reasons) in `docs/architecture/UNUSED_ROUTES.md`.
 
+Done on 23 Dec (Phase 87): business-continuity servicing register (RBI P2P Directions 2025 paras 9(4), 56, 58).
+
+- **Admin → Business continuity** builds one record of every live loan: terms, agreement text, full schedule, each lender's share and what they are owed, money in transit, escrow balances, and contacts (masked bank and PAN only). It reconciles the record and encrypts it with a one-time key.
+- Dual control: ADMIN or COMPLIANCE asks; a different person approves and sees the key once; only the requester downloads the file. The file is kept for 7 days. Every step is audited.
+- Handover to a successor servicer stays blocked until the Board-approved BCP, a servicing agreement and participant consent exist (paras 33, 48).
+- Open a file offline with `scripts/ops/bcp-register-open.ts`.
+- Live preview on Neon: 1 live loan, 2 closed, outstanding principal ₹36,867.92, all checks passed.
+- Owner action: apply migration 070 on Neon (`npx tsx scripts/ops/neon-migrate-with-backup.ts --apply --expect=070`).
+
 Done on 23 Dec (Phase 86): data residency. `/api/ready`, Admin → Integrations and the staging preflight now say whether the database is in India (from the host name, or a declared `DATABASE_REGION` when the host hides it). New owner-run tool `scripts/ops/neon-move-to-india.ts` copies the Neon sandbox into an Indian PostgreSQL: one consistent snapshot, encrypted backup, single-transaction restore, then a table-by-table, rupee-by-rupee check. Rehearsed on two local PostgreSQL servers with all 69 migrations (`docs/implementation/phase-86/local-rehearsal-2026-12-23.json`). The migration tool and sandbox UAT scripts accept the new database after the move.
 
 Done on 23 Dec (Phase 85): live-journey fixes — agreement-ready notifications now sent; officer-verified customers no longer asked to verify again; cooling-off exits leave the published outstanding book; overdue recalculation can be scoped and refuses future dates outside a scoped sandbox run; lender dashboard ~4x and admin analytics ~7x faster.

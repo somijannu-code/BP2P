@@ -1,0 +1,34 @@
+{
+  "purpose": "Business-continuity servicing register (RBI NBFC-P2P Directions 2025 paras 9(4), 56, 58): preview built from the live Neon sandbox through the running dev server, signed in as admin@sandbox. Counts and totals only.",
+  "ranAt": "2026-12-23T04:15:00Z",
+  "route": "GET /api/v1/admin/bcp-register",
+  "result": {
+    "status": 200,
+    "schemaReady": false,
+    "schemaNote": "migration 070 not yet applied on Neon: the page shows the live preview and asks for the migration before requests can be saved",
+    "preview": {
+      "schema": "bankscart.servicing-register/v1",
+      "asOfDate": "2026-12-23",
+      "counts": { "liveLoans": 1, "closedLoans": 2, "participants": 2, "installments": 12, "lenderShares": 1 },
+      "totals": {
+        "outstandingPrincipalPaise": "3686792",
+        "outstandingInterestPaise": "253498",
+        "outstandingTotalPaise": "3940290",
+        "overduePaise": "0",
+        "awaitingPayoutToLendersPaise": "0",
+        "moneyInTransitPaise": "0",
+        "escrowReconciledBalancePaise": "0"
+      },
+      "reconciled": true,
+      "issues": 0,
+      "notes": 0
+    },
+    "crossCheck": "outstanding principal ₹36,867.92 equals the published portfolio figure verified in Phase 85 (docs/implementation/phase-85/live-sandbox-journey-2026-12-22.json)",
+    "timingMs": { "cold": 4976, "warm": [1689, 1586] }
+  },
+  "screen": "Admin → Business continuity rendered the same figures, the 'apply migration 070' notice, and hid the request form",
+  "notTested": [
+    "request, approval, download and opening a file on Neon: needs migration 070 there (covered on PGlite by the Phase 87 tests)"
+  ],
+  "secrets": "none"
+}

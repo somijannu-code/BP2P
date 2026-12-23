@@ -35,6 +35,7 @@ import {
   ClipboardCheck,
   Plug,
   Mail,
+  LifeBuoy,
 } from 'lucide-react';
 import { PortalShell, PortalNavGroup, PortalNavItem } from '@/components/layout/PortalShell';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
@@ -84,6 +85,7 @@ const NAV: { label?: string; items: AdminNavItem[] }[] = [
       { label: 'Complaints', href: '/admin/grievances', icon: <MessageSquareWarning /> },
       { label: 'Compliance centre', href: '/admin/compliance', icon: <Scale /> },
       { label: 'Privacy and retention', href: '/admin/privacy', icon: <Lock /> },
+      { label: 'Business continuity', href: '/admin/business-continuity', icon: <LifeBuoy /> },
       { label: 'Audit log', href: '/admin/audit-logs', icon: <History /> },
       { label: 'Documents', href: '/admin/documents', icon: <FolderLock /> },
       { label: 'Reports', href: '/admin/analytics', icon: <BarChart3 /> },
