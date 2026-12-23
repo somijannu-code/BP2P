@@ -10,6 +10,7 @@ import {
   AdminLoadingSkeleton,
 } from '@/components/admin/AdminComponents';
 import { Search } from 'lucide-react';
+import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
 import { formatInr } from '@/lib/ui/format';
 
 export default function AdminBorrowersPage() {
@@ -51,6 +52,7 @@ export default function AdminBorrowersPage() {
         title="Borrowers"
         description="Find a borrower and see their onboarding, identity checks, loan requests and notes. Personal details are masked."
         breadcrumbs={[{ label: 'Borrowers' }]}
+        actions={<AdminCsvExportButton kind="borrowers" />}
       />
 
       <div className="flex items-center gap-3">

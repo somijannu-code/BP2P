@@ -10,6 +10,7 @@ import {
   adminLabel
 } from '@/components/admin/AdminComponents';
 import { formatIndiaDate } from '@/lib/ui/format';
+import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
 
 export default function AdminAuditLogsPage() {
   const [logs, setLogs] = useState<any[]>([]);
@@ -51,6 +52,7 @@ export default function AdminAuditLogsPage() {
         title="Audit log"
         description="Every recorded action on the platform. Personal identifiers are masked, and entries cannot be edited or deleted."
         breadcrumbs={[{ label: 'Audit log' }]}
+        actions={<AdminCsvExportButton kind="audit-logs" />}
       />
 
       <div className="flex flex-wrap gap-2 text-xs">

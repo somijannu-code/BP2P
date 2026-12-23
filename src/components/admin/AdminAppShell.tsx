@@ -115,6 +115,7 @@ export default function AdminAppShell({ children }: { children: React.ReactNode 
   const [authError, setAuthError] = useState<string | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [signingOut, setSigningOut] = useState(false);
+  const [alertCount, setAlertCount] = useState(0);
 
   useEffect(() => {
     fetch('/api/v1/admin/me', { credentials: 'same-origin' })
@@ -124,6 +125,13 @@ export default function AdminAppShell({ children }: { children: React.ReactNode 
           throw new Error(json.error || `Access denied (HTTP ${res.status})`);
         }
         setStaffCtx(json.staff);
+        // Load scoped alert count softly in the background for the header bell.
+        fetch('/api/v1/admin/alerts', { credentials: 'same-origin' })
+          .then(async (ar) => {
+            const aj = await ar.json().catch(() => ({}));
+            if (ar.ok && aj.success) setAlertCount(Number(aj.totalActionable || 0));
+          })
+          .catch(() => {});
       })
       .catch((err) => setAuthError(friendlyErrorMessage(err, "You don't have access to the staff console.")))
       .finally(() => setLoadingAuth(false));
@@ -155,6 +163,8 @@ export default function AdminAppShell({ children }: { children: React.ReactNode 
       homeHref="/admin"
       groups={groups}
       userLabel={roleText}
+      notificationsHref="/admin/alerts"
+      unreadCount={alertCount}
       signingOut={signingOut}
       onSignOut={handleLogout}
     >

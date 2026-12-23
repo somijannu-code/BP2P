@@ -14,6 +14,7 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
 import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
 import { GrievanceThread } from '@/components/grievance/GrievanceThread';
+import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
 
 export default function AdminGrievancesPage() {
   const [data, setData] = useState<any>(null);
@@ -72,6 +73,7 @@ export default function AdminGrievancesPage() {
         description="Every customer complaint, with our 48-hour acknowledgement target and the RBI's 30-day resolution limit."
         badge={<AdminStatusBadge status={data.governanceConfig?.config_status || 'PENDING_BOARD_APPOINTMENT'} />}
         breadcrumbs={[{ label: 'Complaints' }]}
+        actions={<AdminCsvExportButton kind="grievances" />}
       />
 
       {feedback && <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900">{feedback}</div>}

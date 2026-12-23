@@ -72,6 +72,8 @@ export const ADMIN_PAGE_ACCESS: Record<string, AdminPageAccess> = {
   '/admin/business-continuity': { roles: ['ADMIN', 'COMPLIANCE', 'OPERATIONS_CHECKER', 'AUDITOR'], api: '/api/v1/admin/bcp-register', note: 'Auditors see counts, totals and fingerprints only; they cannot request, approve or download.' },
   // Phase 88: the para 75 quarterly return (read only; nothing is filed from the platform).
   '/admin/regulatory-returns': { roles: ['ADMIN', 'COMPLIANCE', 'AUDITOR', 'FINANCE_OPERATOR'], api: '/api/v1/admin/regulatory-returns/quarterly' },
+  // Phase 93: permission-scoped staff alerts summary (header notification bell destination).
+  '/admin/alerts': { permission: 'VIEW_EXECUTIVE_OVERVIEW', api: '/api/v1/admin/alerts' },
 };
 
 export interface StaffViewerLike {

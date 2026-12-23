@@ -53,4 +53,5 @@ export const THROTTLE_RULES = {
   recoveryPerEmail: { bucket: 'recovery-email', max: 5, windowSeconds: 3600 },
   verifyEmail: { bucket: 'verify-email', max: 60, windowSeconds: 900 },
   providerWebhook: { bucket: 'provider-webhook', max: 120, windowSeconds: 60 },
+  grievanceWrite: { bucket: 'grievance-write', max: 20, windowSeconds: 3600 },
 } as const satisfies Record<string, ThrottleRule>;

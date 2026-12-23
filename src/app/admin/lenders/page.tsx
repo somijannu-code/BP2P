@@ -10,6 +10,7 @@ import {
   AdminLoadingSkeleton,
 } from '@/components/admin/AdminComponents';
 import { Search } from 'lucide-react';
+import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
 import { formatInr } from '@/lib/ui/format';
 
 export default function AdminLendersPage() {
@@ -49,6 +50,7 @@ export default function AdminLendersPage() {
         title="Lenders"
         description="Lender verification, net-worth certificates, investment-limit headroom and flags."
         breadcrumbs={[{ label: 'Lenders' }]}
+        actions={<AdminCsvExportButton kind="lenders" />}
       />
 
       <div className="flex items-center gap-3">

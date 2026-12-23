@@ -3,6 +3,8 @@ import { redactInternal } from '@/lib/http/safe-error';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { GrievanceRedressalService, GrievanceCategory } from '@/lib/compliance/grievance';
 import { PostgresConnectionManager } from '@/db/client';
+import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
+import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,6 +52,10 @@ export async function POST(req: NextRequest) {
     if (!auth || !auth.userId) {
       return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
     }
+    // Phase 93: route-level CSRF + per-account throttle defense-in-depth.
+    RBACGuard.requireCsrfForCookieMutation(req, auth);
+    const limited = await throttle(req, THROTTLE_RULES.grievanceWrite, String(auth.authUserId || auth.userId));
+    if (limited) return limited;
 
     const body = await req.json();
     const action = body.action || 'SUBMIT';
@@ -182,12 +188,22 @@ export async function POST(req: NextRequest) {
       priority,
     });
 
+    StructuredLogger.audit('GRIEVANCE_SUBMITTED', String(auth.authUserId || auth.userId), `grievance:${ticket.id}`, 'SUCCESS', {
+      ticketNumber: ticket.ticketNumber,
+      category,
+      priority,
+    });
+
     return NextResponse.json({
       success: true,
       message: `Grievance ticket created: ${ticket.ticketNumber}`,
       ticket,
     });
   } catch (err: any) {
+    const msg = String(err?.message || '');
+    if (msg.includes('CSRF_') || msg.includes('Authentication Required')) {
+      return RBACGuard.handleAuthError(err);
+    }
     return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 400 });
   }
 }
