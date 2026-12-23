@@ -5,6 +5,7 @@ import { redactInternal } from '@/lib/http/safe-error';
 import { clientIp } from '@/lib/security/request-throttle';
 import type { AuthContext } from '@/lib/auth/rbac';
 import type { Actor } from '@/lib/bcp/register-exports';
+import { indiaDate } from '@/lib/time/india-date';
 
 export function actorFrom(req: NextRequest, auth: AuthContext): Actor {
   return { auth, userId: resolveActorUserId(auth), ipAddress: clientIp(req), userAgent: (req.headers.get('user-agent') || '').slice(0, 300) || undefined };
@@ -46,7 +47,7 @@ export function exportRowJson(r: any) {
     checkerRole: r.checker_role || null,
     checkerNotes: r.checker_notes || null,
     decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null,
-    asOfDate: r.as_of_date ? (r.as_of_date instanceof Date ? r.as_of_date.toISOString().slice(0, 10) : String(r.as_of_date).slice(0, 10)) : null,
+    asOfDate: indiaDate(r.as_of_date),
     liveLoans: r.live_loans_count ?? null,
     closedLoans: r.closed_loans_count ?? null,
     participants: r.participants_count ?? null,

@@ -10,6 +10,7 @@
 // =============================================================================
 
 import { SecurityCrypto } from '@/lib/security/crypto';
+import { indiaDate } from '@/lib/time/india-date';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
 import { TERMINAL_RUN_STATUSES } from '@/lib/kyc/providers/deepvue/deepvue-workflows-client';
 
@@ -38,7 +39,7 @@ export function workflowJourneyConfigured(env: NodeJS.ProcessEnv = process.env):
 
 const isoDate = (v: unknown): string | null => {
   if (!v) return null;
-  if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
+  if (v instanceof Date) return indiaDate(v);
   const s = String(v);
   return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null;
 };

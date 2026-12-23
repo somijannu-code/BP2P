@@ -3,6 +3,7 @@ import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-not
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
 import { MakerCheckerEngine } from '@/lib/compliance/maker-checker';
+import { maskIndianMobile } from '@/lib/validation/indian-mobile';
 
 export async function GET(req: NextRequest) {
   try {
@@ -38,14 +39,18 @@ export async function GET(req: NextRequest) {
       query += ` AND c.priority = $${params.length}`;
     }
 
-    query += ` ORDER BY CASE c.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, c.created_at DESC;`;
+    query += ` ORDER BY CASE c.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, c.created_at DESC LIMIT 500;`;
 
     const res = await db.query(query, params);
+    const maskedCases = res.rows.map((row: any) => ({
+      ...row,
+      mobile_number: maskIndianMobile(row.mobile_number),
+    }));
 
     return NextResponse.json({
       success: true,
-      count: res.rows.length,
-      cases: res.rows,
+      count: maskedCases.length,
+      cases: maskedCases,
     });
   } catch (err: any) {
     return RBACGuard.handleAuthError(err);

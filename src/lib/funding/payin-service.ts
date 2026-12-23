@@ -17,6 +17,7 @@ import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { SandboxEscrowProvider } from '@/lib/escrow/sandbox-provider';
 import { maskAccountNumber } from '@/lib/escrow/mask';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
+import { indiaDate } from '@/lib/time/india-date';
 import { postPayinReceived, postPayinRefunded } from '@/lib/accounting/escrow-postings';
 
 export const SANDBOX_PAYIN_MARKER = 'SIMULATED_LENDER_PAYIN — NO REAL MONEY MOVED';
@@ -27,7 +28,7 @@ export function addDays(date: string, n: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
 }
 export function dateStr(v: unknown): string {
-  return v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? '').slice(0, 10);
+  return indiaDate(v) || '';
 }
 const isLive = () => FinancialExecutionGate.getEnvironment() === 'production';
 

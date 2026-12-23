@@ -260,6 +260,7 @@ export function middleware(req: NextRequest) {
     `camera=${cameraAllowed ? '(self)' : '()'}, microphone=(), geolocation=(), payment=()`
   );
   res.headers.set('X-XSS-Protection', '0');
+  res.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
   res.headers.set('Content-Security-Policy', contentSecurityPolicy);
 
   if (pathname.startsWith('/api/') && origin) {

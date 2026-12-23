@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
       query += ` AND lsa.dpd_bucket = $${params.length}`;
     }
 
-    query += ` ORDER BY lsa.current_dpd DESC, lsa.id DESC`;
+    query += ` ORDER BY lsa.current_dpd DESC, lsa.id DESC LIMIT 500`;
 
     const res = await db.query(query, params);
     const safeRows = JSON.parse(

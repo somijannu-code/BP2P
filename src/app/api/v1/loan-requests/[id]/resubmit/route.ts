@@ -6,6 +6,7 @@
 
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
+import { parsePositivePaise } from '@/lib/financial/parse-paise';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
 
@@ -48,9 +49,17 @@ export async function POST(
       );
     }
 
-    const requestedAmountPaise = body.requestedAmountPaise
-      ? BigInt(Math.round(Number(body.requestedAmountPaise)))
-      : undefined;
+    let requestedAmountPaise: bigint | undefined;
+    if (body.requestedAmountPaise !== undefined && body.requestedAmountPaise !== null && body.requestedAmountPaise !== '') {
+      const parsed = parsePositivePaise(body.requestedAmountPaise);
+      if (parsed === null) {
+        return NextResponse.json(
+          { success: false, code: 'VALIDATION_ERROR', error: 'requestedAmountPaise must be a positive whole integer.' },
+          { status: 400 }
+        );
+      }
+      requestedAmountPaise = parsed;
+    }
     const requestedTenureMonths = body.requestedTenureMonths
       ? parseInt(body.requestedTenureMonths, 10)
       : undefined;

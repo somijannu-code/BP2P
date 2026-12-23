@@ -7,6 +7,7 @@
 
 import { internalErrorMessage, redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
+import { parsePositivePaise } from '@/lib/financial/parse-paise';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { UnderwritingService } from '@/lib/underwriting/service';
 
@@ -100,7 +101,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const requestedAmountPaise = BigInt(Math.round(Number(body.requestedAmountPaise)));
+    const requestedAmountPaise = parsePositivePaise(body.requestedAmountPaise);
+    if (requestedAmountPaise === null) {
+      return NextResponse.json(
+        { success: false, code: 'VALIDATION_ERROR', error: 'requestedAmountPaise must be a positive whole integer.' },
+        { status: 400 }
+      );
+    }
     const requestedTenureMonths = parseInt(body.requestedTenureMonths, 10);
 
     const result = await UnderwritingService.createApplication({

@@ -1,6 +1,6 @@
 # Project Handover Summary
 
-Updated 23 Dec 2026 · HEAD `76c5577` on `phase-57/integrity-closure` (11 commits ahead of `origin`, unpushed) · repo `somijannu-code/BP2P`.
+Updated 23 Dec 2026 · HEAD `51e6001` on `phase-57/integrity-closure` (12 commits ahead of `origin`, unpushed) · repo `somijannu-code/BP2P`.
 
 ## What this is
 Bankscart, an RBI NBFC-P2P lending platform, complete end to end **in sandbox**: onboarding with KYC, underwriting, listings, manual lender selection (Model A), loan formation, agreements with KFS, funding, disbursement, repayments, payouts, delinquency, write-off, cooling-off exit, closure and NOC, plus customer statements, PDFs, notifications, help centre, public performance page and Hindi. Not live: no RBI registration, trustee, escrow bank, CIC or live KYC contracts — **NO-GO** for production. See `CURRENT_BLOCKERS_AND_NEXT_STEPS.md`.
@@ -14,7 +14,7 @@ Bankscart, an RBI NBFC-P2P lending platform, complete end to end **in sandbox**:
 
 ## Running things
 - Dev server: `npm run dev` (owner's Mac, reads `.env.local`). Build: `npx next build --webpack`.
-- Tests: `npx tsx tests/run-all-tests.ts` (sets `NODE_ENV=test`). Large suite — run shards: `TEST_SHARD=k/8` for k=1..8; focus with `TEST_FILTER="Phase 78"`. Latest (Phase 93): 4,429 assertions, 0 failed. Real-Postgres suites are manual (`docs/testing/MANUAL_SUITES.md`).
+- Tests: `npx tsx tests/run-all-tests.ts` (sets `NODE_ENV=test`). Large suite — run shards: `TEST_SHARD=k/8` for k=1..8; focus with `TEST_FILTER="Phase 78"`. Latest (Phase 94): 4,434 assertions, 0 failed. Real-Postgres suites are manual (`docs/testing/MANUAL_SUITES.md`).
 - Static: `npx tsc --noEmit -p .`, `npx eslint src tests --quiet`, `npm audit` (0).
 - CI: `.github/workflows/ci.yml` — tsc, ESLint, prod audit, 8 test shards, migration/backup proof, build.
 - Route security doc: `npx tsx scripts/security/route-auth-matrix.ts` (Phase 77 test fails if the doc is stale).

@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "LenDenClub-Equivalent Retail P2P Platform on Apache Fineract",
   "main": "index.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build --webpack",
