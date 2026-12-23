@@ -327,6 +327,16 @@ export async function runPhase87BcpRegisterTests(): Promise<SuiteResult> {
   check('87.29 the runbook covers paras 56 and 58, dual control, the blocked handover, opening a file and how often to drill',
     /para 56/.test(runbook) && /Para 58/.test(runbook) && /different\* person/.test(runbook) && /not available yet/.test(runbook) && /bcp-register-open\.ts/.test(runbook) && /at least monthly/.test(runbook));
 
+  const svc = read('src/lib/bcp/register-exports.ts');
+  check('87.30 the register is built from one consistent snapshot (REPEATABLE READ), and a clash between two approvers is reported plainly',
+    /SET TRANSACTION ISOLATION LEVEL REPEATABLE READ/.test(svc) && svc.indexOf('REPEATABLE READ') < svc.indexOf('buildServicingRegister(tx') &&
+    /could not serialize access/.test(read('src/app/api/v1/admin/bcp-register/http.ts')));
+  const migrate = read('scripts/ops/neon-migrate-with-backup.ts');
+  check('87.31 running the migration tool again is a no-op that keeps the evidence of the run that applied it',
+    /Nothing to do: \$\{expected\.join/.test(migrate) && migrate.indexOf('Nothing to do') < migrate.indexOf('differ from expected') &&
+    /prior\?\.outcome === 'APPLIED_AND_VERIFIED'/.test(migrate) && /\.rerun-/.test(migrate) &&
+    /Correction — `neon-migration-070-evidence\.json`/.test(read('docs/implementation/migrations/README.md')));
+
   console.log(`\n  Phase 87 suite: ${passed} passed, ${errors.length} failed`);
   return { passed, failed: errors.length, errors };
 }

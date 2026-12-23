@@ -13,7 +13,9 @@ export function actorFrom(req: NextRequest, auth: AuthContext): Actor {
 export function bcpErrorResponse(err: unknown): NextResponse {
   const denied = authErrorResponse(err);
   if (denied) return denied;
-  const msg = err instanceof Error ? err.message : String(err);
+  const raw = err instanceof Error ? err.message : String(err);
+  // Two people deciding at the same moment: the second one's snapshot is stale (REPEATABLE READ).
+  const msg = /could not serialize access/i.test(raw) ? 'BCP_EXPORT_NOT_PENDING: Someone else has just decided this request. Refresh the page.' : raw;
   const code = (/^([A-Z][A-Z0-9_]+):/.exec(msg) || [])[1] || 'BCP_REGISTER_ERROR';
   const status =
     code === 'VALIDATION_ERROR' ? 400 :

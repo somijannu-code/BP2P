@@ -122,6 +122,8 @@ export class BcpRegisterService {
     if (notes.length < BCP_MIN_NOTE) throw new Error(`VALIDATION_ERROR: Write a note for the decision (at least ${BCP_MIN_NOTE} characters).`);
     if (!(BCP_CHECKER_ROLES as readonly string[]).includes(params.actor.auth.role)) throw new Error(`Unauthorized: Role '${params.actor.auth.role}' cannot approve a register.`);
     return inTx(async (tx) => {
+      // One snapshot for the whole register: a repayment posted while it is being built cannot leave it half-updated.
+      await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;');
       const row = (await tx.query(`SELECT id, export_uuid, purpose, status, maker_user_id FROM bcp_register_exports WHERE id = $1 FOR UPDATE;`, [params.exportId])).rows[0];
       if (!row) throw new Error('BCP_EXPORT_NOT_FOUND: No such register request.');
       if (row.status !== 'PENDING_APPROVAL') throw new Error('BCP_EXPORT_NOT_PENDING: This request has already been decided.');

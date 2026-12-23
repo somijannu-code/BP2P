@@ -49,7 +49,15 @@ const redact = (s: string) => s.replace(/postgres(ql)?:\/\/\S+/gi, '<redacted-ur
 const writeEvidence = () => {
   evidence.finishedAt = new Date().toISOString();
   fs.mkdirSync(path.dirname(EVIDENCE_FILE), { recursive: true });
-  fs.writeFileSync(EVIDENCE_FILE, JSON.stringify(evidence, null, 2) + '\n');
+  // Never overwrite the record of a successful run (a re-run once replaced 070's record with its own abort):
+  // anything after a success is written beside it with a timestamp.
+  let file = EVIDENCE_FILE;
+  try {
+    const prior = JSON.parse(fs.readFileSync(EVIDENCE_FILE, 'utf8'));
+    if (prior?.outcome === 'APPLIED_AND_VERIFIED') file = EVIDENCE_FILE.replace(/\.json$/, `.rerun-${String(evidence.startedAt).replace(/[:.]/g, '-')}.json`);
+  } catch { /* no prior record */ }
+  fs.writeFileSync(file, JSON.stringify(evidence, null, 2) + '\n');
+  EVIDENCE_FILE = file;
 };
 let changesApplied = false;
 const fail = (msg: string): never => {
@@ -144,6 +152,12 @@ async function main() {
       }
     }
     step('MIGRATION_PREFLIGHT', 'PASS', { appliedCount: applied.size, pending });
+    // Running the same command again is a no-op: nothing pending and every expected migration already applied
+    // (its checksum was just checked above). Leave the earlier evidence untouched.
+    if (pending.length === 0 && expected.every((v) => applied.has(v))) {
+      console.log(`\nNothing to do: ${expected.join(', ')} already applied (checksums match). The evidence from the run that applied it is unchanged.`);
+      return;
+    }
     if (JSON.stringify(pending.sort()) !== JSON.stringify(expected)) {
       fail(`Pending migrations ${JSON.stringify(pending)} differ from expected ${JSON.stringify(expected)}`);
     }
