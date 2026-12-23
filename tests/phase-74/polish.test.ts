@@ -47,7 +47,7 @@ export async function runPhase74PolishTests(): Promise<SuiteResult> {
   const loanDetail = read('src/app/borrower/loans/[loanId]/page.tsx');
   check('74P.7 loan detail shows instalment status in words, not the raw code', /statusLabel\(row\.status(, lang)?\)/.test(loanDetail) && !/\{row\.status\}/.test(loanDetail));
   const support = read('src/app/borrower/support/page.tsx') + read('src/app/lender/support/page.tsx');
-  check('74P.8 support tickets show category and status in words', !/\{t\.status\}/.test(support) && !/\{t\.category\}\s*•/.test(support));
+  check('74P.8 support tickets show category and status in words', !/>\s*\{t\.status\}\s*</.test(support) && !/\{t\.category\}\s*•/.test(support));
 
   // ---- Statement after a cooling-off exit ---------------------------------------------------------
   const st = read('src/lib/borrower/statement.ts');

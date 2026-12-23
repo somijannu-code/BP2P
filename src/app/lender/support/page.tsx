@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
+import { GrievanceThread } from '@/components/grievance/GrievanceThread';
 
 export default function LenderSupportPage() {
   const { tp } = useI18n();
@@ -264,22 +265,31 @@ export default function LenderSupportPage() {
             {tickets.map((t) => (
               <div
                 key={t.id}
-                className="p-3.5 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between"
+                className="p-3.5 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
               >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-                      #{t.ticket_number || t.id}
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
+                        #{t.ticket_number || t.id}
+                      </span>
+                      <span className="font-bold text-slate-900 dark:text-white">{t.subject}</span>
+                    </div>
+                    <span className="text-xs text-slate-500 block mt-0.5">
+                      {statusLabel(t.category)} • Priority: {statusLabel(t.priority)} • {t.created_at ? formatIndiaDate(t.created_at) : ''}
                     </span>
-                    <span className="font-bold text-slate-900 dark:text-white">{t.subject}</span>
                   </div>
-                  <span className="text-xs text-slate-500 block mt-0.5">
-                    {statusLabel(t.category)} • Priority: {statusLabel(t.priority)} • {t.created_at ? formatIndiaDate(t.created_at) : ''}
+                  <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                    {statusLabel(t.status)}
                   </span>
                 </div>
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
-                  {statusLabel(t.status)}
-                </span>
+                <GrievanceThread
+                  ticketId={String(t.id)}
+                  status={t.status}
+                  resolutionSummary={t.resolution_summary}
+                  mode="customer"
+                  onReopened={fetchTickets}
+                />
               </div>
             ))}
           </div>

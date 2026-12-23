@@ -17,6 +17,7 @@
 //   - Decimal-safe integer-paise calculations.
 // =============================================================================
 
+import crypto from 'crypto';
 import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
 import { Money } from '../financial/money';
@@ -276,7 +277,7 @@ export class LoanAgreementService {
 
       // 6. Generate Agreement Number & Canonical Terms
       const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const randomSuffix = Math.floor(100000 + Math.random() * 900000);
+      const randomSuffix = crypto.randomInt(100000, 1000000);
       const agreementNumber = `BKC-P2P-${datePart}-${randomSuffix}`;
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7-day acceptance window
 

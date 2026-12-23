@@ -18,6 +18,7 @@ import { RBACGuard } from '@/lib/auth/rbac';
 import { ProviderStatusService } from '@/lib/infra/provider-status';
 import { dataResidencyReport } from '@/lib/infra/data-residency';
 import { authErrorResponse, requireExactRole, resolveActorUserId } from '@/lib/auth/route-auth';
+import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -131,7 +132,7 @@ export async function GET(req: NextRequest) {
       err.message?.includes('EMAIL_VERIFICATION_REQUIRED') || err.message?.includes('Unauthorized')) {
       return RBACGuard.handleAuthError(err);
     }
-    console.error('Error in /api/v1/admin/integrations:', err);
+    StructuredLogger.error('Error in /api/v1/admin/integrations GET', err);
     return NextResponse.json(
       { success: false, error: 'Failed to load integration metrics.' },
       { status: 500 }
@@ -198,7 +199,7 @@ export async function POST(req: NextRequest) {
     ) {
       return RBACGuard.handleAuthError(err);
     }
-    console.error('Error handling integration action:', err);
+    StructuredLogger.error('Error handling integration action', err);
     return NextResponse.json(
       { success: false, error: 'Failed to execute integration action.' },
       { status: 500 }

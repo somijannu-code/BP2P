@@ -110,15 +110,18 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      const reopenedNote = `\n\n[Reopened ${new Date().toISOString()}] ${reason}`;
       const updated = await db.query<any>(
         `UPDATE grievance_tickets
          SET status = 'REOPENED',
-             description = description || $2,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = $1
          RETURNING *;`,
-        [ticketId, reopenedNote]
+        [ticketId]
+      );
+      await db.query(
+        `INSERT INTO grievance_messages (ticket_id, sender_auth_user_id, sender_role, sender_kind, message_text)
+         VALUES ($1, $2, $3, $4, $5);`,
+        [ticketId, auth.authUserId || null, auth.role, isAdminOrOps ? 'STAFF' : 'CUSTOMER', `[Reopened] ${reason}`]
       );
       return NextResponse.json({
         success: true,

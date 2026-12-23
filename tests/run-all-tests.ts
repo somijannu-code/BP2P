@@ -182,6 +182,7 @@ import { runPhase87BcpRegisterTests } from './phase-87/bcp-register.test';
 import { runPhase88QuarterlyReturnTests } from './phase-88/quarterly-return.test';
 import { runPhase89AuditDefectTests } from './phase-89/audit-defects-closure.test';
 import { runPhase90IncomeAndDocViewerTests } from './phase-90/income-verification-and-doc-viewer.test';
+import { runPhase92DeepCheckAndThreadsTests } from './phase-92/grievance-threads-and-deepcheck.test';
 import { runReturnsHelperTests } from './unit/returns-helper.test';
 import { runSandboxTestAccountTests } from './phase-65/sandbox-test-accounts.test';
 
@@ -376,6 +377,7 @@ async function main() {
     { name: 'Phase 88 RBI quarterly return', fn: runPhase88QuarterlyReturnTests },
     { name: 'Phase 89 deep-check defect closures (A1-A4, A7-A10)', fn: runPhase89AuditDefectTests },
     { name: 'Phase 90 income verification (A5) & staff document viewer (A6)', fn: runPhase90IncomeAndDocViewerTests },
+    { name: 'Phase 92 deep-check fixes & grievance reply threads', fn: runPhase92DeepCheckAndThreadsTests },
     { name: 'Lender returns helper (XIRR & trailing monthly cash flows)', fn: runReturnsHelperTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];

@@ -62,7 +62,8 @@ export type LifecycleEvent =
   // grievances (Phase 89 A9; mandatory category GRIEVANCE)
   | 'GRIEVANCE_ACKNOWLEDGED'
   | 'GRIEVANCE_RESOLVED'
-  | 'GRIEVANCE_REOPENED';
+  | 'GRIEVANCE_REOPENED'
+  | 'GRIEVANCE_REPLIED';
 
 export interface LifecycleData {
   /** Identifies the thing the event is about, e.g. "agreement:12" or "installment:40:due-soon". Used for de-duplication. */
@@ -149,6 +150,7 @@ export const LIFECYCLE_TEMPLATES: Record<LifecycleEvent, Template> = {
   GRIEVANCE_ACKNOWLEDGED: { inApp: 'COMPLIANCE', pref: 'GRIEVANCE', url: '/borrower/support', title: () => 'We are reviewing your complaint', body: (d) => `Your complaint${ref(d)} has been acknowledged by our grievance team and is now under review. We will update you when it is resolved.` },
   GRIEVANCE_RESOLVED: { inApp: 'COMPLIANCE', pref: 'GRIEVANCE', url: '/borrower/support', title: () => 'Update on your complaint — resolved', body: (d) => `Your complaint${ref(d)} has been marked resolved. Open Support to read the resolution note or reopen the ticket if your issue is not solved.` },
   GRIEVANCE_REOPENED: { inApp: 'COMPLIANCE', pref: 'GRIEVANCE', url: '/borrower/support', title: () => 'Your complaint has been reopened', body: (d) => `Your complaint${ref(d)} has been reopened for further review by our grievance team.` },
+  GRIEVANCE_REPLIED: { inApp: 'COMPLIANCE', pref: 'GRIEVANCE', url: '/borrower/support', title: () => 'New reply on your complaint', body: (d) => `Our grievance team replied to your complaint${ref(d)}. Open Support to read the message and respond.` },
   LENDER_LOAN_WRITTEN_OFF: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'A loan you funded has been written off', body: (d) => `Loan${ref(d)} has been more than 90 days overdue and has been written off. Your unpaid share${amt(d)} is recorded as a loss. The borrower still owes this money: if anything is recovered later, your share will be paid to your bank account.` },
 };
 

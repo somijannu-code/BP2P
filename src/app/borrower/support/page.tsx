@@ -10,6 +10,7 @@ import { SelectField } from '@/components/ui/SelectField';
 // =============================================================================
 
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
+import { GrievanceThread } from '@/components/grievance/GrievanceThread';
 import React, { useState, useEffect } from 'react';
 import {
   BorrowerPageHeader,
@@ -27,6 +28,7 @@ interface GrievanceTicket {
   category: string;
   subject: string;
   status: string;
+  resolution_summary?: string | null;
   created_at: string;
 }
 
@@ -224,21 +226,30 @@ export default function BorrowerSupportPage() {
         ) : (
           <ul className="divide-y divide-rule dark:divide-slate-800 rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827]">
             {tickets.map((t) => (
-              <li key={t.id} className="p-4 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-ink dark:text-white truncate">{t.subject}</p>
-                  <p className="text-xs text-ink-muted">
-                    {tp('Ref.')} {t.ticket_number || `TICK-${t.id}`} · {humanizeCode(t.category)} {tp('· Raised')}{' '}
-                    {formatIndiaDate(t.created_at)}
-                  </p>
+              <li key={t.id} className="p-4 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink dark:text-white truncate">{t.subject}</p>
+                    <p className="text-xs text-ink-muted">
+                      {tp('Ref.')} {t.ticket_number || `TICK-${t.id}`} · {humanizeCode(t.category)} {tp('· Raised')}{' '}
+                      {formatIndiaDate(t.created_at)}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${
+                      t.status === 'RESOLVED' ? 'bg-credit-soft text-credit' : 'bg-caution-soft text-caution'
+                    }`}
+                  >
+                    {humanizeCode(t.status)}
+                  </span>
                 </div>
-                <span
-                  className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${
-                    t.status === 'RESOLVED' ? 'bg-credit-soft text-credit' : 'bg-caution-soft text-caution'
-                  }`}
-                >
-                  {humanizeCode(t.status)}
-                </span>
+                <GrievanceThread
+                  ticketId={String(t.id)}
+                  status={t.status}
+                  resolutionSummary={t.resolution_summary}
+                  mode="customer"
+                  onReopened={fetchTicketsRequest}
+                />
               </li>
             ))}
           </ul>

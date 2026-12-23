@@ -9,6 +9,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 import { IdentityWorkflowService } from '@/lib/kyc/identity/identity-workflow-service';
+import { StructuredLogger } from '@/lib/infra/structured-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
     await IdentityWorkflowService.handleWebhook(body);
   } catch (err: any) {
     // A failed re-read is picked up later by the customer's or staff's next status check.
-    console.error('[deepvue-workflow-webhook] refresh failed:', String(err?.code || err?.message || err).slice(0, 120));
+    StructuredLogger.warn('Deepvue workflow webhook refresh failed', { reason: String(err?.code || err?.message || err).slice(0, 120) });
   }
   return NextResponse.json({ received: true }, { status: 202 });
 }

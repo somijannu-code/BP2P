@@ -6558,9 +6558,9 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     }
   });
 
-  await test('PHASE-26.1.3.5-AUDIT-07: Full 72 migrations inventory audit (001 to 072 verified)', async () => {
+  await test('PHASE-26.1.3.5-AUDIT-07: Full 73 migrations inventory audit (001 to 073 verified)', async () => {
     const migRes = await db.query<any>(`SELECT version FROM schema_migrations ORDER BY version ASC;`);
-    assert.strictEqual(migRes.rows.length, 72, 'Exact migration count is 72 (001 through 072)');
+    assert.strictEqual(migRes.rows.length, 73, 'Exact migration count is 73 (001 through 073)');
     assert.strictEqual(migRes.rows[0].version, '001');
     assert.strictEqual(migRes.rows[35].version, '036');
     assert.strictEqual(migRes.rows[36].version, '037');

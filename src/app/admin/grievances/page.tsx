@@ -13,6 +13,7 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
 import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
+import { GrievanceThread } from '@/components/grievance/GrievanceThread';
 
 export default function AdminGrievancesPage() {
   const [data, setData] = useState<any>(null);
@@ -95,6 +96,13 @@ export default function AdminGrievancesPage() {
                   <td className="px-4 py-3">
                     <div className="font-semibold">{t.subject}</div>
                     <div className="text-xs text-slate-500">{adminLabel(t.category)} · customer #{t.participant_id}</div>
+                    <GrievanceThread
+                      ticketId={String(t.id)}
+                      status={t.status}
+                      resolutionSummary={t.resolution_summary}
+                      mode="staff"
+                      canReply={can('MANAGE_GRIEVANCES')}
+                    />
                   </td>
                   <td className="px-4 py-3 space-x-1">
                     <AdminStatusBadge status={t.priority} />
@@ -104,7 +112,7 @@ export default function AdminGrievancesPage() {
                     {t.status === 'SUBMITTED' && can('MANAGE_GRIEVANCES') && (
                       <button type="button" onClick={() => updateTicket(t.id, 'ACKNOWLEDGED')} className="px-2 py-1 rounded bg-[var(--bkc-primary)] text-white font-semibold">Acknowledge</button>
                     )}
-                    {['ACKNOWLEDGED', 'IN_INVESTIGATION', 'ESCALATED_TO_GRO'].includes(t.status) && can('MANAGE_GRIEVANCES') && (
+                    {['ACKNOWLEDGED', 'IN_INVESTIGATION', 'REOPENED', 'ESCALATED_TO_GRO'].includes(t.status) && can('MANAGE_GRIEVANCES') && (
                       <div className="inline-block align-top text-left">
                         <ReviewNoteBox
                           label="Resolution"
