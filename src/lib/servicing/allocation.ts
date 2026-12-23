@@ -44,14 +44,34 @@ export class RepaymentAllocationService {
    */
   public static async allocateRepayment(
     instruction: AllocationInstruction,
-    db?: DatabaseClient
+    db?: DatabaseClient,
+    options?: { inTransaction?: boolean }
   ): Promise<AllocationResult> {
     if (instruction.paymentAmountPaise <= 0n) {
       throw new Error(`Invalid payment amount: ${instruction.paymentAmountPaise} paise. Must be strictly positive.`);
     }
 
     if (db) {
-      return this.allocateRepaymentInternal(instruction, db);
+      if (options?.inTransaction) {
+        return this.allocateRepaymentInternal(instruction, db);
+      }
+      if (db.withTransaction) {
+        return db.withTransaction(async (txClient) => {
+          return this.allocateRepaymentInternal(instruction, txClient);
+        });
+      }
+      if (db.exec) await db.exec('BEGIN;');
+      else await db.query('BEGIN;');
+      try {
+        const result = await this.allocateRepaymentInternal(instruction, db);
+        if (db.exec) await db.exec('COMMIT;');
+        else await db.query('COMMIT;');
+        return result;
+      } catch (err) {
+        if (db.exec) await db.exec('ROLLBACK;').catch(() => {});
+        else await db.query('ROLLBACK;').catch(() => {});
+        throw err;
+      }
     }
 
     const rootDb = await PostgresConnectionManager.getClient();
@@ -61,7 +81,18 @@ export class RepaymentAllocationService {
       });
     }
 
-    return this.allocateRepaymentInternal(instruction, rootDb);
+    if (rootDb.exec) await rootDb.exec('BEGIN;');
+    else await rootDb.query('BEGIN;');
+    try {
+      const result = await this.allocateRepaymentInternal(instruction, rootDb);
+      if (rootDb.exec) await rootDb.exec('COMMIT;');
+      else await rootDb.query('COMMIT;');
+      return result;
+    } catch (err) {
+      if (rootDb.exec) await rootDb.exec('ROLLBACK;').catch(() => {});
+      else await rootDb.query('ROLLBACK;').catch(() => {});
+      throw err;
+    }
   }
 
   private static async allocateRepaymentInternal(

@@ -99,6 +99,51 @@ export async function runRealPostgresConcurrencyTests(): Promise<{
     }
   }
 
+  async function seedAccount(client: DatabaseClient, id: number): Promise<void> {
+    const borrowerId = 9600;
+    await client.query(
+      `INSERT INTO participants (id, participant_type, mobile_number, email, status)
+       VALUES ($1, 'BORROWER', NULL, $2, 'ACTIVE')
+       ON CONFLICT (id) DO NOTHING;`,
+      [borrowerId, `p1522.borrower.${borrowerId}@sandbox.test`]
+    );
+    await client.query(
+      `INSERT INTO borrower_profiles (participant_id, employment_type, employer_name, verified_monthly_income_paise, residential_status)
+       VALUES ($1, 'SALARIED', 'Synthetic Employer', 10000000, 'OWNED')
+       ON CONFLICT (participant_id) DO NOTHING;`,
+      [borrowerId]
+    );
+    await client.query(
+      `INSERT INTO loan_products (id, name, min_amount_paise, max_amount_paise, min_tenure_months, max_tenure_months, min_interest_rate_bps, max_interest_rate_bps, platform_fee_bps)
+       VALUES ('TEST_CONCURRENCY_V1', 'Test Concurrency Product', 100000, 100000000, 1, 36, 1200, 2400, 200)
+       ON CONFLICT (id) DO NOTHING;`
+    );
+    await client.query(
+      `INSERT INTO loan_applications (id, borrower_id, product_id, requested_amount_paise, requested_tenure_months, loan_purpose, status)
+       VALUES ($1, $2, 'TEST_CONCURRENCY_V1', 5000000, 12, 'Concurrency test', 'LISTED')
+       ON CONFLICT (id) DO NOTHING;`,
+      [id, borrowerId]
+    );
+    await client.query(
+      `INSERT INTO loans (id, application_id, borrower_id, principal_amount_paise, funded_amount_paise, tenure_months, interest_rate_bps, apr_bps, monthly_emi_paise, status)
+       VALUES ($1, $1, $2, 5000000, 5000000, 12, 1400, 1600, 450000, 'ACTIVE')
+       ON CONFLICT (id) DO NOTHING;`,
+      [id, borrowerId]
+    );
+    await client.query(
+      `INSERT INTO loan_servicing_accounts (id, loan_id, account_number, current_principal_outstanding_paise, current_interest_outstanding_paise, status)
+       VALUES ($1, $1, $2, 5000000, 500000, 'ACTIVE')
+       ON CONFLICT (id) DO UPDATE SET status = 'ACTIVE', current_principal_outstanding_paise = 5000000, current_interest_outstanding_paise = 500000;`,
+      [id, `LDC-SRV-${id}`]
+    );
+    await client.query(
+      `INSERT INTO repayment_schedules (loan_id, installment_number, due_date, principal_due_paise, interest_due_paise, total_installment_paise, status)
+       VALUES ($1, 1, CURRENT_DATE + 30, 5000000, 500000, 5500000, 'PENDING')
+       ON CONFLICT (loan_id, installment_number) DO UPDATE SET status = 'PENDING', principal_paid_paise = 0, interest_paid_paise = 0;`,
+      [id]
+    );
+  }
+
   try {
     // -------------------------------------------------------------------------
     // Scenario 1: Two simultaneous settlement requests against same quote
@@ -111,11 +156,7 @@ export async function runRealPostgresConcurrencyTests(): Promise<{
         const client2 = wrapClient(conn2);
 
         // Seed loan
-        await client1.query(`
-          INSERT INTO loan_servicing_accounts (id, loan_id, account_number, current_principal_outstanding_paise, status)
-          VALUES (9601, 9601, 'LDC-SRV-9601', 5000000, 'ACTIVE')
-          ON CONFLICT (id) DO UPDATE SET status = 'ACTIVE', current_principal_outstanding_paise = 5000000;
-        `);
+        await seedAccount(client1, 9601);
         const quote = await LoanSettlementService.generateSettlementQuote(9601, 0n, 7, { client: client1 });
 
         const results = await Promise.allSettled([
@@ -143,11 +184,7 @@ export async function runRealPostgresConcurrencyTests(): Promise<{
         const client1 = wrapClient(conn1);
         const client2 = wrapClient(conn2);
 
-        await client1.query(`
-          INSERT INTO loan_servicing_accounts (id, loan_id, account_number, current_principal_outstanding_paise, status)
-          VALUES (9602, 9602, 'LDC-SRV-9602', 5000000, 'ACTIVE')
-          ON CONFLICT (id) DO UPDATE SET status = 'ACTIVE', current_principal_outstanding_paise = 5000000;
-        `);
+        await seedAccount(client1, 9602);
         const quote1 = await LoanSettlementService.generateSettlementQuote(9602, 0n, 7, { client: client1 });
         const quote2 = await LoanSettlementService.generateSettlementQuote(9602, 0n, 7, { client: client1 });
 
@@ -176,11 +213,7 @@ export async function runRealPostgresConcurrencyTests(): Promise<{
         const client1 = wrapClient(conn1);
         const client2 = wrapClient(conn2);
 
-        await client1.query(`
-          INSERT INTO loan_servicing_accounts (id, loan_id, account_number, current_principal_outstanding_paise, status)
-          VALUES (9603, 9603, 'LDC-SRV-9603', 5000000, 'ACTIVE')
-          ON CONFLICT (id) DO UPDATE SET status = 'ACTIVE', current_principal_outstanding_paise = 5000000;
-        `);
+        await seedAccount(client1, 9603);
         const quote = await LoanSettlementService.generateSettlementQuote(9603, 0n, 7, { client: client1 });
 
         const results = await Promise.allSettled([
@@ -212,11 +245,7 @@ export async function runRealPostgresConcurrencyTests(): Promise<{
         const client1 = wrapClient(conn1);
         const client2 = wrapClient(conn2);
 
-        await client1.query(`
-          INSERT INTO loan_servicing_accounts (id, loan_id, account_number, current_principal_outstanding_paise, status)
-          VALUES (9604, 9604, 'LDC-SRV-9604', 5000000, 'ACTIVE')
-          ON CONFLICT (id) DO UPDATE SET status = 'ACTIVE', current_principal_outstanding_paise = 5000000;
-        `);
+        await seedAccount(client1, 9604);
         const quote = await LoanSettlementService.generateSettlementQuote(9604, 0n, 7, { client: client1 });
 
         const res1 = await LoanSettlementService.executeFinalSettlement(9604, quote.quote_uuid, quote.total_settlement_paise, 'TXN-REAL-PG-DUP-UTR', { client: client1 });
@@ -241,11 +270,7 @@ export async function runRealPostgresConcurrencyTests(): Promise<{
         const client1 = wrapClient(conn1);
         const client2 = wrapClient(conn2);
 
-        await client1.query(`
-          INSERT INTO loan_servicing_accounts (id, loan_id, account_number, current_principal_outstanding_paise, status)
-          VALUES (9605, 9605, 'LDC-SRV-9605', 5000000, 'ACTIVE')
-          ON CONFLICT (id) DO UPDATE SET status = 'ACTIVE', current_principal_outstanding_paise = 5000000;
-        `);
+        await seedAccount(client1, 9605);
 
         const propRes = await LoanSettlementService.proposeSettlementWaiver({
           loanId: 9605,
@@ -288,11 +313,7 @@ export async function runRealPostgresConcurrencyTests(): Promise<{
         const client1 = wrapClient(conn1);
         const client2 = wrapClient(conn2);
 
-        await client1.query(`
-          INSERT INTO loan_servicing_accounts (id, loan_id, account_number, current_principal_outstanding_paise, status)
-          VALUES (9606, 9606, 'LDC-SRV-9606', 5000000, 'ACTIVE')
-          ON CONFLICT (id) DO UPDATE SET status = 'ACTIVE', current_principal_outstanding_paise = 5000000;
-        `);
+        await seedAccount(client1, 9606);
 
         // Concurrent status transitions on same servicing account
         const results = await Promise.allSettled([

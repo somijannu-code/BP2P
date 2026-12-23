@@ -560,10 +560,26 @@ export class LoanSettlementService {
         );
       }
 
-      // 4. Principal Balance Freshness Validation (Anti-Race with Repayments)
-      if (BigInt(srvAccount.current_principal_outstanding_paise) !== quote.principal_balance_paise) {
+      // 4. Principal & Interest Balance Freshness Validation (Anti-Race with Repayments)
+      //    An interim interest-only payment leaves principal unchanged; checking both
+      //    prevents over-collecting already-paid interest when settling.
+      const freshSchedRes = await db.query(
+        `SELECT
+           COALESCE(SUM(principal_due_paise - principal_paid_paise), 0) as remaining_principal,
+           COALESCE(SUM(interest_due_paise - interest_paid_paise), 0) as remaining_interest
+         FROM repayment_schedules
+         WHERE loan_id = $1 AND status != 'PAID'`,
+        [loanId]
+      );
+      const freshPrincipal = BigInt(freshSchedRes.rows[0]?.remaining_principal || 0);
+      const freshInterest = BigInt(freshSchedRes.rows[0]?.remaining_interest || 0);
+      if (
+        BigInt(srvAccount.current_principal_outstanding_paise) !== quote.principal_balance_paise ||
+        freshPrincipal !== quote.principal_balance_paise ||
+        freshInterest !== quote.interest_accrued_paise
+      ) {
         throw new Error(
-          `Settlement Invalidation: Loan principal balance has changed (${srvAccount.current_principal_outstanding_paise} paise vs quote ${quote.principal_balance_paise} paise) due to interim repayments. Quote is invalid and must be re-quoted.`
+          `Settlement Invalidation: Loan balance has changed (principal ${srvAccount.current_principal_outstanding_paise}/${freshPrincipal} paise vs quote ${quote.principal_balance_paise}; interest ${freshInterest} paise vs quote ${quote.interest_accrued_paise}) due to interim repayments. Quote is invalid and must be re-quoted.`
         );
       }
 
