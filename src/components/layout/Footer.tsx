@@ -32,12 +32,10 @@ export function Footer({ openGrievance }: FooterProps) {
     <footer className="mt-16 border-t border-rule dark:border-slate-800/80 bg-white dark:bg-[#0B0F19] py-12 text-sm">
       <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
-          <div className="flex items-center gap-3">
-            <BankscartLogo variant="mark" size="md" />
-            <div>
-              <p className="font-semibold text-ink dark:text-slate-200">{tp('Bankscart P2P Lending Platform')}</p>
-              <p className="text-xs text-ink-muted dark:text-slate-400">{tp('Built for the RBI NBFC-P2P Directions, 2025. Lenders choose every loan themselves.')}</p>
-            </div>
+          <div className="flex flex-col items-start gap-1.5">
+            <BankscartLogo variant="full" size="md" />
+            <p className="text-xs font-medium text-ink dark:text-slate-200">{tp('Bankscart P2P Lending Platform')}</p>
+            <p className="text-xs text-ink-muted dark:text-slate-400">{tp('Built for the RBI NBFC-P2P Directions, 2025. Lenders choose every loan themselves.')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <Badge variant="warning" size="sm" dot>

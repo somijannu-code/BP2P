@@ -2,6 +2,7 @@
 // from the same service data the web page shows; this file only lays it out.
 // Fonts: Geist (SIL OFL 1.1, assets/fonts/geist) so the rupee sign renders; pdfkit's built-in
 // Helvetica is never loaded (it has no ₹ glyph and needs data files that bundlers drop).
+import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import PDFDocument from 'pdfkit';
@@ -9,6 +10,7 @@ import PDFDocument from 'pdfkit';
 const FONT_DIR = path.join(process.cwd(), 'assets', 'fonts', 'geist');
 const REGULAR = path.join(FONT_DIR, 'Geist-Regular.ttf');
 const BOLD = path.join(FONT_DIR, 'Geist-Bold.ttf');
+const LOGO_PNG = path.join(process.cwd(), 'public', 'brand', 'bankscart-logo.png');
 
 export type PdfBlock =
   | { kind: 'heading'; text: string }
@@ -56,21 +58,16 @@ export function renderPdf(spec: PdfSpec): Promise<Buffer> {
       if (doc.y + h > doc.page.height - doc.page.margins.bottom) doc.addPage();
     };
 
-    // Brand header: Open Ledger geometric split-bar mark (matching BankscartLogo.tsx) + wordmark.
-    const markSize = 22;
-    const markY = doc.y;
-    const s = markSize / 32;
-    const grad = doc.linearGradient(left, markY, left + markSize, markY + markSize);
-    grad.stop(0, '#0D5E82').stop(1, '#0A7380');
-    doc.save();
-    doc.roundedRect(left, markY, markSize, markSize, 9 * s).fill(grad);
-    doc.roundedRect(left + 8 * s, markY + 8 * s, 6.5 * s, 16 * s, 2 * s).fill('#FFFFFF');
-    doc.roundedRect(left + 17.5 * s, markY + 8 * s, 6.5 * s, 9.5 * s, 2 * s).fill('#99DCE6');
-    doc.roundedRect(left + 17.5 * s, markY + 19.5 * s, 6.5 * s, 4.5 * s, 2 * s).fill('#FFFFFF');
-    doc.restore();
-    doc.font('bold').fontSize(16).fillColor('#0A2239').text('Bankscart', left + markSize + 8, markY + 2);
-    doc.y = Math.max(doc.y, markY + markSize + 4);
-    doc.moveDown(0.35);
+    // Brand header: BanksCart.com PNG logo (fallback to wordmark if asset missing).
+    const headerY = doc.y;
+    if (fs.existsSync(LOGO_PNG)) {
+      const logoH = 26;
+      doc.image(LOGO_PNG, left, headerY, { height: logoH });
+      doc.y = headerY + logoH + 6;
+    } else {
+      doc.font('bold').fontSize(16).fillColor('#0A2239').text('BanksCart', left, headerY);
+      doc.moveDown(0.2);
+    }
     doc.font('bold').fontSize(13).fillColor('#111827').text(spec.title, left, doc.y);
     if (spec.subtitle) doc.font('regular').fontSize(9.5).fillColor('#4b5563').text(spec.subtitle);
     doc.moveDown(0.6);

@@ -8,12 +8,14 @@
 // ONLY caches verified immutable static assets (/_next/static/*, /icons/*, /splash/*, /favicon*).
 // =============================================================================
 
-const CACHE_NAME = 'bankscart-static-v3';
+const CACHE_NAME = 'bankscart-static-v4';
 const IS_LOCAL_DEV =
   self.location.hostname === 'localhost' ||
   self.location.hostname === '127.0.0.1';
 
 const PRECACHE_ASSETS = [
+  '/brand/bankscart-logo.png',
+  '/brand/bankscart-mark.png',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
   '/icons/icon-maskable-192x192.png',
@@ -23,6 +25,7 @@ const PRECACHE_ASSETS = [
 
 const STATIC_PATH_PREFIXES = [
   '/_next/static/',
+  '/brand/',
   '/icons/',
   '/splash/',
   '/favicon/',

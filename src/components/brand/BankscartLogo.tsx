@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId } from 'react';
+import React from 'react';
 
 interface BankscartLogoProps {
   variant?: 'full' | 'mark' | 'text';
@@ -10,8 +10,8 @@ interface BankscartLogoProps {
   tone?: 'auto' | 'light' | 'dark';
 }
 
-// Approved Option A — "Open Ledger" geometric split-bar mark echoing 1-to-1 escrow.
-// Replaces the legacy raster BanksCart.com coin graphic across portals without removing PNG assets.
+// BanksCart.com logo (from docs/design/archive/old-brand/bankscart-logo.png).
+// Full banner lives at /brand/bankscart-logo.png (842x162); right-side coins emblem at /brand/bankscart-mark.png.
 export function BankscartLogo({
   variant = 'full',
   size = 'md',
@@ -19,51 +19,41 @@ export function BankscartLogo({
   showTagline = false,
   tone = 'auto',
 }: BankscartLogoProps) {
-  const iconSizeMap = { sm: 24, md: 28, lg: 36, xl: 44 };
+  const fullHeightMap = { sm: 24, md: 30, lg: 38, xl: 48 };
+  const markSizeMap = { sm: 24, md: 30, lg: 38, xl: 46 };
   const textSizeMap = {
     sm: 'text-base',
     md: 'text-lg',
     lg: 'text-2xl',
     xl: 'text-3xl',
   };
-  const iconSize = iconSizeMap[size];
   const textClass =
     tone === 'dark'
       ? 'text-white'
       : tone === 'light'
       ? 'text-[#0A2239]'
       : 'text-[#0A2239] dark:text-white';
-  const uid = useId().replace(/:/g, '');
-  const gradId = `bkc-mark-grad-${tone}-${uid}`;
-  const gradStart = tone === 'dark' ? '#174463' : '#0D5E82';
-  const gradEnd = tone === 'dark' ? '#0F6270' : '#0A7380';
-
-  const markSvg = (
-    <svg
-      width={iconSize}
-      height={iconSize}
-      viewBox="0 0 32 32"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={gradStart} />
-          <stop offset="100%" stopColor={gradEnd} />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill={`url(#${gradId})`} />
-      <rect x="8" y="8" width="6.5" height="16" rx="2" fill="#FFFFFF" />
-      <rect x="17.5" y="8" width="6.5" height="9.5" rx="2" fill="#99DCE6" />
-      <rect x="17.5" y="19.5" width="6.5" height="4.5" rx="2" fill="#FFFFFF" />
-    </svg>
-  );
+  // Give the dark-lettered PNG a clean white backing when placed on dark surfaces.
+  const surfacePill =
+    tone === 'dark'
+      ? 'rounded-lg bg-white px-2 py-1'
+      : tone === 'light'
+      ? ''
+      : 'dark:rounded-lg dark:bg-white dark:px-2 dark:py-1';
 
   if (variant === 'mark') {
+    const px = markSizeMap[size];
     return (
-      <span className={`inline-flex items-center justify-center select-none ${className}`} aria-label="Bankscart">
-        {markSvg}
+      <span className={`inline-flex items-center justify-center shrink-0 select-none ${className}`} aria-label="BanksCart">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/bankscart-mark.png?v=4"
+          alt="BanksCart"
+          width={px}
+          height={px}
+          className="object-contain shrink-0 rounded-md"
+          style={{ width: px, height: px }}
+        />
       </span>
     );
   }
@@ -72,7 +62,7 @@ export function BankscartLogo({
     return (
       <span className={`inline-flex flex-col select-none ${className}`}>
         <span className={`font-bold tracking-tight leading-none ${textSizeMap[size]} ${textClass}`}>
-          Bankscart
+          BanksCart
         </span>
         {showTagline && (
           <span className="text-xs font-medium text-[#52637A] dark:text-slate-400 tracking-normal mt-0.5">
@@ -83,13 +73,21 @@ export function BankscartLogo({
     );
   }
 
+  const h = fullHeightMap[size];
+  const w = Math.round((h * 842) / 162);
+
   return (
-    <span className={`inline-flex flex-col select-none ${className}`}>
-      <span className="inline-flex items-center gap-2">
-        {markSvg}
-        <span className={`font-bold tracking-[-0.03em] leading-none ${textSizeMap[size]} ${textClass}`}>
-          Bankscart
-        </span>
+    <span className={`inline-flex flex-col select-none shrink-0 ${className}`}>
+      <span className={`inline-flex items-center ${surfacePill}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/bankscart-logo.png?v=4"
+          alt="BanksCart.com"
+          width={w}
+          height={h}
+          className="object-contain shrink-0 w-auto"
+          style={{ height: h }}
+        />
       </span>
       {showTagline && (
         <span className="text-xs font-medium text-[#52637A] dark:text-slate-400 tracking-normal mt-1">
