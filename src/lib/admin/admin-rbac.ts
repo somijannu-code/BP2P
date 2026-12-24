@@ -265,6 +265,7 @@ export const ADMIN_ROLE_DEFINITIONS: Record<string, StaffRoleDefinition> = {
       'VIEW_AUDIT_LOGS',
       'VIEW_DOCUMENT_VAULT',
       'VIEW_REPORTS_ANALYTICS',
+      'VIEW_STAFF_DIRECTORY', // Phase 92: asks for and approves staff access changes
       'VIEW_SYSTEM_CONFIG',
     ],
   },

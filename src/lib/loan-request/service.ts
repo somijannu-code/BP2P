@@ -9,12 +9,16 @@
 //                      Model A: Manual Marketplace & Explicit Individual Lender Selection
 // =============================================================================
 
+import { assertNewBusinessAllowed } from '@/lib/compliance/account-blocks';
 import { isValidEmiDay, EMI_DAY_MIN, EMI_DAY_MAX } from '@/lib/pricing/servicing-policy';
 import crypto from 'crypto';
 import { notify, participantForAuthUser, type LifecycleEvent } from '@/lib/notifications/lifecycle';
 import { getDb, DatabaseClient } from '../../db/client';
+import type { AuthContext } from '../auth/rbac';
 import { UnderwritingRuleEngine } from '../underwriting/rule-engine';
 import { Money } from '../financial/money';
+import { recordAdminAuditEvent } from '../admin/audit-logger';
+import { loadIncomeState, participantIdForUser, INCOME_EXCEPTION_EVENT, MIN_EXCEPTION_REASON, OUT_OF_DATE_LABEL } from '../income/income-state';
 import { BORROWER_DECLARATIONS, BORROWER_DECLARATIONS_VERSION, missingDeclarations } from './declarations';
 import {
   BorrowerLoanRequest,
@@ -380,7 +384,7 @@ export class BorrowerLoanRequestService {
       passed: profileExists && incomePositive,
       message: profileExists && incomePositive
         ? 'Financial profile, income sources, and living expenses completed.'
-        : 'Complete financial profile with verified net income.',
+        : 'Complete your financial profile with your monthly income.',
       actionableStep: !(profileExists && incomePositive)
         ? 'Fill and save financial profile in Borrower portal.'
         : undefined,
@@ -515,6 +519,7 @@ export class BorrowerLoanRequestService {
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
     return await this.withBorrowerLock(params.authUserId, dbClient, async (tx) => {
+      await assertNewBusinessAllowed(tx, { authUserId: params.authUserId });
       // 1. Statutory Bounds Validation
       if (params.requestedAmountPaise <= 0n) {
         throw new Error('Requested loan amount must be greater than zero.');
@@ -837,6 +842,7 @@ export class BorrowerLoanRequestService {
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
     const submitted = await this.withBorrowerLock(params.authUserId, dbClient, async (tx) => {
+      await assertNewBusinessAllowed(tx, { authUserId: params.authUserId });
       const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, tx);
       if (!existing) {
         throw new Error('Loan request not found.');
@@ -1036,6 +1042,7 @@ export class BorrowerLoanRequestService {
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
     return await this.withBorrowerLock(params.authUserId, dbClient, async (tx) => {
+      await assertNewBusinessAllowed(tx, { authUserId: params.authUserId });
       const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, tx);
       if (!existing) {
         throw new Error('Loan request not found.');
@@ -1096,6 +1103,7 @@ export class BorrowerLoanRequestService {
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
     return await this.withBorrowerLock(params.authUserId, dbClient, async (tx) => {
+      await assertNewBusinessAllowed(tx, { authUserId: params.authUserId });
       const existing = await this.getLoanRequestById(params.loanRequestId, params.authUserId, false, tx);
       if (!existing) {
         throw new Error('Loan request not found.');
@@ -1331,7 +1339,18 @@ export class BorrowerLoanRequestService {
     params: CheckerDecisionParams,
     dbClient?: DatabaseClient
   ): Promise<BorrowerLoanRequest> {
-    const db = dbClient || (await getDb());
+    // Phase 90: the decision, its history and any income exception are saved together or not at all.
+    const client = dbClient || (await getDb());
+    const record = !dbClient && client.withTransaction
+      ? await client.withTransaction((tx) => this.decideAsChecker(params, tx))
+      : await this.decideAsChecker(params, client);
+    if (!dbClient) {
+      await this.notifyBorrower(record.status === 'APPROVED_FOR_NEXT_STAGE' ? 'REQUEST_APPROVED' : 'REQUEST_DECLINED', record);
+    }
+    return record;
+  }
+
+  private static async decideAsChecker(params: CheckerDecisionParams, db: DatabaseClient): Promise<BorrowerLoanRequest> {
     const existing = await this.getLoanRequestById(params.loanRequestId, params.checkerUserId, true, db);
     if (!existing) {
       throw new Error('Loan request not found.');
@@ -1369,6 +1388,23 @@ export class BorrowerLoanRequestService {
 
     if (!params.decisionReason || params.decisionReason.trim().length < 5) {
       throw new Error('A definitive decision reason (minimum 5 characters) is required.');
+    }
+
+    // 5. Phase 90: no approval on an income nobody checked, unless the checker says why, on the record.
+    const approving = params.decision === 'APPROVE_FOR_NEXT_STAGE';
+    const participantId = existing.borrowerId ? String(existing.borrowerId) : await participantIdForUser(db, existing.authUserId);
+    const income = approving ? await loadIncomeState(db, participantId) : null;
+    const exceptionReason = approving && !income?.verified ? (params.incomeExceptionReason || '').trim() : '';
+    if (approving && !income?.verified) {
+      const why = income?.outOfDate ? `the income check is out of date because ${OUT_OF_DATE_LABEL[income.outOfDate]}` : 'nobody has checked this borrower\u2019s income yet';
+      if (exceptionReason.length < MIN_EXCEPTION_REASON) {
+        throw new Error(
+          `INCOME_NOT_CHECKED: This request cannot be approved: ${why}. Finish the income check first, or write why you are approving without it (at least ${MIN_EXCEPTION_REASON} characters).`
+        );
+      }
+      if (!existing.makerUserId) {
+        throw new Error('DUAL_CONTROL_VIOLATION: Approving without an income check needs a maker recommendation from another person first.');
+      }
     }
 
     const nextStatus: LoanRequestStatus =
@@ -1418,13 +1454,36 @@ export class BorrowerLoanRequestService {
         metadata: {
           decision: params.decision,
           decisionReason: params.decisionReason.trim(),
+          ...(approving ? { incomeBasis: income?.verified ? 'DOCUMENTS_CHECKED' : 'DECLARED', incomeCheckId: income?.verified ? income.check!.id : null } : {}),
         },
       },
       db
     );
 
-    if (!dbClient) {
-      await this.notifyBorrower(record.status === 'APPROVED_FOR_NEXT_STAGE' ? 'REQUEST_APPROVED' : 'REQUEST_DECLINED', record);
+    if (exceptionReason) {
+      const metadata = { declaredPaise: income?.declaredPaise?.toString() ?? null, incomeState: income?.outOfDate ?? 'NOT_CHECKED' };
+      await this.recordLifecycleEvent(
+        {
+          loanRequestId: record.id,
+          eventType: INCOME_EXCEPTION_EVENT,
+          actorUserId: params.checkerUserId,
+          actorRole: params.checkerRole,
+          fromStatus: existing.status,
+          toStatus: nextStatus,
+          notes: exceptionReason,
+          isInternalNotes: true,
+          metadata,
+        },
+        db
+      );
+      await recordAdminAuditEvent({
+        auth: { isAuthenticated: true, role: params.checkerRole, authUserId: params.checkerUserId, userId: String(params.checkerUserId) } as AuthContext,
+        actionType: INCOME_EXCEPTION_EVENT,
+        targetEntityType: 'BORROWER_LOAN_REQUEST',
+        targetEntityId: record.id,
+        details: { reason: exceptionReason, makerUserId: existing.makerUserId, participantId, ...metadata },
+        client: db,
+      });
     }
     return record;
   }

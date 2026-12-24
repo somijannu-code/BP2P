@@ -473,6 +473,7 @@ export async function runPhase201LoanRequestIntegrityAuditTests(): Promise<{
       decision: 'APPROVE_FOR_NEXT_STAGE',
       notes: 'Checker 1 signs off on application.',
       decisionReason: 'Risk parameters fully verified.',
+      incomeExceptionReason: 'Test: income not checked by staff; approved as a recorded exception.',
     }, db);
 
     assert.strictEqual(checker1.status, 'APPROVED_FOR_NEXT_STAGE');

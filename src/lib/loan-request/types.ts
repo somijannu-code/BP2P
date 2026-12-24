@@ -252,4 +252,6 @@ export interface CheckerDecisionParams {
   decision: CheckerDecision;
   notes: string;
   decisionReason: string;
+  /** Phase 90: needed to approve while the borrower's income has not been checked by staff. */
+  incomeExceptionReason?: string;
 }

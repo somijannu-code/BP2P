@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { redactInternal } from '@/lib/http/safe-error';
-import { getDb } from '@/db/client';
-import { RBACGuard, UserRole } from '@/lib/auth/rbac';
-import { StagingAuthService } from '@/lib/auth/staging-auth-service';
+import { RBACGuard } from '@/lib/auth/rbac';
+import { AccessRequests } from '@/lib/staff/access-requests';
+import { accessErrorResponse, NO_STORE } from '@/lib/staff/http';
+import { staffActor } from '@/lib/staff/tx';
 
 /**
  * POST /api/v1/auth/admin/assign-role
- * Server-side trusted role assignment. Strictly restricted to authenticated ADMIN principals.
+ * Asks for a staff member's role to be changed (ADMIN only). Customer accounts can never be given a staff role.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -25,38 +25,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
-    const targetAuthUserId = Number(body.targetAuthUserId);
-    const newRole = String(body.role || '').toUpperCase() as UserRole;
-
-    if (!targetAuthUserId || !newRole) {
-      return NextResponse.json(
-        { success: false, error: 'targetAuthUserId and role are required.' },
-        { status: 400 }
-      );
-    }
-
-    const db = await getDb();
-    const authService = new StagingAuthService(db);
-    const updatedUser = await authService.assignRoleByAdmin({
-      actorAuth: auth,
-      targetAuthUserId,
-      newRole,
-    });
-
-    return NextResponse.json({
-      success: true,
-      user: {
-        authUserId: updatedUser.id,
-        email: updatedUser.email,
-        role: updatedUser.role,
-      },
-      message: 'Role updated and all previous sessions for target user revoked.',
-    });
+    // Phase 92: no one changes a role alone. This records the request; a different person approves it.
+    const body = await req.json().catch(() => ({}));
+    const request = await AccessRequests.changeRole(staffActor(req, auth), { targetAuthUserId: body.targetAuthUserId, role: body.role, reason: body.reason });
+    return NextResponse.json(
+      { success: true, pendingApproval: true, request, message: 'Asked for. A different person must approve the change before it takes effect.' },
+      { status: 202, headers: NO_STORE }
+    );
   } catch (err: any) {
-    if (err.message?.includes('USER_NOT_FOUND')) {
-      return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 404 });
-    }
-    return RBACGuard.handleAuthError(err);
+    return accessErrorResponse(err);
   }
 }

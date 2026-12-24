@@ -2,6 +2,7 @@
 import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 import { SelectField } from '@/components/ui/SelectField';
+import ContactAndBankDetails from '@/components/account/ContactAndBankDetails';
 
 // =============================================================================
 // Bankscart Borrower Profile & Settings Editor
@@ -36,7 +37,6 @@ interface BorrowerProfileData {
   authUserId?: number;
   legalName?: string;
   email?: string;
-  phone?: string;
   panMasked?: string;
   aadhaarLast4?: string;
   kycStatus?: string;
@@ -71,7 +71,6 @@ export default function BorrowerProfilePage() {
   // Form State
   const [formData, setFormData] = useState({
     legalName: '',
-    phone: '',
     addressLine: '',
     city: '',
     state: '',
@@ -97,7 +96,6 @@ export default function BorrowerProfilePage() {
       setProfile(data.profile);
       setFormData({
         legalName: data.profile.fullName || data.profile.legalName || '',
-        phone: data.profile.phone || '',
         addressLine: data.profile.residentialAddress?.addressLine || '',
         city: data.profile.residentialAddress?.city || '',
         state: data.profile.residentialAddress?.state || '',
@@ -142,7 +140,6 @@ export default function BorrowerProfilePage() {
         headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
         // The fields the profile API saves (it ignores anything else).
         body: JSON.stringify({
-          phone: formData.phone,
           employmentType: formData.employmentType || undefined,
           residentialStatus: formData.residentialStatus || undefined,
           employerName: formData.employerName,
@@ -167,7 +164,7 @@ export default function BorrowerProfilePage() {
 
   if (loading) {
     return (
-      <div className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
+      <div aria-busy="true" className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
         <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[var(--bkc-primary)] mb-2" />
         <p className="text-xs font-semibold">{tp('Loading profile details...')}</p>
       </div>
@@ -212,6 +209,8 @@ export default function BorrowerProfilePage() {
         </Link>
       </div>
 
+      <ContactAndBankDetails kycHref="/borrower/kyc" />
+
       <form onSubmit={handleSave} className="space-y-6">
         {/* Personal Details */}
         <FormSection
@@ -235,27 +234,13 @@ export default function BorrowerProfilePage() {
                 {tp('Taken from your verified PAN and Aadhaar. To correct it, raise a request in Support.')}
               </p>
             </div>
-
-            <div>
-              <label htmlFor="bp-phone" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
-                {tp('Contact Phone Number')}
-              </label>
-              <input
-                id="bp-phone"
-                type="tel"
-                value={formData.phone}
-                onChange={(e) => setFormData((p) => ({ ...p, phone: e.target.value }))}
-                className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] text-[var(--bkc-ink)] shadow-[0_1px_2px_rgba(11,31,58,0.04)]"
-              />
-            </div>
           </div>
         </FormSection>
 
-        {/* Address and bank account are not edited here: the address comes from the identity check and a
-            new bank account must be verified before use. */}
-        <FormSection title={tp('Address and bank account')} description={tp('Taken from your identity check and bank verification.')}>
+        {/* The address is not edited here: it comes from the identity check. */}
+        <FormSection title={tp('Address')} description={tp('Taken from your identity check.')}>
           <p className="text-sm text-ink-soft dark:text-slate-300">
-            {tp('To change your address or the bank account your loan is paid into, raise a request in')}{' '}
+            {tp('To change your address, raise a request in')}{' '}
             <Link href="/borrower/support" className="font-semibold text-brand-700 underline">{tp('Help and complaints')}</Link>{tp('. We verify the new details before using them.')}
           </p>
         </FormSection>

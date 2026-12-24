@@ -8,7 +8,9 @@
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
-import { MakerCheckerEngine } from '@/lib/compliance/maker-checker';
+import { PostgresConnectionManager } from '@/db/client';
+import { authErrorResponse } from '@/lib/auth/route-auth';
+import { assertMayActOnCase, MakerCheckerEngine } from '@/lib/compliance/maker-checker';
 
 const DECISIONS = new Set(['APPROVED', 'OVERRULED_REJECT', 'RETURNED_TO_MAKER']);
 
@@ -57,9 +59,12 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   }
 
   try {
+    await assertMayActOnCase(await PostgresConnectionManager.getClient(), params.id, auth.role);
     const result = await MakerCheckerEngine.executeCheckerDecision(params.id, checkerUserId, decision as any, notes);
     return NextResponse.json({ success: true, message: `Checker decision '${decision}' executed successfully.`, result });
   } catch (err: any) {
+    const denied = authErrorResponse(err);
+    if (denied) return denied;
     const msg = String(err?.message || 'Compliance decision failed.');
     const selfApproval = msg.includes('Segregation of Duties');
     return NextResponse.json(

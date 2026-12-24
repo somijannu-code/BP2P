@@ -6,6 +6,7 @@
 // Regulatory Baseline: RBI NBFC-P2P Master Directions 2025 (Paragraphs 27, 28, 29, 40, 46)
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { loanRequestId, borrowerCityTier, borrowerIndustry, borrowerIncomeBracket, notes } = body;
+    const { loanRequestId, borrowerCityTier, borrowerIndustry, notes } = body;
 
     if (!loanRequestId) {
       return NextResponse.json(
@@ -142,7 +143,6 @@ export async function POST(req: NextRequest) {
       options: {
         borrowerCityTier,
         borrowerIndustry,
-        borrowerIncomeBracket,
         notes: makerNote,
       },
     });
@@ -156,6 +156,8 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     const isClientError =
       err.message?.includes('Eligibility checks failed') ||
       err.message?.includes('not found') ||

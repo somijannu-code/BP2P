@@ -9,6 +9,9 @@ import { internalErrorMessage } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { UnderwritingService } from '@/lib/underwriting/service';
+import { getDb } from '@/db/client';
+import { participantIdForUser } from '@/lib/income/income-state';
+import { IncomeCheckService } from '@/lib/income/income-check-service';
 import { requireExactRole, resolveActorUserId, authErrorResponse } from '@/lib/auth/route-auth';
 
 export const dynamic = 'force-dynamic';
@@ -137,6 +140,12 @@ export async function POST(req: NextRequest) {
           })
         : undefined,
     });
+    // Phase 90: a changed income or employer means the staff check no longer covers it.
+    const db = await getDb();
+    if (await IncomeCheckService.markOutOfDateIfChanged(db, await participantIdForUser(db, authUserId), { authUserId })) {
+      savedProfile.incomeVerificationStatus = 'SELF_DECLARED';
+      savedProfile.verifiedNetMonthlyIncomePaise = undefined;
+    }
 
     return NextResponse.json({
       success: true,

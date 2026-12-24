@@ -29,6 +29,7 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { humanizeCode } from '@/lib/ui/format';
 import { IdentityWorkflowPanel } from '@/components/onboarding/IdentityWorkflowPanel';
 import { OnboardingProgress, useOnboardingJourney } from '@/components/onboarding/OnboardingJourney';
+import KycRefreshCard from '@/components/account/KycRefreshCard';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 
 /** Plain words for the service that ran a check (no internal provider codes on customer screens). */
@@ -151,6 +152,7 @@ export default function LenderKycPage() {
         </p>
       </div>
 
+      <KycRefreshCard profileHref="/lender/profile" />
       <JourneyTracker />
 
       <IdentityWorkflowPanel />

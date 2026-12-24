@@ -201,7 +201,7 @@ export class PostgresConnectionManager {
         ON CONFLICT (id) DO NOTHING;
 
         INSERT INTO borrower_profiles (
-          participant_id, employment_type, verified_monthly_income_paise,
+          participant_id, employment_type, declared_monthly_income_paise,
           residential_status, bureau_score, calculated_foir_bps
         ) VALUES
         (101, 'SALARIED', 7500000, 'OWNED', 785, 2400),

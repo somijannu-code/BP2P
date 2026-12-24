@@ -27,6 +27,16 @@ const JOBS = [
     help: 'Closes listings whose funding window has ended without full funding. Open commitments lapse; no lender money is held, so nothing needs refunding.',
   },
   {
+    job: 'COMPLAINT_DEADLINES',
+    label: 'Complaint deadlines',
+    help: 'Warns staff when a complaint is waiting too long for acknowledgement, reaches 20, 25 or 28 days, or passes one month. One warning a day.',
+  },
+  {
+    job: 'LENDER_MONTHLY_STATEMENTS',
+    label: 'Monthly lender statements',
+    help: 'On the 1st, 2nd and 3rd, makes last month\u2019s statement for each lender and tells them it is ready. Each statement is made once and not changed afterwards.',
+  },
+  {
     job: 'PORTFOLIO_SNAPSHOT',
     label: 'Month-end performance figures',
     help: 'Saves the public portfolio-performance figures for each month that has ended. Each month is saved once and not changed afterwards.',
@@ -35,6 +45,16 @@ const JOBS = [
     job: 'UN_SANCTIONS_REFRESH',
     label: 'Sanctions list refresh',
     help: 'Reloads the UN Security Council sanctions list used to screen customers. Normally weekly.',
+  },
+  {
+    job: 'CUSTOMER_RESCREENING',
+    label: 'Check customers against the lists again',
+    help: 'Runs when the lists have changed or 30 days are nearly up. Refresh the list first: it must be less than a day old.',
+  },
+  {
+    job: 'KYC_REFRESH_REMINDERS',
+    label: 'KYC refresh reminders',
+    help: 'Tells customers 30 days before their KYC refresh, on the day, and monthly after. Sends each reminder once.',
   },
 ];
 
@@ -45,7 +65,12 @@ const when = (iso: string | null) =>
 const OUTCOME_TEXT: Record<string, string> = {
   SUCCEEDED: 'Finished.',
   ALREADY_SUCCEEDED: 'Already ran today. Nothing more to do.',
+  NOT_DUE: 'Nothing is due today.',
+  INCOMPLETE: 'Not finished: some customers could not be checked.',
+  LISTS_NOT_LOADED: 'Not done: a sanctions list has never been loaded.',
+  PARTIAL: 'Part done. Run it again to carry on.',
   IN_PROGRESS_ELSEWHERE: 'Already running. Try again in a few minutes.',
+  NEEDS_DATABASE_UPDATE: 'Not run: this needs a database update first (migration 081).',
   FAILED: 'Finished with problems that need action today.',
 };
 

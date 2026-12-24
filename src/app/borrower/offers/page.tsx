@@ -115,7 +115,7 @@ export default function BorrowerOffersPage() {
       </RulesDisclosure>
 
       {loading ? (
-        <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
+        <div aria-busy="true" className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[var(--bkc-primary)] mb-2" />
           <p className="text-xs font-semibold">{tp('Loading lender commitments…')}</p>
         </div>

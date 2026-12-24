@@ -179,8 +179,21 @@ import { runPhase84Tests } from './phase-84/security-saved-searches.test';
 import { runPhase85OperationalFixesTests } from './phase-85/operational-fixes.test';
 import { runPhase86DataResidencyTests } from './phase-86/data-residency.test';
 import { runPhase87BcpRegisterTests } from './phase-87/bcp-register.test';
+import { loadSyntheticSanctionsLists } from '../scripts/uat/synthetic-sanctions';
+import { PostgresConnectionManager } from '../src/db/client';
+import { runPhase93OngoingChecksTests } from './phase-93/ongoing-checks-and-registers.test';
+import { runPhase91CaseTests } from './phase-91/complaints-payment-help-nominee.test';
 import { runPhase88QuarterlyReturnTests } from './phase-88/quarterly-return.test';
+import { runPhase92StaffAccessTests } from './phase-92/staff-access-and-blocks.test';
 import { runPhase89AuditDefectTests } from './phase-89/audit-defects-closure.test';
+import { runPhase89BContactChangeTests } from './phase-89/contact-changes.test';
+import { runPhase90IncomeCheckTests } from './phase-90/income-checks.test';
+import { runPhase90CreditQualityTests } from './phase-90/credit-quality.test';
+import { runPhase95StaffListsTests } from './phase-95/staff-lists-search-follow-ups.test';
+import { runPhase94PublicPagesTests } from './phase-94/public-pages.test';
+import { runPhase94WebPushTests } from './phase-94/web-push.test';
+import { runPhase94CustomerToolsTests } from './phase-94/customer-tools.test';
+import { runPhase96IntegrationTests } from './phase-96/integration.test';
 import { runPhase90IncomeAndDocViewerTests } from './phase-90/income-verification-and-doc-viewer.test';
 import { runPhase92DeepCheckAndThreadsTests } from './phase-92/grievance-threads-and-deepcheck.test';
 import { runPhase93AlertsExportsHardeningTests } from './phase-93/alerts-grievance-hardening-and-exports.test';
@@ -381,6 +394,16 @@ async function main() {
     { name: 'Phase 87 business-continuity servicing register', fn: runPhase87BcpRegisterTests },
     { name: 'Phase 88 RBI quarterly return', fn: runPhase88QuarterlyReturnTests },
     { name: 'Phase 89 deep-check defect closures (A1-A4, A7-A10)', fn: runPhase89AuditDefectTests },
+    { name: 'Phase 89B customer contact and bank changes', fn: runPhase89BContactChangeTests },
+    { name: 'Phase 90 income checks, documents and underwriting', fn: runPhase90IncomeCheckTests },
+    { name: 'Phase 90 credit quality', fn: runPhase90CreditQualityTests },
+    { name: 'Phase 91 complaints, payment help and nominee claims', fn: runPhase91CaseTests },
+    { name: 'Phase 92 staff access, two-person approval and customer account blocks', fn: runPhase92StaffAccessTests },
+    { name: 'Phase 95 staff lists, export, search, customer pages and overdue follow-ups', fn: runPhase95StaffListsTests },
+    { name: 'Phase 94 public pages, error pages and score method', fn: runPhase94PublicPagesTests },
+    { name: 'Phase 94 loan terms, compare, calendar and monthly statements', fn: runPhase94CustomerToolsTests },
+    { name: 'Phase 94 phone alerts (web push)', fn: runPhase94WebPushTests },
+    { name: 'Phase 96 pieces working together, India dates', fn: runPhase96IntegrationTests },
     { name: 'Phase 90 income verification (A5) & staff document viewer (A6)', fn: runPhase90IncomeAndDocViewerTests },
     { name: 'Phase 92 deep-check fixes & grievance reply threads', fn: runPhase92DeepCheckAndThreadsTests },
     { name: 'Phase 93 staff alerts, grievance route hardening & CSV exports', fn: runPhase93AlertsExportsHardeningTests },
@@ -388,6 +411,7 @@ async function main() {
     { name: 'Phase 95 boundaries, strict paise parsing, bounded APIs & COOP header', fn: runPhase95BoundariesPaiseHeadersTests },
     { name: 'Phase 96 MFA recovery codes, FK indexes (074) & force-dynamic parity', fn: runPhase96MfaRecoveryAndDynamicTests },
     { name: 'Phase 98 encrypted grievance file attachments (075)', fn: runPhase98GrievanceAttachmentTests },
+    { name: 'Phase 93B ongoing customer checks and compliance registers (083)', fn: runPhase93OngoingChecksTests },
     { name: 'Lender returns helper (XIRR & trailing monthly cash flows)', fn: runReturnsHelperTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];
@@ -421,6 +445,8 @@ async function main() {
   for (const suite of selected) {
     restoreEnv();
     try {
+      // Screening clears nobody against an empty list. Suites that are not about lists start with one made-up entry in each.
+      await loadSyntheticSanctionsLists(await PostgresConnectionManager.getClient());
       const res = await suite.fn();
       totalPassed += res.passed;
       totalFailed += res.failed;

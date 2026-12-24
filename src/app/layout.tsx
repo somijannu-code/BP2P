@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import localFont from 'next/font/local';
 import Script from 'next/script';
+import { isSandboxEnvironment } from '@/lib/public/sandbox';
 import { PwaRegistrar } from '@/components/pwa/PwaRegistrar';
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 import './globals.css';
@@ -33,6 +34,8 @@ export const metadata: Metadata = {
   title: 'Bankscart | Transparent P2P Lending Marketplace',
   description:
     'Bankscart is lending software architecture designed for transparent Model A peer-to-peer marketplaces, where lenders choose each loan themselves.',
+  // A sandbox must never appear in a search engine (robots.ts also shuts the whole site while it is one).
+  robots: isSandboxEnvironment() ? { index: false, follow: false } : undefined,
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,

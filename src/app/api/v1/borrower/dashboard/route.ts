@@ -10,6 +10,7 @@ import { BorrowerAuthHelper } from '@/lib/borrower/borrower-auth';
 import { DashboardService } from '@/lib/servicing/dashboard-service';
 import { PostgresConnectionManager } from '@/db/client';
 import { formatIndiaDate, formatInrFromPaise } from '@/lib/ui/format';
+import { progressOf, requestProgress } from '@/lib/borrower/request-progress';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,6 +68,11 @@ export async function GET(req: NextRequest) {
       [ctx.borrowerId.toString()]
     );
     const loanRequests = loanReqRes.rows;
+
+    // Phase 94: the request stops at "approved"; the listing, agreement and payout say where it really is.
+    const recent = loanRequests.slice(0, 5);
+    const progress = await requestProgress(db, ctx.borrowerId.toString(), recent.map((r) => String(r.id))).catch(() => null);
+    const recentRequests = recent.map((r) => ({ ...r, progress: progress?.get(String(r.id)) ?? progressOf(r) }));
 
     const requestCounts = {
       total: loanRequests.length,
@@ -215,7 +221,7 @@ export async function GET(req: NextRequest) {
           servicing: servicingData,
           applications: {
             counts: requestCounts,
-            recent: loanRequests.slice(0, 5),
+            recent: recentRequests,
           },
           agreements: {
             total: agreements.length,

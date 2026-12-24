@@ -12,6 +12,7 @@ import React, { useEffect, useState } from 'react';
 import { Lock, Save, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { PhoneAlertsSwitch } from './PhoneAlertsSwitch';
 
 interface Category {
   code: string;
@@ -94,6 +95,7 @@ export default function NotificationPreferencesPanel() {
           <AlertTriangle className="w-4 h-4" /> {error}
         </p>
       )}
+      <PhoneAlertsSwitch />
       <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
         <table className="w-full text-left">
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500">

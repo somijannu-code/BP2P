@@ -26,6 +26,7 @@ import { MakerCheckerEngine } from '../src/lib/compliance/maker-checker';
 import { RBACGuard, AuthContext } from '../src/lib/auth/rbac';
 import { FinancialExecutionGate } from '../src/lib/safety/execution-gate';
 import { RegulatoryExecutionGate } from '../src/lib/safety/regulatory-gate';
+import { backVerifiedIncomeWithChecks } from './helpers/income-check-fixture';
 
 export async function runPhase8EndToEndIntegrationTests(): Promise<{ passed: number; failed: number; errors: string[] }> {
   let passed = 0;
@@ -111,6 +112,7 @@ export async function runPhase8EndToEndIntegrationTests(): Promise<{ passed: num
       VALUES ($1, 'SALARIED', 'Tech Services Ltd', 6500000, 'OWNED', 765, 2800)
       ON CONFLICT (participant_id) DO NOTHING;
     `, [borrowerParticipantId]);
+    await backVerifiedIncomeWithChecks(db);
     const bProf = await db.query<any>('SELECT * FROM borrower_profiles WHERE participant_id = $1', [borrowerParticipantId]);
     assert(bProf.rows.length === 1 && bProf.rows[0].bureau_score === 765, '2. Borrower profile recorded with income and bureau score');
 

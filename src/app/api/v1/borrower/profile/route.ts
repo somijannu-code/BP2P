@@ -5,12 +5,16 @@
 // Phase 19: Borrower Portal Modernization
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
+import { assertContactChangeAllowed } from '@/lib/compliance/account-blocks';
 import { NextRequest, NextResponse } from 'next/server';
 import { BorrowerAuthHelper } from '@/lib/borrower/borrower-auth';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 import { PostgresConnectionManager } from '@/db/client';
-import { normalizeIndianMobile, maskIndianMobile } from '@/lib/validation/indian-mobile';
+import { refuseMobileChange } from '@/lib/customer/profile-mobile';
+import { loadIncomeState } from '@/lib/income/income-state';
+import { IncomeCheckService } from '@/lib/income/income-check-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +44,7 @@ export async function GET(req: NextRequest) {
     );
 
     const profile = profileRes.rows[0] || {};
+    const income = await loadIncomeState(db, ctx.borrowerId.toString());
 
     return NextResponse.json(
       serializeWithBigInt({
@@ -57,13 +62,11 @@ export async function GET(req: NextRequest) {
           employment: {
             employmentType: profile.employment_type || null,
             employerName: profile.employer_name || '',
-            monthlyIncomePaise:
-              profile.verified_monthly_income_paise?.toString() ||
-              profile.declared_monthly_income_paise?.toString() ||
-              null,
-            verifiedMonthlyIncomePaise: profile.verified_monthly_income_paise?.toString() || null,
+            // The form shows what the borrower declared; the checked figure is shown next to it, never in its place.
+            monthlyIncomePaise: profile.declared_monthly_income_paise?.toString() || null,
+            verifiedMonthlyIncomePaise: income?.verifiedPaise?.toString() ?? null,
             declaredMonthlyIncomePaise: profile.declared_monthly_income_paise?.toString() || null,
-            incomeVerificationStatus: profile.verified_monthly_income_paise
+            incomeVerificationStatus: income?.verified
               ? 'VERIFIED'
               : profile.declared_monthly_income_paise
               ? 'SELF_DECLARED'
@@ -88,6 +91,7 @@ export async function PUT(req: NextRequest) {
     if (limited) return limited;
     const body = await req.json();
     const db = await PostgresConnectionManager.getClient();
+    await assertContactChangeAllowed(db, { participantId: ctx.borrowerId });
 
     const {
       phone,
@@ -97,50 +101,10 @@ export async function PUT(req: NextRequest) {
       residentialStatus,
     } = body;
 
-    // 1. Validate and update participant mobile number (Phase 89 A3).
-    //    Rejects malformed values, handles uniqueness collisions, and records an audit event on change.
-    if (phone !== undefined && phone !== null && String(phone).trim() !== '') {
-      const normalizedPhone = normalizeIndianMobile(String(phone));
-      if (!normalizedPhone) {
-        return NextResponse.json(
-          { success: false, code: 'VALIDATION_ERROR', error: 'Enter a valid 10-digit Indian mobile number.' },
-          { status: 400 }
-        );
-      }
-      const prevRes = await db.query<{ mobile_number: string | null }>(
-        `SELECT mobile_number FROM participants WHERE id = $1;`,
-        [ctx.borrowerId.toString()]
-      );
-      const prevPhone = prevRes.rows[0]?.mobile_number || null;
-      if (prevPhone !== normalizedPhone) {
-        try {
-          await db.query(
-            `UPDATE participants
-             SET mobile_number = $1,
-                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = $2;`,
-            [normalizedPhone, ctx.borrowerId.toString()]
-          );
-        } catch (err: any) {
-          if (err?.code === '23505' || String(err?.message || '').includes('participants_mobile_number_key')) {
-            return NextResponse.json(
-              { success: false, code: 'MOBILE_ALREADY_IN_USE', error: 'This mobile number is already registered with another account.' },
-              { status: 409 }
-            );
-          }
-          throw err;
-        }
-        await db.query(
-          `INSERT INTO auth_audit_events (event_type, auth_user_id, session_id, actor_role, ip_address, outcome, details_json)
-           VALUES ('MOBILE_NUMBER_CHANGED', $1, $2, 'BORROWER', NULL, 'SUCCESS', $3);`,
-          [
-            ctx.authUserId || null,
-            ctx.auth.sessionId || null,
-            JSON.stringify({ previousMasked: maskIndianMobile(prevPhone), nextMasked: maskIndianMobile(normalizedPhone), verified: false }),
-          ]
-        ).catch(() => {});
-      }
-    }
+    // 1. The mobile number is NOT changed here (Phase 89B): that needs the password and a code sent to the new
+    //    number (/api/v1/me/contact-details). Sending the number already on file is fine; anything else is refused.
+    const mobileRefusal = await refuseMobileChange(db, ctx.borrowerId, phone);
+    if (mobileRefusal) return mobileRefusal;
 
     // 2. The legal name is NOT editable here (ADR-001): identity_records.full_legal_name comes only from
     //    verified sources (PAN issuer / Aadhaar e-document). A typed fullName is ignored.
@@ -189,6 +153,8 @@ export async function PUT(req: NextRequest) {
           [ctx.borrowerId.toString(), emp, employer, incomeRaw, home]
         );
       }
+      // Phase 90: a changed income or employer means the staff check no longer covers it.
+      await IncomeCheckService.markOutOfDateIfChanged(db, ctx.borrowerId.toString(), { authUserId: ctx.authUserId || null });
     }
 
     return NextResponse.json({
@@ -196,6 +162,8 @@ export async function PUT(req: NextRequest) {
       message: 'Borrower profile updated successfully.',
     });
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     return BorrowerAuthHelper.handleError(err);
   }
 }

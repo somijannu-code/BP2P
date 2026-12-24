@@ -87,6 +87,7 @@ import {
   ServicingEvidenceStorage,
   SERVICING_EVIDENCE_STORAGE_ARCHITECTURE,
 } from '../../src/lib/servicing/evidence-storage';
+import { backVerifiedIncomeWithChecks } from '../helpers/income-check-fixture';
 
 export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
   passed: number;
@@ -199,6 +200,7 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
           bureau_score = 750;`,
         [idStr]
       );
+      await backVerifiedIncomeWithChecks(db);
     } else {
       await db.query(
         `INSERT INTO lender_profiles (
@@ -6558,9 +6560,9 @@ export async function runPhase26RepaymentServicingDelinquencyTests(): Promise<{
     }
   });
 
-  await test('PHASE-26.1.3.5-AUDIT-07: Full 75 migrations inventory audit (001 to 075 verified)', async () => {
+  await test('PHASE-26.1.3.5-AUDIT-07: Full 83 migrations inventory audit (001 to 083 verified)', async () => {
     const migRes = await db.query<any>(`SELECT version FROM schema_migrations ORDER BY version ASC;`);
-    assert.strictEqual(migRes.rows.length, 75, 'Exact migration count is 75 (001 through 075)');
+    assert.strictEqual(migRes.rows.length, 83, 'Exact migration count is 83 (001 through 083)');
     assert.strictEqual(migRes.rows[0].version, '001');
     assert.strictEqual(migRes.rows[35].version, '036');
     assert.strictEqual(migRes.rows[36].version, '037');

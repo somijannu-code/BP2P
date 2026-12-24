@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-note';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
-import { MakerCheckerEngine } from '@/lib/compliance/maker-checker';
+import { assertMayActOnCase, MakerCheckerEngine, seesSanctionsCases } from '@/lib/compliance/maker-checker';
 import { maskIndianMobile } from '@/lib/validation/indian-mobile';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
       WHERE 1=1
     `;
     const params: any[] = [];
+    if (!seesSanctionsCases(auth.role)) query += ` AND c.case_type <> 'SANCTIONS_POTENTIAL_MATCH'`;
 
     if (statusFilter) {
       params.push(statusFilter);
@@ -71,6 +72,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const action = body.action; // 'ASSIGN' | 'RECOMMEND'
     const caseId = body.caseId;
+    await assertMayActOnCase(await PostgresConnectionManager.getClient(), caseId, auth.role);
     // Security: Always derive acting staff identity from verified session, never trust body.makerUserId
     const sessionActorId = auth.authUserId || Number(auth.userId);
     if (!sessionActorId || isNaN(sessionActorId)) {

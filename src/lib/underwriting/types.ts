@@ -120,7 +120,10 @@ export interface BorrowerFinancialProfile {
   occupationCategory?: string;
   incomeFrequency: IncomeFrequency;
   grossMonthlyIncomePaise: bigint;
+  /** What the borrower declared. */
   netMonthlyIncomePaise: bigint;
+  /** Phase 90: the figure staff confirmed from documents, while that check is current. */
+  verifiedNetMonthlyIncomePaise?: bigint;
   otherMonthlyIncomePaise: bigint;
   monthlyHouseholdExpensesPaise: bigint;
   monthlyRentOrMortgagePaise: bigint;

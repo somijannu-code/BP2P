@@ -16,6 +16,8 @@ import { NotificationProviderService, resolveEmailTransport } from '@/lib/notifi
 import { shouldSend } from '@/lib/notifications/preferences';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
 import { LIFECYCLE_TEMPLATES_HI, EMAIL_FOOTER_HI } from '@/lib/notifications/lifecycle-hi';
+import { isMonth, monthLabel } from '@/lib/time/month';
+import { sendPush } from '@/lib/notifications/web-push/service';
 import { languageForParticipant } from '@/lib/i18n/preference';
 
 export type LifecycleEvent =
@@ -59,10 +61,31 @@ export type LifecycleEvent =
   | 'TWO_STEP_ENABLED'
   | 'TWO_STEP_DISABLED'
   | 'NEW_DEVICE_SIGN_IN'
+  // contact and bank changes (Phase 89B; always sent)
+  | 'EMAIL_CHANGED'
+  | 'MOBILE_CHANGED'
+  | 'BANK_CHANGE_REQUESTED'
+  | 'BANK_CHANGE_ACTIVE'
+  | 'BANK_CHANGE_CANCELLED'
+  // monthly lender statement (Phase 94; optional category PERIODIC_SUMMARIES)
+  | 'MONTHLY_STATEMENT_READY'
   // grievances (Phase 89 A9; mandatory category GRIEVANCE)
   | 'GRIEVANCE_ACKNOWLEDGED'
   | 'GRIEVANCE_RESOLVED'
   | 'GRIEVANCE_REOPENED'
+  // Phase 91: the rest of a complaint, and payment-help requests (both roles / borrower)
+  | 'GRIEVANCE_RECEIVED'
+  | 'GRIEVANCE_ESCALATED'
+  | 'PAYMENT_HELP_RECEIVED'
+  | 'PAYMENT_HELP_UPDATE'
+  // account blocks (Phase 92; always sent; the same neutral words whatever the reason)
+  | 'ACCOUNT_ACTIONS_PAUSED'
+  | 'ACCOUNT_SIGN_IN_PAUSED'
+  | 'ACCOUNT_RESTORED'
+  // KYC refresh (Phase 93; both roles, always sent)
+  | 'KYC_REFRESH_DUE_SOON'
+  | 'KYC_REFRESH_DUE'
+  | 'KYC_REFRESH_OVERDUE'
   | 'GRIEVANCE_REPLIED';
 
 export interface LifecycleData {
@@ -147,11 +170,28 @@ export const LIFECYCLE_TEMPLATES: Record<LifecycleEvent, Template> = {
   TWO_STEP_ENABLED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/settings', title: () => 'Two-step sign-in is on', body: () => 'From now on, signing in needs your password and a code from your authenticator app. If this was not you, contact support now.' },
   TWO_STEP_DISABLED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/settings', title: () => 'Two-step sign-in was turned off', body: () => 'Signing in now needs only your password. If this was not you, reset your password now and contact support.' },
   NEW_DEVICE_SIGN_IN: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/settings', title: () => 'New sign-in to your account', body: (d) => `Your account was signed in from a device not used recently${d.reference ? ` (${d.reference})` : ''}. If this was you, you need do nothing. If not, change your password and sign out other devices in Settings.` },
+  EMAIL_CHANGED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/profile', title: () => 'Your sign-in email was changed', body: (d) => `You now sign in with ${d.reference || 'your new email'}. Your other devices were signed out. If this was not you, contact support now.` },
+  MOBILE_CHANGED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/profile', title: () => 'Your mobile number is confirmed', body: (d) => `The mobile number on your account is now ${d.reference || 'the one you confirmed'}. If this was not you, change your password and contact support now.` },
+  BANK_CHANGE_REQUESTED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/profile', title: () => 'You asked to change your bank account', body: (d) => `The account ending ${d.reference || ''} will be used for your payments from ${d.dueDate || '24 hours from now'}. Until then we keep using your current account. If this was not you, cancel it in your profile and change your password.` },
+  BANK_CHANGE_ACTIVE: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/profile', title: () => 'Your new bank account is in use', body: (d) => `Your payments now use the bank account ending ${d.reference || ''}. If this was not you, contact support now.` },
+  BANK_CHANGE_CANCELLED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/borrower/profile', title: () => 'Bank account change cancelled', body: (d) => `The account ending ${d.reference || ''} will not be used. Your current bank account stays the same.` },
   GRIEVANCE_ACKNOWLEDGED: { inApp: 'COMPLIANCE', pref: 'GRIEVANCE', url: '/borrower/support', title: () => 'We are reviewing your complaint', body: (d) => `Your complaint${ref(d)} has been acknowledged by our grievance team and is now under review. We will update you when it is resolved.` },
   GRIEVANCE_RESOLVED: { inApp: 'COMPLIANCE', pref: 'GRIEVANCE', url: '/borrower/support', title: () => 'Update on your complaint — resolved', body: (d) => `Your complaint${ref(d)} has been marked resolved. Open Support to read the resolution note or reopen the ticket if your issue is not solved.` },
+  GRIEVANCE_RECEIVED: { inApp: 'COMPLIANCE', pref: 'GRIEVANCE', url: '/borrower/support', title: () => 'We have received your complaint', body: (d) => `Your complaint${ref(d)} is with our complaints team. We aim to acknowledge it within 48 hours and must resolve it within one month. You can follow it and add messages under Help and complaints.` },
+  GRIEVANCE_ESCALATED: { inApp: 'COMPLIANCE', pref: 'GRIEVANCE', url: '/borrower/support', title: () => 'Your complaint has been escalated', body: (d) => `Your complaint${ref(d)} has been passed to a senior person for review. The date by which we must resolve it has not changed.` },
+  PAYMENT_HELP_RECEIVED: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/borrower/repayments', title: () => 'We have your message about trouble paying', body: (d) => `We have received your request${ref(d)} and our team will read it. Your EMI dates, amounts and charges stay the same for now.` },
+  PAYMENT_HELP_UPDATE: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/borrower/repayments', title: () => 'Update on your request for help with payments', body: (d) => `There is an update on your request${ref(d)}. Open Repayments to read it and answer.` },
   GRIEVANCE_REOPENED: { inApp: 'COMPLIANCE', pref: 'GRIEVANCE', url: '/borrower/support', title: () => 'Your complaint has been reopened', body: (d) => `Your complaint${ref(d)} has been reopened for further review by our grievance team.` },
+  ACCOUNT_ACTIONS_PAUSED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/help', title: () => 'Some actions on your account are paused', body: () => 'You can still sign in, repay, see your statements and raise a complaint. New requests, new commitments and changes to your contact or bank details are paused for now. Please contact us from Support if you have a question.' },
+  ACCOUNT_SIGN_IN_PAUSED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/help', title: () => 'Sign-in to your account is paused', body: () => 'You cannot sign in to Bankscart for now. Payments already due carry on as usual. Please contact us using the details in the Help centre: we can send your statements, take a complaint or answer a request about your data.' },
+  ACCOUNT_RESTORED: { inApp: 'SECURITY', pref: 'ACCOUNT_SECURITY', url: '/help', title: () => 'Your account is working normally again', body: () => 'Everything on your Bankscart account is available to you again. Thank you for your patience.' },
+  KYC_REFRESH_DUE_SOON: { inApp: 'COMPLIANCE', pref: 'KYC_AND_ONBOARDING', url: '/borrower/kyc', title: () => 'Please check your details soon', body: (d) => `It is nearly time to check that your details are still right. Please do this by ${d.dueDate || 'the due date'}. If nothing has changed, it takes a minute.` },
+  KYC_REFRESH_DUE: { inApp: 'COMPLIANCE', pref: 'KYC_AND_ONBOARDING', url: '/borrower/kyc', title: () => 'Please check your details now', body: (d) => `We need to check that your details are still right. This was due on ${d.dueDate || 'the due date'}. If nothing has changed, it takes a minute.` },
+  KYC_REFRESH_OVERDUE: { inApp: 'COMPLIANCE', pref: 'KYC_AND_ONBOARDING', url: '/borrower/kyc', title: () => 'Reminder: please check your details', body: (d) => `We still need to check that your details are right. This was due on ${d.dueDate || 'the due date'}. Please open Identity check to confirm or update them.` },
   GRIEVANCE_REPLIED: { inApp: 'COMPLIANCE', pref: 'GRIEVANCE', url: '/borrower/support', title: () => 'New reply on your complaint', body: (d) => `Our grievance team replied to your complaint${ref(d)}. Open Support to read the message and respond.` },
   LENDER_LOAN_WRITTEN_OFF: { inApp: 'SERVICING', pref: 'REPAYMENTS', url: '/lender/investments', title: () => 'A loan you funded has been written off', body: (d) => `Loan${ref(d)} has been more than 90 days overdue and has been written off. Your unpaid share${amt(d)} is recorded as a loss. The borrower still owes this money: if anything is recovered later, your share will be paid to your bank account.` },
+  // No figures in the title or the text: the email may be read on a locked screen.
+  MONTHLY_STATEMENT_READY: { inApp: 'INVESTMENT', pref: 'PERIODIC_SUMMARIES', url: '/lender/transactions', title: () => 'Your monthly statement is ready', body: (d) => `Your statement${isMonth(d.reference) ? ` for ${monthLabel(d.reference)}` : ''} is ready. Open Statements to see it, or to download it as a PDF or a spreadsheet file.` },
 };
 
 export type NotifyOutcome = { recipientId: string; inApp: 'CREATED' | 'DUPLICATE' | 'SKIPPED_BY_PREFERENCE' | 'FAILED'; email: 'SENT' | 'NOT_CONFIGURED' | 'NO_VERIFIED_EMAIL' | 'SKIPPED_BY_PREFERENCE' | 'DUPLICATE' | 'FAILED' };
@@ -177,7 +217,7 @@ export async function deliverNotification(db: DatabaseClient, p: {
   const recipientId = String(p.recipientId);
   const out: NotifyOutcome = { recipientId, inApp: 'FAILED', email: 'FAILED' };
   const user = (await db.query<any>(
-    `SELECT id, email, email_verified FROM auth_users
+    `SELECT id, email, email_verified, role FROM auth_users
       WHERE participant_id = $1 AND role IN ('BORROWER', 'LENDER') AND status = 'ACTIVE'
       ORDER BY id ASC LIMIT 1;`,
     [recipientId]
@@ -205,6 +245,9 @@ export async function deliverNotification(db: DatabaseClient, p: {
     out.inApp = 'FAILED';
     StructuredLogger.warn('In-app notification could not be written', { templateCode: p.templateCode, reason: String(e?.message || e).slice(0, 120) });
   }
+
+  // Phase 94: phone alerts follow the in-app message, on browsers where the customer switched them on. Never throws.
+  if (authUserId && out.inApp === 'CREATED') await sendPush(db, authUserId, { role: String(user.role), lang: p.lang });
 
   try {
     if (!isNew && out.inApp === 'DUPLICATE') out.email = 'DUPLICATE';

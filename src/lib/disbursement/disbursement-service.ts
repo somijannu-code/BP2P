@@ -10,6 +10,7 @@
 // Only the masked beneficiary account is used or stored here (never the full account number).
 // =============================================================================
 
+import { assertAgreementPartiesAllowed } from '@/lib/compliance/account-blocks';
 import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import crypto from 'crypto';
 import { indiaDate } from '@/lib/time/india-date';
@@ -18,6 +19,7 @@ import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { SandboxEscrowProvider } from '@/lib/escrow/sandbox-provider';
 import { RepaymentScheduleService } from '@/lib/servicing/schedule-service';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
+import { resolvePayoutAccount } from '@/lib/banking/payout-account';
 import { assertAgreementFunded, dateStr } from '@/lib/funding/payin-service';
 import { postDisbursementSettled } from '@/lib/accounting/escrow-postings';
 
@@ -50,6 +52,18 @@ async function debitParts(c: DatabaseClient, disbursementId: string) {
   return (await c.query(`SELECT commitment_id, amount_paise AS committed_amount_paise FROM p2p_disbursement_lender_debits WHERE disbursement_id = $1 ORDER BY id;`, [disbursementId])).rows;
 }
 
+/**
+ * The maker and checker agree to pay one named account. If the borrower's account in use has changed since
+ * (Phase 89B: a change goes live after its waiting period), or there is none, the payment must not go out.
+ */
+async function assertPaysAccountInUse(c: DatabaseClient, d: any) {
+  const bank = await resolvePayoutAccount(c, d.borrower_id);
+  if (!bank) throw new Error('BORROWER_BANK_NOT_VERIFIED: the borrower has no verified bank account.');
+  if (bank.masked.slice(0, 30) !== String(d.beneficiary_account_masked) || bank.ifsc !== String(d.beneficiary_ifsc)) {
+    throw new Error('BORROWER_BANK_CHANGED: The borrower changed their bank account after this payment was requested. Cancel this payment and request it again so it goes to the account now in use.');
+  }
+}
+
 export class DisbursementService {
   static async request(p: { agreementId: string; makerUserId: number; makerRole: string; notes?: string; idempotencyKey: string }) {
     if (!MAKER_ROLES.has(p.makerRole)) throw new Error(`UNAUTHORIZED_ACTOR_ROLE: Role '${p.makerRole}' cannot request disbursements.`);
@@ -65,6 +79,7 @@ export class DisbursementService {
       if (ag.status !== 'PRE_DISBURSEMENT_READY' || ag.is_pre_disbursement_ready !== true) {
         throw new Error(`AGREEMENT_NOT_READY: agreement is '${ag.status}'; it must be PRE_DISBURSEMENT_READY.`);
       }
+      await assertAgreementPartiesAllowed(c, p.agreementId, 'STAFF');
       const active = (await c.query(`SELECT id FROM p2p_disbursements WHERE agreement_id = $1 AND status IN ('REQUESTED', 'APPROVED', 'SETTLED');`, [p.agreementId])).rows[0];
       if (active) throw new Error('DISBURSEMENT_ALREADY_ACTIVE: this agreement already has an active disbursement.');
 
@@ -80,14 +95,8 @@ export class DisbursementService {
         throw new Error(`LENDER_FUNDING_MISMATCH: lender commitments total ${committed} paise but principal is ${principal} paise.`);
       }
       await assertAgreementFunded(c, p.agreementId, parts, istBusinessDate());
-      const bank = (await c.query(
-        `SELECT input_identifier_masked, normalized_result FROM verification_cases
-         WHERE participant_id = $1 AND verification_type = 'BANK_ACCOUNT' AND status = 'VERIFIED' ORDER BY updated_at DESC LIMIT 1;`,
-        [ag.borrower_id]
-      )).rows[0];
-      const nr = typeof bank?.normalized_result === 'string' ? JSON.parse(bank.normalized_result) : bank?.normalized_result || {};
-      const ifsc = String(nr.ifscCode || '').toUpperCase();
-      if (!bank || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new Error('BORROWER_BANK_NOT_VERIFIED: the borrower has no verified bank account.');
+      const bank = await resolvePayoutAccount(c, ag.borrower_id);
+      if (!bank) throw new Error('BORROWER_BANK_NOT_VERIFIED: the borrower has no verified bank account.');
       const fee = BigInt(ag.origination_fee_paise || 0);
       if (fee < 0n || fee >= principal) throw new Error('INVALID_FEE: origination fee must be ≥ 0 and below principal.');
 
@@ -97,7 +106,7 @@ export class DisbursementService {
            beneficiary_account_masked, beneficiary_ifsc, maker_user_id, maker_notes, mode, simulation_marker, idempotency_key)
          VALUES ($1, $2, $3, $4, $5, 'REQUESTED', $6, $7, $8, $9, $10, $11, $12) RETURNING *;`,
         [p.agreementId, ag.borrower_id, principal.toString(), fee.toString(), (principal - fee).toString(),
-         String(bank.input_identifier_masked).slice(0, 30), ifsc, p.makerUserId, p.notes || null,
+         bank.masked.slice(0, 30), bank.ifsc, p.makerUserId, p.notes || null,
          live ? 'PRODUCTION' : 'SANDBOX', live ? null : SANDBOX_DISBURSEMENT_MARKER, p.idempotencyKey]
       )).rows[0];
       for (const r of parts) {
@@ -121,6 +130,8 @@ export class DisbursementService {
       if (String(d.maker_user_id) === String(p.checkerUserId)) throw new Error('MAKER_CHECKER_VIOLATION: the requester cannot approve their own disbursement.');
       const ag = (await c.query(`SELECT status, is_pre_disbursement_ready FROM p2p_loan_agreements WHERE id = $1;`, [d.agreement_id])).rows[0];
       if (ag?.status !== 'PRE_DISBURSEMENT_READY' || ag?.is_pre_disbursement_ready !== true) throw new Error('AGREEMENT_NOT_READY: agreement is no longer pre-disbursement ready.');
+      await assertPaysAccountInUse(c, d);
+      await assertAgreementPartiesAllowed(c, String(d.agreement_id), 'STAFF');
       await assertAgreementFunded(c, String(d.agreement_id), await debitParts(c, d.id), istBusinessDate());
       const up = (await c.query(
         `UPDATE p2p_disbursements SET status = 'APPROVED', checker_user_id = $2, checker_notes = $3, approved_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *;`,
@@ -144,6 +155,11 @@ export class DisbursementService {
         throw new Error('LIVE_ESCROW_ADAPTER_NOT_CONFIGURED: no licensed trustee/bank escrow adapter is configured; live disbursement is blocked.');
       }
 
+      // A block placed after approval still stops the payout, unless the bank has already made the transfer: that
+      // money has gone to the borrower, so the loan must be recorded and serviced.
+      const sent = (await c.query(`SELECT 1 FROM escrow_transfer_requests WHERE idempotency_key = $1 AND status NOT IN ('FAILED');`, [`disb-${d.disbursement_uuid}`])).rows.length > 0;
+      if (!sent) await assertAgreementPartiesAllowed(c, String(d.agreement_id), 'STAFF');
+
       const source = (await c.query(`SELECT id FROM escrow_provider_accounts WHERE account_type = 'DISBURSEMENT' AND is_active = TRUE ORDER BY id LIMIT 1;`)).rows[0];
       if (!source) throw new Error('ESCROW_ACCOUNT_NOT_CONFIGURED: no active lenders\' (disbursement) escrow account.');
       // If the escrow transfer was already made and its UNKNOWN status was later settled as SUCCESS by
@@ -154,6 +170,8 @@ export class DisbursementService {
            LEFT JOIN escrow_recon_items i ON i.id = t.status_resolved_by_recon_item_id
            LEFT JOIN escrow_statement_lines l ON l.id = i.statement_line_id
           WHERE t.idempotency_key = $1;`, [`disb-${d.disbursement_uuid}`])).rows[0];
+      // Checked only before the first transfer: once one was attempted, it is settled as it was sent.
+      if (!prior) await assertPaysAccountInUse(c, d);
       const bankValueDate = prior?.status === 'SUCCESS' && prior?.value_date ? dateStr(prior.value_date) : null;
       const funded = await assertAgreementFunded(c, String(d.agreement_id), await debitParts(c, d.id), bankValueDate || istBusinessDate(), true);
 

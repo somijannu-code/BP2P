@@ -8,11 +8,13 @@ import { HomePage } from '@/components/public/HomePage';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const lang = await getRequestLang();
+  const q = await searchParams;
+  const complaint = q.support ?? q.grievance;
   return (
     <LanguageProvider initialLang={lang} persist={false}>
-      <HomePage />
+      <HomePage initialTab={q.tab === 'onboarding_flow' ? 'onboarding_flow' : 'public_overview'} initialComplaint={complaint === 'open' || complaint === 'true'} />
     </LanguageProvider>
   );
 }

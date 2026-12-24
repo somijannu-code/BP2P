@@ -632,6 +632,10 @@ export async function runPhase21MarketplaceOpportunityDiscoveryTests(): Promise<
     assert.strictEqual(rowRes.rows[0].status, 'WITHDRAWN');
     assert.strictEqual(rowRes.rows[0].withdrawn_reason, 'Borrower arranged alternative financing');
 
+    // The request ends with its only listing, so it no longer counts towards the borrower's limit.
+    const endedReq = await db.query('SELECT status FROM borrower_loan_requests WHERE id = $1;', [reqWithdrawId]);
+    assert.strictEqual(endedReq.rows[0].status, 'WITHDRAWN');
+
     const historyRes = await db.query(
       `SELECT * FROM listing_state_history WHERE listing_id = $1 ORDER BY id DESC LIMIT 1;`,
       [staged.id.toString()]

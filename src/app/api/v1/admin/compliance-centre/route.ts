@@ -11,6 +11,7 @@ import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
 import { dataResidencyReport } from '@/lib/infra/data-residency';
 import { BcpRegisterService, BCP_DRILL_MAX_AGE_DAYS } from '@/lib/bcp/register-exports';
+import { complianceAttention } from '@/lib/compliance/attention';
 import { ProviderStatusService } from '@/lib/infra/provider-status';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { RegulatoryExecutionGate } from '@/lib/safety/regulatory-gate';
@@ -19,10 +20,10 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    await AdminRbacService.authorize(req, 'VIEW_COMPLIANCE_CENTRE');
+    const auth = await AdminRbacService.authorize(req, 'VIEW_COMPLIANCE_CENTRE');
     const db = await PostgresConnectionManager.getClient();
 
-    const [tasksRes, caRes, dpdpRes, amlRes, govRes, providers, bcp] = await Promise.all([
+    const [tasksRes, caRes, dpdpRes, amlRes, govRes, providers, bcp, attention] = await Promise.all([
       db.query<any>(
         `SELECT t.*, u.email AS owner_email
          FROM compliance_task_register t
@@ -46,6 +47,7 @@ export async function GET(req: NextRequest) {
       db.query<any>(`SELECT config_status, ombudsman_eligible, ombudsman_scheme_notes FROM grievance_governance_config WHERE id = 1;`),
       ProviderStatusService.buildProviderMatrix(db),
       BcpRegisterService.freshness(db),
+      complianceAttention(db, auth.role),
     ]);
 
     return NextResponse.json({
@@ -60,6 +62,7 @@ export async function GET(req: NextRequest) {
       financialGate: FinancialExecutionGate.getGateStatus(),
       regulatoryGate: RegulatoryExecutionGate.getGateStatus(),
       productionBlockers: providers.filter((p) => p.status !== 'CONNECTED_AND_VERIFIED'),
+      attention,
       // Phase 87: two operational controls with regulatory weight (region names and dates only).
       controls: {
         dataResidency: dataResidencyReport(),

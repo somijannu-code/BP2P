@@ -6,115 +6,74 @@
 // (manual_review_tasks). They are not the loan-request queue on /admin/underwriting.
 // Page gate: the roles GET admits. Decisions: the roles POST admits, with a typed note.
 
-import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import {
-  AdminPageHeader,
-  AdminStatusBadge,
-  AdminErrorState,
-  AdminEmptyState,
-  AdminLoadingSkeleton,
-  StaffCode,
-} from '@/components/admin/AdminComponents';
+import React, { useState } from 'react';
+import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
+import { AdminPageHeader, AdminStatusBadge, StaffCode } from '@/components/admin/AdminComponents';
 import { Card } from '@/components/ui/Card';
 import { StaffNoteAction } from '@/components/admin/StaffNoteAction';
-import { staffGet, staffPost, useStaffViewer, viewerHasRole, StaffApiError } from '@/components/admin/useStaffRole';
-import { formatInrFromPaise, formatInr, formatIndiaDate, humanizeCode } from '@/lib/ui/format';
+import { staffPost, useStaffViewer, viewerHasRole } from '@/components/admin/useStaffRole';
+import { ListPage, ListPager, ListStates, ListToolbar } from '@/components/admin/list/AdminList';
+import { useAdminList } from '@/components/admin/list/useAdminList';
+import { Feedback, RecordLink } from '@/components/admin/list/cells';
+import { LISTS } from '@/lib/admin/lists/meta';
+import { recordLinks } from '@/lib/admin/record-links';
+import { formatInrFromPaise, formatIndiaDate, humanizeCode } from '@/lib/ui/format';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
 const DECIDE_ROLES = ['ADMIN', 'OPERATIONS', 'OPERATIONS_CHECKER'] as const; // tasks/[id] POST
 
-export default function AdminTasksPage() {
+function Tasks() {
   const viewer = useStaffViewer();
-  const [tasks, setTasks] = useState<any[] | null>(null);
-  const [error, setError] = useState<{ msg: string; forbidden: boolean } | null>(null);
+  const list = useAdminList(LISTS.tasks, '/api/v1/admin/tasks', 'tasks');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const [showDone, setShowDone] = useState(false);
-
-  const loadRequest = useCallback(() => {
-    staffGet('/api/v1/admin/tasks')
-      .then((j) => {
-        setError(null);
-        setTasks(Array.isArray(j.tasks) ? j.tasks : []);
-      })
-      .catch((e) => setError({ msg: e.message, forbidden: e instanceof StaffApiError && e.forbidden }));
-  }, []);
-  const load = useCallback(() => {
-    setError(null);
-    loadRequest();
-  }, [loadRequest]);
-  useEffect(loadRequest, [loadRequest]);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  // Phase 90: why an application is approved although its income was not checked, per task.
+  const [exceptions, setExceptions] = useState<Record<string, string>>({});
 
   const decide = async (taskId: string, action: string, notes: string) => {
     setBusyId(taskId);
     setNotice(null);
     try {
-      const j = await staffPost(`/api/v1/admin/tasks/${encodeURIComponent(taskId)}`, { action, notes });
-      setNotice({ kind: 'ok', text: `Task ${taskId}: ${humanizeCode(j.newStatus || action)}.` });
-      load();
+      const j = await staffPost(`/api/v1/admin/tasks/${encodeURIComponent(taskId)}`, { action, notes, incomeExceptionReason: action === 'APPROVE' ? exceptions[taskId]?.trim() || undefined : undefined });
+      setNotice({ ok: true, text: `Task ${taskId}: ${humanizeCode(j.newStatus || action)}.` });
+      list.reload();
     } catch (e) {
-      setNotice({ kind: 'err', text: e instanceof Error ? e.message : 'Request failed' });
+      setNotice({ ok: false, text: friendlyErrorMessage(e) });
     } finally {
       setBusyId(null);
     }
   };
-
   const canDecide = viewerHasRole(viewer, DECIDE_ROLES);
-  const open = (tasks || []).filter((t) => !t.resolvedAt);
-  const done = (tasks || []).filter((t) => t.resolvedAt);
-  const shown = showDone ? done : open;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <AdminPageHeader
         title="Application review tasks"
         description="Loan applications the scoring engine could not decide on its own. Read the reasons, then approve, reject or ask the borrower for more information. Every decision needs a note."
         breadcrumbs={[{ label: 'Application review tasks' }]}
       />
-      {notice && (
-        <p className={`text-sm rounded-lg p-2 ${notice.kind === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>{notice.text}</p>
-      )}
-      {error && <AdminErrorState title="Couldn't load the tasks" message={error.msg} forbidden={error.forbidden} onRetry={load} />}
-      {!error && tasks === null && <AdminLoadingSkeleton />}
-      {tasks && (
-        <div className="flex gap-2 text-sm">
-          <button type="button" onClick={() => setShowDone(false)} className={`px-3 py-1 rounded-full ${!showDone ? 'bg-[var(--bkc-primary)] text-white' : 'border border-[var(--bkc-rule)]'}`}>Open ({open.length})</button>
-          <button type="button" onClick={() => setShowDone(true)} className={`px-3 py-1 rounded-full ${showDone ? 'bg-[var(--bkc-primary)] text-white' : 'border border-[var(--bkc-rule)]'}`}>Done ({done.length})</button>
-        </div>
-      )}
-      {tasks && shown.length === 0 && (
-        <AdminEmptyState title={showDone ? 'No finished tasks yet' : 'Nothing waiting'} description={showDone ? 'Decided tasks appear here.' : 'No application is waiting for a manual decision.'} />
-      )}
+      <Feedback notice={notice} />
+      <ListToolbar list={list}><AdminCsvExportButton kind="review-tasks" {...list.exportProps} /></ListToolbar>
+      <ListStates list={list} empty={{ title: 'No tasks', description: 'No application has needed a manual decision.' }}>
       <div className="space-y-4">
-        {shown.map((t) => (
+        {list.rows.map((t: any) => (
           <Card key={t.id} className="p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-[var(--bkc-ink)]">
                   Application {t.applicationId} · {formatInrFromPaise(t.requestedAmountPaise, { always: true })} for {t.tenureMonths} months
                 </h2>
-                <p className="text-xs text-[var(--bkc-muted)]">
-                  Task {t.id} ·{' '}
-                  <Link href={`/admin/borrowers/${t.borrowerId}`} className="font-semibold text-[var(--bkc-primary)] hover:underline">
-                    borrower #{t.borrowerId}
-                  </Link>{' '}
-                  · raised {formatIndiaDate(t.createdAt, { withTime: true })}
-                </p>
+                <p className="text-xs text-[var(--bkc-muted)]">Task {t.id} · <RecordLink href={recordLinks.borrower(t.borrowerId)}>borrower {t.borrowerId}</RecordLink> · raised {formatIndiaDate(t.createdAt, { withTime: true })}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/admin/borrowers/${t.borrowerId}`}
-                  className="inline-flex items-center px-2.5 py-1 rounded-lg border border-[var(--bkc-rule)] text-xs font-semibold text-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-soft)]"
-                >
-                  Open borrower &amp; documents
-                </Link>
+                <RecordLink href={recordLinks.borrower(t.borrowerId)} className="inline-flex items-center rounded-lg border border-[var(--bkc-rule)] px-2.5 py-1 text-xs">Open borrower and documents</RecordLink>
                 <AdminStatusBadge status={t.status} />
               </div>
             </div>
             <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
               <div><dt className="text-xs text-[var(--bkc-muted)]">Score / grade</dt><dd>{t.score ?? '—'} / {t.riskGrade ?? '—'}</dd></div>
               <div><dt className="text-xs text-[var(--bkc-muted)]">Bureau score</dt><dd>{t.bureauScore ?? '—'}</dd></div>
-              <div><dt className="text-xs text-[var(--bkc-muted)]">Monthly income</dt><dd>{t.monthlyIncome != null ? formatInr(t.monthlyIncome, { always: true }) : '—'}</dd></div>
+              <div><dt className="text-xs text-[var(--bkc-muted)]">Monthly income</dt><dd>{t.monthlyIncomePaise != null ? `${formatInrFromPaise(t.monthlyIncomePaise, { always: true })} (${t.incomeChecked ? 'checked by staff' : 'declared, not checked'})` : 'Not given'}</dd></div>
               <div><dt className="text-xs text-[var(--bkc-muted)]">Debt to income</dt><dd>{t.foirPercentage != null ? `${t.foirPercentage}%` : '—'}</dd></div>
               <div><dt className="text-xs text-[var(--bkc-muted)]">Purpose</dt><dd>{humanizeCode(t.purpose)}</dd></div>
               <div><dt className="text-xs text-[var(--bkc-muted)]">Work</dt><dd>{humanizeCode(t.employmentType)}</dd></div>
@@ -136,6 +95,17 @@ export default function AdminTasksPage() {
             {(t.makerNotes || t.checkerNotes) && (
               <p className="text-sm text-[var(--bkc-muted)]">Notes: {[t.makerNotes, t.checkerNotes].filter(Boolean).join(' · ')}</p>
             )}
+            {!t.resolvedAt && canDecide && !t.incomeChecked && (
+              <label className="block text-xs font-medium text-[var(--bkc-muted)]">
+                The income has not been checked by staff. To approve anyway, write why (at least 10 characters)
+                <textarea
+                  value={exceptions[t.id] || ''}
+                  onChange={(e) => setExceptions((x) => ({ ...x, [t.id]: e.target.value }))}
+                  rows={2}
+                  className="mt-1 w-full rounded-lg border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-2 text-sm text-[var(--bkc-ink)]"
+                />
+              </label>
+            )}
             {!t.resolvedAt && canDecide && (
               <StaffNoteAction
                 label="Decision note"
@@ -155,6 +125,12 @@ export default function AdminTasksPage() {
           </Card>
         ))}
       </div>
+      </ListStates>
+      <ListPager list={list} />
     </div>
   );
+}
+
+export default function AdminTasksPage() {
+  return <ListPage><Tasks /></ListPage>;
 }

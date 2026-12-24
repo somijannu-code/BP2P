@@ -73,6 +73,7 @@ function toCsv(r: any): string {
     const c = r.complaints[k];
     rows.push(['Complaints (75(3))', `${label}: outstanding at start`, c.outstandingAtStart, '']);
     rows.push(['Complaints (75(3))', `${label}: received`, c.received, '']);
+    rows.push(['Complaints (75(3))', `${label}: reopened`, c.reopened, '']);
     rows.push(['Complaints (75(3))', `${label}: disposed of`, c.disposed, '']);
     rows.push(['Complaints (75(3))', `${label}: outstanding at end`, c.outstandingAtEnd, '']);
   }
@@ -207,19 +208,21 @@ export default function RegulatoryReturnsPage() {
               <Check ok={data.checks.complaints} label="Adds up" />
             </div>
             <table className="text-sm">
-              <thead><tr className="text-left text-[var(--bkc-muted)]"><th className={cell}>From</th><th className={cell}>Outstanding at start</th><th className={cell}>Received</th><th className={cell}>Disposed of</th><th className={cell}>Outstanding at end</th></tr></thead>
+              <thead><tr className="text-left text-[var(--bkc-muted)]"><th className={cell}>From</th><th className={cell}>Outstanding at start</th><th className={cell}>Received</th><th className={cell}>Reopened</th><th className={cell}>Disposed of</th><th className={cell}>Outstanding at end</th></tr></thead>
               <tbody>
                 {([['lenders', 'Lenders'], ['borrowers', 'Borrowers'], ['others', 'Others'], ['total', 'Total']] as const).map(([k, label]) => (
                   <tr key={k} className={k === 'total' ? 'font-semibold' : ''}>
                     <td className={cell}>{label}</td>
                     <td className={cell}>{data.complaints[k].outstandingAtStart}</td>
                     <td className={cell}>{data.complaints[k].received}</td>
+                    <td className={cell}>{data.complaints[k].reopened}</td>
                     <td className={cell}>{data.complaints[k].disposed}</td>
                     <td className={cell}>{data.complaints[k].outstandingAtEnd}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <p className="text-xs text-[var(--bkc-muted)]">Outstanding at start, plus received, plus reopened, less disposed of, is outstanding at end. A complaint reopened after an earlier quarter does not change that quarter&apos;s figures.</p>
           </Card>
 
           <Card className="p-4 space-y-1 text-sm">

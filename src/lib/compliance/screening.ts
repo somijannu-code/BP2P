@@ -12,6 +12,9 @@ import { PostgresConnectionManager } from '../../db/client';
 import { findSanctionsMatches } from './un-sanctions-refresh';
 import { RegulatoryExecutionGate } from '../safety/regulatory-gate';
 
+/** SHA-256 of an empty file: a source stamped with it was never loaded. */
+export const EMPTY_LIST_CHECKSUM = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+
 export type ScreeningSourceCode =
   | 'UNSC_OTHER' // other UN Security Council regimes in the consolidated list (Phase 72)
   | 'UNSC_1267'
@@ -139,7 +142,8 @@ export class AmlComplianceEngine {
     // 3. Database-Level Source Freshness & Availability Check
     try {
       const sourceRows = await db.query(
-        `SELECT source_code, refresh_status, last_refreshed_at, sha256_checksum
+        `SELECT source_code, refresh_status, last_refreshed_at, sha256_checksum,
+                EXISTS (SELECT 1 FROM aml_sanctions_entries e WHERE e.source_code = aml_screening_sources.source_code) AS has_entries
          FROM aml_screening_sources
          WHERE source_code IN ('UNSC_1267', 'UNSC_1988', 'UNSC_1718', 'MHA_UAPA');`
       );
@@ -214,6 +218,24 @@ export class AmlComplianceEngine {
             screeningMode: 'SANDBOX',
             timestamp: new Date().toISOString(),
             disclaimer: `FAIL-SAFE TRIGGERED: Source '${r.source_code}' last refreshed ${Math.round(ageMs / 3600000)}h ago (> 24h).`,
+          };
+        }
+
+        // Phase 93: a list that was never loaded, or has no entries, finds nobody. That is not a clear result.
+        if (!r.has_entries || String(r.sha256_checksum).trim() === EMPTY_LIST_CHECKSUM) {
+          return {
+            screeningRequestId: `REQ-EMPTY-${Date.now()}`,
+            participantId,
+            screeningType: 'SANCTIONS',
+            matchStatus: 'POTENTIAL_MATCH',
+            outcomeStatus: 'SOURCE_UNAVAILABLE',
+            confidenceScore: 0,
+            matchedDetails: [],
+            sourcesQueried: sources,
+            isSourceStale: true,
+            screeningMode: 'SANDBOX',
+            timestamp: new Date().toISOString(),
+            disclaimer: `FAIL-SAFE TRIGGERED: Sanctions source '${r.source_code}' has no entries loaded. Clearance prohibited.`,
           };
         }
       }

@@ -51,6 +51,22 @@ function OperationalControls({ controls }: { controls: any }) {
   );
 }
 
+// Phase 93: the server sends only the lines this role may see.
+function NeedsAttention({ items }: { items: Array<{ label: string; text: string; tone: 'ok' | 'warn' | 'bad'; href: string }> }) {
+  const cls = { ok: 'text-[var(--bkc-credit)]', warn: 'text-[var(--bkc-caution)]', bad: 'text-[var(--bkc-danger)]' };
+  return (
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2 text-sm">
+      <h2 className="text-base font-semibold">What needs attention</h2>
+      {items.map((i) => (
+        <div key={i.href} className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+          <span>{i.label}</span>
+          <Link href={i.href} className={`font-semibold underline-offset-2 hover:underline ${cls[i.tone]}`}>{i.text}</Link>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function AdminComplianceCentrePage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -108,6 +124,8 @@ export default function AdminComplianceCentrePage() {
         {data.complianceBoundaryNotice}
       </div>
       {msg && <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900">{msg}</div>}
+
+      {data.attention?.items?.length > 0 && <NeedsAttention items={data.attention.items} />}
 
       {data.controls && <OperationalControls controls={data.controls} />}
 

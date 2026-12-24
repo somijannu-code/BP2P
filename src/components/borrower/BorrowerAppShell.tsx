@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import { PortalShell, PortalNavGroup, PortalNavItem } from '@/components/layout/PortalShell';
 import { signOutAndRedirect } from '@/lib/client/csrf-headers';
+import { PhoneAlertsKeeper } from '@/components/notifications/PhoneAlertsSwitch';
 import { useI18n } from '@/lib/i18n/client';
+import { useOwnArea } from '@/lib/client/use-own-area';
 
 type T = ReturnType<typeof useI18n>['t'];
 
@@ -71,6 +73,7 @@ function buildNav(t: T) {
 }
 
 export function BorrowerAppShell({ children }: { children: React.ReactNode }) {
+  useOwnArea('/borrower');
   const [unread, setUnread] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
   const { t } = useI18n();
@@ -103,6 +106,7 @@ export function BorrowerAppShell({ children }: { children: React.ReactNode }) {
         await signOutAndRedirect('/login');
       }}
     >
+      <PhoneAlertsKeeper />
       {children}
     </PortalShell>
   );

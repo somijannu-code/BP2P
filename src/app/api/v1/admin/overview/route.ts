@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
+import { auditVisibleTo } from '@/lib/compliance/restricted-audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -94,6 +95,7 @@ export async function GET(req: NextRequest) {
       db.query<any>(`
         SELECT id, actor_id, actor_role, action_type, target_entity_type, target_entity_id, details, created_at
         FROM audit_events
+        WHERE ${auditVisibleTo(auth.role)}
         ORDER BY created_at DESC
         LIMIT 8;
       `),

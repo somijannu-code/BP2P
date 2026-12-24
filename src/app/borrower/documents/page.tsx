@@ -95,6 +95,7 @@ export default function BorrowerDocumentsPage() {
           <button type="button"
             onClick={fetchDocuments}
             disabled={loading}
+            aria-label={tp('Refresh')}
             className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[var(--bkc-primary)]' : ''}`} />
@@ -146,7 +147,7 @@ export default function BorrowerDocumentsPage() {
         </h4>
 
         {loading ? (
-          <div className="p-8 text-center text-slate-500 text-xs">
+          <div aria-busy="true" className="p-8 text-center text-slate-500 text-xs">
             <RefreshCw className="w-5 h-5 animate-spin mx-auto text-[var(--bkc-primary)] mb-2" />
             <span>{tp('Scanning vault indexes...')}</span>
           </div>
@@ -160,7 +161,7 @@ export default function BorrowerDocumentsPage() {
             {documents.map((doc) => (
               <div
                 key={doc.id}
-                className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 flex items-center justify-between gap-3 text-xs"
+                className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 flex flex-wrap items-center justify-between gap-3 text-xs"
               >
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-brand-100 dark:bg-brand-950/60 text-[var(--bkc-primary)] dark:text-brand-400">
@@ -177,7 +178,7 @@ export default function BorrowerDocumentsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
                     <Lock className="w-3 h-3" />
                     {tp('Encrypted')}

@@ -7,6 +7,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { MigrationRunner } from '../../src/db/migrate';
 import { UnderwritingEngine } from '../../src/lib/underwriting/engine';
 import path from 'path';
+import { backVerifiedIncomeWithChecks } from '../helpers/income-check-fixture';
 
 export async function runUnderwritingTests(): Promise<{ passed: number; failed: number; errors: string[] }> {
   let passed = 0;
@@ -66,6 +67,7 @@ export async function runUnderwritingTests(): Promise<{ passed: number; failed: 
     INSERT INTO loan_applications (id, borrower_id, product_id, requested_amount_paise, requested_tenure_months, loan_purpose, status) VALUES
     (603, 603, 'P2P_PROD', 5000000, 12, 'Business Expansion', 'SUBMITTED');
   `);
+  await backVerifiedIncomeWithChecks(db);
 
   // Test 1: Prime Borrower Auto-Approval (Grade A Scorecard)
   try {

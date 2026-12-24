@@ -5,6 +5,7 @@
 // Phase 22: Lender Commitment Workflow Foundation
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -148,6 +149,8 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     const isValidationError =
       err.message?.includes('exceeds') ||
       err.message?.includes('breach') ||

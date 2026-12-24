@@ -19,6 +19,7 @@ import { BorrowerApplicationService } from '../../src/lib/borrower/application';
 import { UnderwritingEngine } from '../../src/lib/underwriting/engine';
 import { MarketplaceService } from '../../src/lib/marketplace/service';
 import path from 'path';
+import { backVerifiedIncomeWithChecks } from '../helpers/income-check-fixture';
 
 export async function runSyntheticWorkflowTests(): Promise<{ passed: number; failed: number; errors: string[] }> {
   let passed = 0;
@@ -77,6 +78,7 @@ export async function runSyntheticWorkflowTests(): Promise<{ passed: number; fai
     (911, 0, 10000000, false),
     (912, 0, 5000000, false);
   `);
+  await backVerifiedIncomeWithChecks(db);
 
   try {
     // -------------------------------------------------------------------------

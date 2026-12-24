@@ -415,6 +415,7 @@ export async function runPhase20BorrowerLoanRequestTests(): Promise<{
         decision: 'APPROVE_FOR_NEXT_STAGE',
         notes: 'Independent check completed. Financial affordability and identity checks confirmed.',
         decisionReason: 'Application meets all Phase 20 eligibility and Model A criteria.',
+        incomeExceptionReason: 'Test: income not checked by staff; approved as a recorded exception.',
       },
       db
     );

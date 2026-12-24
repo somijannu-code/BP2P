@@ -1,103 +1,81 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
-import {
-  AdminPageHeader,
-  AdminStatCard,
-  AdminStatusBadge,
-  AdminErrorState,
-  AdminEmptyState,
-  AdminLoadingSkeleton,
-  adminLabel
-} from '@/components/admin/AdminComponents';
+import React from 'react';
+import { useSearchParams } from 'next/navigation';
+import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
+import { AdminPageHeader, AdminStatCard, AdminStatusBadge, adminLabel } from '@/components/admin/AdminComponents';
 import { LoanClosurePanel } from '@/components/admin/LoanClosurePanel';
 import { CoolingOffExitPanel } from '@/components/admin/CoolingOffExitPanel';
 import { WriteOffPanel } from '@/components/admin/WriteOffPanel';
-import { formatInr } from '@/lib/ui/format';
+import { ListPage, ListPager, ListTable, ListTabs, ListToolbar, type ListColumn } from '@/components/admin/list/AdminList';
+import { useAdminList } from '@/components/admin/list/useAdminList';
+import { Notice, RecordLink, Rupees, Sub, When } from '@/components/admin/list/cells';
+import { DPD_BUCKET_LABELS, LISTS } from '@/lib/admin/lists/meta';
+import { recordLinks } from '@/lib/admin/record-links';
+import { formatInrFromPaise, formatPersonName } from '@/lib/ui/format';
 
-export default function AdminServicingPage() {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
+const TABS = [{ key: 'loans', label: 'Loans' }, { key: 'installments', label: 'Instalments' }];
 
-  const loadRequest = useCallback(() => {
-    fetch('/api/v1/admin/servicing', { credentials: 'same-origin' })
-      .then(async (r) => {
-        const j = await r.json();
-        if (!r.ok || !j.success) throw { message: j.error || `HTTP ${r.status}`, forbidden: r.status === 403 || r.status === 401 };
-        setData(j);
-      })
-      .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
-      .finally(() => setLoading(false));
-  }, []);
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    return loadRequest();
-  }, [loadRequest]);
+const borrower: ListColumn<any> = { key: 'borrower', header: 'Borrower', cell: (s) => (<><RecordLink href={recordLinks.borrower(String(s.borrower_id))}>{formatPersonName(s.borrower_name) || `Customer ${s.borrower_id}`}</RecordLink><Sub>Customer {s.borrower_id}</Sub></>) };
+const agreement: ListColumn<any> = { key: 'agreement', header: 'Agreement', cell: (s) => <RecordLink href={recordLinks.agreement(s.agreement_number)}>{s.agreement_number}</RecordLink> };
 
-  useEffect(() => {
-    loadRequest();
-  }, [loadRequest]);
+const LOANS: ListColumn<any>[] = [
+  agreement, borrower,
+  { key: 'principal', header: 'Loan amount', sort: 'principal', align: 'right', cell: (s) => <Rupees paise={s.total_principal_paise} className="font-semibold" /> },
+  { key: 'total', header: 'Total to repay', align: 'right', cell: (s) => <Rupees paise={s.total_repayable_paise} /> },
+  { key: 'paid', header: 'Paid', align: 'right', cell: (s) => <Rupees paise={s.paid_total_paise} /> },
+  { key: 'outstanding', header: 'Still to pay', sort: 'outstanding', align: 'right', cell: (s) => <Rupees paise={s.outstanding_total_paise} /> },
+  { key: 'status', header: 'Status', cell: (s) => <AdminStatusBadge status={s.status} /> },
+  { key: 'started', header: 'Started', sort: 'started', cell: (s) => <When at={s.created_at} /> },
+];
 
-  if (loading) return <AdminLoadingSkeleton />;
-  if (error || !data) {
-    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
-  }
+const INSTALMENTS: ListColumn<any>[] = [
+  { ...agreement, cell: (i) => (<><RecordLink href={recordLinks.agreement(i.agreement_number)}>{i.agreement_number}</RecordLink><Sub>Instalment {i.installment_number}</Sub></>) },
+  borrower,
+  { key: 'due', header: 'Due', sort: 'due', cell: (i) => <When at={i.due_date} /> },
+  { key: 'amount', header: 'Amount', align: 'right', cell: (i) => <Rupees paise={i.total_installment_paise} className="font-semibold" /> },
+  { key: 'outstanding', header: 'Still to pay', sort: 'outstanding', align: 'right', cell: (i) => <Rupees paise={i.outstanding_total_paise} /> },
+  { key: 'late', header: 'How late', sort: 'late', cell: (i) => (i.dpd > 0 ? <><div className="whitespace-nowrap">{i.dpd} {i.dpd === 1 ? 'day' : 'days'}</div><Sub className="whitespace-nowrap">{DPD_BUCKET_LABELS[i.dpd_bucket]}</Sub></> : <Sub>Not late</Sub>) },
+  { key: 'status', header: 'Status', cell: (i) => <AdminStatusBadge status={i.status} /> },
+  { key: 'last', header: 'Last payment', cell: (i) => <When at={i.last_payment_date} /> },
+];
 
-  const summary = data.dashboard?.summary || {};
-  const schedules = data.schedules || [];
+function Repayments() {
+  const view = useSearchParams().get('view') === 'installments' ? 'installments' : 'loans';
+  // One hook per list keeps the figures on screen while switching; the key resets paging state between the two.
+  return <RepaymentList key={view} view={view} />;
+}
 
+function RepaymentList({ view }: { view: 'loans' | 'installments' }) {
+  const loans = view === 'loans';
+  const list = useAdminList(loans ? LISTS.schedules : LISTS.installments, '/api/v1/admin/servicing', loans ? 'schedules' : 'installments', loans ? undefined : { view: 'installments' });
+  const summary = list.data?.dashboard?.summary;
   return (
     <div className="space-y-6">
-      <AdminPageHeader
-        title="Repayments"
-        description="Repayment schedules and recorded payments, and closing loans that are fully repaid."
-        breadcrumbs={[{ label: 'Repayments' }]}
-      />
-
-      <LoanClosurePanel />
-
-      <CoolingOffExitPanel />
-      <WriteOffPanel />
-
-      <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
-        Sandbox: repayment data here is simulated and no real money moves. Escrow bank connection: <strong>{adminLabel(data.settlementTruthfulness?.escrowRailStatus)}</strong>. Real bank settlements recorded: {data.settlementTruthfulness?.actualBankSettlementsCount ?? 0}.
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <AdminStatCard label="Active Schedules" value={summary.totalActiveSchedules || 0} />
-        <AdminStatCard label="Total Scheduled Repayable" value={formatInr(Number(summary.totalActiveAgreementsPaise || 0) / 100)} />
-        <AdminStatCard label="Simulated Paid Total" value={formatInr(Number(summary.totalPaidPaise || 0) / 100)} />
-        <AdminStatCard label="Open Recon Exceptions" value={summary.totalOpenExceptions || 0} highlight={(summary.totalOpenExceptions || 0) > 0} />
-      </div>
-
-      {schedules.length === 0 ? (
-        <AdminEmptyState title="No repayment schedules yet" description="Schedules appear when loan servicing is initialized." />
-      ) : (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Agreement</th>
-                <th className="px-4 py-3">Principal / total</th>
-                <th className="px-4 py-3">Paid (simulated) / outstanding</th>
-                <th className="px-4 py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {schedules.map((s: any) => (
-                <tr key={s.id}>
-                  <td className="px-4 py-3 font-mono font-bold">{s.agreement_number}</td>
-                  <td className="px-4 py-3">{formatInr(Number(s.total_principal_paise) / 100)} / {formatInr(Number(s.total_repayable_paise) / 100)}</td>
-                  <td className="px-4 py-3">{formatInr(Number(s.paid_total_paise) / 100)} paid • {formatInr(Number(s.outstanding_total_paise) / 100)} due</td>
-                  <td className="px-4 py-3"><AdminStatusBadge status={s.status} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <AdminPageHeader title="Repayments" description="Repayment schedules and recorded payments, and closing loans that are fully repaid." breadcrumbs={[{ label: 'Repayments' }]} />
+      <Notice>Sandbox: repayments here are simulated and no real money moves. Escrow bank: {adminLabel(list.data?.settlementTruthfulness?.escrowRailStatus || 'NOT_INTEGRATED').toLowerCase()}.</Notice>
+      {summary && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <AdminStatCard label="Loans being repaid" value={summary.totalActiveSchedules || 0} />
+          <AdminStatCard label="Total to be repaid" value={formatInrFromPaise(summary.totalActiveAgreementsPaise, { always: true })} />
+          <AdminStatCard label="Paid so far (simulated)" value={formatInrFromPaise(summary.totalPaidPaise, { always: true })} />
+          <AdminStatCard label="Open record problems" value={summary.totalOpenExceptions || 0} highlight={(summary.totalOpenExceptions || 0) > 0} />
         </div>
       )}
+      <section aria-labelledby="repayment-list" className="space-y-4">
+        <h2 id="repayment-list" className="text-lg font-semibold text-[var(--bkc-ink)]">{loans ? 'All loans' : 'All instalments'}</h2>
+        <ListTabs label="What to show" tabs={TABS} current={view} />
+        <ListToolbar list={list}><AdminCsvExportButton kind={loans ? 'repayment-schedules' : 'instalments'} {...list.exportProps} /></ListToolbar>
+        <ListTable list={list} columns={loans ? LOANS : INSTALMENTS} rowKey={(r) => String(r.id)} empty={{ title: 'Nothing here yet', description: 'Repayment schedules start when a loan is paid out.' }} />
+        <ListPager list={list} />
+      </section>
+      <LoanClosurePanel />
+      <CoolingOffExitPanel />
+      <WriteOffPanel />
     </div>
   );
+}
+
+export default function AdminServicingPage() {
+  return <ListPage><Repayments /></ListPage>;
 }

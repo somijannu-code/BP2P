@@ -26,6 +26,10 @@ const ACTIVITY_LABEL: Record<string, string> = {
   TWO_STEP_DISABLED: 'Two-step sign-in turned off',
   SESSION_SIGNED_OUT_BY_USER: 'A device was signed out',
   OTHER_SESSIONS_SIGNED_OUT: 'Other devices signed out',
+  MOBILE_NUMBER_CHANGED: 'Mobile number confirmed or changed',
+  EMAIL_CHANGED: 'Sign-in email changed',
+  BANK_ACCOUNT_CHANGE_REQUESTED: 'Bank account change requested',
+  BANK_ACCOUNT_CHANGED: 'New bank account in use',
 };
 
 async function post(body: Record<string, unknown>) {
@@ -54,7 +58,7 @@ export default function AccountSecurityPanel() {
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
   const [code, setCode] = useState('');
   const [offForm, setOffForm] = useState({ open: false, password: '', code: '' });
-  const [rcForm, setRcForm] = useState({ open: false, password: '' });
+  const [rcForm, setRcForm] = useState({ open: false, password: '', code: '' });
   const [freshCodes, setFreshCodes] = useState<string[] | null>(null);
   const [copiedCodes, setCopiedCodes] = useState(false);
 
@@ -200,7 +204,7 @@ export default function AccountSecurityPanel() {
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
                 <span>{tpv('Recovery codes remaining: {n}', { n: Number(data.recoveryCodesRemaining ?? 0) })}</span>
-                <button type="button" className={`${btn} border border-slate-300 dark:border-slate-700 text-xs`} onClick={() => setRcForm({ open: !rcForm.open, password: '' })}>
+                <button type="button" className={`${btn} border border-slate-300 dark:border-slate-700 text-xs`} onClick={() => setRcForm({ open: !rcForm.open, password: '', code: '' })}>
                   {tp('Generate recovery codes')}
                 </button>
               </div>
@@ -208,17 +212,18 @@ export default function AccountSecurityPanel() {
                 <form className="space-y-2" onSubmit={(e) => {
                   e.preventDefault();
                   void run('rc', async () => {
-                    const r = await post({ action: 'GENERATE_RECOVERY_CODES', password: rcForm.password });
+                    const r = await post({ action: 'GENERATE_RECOVERY_CODES', password: rcForm.password, code: rcForm.code });
                     setFreshCodes(Array.isArray(r.codes) ? r.codes : []);
                     setCopiedCodes(false);
-                    setRcForm({ open: false, password: '' });
+                    setRcForm({ open: false, password: '', code: '' });
                     return tp('Recovery codes generated. Save them somewhere safe now — they will not be shown again.');
                   });
                 }}>
                   <input type="password" autoComplete="current-password" required value={rcForm.password} onChange={(e) => setRcForm({ ...rcForm, password: e.target.value })} className={input} aria-label={tp('Current password')} placeholder={tp('Current password')} />
+                  <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={rcForm.code} onChange={(e) => setRcForm({ ...rcForm, code: e.target.value.replace(/\D/g, '') })} className={`${input} max-w-[14rem] font-mono`} aria-label={tp('Code from your authenticator app')} placeholder={tp('Code from your authenticator app')} />
                   <div className="flex gap-2">
                     <button type="submit" disabled={busy === 'rc'} className={`${btn} bg-[var(--bkc-primary)] text-white text-xs`}>{tp('Create 10 codes')}</button>
-                    <button type="button" className={`${btn} border border-slate-300 dark:border-slate-700 text-xs`} onClick={() => setRcForm({ open: false, password: '' })}>{tp('Cancel')}</button>
+                    <button type="button" className={`${btn} border border-slate-300 dark:border-slate-700 text-xs`} onClick={() => setRcForm({ open: false, password: '', code: '' })}>{tp('Cancel')}</button>
                   </div>
                 </form>
               )}
@@ -263,7 +268,7 @@ export default function AccountSecurityPanel() {
               });
             }}>
               <input type="password" autoComplete="current-password" required value={offForm.password} onChange={(e) => setOffForm({ ...offForm, password: e.target.value })} className={input} aria-label={tp('Current password')} placeholder={tp('Current password')} />
-              <input inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={offForm.code} onChange={(e) => setOffForm({ ...offForm, code: e.target.value.replace(/\D/g, '') })} className={`${input} font-mono`} aria-label={tp('6-digit code')} placeholder="123456" />
+              <input autoComplete="one-time-code" maxLength={9} required value={offForm.code} onChange={(e) => setOffForm({ ...offForm, code: e.target.value.toUpperCase().replace(/[^0-9A-Z-]/g, '') })} className={`${input} font-mono`} aria-label={tp('6-digit code or a recovery code')} placeholder={tp('6-digit code or a recovery code')} />
               <div className="flex gap-2">
                 <button type="submit" disabled={busy === 'off'} className={`${btn} bg-rose-600 text-white`}>{tp('Turn off')}</button>
                 <button type="button" className={`${btn} border border-slate-300 dark:border-slate-700`} onClick={() => setOffForm({ open: false, password: '', code: '' })}>{tp('Cancel')}</button>

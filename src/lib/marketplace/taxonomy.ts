@@ -4,6 +4,8 @@
 // Complies with DPDP Act 2023 (§8) & RBI NBFC-P2P Master Directions 2025 (§40)
 // =============================================================================
 
+import type { IncomeDisclosureBasis } from './types';
+
 export const INDUSTRY_CATEGORIES = [
   'Technology & IT Services',
   'Banking & Financial Services',
@@ -101,4 +103,10 @@ export function mapOccupationToIndustry(occupationOrEmployer?: string | null): I
     return 'Media, Arts & Entertainment';
   }
   return 'General Services & Others';
+}
+
+/** Listings from before migration 077 have no stored basis: nobody could check an income then, so it was declared. */
+export function incomeDisclosureBasis(row: any): IncomeDisclosureBasis | null {
+  if (!row.borrower_income_bracket) return null;
+  return row.borrower_income_basis === 'DOCUMENTS_CHECKED' ? 'DOCUMENTS_CHECKED' : 'DECLARED';
 }

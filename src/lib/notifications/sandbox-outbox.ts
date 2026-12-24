@@ -7,12 +7,15 @@
 //   keyed hash for lookup — never in clear.
 // - Password-reset links and one-time codes are withheld before storage, so nobody reading the
 //   outbox can take over an account. Email-verification links are kept (tokens stay single-use
-//   and expire under the existing rules).
+//   and expire under the existing rules). So are codes that confirm a new mobile or email (Phase 89B):
+//   they work only inside the customer's own signed-in session, after their password, and sign nobody in.
 // - Kept 30 days; expired rows are purged on every write and on every read.
 // =============================================================================
 import { SecurityCrypto } from '../security/crypto';
 
 const RETENTION_DAYS = 30;
+/** Codes that only confirm a new contact (see above). Every other one-time code is withheld. */
+const CONTACT_CODE_TEMPLATES = new Set(['CONTACT_CHANGE_CODE']);
 const SECRET_TEMPLATES = new Set(['AUTH_PASSWORD_RESET', 'AUTH_RECOVERY', 'PASSWORD_RESET']);
 
 export function sandboxOutboxAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -32,11 +35,11 @@ export function withholdSecrets(body: string, opts: { templateCode: string; cont
   }
   // Any URL carrying a token-like query parameter (except email verification, which is single-use).
   if (!/VERIFICATION/i.test(opts.templateCode)) {
-    const next = text.replace(/https?:\/\/\S*[?&](token|code|otp|key|sig|signature)=\S+/gi, '[link withheld in the sandbox outbox]');
+    const next = text.replace(/https?:\/\/\S*[?&#](token|code|otp|key|sig|signature)=\S+/gi, '[link withheld in the sandbox outbox]');
     withheld = withheld || next !== text;
     text = next;
   }
-  if (opts.containsOtp) {
+  if (opts.containsOtp && !CONTACT_CODE_TEMPLATES.has(opts.templateCode)) {
     const next = text.replace(/\b\d{4,8}\b/g, '[code withheld]');
     withheld = withheld || next !== text;
     text = next;
@@ -67,6 +70,20 @@ export async function storeSandboxEmail(
   return true;
 }
 
+/** A text message that could not be sent because no SMS provider is set up. Sandbox only; marked as not sent. */
+export async function storeSandboxSms(
+  db: Db,
+  p: { deliveryUuid: string; participantId?: number | null; recipient: string; recipientMasked: string; templateCode: string; bodyText: string },
+  env: NodeJS.ProcessEnv = process.env
+): Promise<boolean> {
+  return storeSandboxEmail(db, {
+    ...p,
+    templateCode: `SMS_${p.templateCode}`,
+    subject: 'Text message (SMS), not sent',
+    bodyText: `[This text message was NOT sent. No SMS provider is set up, so the sandbox keeps a copy here.]\n\n${p.bodyText}`,
+  }, env);
+}
+
 export interface OutboxEntry {
   deliveryUuid: string;
   recipientMasked: string;
@@ -95,7 +112,12 @@ export async function listSandboxEmails(db: Db, opts: { limit?: number; recipien
      FROM sandbox_email_outbox ${where} ORDER BY created_at DESC, id DESC LIMIT $1;`,
     params
   );
-  return r.rows.map((row) => {
+  return mapOutboxRows(r.rows);
+}
+
+/** Decrypts stored messages for the staff view. */
+export function mapOutboxRows(rows: any[]): OutboxEntry[] {
+  return rows.map((row) => {
     let bodyText = '';
     try {
       bodyText = SecurityCrypto.decrypt({ ciphertextHex: row.body_ciphertext_hex, ivHex: row.body_iv_hex, authTagHex: row.body_auth_tag_hex });

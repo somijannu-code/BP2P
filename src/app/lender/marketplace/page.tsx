@@ -34,6 +34,8 @@ import { Amount } from '@/components/ui/Amount';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
+import { CompareProvider, CompareToggle } from '@/components/lender/CompareLoans';
+import { IncomeBasisNote } from '@/components/lender/IncomeBasisNote';
 import { INCOME_BRACKETS } from '@/lib/marketplace/taxonomy';
 import { useI18n } from '@/lib/i18n/client';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -228,6 +230,7 @@ export default function LenderMarketplacePage() {
 
   return (
     <WatchlistProvider>
+    <CompareProvider>
     <div className="space-y-6">
       {/* Page Header */}
       <LenderPageHeader
@@ -439,10 +442,11 @@ export default function LenderMarketplacePage() {
 
           <div>
             <label htmlFor="mk-income" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp('Borrower monthly income')}</label>
-            <SelectField id="mk-income" value={draftIncomeBand} onChange={(e) => setDraftIncomeBand(e.target.value)}>
+            <SelectField id="mk-income" aria-describedby="mk-income-note" value={draftIncomeBand} onChange={(e) => setDraftIncomeBand(e.target.value)}>
               <option value="ALL">{tp('Any income')}</option>
               {INCOME_BRACKETS.map((b) => <option key={b} value={b}>{b}</option>)}
             </SelectField>
+            <p id="mk-income-note" className="mt-1 text-xs text-[var(--bkc-muted)]">{tp('Each loan says whether the income was declared by the borrower or checked by Bankscart.')}</p>
           </div>
 
           <div>
@@ -494,28 +498,28 @@ export default function LenderMarketplacePage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-[var(--bkc-canvas)] border-b border-[var(--bkc-rule)] text-xs font-semibold text-[var(--bkc-muted)]">
                 <tr>
-                  <th className="px-4 py-3">
+                  <th className="px-2.5 py-3">
                     <button type="button" onClick={() => setSortBy('internal_score')} className="hover:text-[var(--bkc-ink)]">
                       {tp('Grade')}
                     </button>
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="px-2.5 py-3">
                     <button type="button" onClick={() => setSortBy('interest_rate_bps')} className="hover:text-[var(--bkc-ink)]">
                       {tp('Rate')} {sortBy === 'interest_rate_bps' ? '↓' : ''}
                     </button>
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="px-2.5 py-3">
                     <button type="button" onClick={() => setSortBy('tenure_months')} className="hover:text-[var(--bkc-ink)]">
                       {tp('Tenure')} {sortBy === 'tenure_months' ? '↑' : ''}
                     </button>
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="px-2.5 py-3">
                     <button type="button" onClick={() => setSortBy('funding_pct')} className="hover:text-[var(--bkc-ink)]">
                       {tp('% funded')} {sortBy === 'funding_pct' ? '↓' : ''}
                     </button>
                   </th>
-                  <th className="px-4 py-3">{tp('Closes on')}</th>
-                  <th className="px-4 py-3 text-right">{tp('Action')}</th>
+                  <th className="px-2.5 py-3">{tp('Closes on')}</th>
+                  <th className="px-2.5 py-3 text-right">{tp('Action')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--bkc-rule)]">
@@ -544,25 +548,26 @@ export default function LenderMarketplacePage() {
 
                   return (
                     <tr key={l.id} className="hover:bg-[var(--bkc-canvas)]/70">
-                      <td className="px-3.5 py-3.5">
+                      <td className="px-3 py-3.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <RiskGradeBadge grade={l.riskGrade || ''} compact />
                           <Link href={`/lender/marketplace/${l.id}`} className="font-bold text-[var(--bkc-ink)] hover:text-[var(--bkc-primary)] hover:underline whitespace-nowrap">
                             {borrowerCode}
                           </Link>
                           <WatchToggle listingId={String(l.id)} compact />
+                          <CompareToggle listing={l} />
                         </div>
                         <p className="text-xs text-[var(--bkc-muted)] mt-0.5 whitespace-nowrap">
                           {tp(purpose)} · {formatInr(targetPrincipal)}
                         </p>
                       </td>
-                      <td className="px-4 py-3.5 bkc-money text-[var(--bkc-credit)] whitespace-nowrap">
+                      <td className="px-2.5 py-3.5 bkc-money text-[var(--bkc-credit)] whitespace-nowrap">
                         {interestRate.toFixed(2)}{tp('% a year')}
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-[var(--bkc-ink)]">
+                      <td className="px-2.5 py-3.5 whitespace-nowrap text-[var(--bkc-ink)]">
                         {tenureMonths > 0 ? tpv('{n} months', { n: tenureMonths }) : '—'}
                       </td>
-                      <td className="px-4 py-3.5 min-w-[130px]">
+                      <td className="px-2.5 py-3.5 min-w-[110px]">
                         <div className="text-xs font-semibold text-[var(--bkc-ink)] mb-1">
                           {fundingPercent.toFixed(1)}{tp('% funded')}
                         </div>
@@ -570,10 +575,10 @@ export default function LenderMarketplacePage() {
                           <div className="bg-[var(--bkc-primary)] h-1.5 rounded-full" style={{ width: `${Math.min(fundingPercent, 100)}%` }} />
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-xs text-[var(--bkc-muted)]">
+                      <td className="px-2.5 py-3.5 whitespace-nowrap text-xs text-[var(--bkc-muted)]">
                         {l.expiresAt ? formatIndiaDate(l.expiresAt) : '—'}
                       </td>
-                      <td className="px-4 py-3.5 text-right">
+                      <td className="px-2.5 py-3.5 text-right">
                         {kycVerified === false ? (
                           <Link href="/lender/kyc" className="inline-flex rounded-lg border border-[var(--bkc-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-soft)] whitespace-nowrap">
                             {tp('Identity check')}
@@ -644,6 +649,7 @@ export default function LenderMarketplacePage() {
                       {borrowerCode}
                       <WatchToggle listingId={String(l.id)} compact />
                     </span>
+                    <CompareToggle listing={l} />
                   </div>
 
                   {/* Title & Purpose */}
@@ -656,6 +662,7 @@ export default function LenderMarketplacePage() {
                     </p>
                     <p className="text-sm text-ink-muted mt-0.5">
                       {l.borrowerIndustry ? tp(l.borrowerIndustry) : tp('Industry not disclosed')} · {l.borrowerIncomeBracket || tp('Income not assessed')}
+                      {l.borrowerIncomeBracket && <IncomeBasisNote basis={l.borrowerIncomeBasis} />}
                     </p>
                     {l.expiresAt && (
                       <p className="text-xs text-ink-muted mt-0.5">
@@ -780,6 +787,7 @@ export default function LenderMarketplacePage() {
         />
       )}
     </div>
+    </CompareProvider>
     </WatchlistProvider>
   );
 }

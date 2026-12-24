@@ -13,6 +13,7 @@ import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { WelcomeIllustration } from '@/components/ui/Illustrations';
 import { Toast } from '@/components/ui/Toast';
 import { resolvePostLoginRedirect } from '@/lib/auth/portal-routing';
+import { CUSTOMER_SIGN_IN_MESSAGE } from '@/lib/compliance/account-block-policy';
 import { LanguageSwitch, useI18n } from '@/lib/i18n/client';
 import { KeyRound, Loader2, Lock, ShieldCheck } from 'lucide-react';
 
@@ -110,6 +111,18 @@ export default function LoginPage() {
           : tp('The authentication code is incorrect or has expired. Enter the current 6-digit code.'));
         if (useRecovery) setRecoveryCode('');
         else setTotpCode('');
+        return;
+      }
+      // Phase 92: only reached after the right password (and code), so it reveals nothing to anyone else.
+      if (data.code === 'ACCOUNT_ACCESS_PAUSED') {
+        setError(tp(CUSTOMER_SIGN_IN_MESSAGE));
+        setStep('credentials');
+        setPassword('');
+        setTotpCode('');
+        return;
+      }
+      if (data.code === 'STAFF_AUTHENTICATOR_REQUIRED') {
+        setError(data.error);
         return;
       }
       if (res.status === 429) {

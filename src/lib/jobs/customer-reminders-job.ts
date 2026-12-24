@@ -1,12 +1,14 @@
 // =============================================================================
 // Phase 73: daily customer reminders — EMI due in 3 days and due today (borrowers), pay-in due today
 // (lenders). One run per Indian business date; each reminder is also de-duplicated per instalment or
-// pay-in, so a re-run never sends the same reminder twice. Sends messages only; never moves money.
+// pay-in, so a re-run never sends the same reminder twice. Phase 89B: also puts new bank accounts whose
+// 24-hour wait has ended into use and tells those customers. Never moves money.
 // =============================================================================
 import os from 'os';
 import { PostgresConnectionManager } from '@/db/client';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
 import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
+import { runDueBankChanges } from '@/lib/customer/bank-change';
 
 export const CUSTOMER_REMINDERS_JOB = 'CUSTOMER_REMINDERS';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,7 +38,8 @@ export async function runCustomerRemindersJob(opts: { businessDate?: string; hos
   }
   const runId = claim.rows[0].id;
   try {
-    const summary = await LifecycleHooks.dueReminders(businessDate);
+    const bankChanges = await runDueBankChanges(db);
+    const summary = { ...(await LifecycleHooks.dueReminders(businessDate)), bankAccountsActivated: bankChanges.activated };
     await db.query(`UPDATE scheduled_job_runs SET status = 'SUCCEEDED', finished_at = CURRENT_TIMESTAMP, result_summary = $2::jsonb WHERE id = $1;`, [runId, JSON.stringify(summary)]);
     return { outcome: 'SUCCEEDED', businessDate, attempt: Number(claim.rows[0].attempt), summary };
   } catch (err: any) {

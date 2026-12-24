@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import PDFDocument from 'pdfkit';
+import { isSandboxEnvironment } from '@/lib/public/sandbox';
 
 const FONT_DIR = path.join(process.cwd(), 'assets', 'fonts', 'geist');
 const REGULAR = path.join(FONT_DIR, 'Geist-Regular.ttf');
@@ -29,9 +30,7 @@ export interface PdfSpec {
   sandbox?: boolean;
 }
 
-export function isSandboxEnvironment(env: NodeJS.ProcessEnv = process.env): boolean {
-  return String(env.FINANCIAL_ENVIRONMENT || 'sandbox').toLowerCase() !== 'production';
-}
+export { isSandboxEnvironment };
 
 /** Renders the spec to a PDF buffer. Footer: reference, page n of m, SHA-256 of the content spec. */
 export function renderPdf(spec: PdfSpec): Promise<Buffer> {

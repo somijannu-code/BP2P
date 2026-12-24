@@ -10,6 +10,7 @@
 // =============================================================================
 
 import crypto from 'crypto';
+import { needsNewVerification } from '@/lib/compliance/kyc-refresh';
 import { PostgresConnectionManager } from '@/db/client';
 import { ProviderError } from '@/lib/providers/provider-http';
 import { evaluateKycProviderPilot } from '@/lib/kyc/providers/provider-pilot';
@@ -176,6 +177,8 @@ export class IdentityWorkflowService {
     if (!row) return viewFromRun(null);
     if (TERMINAL_RUN_STATUSES.has(row.status)) {
       if (row.status === 'completed' && !row.kyc_processed_at) await this.processQuietly(row.run_id, db, opts.client);
+      // Phase 93: a verified customer whose details changed since starts again. A new run ends this by verifying them.
+      else if (row.status === 'completed' && (await needsNewVerification(db, participantId))) return viewFromRun(null);
       const fresh = (await db.query('SELECT checks FROM identity_workflow_runs WHERE run_id = $1;', [row.run_id])).rows[0];
       return viewFromRun(
         {

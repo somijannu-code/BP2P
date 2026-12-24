@@ -7,7 +7,7 @@
 // Works with Slack/Teams incoming webhooks (they read the `text` field) or any JSON receiver.
 // =============================================================================
 
-export type AlertKind = 'API_INTERNAL_ERROR' | 'SCHEDULED_JOB_FAILED' | 'REDIS_FALLBACK';
+export type AlertKind = 'API_INTERNAL_ERROR' | 'SCHEDULED_JOB_FAILED' | 'REDIS_FALLBACK' | 'SCREEN_PROBLEM' | 'UNCAUGHT_SERVER_ERROR' | 'COMPLAINT_DEADLINE';
 
 const SAME_EVENT_WINDOW_MS = 5 * 60 * 1000;
 const HOURLY_CAP = 30;

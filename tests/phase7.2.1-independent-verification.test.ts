@@ -10,6 +10,7 @@
 //   Cryptographic Dependency Status: Document Vault AES-256-GCM & KMS Truth in Status
 // =============================================================================
 
+import { loadSyntheticSanctionsLists } from '../scripts/uat/synthetic-sanctions';
 import { PGlite } from '@electric-sql/pglite';
 import path from 'path';
 import { MigrationRunner } from '../src/db/migrate';
@@ -437,6 +438,9 @@ export async function runPhase721VerificationTests(): Promise<{ passed: number; 
     });
     assert(malformedRefresh.success === false, 'D.4: Malformed source content rejected');
     assert(malformedRefresh.status === 'REFRESH_FAILED', 'D.4b: Status marked REFRESH_FAILED on malformed body');
+
+    // Nobody is cleared against an empty list (Phase 93), so each list gets one made-up entry before the outcomes below.
+    await loadSyntheticSanctionsLists(db);
 
     // D.5: Stale source blocks CLEAR outcome in screenSanctions
     await db.query(`UPDATE aml_screening_sources SET refresh_status = 'ACTIVE', last_refreshed_at = CURRENT_TIMESTAMP;`);

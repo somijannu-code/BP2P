@@ -14,7 +14,7 @@ import crypto from 'crypto';
 import { PostgresConnectionManager, DatabaseClient } from '@/db/client';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { SandboxEscrowProvider } from '@/lib/escrow/sandbox-provider';
-import { maskAccountNumber } from '@/lib/escrow/mask';
+import { resolvePayoutAccount } from '@/lib/banking/payout-account';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
 import { RepaymentService } from '@/lib/servicing/repayment-service';
 import { addDays, dateStr } from '@/lib/funding/payin-service';
@@ -55,15 +55,8 @@ async function recordWriteOffRecovery(c: DatabaseClient, coll: any, paymentEvent
   }
 }
 
-export async function verifiedBank(c: DatabaseClient, participantId: string) {
-  const b = (await c.query(
-    `SELECT input_identifier_masked, normalized_result FROM verification_cases
-      WHERE participant_id = $1 AND verification_type = 'BANK_ACCOUNT' AND status = 'VERIFIED' ORDER BY updated_at DESC LIMIT 1;`, [participantId])).rows[0];
-  const nr = typeof b?.normalized_result === 'string' ? JSON.parse(b.normalized_result) : b?.normalized_result || {};
-  const ifsc = String(nr.ifscCode || '').toUpperCase();
-  if (!b || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) return null;
-  return { masked: maskAccountNumber(b.input_identifier_masked), ifsc };
-}
+/** The customer's verified account, or null. A requested change is used only after its waiting period (Phase 89B). */
+export const verifiedBank = (c: DatabaseClient, participantId: string) => resolvePayoutAccount(c, participantId);
 
 export class CollectionService {
   /**
@@ -172,16 +165,18 @@ export class CollectionService {
             beneficiaryAccount: bank.masked, beneficiaryIfsc: bank.ifsc, amountPaise: BigInt(po.amount_paise),
             idempotencyKey: `coll-pay-${po.attribution_uuid}`, notes: SANDBOX_COLLECTION_MARKER,
           });
+          // A retry gets the first transfer back, which may have gone to the account in use then: record that one.
+          const paidTo = String((await c.query(`SELECT beneficiary_account FROM escrow_transfer_requests WHERE request_uuid = $1;`, [t.requestUuid])).rows[0]?.beneficiary_account || bank.masked);
           if (t.status === 'SUCCESS') {
             const paid = (await c.query(
               `UPDATE p2p_collection_payouts SET status = 'PAID', beneficiary_account_masked = $2, escrow_request_uuid = $3, utr_number = $4, paid_on = $5, last_error = NULL,
-                  updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *;`, [po.id, bank.masked, t.requestUuid, t.utrNumber || null, istBusinessDate()])).rows[0];
+                  updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *;`, [po.id, paidTo, t.requestUuid, t.utrNumber || null, istBusinessDate()])).rows[0];
             await postLenderRepaymentPaid(c, paid, po.attribution_uuid);
             summary.paid++;
           } else {
             const st = t.status === 'FAILED' ? 'FAILED' : 'UNKNOWN';
             await c.query(`UPDATE p2p_collection_payouts SET status = $2, beneficiary_account_masked = $3, escrow_request_uuid = $4, last_error = $5, updated_at = CURRENT_TIMESTAMP WHERE id = $1;`,
-              [po.id, st, bank.masked, t.requestUuid, (t.failureReason || t.status).slice(0, 300)]);
+              [po.id, st, paidTo, t.requestUuid, (t.failureReason || t.status).slice(0, 300)]);
             if (st === 'FAILED') summary.failed++; else summary.unknown++;
           }
         });

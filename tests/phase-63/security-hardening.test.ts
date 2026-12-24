@@ -98,7 +98,7 @@ export async function runPhase63Tests(): Promise<SuiteResult> {
     check('63.7 operations maker cannot resolve underwriting manual reviews (403); checker passes the role gate', tm.status === 403 && tc.status !== 403 && tc.status !== 401, { maker: tm.status, checker: tc.status });
     const lm = await call(listingAction, '/api/v1/admin/marketplace/999999', maker.token, { action: 'PUBLISH' }, { id: '999999' });
     const lc = await call(listingAction, '/api/v1/admin/marketplace/999999', checker.token, { action: 'PUBLISH' }, { id: '999999' });
-    check('63.8 operations maker cannot publish/pause listings (403); checker passes the role gate', lm.status === 403 && lc.status !== 403 && lc.status !== 401, { maker: lm.status, checker: lc.status });
+    check('63.8 the one-person publish route is gone: a maker is refused (403) and a checker is told it is retired (410)', lm.status === 403 && lc.status === 410 && lc.json?.code === 'ENDPOINT_RETIRED', { maker: lm.status, checker: lc.status });
   } catch (e: any) {
     check('63.x unexpected error', false, String(e?.message || e));
   } finally {

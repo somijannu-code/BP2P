@@ -1,9 +1,10 @@
 // =============================================================================
 // Phase 21 Workstream N: Controlled Staff & Access Control API
 // GET   /api/v1/admin/staff -> Staff directory, role matrix, active session counts & recent auth history
-// POST  /api/v1/admin/staff -> ADMIN-only provision new privileged account or trigger password recovery
-// PATCH /api/v1/admin/staff -> ADMIN-only role change (delegated to StagingAuthService), activation, session revocation,
-//                               display name (Phase 65P: SET_DISPLAY_NAME; staff only; audit-logged)
+// POST  /api/v1/admin/staff -> ADMIN-only: ask for a new staff member to be invited (Phase 92), or email a password reset
+// PATCH /api/v1/admin/staff -> ADMIN-only. Role change and turning an account back on create a request that a different
+//                               person approves (Phase 92); suspend, sign out and display name are immediate.
+// No admin ever sets or sees a colleague's password or authenticator key.
 // =============================================================================
 
 import { redactInternal } from '@/lib/http/safe-error';
@@ -12,20 +13,28 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { ADMIN_ROLE_DEFINITIONS, AdminRbacService } from '@/lib/admin/admin-rbac';
 import { StagingAuthService } from '@/lib/auth/staging-auth-service';
-import { UserRole } from '@/lib/auth/rbac';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
 import { normalizeDisplayName } from '@/lib/admin/staff-names';
+import { AccessRequests, accessSchemaReady, eligibleApprovers } from '@/lib/staff/access-requests';
+import { StaffSetupLinks, assertEmailUnused } from '@/lib/staff/setup-links';
+import { accessErrorResponse, NO_STORE } from '@/lib/staff/http';
+import { staffActor } from '@/lib/staff/tx';
 
 function invalidName(err: unknown) {
   const msg = err instanceof Error ? err.message : '';
   return /^INVALID_DISPLAY_NAME/.test(msg) ? NextResponse.json({ success: false, code: 'INVALID_DISPLAY_NAME', error: redactInternal(msg) }, { status: 400 }) : null;
 }
 
+/** Refused permissions keep the admin portal's usual answer; everything else uses the staff-access mapping. */
+function staffError(err: any) {
+  return /^(ADMIN_RBAC_DENIED|CSRF_)/.test(String(err?.message || '')) ? AdminRbacService.handleError(err) : accessErrorResponse(err);
+}
+
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    await AdminRbacService.authorize(req, 'VIEW_STAFF_DIRECTORY');
+    const auth = await AdminRbacService.authorize(req, 'VIEW_STAFF_DIRECTORY');
     const db = await PostgresConnectionManager.getClient();
 
     const staffRes = await db.query<any>(
@@ -43,12 +52,20 @@ export async function GET(req: NextRequest) {
        LIMIT 25;`
     );
 
+    const viewer = staffActor(req, auth);
+    const schemaReady = await accessSchemaReady(db);
     return NextResponse.json({
       success: true,
       staff: staffRes.rows,
       roleMatrix: Object.values(ADMIN_ROLE_DEFINITIONS),
       accessHistory: accessHistoryRes.rows,
-    });
+      schemaReady,
+      viewerId: String(viewer.userId),
+      emailConfigured: isEmailDeliveryConfigured(),
+      setupLinks: schemaReady ? await StaffSetupLinks.listOpen(db) : [],
+      // Who could approve a request made by this viewer, so the screen can say when nobody can.
+      approvers: await eligibleApprovers(db, 'STAFF_ROLE_CHANGE', [viewer.userId], false, viewer.userId),
+    }, { headers: NO_STORE });
   } catch (err: any) {
     return AdminRbacService.handleError(err);
   }
@@ -68,7 +85,8 @@ export async function POST(req: NextRequest) {
       if (!email) {
         return NextResponse.json({ success: false, error: 'INVALID_INPUT: email is required.' }, { status: 400 });
       }
-      const res = await authService.requestPasswordRecovery(email);
+      const known = await db.query(`SELECT 1 FROM auth_users WHERE LOWER(email) = $1 AND role NOT IN ('BORROWER', 'LENDER');`, [email]);
+      const res = known.rows.length ? await authService.requestPasswordRecovery(email) : { issued: false };
       await recordAdminAuditEvent({
         auth,
         actionType: 'STAFF_RECOVERY_INITIATED',
@@ -97,46 +115,17 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const email = String(body.email || '').trim().toLowerCase();
-    const password = String(body.password || '');
-    const role = String(body.role || '').toUpperCase() as UserRole;
-    let displayName: string | null = null;
-    try { displayName = normalizeDisplayName(body.displayName); } catch (e) { return invalidName(e)!; }
-
-    const created = await authService.provisionPrivilegedAccount({
-      email,
-      password,
-      role,
-      enableMfa: Boolean(body.enableMfa),
-      actorAuth: auth,
-    });
-
-    if (displayName) {
-      await db.query(`UPDATE auth_users SET display_name = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2;`, [displayName, created.user.id]);
+    if (action !== 'INVITE' && action !== 'PROVISION') {
+      return NextResponse.json({ success: false, code: 'INVALID_ACTION', error: 'Unknown action.' }, { status: 400 });
     }
-    await recordAdminAuditEvent({
-      auth,
-      actionType: 'STAFF_ACCOUNT_PROVISIONED',
-      targetEntityType: 'AUTH_USER',
-      targetEntityId: String(created.user.id),
-      details: { role: created.user.role, mfaEnabled: created.user.mfa_enabled, displayName },
-      client: db,
-    });
-
-    return NextResponse.json(
-      {
-        success: true,
-        user: { ...created.user, display_name: displayName },
-        // Phase 89 (A7): Return authenticator enrollment details ONCE at creation so the new staff
-        // member can set up MFA and sign in. Never written to logs or audit events.
-        mfaEnrollment: created.mfaSecret
-          ? { secret: created.mfaSecret, otpAuthUri: created.otpAuthUri || null }
-          : null,
-      },
-      { status: 201 }
-    );
+    await assertEmailUnused(db, String(body.email || ''));
+    if (body.password !== undefined) {
+      throw new Error("PASSWORD_NOT_ACCEPTED: Staff choose their own password from the link they receive. Don't send one here.");
+    }
+    const request = await AccessRequests.inviteStaff(staffActor(req, auth), body);
+    return NextResponse.json({ success: true, pendingApproval: true, request }, { status: 202, headers: NO_STORE });
   } catch (err: any) {
-    return AdminRbacService.handleError(err);
+    return staffError(err);
   }
 }
 
@@ -144,7 +133,6 @@ export async function PATCH(req: NextRequest) {
   try {
     const auth = await AdminRbacService.authorize(req, 'MANAGE_STAFF_ROLES');
     const db = await PostgresConnectionManager.getClient();
-    const authService = new StagingAuthService(db);
 
     const body = await req.json().catch(() => ({}));
     const targetAuthUserId = Number(body.targetAuthUserId);
@@ -157,63 +145,19 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    const actor = staffActor(req, auth);
+    const byRequest = (request: unknown) => NextResponse.json({ success: true, pendingApproval: true, request }, { status: 202, headers: NO_STORE });
+
     if (action === 'ASSIGN_ROLE') {
-      const newRole = String(body.role || '').toUpperCase() as UserRole;
-      if (!AdminRbacService.isPrivilegedStaffRole(newRole)) {
-        return NextResponse.json(
-          { success: false, code: 'INVALID_ROLE', error: `INVALID_ROLE: '${newRole}' is not a valid staff role.` },
-          { status: 400 }
-        );
-      }
-      const updated = await authService.assignRoleByAdmin({
-        actorAuth: auth,
-        targetAuthUserId,
-        newRole,
-      });
-      await recordAdminAuditEvent({
-        auth,
-        actionType: 'STAFF_ROLE_UPDATED',
-        targetEntityType: 'AUTH_USER',
-        targetEntityId: String(targetAuthUserId),
-        details: { newRole },
-        client: db,
-      });
-      return NextResponse.json({ success: true, user: updated });
+      return byRequest(await AccessRequests.changeRole(actor, { targetAuthUserId, role: body.role, reason: body.reason }));
     }
 
     if (action === 'UPDATE_STATUS') {
-      const nextStatus = String(body.status || '').toUpperCase();
-      if (!['ACTIVE', 'SUSPENDED', 'DISABLED'].includes(nextStatus)) {
-        return NextResponse.json(
-          { success: false, code: 'INVALID_STATUS', error: 'INVALID_STATUS: Status must be ACTIVE, SUSPENDED, or DISABLED.' },
-          { status: 400 }
-        );
+      if (String(body.status || '').toUpperCase() === 'ACTIVE') {
+        return byRequest(await AccessRequests.reactivate(actor, { targetAuthUserId, reason: body.reason }));
       }
-      if (auth.authUserId && Number(auth.authUserId) === targetAuthUserId && nextStatus !== 'ACTIVE') {
-        return NextResponse.json(
-          { success: false, code: 'SELF_STATUS_LOCK_FORBIDDEN', error: 'SELF_ROLE_MODIFICATION_FORBIDDEN: Administrators cannot disable or suspend themselves.' },
-          { status: 400 }
-        );
-      }
-      const upd = await db.query<any>(
-        `UPDATE auth_users SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND role NOT IN ('BORROWER', 'LENDER') RETURNING id, email, role, status;`,
-        [nextStatus, targetAuthUserId]
-      );
-      if (upd.rows.length === 0) {
-        return NextResponse.json({ success: false, error: 'NOT_FOUND: Staff user not found.' }, { status: 404 });
-      }
-      if (nextStatus !== 'ACTIVE') {
-        await authService.revokeAllUserSessions(targetAuthUserId, `ADMIN_${nextStatus}`);
-      }
-      await recordAdminAuditEvent({
-        auth,
-        actionType: 'STAFF_STATUS_CHANGED',
-        targetEntityType: 'AUTH_USER',
-        targetEntityId: String(targetAuthUserId),
-        details: { newStatus: nextStatus },
-        client: db,
-      });
-      return NextResponse.json({ success: true, user: upd.rows[0] });
+      const user = await AccessRequests.suspendStaff(actor, { targetAuthUserId, status: body.status, reason: body.reason });
+      return NextResponse.json({ success: true, user });
     }
 
     if (action === 'SET_DISPLAY_NAME') {
@@ -239,15 +183,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (action === 'REVOKE_SESSIONS') {
-      await authService.revokeAllUserSessions(targetAuthUserId, 'ADMIN_FORCED_REVOCATION');
-      await recordAdminAuditEvent({
-        auth,
-        actionType: 'STAFF_SESSIONS_REVOKED',
-        targetEntityType: 'AUTH_USER',
-        targetEntityId: String(targetAuthUserId),
-        client: db,
-      });
-      return NextResponse.json({ success: true, message: 'All active sessions revoked for target staff user.' });
+      const revokedCount = await AccessRequests.signOutStaff(actor, { targetAuthUserId, reason: body.reason });
+      return NextResponse.json({ success: true, revokedCount });
     }
 
     return NextResponse.json(
@@ -255,6 +192,6 @@ export async function PATCH(req: NextRequest) {
       { status: 400 }
     );
   } catch (err: any) {
-    return AdminRbacService.handleError(err);
+    return staffError(err);
   }
 }

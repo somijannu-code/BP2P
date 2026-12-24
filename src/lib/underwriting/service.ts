@@ -11,6 +11,7 @@ import { getDb, DatabaseClient } from '../../db/client';
 import { VerificationService } from '../kyc/verification-service';
 import { AffordabilityCalculator } from './affordability';
 import { UnderwritingRuleEngine } from './rule-engine';
+import { loadIncomeState } from '../income/income-state';
 import {
   BorrowerFinancialProfile,
   BorrowerIncomeSource,
@@ -65,6 +66,11 @@ export class UnderwritingService {
       [profileId]
     );
 
+    // Phase 90: "checked" comes from a confirmed two-person income check, never from the stored status alone.
+    const participantId = row.participant_id
+      ?? (await db.query<any>('SELECT participant_id FROM auth_users WHERE id = $1', [authUserId])).rows[0]?.participant_id;
+    const income = await loadIncomeState(db, participantId);
+
     return {
       id: row.id,
       authUserId: Number(row.auth_user_id),
@@ -81,7 +87,8 @@ export class UnderwritingService {
       monthlyRentOrMortgagePaise: BigInt(row.monthly_rent_or_mortgage_paise || 0),
       monthlyOtherExpensesPaise: BigInt(row.monthly_other_expenses_paise || 0),
       dependentsCount: Number(row.dependents_count || 0),
-      incomeVerificationStatus: row.income_verification_status,
+      incomeVerificationStatus: income?.verified ? income.verificationStatus : row.income_verification_status === 'REJECTED' ? 'REJECTED' : 'SELF_DECLARED',
+      verifiedNetMonthlyIncomePaise: income?.verifiedPaise ?? undefined,
       declaredOtherP2pOutstandingPaise: row.declared_other_p2p_outstanding_paise
         ? BigInt(row.declared_other_p2p_outstanding_paise)
         : 0n,
@@ -248,6 +255,12 @@ export class UnderwritingService {
         monthly_rent_or_mortgage_paise = EXCLUDED.monthly_rent_or_mortgage_paise,
         monthly_other_expenses_paise = EXCLUDED.monthly_other_expenses_paise,
         dependents_count = EXCLUDED.dependents_count,
+        -- Phase 90: a changed income or employer is a new declaration; the old check no longer covers it.
+        income_verification_status = CASE
+          WHEN borrower_financial_profiles.net_monthly_income_paise = EXCLUDED.net_monthly_income_paise
+           AND borrower_financial_profiles.employment_type = EXCLUDED.employment_type
+           AND LOWER(BTRIM(COALESCE(borrower_financial_profiles.employer_name, ''))) = LOWER(BTRIM(COALESCE(EXCLUDED.employer_name, '')))
+          THEN borrower_financial_profiles.income_verification_status ELSE 'SELF_DECLARED' END,
         declared_other_p2p_outstanding_paise = EXCLUDED.declared_other_p2p_outstanding_paise,
         p2p_borrowing_declaration_status = EXCLUDED.p2p_borrowing_declaration_status,
         p2p_borrowing_declaration_text = EXCLUDED.p2p_borrowing_declaration_text,
@@ -530,10 +543,14 @@ export class UnderwritingService {
     }
 
     // 2. Fetch Borrower Financial Profile and Liabilities
-    const profile = await this.getFinancialProfile(app.authUserId, db);
-    if (!profile) {
+    const declaredProfile = await this.getFinancialProfile(app.authUserId, db);
+    if (!declaredProfile) {
       throw new Error('Financial profile not found for this applicant.');
     }
+    // Phase 90: once staff have checked the income, every rule uses the checked figure, not the declared one.
+    const profile: BorrowerFinancialProfile = declaredProfile.verifiedNetMonthlyIncomePaise
+      ? { ...declaredProfile, netMonthlyIncomePaise: declaredProfile.verifiedNetMonthlyIncomePaise }
+      : declaredProfile;
 
     // 3. Fetch Verification States from Phase 18 Foundation
     let kycVerified = false;

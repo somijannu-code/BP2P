@@ -184,10 +184,11 @@ export default function DpdpPrivacyPanel() {
           )}
 
           <div className="space-y-2 text-xs">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300">
+            <label htmlFor="privacy-reason" className="block font-semibold text-slate-700 dark:text-slate-300">
               {tp('What do you need? (for a correction or erasure)')}
             </label>
             <textarea
+              id="privacy-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               rows={2}

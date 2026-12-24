@@ -231,6 +231,17 @@ export class DashboardService {
          AND (sc.current_dpd > 0 OR sc.case_status != 'STANDARD_SERVICING')
        ORDER BY sc.current_dpd DESC LIMIT 50;`
     );
+    // Phase 95: totals cover every case and exception, not only the 50 listed here.
+    const totalsRes = await client.query<any>(
+      `SELECT sc.dpd_bucket, COUNT(*)::int AS cases, COALESCE(SUM(sc.total_overdue_paise), 0)::text AS overdue_paise
+       FROM p2p_servicing_cases sc
+       JOIN p2p_loan_agreements a ON sc.agreement_id = a.id
+       WHERE a.status NOT IN ('CANCELLED', 'EXPIRED', 'INVALIDATED', 'REJECTED', 'SUPERSEDED')
+         AND sc.case_status NOT IN ('CLOSED', 'RESOLVED')
+         AND (sc.current_dpd > 0 OR sc.case_status != 'STANDARD_SERVICING')
+       GROUP BY sc.dpd_bucket;`
+    );
+    const openExceptionsTotal = Number((await client.query<any>(`SELECT COUNT(*)::int AS n FROM p2p_reconciliation_exceptions WHERE status = 'OPEN';`)).rows[0]?.n || 0);
 
     let totalOverdue = 0n;
     const dpdDistribution: Record<DpdBucket, number> = {
@@ -244,11 +255,14 @@ export class DashboardService {
       SETTLED: 0,
     };
 
+    for (const t of totalsRes.rows) {
+      totalOverdue += BigInt(t.overdue_paise);
+      dpdDistribution[t.dpd_bucket as DpdBucket] = Number(t.cases);
+    }
+
     const overdueCases = casesRes.rows.map((row: any) => {
       const overduePaise = BigInt(row.total_overdue_paise);
-      totalOverdue += overduePaise;
       const bucket = row.dpd_bucket as DpdBucket;
-      dpdDistribution[bucket] = (dpdDistribution[bucket] || 0) + 1;
       return {
         id: BigInt(row.id),
         case_uuid: row.case_uuid,
@@ -294,7 +308,7 @@ export class DashboardService {
         totalActiveAgreementsPaise: BigInt(stats.total_active_amount),
         totalPaidPaise: BigInt(stats.total_paid),
         totalOverduePaise: totalOverdue,
-        totalOpenExceptions: openExceptions.length,
+        totalOpenExceptions: openExceptionsTotal,
         dpdDistribution,
       },
       overdueCases,

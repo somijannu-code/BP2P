@@ -24,6 +24,7 @@ import { POST as loginPOST } from '../../src/app/api/v1/auth/login/route';
 import { POST as logoutPOST } from '../../src/app/api/v1/auth/logout/route';
 import { GET as sessionGET, POST as sessionRotatePOST } from '../../src/app/api/v1/auth/session/route';
 import { POST as assignRolePOST } from '../../src/app/api/v1/auth/admin/assign-role/route';
+import { POST as decisionPOST } from '../../src/app/api/v1/admin/access-requests/[id]/decision/route';
 import { GET as adminAnalyticsGET } from '../../src/app/api/v1/admin/analytics/route';
 import { GET as adminIntegrationsGET } from '../../src/app/api/v1/admin/integrations/route';
 import { GET as servicingLoansGET } from '../../src/app/api/v1/servicing/loans/route';
@@ -364,22 +365,47 @@ export async function runPhase13AuthSecurityTests(): Promise<{
     );
     assert.strictEqual(unauthServicing.status, 401);
 
-    // Admin promotes a target user to GRO and revokes old sessions
+    // Phase 92: this used to turn a lender's login into a staff login on one administrator's word. A customer can never
+    // be given a staff role, and a staff role change needs a second person before anything happens.
     const targetReg = await authService.registerCustomer({
       email: `gro.candidate.${suffix}@staging.example.in`,
       password: 'GroCandidatePass#2026!',
       role: 'LENDER',
     });
-    const assignRes = await assignRolePOST(
+    const askRole = (token: string, targetAuthUserId: number, role: string) => assignRolePOST(
       makeReq('http://localhost:3000/api/v1/auth/admin/assign-role', {
         method: 'POST',
-        headers: { authorization: `Bearer ${adminToken}` },
-        body: { targetAuthUserId: targetReg.user.id, role: 'GRO' },
+        headers: { authorization: `Bearer ${token}` },
+        body: { targetAuthUserId, role, reason: 'Synthetic role change for the test.' },
       })
     );
-    assert.strictEqual(assignRes.status, 200);
-    const assignJson = await assignRes.json();
-    assert.strictEqual(assignJson.user.role, 'GRO');
+    assert.strictEqual((await askRole(adminToken, targetReg.user.id, 'GRO')).status, 404);
+    const staffMember = async (label: string, role: 'KYC_OFFICER' | 'COMPLIANCE') => {
+      const email = `${label}.${suffix}@staging.example.in`;
+      const password = 'StaffCandidate#2026!';
+      const made = await authService.provisionPrivilegedAccount({ email, password, role, enableMfa: true, allowBootstrap: true });
+      const session = await authService.login({ email, password, totpCode: TotpMfa.generateCode(made.mfaSecret!) });
+      return { id: made.user.id, token: session.token! };
+    };
+    const candidate = await staffMember('role.candidate', 'KYC_OFFICER');
+    const approver = await staffMember('role.approver', 'COMPLIANCE');
+    const roleOf = async (id: number) => (await db.query<{ role: string }>(`SELECT role FROM auth_users WHERE id = $1;`, [id])).rows[0].role;
+    const assignRes = await askRole(adminToken, candidate.id, 'GRO');
+    assert.strictEqual(assignRes.status, 202);
+    const requestId = String((await assignRes.json()).request.id);
+    assert.strictEqual(await roleOf(candidate.id), 'KYC_OFFICER');
+    const decide = (token: string) => decisionPOST(
+      makeReq(`http://localhost:3000/api/v1/admin/access-requests/${requestId}/decision`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+        body: { decision: 'APPROVE', reason: 'Checked with the team lead.' },
+      }),
+      { params: Promise.resolve({ id: requestId }) }
+    );
+    assert.strictEqual((await decide(adminToken)).status, 403);
+    assert.strictEqual((await decide(approver.token)).status, 200);
+    assert.strictEqual(await roleOf(candidate.id), 'GRO');
+    assert.strictEqual(await roleOf(targetReg.user.id), 'LENDER');
   });
 
   // 10. CSRF Protection on cookie-authenticated mutations

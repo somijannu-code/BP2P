@@ -23,6 +23,7 @@ import { StatTile } from '@/components/ui/StatTile';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonList } from '@/components/ui/Skeleton';
+import { AddToCalendar } from '@/components/calendar/AddToCalendar';
 import { useI18n } from '@/lib/i18n/client';
 
 const rs = (paise: string | number | null | undefined) => formatInr(Number(paise || 0) / 100);
@@ -89,6 +90,8 @@ export default function LenderLoansPage() {
         title={tr('l.inv.title')}
         description={tr('l.inv.description')}
         actions={
+          <div className="flex items-center gap-2">
+          {active.length > 0 && <AddToCalendar kind="lender" href="/api/v1/lender/calendar" />}
           <button
             type="button"
             onClick={load}
@@ -98,6 +101,7 @@ export default function LenderLoansPage() {
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
           </button>
+          </div>
         }
       />
 

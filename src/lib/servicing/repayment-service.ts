@@ -42,6 +42,7 @@ import {
 } from './chronology-reconciliation-service';
 import { ServicingEvidenceStorage } from './evidence-storage';
 import { indiaDate } from '@/lib/time/india-date';
+import { istBusinessDate } from '@/lib/servicing/date-utils';
 
 export interface RecordPaymentParams {
   agreementId: bigint;
@@ -917,7 +918,7 @@ export class RepaymentService {
       const restoredOutTotal = BigInt(installmentRow.total_installment_paise) - restoredPaidTotal;
 
       // Calculate restored DPD and bucket
-      const asOfStr = new Date().toISOString().split('T')[0];
+      const asOfStr = istBusinessDate();
       const dueDateStr = typeof installmentRow.due_date === 'string'
         ? installmentRow.due_date.split('T')[0]
         : (indiaDate(installmentRow.due_date) as string);

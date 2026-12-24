@@ -151,3 +151,47 @@ jobs:
         run: npx tsx scripts/run-phase-13-standalone-pg16-verification.ts
       - name: "Phase 13.1: encrypted backup and restore drill (embedded servers)"
         run: npx tsx tests/phase-13.1/encrypted-dr-and-adapters.test.ts
+
+  # Phase 96: every page opened on a phone and a computer screen, and the main journeys clicked through, on a
+  # throwaway database with synthetic accounts. Advisory until it has a first green run on GitHub.
+  browser:
+    name: "Gate 7: Browser tests (advisory)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    services:
+      postgres:
+        image: "postgres:16"
+        env:
+          POSTGRES_USER: "postgres"
+          POSTGRES_PASSWORD: "ci-throwaway-not-a-secret"
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        env:
+          E2E_PG_URL: "postgres://postgres:ci-throwaway-not-a-secret@localhost:5432"
+        run: npm run test:browser
+      - name: Keep the report when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

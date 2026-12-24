@@ -1,7 +1,7 @@
 // =============================================================================
 // Customer Grievance Redressal Service (Remediated - Phase 7.1)
 // Governing Statute: Paragraphs 51–53 of RBI NBFC-P2P Directions 2025 (RBI/DOR/2025-26/370)
-//                    and Reserve Bank - Integrated Ombudsman Scheme, 2021 (RB-IOS 2021)
+//                    and Reserve Bank - Integrated Ombudsman Scheme, 2026 (RB-IOS 2026)
 // Key Invariants:
 //   - Statutory Resolution SLA: Maximum 1 Month (30 calendar days) under Paragraph 51
 //   - Internal Acknowledgment SLA: 48 Hours (2 business days) as Board-approved internal target
@@ -12,6 +12,7 @@
 
 import crypto from 'crypto';
 import { PostgresConnectionManager } from '../../db/client';
+import { complaintsReady, moveComplaint, reopenComplaint } from './complaints';
 
 export type GrievanceCategory =
   | 'KYC_ONBOARDING'
@@ -21,7 +22,22 @@ export type GrievanceCategory =
   | 'COLLECTIONS_CONDUCT'
   | 'FRAUD_UNAUTHORIZED'
   | 'DATA_PRIVACY_DPDP'
-  | 'OTHER';
+  | 'OTHER'
+  | 'DISPUTED_CHARGES'
+  | 'UNAUTHORIZED_DISCLOSURE'
+  | 'RECOVERY_HARASSMENT'
+  | 'DATA_PRIVACY_REQUEST'
+  // Phase 91 (migration 080)
+  | 'LOAN_APPLICATION'
+  | 'CREDIT_BUREAU'
+  | 'TECHNICAL_SUPPORT';
+
+/** Every category a complaint can have. The last three need migration 080; until then they are saved as OTHER. */
+const NEW_CATEGORIES = ['LOAN_APPLICATION', 'CREDIT_BUREAU', 'TECHNICAL_SUPPORT'];
+export const GRIEVANCE_CATEGORIES: readonly GrievanceCategory[] = [
+  'REPAYMENT_ALLOCATION', 'ESCROW_DISBURSEMENT', 'KYC_VERIFICATION', 'KYC_ONBOARDING', 'COLLECTIONS_CONDUCT', 'RECOVERY_HARASSMENT', 'DISPUTED_CHARGES',
+  'DATA_PRIVACY_DPDP', 'DATA_PRIVACY_REQUEST', 'UNAUTHORIZED_DISCLOSURE', 'FRAUD_UNAUTHORIZED', 'LOAN_APPLICATION', 'CREDIT_BUREAU', 'TECHNICAL_SUPPORT', 'OTHER',
+];
 
 export type GrievanceStatus =
   | 'SUBMITTED'
@@ -107,7 +123,7 @@ export class GrievanceRedressalService {
       email: 'grievance.designate@lendenclub.internal',
       ombudsmanEligible: false,
       ombudsmanSchemeNotes:
-        'Applicability of Reserve Bank - Integrated Ombudsman Scheme, 2021 (RB-IOS) is subject to ' +
+        'Applicability of Reserve Bank - Integrated Ombudsman Scheme, 2026 (RB-IOS) is subject to ' +
         'RBI notification and formal grant of Certificate of Registration under Paragraph 53.',
     };
   }
@@ -126,6 +142,8 @@ export class GrievanceRedressalService {
     dbClient?: any
   ): Promise<GrievanceTicket> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
+
+    const category = NEW_CATEGORIES.includes(params.category) && !(await complaintsReady(db)) ? 'OTHER' : params.category;
 
     // Generate unique human-readable ticket number: GRV-YYYYMMDD-XXXXXXXX
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -148,7 +166,7 @@ export class GrievanceRedressalService {
       [
         ticketNumber,
         params.participantId,
-        params.category,
+        category,
         params.subject,
         params.description,
         params.priority || 'NORMAL',
@@ -163,90 +181,31 @@ export class GrievanceRedressalService {
   /**
    * Grievance Redressal Officer acknowledges and assigns ticket (Within internal 48-hr SLA)
    */
-  public static async acknowledgeAndAssign(
-    ticketId: string,
-    groUserId: number,
-    dbClient?: any
-  ): Promise<void> {
+  public static async acknowledgeAndAssign(ticketId: string, groUserId: number, dbClient?: any): Promise<void> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
-
-    await db.query(
-      `UPDATE grievance_tickets
-       SET status = 'ACKNOWLEDGED',
-           gro_assigned_user_id = $1,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2 AND status = 'SUBMITTED';`,
-      [groUserId, ticketId]
-    );
+    const t = (await db.query('SELECT status FROM grievance_tickets WHERE id = $1', [ticketId])).rows[0];
+    if (t?.status !== 'SUBMITTED') return;
+    await moveComplaint(db, { ticketId, to: 'ACKNOWLEDGED', assignToSelf: true, actor: { userId: groUserId, role: 'GRO' } });
   }
 
   /**
-   * Resolves a grievance ticket with documented evidence
+   * Resolves a grievance ticket with documented evidence. Resolving again after a reopening records a new date.
    */
-  public static async resolveTicket(
-    ticketId: string,
-    resolutionSummary: string,
-    resolvedByUserId: number,
-    dbClient?: any
-  ): Promise<void> {
+  public static async resolveTicket(ticketId: string, resolutionSummary: string, resolvedByUserId: number, dbClient?: any): Promise<void> {
     if (!resolutionSummary || resolutionSummary.trim().length < 10) {
       throw new Error("UNAUTHORIZED_CLOSURE: A detailed resolution summary (minimum 10 characters) is required.");
     }
-
     const db = dbClient || (await PostgresConnectionManager.getClient());
-
-    await db.query(
-      `UPDATE grievance_tickets
-       SET status = 'RESOLVED',
-           resolution_summary = $1,
-           gro_assigned_user_id = COALESCE(gro_assigned_user_id, $3),
-           resolved_at = CURRENT_TIMESTAMP,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2;`,
-      [resolutionSummary, ticketId, resolvedByUserId]
-    );
+    const t = (await db.query('SELECT gro_assigned_user_id FROM grievance_tickets WHERE id = $1', [ticketId])).rows[0];
+    await moveComplaint(db, { ticketId, to: 'RESOLVED', resolutionSummary, assignToSelf: !t?.gro_assigned_user_id, anyOpenToResolved: true, actor: { userId: resolvedByUserId, role: 'GRO' } });
   }
 
   /**
-   * Customer reopens an unsatisfied resolved grievance within 14 days
+   * Customer reopens a resolved complaint within 30 days (see complaints.ts: same ticket, clock and history kept)
    */
-  public static async reopenTicket(
-    ticketId: string,
-    reopenReason: string,
-    participantId: number,
-    dbClient?: any
-  ): Promise<void> {
+  public static async reopenTicket(ticketId: string, reopenReason: string, participantId: number, dbClient?: any): Promise<void> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
-
-    const ticketRes = await db.query('SELECT * FROM grievance_tickets WHERE id = $1', [ticketId]);
-    if (ticketRes.rows.length === 0) {
-      throw new Error(`Ticket ${ticketId} not found.`);
-    }
-
-    const t = ticketRes.rows[0];
-    if (Number(t.participant_id) !== participantId) {
-      throw new Error("UNAUTHORIZED: Only the complainant can reopen this ticket.");
-    }
-
-    if (t.status !== 'RESOLVED') {
-      throw new Error(`Cannot reopen ticket with status '${t.status}'. Only 'RESOLVED' tickets can be reopened.`);
-    }
-
-    // Check 14-day reopening window
-    const resolvedAt = new Date(t.resolved_at);
-    const windowDays = (Date.now() - resolvedAt.getTime()) / (24 * 3600 * 1000);
-    if (windowDays > 14) {
-      throw new Error("REOPEN_WINDOW_EXPIRED: Grievance can only be reopened within 14 calendar days of resolution.");
-    }
-
-    await db.query(
-      `UPDATE grievance_tickets
-       SET status = 'REOPENED',
-           description = description || E'\n\n[REOPENED: ' || CURRENT_TIMESTAMP || E'] ' || $1,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2;`,
-      [reopenReason, ticketId]
-    );
+    await reopenComplaint(db, { ticketId, reason: reopenReason, participantId, actor: { userId: null, role: 'BORROWER' } });
   }
 
   /**

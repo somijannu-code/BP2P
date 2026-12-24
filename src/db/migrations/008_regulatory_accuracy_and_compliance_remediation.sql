@@ -182,5 +182,5 @@ CREATE TABLE IF NOT EXISTS grievance_governance_config (
 INSERT INTO grievance_governance_config
   (id, config_status, officer_name, designation, office_address, telephone, email, ombudsman_eligible, ombudsman_scheme_notes)
 VALUES
-  (1, 'PENDING_BOARD_APPOINTMENT', NULL, NULL, NULL, NULL, NULL, FALSE, 'Reserve Bank - Integrated Ombudsman Scheme, 2021 (RB-IOS) applicability contingent on entity formal NBFC-P2P CoR issuance and threshold notification by RBI under Paragraph 53.')
+  (1, 'PENDING_BOARD_APPOINTMENT', NULL, NULL, NULL, NULL, NULL, FALSE, 'Reserve Bank - Integrated Ombudsman Scheme, 2026 (RB-IOS) applicability contingent on entity formal NBFC-P2P CoR issuance and threshold notification by RBI under Paragraph 53.')
 ON CONFLICT (id) DO NOTHING;

@@ -9,6 +9,7 @@ import { FinancialExecutionGate } from '../safety/execution-gate';
 import { LedgerService } from '../financial/ledger';
 import { FineractClient } from './client';
 import crypto from 'crypto';
+import { istBusinessDate } from '@/lib/servicing/date-utils';
 
 export type SyncEntityType = 'CLIENT' | 'LOAN_ACCOUNT' | 'JOURNAL_ENTRY' | 'DISBURSEMENT' | 'REPAYMENT';
 export type SyncStatus = 'PENDING' | 'SYNCED' | 'FAILED' | 'DEAD_LETTER';
@@ -255,7 +256,7 @@ export class FineractSyncService {
     externalFineractBalancesPaise?: Record<string, bigint>
   ): Promise<TrialBalanceReport> {
     const client = db || (await PostgresConnectionManager.getClient());
-    const reconciliationDate = new Date().toISOString().split('T')[0];
+    const reconciliationDate = istBusinessDate();
 
     let liveBalances = externalFineractBalancesPaise;
     let isLiveComparison = liveBalances !== undefined;

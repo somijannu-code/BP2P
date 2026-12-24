@@ -19,15 +19,21 @@ export type MarketplaceListingStatus =
   | 'CLOSED'
   | 'CANCELLED';
 
+/** DECLARED: typed by the borrower. DOCUMENTS_CHECKED: confirmed by two Bankscart staff from documents. */
+export type IncomeDisclosureBasis = 'DECLARED' | 'DOCUMENTS_CHECKED';
+
 export interface MarketplaceOpportunityDiscovery {
   id: string; // BigInt serialized as string
   listingUuid: string;
   loanRequestId?: string | null;
   anonymizedBorrowerCode: string;
-  borrowerCityTier: string;
-  borrowerIndustry: string;
+  /** null when nobody has recorded it; never a default. */
+  borrowerCityTier: string | null;
+  borrowerIndustry: string | null;
   /** null when the listing has no linked underwriting assessment (never a default). */
   borrowerIncomeBracket: string | null;
+  /** Phase 90: who the income band comes from, fixed when the loan was listed. null when there is no band. */
+  borrowerIncomeBasis: IncomeDisclosureBasis | null;
   riskGrade: 'GRADE_A' | 'GRADE_B' | 'GRADE_C' | 'GRADE_D' | null;
   riskCategory: string | null;
   internalScore: number | null;
@@ -79,7 +85,6 @@ export interface CreateListingFromRequestParams {
   options?: {
     borrowerCityTier?: string;
     borrowerIndustry?: string;
-    borrowerIncomeBracket?: string;
     notes?: string;
   };
 }

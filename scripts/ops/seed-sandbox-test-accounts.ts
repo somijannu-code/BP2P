@@ -87,11 +87,11 @@ export async function seedSandboxTestAccounts(db: any, opts: { sharedPassword?: 
     await db.query(`UPDATE auth_users SET display_name = $1 WHERE id = $2;`, [sandboxStaffName(role), staffIds[role]]);
     out.push({ role, email, password, mfaSecret: r.mfaSecret, otpAuthUri: r.mfaSecret ? TotpMfa.buildOtpAuthUri(email, r.mfaSecret, 'Bankscart Sandbox') : undefined, status: 'Active', portal: '/admin' });
   }
-  const actor = async (role: 'OPERATIONS_MAKER' | 'OPERATIONS_CHECKER') =>
+  const actor = async (role: 'OPERATIONS_MAKER' | 'OPERATIONS_CHECKER' | 'UNDERWRITER' | 'COMPLIANCE' | 'ADMIN') =>
     ({ participantId: String(staffIds[role]), authUserId: staffIds[role], token: await kit.issueSession(db, staffIds[role], String(staffIds[role]), role) });
   const maker = await actor('OPERATIONS_MAKER');
   const checker = await actor('OPERATIONS_CHECKER');
-  const rec: any = { tag: 'seed', step: () => undefined, email: (l: string) => l, staff: [], participants: [], listings: [] };
+  const rec: any = { tag: 'seed', step: () => undefined, email: (l: string) => l, staff: [], participants: [], listings: [], compliance: [await actor('COMPLIANCE'), await actor('ADMIN')] };
 
   // ---- Customers -------------------------------------------------------------------------------
   // Older seed/UAT scripts inserted participants with explicit ids, leaving the id sequence behind the
@@ -133,14 +133,27 @@ export async function seedSandboxTestAccounts(db: any, opts: { sharedPassword?: 
         await kit.call(verifyBank, '/api/v1/onboarding/verification/bank', token, { accountNumber: bankNo, ifscCode: ifsc, declaredName: name });
         if (!isLender) {
           await db.query(
-            `INSERT INTO borrower_profiles (participant_id, employment_type, verified_monthly_income_paise, residential_status, calculated_foir_bps, bureau_score)
+            `INSERT INTO borrower_profiles (participant_id, employment_type, declared_monthly_income_paise, residential_status, calculated_foir_bps, bureau_score)
              VALUES ($1, 'SALARIED', 10000000, 'OWNED', 3000, 750)
-             ON CONFLICT (participant_id) DO UPDATE SET calculated_foir_bps = 3000, bureau_score = 750, verified_monthly_income_paise = 10000000;`,
+             ON CONFLICT (participant_id) DO UPDATE SET calculated_foir_bps = 3000, bureau_score = 750,
+               declared_monthly_income_paise = COALESCE(borrower_profiles.declared_monthly_income_paise, 10000000);`,
             [participantId]);
         }
       }
+      // Phase 90: the test borrower's income is checked by the seeded underwriter and checker, like any other borrower's.
+      // Runs on a re-run too, so an account seeded before migration 077 gets a real check once it is applied.
+      let incomeNote = '';
+      if (c.role === 'BORROWER') {
+        const { loadIncomeState } = await import('../../src/lib/income/income-state');
+        const income = await loadIncomeState(db, participantId);
+        if (!income?.verified) {
+          const borrower = { participantId, authUserId, token: await kit.issueSession(db, authUserId, participantId, 'BORROWER') };
+          const checked = income?.schemaReady ? await kit.checkIncomeViaApi(borrower, await actor('UNDERWRITER'), checker, '10000000') : { ok: false, error: 'apply migration 077, then run this again' };
+          incomeNote = checked.ok ? ', income checked' : `, income not checked (${checked.error})`;
+        }
+      }
       const after = (await db.query(`SELECT status FROM customer_onboarding_applications WHERE participant_id = $1;`, [participantId])).rows[0]?.status;
-      status = after === 'KYC_VERIFIED' ? 'KYC and bank verified — ready to use' : `Onboarding status: ${after || 'unknown'}`;
+      status = after === 'KYC_VERIFIED' ? `KYC and bank verified${incomeNote} — ready to use` : `Onboarding status: ${after || 'unknown'}`;
     }
     out.push({ role: c.role, email, password, status, portal: PORTAL[c.role] });
   }

@@ -6,9 +6,11 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
-import { GrievanceRedressalService } from '@/lib/compliance/grievance';
-import { helpArticles, type GrievanceContact } from '@/lib/help/articles';
+import { helpArticles } from '@/lib/help/articles';
 import { RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/rbi-disclosures';
+import { grievanceContact } from '@/lib/public/grievance-contact';
+import { publicMetadata } from '@/lib/public/pages';
+import { PublicLinks } from '@/components/public/PublicLinks';
 import { HelpCentre } from '@/components/help/HelpCentre';
 import { helpArticlesHi } from '@/lib/help/articles-hi';
 import { getRequestLang } from '@/lib/i18n/server';
@@ -16,18 +18,7 @@ import { translator } from '@/lib/i18n';
 import { LanguageProvider, LanguageSwitch } from '@/lib/i18n/client';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Help centre | Bankscart' };
-
-async function grievanceContact(): Promise<GrievanceContact> {
-  try {
-    const g = await GrievanceRedressalService.getGovernanceConfig();
-    // Never show placeholder contact details as if they were real.
-    if (g.configStatus === 'CONFIGURED') return { configured: true, name: g.officerName, email: g.email || null, telephone: g.telephone || null };
-  } catch {
-    // fall through
-  }
-  return { configured: false, name: 'To be appointed', email: null, telephone: null };
-}
+export const generateMetadata = (): Metadata => publicMetadata('/help');
 
 export default async function HelpPage() {
   const grievance = await grievanceContact();
@@ -52,6 +43,7 @@ export default async function HelpPage() {
       <HelpCentre articles={articles} englishArticles={hi ? english : undefined} />
 
       <footer className="space-y-1 border-t border-rule pt-4 text-xs text-ink-muted dark:border-slate-800">
+        <PublicLinks lang={lang} here="/help" />
         <p>
           {t('help.seeAlso')} <Link href="/portfolio-performance" className="font-medium text-brand-700 hover:underline dark:text-brand-300">{t('help.perfLink')}</Link>{t('help.perfSuffix')}
         </p>

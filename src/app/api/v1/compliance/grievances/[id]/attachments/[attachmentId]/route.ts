@@ -12,6 +12,8 @@ import { RBACGuard } from '@/lib/auth/rbac';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { DocumentVaultService } from '@/lib/security/document-vault';
 import { requireSecret } from '@/lib/security/vault-keys';
+import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
+import { fileDownload } from '@/lib/cases/files';
 import { internalErrorMessage } from '@/lib/http/safe-error';
 
 export const dynamic = 'force-dynamic';
@@ -86,16 +88,10 @@ export async function GET(
       );
     }
 
-    const downloadName = String(row.file_name || 'attachment').replace(/[\r\n"\\]/g, '_');
-    return new NextResponse(new Uint8Array(plaintext), {
-      status: 200,
-      headers: {
-        'Content-Type': String(row.mime_type || 'application/octet-stream'),
-        'Content-Disposition': `attachment; filename="${downloadName}"`,
-        'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'no-store',
-      },
-    });
+    if (!CUSTOMER_ROLES.has(auth.role)) {
+      await recordAdminAuditEvent({ auth, client: db, actionType: 'GRIEVANCE_FILE_OPENED', targetEntityType: 'GRIEVANCE', targetEntityId: String(ticket.id), details: { attachmentId } });
+    }
+    return fileDownload({ caseId: String(ticket.id), fileName: String(row.file_name || 'attachment'), mimeType: String(row.mime_type || 'application/octet-stream'), bytes: plaintext });
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: internalErrorMessage(err, 'Could not download attachment.') },

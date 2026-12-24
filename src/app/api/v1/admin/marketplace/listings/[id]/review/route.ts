@@ -4,6 +4,7 @@
 // Enforces Segregation of Duties: Maker != Checker
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -116,6 +117,8 @@ export async function POST(
       );
     }
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     const isSegregationViolation = err.message?.includes('Segregation of Duties Violation');
     const isClientError =
       isSegregationViolation ||

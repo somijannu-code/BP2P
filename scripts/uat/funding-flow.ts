@@ -10,6 +10,7 @@ import { POST as openFundingCall } from '../../src/app/api/v1/operations/funding
 import { POST as payPayin } from '../../src/app/api/v1/lender/payins/[id]/pay/route';
 import { GET as listPayins } from '../../src/app/api/v1/lender/payins/route';
 import { istBusinessDate } from '../../src/lib/servicing/date-utils';
+import { indiaDate } from '../../src/lib/time/india-date';
 
 export async function openFundingCallViaApi(ctx: ReadyAgreementContext) {
   const { rec, borrower, lenders, maker, agreementId } = ctx;
@@ -45,7 +46,7 @@ export async function fundAgreementViaApi(ctx: ReadyAgreementContext) {
     const r = await call(payPayin, payPath(payinIds[i]), lenders[i].token, { idempotencyKey: `uat-${rec.tag}-payin-${i}` }, { id: payinIds[i] });
     const again = await call(payPayin, payPath(payinIds[i]), lenders[i].token, {}, { id: payinIds[i] });
     const row = (await db.query('SELECT * FROM p2p_lender_payins WHERE id = $1;', [payinIds[i]])).rows[0];
-    const recv = row?.received_on instanceof Date ? row.received_on.toISOString().slice(0, 10) : String(row?.received_on || '').slice(0, 10);
+    const recv = indiaDate(row?.received_on);
     rec.step(`LENDER_${i + 1}_PAYIN_RECEIVED`, r.status === 201 && again.status === 200 && row?.status === 'RECEIVED' && recv === istBusinessDate()
       && /^X/.test(String(row?.source_account_masked)) && !!row?.simulation_marker,
       { status: r.status, replay: again.status, payin: row?.status, receivedOn: recv, error: r.json?.error });

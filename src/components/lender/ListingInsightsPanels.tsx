@@ -5,6 +5,7 @@ import { useI18n } from '@/lib/i18n/client';
 // exposure for one listing. Information only (Model A): nothing here suggests or chooses a loan.
 import React, { useEffect, useState } from 'react';
 import { humanizeCode, formatInrFromPaise } from '@/lib/ui/format';
+import { IncomeBasisNote } from './IncomeBasisNote';
 import { Info, ReceiptIndianRupee, Users, PieChart } from 'lucide-react';
 
 const rupees = (paise: string | number | null | undefined) => formatInrFromPaise(paise || 0);
@@ -50,11 +51,11 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
         <p className="text-sm text-ink-muted">{tp("Ranges only. The borrower's identity is shared only after you commit and the borrower has agreed to it.")}</p>
         <dl className="divide-y divide-rule dark:divide-slate-800">
           <Row label={tp('Platform score and grade')} value={p.assessed ? `${p.platformScore} · ${humanizeCode(p.riskGrade || '')}` : 'Not assessed'} />
-          <Row label={tp('Monthly income')} value={p.incomeBand || 'Not assessed'} />
+          <Row label={tp('Monthly income')} value={p.incomeBand ? <>{p.incomeBand}<IncomeBasisNote basis={p.incomeBasis} /></> : tp('Not assessed')} />
           <Row label={tp('Existing EMIs')} value={p.existingObligationsBand || 'Not assessed'} />
           <Row label={tp('EMIs as a share of income, after this loan')} value={p.foirAfterThisLoanBand || 'Not assessed'} />
           <Row label={tp('Work')} value={p.employmentType ? `${p.employmentType}${p.employmentLength ? `, ${p.employmentLength.toLowerCase()}` : ''}` : 'Not given'} />
-          <Row label={tp('City')} value={p.cityTier ? humanizeCode(p.cityTier) : 'Not given'} />
+          <Row label={tp('City')} value={p.cityTier ? humanizeCode(p.cityTier) : tp('Not given')} />
         </dl>
         <p className="text-xs text-ink-muted">{p.scoreLabel}.</p>
       </section>

@@ -30,7 +30,9 @@ import {
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { LoanCoolingOffAndStatement } from '@/components/borrower/LoanCoolingOffAndStatement';
+import { PaymentHelpCard } from '@/components/borrower/PaymentHelpCard';
 import { useI18n } from '@/lib/i18n/client';
+import { AddToCalendar, isTodayOrLater } from '@/components/calendar/AddToCalendar';
 
 export default function BorrowerLoanDetailPage() {
   const { t, lang, tp, tpv } = useI18n();
@@ -83,7 +85,7 @@ export default function BorrowerLoanDetailPage() {
 
   if (loading) {
     return (
-      <div className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
+      <div aria-busy="true" className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
         <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[var(--bkc-primary)] mb-2" />
         <p className="text-xs font-semibold">{tp('Loading loan account #')}{loanId}...</p>
       </div>
@@ -109,6 +111,7 @@ export default function BorrowerLoanDetailPage() {
   const servicing = loanData.servicingAccount || {};
   const outstandingRupees = Number(servicing.currentPrincipalOutstandingPaise || '0') / 100;
   const paidRupees = Number(servicing.totalPrincipalPaidPaise || '0') / 100;
+  const hasDatesLeft = schedules.some((r: any) => !['PAID', 'WAIVED', 'CANCELLED'].includes(r.status) && isTodayOrLater(r.due_date));
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -157,6 +160,7 @@ export default function BorrowerLoanDetailPage() {
       </div>
 
       <LoanCoolingOffAndStatement loanId={loanId} />
+      <PaymentHelpCard loanId={loanId} />
 
       {/* Amortization Schedule Table */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
@@ -166,6 +170,7 @@ export default function BorrowerLoanDetailPage() {
           </h4>
           <span className="text-xs text-ink-muted">{tp('Each lender funded their share individually')}</span>
         </div>
+        {hasDatesLeft && <AddToCalendar kind="borrower" href={`/api/v1/borrower/loans/${encodeURIComponent(loanId)}/calendar`} />}
 
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">

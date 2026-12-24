@@ -43,3 +43,8 @@ yarn-error.log*
 
 # Sandbox test-account credentials (generated locally by scripts/ops/seed-sandbox-test-accounts.ts)
 *.local.md
+
+# Browser tests: throwaway accounts, reports and screenshots
+/.e2e/
+/test-results/
+/playwright-report/

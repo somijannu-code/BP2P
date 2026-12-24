@@ -105,13 +105,15 @@ export default function AdminPrivacyGovernancePage() {
           <input
             type="number"
             min="1"
-            placeholder="Participant ID (e.g. 101)"
+            aria-label="Customer number"
+            placeholder="Customer number, for example 101"
             value={holdParticipantId}
             onChange={(e) => setHoldParticipantId(e.target.value)}
             className="px-3 py-2 rounded-lg border bg-slate-50 dark:bg-slate-800"
           />
           <input
             type="text"
+            aria-label="Why the records must be kept"
             placeholder="Why the records must be kept (at least 5 characters)"
             value={holdReason}
             onChange={(e) => setHoldReason(e.target.value)}

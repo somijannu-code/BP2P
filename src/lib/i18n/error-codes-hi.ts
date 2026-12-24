@@ -1,6 +1,12 @@
 // Phase 77: Hindi for API error codes a customer can meet. Used only when the portal is in Hindi;
 // unknown codes fall back to the translated (or original) server message.
 export const ERROR_CODES_HI: Record<string, string> = {
+  // Phase 91: complaints and payment help
+  CASE_CLOSED: 'यह मामला बंद है। अगर समस्या बनी हुई है, तो इसे दोबारा खोलें या नया अनुरोध भेजें।',
+  REOPEN_WINDOW_EXPIRED: 'शिकायत समाधान के 30 दिनों के भीतर दोबारा खोली जा सकती है। कृपया नई शिकायत दर्ज करें।',
+  ALREADY_OPEN: 'इस लोन के लिए आपका एक अनुरोध पहले से खुला है। कृपया उसी में संदेश जोड़ें।',
+  TICKET_CLOSED: 'यह शिकायत बंद है, इसलिए इसमें नया संदेश नहीं भेजा जा सकता।',
+  CASES_SCHEMA_MISSING: 'यह सुविधा अभी उपलब्ध नहीं है। कृपया बाद में कोशिश करें।',
   AUTH_REQUIRED: 'आपका सत्र समाप्त हो गया है। कृपया फिर से साइन इन करें।',
   AUTHENTICATION_REQUIRED: 'आपका सत्र समाप्त हो गया है। कृपया फिर से साइन इन करें।',
   INVALID_SESSION: 'आपका सत्र समाप्त हो गया है। कृपया फिर से साइन इन करें।',
@@ -64,5 +70,8 @@ export const ERROR_CODES_HI: Record<string, string> = {
   IDENTITY_WORKFLOW_UNAVAILABLE: 'पहचान जाँच सेवा अभी उपलब्ध नहीं है। थोड़ी देर बाद कोशिश करें।',
   SELFIE_INVALID: 'सेल्फ़ी साफ़ नहीं है। अच्छी रोशनी में फिर से लें।',
   ENDPOINT_RETIRED: 'यह सुविधा अब उपलब्ध नहीं है।',
+  ACCOUNT_ACTION_PAUSED: 'आपके खाते पर कुछ काम अभी रुके हैं, इसलिए यह आगे नहीं बढ़ सकता। आप भुगतान कर सकते हैं, स्टेटमेंट देख सकते हैं और शिकायत दर्ज कर सकते हैं। कृपया सहायता से हमसे संपर्क करें।',
+  NOT_AVAILABLE_NOW: 'यह लोन अभी उपलब्ध नहीं है। आपसे कोई पैसा नहीं लिया गया है।',
+  ACCOUNT_ACCESS_PAUSED: 'आप अभी साइन इन नहीं कर सकते। कृपया सहायता केंद्र में दिए विवरण से हमसे संपर्क करें। जो भुगतान पहले से देय हैं, वे पहले की तरह चलते रहेंगे।',
   INTERNAL_ERROR: 'हमारी तरफ़ से कुछ गड़बड़ हुई। कृपया फिर कोशिश करें।',
 };

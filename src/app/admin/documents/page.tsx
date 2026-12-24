@@ -1,91 +1,50 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
-import {
-  AdminPageHeader,
-  AdminStatusBadge,
-  AdminErrorState,
-  AdminEmptyState,
-  AdminLoadingSkeleton,
-  adminLabel
-} from '@/components/admin/AdminComponents';
+import React from 'react';
 import { OpenKycFileButton } from '@/components/documents/OpenKycFileButton';
+import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
+import { AdminPageHeader, AdminStatusBadge, adminLabel } from '@/components/admin/AdminComponents';
+import { ListPage, ListPager, ListTable, ListToolbar, type ListColumn } from '@/components/admin/list/AdminList';
+import { useAdminList } from '@/components/admin/list/useAdminList';
+import { Fingerprint, Notice, RecordLink, Sub, When } from '@/components/admin/list/cells';
+import { LISTS } from '@/lib/admin/lists/meta';
+import { recordLinks } from '@/lib/admin/record-links';
+import { formatPersonName, humanizeCode } from '@/lib/ui/format';
 
-export default function AdminDocumentsPage() {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
+const SCAN: Record<string, string> = { CLEAN: 'Clean', INFECTED: 'Virus found', PENDING: 'Waiting', SKIPPED: 'Not scanned', QUARANTINED: 'Held back' };
 
-  const loadRequest = useCallback(() => {
-    fetch('/api/v1/admin/documents', { credentials: 'same-origin' })
-      .then(async (r) => {
-        const j = await r.json();
-        if (!r.ok || !j.success) throw { message: j.error || `HTTP ${r.status}`, forbidden: r.status === 403 || r.status === 401 };
-        setData(j);
-      })
-      .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
-      .finally(() => setLoading(false));
-  }, []);
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    return loadRequest();
-  }, [loadRequest]);
+const COLUMNS: ListColumn<any>[] = [
+  { key: 'type', header: 'Document', sort: 'type', cell: (d) => (<>
+    <div className="font-semibold text-[var(--bkc-ink)]">{humanizeCode(d.document_type)}</div>
+    <Sub className="break-all">{d.file_name}</Sub>
+  </>) },
+  { key: 'customer', header: 'Customer', cell: (d) => (<>
+    <RecordLink href={d.participant_type === 'BORROWER' ? recordLinks.borrower(d.participant_id) : recordLinks.lender(d.participant_id)}>{formatPersonName(d.customer_name) || `Customer ${d.participant_id}`}</RecordLink>
+    <Sub>Customer {d.participant_id}</Sub>
+  </>) },
+  { key: 'uploaded', header: 'Uploaded', sort: 'uploaded', cell: (d) => <When at={d.created_at} withTime /> },
+  { key: 'scan', header: 'Virus scan', cell: (d) => SCAN[d.malware_scan_status] || adminLabel(d.malware_scan_status) },
+  { key: 'hash', header: 'File fingerprint', cell: (d) => <Fingerprint value={d.file_hash_sha256} /> },
+  { key: 'status', header: 'Status', cell: (d) => <AdminStatusBadge status={d.verification_status} /> },
+];
 
-  useEffect(() => {
-    loadRequest();
-  }, [loadRequest]);
-
-  if (loading) return <AdminLoadingSkeleton />;
-  if (error || !data) {
-    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Failed'} forbidden={error?.forbidden} onRetry={load} />;
-  }
-
+function Documents() {
+  const list = useAdminList(LISTS.documents, '/api/v1/admin/documents', 'documents');
+  const keys = list.data?.keyManagementStatus;
+  const columns = list.data?.canOpenFiles
+    ? [...COLUMNS, { key: 'file', header: 'File', align: 'right' as const, action: true, cell: (d: any) => <OpenKycFileButton documentId={d.id} hasStoredFile={d.has_stored_file} scanStatus={d.malware_scan_status} /> }]
+    : COLUMNS;
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title="Documents"
-        description="Records of uploaded identity and financial documents (file fingerprints only). Locked long-term storage is not connected in the sandbox."
-        breadcrumbs={[{ label: 'Documents' }]}
-      />
-
-      <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
-        Encryption keys: <strong>{adminLabel(data.keyManagementStatus?.status)}</strong> ({adminLabel(data.keyManagementStatus?.provider)}). Ready for live use: {data.keyManagementStatus?.isProductionReady ? 'yes' : 'no'}
-      </div>
-
-      {(data.documents || []).length === 0 ? (
-        <AdminEmptyState title="No documents yet" description="Uploaded borrower and lender document metadata appears here." />
-      ) : (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Document &amp; participant</th>
-                <th className="px-4 py-3">SHA-256 digest</th>
-                <th className="px-4 py-3">Encryption / malware</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">File</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {data.documents.map((d: any) => (
-                <tr key={d.id}>
-                  <td className="px-4 py-3">
-                    <div className="font-bold">{d.document_type} (#{d.participant_id})</div>
-                    <div className="text-xs text-slate-500">{d.file_name} • {d.mime_type}</div>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate-500">{String(d.file_hash_sha256).slice(0, 18)}...</td>
-                  <td className="px-4 py-3">{d.encryption_algorithm} • {({ CLEAN: 'Virus scan clean', INFECTED: 'Virus found', PENDING: 'Virus scan pending', SKIPPED: 'Not virus-scanned' } as Record<string, string>)[d.malware_scan_status] || d.malware_scan_status}</td>
-                  <td className="px-4 py-3"><AdminStatusBadge status={d.verification_status} /></td>
-                  <td className="px-4 py-3 text-right">
-                    <OpenKycFileButton documentId={d.id} hasStoredFile={Boolean(d.has_stored_file)} scanStatus={d.malware_scan_status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+    <div className="space-y-5">
+      <AdminPageHeader title="Documents" description="Identity and financial documents customers uploaded. Every file you open is logged with your name." breadcrumbs={[{ label: 'Documents' }]} />
+      {keys && !keys.isProductionReady && <Notice>Encryption keys: {adminLabel(keys.status)} ({adminLabel(keys.provider)}). Not ready for live use.</Notice>}
+      <ListToolbar list={list}><AdminCsvExportButton kind="documents" {...list.exportProps} /></ListToolbar>
+      <ListTable list={list} columns={columns} rowKey={(d) => String(d.id)} empty={{ title: 'No documents yet', description: 'Documents appear here once customers upload them.' }} />
+      <ListPager list={list} />
     </div>
   );
+}
+
+export default function AdminDocumentsPage() {
+  return <ListPage><Documents /></ListPage>;
 }

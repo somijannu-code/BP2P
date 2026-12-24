@@ -1,3 +1,4 @@
+import { pausedResponse } from '@/lib/compliance/account-block-http';
 import { NextRequest, NextResponse } from 'next/server';
 import { redactInternal } from '@/lib/http/safe-error';
 import { BorrowerApplicationService } from '@/lib/borrower/application';
@@ -64,6 +65,8 @@ export async function POST(req: NextRequest) {
       },
     }, { status: 201 });
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     if (
       err.message?.includes('Authentication Required') ||
       err.message?.includes('EMAIL_VERIFICATION_REQUIRED') ||

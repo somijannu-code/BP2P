@@ -14,6 +14,7 @@ import { LENDER_FEE_SCHEDULE } from '@/lib/lender/portfolio-service';
 import { LenderExposureService } from '@/lib/lender-commitment/exposure-service';
 import { STATUTORY_LIMITS } from '@/lib/lender-commitment/types';
 import { indiaDate } from '@/lib/time/india-date';
+import { incomeDisclosureBasis } from '@/lib/marketplace/taxonomy';
 import { penalChargeDisclosure } from '@/lib/pricing/servicing-policy';
 
 type Db = { query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> };
@@ -73,6 +74,8 @@ export async function getListingInsights(db: Db, listingId: string, viewer?: { l
     riskGrade: assessed ? l.risk_grade || null : null,
     scoreLabel: 'Bankscart internal assessment, not a credit bureau score',
     incomeBand: assessed ? l.borrower_income_bracket || null : null,
+    /** Phase 90: 'DECLARED' or 'DOCUMENTS_CHECKED', fixed when the loan was listed. */
+    incomeBasis: assessed ? incomeDisclosureBasis(l) : null,
     existingObligationsBand: ua ? obligationsBand(ua.existing_monthly_debt_obligations_paise === null ? null : BigInt(ua.existing_monthly_debt_obligations_paise)) : null,
     foirAfterThisLoanBand: ua ? foirBand(ua.post_loan_dti_ratio_bps ?? ua.dti_ratio_bps) : null,
     employmentType: fp ? EMPLOYMENT_LABEL[fp.employment_type] || 'Other' : null,

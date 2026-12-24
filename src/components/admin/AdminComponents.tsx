@@ -28,6 +28,8 @@ const ADMIN_LABELS: Record<string, string> = {
   PAN: 'PAN check',
   AADHAAR: 'Aadhaar check',
   BANK_ACCOUNT: 'Bank account check',
+  SMS_CONTACT_CHANGE_CODE: 'Code to confirm a mobile number', CONTACT_CHANGE_CODE: 'Code to confirm a new email',
+  SMS_CONTACT_CHANGED_OLD: 'Warning to the old mobile number', CONTACT_CHANGED_OLD: 'Warning to the old email',
   CKYC: 'CKYC record check',
   FACE_MATCH: 'Face match',
   PENDING: 'Pending',
@@ -223,21 +225,26 @@ export function AdminStatusBadge({ status }: { status: string }) {
   const s = String(status || 'UNKNOWN').toUpperCase();
   let cls = 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
   if (
-    ['VERIFIED', 'APPROVED', 'ACTIVE', 'COMMITTED', 'COMPLETED', 'RESOLVED', 'CLOSED', 'FORMALLY_APPROVED', 'PRE_DISBURSEMENT_READY', 'ALL_PARTIES_ACCEPTED'].includes(s)
+    ['VERIFIED', 'APPROVED', 'ACTIVE', 'COMMITTED', 'COMPLETED', 'RESOLVED', 'CLOSED', 'FORMALLY_APPROVED', 'PRE_DISBURSEMENT_READY', 'ALL_PARTIES_ACCEPTED',
+      'KYC_VERIFIED', 'DISBURSED', 'PAID', 'SETTLED', 'FULLY_FUNDED', 'FUNDED', 'CONSUMED', 'APPROVED_FOR_NEXT_STAGE', 'APPROVED_FOR_LISTING', 'FORMATION_READY'].includes(s)
   ) {
     cls = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300';
   } else if (
-    ['PENDING', 'PENDING_CONFIRMATION', 'MANUAL_REVIEW', 'MAKER_RECOMMENDED', 'UNDER_REVIEW', 'SUBMITTED', 'ACKNOWLEDGED', 'IN_INVESTIGATION', 'IN_PROGRESS', 'PENDING_APPROVAL'].includes(s)
+    ['PENDING', 'PENDING_CONFIRMATION', 'MANUAL_REVIEW', 'MAKER_RECOMMENDED', 'UNDER_REVIEW', 'SUBMITTED', 'ACKNOWLEDGED', 'IN_INVESTIGATION', 'IN_PROGRESS', 'PENDING_APPROVAL',
+      'KYC_REVIEW_REQUIRED', 'EDD_PENDING', 'EDD_IN_PROGRESS', 'PENDING_REVIEW', 'PENDING_LISTING_REVIEW', 'PENDING_VERIFICATION', 'RESUBMITTED', 'UNDER_OPERATIONS_REVIEW',
+      'ADDITIONAL_INFORMATION_REQUIRED', 'RETURNED_TO_BORROWER', 'INFO_REQUESTED', 'IN_REVIEW', 'AGREEMENT_PENDING_ACCEPTANCE', 'PARTIAL_ACCEPTANCE', 'PARTIALLY_PAID', 'DUE',
+      'PAUSED', 'REQUESTED', 'WATCHLIST', 'REOPENED'].includes(s)
   ) {
     cls = 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300';
   } else if (
-    ['REJECTED', 'FAILED', 'BLOCKED', 'SUSPENDED', 'OVERDUE', 'PRODUCTION_BLOCKED', 'ESCALATED_TO_GRO', 'ESCALATED_OMBUDSMAN', 'WITHDRAWN'].includes(s)
+    ['REJECTED', 'FAILED', 'BLOCKED', 'SUSPENDED', 'OVERDUE', 'PRODUCTION_BLOCKED', 'ESCALATED_TO_GRO', 'ESCALATED_OMBUDSMAN', 'WITHDRAWN',
+      'KYC_REJECTED', 'WRITTEN_OFF', 'IN_DEFAULT', 'FORMATION_BLOCKED', 'INVALIDATED', 'REVOKED', 'DELINQUENT_ACTIVE', 'ESCALATED', 'ESCALATED_TO_OMBUDSMAN'].includes(s)
   ) {
     cls = 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300';
   }
 
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${cls}`} title={s}>
+    <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold ${cls}`} title={s}>
       {adminLabel(s)}
     </span>
   );

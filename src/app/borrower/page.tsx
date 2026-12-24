@@ -65,13 +65,10 @@ function ProgressRing({ paid, total, size = 64 }: { paid: number; total: number;
   );
 }
 
-function applicationStageIndex(status: string): number {
-  const s = String(status || '').toUpperCase();
-  if (s === 'DRAFT') return 0;
-  if (['SUBMITTED', 'UNDER_REVIEW', 'UNDERWRITING', 'PENDING_REVIEW', 'ACTION_REQUIRED'].includes(s)) return 1;
-  if (['APPROVED', 'LISTED', 'ACTIVE', 'FUNDING_IN_PROGRESS', 'PARTIALLY_FUNDED'].includes(s)) return 2;
-  if (['FULLY_FUNDED', 'DISBURSED', 'CLOSED', 'SETTLED'].includes(s)) return 3;
-  return 1;
+/** What the badge says: the real step, unless the borrower has something to do on the request. */
+function badgeFor(app: { status: string; progress?: { step: string } | null }): string {
+  const waitingForBorrower = ['ADDITIONAL_INFORMATION_REQUIRED', 'RETURNED_TO_BORROWER'].includes(app.status);
+  return waitingForBorrower ? app.status : app.progress?.step || app.status;
 }
 
 export default function BorrowerDashboardPage() {
@@ -132,7 +129,8 @@ export default function BorrowerDashboardPage() {
   const hasApplications = Number(applications.counts.total) > 0;
   const nextInst = servicing.nextInstallment;
   const latestApp = applications.recent?.[0] || null;
-  const latestStage = latestApp ? applicationStageIndex(latestApp.status) : 0;
+  // null when the request ended without a loan (not approved, withdrawn or not funded): no steps to show.
+  const latestStage: number | null = latestApp?.progress ? latestApp.progress.stage : null;
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -253,10 +251,10 @@ export default function BorrowerDashboardPage() {
                 {tp(latestApp.loan_purpose)} · {tpv('Ref. {ref}', { ref: latestApp.reference_number })}
               </p>
             </div>
-            <ApplicationStatusBadge status={latestApp.status} />
+            <ApplicationStatusBadge status={badgeFor(latestApp)} />
           </div>
-          <ol className="grid grid-cols-4 gap-2" aria-label={tp('Application progress')}>
-            {[tp('Draft'), tp('Review'), tp('Funding'), tp('Disbursed')].map((label, idx) => {
+          {latestStage !== null && <ol className="grid grid-cols-4 gap-2" aria-label={tp('Application progress')}>
+            {[tp('Draft'), tp('Review'), tp('Funding'), tp('Paid out')].map((label, idx) => {
               const done = idx < latestStage;
               const current = idx === latestStage;
               return (
@@ -282,7 +280,7 @@ export default function BorrowerDashboardPage() {
                 </li>
               );
             })}
-          </ol>
+          </ol>}
           <div className="flex justify-end">
             <Link
               href={`/borrower/applications/${latestApp.id}`}
@@ -323,7 +321,7 @@ export default function BorrowerDashboardPage() {
                         <Money paise={app.requested_amount_paise} size="sm" /> · {app.requested_tenure_months} {tp('months · Ref.')} {app.reference_number}
                       </p>
                     </div>
-                    <ApplicationStatusBadge status={app.status} />
+                    <ApplicationStatusBadge status={badgeFor(app)} />
                   </Link>
                 </li>
               ))}
@@ -433,8 +431,8 @@ export default function BorrowerDashboardPage() {
       </section>
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--bkc-muted)]">
-        <span>{tp('Model A · You pick every loan')}</span>
-        <InfoTooltip label={tp('Learn more')} title={tp('Model A · You pick every loan')}>
+        <span>{tp('Each lender decides for themselves whether to fund your loan')}</span>
+        <InfoTooltip label={tp('Learn more')} title={tp('How your loan gets funded')}>
           <p>{tp("Bankscart lists your request; individual lenders choose whether to fund it. Lenders' money is never pooled, and funding is not guaranteed.")}</p>
         </InfoTooltip>
       </div>

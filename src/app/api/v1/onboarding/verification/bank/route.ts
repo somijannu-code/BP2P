@@ -5,6 +5,7 @@
 // Phase 18: Synthetic Penny-Drop Simulation with Masked Account Storage
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
 import { internalErrorMessage, redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -68,6 +69,8 @@ export async function POST(req: NextRequest) {
       disclaimer: verificationCase?.isSimulated === false ? 'Checked live with the verification provider (sandbox pilot).' : 'SIMULATED — NOT A REAL VERIFICATION',
     });
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     const isConsentErr = err.message?.includes('CONSENT_REQUIRED');
     const isRetryErr = err.message?.includes('MAX_RETRIES_EXCEEDED');
     const isAadhaarErr = err.message?.includes('AADHAAR_STORAGE_PROHIBITED');

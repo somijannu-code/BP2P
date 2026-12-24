@@ -6,6 +6,7 @@
 // Scope Boundary: TOTAL FINANCIAL ISOLATION (Zero real loans, zero escrow movements)
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -94,6 +95,8 @@ export async function POST(
         'Sandbox commitment record created. No money has been transferred, reserved, deposited, or disbursed. This is not a production loan or real-money investment.',
     });
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     const isConsentError =
       err.message?.includes('Model A Mandate') ||
       err.message?.includes('Mandatory Risk Disclosure') ||

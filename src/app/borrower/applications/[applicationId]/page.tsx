@@ -80,7 +80,7 @@ export default function ApplicationDetailPage() {
   const applicationId = params?.applicationId as string;
 
   const [application, setApplication] = useState<ApplicationDetail | null>(null);
-  const [listing, setListing] = useState<{ status: string; targetPaise: string; fundedPaise: string; interestRateBps?: number } | null>(null);
+  const [listing, setListing] = useState<{ id?: string; status: string; targetPaise: string; fundedPaise: string; interestRateBps?: number } | null>(null);
   const [journey, setJourney] = useState<{
     submittedAt: string | null; reviewedAt?: string | null; fundingClosesAt?: string | null; listedAt: string | null; fullyFundedAt: string | null; fundedPercent: number | null;
     agreementId: string | null; agreementStatus: string | null; agreementSignedAt: string | null; paidOutAt: string | null;
@@ -163,11 +163,16 @@ export default function ApplicationDetailPage() {
     }
   };
 
+  // The server refuses the rest: a decided request, or a listing that lenders have already put money towards.
+  const requestWithdrawable = Boolean(application) && !['APPROVED_FOR_NEXT_STAGE', 'REJECTED', 'WITHDRAWN', 'CANCELLED', 'FUNDED', 'AGREEMENT_EXECUTED', 'DISBURSED'].includes(application!.status);
+  const listingWithdrawable = application?.status === 'APPROVED_FOR_NEXT_STAGE' && Boolean(listing?.id) && ['PENDING_LISTING_REVIEW', 'ACTIVE', 'PAUSED'].includes(listing!.status) && Number(listing!.fundedPaise || 0) === 0;
+
   const handleWithdraw = async () => {
     setActionInProgress(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v1/loan-requests/${applicationId}/withdraw`, {
+      // Before the decision the request itself is withdrawn; once it is approved and listed, the listing is.
+      const res = await fetch(listingWithdrawable ? `/api/v1/marketplace/listings/${listing?.id}/withdraw` : `/api/v1/loan-requests/${applicationId}/withdraw`, {
         method: 'POST',
         headers: { ...csrfHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: withdrawReason }),
@@ -187,7 +192,7 @@ export default function ApplicationDetailPage() {
 
   if (loading) {
     return (
-      <div className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
+      <div aria-busy="true" className="p-16 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
         <RefreshCw className="w-8 h-8 animate-spin mx-auto text-[var(--bkc-primary)] mb-3" />
         <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
           {tp('Retrieving Application Record...')}
@@ -254,7 +259,7 @@ export default function ApplicationDetailPage() {
       <BorrowerPageHeader
         title={t('b.app.titleRef', { ref: refNumber })}
         description={tpv('Created on {date}', { date: formatIndiaDate(application.createdAt) })}
-        badge={<ApplicationStatusBadge status={application.status} />}
+        badge={<ApplicationStatusBadge status={journey?.paidOutAt ? 'DISBURSED' : application.status} />}
         breadcrumbs={[
           { label: tp('Applications'), href: '/borrower/applications' },
           { label: `#${refNumber}` },
@@ -272,7 +277,7 @@ export default function ApplicationDetailPage() {
               </Link>
             )}
 
-            {!isTerminal && (
+            {(requestWithdrawable || listingWithdrawable) && (
               <button type="button"
                 onClick={() => setShowWithdrawModal(true)}
                 disabled={actionInProgress}
@@ -294,7 +299,7 @@ export default function ApplicationDetailPage() {
           </h4>
           <div className="relative">
             <div className="overflow-x-auto pb-4">
-              <div className="min-w-[650px] flex items-center justify-between relative">
+              <div className="min-w-[650px] flex items-start justify-between relative">
                 {/* Connecting bar */}
                 <div className="absolute top-4 left-6 right-6 h-0.5 bg-slate-200 dark:bg-slate-800 -z-0" />
                 <div
@@ -526,13 +531,14 @@ export default function ApplicationDetailPage() {
               <h3 className="text-base font-bold text-slate-900 dark:text-white">{t('b.app.withdraw')}</h3>
               <button type="button"
                 onClick={() => setShowWithdrawModal(false)}
+                aria-label={tp('Close')}
                 className="text-slate-400 hover:text-slate-600"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              {tp('Are you sure you wish to withdraw application #')}{refNumber}? This action is irreversible. The listing will be immediately removed from the marketplace.
+              {tpv('Withdraw application {ref}? This can’t be undone. If lenders can see it, it is removed at once.', { ref: refNumber })}
             </p>
             <div>
               <label htmlFor="withdraw-reason" className="text-xs font-semibold text-[var(--bkc-ink)] block mb-1.5">
@@ -563,7 +569,7 @@ export default function ApplicationDetailPage() {
                 disabled={actionInProgress}
                 className="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700"
               >
-                {actionInProgress ? 'Withdrawing...' : 'Withdraw application'}
+                {actionInProgress ? tp('Withdrawing…') : t('b.app.withdraw')}
               </button>
             </div>
           </div>

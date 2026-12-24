@@ -82,7 +82,8 @@ export async function runPhase95BoundariesPaiseHeadersTests(): Promise<SuiteResu
       disallow.includes('/borrower/') &&
       disallow.includes('/lender/') &&
       disallow.includes('/api/') &&
-      sm.length === 4 &&
+      // More public pages since Phase 94: the four first ones must stay listed.
+      ['/', '/help', '/portfolio-performance', '/login'].every((p) => sm.some((entry) => new URL(entry.url).pathname === p)) &&
       sm.every((entry) => !entry.url.includes('/admin') && !entry.url.includes('/borrower') && !entry.url.includes('/lender'))
     );
   });

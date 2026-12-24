@@ -32,7 +32,9 @@ export async function POST(
       taskId,
       action as any,
       reviewerId,
-      notes
+      notes,
+      undefined,
+      { incomeExceptionReason: reviewNoteText(body.incomeExceptionReason) || undefined, reviewerRole: auth.role }
     );
 
     return NextResponse.json({
@@ -43,6 +45,9 @@ export async function POST(
     if (err.message?.includes('Authentication Required') ||
       err.message?.includes('EMAIL_VERIFICATION_REQUIRED') || err.message?.includes('Unauthorized') || err.message?.includes('CSRF_')) {
       return RBACGuard.handleAuthError(err);
+    }
+    if (err.message?.startsWith('INCOME_NOT_CHECKED:')) {
+      return NextResponse.json({ success: false, code: 'INCOME_NOT_CHECKED', error: redactInternal(err.message.replace(/^INCOME_NOT_CHECKED:\s*/, '')) }, { status: 409 });
     }
     return NextResponse.json({ success: false, error: redactInternal(err.message) }, { status: 400 });
   }

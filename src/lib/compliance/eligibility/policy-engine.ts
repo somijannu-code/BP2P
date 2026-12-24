@@ -98,6 +98,8 @@ export class EligibilityPolicyEngine {
       ageYears?: number;
       employmentType?: string;
       verifiedMonthlyIncomePaise?: bigint;
+      /** Phase 90: a checker approved this loan request without an income check and recorded why. */
+      incomeException?: { declaredPaise: bigint | null; on: string };
       calculatedFoirBps?: number;
       bureauScore?: number;
       onboardingStatus?: string;
@@ -160,18 +162,28 @@ export class EligibilityPolicyEngine {
     // Rule 3: Minimum Verified Income
     const minIncome = BigInt(rules.min_verified_monthly_income_paise || 1500000);
     const incomePaise = borrowerData.verifiedMonthlyIncomePaise || 0n;
-    const isIncomeValid = incomePaise >= minIncome;
+    const exception = borrowerData.verifiedMonthlyIncomePaise ? undefined : borrowerData.incomeException;
+    const isException = Boolean(exception && (exception.declaredPaise || 0n) >= minIncome);
+    const isIncomeValid = incomePaise >= minIncome || isException;
     evaluations.push({
       ruleId: 'RULE-BRW-INCOME',
       name: `Minimum Verified Monthly Income (${isProvisional ? 'Provisional' : 'Board'} Policy: >= ₹${Number(minIncome / 100n).toLocaleString('en-IN')})`,
       category: policyCategory,
       statutoryCitation: policyCitation,
       passed: isIncomeValid,
-      reason: isIncomeValid
+      reason: isException
+        ? `Income is declared by the borrower and was not checked. A checker approved this loan request as an exception on ${exception!.on} and recorded the reason.`
+        : !borrowerData.verifiedMonthlyIncomePaise
+        ? 'Monthly income has not been checked by staff. Finish the income check on the underwriting page.'
+        : isIncomeValid
         ? `Verified monthly income meets ${isProvisional ? 'provisional' : 'Board'} minimum threshold of ₹${Number(minIncome / 100n).toLocaleString('en-IN')}.`
         : `Verified monthly income is below ${isProvisional ? 'provisional' : 'Board'} threshold of ₹${Number(minIncome / 100n).toLocaleString('en-IN')}.`,
     });
-    if (!isIncomeValid) blockers.push(`RULE-BRW-INCOME: Verified monthly income below threshold.`);
+    if (!isIncomeValid) {
+      blockers.push(borrowerData.verifiedMonthlyIncomePaise
+        ? `RULE-BRW-INCOME: Verified monthly income below threshold.`
+        : `RULE-BRW-INCOME: Monthly income has not been checked by staff.`);
+    }
 
     // Rule 4: Maximum FOIR
     const maxFoirBps = rules.max_foir_bps || 6500;

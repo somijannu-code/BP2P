@@ -27,6 +27,7 @@ import {
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { AgreeToTerms, TermsLink } from '@/components/ui/TermsConsent';
 import { formatInr } from '@/lib/ui/format';
+import { LenderLoanTerms, OnTimeRepaymentSchedule } from '@/components/lender/LenderLoanTerms';
 
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 
@@ -94,7 +95,7 @@ export function LenderCommitmentWorkflowModal({
   const targetPrincipal = Number(listing.targetPrincipalAmount || Number(listing.targetPrincipalPaise || 0) / 100);
   const remainingPrincipal = Number(listing.remainingPrincipalAmount || Number(listing.remainingPrincipalPaise || 0) / 100);
   const interestRate = Number(listing.interestRatePercent || (Number(listing.interestRateBps || 0) / 100));
-  const tenureMonths = Number(listing.tenureMonths || 12);
+  const tenureMonths = Number(listing.tenureMonths || 0);
   const borrowerCode = listing.anonymizedBorrowerCode || listing.anonymizedBorrowerId || `Opportunity #${listing.id}`;
 
   // Fetch Preview from Backend
@@ -240,7 +241,7 @@ export function LenderCommitmentWorkflowModal({
           {[
             { num: 1, title: tp('Loan') },
             { num: 2, title: tp('Amount') },
-            { num: 3, title: tp('Returns') },
+            { num: 3, title: tp('Schedule') },
             { num: 4, title: tp('Agree') },
             { num: 5, title: tp('Done') },
           ].map((s) => (
@@ -445,45 +446,7 @@ export function LenderCommitmentWorkflowModal({
         {/* STEP 3: Transparent Calculations & Indicative Yield */}
         {step === 3 && previewData && (
           <div className="space-y-4">
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-[var(--bkc-ink)]">
-                  {tp('Indicative schedule (not guaranteed)')}
-                </span>
-                <Badge variant="info" size="sm">{tp('Estimate only')}</Badge>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--bkc-rule)]">
-                <div className="p-2.5 rounded-xl bg-[var(--bkc-surface)] border border-[var(--bkc-rule)]">
-                  <span className="text-xs text-[var(--bkc-muted)] block">{tp('You lend')}</span>
-                  <Amount rupees={amountRupees} size="sm" />
-                </div>
-                <div className="p-2.5 rounded-xl bg-[var(--bkc-surface)] border border-[var(--bkc-rule)]">
-                  <span className="text-xs text-[var(--bkc-muted)] block">{tp('Contractual rate')}</span>
-                  <span className="bkc-money text-sm font-bold text-[var(--bkc-primary)]">
-                    {previewData.indicativeAnnualRatePercent}{tp('% a year')}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-[var(--bkc-surface)] border border-[var(--bkc-rule)]">
-                  <span className="text-xs text-[var(--bkc-muted)] block">{tp('Scheduled interest')}</span>
-                  <Amount paise={previewData.indicativeTotalInterestPaise} size="sm" tone="credit" />
-                </div>
-                <div className="p-2.5 rounded-xl bg-[var(--bkc-surface)] border border-[var(--bkc-rule)]">
-                  <span className="text-xs text-[var(--bkc-muted)] block">{tp('Scheduled total')}</span>
-                  <Amount paise={previewData.indicativeTotalReceivablePaise} size="sm" />
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-[var(--bkc-surface-alt)] flex justify-between items-center">
-                <span className="text-[var(--bkc-muted)]">{tp('Scheduled monthly instalment')}</span>
-                <span className="bkc-money font-semibold text-[var(--bkc-ink)]">
-                  {formatInr(Number(previewData.indicativeMonthlyEmiPaise) / 100)} {tp('/ month')}
-                </span>
-              </div>
-              <p className="text-xs text-[var(--bkc-muted)]">
-                {tp('P2P lending carries risk, including loss of principal.')}
-              </p>
-            </div>
+            <OnTimeRepaymentSchedule amountRupees={amountRupees} interestRateBps={Number(previewData.interestRateBps)} tenureMonths={Number(previewData.tenureMonths)} />
 
             {/* Mandatory Disclaimers Alert */}
             <div className="p-3 rounded-lg bg-caution-soft border border-caution/30 text-ink dark:text-amber-300 leading-relaxed space-y-1">
@@ -492,7 +455,7 @@ export function LenderCommitmentWorkflowModal({
                 <span>{tp('Returns are not guaranteed')}</span>
               </div>
               <div>
-                These figures are estimates. If the borrower doesn&apos;t repay, you can lose some or all of your money.{' '}
+                {tp('The schedule shows what the borrower agrees to pay. If they do not pay, you can lose some or all of your money.')}{' '}
                 {previewData.simulationDisclaimer && (
                   <TermsLink label={tp('Read the full notice')} title={tp('About these estimates')}>
                     <p>{previewData.simulationDisclaimer}</p>
@@ -520,6 +483,7 @@ export function LenderCommitmentWorkflowModal({
         {/* STEP 4: one consent covering the four lender declarations (full text in the popup) */}
         {step === 4 && (
           <div className="space-y-4">
+            <LenderLoanTerms plain interestRateBps={Math.round(interestRate * 100)} tenureMonths={tenureMonths} />
             <AgreeToTerms
               checked={consentModelA && consentRiskDisclosure && consentSingleBorrowerCap && consentAggregateCap}
               onChange={(v) => {

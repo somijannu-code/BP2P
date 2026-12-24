@@ -50,7 +50,7 @@ function syntheticRegister(): ServicingRegister {
     writtenOffPrincipalPaise: '0', writtenOffInterestPaise: '0', recoveredAfterWriteOffPaise: '0',
   });
   const person = (id: string, type: string, name: string) => ({
-    participantId: id, type, name, mobile: '9000000001', email: `${id}@example.test`, status: 'ACTIVE', preferredLanguage: 'en', panMasked: 'XXXXX1234X',
+    participantId: id, type, name, mobile: '9000000001', mobileConfirmed: true, email: `${id}@example.test`, status: 'ACTIVE', preferredLanguage: 'en', panMasked: 'XXXXX1234X',
     address: null, bankAccount: { accountMasked: 'XXXXXX4321', ifsc: 'TEST0000001', holderName: name, verifiedBy: 'sandbox' }, nominee: null,
   });
   return {
@@ -109,10 +109,13 @@ export async function runPhase87BcpRegisterTests(): Promise<SuiteResult> {
   const ROLLBACK = new Error('P87_ROLLBACK');
   let built: ServicingRegister | null = null;
   let tampered: ServicingRegister | null = null;
+  let confirmedReg: ServicingRegister | null = null;
   try {
     await db.withTransaction(async (tx: any) => {
       await tx.query(`UPDATE p2p_repayment_schedules SET status = 'ACTIVE' WHERE agreement_id = $1;`, [agreementId]);
       built = await buildServicingRegister(tx, { purpose: 'BCP_DRILL', exportId: 'p87' });
+      await tx.query(`UPDATE participants SET mobile_confirmed_at = NOW() WHERE id = $1;`, [ag.borrower_id]);
+      confirmedReg = await buildServicingRegister(tx, { purpose: 'BCP_DRILL' });
       // The last instalment is still unpaid; keep the row's own arithmetic consistent so only the loan-level check fails.
       await tx.query(
         `UPDATE p2p_repayment_installments
@@ -155,6 +158,11 @@ export async function runPhase87BcpRegisterTests(): Promise<SuiteResult> {
   const contactsOk = dbPeople.length === 1 + parts.length && dbPeople.every((p: any) => people.get(String(p.id))?.mobile === p.mobile_number && people.get(String(p.id))?.email === p.email);
   const unmasked = reg.participants.filter((p) => /^\d{9,18}$/.test(p.bankAccount?.accountMasked || '') || /^[A-Z]{5}\d{4}[A-Z]$/.test(p.panMasked || ''));
   check('87.5 contacts for the borrower and every lender are included; bank and PAN details are masked only', contactsOk && unmasked.length === 0, { contactsOk, unmasked: unmasked.length });
+  // Phase 89B: a well-formed number is not a complete contact until the customer has confirmed it with a code.
+  const someone = String(ag.borrower_id);
+  const noted = (r: any) => r.header.reconciliation.notes.some((n: string) => /^mobile not confirmed for/.test(n) && new RegExp(`\\b${someone}\\b`).test(n));
+  check('87.5b an unconfirmed mobile is reported as "mobile not confirmed", and stops being reported once confirmed',
+    people.get(someone)?.mobileConfirmed === false && noted(reg) && !noted(confirmedReg) && (confirmedReg as any).participants.find((p: any) => p.participantId === someone)?.mobileConfirmed === true, reg.header.reconciliation.notes);
   const collections = Number((await db.query(`SELECT COUNT(*)::int AS n FROM p2p_borrower_collections WHERE status IN ('RECEIVED', 'DISTRIBUTING');`)).rows[0].n);
   const transit = reg.moneyInTransit.lenderPayinsHeld.reduce((t, x) => t + big(x.amountPaise), 0n) + reg.moneyInTransit.collectionsNotDistributed.reduce((t, x) => t + big(x.amountPaise), 0n) + reg.moneyInTransit.coolingOffPayoutsPlanned.reduce((t, x) => t + big(x.amountPaise), 0n);
   check('87.6 money in transit lists what the database holds and the header total adds it up (payouts pending are not counted twice)',

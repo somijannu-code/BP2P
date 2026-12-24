@@ -9,6 +9,12 @@ import { SessionManager } from '../../src/lib/auth/session';
 import { POST as onboardLender } from '../../src/app/api/v1/onboarding/lender/route';
 import { POST as onboardBorrower } from '../../src/app/api/v1/onboarding/borrower/route';
 import { POST as verifyBank } from '../../src/app/api/v1/onboarding/verification/bank/route';
+import { POST as uploadBorrowerDocument } from '../../src/app/api/v1/borrower/documents/route';
+import { GET as documentLink } from '../../src/app/api/v1/documents/kyc/[id]/link/route';
+import { GET as documentDownload } from '../../src/app/api/v1/documents/kyc/[id]/download/route';
+import { POST as recordIncome } from '../../src/app/api/v1/admin/income-checks/route';
+import { POST as decideIncome } from '../../src/app/api/v1/admin/income-checks/[id]/decision/route';
+import { istBusinessDate } from '../../src/lib/servicing/date-utils';
 import { POST as complianceCaseAction } from '../../src/app/api/v1/admin/compliance/cases/route';
 import { POST as complianceDecision } from '../../src/app/api/v1/admin/compliance/cases/[id]/decision/route';
 
@@ -27,6 +33,8 @@ export class UatRecorder {
   public readonly participants: string[] = [];
   public readonly staff: string[] = [];
   public readonly listings: string[] = [];
+  /** Two compliance officers, made when a sanctions case needs them: operations staff can't act on those. */
+  public compliance?: [Actor, Actor];
   constructor(public readonly tag: string) {}
   step(name: string, ok: boolean | 'INFO', detail?: unknown) {
     const status = ok === 'INFO' ? 'INFO' : ok ? 'PASS' : 'FAIL';
@@ -95,7 +103,7 @@ export interface Actor {
   token: string;
 }
 
-export async function createStaff(db: any, rec: UatRecorder, role: 'OPERATIONS_MAKER' | 'OPERATIONS_CHECKER'): Promise<Actor> {
+export async function createStaff(db: any, rec: UatRecorder, role: 'OPERATIONS_MAKER' | 'OPERATIONS_CHECKER' | 'UNDERWRITER' | 'COMPLIANCE' | 'AUDITOR' | 'OPERATIONS' | 'FINANCE_OPERATOR'): Promise<Actor> {
   const r = await db.query(
     `INSERT INTO auth_users (email, password_hash, password_salt, role, status, email_verified)
      VALUES ($1, 'uat-disabled', 'uat', $2, 'ACTIVE', TRUE) RETURNING id;`,
@@ -130,11 +138,14 @@ export async function resolveReviewCases(db: any, rec: UatRecorder, participantI
   const open = await db.query(`SELECT id, case_type FROM compliance_cases WHERE participant_id = $1 AND status = 'OPEN' ORDER BY created_at;`, [participantId]);
   for (const c of open.rows) {
     const caseId = String(c.id);
-    const a = await call(complianceCaseAction, '/api/v1/admin/compliance/cases', maker.token, { action: 'ASSIGN', caseId });
-    const m = await call(complianceCaseAction, '/api/v1/admin/compliance/cases', maker.token, {
+    const sanctions = c.case_type === 'SANCTIONS_POTENTIAL_MATCH';
+    if (sanctions && !rec.compliance) rec.compliance = [await createStaff(db, rec, 'COMPLIANCE'), await createStaff(db, rec, 'COMPLIANCE')];
+    const [first, second] = sanctions ? rec.compliance! : [maker, checker];
+    const a = await call(complianceCaseAction, '/api/v1/admin/compliance/cases', first.token, { action: 'ASSIGN', caseId });
+    const m = await call(complianceCaseAction, '/api/v1/admin/compliance/cases', first.token, {
       action: 'RECOMMEND', caseId, recommendation: 'APPROVE', notes: `UAT ${rec.tag}: synthetic sandbox case reviewed.`,
     });
-    const d = await call(complianceDecision, `/api/v1/admin/compliance/cases/${caseId}/decision`, checker.token, {
+    const d = await call(complianceDecision, `/api/v1/admin/compliance/cases/${caseId}/decision`, second.token, {
       decision: 'APPROVED', notes: `UAT ${rec.tag}: independent checker concurs (synthetic sandbox data).`,
     }, { id: caseId });
     rec.step(`${label}_CASE_${c.case_type}_RESOLVED`, a.status === 200 && m.status === 200 && d.status === 200, { assign: a.status, recommend: m.status, decide: d.status });
@@ -163,7 +174,7 @@ export async function onboardLenderViaApi(db: any, rec: UatRecorder, label: stri
 }
 
 /** Borrower: onboarding API (verified identity + consent) → officer review if needed → bank verification API → underwriting outcome seeded. */
-export async function onboardBorrowerViaApi(db: any, rec: UatRecorder, label: string, maker: Actor, checker: Actor): Promise<Actor & { kycStatus?: string }> {
+export async function onboardBorrowerViaApi(db: any, rec: UatRecorder, label: string, maker: Actor, checker: Actor, opts: { skipIncomeCheck?: boolean } = {}): Promise<Actor & { kycStatus?: string }> {
   const actor = await createParticipantUser(db, rec, 'BORROWER', label);
   const onb = await call(onboardBorrower, '/api/v1/onboarding/borrower', actor.token, {
     firstName: 'Uat', lastName: 'Borrower', dateOfBirth: '1992-01-01', gender: 'FEMALE', occupationType: 'SALARIED', sourceOfFunds: 'SALARY',
@@ -178,15 +189,68 @@ export async function onboardBorrowerViaApi(db: any, rec: UatRecorder, label: st
     accountNumber: '50100087654321', ifscCode: 'ICIC0000011', declaredName: onb.json?.result?.identityVerification?.identity?.fullLegalName || 'Uat Borrower',
   });
   rec.step(`${label}_BANK_VERIFIED`, bank.status === 200 || bank.status === 201, { status: bank.status, error: bank.json?.error });
-  // Underwriting outcome (the underwriting path itself was proven live in Phase 56.6).
+  // What the borrower declared, and synthetic credit figures (the underwriting path itself was proven live in Phase 56.6).
   await db.query(
-    `INSERT INTO borrower_profiles (participant_id, employment_type, verified_monthly_income_paise, residential_status, calculated_foir_bps, bureau_score)
+    `INSERT INTO borrower_profiles (participant_id, employment_type, declared_monthly_income_paise, residential_status, calculated_foir_bps, bureau_score)
      VALUES ($1, 'SALARIED', 10000000, 'OWNED', 3000, 750)
-     ON CONFLICT (participant_id) DO UPDATE SET calculated_foir_bps = 3000, bureau_score = 750, verified_monthly_income_paise = 10000000;`,
+     ON CONFLICT (participant_id) DO UPDATE SET calculated_foir_bps = 3000, bureau_score = 750, declared_monthly_income_paise = 10000000;`,
     [actor.participantId]
   );
+  // Phase 90: the income is checked the way staff do it: uploaded payslip, a maker and a different checker.
+  if (!opts.skipIncomeCheck) {
+    const income = await checkIncomeViaApi(actor, await createStaff(db, rec, 'UNDERWRITER'), checker, '10000000');
+    rec.step(`${label}_INCOME_CHECKED`, income.ok, income);
+  }
   rec.step(`${label}_KYC_VERIFIED`, kycStatus === 'KYC_VERIFIED', { kycStatus });
   return { ...actor, kycStatus };
+}
+
+/** A small, clearly synthetic one-page PDF for sandbox uploads. */
+export function syntheticPdf(title: string): Buffer {
+  const text = `BT /F1 14 Tf 60 760 Td (SANDBOX TEST DOCUMENT - NOT REAL - ${title.replace(/[()\\]/g, ' ')}) Tj ET`;
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let body = '%PDF-1.4\n';
+  const at: number[] = [];
+  objects.forEach((o, i) => { at.push(body.length); body += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = body.length;
+  body += `xref\n0 6\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body, 'latin1');
+}
+
+/** The borrower uploads a synthetic document through the real upload route. */
+export async function uploadIncomeDocument(borrower: Actor, documentType: 'SALARY_SLIP' | 'BANK_STATEMENT' | 'ITR_V' = 'SALARY_SLIP') {
+  const form = new FormData();
+  form.set('documentType', documentType);
+  form.set('file', new File([new Uint8Array(syntheticPdf(`${documentType} ${crypto.randomBytes(4).toString('hex')}`))], `sandbox-${documentType.toLowerCase()}.pdf`, { type: 'application/pdf' }));
+  const res: Response = await uploadBorrowerDocument(new NextRequest(`${BASE}/api/v1/borrower/documents`, { method: 'POST', headers: { authorization: `Bearer ${borrower.token}` }, body: form }));
+  const json: any = await res.json().catch(() => null);
+  return { status: res.status, documentId: json?.document?.id ? String(json.document.id) : null, error: json?.error };
+}
+
+/** A staff member opens a file the way the screen does: ask for a link, then download through it. */
+export async function openDocumentAs(staff: Actor, documentId: string): Promise<number> {
+  const link = await call(documentLink, `/api/v1/documents/kyc/${documentId}/link`, staff.token, undefined, { id: documentId });
+  if (link.status !== 200) return link.status;
+  const res: Response = await documentDownload(new NextRequest(`${BASE}${link.json.url}`, { headers: { authorization: `Bearer ${staff.token}` } }), { params: Promise.resolve({ id: documentId }) } as any);
+  return res.status;
+}
+
+/** Phase 90 income check through the real routes: upload, both people open the file, maker records, checker confirms. */
+export async function checkIncomeViaApi(borrower: Actor, maker: Actor, checker: Actor, amountPaise: string): Promise<{ ok: boolean; checkId?: string; error?: string }> {
+  const up = await uploadIncomeDocument(borrower);
+  if (!up.documentId) return { ok: false, error: `upload ${up.status}: ${up.error}` };
+  const opened = [await openDocumentAs(maker, up.documentId), await openDocumentAs(checker, up.documentId)];
+  if (opened.some((s) => s !== 200)) return { ok: false, error: `open ${opened.join('/')}` };
+  const today = istBusinessDate();
+  const r = await call(recordIncome, '/api/v1/admin/income-checks', maker.token, {
+    participantId: borrower.participantId, basis: 'PAYSLIPS', monthlyIncomePaise: amountPaise, periodFrom: new Date(Date.parse(`${today}T00:00:00Z`) - 40 * 86_400_000).toISOString().slice(0, 10), periodTo: today, documentIds: [up.documentId],
+    note: 'UAT: synthetic sandbox payslip opened and read.',
+  });
+  if (r.status !== 201) return { ok: false, error: `record ${r.status}: ${r.json?.error}` };
+  const d = await call(decideIncome, `/api/v1/admin/income-checks/${r.json.check.id}/decision`, checker.token, { decision: 'CONFIRM', note: 'UAT: independent checker read the same synthetic payslip.' }, { id: String(r.json.check.id) });
+  return d.status === 200 ? { ok: true, checkId: String(r.json.check.id) } : { ok: false, error: `confirm ${d.status}: ${d.json?.error}` };
 }
 
 /** Seeds an approved loan request and an ACTIVE listing for a borrower (Phase 23 pattern). */

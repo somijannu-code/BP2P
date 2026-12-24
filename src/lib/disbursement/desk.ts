@@ -24,39 +24,47 @@ export { staffLabel };
 
 const d = (v: unknown) => indiaDate(v);
 
+/** The next step for an agreement (aliases a, f, ds), decided in one place for the rows, the filter and the order. */
+export const DESK_STAGE_SQL = `CASE
+  WHEN a.status = 'DISBURSED' THEN 'DISBURSED'
+  WHEN f.id IS NULL THEN 'OPEN_FUNDING_CALL'
+  WHEN f.status IN ('EXPIRED', 'CANCELLED') THEN 'FUNDING_CLOSED'
+  WHEN f.status = 'OPEN' THEN 'AWAITING_LENDER_PAYMENTS'
+  WHEN ds.status = 'REQUESTED' THEN 'AWAITING_CHECKER_APPROVAL'
+  WHEN ds.status = 'APPROVED' THEN 'READY_TO_EXECUTE'
+  ELSE 'REQUEST_DISBURSEMENT' END`;
+
+export const DESK_SELECT = `a.id, a.agreement_number, a.status, a.borrower_id, a.principal_amount_paise, a.origination_fee_paise,
+  a.interest_rate_bps, a.tenure_months, a.participating_lenders_count, a.updated_at, ${DESK_STAGE_SQL} AS stage,
+  f.id AS call_id, f.status AS call_status, f.pay_by_date, f.total_amount_paise AS call_total_paise,
+  (SELECT COUNT(*)::int FROM p2p_lender_payins p WHERE p.funding_call_id = f.id) AS payins_total,
+  (SELECT COUNT(*)::int FROM p2p_lender_payins p WHERE p.funding_call_id = f.id AND p.status IN ('RECEIVED', 'ALLOCATED')) AS payins_paid,
+  (SELECT MIN(p.must_clear_by) FROM p2p_lender_payins p WHERE p.funding_call_id = f.id AND p.status = 'RECEIVED') AS earliest_clear_by,
+  ds.id AS disb_id, ds.status AS disb_status, ds.net_amount_paise, ds.maker_user_id, ds.checker_user_id,
+  ds.value_date, ds.utr_number, ds.beneficiary_account_masked, ds.failure_reason,
+  mu.role AS maker_role, cu.role AS checker_role, mu.display_name AS maker_name, cu.display_name AS checker_name`;
+
+export const DESK_FROM = `p2p_loan_agreements a
+  LEFT JOIN LATERAL (SELECT * FROM p2p_funding_calls fc WHERE fc.agreement_id = a.id ORDER BY fc.id DESC LIMIT 1) f ON TRUE
+  LEFT JOIN LATERAL (SELECT * FROM p2p_disbursements x WHERE x.agreement_id = a.id ORDER BY x.id DESC LIMIT 1) ds ON TRUE
+  LEFT JOIN auth_users mu ON mu.id = ds.maker_user_id
+  LEFT JOIN auth_users cu ON cu.id = ds.checker_user_id`;
+
+export const DESK_WHERE = `a.status IN ('PRE_DISBURSEMENT_READY', 'DISBURSED')`;
+
 export async function loadDisbursementDesk(limit = 100, viewerUserId?: number) {
   const db = await PostgresConnectionManager.getClient();
   const rows = (await db.query(
-    `SELECT a.id, a.agreement_number, a.status, a.borrower_id, a.principal_amount_paise, a.origination_fee_paise,
-            a.interest_rate_bps, a.tenure_months, a.participating_lenders_count, a.updated_at,
-            f.id AS call_id, f.status AS call_status, f.pay_by_date, f.total_amount_paise AS call_total_paise,
-            (SELECT COUNT(*)::int FROM p2p_lender_payins p WHERE p.funding_call_id = f.id) AS payins_total,
-            (SELECT COUNT(*)::int FROM p2p_lender_payins p WHERE p.funding_call_id = f.id AND p.status IN ('RECEIVED', 'ALLOCATED')) AS payins_paid,
-            (SELECT MIN(p.must_clear_by) FROM p2p_lender_payins p WHERE p.funding_call_id = f.id AND p.status = 'RECEIVED') AS earliest_clear_by,
-            ds.id AS disb_id, ds.status AS disb_status, ds.net_amount_paise, ds.maker_user_id, ds.checker_user_id,
-            ds.value_date, ds.utr_number, ds.beneficiary_account_masked, ds.failure_reason,
-            mu.role AS maker_role, cu.role AS checker_role, mu.display_name AS maker_name, cu.display_name AS checker_name
-       FROM p2p_loan_agreements a
-       LEFT JOIN LATERAL (SELECT * FROM p2p_funding_calls fc WHERE fc.agreement_id = a.id ORDER BY fc.id DESC LIMIT 1) f ON TRUE
-       LEFT JOIN LATERAL (SELECT * FROM p2p_disbursements x WHERE x.agreement_id = a.id ORDER BY x.id DESC LIMIT 1) ds ON TRUE
-       LEFT JOIN auth_users mu ON mu.id = ds.maker_user_id
-       LEFT JOIN auth_users cu ON cu.id = ds.checker_user_id
-      WHERE a.status IN ('PRE_DISBURSEMENT_READY', 'DISBURSED')
-      ORDER BY (a.status = 'DISBURSED'), a.updated_at DESC
-      LIMIT $1;`,
+    `SELECT ${DESK_SELECT} FROM ${DESK_FROM} WHERE ${DESK_WHERE} ORDER BY (a.status = 'DISBURSED'), a.updated_at DESC LIMIT $1;`,
     [Math.min(Math.max(limit, 1), 200)]
   )).rows;
+  return mapDeskRows(rows, viewerUserId);
+}
 
+export function mapDeskRows(rows: any[], viewerUserId?: number) {
   const today = istBusinessDate();
   return rows.map((r: any) => {
-    let stage: DeskStage;
-    if (r.status === 'DISBURSED') stage = 'DISBURSED';
-    else if (!r.call_id) stage = 'OPEN_FUNDING_CALL';
-    else if (r.call_status === 'EXPIRED' || r.call_status === 'CANCELLED') stage = 'FUNDING_CLOSED';
-    else if (r.call_status === 'OPEN') stage = 'AWAITING_LENDER_PAYMENTS';
-    else if (r.disb_status === 'REQUESTED') stage = 'AWAITING_CHECKER_APPROVAL';
-    else if (r.disb_status === 'APPROVED') stage = 'READY_TO_EXECUTE';
-    else stage = 'REQUEST_DISBURSEMENT';
+    const stage = r.stage as DeskStage;
     const clearBy = d(r.earliest_clear_by);
     return {
       agreementId: String(r.id),

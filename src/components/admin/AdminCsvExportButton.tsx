@@ -2,58 +2,59 @@
 
 import React, { useState } from 'react';
 import { Download } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { LISTS } from '@/lib/admin/lists/meta';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
-export type AdminCsvExportKind = 'borrowers' | 'lenders' | 'grievances' | 'audit-logs';
+export type AdminCsvExportKind = (typeof LISTS)[keyof typeof LISTS]['key'];
+
+const count = (n: number) => n.toLocaleString('en-IN');
 
 /**
  * Downloads an audit-logged, masked CSV register from `/api/v1/admin/exports/[kind]`
  * without navigating away from the page on errors (e.g. 403 or network failures).
+ * `query` carries the list's search, filters and order, so the file holds what the screen shows.
  */
-export function AdminCsvExportButton({ kind }: { kind: AdminCsvExportKind }) {
+export function AdminCsvExportButton({ kind, query, disabled = false }: { kind: AdminCsvExportKind; query?: string; disabled?: boolean }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   const handleExport = async () => {
     setBusy(true);
-    setError(null);
+    setNote(null);
     try {
-      const res = await fetch(`/api/v1/admin/exports/${kind}`, { credentials: 'same-origin' });
+      const res = await fetch(`/api/v1/admin/exports/${kind}${query ? `?${query}` : ''}`, { credentials: 'same-origin', cache: 'no-store' });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
         throw new Error(j.error || `Export failed (HTTP ${res.status})`);
       }
-      const blob = await res.blob();
-      const cd = res.headers.get('content-disposition') || '';
-      const match = /filename="([^"]+)"/.exec(cd);
-      const filename = match ? match[1] : `bankscart-${kind}-${new Date().toISOString().slice(0, 10)}.csv`;
-      const url = URL.createObjectURL(blob);
+      const rows = Number(res.headers.get('x-export-rows') || 0);
+      const total = Number(res.headers.get('x-export-total') || 0);
+      const filename = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] || `bankscart-${kind}.csv`;
+      const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setNote({ ok: true, text: rows < total
+        ? `Saved the first ${count(rows)} of ${count(total)} rows. Narrow the filters to export the rest.`
+        : `Saved ${count(rows)} ${rows === 1 ? 'row' : 'rows'}. The export was recorded in your name.` });
     } catch (err) {
-      setError(friendlyErrorMessage(err, 'Could not export CSV.'));
+      setNote({ ok: false, text: friendlyErrorMessage(err, 'Could not export CSV.') });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="inline-flex flex-col items-end gap-1">
-      <button
-        type="button"
-        onClick={handleExport}
-        disabled={busy}
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-      >
-        <Download className="w-3.5 h-3.5" />
-        {busy ? 'Exporting…' : 'Export CSV'}
-      </button>
-      {error && <span className="text-[11px] text-rose-600 dark:text-rose-400">{error}</span>}
+    <div className="flex flex-wrap items-center gap-2">
+      <Button size="sm" variant="outline" onClick={handleExport} isLoading={busy} disabled={disabled} leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}>
+        Export CSV
+      </Button>
+      {note && <p role={note.ok ? 'status' : 'alert'} className={`text-xs ${note.ok ? 'text-[var(--bkc-body)]' : 'text-rose-700 dark:text-rose-300'}`}>{note.text}</p>}
     </div>
   );
 }

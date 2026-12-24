@@ -184,37 +184,56 @@ export async function escrowStatement(db: Db, q: { start: string }, asOn: string
   };
 }
 
-export interface ComplaintCounts { outstandingAtStart: number; received: number; disposed: number; outstandingAtEnd: number }
+export interface ComplaintCounts { outstandingAtStart: number; received: number; reopened: number; disposed: number; outstandingAtEnd: number }
 
-/** 75(3), from grievance tickets; "disposed" is resolved, by the India calendar day. */
+/**
+ * Every time a complaint was disposed of or reopened (Phase 91). A ticket's resolved_at is its current resolution;
+ * earlier ones are in grievance_reopenings (migration 080). Tickets reopened before that migration still carry the
+ * old resolved_at while open: they count as disposed of on that date and reopened when last changed.
+ */
+export async function complaintEventsSql(db: Db): Promise<string> {
+  const history = Boolean((await db.query(`SELECT to_regclass('public.grievance_reopenings') IS NOT NULL AS ok;`)).rows[0]?.ok);
+  return `SELECT id AS ticket_id, 'DISPOSED' AS what, resolved_at AS at FROM grievance_tickets WHERE resolved_at IS NOT NULL
+    UNION ALL SELECT id, 'REOPENED', GREATEST(updated_at, resolved_at) FROM grievance_tickets WHERE resolved_at IS NOT NULL AND status NOT IN ('RESOLVED', 'CLOSED')
+    ${history ? `UNION ALL SELECT ticket_id, 'DISPOSED', previous_resolved_at FROM grievance_reopenings
+    UNION ALL SELECT ticket_id, 'REOPENED', reopened_at FROM grievance_reopenings` : ''}`;
+}
+
+/**
+ * 75(3), from grievance tickets, by the India calendar day. A complaint is outstanding on a day when it was received by
+ * then and has been reopened as often as it was disposed of. So a complaint resolved in one quarter and reopened in the
+ * next stays disposed of in the first statement and appears as "reopened" in the second.
+ */
 export async function complaintStatement(db: Db, q: { start: string }, asOn: string) {
   const rows = (await db.query(
-    `SELECT CASE WHEN p.participant_type = 'BORROWER' THEN 'borrowers'
+    `WITH ev AS (SELECT ticket_id, what, (at AT TIME ZONE 'Asia/Kolkata')::date AS d FROM (${await complaintEventsSql(db)}) e),
+          t AS (SELECT g.id, g.participant_id, (g.created_at AT TIME ZONE 'Asia/Kolkata')::date AS created_d,
+                       COUNT(*) FILTER (WHERE ev.what = 'DISPOSED' AND ev.d < $1::date) - COUNT(*) FILTER (WHERE ev.what = 'REOPENED' AND ev.d < $1::date) AS closed_before,
+                       COUNT(*) FILTER (WHERE ev.what = 'DISPOSED' AND ev.d <= $2::date) - COUNT(*) FILTER (WHERE ev.what = 'REOPENED' AND ev.d <= $2::date) AS closed_by_end,
+                       COUNT(*) FILTER (WHERE ev.what = 'DISPOSED' AND ev.d BETWEEN $1::date AND $2::date) AS disposed,
+                       COUNT(*) FILTER (WHERE ev.what = 'REOPENED' AND ev.d BETWEEN $1::date AND $2::date) AS reopened
+                  FROM grievance_tickets g LEFT JOIN ev ON ev.ticket_id = g.id GROUP BY g.id)
+     SELECT CASE WHEN p.participant_type = 'BORROWER' THEN 'borrowers'
                  WHEN p.participant_type LIKE '%LENDER' THEN 'lenders' ELSE 'others' END AS who,
-            COUNT(*) FILTER (WHERE t.created_d < $1::date AND (t.resolved_d IS NULL OR t.resolved_d >= $1::date))::int AS outstanding_start,
+            COUNT(*) FILTER (WHERE t.created_d < $1::date AND t.closed_before <= 0)::int AS outstanding_start,
             COUNT(*) FILTER (WHERE t.created_d BETWEEN $1::date AND $2::date)::int AS received,
-            COUNT(*) FILTER (WHERE t.resolved_d BETWEEN $1::date AND $2::date)::int AS disposed,
-            COUNT(*) FILTER (WHERE t.created_d <= $2::date AND (t.resolved_d IS NULL OR t.resolved_d > $2::date))::int AS outstanding_end
-       FROM (SELECT participant_id, (created_at AT TIME ZONE 'Asia/Kolkata')::date AS created_d,
-                    (resolved_at AT TIME ZONE 'Asia/Kolkata')::date AS resolved_d FROM grievance_tickets) t
-       LEFT JOIN participants p ON p.id = t.participant_id
+            COALESCE(SUM(t.reopened), 0)::int AS reopened,
+            COALESCE(SUM(t.disposed), 0)::int AS disposed,
+            COUNT(*) FILTER (WHERE t.created_d <= $2::date AND t.closed_by_end <= 0)::int AS outstanding_end
+       FROM t LEFT JOIN participants p ON p.id = t.participant_id
       GROUP BY 1;`,
     [q.start, asOn]
   )).rows;
   const get = (who: string): ComplaintCounts => {
     const r = rows.find((x) => x.who === who) || {};
-    return { outstandingAtStart: Number(r.outstanding_start || 0), received: Number(r.received || 0), disposed: Number(r.disposed || 0), outstandingAtEnd: Number(r.outstanding_end || 0) };
+    return { outstandingAtStart: Number(r.outstanding_start || 0), received: Number(r.received || 0), reopened: Number(r.reopened || 0), disposed: Number(r.disposed || 0), outstandingAtEnd: Number(r.outstanding_end || 0) };
   };
   const lenders = get('lenders');
   const borrowers = get('borrowers');
   const others = get('others');
-  const total: ComplaintCounts = {
-    outstandingAtStart: lenders.outstandingAtStart + borrowers.outstandingAtStart + others.outstandingAtStart,
-    received: lenders.received + borrowers.received + others.received,
-    disposed: lenders.disposed + borrowers.disposed + others.disposed,
-    outstandingAtEnd: lenders.outstandingAtEnd + borrowers.outstandingAtEnd + others.outstandingAtEnd,
-  };
-  return { lenders, borrowers, others, total, reconciles: total.outstandingAtStart + total.received - total.disposed === total.outstandingAtEnd };
+  const sum = (k: keyof ComplaintCounts) => lenders[k] + borrowers[k] + others[k];
+  const total: ComplaintCounts = { outstandingAtStart: sum('outstandingAtStart'), received: sum('received'), reopened: sum('reopened'), disposed: sum('disposed'), outstandingAtEnd: sum('outstandingAtEnd') };
+  return { lenders, borrowers, others, total, reconciles: total.outstandingAtStart + total.received + total.reopened - total.disposed === total.outstandingAtEnd };
 }
 
 /** The whole quarterly return. A quarter still running is computed up to today and marked incomplete. */

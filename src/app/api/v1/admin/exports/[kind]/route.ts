@@ -1,45 +1,86 @@
 // =============================================================================
 // Phase 93: Audit-logged, masked operational CSV exports for staff.
-// GET /api/v1/admin/exports/[kind] where kind ∈ borrowers | lenders | grievances | audit-logs
+// GET /api/v1/admin/exports/[kind] — the one address that serves staff CSV files.
+// Phase 95: every staff list exports here, with the filters, order and masking of its screen.
 // Security:
-//   - Strict per-kind RBAC permission check
+//   - Strict per-kind role check here, and again in the list's own route
 //   - Masked identifiers only (PAN/Aadhaar/mobile); never passwords, tokens, or secrets
 //   - Formula-injection neutralization (=, +, -, @, tab, CR prefixed with single quote)
-//   - Bounded row limit (max 5,000 rows)
+//   - Bounded row limit (max 5,000 rows), stated in the file and on the screen when it is reached
 //   - Every export writes an immutable ADMIN_CSV_EXPORT_DOWNLOADED audit event
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService, AdminPermission } from '@/lib/admin/admin-rbac';
-import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
-import { maskIndianMobile } from '@/lib/validation/indian-mobile';
+import { LISTS } from '@/lib/admin/lists/meta';
+import { listResponse, type ListSpec } from '@/lib/admin/lists/query';
+import { COMPLAINT_SQL } from '@/lib/compliance/complaints';
+import { RBACGuard, type UserRole } from '@/lib/auth/rbac';
+import { requireExactRole } from '@/lib/auth/route-auth';
+import { formatIndiaDate } from '@/lib/ui/format';
+import { GET as auditLogs } from '../../audit-logs/route';
+import { GET as borrowers } from '../../borrowers/route';
+import { GET as documents } from '../../documents/route';
+import { GET as identityChecks } from '../../kyc/route';
+import { GET as lenders } from '../../lenders/route';
+import { GET as loanOperations } from '../../loan-operations/route';
+import { GET as marketplace } from '../../marketplace-oversight/route';
+import { GET as outbox } from '../../outbox/route';
+import { GET as repayments } from '../../servicing/route';
+import { GET as tasks } from '../../tasks/route';
+import { GET as underwriting } from '../../underwriting/route';
+import { GET as disbursementDesk } from '../../../operations/disbursement-desk/route';
+import { GET as overdueCases } from '../../../servicing/cases/route';
 
 export const dynamic = 'force-dynamic';
 
-const MAX_EXPORT_ROWS = 5000;
+type Kind = { permission?: AdminPermission; roles?: UserRole[]; view?: string; list: (req: NextRequest) => Promise<NextResponse> };
+const OPS: UserRole[] = ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER'];
 
-function csvCell(value: unknown): string {
-  let s = value === null || value === undefined ? '' : String(value);
-  if (/^[=+\-@\t\r]/.test(s)) {
-    s = `'${s}`;
-  }
-  return `"${s.replace(/"/g, '""')}"`;
-}
-
-function buildCsv(headers: string[], rows: unknown[][]): string {
-  return [
-    headers.map(csvCell).join(','),
-    ...rows.map((r) => r.map(csvCell).join(',')),
-  ].join('\r\n') + '\r\n';
-}
-
-const KIND_PERMISSION: Record<string, AdminPermission> = {
-  borrowers: 'VIEW_BORROWERS',
-  lenders: 'VIEW_LENDERS',
-  grievances: 'VIEW_GRIEVANCES',
-  'audit-logs': 'VIEW_AUDIT_LOGS',
+/** Each kind carries the rule of its list's route (a test compares the two for every role). */
+const KINDS: Record<string, Kind> = {
+  [LISTS.borrowers.key]: { permission: 'VIEW_BORROWERS', list: borrowers },
+  [LISTS.lenders.key]: { permission: 'VIEW_LENDERS', list: lenders },
+  [LISTS.grievances.key]: { permission: 'VIEW_GRIEVANCES', list: grievances },
+  [LISTS.audit.key]: { permission: 'VIEW_AUDIT_LOGS', list: auditLogs },
+  [LISTS.kyc.key]: { permission: 'VIEW_KYC_QUEUE', list: identityChecks },
+  [LISTS.documents.key]: { permission: 'VIEW_DOCUMENT_VAULT', list: documents },
+  [LISTS.underwriting.key]: { permission: 'VIEW_UNDERWRITING_QUEUE', list: underwriting },
+  [LISTS.tasks.key]: { roles: OPS, list: tasks },
+  [LISTS.listings.key]: { permission: 'VIEW_MARKETPLACE_OVERSIGHT', list: marketplace },
+  [LISTS.commitments.key]: { permission: 'VIEW_MARKETPLACE_OVERSIGHT', view: 'commitments', list: marketplace },
+  [LISTS.agreements.key]: { permission: 'VIEW_LOAN_OPERATIONS', list: loanOperations },
+  [LISTS.readiness.key]: { permission: 'VIEW_LOAN_OPERATIONS', view: 'readiness', list: loanOperations },
+  [LISTS.desk.key]: { roles: [...OPS, 'COMPLIANCE', 'AUDITOR', 'FINANCE_OPERATOR'], list: disbursementDesk },
+  [LISTS.schedules.key]: { permission: 'VIEW_SERVICING_OVERSIGHT', list: repayments },
+  [LISTS.installments.key]: { permission: 'VIEW_SERVICING_OVERSIGHT', view: 'installments', list: repayments },
+  [LISTS.overdue.key]: { roles: OPS, list: overdueCases },
+  [LISTS.outbox.key]: { roles: ['ADMIN', 'COMPLIANCE'], list: outbox },
 };
+
+const at = (v: unknown) => formatIndiaDate(v as string, { withTime: true });
+const GRIEVANCES: ListSpec = {
+  meta: LISTS.grievances,
+  select: 'gt.*',
+  from: 'grievance_tickets gt',
+  search: ['gt.ticket_number', 'gt.subject', 'gt.participant_id'],
+  filters: { status: 'gt.status', priority: 'gt.priority',
+    open: () => COMPLAINT_SQL.OPEN, overdue: () => `(${COMPLAINT_SQL.PAST}) OR (${COMPLAINT_SQL.ACK})`, mine: (_v, { bind, viewerUserId }) => `gt.gro_assigned_user_id = ${bind(viewerUserId)}::bigint`,
+  },
+  ids: { customer: 'gt.participant_id' },
+  date: { sql: 'gt.created_at', type: 'timestamp' },
+  sorts: { raised: 'gt.created_at' },
+  tie: 'gt.id',
+  csv: [
+    ['Complaint', (r) => r.ticket_number], ['Customer number', (r) => r.participant_id], ['Category', (r) => r.category], ['Priority', (r) => r.priority], ['Status', (r) => r.status], ['Subject', (r) => r.subject],
+    ['Acknowledge by', (r) => at(r.acknowledgment_due_at)], ['Resolve by', (r) => at(r.resolution_due_at)], ['Resolved', (r) => at(r.resolved_at)], ['Raised', (r) => at(r.created_at)],
+  ],
+};
+async function grievances(req: NextRequest): Promise<NextResponse> {
+  const auth = await AdminRbacService.authorize(req, 'VIEW_GRIEVANCES');
+  return listResponse({ req, auth, db: await PostgresConnectionManager.getClient(), spec: GRIEVANCES, json: () => ({}) });
+}
 
 export async function GET(
   req: NextRequest,
@@ -47,124 +88,18 @@ export async function GET(
 ) {
   const params = await context.params;
   try {
-    const kind = String(params.kind || '').trim().toLowerCase();
-    const perm = KIND_PERMISSION[kind];
-    if (!perm) {
+    const name = String(params.kind || '').trim().toLowerCase();
+    const kind = Object.prototype.hasOwnProperty.call(KINDS, name) ? KINDS[name] : undefined;
+    if (!kind) {
       return NextResponse.json(
-        { success: false, code: 'INVALID_EXPORT_KIND', error: 'Supported exports: borrowers, lenders, grievances, audit-logs.' },
+        { success: false, code: 'INVALID_EXPORT_KIND', error: `Supported exports: ${Object.keys(KINDS).join(', ')}.` },
         { status: 400 }
       );
     }
-
-    const auth = await AdminRbacService.authorize(req, perm);
-    const db = await PostgresConnectionManager.getClient();
-
-    let csv = '';
-    let rowCount = 0;
-
-    if (kind === 'borrowers') {
-      const r = await db.query<any>(
-        `SELECT p.id, p.status, p.email, p.mobile_number, p.registered_at,
-                i.pan_masked, i.aadhaar_masked,
-                bp.employment_type, bp.declared_monthly_income_paise, bp.verified_monthly_income_paise, bp.bureau_score
-         FROM participants p
-         LEFT JOIN identity_records i ON i.participant_id = p.id
-         LEFT JOIN borrower_profiles bp ON bp.participant_id = p.id
-         WHERE p.participant_type = 'BORROWER'
-         ORDER BY p.id ASC
-         LIMIT $1;`,
-        [MAX_EXPORT_ROWS]
-      );
-      rowCount = r.rows.length;
-      csv = buildCsv(
-        ['participant_id', 'status', 'email', 'mobile_masked', 'pan_masked', 'aadhaar_masked', 'employment_type', 'declared_income_paise', 'verified_income_paise', 'bureau_score', 'registered_at'],
-        r.rows.map((x: any) => [
-          x.id, x.status, x.email, maskIndianMobile(x.mobile_number),
-          x.pan_masked || '', x.aadhaar_masked || '', x.employment_type || '',
-          x.declared_monthly_income_paise ?? '', x.verified_monthly_income_paise ?? '',
-          x.bureau_score ?? '', x.registered_at ? new Date(x.registered_at).toISOString() : '',
-        ])
-      );
-    } else if (kind === 'lenders') {
-      const r = await db.query<any>(
-        `SELECT p.id, p.participant_type, p.status, p.email, p.mobile_number, p.registered_at,
-                i.pan_masked, lp.ca_cert_verification_status, lp.active_platform_investments_paise,
-                lp.declared_outside_p2p_exposure_paise, lp.risk_tolerance_profile
-         FROM participants p
-         LEFT JOIN identity_records i ON i.participant_id = p.id
-         LEFT JOIN lender_profiles lp ON lp.participant_id = p.id
-         WHERE p.participant_type IN ('INDIVIDUAL_LENDER', 'INSTITUTIONAL_LENDER')
-         ORDER BY p.id ASC
-         LIMIT $1;`,
-        [MAX_EXPORT_ROWS]
-      );
-      rowCount = r.rows.length;
-      csv = buildCsv(
-        ['participant_id', 'type', 'status', 'email', 'mobile_masked', 'pan_masked', 'ca_cert_status', 'active_investments_paise', 'outside_exposure_paise', 'risk_profile', 'registered_at'],
-        r.rows.map((x: any) => [
-          x.id, x.participant_type, x.status, x.email, maskIndianMobile(x.mobile_number),
-          x.pan_masked || '', x.ca_cert_verification_status || '',
-          x.active_platform_investments_paise ?? 0, x.declared_outside_p2p_exposure_paise ?? 0,
-          x.risk_tolerance_profile || '', x.registered_at ? new Date(x.registered_at).toISOString() : '',
-        ])
-      );
-    } else if (kind === 'grievances') {
-      const r = await db.query<any>(
-        `SELECT ticket_number, participant_id, category, priority, status, subject,
-                acknowledgment_due_at, resolution_due_at, resolved_at, created_at
-         FROM grievance_tickets
-         ORDER BY created_at DESC
-         LIMIT $1;`,
-        [MAX_EXPORT_ROWS]
-      );
-      rowCount = r.rows.length;
-      csv = buildCsv(
-        ['ticket_number', 'participant_id', 'category', 'priority', 'status', 'subject', 'ack_due_at', 'resolution_due_at', 'resolved_at', 'created_at'],
-        r.rows.map((x: any) => [
-          x.ticket_number, x.participant_id, x.category, x.priority, x.status, x.subject,
-          x.acknowledgment_due_at ? new Date(x.acknowledgment_due_at).toISOString() : '',
-          x.resolution_due_at ? new Date(x.resolution_due_at).toISOString() : '',
-          x.resolved_at ? new Date(x.resolved_at).toISOString() : '',
-          x.created_at ? new Date(x.created_at).toISOString() : '',
-        ])
-      );
-    } else if (kind === 'audit-logs') {
-      const r = await db.query<any>(
-        `SELECT id, event_type, actor_role, outcome, created_at
-         FROM auth_audit_events
-         ORDER BY created_at DESC, id DESC
-         LIMIT $1;`,
-        [MAX_EXPORT_ROWS]
-      );
-      rowCount = r.rows.length;
-      csv = buildCsv(
-        ['id', 'event_type', 'actor_role', 'outcome', 'created_at'],
-        r.rows.map((x: any) => [
-          x.id, x.event_type, x.actor_role || '', x.outcome,
-          x.created_at ? new Date(x.created_at).toISOString() : '',
-        ])
-      );
-    }
-
-    await recordAdminAuditEvent({
-      auth,
-      actionType: 'ADMIN_CSV_EXPORT_DOWNLOADED',
-      targetEntityType: 'EXPORT_REGISTER',
-      targetEntityId: kind,
-      details: { rowCount },
-      client: db,
-    });
-
-    const dateStamp = new Date().toISOString().slice(0, 10);
-    return new NextResponse(csv, {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="bankscart-${kind}-${dateStamp}.csv"`,
-        'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff',
-      },
-    });
+    if (kind.permission) await AdminRbacService.authorize(req, kind.permission);
+    else requireExactRole(await RBACGuard.extractAuthVerified(req), kind.roles || []);
+    if (kind.view) req.nextUrl.searchParams.set('view', kind.view);
+    return await kind.list(req);
   } catch (err: any) {
     return AdminRbacService.handleError(err);
   }

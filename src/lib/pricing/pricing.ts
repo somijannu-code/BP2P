@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { Money } from '../financial/money';
+import { istBusinessDate } from '@/lib/servicing/date-utils';
 
 export interface PricingSummary {
   principalAmountPaise: bigint;
@@ -105,7 +106,7 @@ export class LoanPricingService {
     const pricing = this.calculatePricing(principalPaise, interestRateBps, tenureMonths);
 
     return {
-      statementDate: new Date().toISOString().split('T')[0],
+      statementDate: istBusinessDate(),
       loanId: loanId.toString(),
       borrowerCode: anonymizedBorrowerCode,
       riskGrade,

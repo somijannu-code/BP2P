@@ -30,6 +30,7 @@ import { CommitmentAggregationService } from '../../src/lib/loan-formation/aggre
 import { LoanFormationReadinessService } from '../../src/lib/loan-formation/readiness-service';
 import { LenderCommitmentService, canonicalizeJson } from '../../src/lib/lender-commitment/service';
 import { Money } from '../../src/lib/financial/money';
+import { backVerifiedIncomeWithChecks } from '../helpers/income-check-fixture';
 
 export async function runPhase23_1_1FinalRegulatoryClassificationClosureTests(): Promise<{
   passed: number;
@@ -103,6 +104,7 @@ export async function runPhase23_1_1FinalRegulatoryClassificationClosureTests():
     (9901, 'SALARIED', 10000000, 'OWNED')
     ON CONFLICT (participant_id) DO NOTHING;
   `);
+  await backVerifiedIncomeWithChecks(db);
 
   await db.query(`
     INSERT INTO lender_profiles (participant_id, active_platform_investments_paise, unallocated_escrow_float_paise, ca_cert_verification_status) VALUES
@@ -165,6 +167,7 @@ export async function runPhase23_1_1FinalRegulatoryClassificationClosureTests():
           calculated_foir_bps = 3000,
           bureau_score = 750;
       `, [idStr]);
+      await backVerifiedIncomeWithChecks(db);
     }
   }
 
@@ -191,6 +194,7 @@ export async function runPhase23_1_1FinalRegulatoryClassificationClosureTests():
        VALUES ($1, 'SALARIED', 10000000, 'OWNED');`,
       [borrowerId.toString()]
     );
+    await backVerifiedIncomeWithChecks(db);
 
     const uRes = await db.query(
       `INSERT INTO auth_users (email, password_hash, password_salt, role, participant_id, status)

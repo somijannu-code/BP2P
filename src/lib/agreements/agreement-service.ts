@@ -17,13 +17,14 @@
 //   - Decimal-safe integer-paise calculations.
 // =============================================================================
 
+import { assertAgreementPartiesAllowed, assertNewBusinessAllowed } from '@/lib/compliance/account-blocks';
 import crypto from 'crypto';
 import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
 import { Money } from '../financial/money';
 import { hashCanonicalTerms, canonicalizeTerms } from './canonical-hasher';
 import { AgreementTemplateRenderer } from './template-renderer';
-import { addCalendarMonths } from '../servicing/date-utils';
+import { addCalendarMonths, istBusinessDate } from '../servicing/date-utils';
 import {
   CanonicalAgreementTerms,
   LoanAgreementStatus,
@@ -261,8 +262,7 @@ export class LoanAgreementService {
       });
 
       // Format Amortization Schedule with dates (strict calendar month arithmetic with month-end clamping)
-      const baseDate = new Date();
-      const baseDateStr = baseDate.toISOString().split('T')[0];
+      const baseDateStr = istBusinessDate();
       const amortizationSchedule = rawAmortization.map((leg) => {
         const dueDateStr = addCalendarMonths(baseDateStr, leg.installmentNumber);
         return {
@@ -540,6 +540,8 @@ export class LoanAgreementService {
         throw new Error(`AGREEMENT_NOT_FOUND: No agreement found with ID ${agreementId}`);
       }
       const agreement = agreementRes.rows[0];
+      await assertNewBusinessAllowed(client, { participantId: borrowerParticipantId });
+      await assertAgreementPartiesAllowed(client, agreementId, 'OTHER_CUSTOMER');
 
       if (['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED'].includes(agreement.status)) {
         throw new Error(
@@ -704,6 +706,8 @@ export class LoanAgreementService {
         throw new Error(`AGREEMENT_NOT_FOUND: No agreement found with ID ${agreementId}`);
       }
       const agreement = agreementRes.rows[0];
+      await assertNewBusinessAllowed(client, { participantId: lenderParticipantId });
+      await assertAgreementPartiesAllowed(client, agreementId, 'OTHER_CUSTOMER');
 
       if (['CANCELLED', 'EXPIRED', 'REJECTED', 'SUPERSEDED', 'INVALIDATED'].includes(agreement.status)) {
         throw new Error(
@@ -1043,8 +1047,7 @@ export class LoanAgreementService {
         };
       });
 
-      const baseDate = new Date();
-      const baseDateStr = baseDate.toISOString().split('T')[0];
+      const baseDateStr = istBusinessDate();
       const newAmortizationSchedule = newRawAmortization.map((leg) => {
         const dueDateStr = addCalendarMonths(baseDateStr, leg.installmentNumber);
         return {

@@ -29,8 +29,8 @@ export async function POST(req: NextRequest) {
       const status =
         result.code === 'ACCOUNT_RATE_LIMITED' || result.code === 'ACCOUNT_LOCKED'
           ? 429
-          : result.code === 'MFA_REQUIRED'
-          ? 401
+          : result.code === 'ACCOUNT_ACCESS_PAUSED'
+          ? 403
           : 401;
       return NextResponse.json(
         {

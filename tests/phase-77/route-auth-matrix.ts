@@ -26,12 +26,14 @@ export const PUBLIC_ENDPOINTS: Record<string, string> = {
   'GET ready': 'Readiness probe for the load balancer; returns dependency status only, no data.',
   'POST v1/auth/login': 'Sign-in. Brute force limited per IP + email (StagingAuthService.login, Redis + in-memory).',
   'POST v1/auth/recovery': 'Password recovery request/complete. Token only travels by email; throttled per IP and per email.',
+  'POST v1/auth/staff-setup': 'Staff set-up link (Phase 92): the 256-bit single-use token in the body is the proof; throttled per IP, and ten wrong tries cancel the link.',
   'GET v1/auth/oidc/login': 'Starts staff SSO; state + PKCE stored server-side.',
   'GET v1/auth/oidc/callback': 'Staff SSO callback; validates state, PKCE and the ID token signature (JWKS).',
   'GET v1/auth/session': 'Session introspection: verifies the presented token against auth_sessions itself.',
   'POST v1/onboarding/register': 'Customer sign-up; throttled per IP.',
   'POST v1/onboarding/verify-email': 'Single-use email token; throttled per IP.',
   'GET v1/onboarding/consents': 'Consent purpose texts shown before sign-up; no personal data.',
+  'POST v1/client-errors': 'A crashed page reports itself; keeps no message, stores nothing, throttled per address.',
   'GET v1/public/portfolio-performance': 'RBI-required public portfolio disclosure; aggregate figures only.',
   'POST v1/webhooks/deepvue/workflow-run': 'Deepvue sends no signature: only a known run id is taken from the body and the run is re-read from Deepvue with our credentials; throttled per IP.',
   'GET v1/marketplace/listings': 'OPEN: listing discovery is readable without sign-in (zero-PII fields only). Owner decision needed on whether to require a signed-in lender.',
@@ -85,8 +87,10 @@ export const SERVICE_ENFORCED: Record<string, string> = {
 
 /** Pre-session or verification endpoints that must be rate limited, and how. */
 export const RATE_LIMITED: Record<string, RegExp> = {
+  'POST v1/client-errors': /throttle\(req, THROTTLE_RULES\.screenProblem\)/,
   'POST v1/auth/login': /authService\.login\(/, // limiter inside StagingAuthService.login
   'POST v1/auth/recovery': /throttle\(req, THROTTLE_RULES\.recoveryPerIp\)/,
+  'POST v1/auth/staff-setup': /throttle\(req, THROTTLE_RULES\.staffSetup\)/,
   'POST v1/onboarding/register': /throttle\(req, THROTTLE_RULES\.signup\)/,
   'POST v1/onboarding/verify-email': /throttle\(req, THROTTLE_RULES\.verifyEmail\)/,
   'POST v1/onboarding/resend-verification': /checkAndRecordRateLimit\(/,

@@ -31,6 +31,7 @@ import { ParticipantEligibilityService } from '../../src/lib/compliance/eligibil
 import { EligibilityPolicyEngine } from '../../src/lib/compliance/eligibility/policy-engine';
 import { KycProviderAuditRegistry } from '../../src/lib/kyc/providers/provider-audit';
 import { RegulatoryExecutionGate } from '../../src/lib/safety/regulatory-gate';
+import { backVerifiedIncomeWithChecks } from '../helpers/income-check-fixture';
 
 export async function runPhase24_1AuditImmutabilityPolicyProvenanceTests(): Promise<{
   passed: number;
@@ -152,6 +153,7 @@ export async function runPhase24_1AuditImmutabilityPolicyProvenanceTests(): Prom
         overrides?.bureau ?? 750,
       ]
     );
+    await backVerifiedIncomeWithChecks(db);
   }
 
   async function seedFullKycLender(pId: bigint, uId: bigint, overrides?: { age?: number; exposure?: bigint; hasCaCert?: boolean }) {

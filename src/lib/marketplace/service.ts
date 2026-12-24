@@ -4,6 +4,7 @@
 // Integrates dedicated Phase 3 P2P Participant Subledger with Concurrency Protection
 // =============================================================================
 
+import { assertListingBorrowerAllowed, assertNewBusinessAllowed } from '@/lib/compliance/account-blocks';
 import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import { PostgresConnectionManager } from '../../db/client';
 import { Money } from '../financial/money';
@@ -13,12 +14,14 @@ import { priceForScore, aprBpsFor, PRICING_POLICY_VERSION } from '../pricing/dra
 import { RedisService } from '../infra/redis';
 import { LISTING_FUNDING_WINDOW_DAYS, SERVICING_POLICY_VERSION, fundingDeadline, hasPhase74Schema } from '../pricing/servicing-policy';
 import { SecurityCrypto } from '../security/crypto';
-import { mapIncomeToBracket, mapOccupationToIndustry } from './taxonomy';
+import { incomeDisclosureBasis, mapIncomeToBracket, mapOccupationToIndustry } from './taxonomy';
+import { loadIncomeState, participantIdForUser } from '../income/income-state';
 import {
   MarketplaceListingStatus,
   MarketplaceOpportunityDiscovery,
   ListingEligibilityResult,
   CreateListingFromRequestParams,
+  IncomeDisclosureBasis,
   MarketplaceDiscoveryFilter,
   MarketplaceDiscoveryPageResult,
 } from './types';
@@ -107,6 +110,7 @@ export function assessmentView(row: any, assessedAt: string | null, evaluation?:
     // evaluation through application_id. Values come from that evaluation row, never from defaults.
     return {
       borrowerIncomeBracket: null,
+      borrowerIncomeBasis: null,
       riskGrade: evaluation.grade as any,
       riskCategory: null,
       internalScore: evaluation.score,
@@ -117,6 +121,7 @@ export function assessmentView(row: any, assessedAt: string | null, evaluation?:
   }
   return {
     borrowerIncomeBracket: assessed ? row.borrower_income_bracket || null : null,
+    borrowerIncomeBasis: assessed ? incomeDisclosureBasis(row) : null,
     riskGrade: assessed ? row.risk_grade || null : null,
     riskCategory: assessed ? row.risk_category || null : null,
     internalScore: assessed ? Number(row.internal_score) : null,
@@ -197,7 +202,7 @@ export class MarketplaceService {
 
     // 1. Fetch Loan & Application Info
     const loanRes = await client.query(
-      `SELECT l.*, a.id as app_id, b.participant_id as borrower_id, b.verified_monthly_income_paise,
+      `SELECT l.*, a.id as app_id, b.participant_id as borrower_id,
               e.assigned_risk_grade, e.total_credit_score
        FROM loans l
        JOIN loan_applications a ON a.id = l.application_id
@@ -212,6 +217,7 @@ export class MarketplaceService {
     }
 
     const loan = loanRes.rows[0];
+    await assertNewBusinessAllowed(client, { participantId: loan.borrower_id }, 'STAFF');
     if (loan.status !== 'APPROVED_FOR_LISTING' && loan.status !== 'LISTED') {
       throw new Error(`Cannot publish loan in status '${loan.status}'. Only APPROVED_FOR_LISTING loans can be published.`);
     }
@@ -317,6 +323,7 @@ export class MarketplaceService {
     const client = db || (await PostgresConnectionManager.getClient());
     const res = await client.query(`SELECT status, funded_principal_paise, target_principal_paise FROM marketplace_listings WHERE id = $1;`, [listingId.toString()]);
     if (res.rows.length === 0) throw new Error(`Listing ${listingId} not found`);
+    await assertListingBorrowerAllowed(client, listingId, 'STAFF');
 
     const row = res.rows[0];
     const funded = BigInt(row.funded_principal_paise);
@@ -586,6 +593,8 @@ export class MarketplaceService {
     }
 
     const client = db || (await PostgresConnectionManager.getClient());
+    await assertNewBusinessAllowed(client, { participantId: params.lenderId });
+    await assertListingBorrowerAllowed(client, params.listingId, 'OTHER_CUSTOMER');
 
     // 2. Validate Preview Token (Tamper-proofing, expiry and BOLA protection)
     // Phase 71: every commitment must carry a real, unexpired preview for this lender, listing and
@@ -903,7 +912,7 @@ export class MarketplaceService {
 
     // 5. Fetch Borrower Details
     const borrowerRes = await client.query(
-      `SELECT bp.employment_type, bp.verified_monthly_income_paise,
+      `SELECT bp.employment_type,
               bp.bureau_score, cp.first_name, cp.last_name
        FROM borrower_profiles bp
        LEFT JOIN customer_profiles cp ON cp.participant_id = bp.participant_id
@@ -1266,6 +1275,7 @@ export class MarketplaceService {
       [params.loanRequestId]
     );
     const req = reqRes.rows[0];
+    await assertNewBusinessAllowed(client, { authUserId: req.auth_user_id }, 'STAFF');
 
     const profRes = await client.query(
       `SELECT * FROM borrower_financial_profiles WHERE auth_user_id = $1 ORDER BY created_at DESC LIMIT 1;`,
@@ -1281,15 +1291,20 @@ export class MarketplaceService {
 
     // 4. Derive anonymized attributes with zero PII
     const pseudonym = SecurityCrypto.generateBorrowerPseudonym();
-    const cityTier = params.options?.borrowerCityTier || finProfile?.city_tier || 'TIER_1';
-    const rawIndustry = finProfile?.occupation_category || finProfile?.employer_name || req.loan_purpose;
-    const industry = params.options?.borrowerIndustry || mapOccupationToIndustry(rawIndustry);
+    // Phase 90: city and industry are shown only when someone recorded them. The loan purpose is not an industry.
+    const cityTier = params.options?.borrowerCityTier || null;
+    const rawIndustry = finProfile?.occupation_category || finProfile?.employer_name || null;
+    const industry = params.options?.borrowerIndustry || (rawIndustry ? mapOccupationToIndustry(rawIndustry) : null);
     // F65-28: fail closed — the eligibility gate already requires this; re-checked inside the transaction.
     if (!uwAssessment || uwAssessment.internal_score === null || uwAssessment.internal_score === undefined) {
       throw new Error('UNDERWRITING_ASSESSMENT_REQUIRED: no completed underwriting assessment with an internal score; the listing cannot be created.');
     }
-    const monthlyIncome = BigInt(finProfile?.net_monthly_income_paise ?? uwAssessment.total_verified_monthly_income_paise);
-    const incomeBracket = params.options?.borrowerIncomeBracket || mapIncomeToBracket(monthlyIncome);
+    // Phase 90: the band comes from the checked income when staff confirmed one, else from what the borrower declared,
+    // and the listing keeps which of the two it was.
+    const income = await loadIncomeState(client, req.borrower_id ?? (await participantIdForUser(client, eligibility.authUserId)));
+    const monthlyIncome = income?.verifiedPaise ?? BigInt(finProfile?.net_monthly_income_paise ?? income?.declaredPaise ?? 0);
+    const incomeBracket = monthlyIncome > 0n ? mapIncomeToBracket(monthlyIncome) : null;
+    const incomeBasis: IncomeDisclosureBasis | null = incomeBracket ? (income?.verified ? 'DOCUMENTS_CHECKED' : 'DECLARED') : null;
 
     // Score and Risk Category
     const internalScore = Number(uwAssessment.internal_score);
@@ -1373,6 +1388,9 @@ export class MarketplaceService {
     );
 
     const listing = insertRes.rows[0];
+    if (income?.schemaReady) {
+      await client.query(`UPDATE marketplace_listings SET borrower_income_basis = $2 WHERE id = $1;`, [listing.id.toString(), incomeBasis]);
+    }
 
     // 6. Record state history
     await client.query(
@@ -1488,6 +1506,7 @@ export class MarketplaceService {
     }
 
     if (params.decision === 'PUBLISH') {
+      await assertListingBorrowerAllowed(client, params.listingId, 'STAFF');
       // Phase 74: funding window from the (draft) servicing policy. Unfunded listings expire at this time.
       const expiresAt = fundingDeadline(new Date(), LISTING_FUNDING_WINDOW_DAYS);
       await client.query(
@@ -1637,6 +1656,7 @@ export class MarketplaceService {
       listingId.toString(),
     ]);
     if (res.rows.length === 0) throw new Error(`Listing ${listingId} not found`);
+    await assertListingBorrowerAllowed(client, listingId, 'STAFF');
 
     const listing = res.rows[0];
     if (listing.status !== 'PAUSED') {
@@ -1669,8 +1689,14 @@ export class MarketplaceService {
     reason: string,
     db?: any
   ): Promise<void> {
-    const client = db || (await PostgresConnectionManager.getClient());
-    const res = await client.query(`SELECT * FROM marketplace_listings WHERE id = $1;`, [
+    if (!db) {
+      // Locked while it is checked and changed, so a lender cannot commit in between.
+      const pool = await PostgresConnectionManager.getClient();
+      if (pool.withTransaction) return pool.withTransaction((tx: any) => this.withdrawListingById(listingId, borrowerUserId, reason, tx));
+      db = pool;
+    }
+    const client = db;
+    const res = await client.query(`SELECT * FROM marketplace_listings WHERE id = $1 FOR UPDATE;`, [
       listingId.toString(),
     ]);
     if (res.rows.length === 0) throw new Error(`Listing ${listingId} not found`);
@@ -1709,6 +1735,18 @@ export class MarketplaceService {
       ) VALUES ($1, $2, $3, 'WITHDRAWN', 'BORROWER', $4, $5);`,
       [listingId.toString(), listing.loan_request_id, listing.status, borrowerUserId.toString(), reason]
     );
+
+    // One listing per request, for good: once it is withdrawn the request is over too. Left approved, it would still
+    // count towards the borrower's limit and could be neither listed again nor withdrawn.
+    if (listing.loan_request_id) {
+      const ended = await client.query(
+        `UPDATE borrower_loan_requests SET status = 'WITHDRAWN', version = version + 1, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $1 AND status = 'APPROVED_FOR_NEXT_STAGE' RETURNING id;`, [listing.loan_request_id]);
+      if (ended.rows.length) await BorrowerLoanRequestService.recordLifecycleEvent({
+        loanRequestId: String(listing.loan_request_id), eventType: 'WITHDRAWN', actorUserId: borrowerUserId, actorRole: 'BORROWER',
+        fromStatus: 'APPROVED_FOR_NEXT_STAGE', toStatus: 'WITHDRAWN', notes: reason, isInternalNotes: false,
+      }, client);
+    }
   }
 
   /**
@@ -1843,8 +1881,8 @@ export class MarketplaceService {
         listingUuid: row.listing_uuid,
         loanRequestId: row.loan_request_id ? row.loan_request_id.toString() : null,
         anonymizedBorrowerCode: row.anonymized_borrower_code,
-        borrowerCityTier: row.borrower_city_tier || 'TIER_1',
-        borrowerIndustry: row.borrower_industry || 'General Services & Others',
+        borrowerCityTier: row.borrower_city_tier || null,
+        borrowerIndustry: row.borrower_industry || null,
         ...assessmentView(row, assessedAt, legacyEvaluations.get(String(row.id)) ?? null),
         scoreLabel:
           row.score_label || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE',
@@ -1935,8 +1973,8 @@ export class MarketplaceService {
       listingUuid: listing.listing_uuid,
       loanRequestId: listing.loan_request_id ? listing.loan_request_id.toString() : null,
       anonymizedBorrowerCode: listing.anonymized_borrower_code,
-      borrowerCityTier: listing.borrower_city_tier || 'TIER_1',
-      borrowerIndustry: listing.borrower_industry || 'General Services & Others',
+      borrowerCityTier: listing.borrower_city_tier || null,
+      borrowerIndustry: listing.borrower_industry || null,
       ...assessmentView(listing, assessedAt, (await loadLegacyEvaluations(client, [listing])).get(String(listing.id)) ?? null),
       scoreLabel:
         listing.score_label || 'BANKSCART INTERNAL SANDBOX ASSESSMENT — NOT A CREDIT BUREAU SCORE',
@@ -2018,6 +2056,7 @@ export class MarketplaceService {
       borrowerCityTier: row.borrower_city_tier,
       borrowerIndustry: row.borrower_industry,
       borrowerIncomeBracket: row.borrower_income_bracket,
+      borrowerIncomeBasis: incomeDisclosureBasis(row),
       riskGrade: row.risk_grade,
       riskCategory: row.risk_category,
       internalScore: row.internal_score,

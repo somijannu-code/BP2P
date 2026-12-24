@@ -130,3 +130,37 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+// ---- Phone alerts (Phase 94) ---------------------------------------------------------------------
+// The message carries only a language and a portal. The words are fixed here, so nothing personal or financial can
+// ever appear on a locked screen. Nothing is stored or cached.
+const ALERT_TEXT = { en: 'You have a new update on Bankscart', hi: 'Bankscart पर आपके लिए एक नई सूचना है' };
+const ALERT_PAGES = { borrower: '/borrower/notifications', lender: '/lender/notifications' };
+
+self.addEventListener('push', (event) => {
+  let message = {};
+  try { message = event.data ? event.data.json() : {}; } catch { /* show the plain alert */ }
+  const lang = message.lang === 'hi' ? 'hi' : 'en';
+  event.waitUntil(
+    self.registration.showNotification('Bankscart', {
+      body: ALERT_TEXT[lang],
+      lang,
+      icon: '/icons/icon-192x192.png',
+      badge: '/icons/icon-96x96.png',
+      tag: 'bankscart-update',
+      data: { page: ALERT_PAGES[message.portal] || '/login' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const page = Object.values(ALERT_PAGES).includes(event.notification.data?.page) ? event.notification.data.page : '/login';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((open) => {
+      const tab = open.find((c) => new URL(c.url).origin === self.location.origin);
+      if (tab) return tab.navigate(page).then((c) => (c || tab).focus()).catch(() => self.clients.openWindow(page));
+      return self.clients.openWindow(page);
+    })
+  );
+});

@@ -1,6 +1,6 @@
-import { LoanAgreementManagementConsole } from '@/components/agreements/LoanAgreementManagementConsole';
+import { AgreementForRole } from '@/components/agreements/AgreementForRole';
 
 export default async function AgreementPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <LoanAgreementManagementConsole agreementId={id} />;
+  return <AgreementForRole agreementId={id} />;
 }

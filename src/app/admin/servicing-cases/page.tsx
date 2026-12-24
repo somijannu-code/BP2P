@@ -9,30 +9,29 @@
 // Sandbox data only.
 
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  AdminPageHeader,
-  AdminStatusBadge,
-  AdminErrorState,
-  AdminEmptyState,
-  AdminLoadingSkeleton,
-  AdminStatCard,
-  StaffCode,
-} from '@/components/admin/AdminComponents';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
+import { AdminPageHeader, AdminStatusBadge, AdminStatCard } from '@/components/admin/AdminComponents';
+import { FollowUpPanel, PromiseBadge } from '@/components/admin/collections/FollowUpPanel';
+import { ListPage, ListPager, ListTable, ListToolbar, type ListColumn } from '@/components/admin/list/AdminList';
+import { useAdminList } from '@/components/admin/list/useAdminList';
+import { Notice, RecordLink, Rupees, Sub, When } from '@/components/admin/list/cells';
 import { StaffNoteAction } from '@/components/admin/StaffNoteAction';
-import { staffGet, staffPost, useStaffViewer, viewerHasRole, StaffApiError } from '@/components/admin/useStaffRole';
-import { formatInrFromPaise, formatIndiaDate, humanizeCode } from '@/lib/ui/format';
+import { staffGet, staffPost, useStaffViewer, viewerHasRole } from '@/components/admin/useStaffRole';
+import { Button } from '@/components/ui/Button';
+import { SelectField } from '@/components/ui/SelectField';
+import { DPD_BUCKET_LABELS, LISTS } from '@/lib/admin/lists/meta';
+import { PaymentHelpFlag } from '@/components/admin/PaymentHelpFlag';
+import { recordLinks } from '@/lib/admin/record-links';
+import { formatInrFromPaise, formatIndiaDate, formatPersonName, humanizeCode } from '@/lib/ui/format';
 
 const NOTE_ROLES = ['ADMIN', 'OPERATIONS', 'OPERATIONS_MAKER', 'OPERATIONS_CHECKER'] as const; // servicing/notes (also SYSTEM)
 const EVIDENCE_PERMISSIONS = ['VIEW_SERVICING_OVERSIGHT', 'VIEW_DOCUMENT_VAULT'] as const; // servicing/evidence GET
-const NOTE_TYPES = ['NOTE', 'CONTACT_ATTEMPT', 'BORROWER_RESPONSE', 'PROMISE_TO_PAY', 'FOLLOW_UP_SCHEDULED', 'CASE_ESCALATION', 'RESOLUTION_NOTE'];
+// Contacts and promises go in the follow-up log above, which checks contact hours and tracks each promise.
+const NOTE_TYPES = ['NOTE', 'CASE_ESCALATION', 'RESOLUTION_NOTE'];
 
-const inputCls = 'mt-1 w-full rounded-lg border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-2 text-sm text-[var(--bkc-ink)]';
 
-function CasePanel({ c, canNote, canEvidence }: { c: any; canNote: boolean; canEvidence: boolean }) {
+function NotesAndEvidence({ c, canNote, canEvidence }: { c: any; canNote: boolean; canEvidence: boolean }) {
   const [noteType, setNoteType] = useState('NOTE');
-  const [followUp, setFollowUp] = useState('');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Array<{ type: string; text: string; at: string }>>([]);
   const [noteErr, setNoteErr] = useState<string | null>(null);
@@ -44,14 +43,12 @@ function CasePanel({ c, canNote, canEvidence }: { c: any; canNote: boolean; canE
     setNoteErr(null);
     try {
       await staffPost('/api/v1/servicing/notes', {
-        caseId: String(c.id),
-        agreementId: String(c.agreement_id),
+        caseId: c.id,
+        agreementId: c.agreementId,
         actionType: noteType,
         notes: note,
-        followUpDate: followUp || undefined,
       });
       setSaved((s) => [{ type: noteType, text: note, at: new Date().toISOString() }, ...s]);
-      setFollowUp('');
     } catch (e) {
       setNoteErr(e instanceof Error ? e.message : 'Request failed');
     } finally {
@@ -62,7 +59,7 @@ function CasePanel({ c, canNote, canEvidence }: { c: any; canNote: boolean; canE
   useEffect(() => {
     if (!canNote) return;
     let alive = true;
-    staffGet(`/api/v1/servicing/notes?caseId=${encodeURIComponent(String(c.id))}`)
+    staffGet(`/api/v1/servicing/notes?caseId=${encodeURIComponent(c.id)}`)
       .then((j) => {
         if (!alive) return;
         const rows = Array.isArray(j.data) ? j.data : [];
@@ -75,7 +72,7 @@ function CasePanel({ c, canNote, canEvidence }: { c: any; canNote: boolean; canE
   const loadEvidence = async () => {
     setEvErr(null);
     try {
-      const j = await staffGet(`/api/v1/servicing/evidence?agreementId=${encodeURIComponent(String(c.agreement_id))}&limit=50`);
+      const j = await staffGet(`/api/v1/servicing/evidence?agreementId=${encodeURIComponent(c.agreementId)}&limit=50`);
       setEvidence(Array.isArray(j.items) ? j.items : []);
     } catch (e) {
       setEvErr(e instanceof Error ? e.message : 'Request failed');
@@ -83,28 +80,20 @@ function CasePanel({ c, canNote, canEvidence }: { c: any; canNote: boolean; canE
   };
 
   return (
-    <div className="space-y-4 border-t border-[var(--bkc-rule)] pt-3">
+    <div className="grid gap-6 border-t border-[var(--bkc-rule)] pt-4 lg:grid-cols-2">
       {canNote && (
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold">Add a servicing note</h3>
-          <div className="grid sm:grid-cols-2 gap-2">
-            <label className="text-xs text-[var(--bkc-muted)]">
-              What happened
-              <select value={noteType} onChange={(e) => setNoteType(e.target.value)} className={inputCls}>
-                {NOTE_TYPES.map((t) => <option key={t} value={t}>{humanizeCode(t)}</option>)}
-              </select>
-            </label>
-            <label className="text-xs text-[var(--bkc-muted)]">
-              Follow up on (optional)
-              <input type="date" value={followUp} onChange={(e) => setFollowUp(e.target.value)} className={inputCls} />
-            </label>
+          <h3 className="text-sm font-semibold">Case notes for colleagues</h3>
+          <div className="max-w-xs">
+            <label htmlFor={`note-type-${c.id}`} className="block text-xs font-medium text-[var(--bkc-muted)]">Kind of note</label>
+            <SelectField id={`note-type-${c.id}`} aria-label="Kind of note" size="sm" className="mt-1" value={noteType} onValueChange={setNoteType} options={NOTE_TYPES.map((t) => ({ value: t, label: humanizeCode(t) }))} />
           </div>
           <StaffNoteAction label="Note" busy={busy} choices={[{ value: 'SAVE', label: 'Save note' }]} onRun={addNote} />
           {noteErr && <p className="text-sm text-rose-700">{noteErr}</p>}
           {saved.length > 0 && (
             <ul className="text-sm space-y-1">
               {saved.map((n, i) => (
-                <li key={i} className="rounded bg-emerald-50 text-emerald-900 p-2">Saved {formatIndiaDate(n.at, { withTime: true })} · {humanizeCode(n.type)}: {n.text}</li>
+                <li key={i} className="rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)] p-2.5"><Sub>{humanizeCode(n.type)} · {formatIndiaDate(n.at, { withTime: true })}</Sub><span className="whitespace-pre-wrap break-words">{n.text}</span></li>
               ))}
             </ul>
           )}
@@ -136,76 +125,68 @@ function CasePanel({ c, canNote, canEvidence }: { c: any; canNote: boolean; canE
   );
 }
 
-export default function ServicingCasesPage() {
+function OverdueCases() {
   const viewer = useStaffViewer();
-  const [data, setData] = useState<any>(null);
-  const [error, setError] = useState<{ msg: string; forbidden: boolean } | null>(null);
+  const list = useAdminList(LISTS.overdue, '/api/v1/servicing/cases', 'cases');
+  const [totals, setTotals] = useState<any>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-
-  const loadRequest = useCallback(() => {
-    staffGet('/api/v1/servicing/operations/dashboard')
-      .then((j) => {
-        setError(null);
-        setData(j.data);
-      })
-      .catch((e) => setError({ msg: e.message, forbidden: e instanceof StaffApiError && e.forbidden }));
+  const loadTotals = useCallback(() => {
+    staffGet('/api/v1/servicing/operations/dashboard').then((j) => setTotals(j.data)).catch(() => setTotals(null));
   }, []);
-  const load = useCallback(() => {
-    setError(null);
-    loadRequest();
-  }, [loadRequest]);
-  useEffect(loadRequest, [loadRequest]);
+  useEffect(loadTotals, [loadTotals]);
 
   const canNote = viewerHasRole(viewer, NOTE_ROLES);
   const canEvidence = Boolean(viewer && EVIDENCE_PERMISSIONS.some((p) => viewer.permissions.includes(p)));
-  const cases: any[] = Array.isArray(data?.overdueCases) ? data.overdueCases : [];
-  const s = data?.summary;
+  const s = totals?.summary;
+  const mine = list.value('who') === 'ME';
+
+  const columns: ListColumn<any>[] = [
+    { key: 'loan', header: 'Loan', cell: (c) => (<>
+      <RecordLink href={recordLinks.borrower(c.borrowerId)}>{formatPersonName(c.borrowerName) || `Customer ${c.borrowerId}`}</RecordLink>
+      <Sub>{c.agreementNumber}</Sub>
+      <PaymentHelpFlag agreementId={c.agreementId} compact />
+    </>) },
+    { key: 'late', header: 'How late', sort: 'late', cell: (c) => (<><div className="whitespace-nowrap font-semibold">{c.dpd} {c.dpd === 1 ? 'day' : 'days'}</div><Sub className="whitespace-nowrap">{DPD_BUCKET_LABELS[c.dpdBucket]}</Sub></>) },
+    { key: 'amount', header: 'Overdue', sort: 'amount', align: 'right', cell: (c) => (<><Rupees paise={c.overduePaise} className="font-semibold" />{c.oldestUnpaid && <Sub className="whitespace-nowrap">since {formatIndiaDate(c.oldestUnpaid)}</Sub>}</>) },
+    { key: 'contact', header: 'Last contact', cell: (c) => (c.lastContact ? <><div>{c.lastContact.outcome}</div><Sub className="whitespace-nowrap">{formatIndiaDate(c.lastContact.at, { withTime: true })}</Sub></> : <Sub>None yet</Sub>) },
+    { key: 'promise', header: 'Latest promise', cell: (c) => (c.promise ? <><PromiseBadge state={c.promise.state} /><Sub className="mt-1 whitespace-nowrap">{formatInrFromPaise(c.promise.amountPaise)} by {formatIndiaDate(c.promise.date)}</Sub></> : <Sub>None</Sub>) },
+    { key: 'next', header: 'Next action', sort: 'nextAction', cell: (c) => <When at={c.nextActionDate} /> },
+    { key: 'who', header: 'Assigned to', cell: (c) => c.assignedTo?.label || <Sub>Nobody</Sub> },
+    { key: 'case', header: 'Case', cell: (c) => <AdminStatusBadge status={c.caseStatus} /> },
+    { key: 'open', header: 'Follow up', align: 'right', action: true, cell: (c) => <Button size="sm" variant="outline" className="whitespace-nowrap" aria-expanded={openId === c.id} onClick={() => setOpenId(openId === c.id ? null : c.id)}>{openId === c.id ? 'Close' : 'Open'}</Button> },
+  ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <AdminPageHeader
         title="Overdue loan cases"
-        description="Loans that are behind on repayments. Record each contact with the borrower and see the payment evidence on the loan. Sandbox records only."
+        description="Loans that are behind on repayments. Log each contact with the borrower, note what they promised, and see whether they paid. The platform does not call or message anyone from here."
         breadcrumbs={[{ label: 'Overdue loan cases' }]}
       />
-      {error && <AdminErrorState title="Couldn't load overdue cases" message={error.msg} forbidden={error.forbidden} onRetry={load} />}
-      {!error && !data && <AdminLoadingSkeleton />}
       {s && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <AdminStatCard label="Active schedules" value={s.totalActiveSchedules} />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <AdminStatCard label="Loans being repaid" value={s.totalActiveSchedules} />
           <AdminStatCard label="Overdue amount" value={formatInrFromPaise(s.totalOverduePaise, { always: true })} highlight={Number(s.totalOverduePaise) > 0} />
-          <AdminStatCard label="Repaid so far" value={formatInrFromPaise(s.totalPaidPaise, { always: true })} />
+          <AdminStatCard label="Repaid so far (simulated)" value={formatInrFromPaise(s.totalPaidPaise, { always: true })} />
           <AdminStatCard label="Open record problems" value={s.totalOpenExceptions} href="/admin/servicing-reconciliation" />
         </div>
       )}
-      {data && cases.length === 0 && <AdminEmptyState title="No overdue loans" description="Every active loan is up to date." />}
-      <div className="space-y-3">
-        {cases.map((c) => {
-          const id = String(c.id);
-          return (
-            <Card key={id} className="p-4 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-semibold text-[var(--bkc-ink)]">
-                    Loan agreement {String(c.agreement_id)} · {c.current_dpd} day(s) late · {formatInrFromPaise(c.total_overdue_paise, { always: true })} overdue
-                  </p>
-                  <p className="text-xs text-[var(--bkc-muted)]">
-                    Case {id} · borrower {String(c.borrower_id)} · oldest unpaid {formatIndiaDate(c.oldest_unpaid_due_date)} · <StaffCode code={c.dpd_bucket} />
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <AdminStatusBadge status={c.case_status} />
-                  {(canNote || canEvidence) && (
-                    <Button size="sm" variant="outline" onClick={() => setOpenId(openId === id ? null : id)}>{openId === id ? 'Close' : 'Notes and evidence'}</Button>
-                  )}
-                </div>
-              </div>
-              {openId === id && <CasePanel c={c} canNote={canNote} canEvidence={canEvidence} />}
-            </Card>
-          );
-        })}
-      </div>
-      {data?.simulationNotice && <p className="text-xs text-[var(--bkc-muted)]"><StaffCode code="SIMULATED_SERVICING_DATA" /> No real money moved.</p>}
+      {list.data && !list.data.followUpsReady && <Notice>Logging contacts and promises needs a database update (migration 082). The list of overdue loans works without it.</Notice>}
+      <ListToolbar list={list}>
+        <Button size="sm" variant={mine ? 'primary' : 'outline'} aria-pressed={mine} onClick={() => list.set({ who: mine ? null : 'ME' })}>My cases</Button>
+        <AdminCsvExportButton kind="overdue-loans" {...list.exportProps} />
+      </ListToolbar>
+      <ListTable list={list} columns={columns} rowKey={(c) => c.id} empty={{ title: 'No overdue loans', description: 'Every active loan is up to date.' }}
+        expanded={(c) => (openId === c.id ? (
+          <FollowUpPanel caseId={c.id} staff={list.data?.staff || []} viewerUserId={list.data?.viewerUserId || ''} onChanged={list.reload}>
+            {(canNote || canEvidence) && <NotesAndEvidence c={c} canNote={canNote} canEvidence={canEvidence} />}
+          </FollowUpPanel>
+        ) : null)} />
+      <ListPager list={list} />
     </div>
   );
+}
+
+export default function ServicingCasesPage() {
+  return <ListPage><OverdueCases /></ListPage>;
 }

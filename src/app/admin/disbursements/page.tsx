@@ -8,13 +8,16 @@
 // Sandbox: money movement is simulated; live execution is blocked server-side.
 // =============================================================================
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
+import { ListPage, ListPager, ListTable, ListToolbar, type ListColumn } from '@/components/admin/list/AdminList';
+import { useAdminList } from '@/components/admin/list/useAdminList';
+import { RecordLink, Sub } from '@/components/admin/list/cells';
+import { LISTS } from '@/lib/admin/lists/meta';
+import { recordLinks } from '@/lib/admin/record-links';
 import {
   AdminPageHeader,
   AdminStatusBadge,
-  AdminErrorState,
-  AdminEmptyState,
-  AdminLoadingSkeleton,
   getAdminCsrfHeaders,
   adminLabel,
   StaffCode,
@@ -62,31 +65,15 @@ const ACTION_COPY: Record<ActionKind, { title: string; field: 'notes' | 'reason'
   CANCEL: { title: 'Withdraw / reject / cancel disbursement', field: 'reason', min: 10, button: 'Confirm cancellation', tone: 'bg-rose-600 hover:bg-rose-700' },
 };
 
-export default function AdminDisbursementDeskPage() {
-  const [rows, setRows] = useState<Row[]>([]);
-  const [role, setRole] = useState<string>('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
+function DisbursementDesk() {
+  const list = useAdminList<Row>(LISTS.desk, '/api/v1/operations/disbursement-desk', 'rows');
+  const role: string = list.data?.viewerRole || '';
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [text, setText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [detail, setDetail] = useState<{ agreementId: string; data: any } | null>(null);
-  const [version, setVersion] = useState(0);
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/api/v1/operations/disbursement-desk', { credentials: 'same-origin' })
-      .then(async (r) => {
-        const j = await r.json();
-        if (!r.ok || !j.success) throw { message: j.error || `HTTP ${r.status}`, forbidden: r.status === 403 || r.status === 401 };
-        if (!cancelled) { setRows(j.rows || []); setRole(j.viewerRole || ''); setError(null); }
-      })
-      .catch((e) => { if (!cancelled) setError({ msg: e.message, forbidden: Boolean(e.forbidden) }); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [version]);
+  const reload = useCallback(() => list.reload(), [list]);
 
   const isMaker = MAKERS.includes(role);
   const isChecker = CHECKERS.includes(role);
@@ -154,6 +141,31 @@ export default function AdminDisbursementDeskPage() {
     return b;
   };
 
+  const columns: ListColumn<Row>[] = [
+    { key: 'agreement', header: 'Agreement', cell: (r) => (<>
+      <button type="button" aria-expanded={detail?.agreementId === r.agreementId} onClick={() => showDetail(r)} className="whitespace-nowrap font-semibold text-[var(--bkc-primary)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bkc-primary)]">{r.agreementNumber}</button>
+      <Sub><RecordLink href={recordLinks.borrower(r.borrowerId)} className="font-normal">Borrower {r.borrowerId}</RecordLink> · {r.lenders} {r.lenders === 1 ? 'lender' : 'lenders'} · {r.tenureMonths} months at {(r.interestRateBps / 100).toFixed(2)}%</Sub>
+    </>) },
+    { key: 'next', header: 'Next step', sort: 'waiting', cell: (r) => <span className="font-semibold">{STAGE_LABEL[r.stage]}</span> },
+    { key: 'amount', header: 'Amount', sort: 'amount', align: 'right', cell: (r) => (<>
+      <div className="whitespace-nowrap font-semibold">{rupees(r.principalPaise)}</div>
+      <Sub className="whitespace-nowrap">Fee {rupees(r.feePaise)}</Sub>
+      <Sub className="whitespace-nowrap">Net {rupees((BigInt(r.principalPaise) - BigInt(r.feePaise)).toString())}</Sub>
+    </>) },
+    { key: 'funding', header: 'Lender funding', cell: (r) => (r.fundingCall ? (<>
+      <AdminStatusBadge status={r.fundingCall.status} />
+      <Sub className="mt-1">Paid {r.fundingCall.paid} of {r.fundingCall.total}{r.fundingCall.status === 'OPEN' && r.fundingCall.payByDate && <> · pay by {formatIndiaDate(r.fundingCall.payByDate)}</>}{r.fundingCall.mustClearBy && r.fundingCall.status !== 'CONSUMED' && <> · clear by {formatIndiaDate(r.fundingCall.mustClearBy)}</>}</Sub>
+      {r.fundingCall.clearsToday && r.stage !== 'DISBURSED' && <div className="text-xs font-bold text-rose-600 dark:text-rose-400">Clears today</div>}
+    </>) : <Sub>Not opened</Sub>) },
+    { key: 'payout', header: 'Disbursement', cell: (r) => (r.disbursement ? (<>
+      <AdminStatusBadge status={r.disbursement.status} />
+      <Sub className="mt-1">No. {r.disbursement.id} to {r.disbursement.beneficiaryMasked}{r.disbursement.valueDate && <> · value {formatIndiaDate(r.disbursement.valueDate)}</>}{r.disbursement.utr && <> · UTR {r.disbursement.utr}</>}</Sub>
+      {r.disbursement.makerLabel && <Sub>Requested by {r.disbursement.makerLabel}{r.disbursement.checkerLabel && <>, approved by {r.disbursement.checkerLabel}</>}</Sub>}
+      {r.disbursement.failureReason && <div className="text-xs text-rose-600 dark:text-rose-400">{r.disbursement.failureReason}</div>}
+    </>) : <Sub>None yet</Sub>) },
+    { key: 'actions', header: 'Actions', align: 'right', action: true, cell: (r) => <div className="flex justify-end gap-2 whitespace-nowrap">{actionsFor(r)}</div> },
+  ];
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
@@ -173,85 +185,10 @@ export default function AdminDisbursementDeskPage() {
         </div>
       )}
 
-      {loading ? (
-        <AdminLoadingSkeleton />
-      ) : error ? (
-        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={reload} />
-      ) : rows.length === 0 ? (
-        <AdminEmptyState title="Nothing to disburse" description="Agreements appear here once every party has accepted and the agreement is pre-disbursement ready." />
-      ) : (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Agreement</th>
-                <th className="px-4 py-3">Amount</th>
-                <th className="px-4 py-3">Lender funding</th>
-                <th className="px-4 py-3">Disbursement</th>
-                <th className="px-4 py-3">Next step</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {rows.map((r) => (
-                <React.Fragment key={r.agreementId}>
-                  <tr>
-                    <td className="px-4 py-3">
-                      <button type="button" onClick={() => showDetail(r)} className="font-bold text-[var(--bkc-primary)] dark:text-indigo-300 hover:underline">{r.agreementNumber}</button>
-                      <div className="text-xs text-slate-500">Borrower #{r.borrowerId} • {r.lenders} lender(s) • {r.tenureMonths}M @ {(r.interestRateBps / 100).toFixed(2)}%</div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-semibold">{rupees(r.principalPaise)}</div>
-                      <div className="text-xs text-slate-500">Fee {rupees(r.feePaise)} • Net {rupees((BigInt(r.principalPaise) - BigInt(r.feePaise)).toString())}</div>
-                    </td>
-                    <td className="px-4 py-3">
-                      {r.fundingCall ? (
-                        <>
-                          <AdminStatusBadge status={r.fundingCall.status} />
-                          <div className="text-xs text-slate-500 mt-1">
-                            Paid {r.fundingCall.paid}/{r.fundingCall.total}
-                            {r.fundingCall.status === 'OPEN' && r.fundingCall.payByDate && <> • pay by {formatIndiaDate(r.fundingCall.payByDate)}</>}
-                            {r.fundingCall.mustClearBy && r.fundingCall.status !== 'CONSUMED' && <> • clear by {r.fundingCall.mustClearBy}</>}
-                          </div>
-                          {r.fundingCall.clearsToday && r.stage !== 'DISBURSED' && <div className="text-xs font-bold text-rose-600">clears today</div>}
-                        </>
-                      ) : <span className="text-slate-400">Not opened</span>}
-                    </td>
-                    <td className="px-4 py-3">
-                      {r.disbursement ? (
-                        <>
-                          <AdminStatusBadge status={r.disbursement.status} />
-                          <div className="text-xs text-slate-500 mt-1">
-                            #{r.disbursement.id} • to {r.disbursement.beneficiaryMasked}
-                            {r.disbursement.valueDate && <> • value {formatIndiaDate(r.disbursement.valueDate)}</>}
-                            {r.disbursement.utr && <> • UTR {r.disbursement.utr}</>}
-                          </div>
-                          {(r.disbursement.makerLabel || r.disbursement.checkerLabel) && (
-                            <div className="text-xs text-slate-500">
-                              {r.disbursement.makerLabel && <>Requested by {r.disbursement.makerLabel}</>}
-                              {r.disbursement.checkerLabel && <> • approved by {r.disbursement.checkerLabel}</>}
-                            </div>
-                          )}
-                          {r.disbursement.failureReason && <div className="text-xs text-rose-600">{r.disbursement.failureReason}</div>}
-                        </>
-                      ) : <span className="text-slate-400">—</span>}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-slate-700 dark:text-slate-300">{STAGE_LABEL[r.stage]}</td>
-                    <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">{actionsFor(r)}</td>
-                  </tr>
-                  {detail?.agreementId === r.agreementId && (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-3 bg-slate-50 dark:bg-slate-800/40">
-                        <DetailPanel data={detail.data} />
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <ListToolbar list={list}><AdminCsvExportButton kind="disbursement-desk" {...list.exportProps} /></ListToolbar>
+      <ListTable list={list} rowKey={(r) => r.agreementId} empty={{ title: 'Nothing to disburse', description: 'Agreements appear here once every party has accepted and the agreement is ready to pay out.' }}
+        expanded={(r) => (detail?.agreementId === r.agreementId ? <DetailPanel data={detail.data} /> : null)} columns={columns} />
+      <ListPager list={list} />
 
       {pending && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="desk-dialog-title">
@@ -292,6 +229,10 @@ export default function AdminDisbursementDeskPage() {
       )}
     </div>
   );
+}
+
+export default function AdminDisbursementDeskPage() {
+  return <ListPage><DisbursementDesk /></ListPage>;
 }
 
 function DetailPanel({ data }: { data: any }) {

@@ -6,11 +6,17 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { PostgresConnectionManager } from '@/db/client';
+import { loadIncomeState } from '@/lib/income/income-state';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
-import { staffLabel } from '@/lib/admin/staff-names';
+import { complaintsOf, contactState, documentsOf, notesOf } from '@/lib/admin/customer-overview';
+import { DashboardService } from '@/lib/servicing/dashboard-service';
+import { indiaDate } from '@/lib/time/india-date';
 
 export const dynamic = 'force-dynamic';
+
+/** Amounts are bigint paise; JSON carries them as text. */
+const plain = (data: unknown) => JSON.parse(JSON.stringify(data, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)));
 
 export async function GET(
   req: NextRequest,
@@ -20,11 +26,12 @@ export async function GET(
     const auth = await AdminRbacService.authorize(req, 'VIEW_BORROWERS');
     const db = await PostgresConnectionManager.getClient();
     const borrowerId = params.id;
+    if (!/^\d{1,18}$/.test(borrowerId)) return NextResponse.json({ success: false, code: 'BORROWER_NOT_FOUND', error: 'No borrower has this number.' }, { status: 404 });
 
     const pRes = await db.query<any>(
       `SELECT p.id, p.participant_type, p.email, p.mobile_number, p.status, p.registered_at,
               i.full_legal_name, i.pan_masked, i.aadhaar_masked,
-              bp.employment_type, bp.employer_name, bp.verified_monthly_income_paise, bp.declared_monthly_income_paise,
+              bp.employment_type, bp.employer_name,
               bp.residential_status, bp.bureau_score, bp.calculated_foir_bps, bp.declared_outside_p2p_debt_paise
        FROM participants p
        LEFT JOIN identity_records i ON i.participant_id = p.id
@@ -41,9 +48,10 @@ export async function GET(
     }
 
     const row = pRes.rows[0];
+    const income = await loadIncomeState(db, row.id);
     const canViewDocs = AdminRbacService.hasPermission(auth, 'VIEW_BORROWER_DOCUMENTS');
 
-    const [onboardingRes, kycRes, requestsRes, loansRes, docsRes, grievancesRes, notesRes] =
+    const [onboardingRes, kycRes, requestsRes, loansRes, paymentsRes, repayments, documents, complaints, notes, contact] =
       await Promise.all([
         db.query<any>(
           `SELECT id, application_type, current_stage, status, kyc_risk_category, rejection_reason_code, created_at, updated_at
@@ -56,41 +64,34 @@ export async function GET(
           [borrowerId]
         ),
         db.query<any>(
-          `SELECT id, reference_number, requested_amount_paise, requested_tenure_months, loan_purpose, status, created_at
-           FROM borrower_loan_requests WHERE borrower_id = $1 ORDER BY created_at DESC;`,
+          `SELECT lr.id, lr.reference_number, lr.requested_amount_paise, lr.requested_tenure_months, lr.loan_purpose, lr.status, lr.created_at, ml.id AS listing_id, ml.status AS listing_status
+           FROM borrower_loan_requests lr LEFT JOIN marketplace_listings ml ON ml.loan_request_id = lr.id
+           WHERE lr.borrower_id = $1 ORDER BY lr.created_at DESC;`,
           [borrowerId]
         ),
         db.query<any>(
-          `SELECT a.id, a.agreement_number, a.principal_amount_paise, a.interest_rate_bps, a.tenure_months, a.status,
+          `SELECT a.id, a.agreement_number, a.principal_amount_paise, a.interest_rate_bps, a.tenure_months, a.status, a.created_at,
                   sc.current_dpd, COALESCE(sc.dpd_bucket, 'NOT_DUE') AS dpd_bucket
            FROM p2p_loan_agreements a
            LEFT JOIN p2p_servicing_cases sc ON sc.agreement_id = a.id
            WHERE a.borrower_id = $1 ORDER BY a.created_at DESC;`,
           [borrowerId]
         ),
-        canViewDocs
-          ? db.query<any>(
-              `SELECT id, document_type, file_name, mime_type, file_size_bytes, file_hash_sha256,
-                      malware_scan_status, has_stored_file, verification_status, created_at
-               FROM kyc_documents WHERE participant_id = $1 ORDER BY created_at DESC;`,
-              [borrowerId]
-            )
-          : Promise.resolve({ rows: [] }),
         db.query<any>(
-          `SELECT id, ticket_number, category, subject, status, priority, created_at
-           FROM grievance_tickets WHERE participant_id = $1 ORDER BY created_at DESC;`,
+          `SELECT e.id, e.amount_paise, e.payment_date, e.payment_reference, e.status, a.agreement_number, n.installment_number
+           FROM p2p_simulated_payment_events e
+           JOIN p2p_loan_agreements a ON a.id = e.agreement_id
+           JOIN p2p_repayment_installments n ON n.id = e.installment_id
+           WHERE e.borrower_id = $1 ORDER BY e.created_at DESC, e.id DESC LIMIT 10;`,
           [borrowerId]
         ),
-        db.query<any>(
-          `SELECT n.id, n.author_auth_user_id, n.author_role, n.visibility, n.note_text, n.created_at,
-                  au.display_name AS author_display_name
-           FROM admin_operational_notes n
-           LEFT JOIN auth_users au ON au.id = n.author_auth_user_id
-           WHERE n.entity_type = 'BORROWER' AND n.entity_id = $1
-           ORDER BY n.created_at DESC;`,
-          [borrowerId]
-        ),
+        DashboardService.getBorrowerDashboard(BigInt(row.id), db),
+        documentsOf(db, auth, borrowerId, canViewDocs),
+        complaintsOf(db, auth, borrowerId),
+        notesOf(db, auth, 'BORROWER', borrowerId),
+        contactState(db, borrowerId),
       ]);
+    const bySchedule = new Map(repayments.schedules.map((x: any) => [String(x.agreementId), x]));
 
     // Log access to sensitive borrower record
     await recordAdminAuditEvent({
@@ -102,17 +103,14 @@ export async function GET(
       client: db,
     });
 
-    const viewerId = auth.authUserId || Number(auth.userId);
-    const maskMobile = (m?: string | null) =>
-      m && m.length >= 4 ? `XXXXXX${m.slice(-4)}` : 'XXXXXX****';
-
-    return NextResponse.json({
+    return NextResponse.json(plain({
       success: true,
       borrower: {
         participantId: String(row.id),
         fullName: row.full_legal_name || `Borrower #${row.id}`,
+        nameChecked: Boolean(row.full_legal_name),
         email: row.email,
-        mobileMasked: maskMobile(row.mobile_number),
+        mobileMasked: contact.mobileMasked || 'Not given',
         panMasked: row.pan_masked || 'UNVERIFIED',
         aadhaarMasked: row.aadhaar_masked || 'XXXX-XXXX-****',
         status: row.status,
@@ -120,26 +118,38 @@ export async function GET(
         profile: {
           employmentType: row.employment_type || null,
           employerName: row.employer_name || null,
-          verifiedMonthlyIncomePaise: row.verified_monthly_income_paise ? String(row.verified_monthly_income_paise) : '0',
-          declaredMonthlyIncomePaise: row.declared_monthly_income_paise ? String(row.declared_monthly_income_paise) : null,
+          verifiedMonthlyIncomePaise: income?.verifiedPaise?.toString() ?? '0',
+          declaredMonthlyIncomePaise: income?.declaredPaise?.toString() ?? null,
           residentialStatus: row.residential_status || null,
           bureauScore: row.bureau_score || null,
           foirBps: row.calculated_foir_bps || null,
           declaredOutsideP2pDebtPaise: row.declared_outside_p2p_debt_paise ? String(row.declared_outside_p2p_debt_paise) : '0',
         },
       },
+      contact,
       onboardingHistory: onboardingRes.rows,
       kycHistory: kycRes.rows,
       loanRequests: requestsRes.rows,
-      agreements: loansRes.rows,
-      documents: docsRes.rows,
-      documentsAccessRestricted: !canViewDocs,
-      grievances: grievancesRes.rows,
-      notes: notesRes.rows.map(({ author_display_name, ...n }: any) => ({
-        ...n,
-        author_label: staffLabel(n.author_auth_user_id, n.author_role, viewerId, author_display_name),
-      })),
-    });
+      // Repayment figures come from the servicing service the borrower's own dashboard uses.
+      repayments: {
+        outstandingPaise: repayments.totalOutstandingPaise, outstandingPrincipalPaise: repayments.totalOutstandingPrincipalPaise,
+        overduePaise: repayments.totalOverduePaise, dpd: repayments.currentDpd,
+        next: repayments.nextInstallment
+          ? { agreementNumber: repayments.nextInstallment.agreementNumber, dueDate: indiaDate(repayments.nextInstallment.dueDate), amountPaise: repayments.nextInstallment.amountPaise }
+          : null,
+      },
+      agreements: loansRes.rows.map((a: any) => {
+        const sched: any = bySchedule.get(String(a.id));
+        return { ...a, paid_total_paise: sched?.paidTotalPaise ?? null, outstanding_total_paise: sched?.outstandingTotalPaise ?? null, schedule_status: sched?.status ?? null };
+      }),
+      recentPayments: paymentsRes.rows.map((p: any) => ({ ...p, payment_date: indiaDate(p.payment_date) })),
+      documents: documents.items,
+      documentsAccessRestricted: documents.restricted,
+      canOpenFiles: documents.canOpenFiles,
+      complaints,
+      grievances: complaints.items,
+      notes,
+    }), { headers: { 'Cache-Control': 'no-store' } });
   } catch (err: any) {
     return AdminRbacService.handleError(err);
   }

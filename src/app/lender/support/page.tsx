@@ -10,8 +10,8 @@ import { SelectField } from '@/components/ui/SelectField';
 // Regulatory: RBI NBFC-P2P Master Directions 2025 Paragraphs 51 & 53
 // =============================================================================
 
-import { formatIndiaDate, statusLabel } from '@/lib/ui/format';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { MyComplaints } from '@/components/support/MyComplaints';
 import {
   LenderPageHeader,
   getLenderCsrfHeaders,
@@ -23,17 +23,14 @@ import {
   Send,
   CheckCircle2,
   AlertTriangle,
-  Clock,
   RefreshCw,
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
-import { GrievanceThread } from '@/components/grievance/GrievanceThread';
 
 export default function LenderSupportPage() {
   const { tp } = useI18n();
-  const [tickets, setTickets] = useState<any[]>([]);
-  const [loadingTickets, setLoadingTickets] = useState<boolean>(true);
+  const [listKey, setListKey] = useState(0);
   const [subject, setSubject] = useState<string>('');
   const [category, setCategory] = useState<string>('ESCROW_DISBURSEMENT');
   const [priority, setPriority] = useState<string>('NORMAL');
@@ -42,25 +39,7 @@ export default function LenderSupportPage() {
   const [submittedTicket, setSubmittedTicket] = useState<any | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const fetchTicketsRequest = () => {
-    fetch('/api/v1/compliance/grievances', { credentials: 'same-origin' })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          setTickets(data.tickets || []);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoadingTickets(false));
-  };
-  const fetchTickets = () => {
-    setLoadingTickets(true);
-    return fetchTicketsRequest();
-  };
-
-  useEffect(() => {
-    fetchTicketsRequest();
-  }, []);
+  const fetchTickets = () => setListKey((k) => k + 1);
 
   const handleSubmitTicket = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,6 +95,7 @@ export default function LenderSupportPage() {
             onClick={fetchTickets}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title={tp('Refresh')}
+            aria-label={tp('Refresh')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
@@ -213,7 +193,7 @@ export default function LenderSupportPage() {
               className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-[var(--bkc-primary)] text-white hover:bg-[var(--bkc-primary-hover)] transition-colors shadow-2xs flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
-              {submitting ? 'Submitting Ticket...' : 'Submit Grievance Ticket'}
+              {submitting ? tp('Sending…') : tp('Send request')}
             </button>
           </form>
         </div>
@@ -243,58 +223,17 @@ export default function LenderSupportPage() {
               </p>
               <h3>{tp("RBI Ombudsman (para 53)")}</h3>
               <p>
-                {tp('If your complaint is not resolved within 30 calendar days, you can take it to the Reserve Bank - Integrated Ombudsman Scheme, 2021. This becomes available once Bankscart receives its NBFC-P2P Certificate of Registration.')}
+                {tp('If your complaint is not resolved within 30 calendar days, you can take it to the Reserve Bank - Integrated Ombudsman Scheme, 2026. This becomes available once Bankscart receives its NBFC-P2P Certificate of Registration.')}
               </p>
             </RulesDisclosure>
           </div>
         </div>
       </div>
 
-      {/* Logged Tickets Register */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3 shadow-2xs">
-        <h3 className="text-xs font-bold text-slate-500 flex items-center gap-2">
-          <Clock className="w-4 h-4 text-[var(--bkc-primary)]" />
-          My Logged Grievance Tickets ({tickets.length})
-        </h3>
-        {loadingTickets ? (
-          <p className="text-xs text-[var(--bkc-muted)]">{tp('Loading grievance history...')}</p>
-        ) : tickets.length === 0 ? (
-          <p className="text-xs text-[var(--bkc-muted)] py-4 text-center">{tp('No grievance tickets logged yet.')}</p>
-        ) : (
-          <div className="space-y-2 text-xs">
-            {tickets.map((t) => (
-              <div
-                key={t.id}
-                className="p-3.5 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-                        #{t.ticket_number || t.id}
-                      </span>
-                      <span className="font-bold text-slate-900 dark:text-white">{t.subject}</span>
-                    </div>
-                    <span className="text-xs text-slate-500 block mt-0.5">
-                      {statusLabel(t.category)} • Priority: {statusLabel(t.priority)} • {t.created_at ? formatIndiaDate(t.created_at) : ''}
-                    </span>
-                  </div>
-                  <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
-                    {statusLabel(t.status)}
-                  </span>
-                </div>
-                <GrievanceThread
-                  ticketId={String(t.id)}
-                  status={t.status}
-                  resolutionSummary={t.resolution_summary}
-                  mode="customer"
-                  onReopened={fetchTickets}
-                />
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <section aria-labelledby="my-requests" className="space-y-3">
+        <h2 id="my-requests" className="text-lg font-semibold text-[var(--bkc-ink)]">{tp('Your requests')}</h2>
+        <MyComplaints reloadKey={listKey} />
+      </section>
     </div>
   );
 }

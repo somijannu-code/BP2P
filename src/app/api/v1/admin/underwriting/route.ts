@@ -10,6 +10,12 @@ import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { BorrowerLoanRequestService } from '@/lib/loan-request/service';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
+import { loadIncomeStates } from '@/lib/income/income-state';
+import { LISTS } from '@/lib/admin/lists/meta';
+import { listResponse, type ListSpec } from '@/lib/admin/lists/query';
+import { csvRupees } from '@/lib/admin/lists/csv';
+import { CUSTOMER_NAME } from '@/lib/admin/lists/sql';
+import { indiaDate } from '@/lib/time/india-date';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,72 +36,63 @@ function serializeBigInt(data: any): any {
   );
 }
 
-export async function GET(req: NextRequest) {
-  try {
-    await AdminRbacService.authorize(req, 'VIEW_UNDERWRITING_QUEUE');
-    const db = await PostgresConnectionManager.getClient();
-
-    const sp = req.nextUrl.searchParams;
-    const status = sp.get('status')?.trim();
-    const page = Math.max(1, parseInt(sp.get('page') || '1', 10) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(sp.get('limit') || '25', 10) || 25));
-    const offset = (page - 1) * limit;
-
-    const conditions: string[] = ['1=1'];
-    const params: any[] = [];
-    if (status) {
-      params.push(status);
-      conditions.push(`lr.status = $${params.length}`);
-    }
-    const whereClause = conditions.join(' AND ');
-
-    const [countRes, queueRes, assessmentsRes] = await Promise.all([
-      db.query<any>(`SELECT COUNT(*)::int AS total FROM borrower_loan_requests lr WHERE ${whereClause};`, params),
-      db.query<any>(
-        `SELECT lr.id, lr.reference_number, lr.borrower_id, lr.auth_user_id, lr.requested_amount_paise,
-                lr.requested_tenure_months, lr.loan_purpose, lr.status, lr.maker_recommendation,
-                lr.maker_user_id, lr.checker_decision, lr.checker_user_id, lr.decision_reason,
-                lr.created_at, lr.updated_at,
-                COALESCE(lr.borrower_id, u.participant_id) AS borrower_participant_id,
-                bp.employment_type, bp.bureau_score,
-                COALESCE(NULLIF(bp.verified_monthly_income_paise, 0), fp.net_monthly_income_paise) AS verified_monthly_income_paise,
-                fp.income_verification_status,
-                COALESCE(ua.post_loan_dti_ratio_bps, bp.calculated_foir_bps) AS calculated_foir_bps,
-                ua.recommendation AS assessment_recommendation, ua.risk_classification,
-                COALESCE(NULLIF(i.full_legal_name, ''),
-                         NULLIF(btrim(concat_ws(' ', cp.first_name, cp.middle_name, cp.last_name)), '')) AS full_legal_name,
-                i.pan_masked
-         FROM borrower_loan_requests lr
+const LIST: ListSpec = {
+  meta: LISTS.underwriting,
+  select: `lr.id, lr.reference_number, lr.borrower_id, lr.auth_user_id, lr.requested_amount_paise,
+           lr.requested_tenure_months, lr.loan_purpose, lr.status, lr.maker_recommendation,
+           lr.maker_user_id, lr.checker_decision, lr.checker_user_id, lr.decision_reason,
+           lr.created_at, lr.updated_at,
+           COALESCE(lr.borrower_id, u.participant_id) AS borrower_participant_id,
+           bp.employment_type, bp.bureau_score,
+           COALESCE(ua.post_loan_dti_ratio_bps, bp.calculated_foir_bps) AS calculated_foir_bps,
+           ua.recommendation AS assessment_recommendation, ua.risk_classification,
+           COALESCE(NULLIF(i.full_legal_name, ''),
+                    NULLIF(btrim(concat_ws(' ', cp.first_name, cp.middle_name, cp.last_name)), '')) AS full_legal_name,
+           i.pan_masked`,
+  from: `borrower_loan_requests lr
          LEFT JOIN auth_users u ON u.id = lr.auth_user_id
          LEFT JOIN borrower_profiles bp ON bp.participant_id = COALESCE(lr.borrower_id, u.participant_id)
-         LEFT JOIN borrower_financial_profiles fp ON fp.auth_user_id = lr.auth_user_id
          LEFT JOIN underwriting_assessments ua ON ua.id = lr.underwriting_assessment_id
          LEFT JOIN identity_records i ON i.participant_id = COALESCE(lr.borrower_id, u.participant_id)
-         LEFT JOIN customer_profiles cp ON cp.participant_id = COALESCE(lr.borrower_id, u.participant_id)
-         WHERE ${whereClause}
-         ORDER BY CASE WHEN lr.status IN ('SUBMITTED', 'UNDER_REVIEW', 'MAKER_RECOMMENDED', 'INFO_REQUESTED') THEN 1 ELSE 2 END, lr.created_at DESC
-         LIMIT $${params.length + 1} OFFSET $${params.length + 2};`,
-        [...params, limit, offset]
-      ),
-      db.query<any>(
-        `SELECT id, application_id, policy_version_id, total_verified_monthly_income_paise,
-                existing_monthly_debt_obligations_paise, indicative_proposed_monthly_emi_paise,
-                dti_ratio_bps, post_loan_dti_ratio_bps, risk_classification, internal_score, score_label, created_at
-         FROM underwriting_assessments
-         ORDER BY created_at DESC LIMIT 25;`
-      ),
-    ]);
+         LEFT JOIN customer_profiles cp ON cp.participant_id = COALESCE(lr.borrower_id, u.participant_id)`,
+  search: ['lr.reference_number', 'lr.id', 'COALESCE(lr.borrower_id, u.participant_id)', CUSTOMER_NAME, 'lr.loan_purpose'],
+  filters: { status: 'lr.status' },
+  ids: { borrower: 'COALESCE(lr.borrower_id, u.participant_id)' },
+  date: { sql: 'lr.created_at', type: 'timestamp' },
+  sorts: {
+    waiting: `CASE WHEN lr.status IN ('SUBMITTED', 'RESUBMITTED', 'UNDER_OPERATIONS_REVIEW') THEN 1
+                   WHEN lr.status IN ('ADDITIONAL_INFORMATION_REQUIRED', 'RETURNED_TO_BORROWER') THEN 2 ELSE 3 END`,
+    created: 'lr.created_at', amount: 'lr.requested_amount_paise',
+  },
+  thenBy: 'lr.created_at DESC',
+  tie: 'lr.id',
+  map: async (rows, { db }) => {
+    const incomes = await loadIncomeStates(db, rows.map((r) => r.borrower_participant_id));
+    return rows.map((r) => {
+      const s = incomes.get(String(r.borrower_participant_id));
+      return { ...r, income: { checked: Boolean(s?.verified), amountPaise: (s?.verifiedPaise ?? s?.declaredPaise ?? null)?.toString() ?? null } };
+    });
+  },
+  csv: [
+    ['Reference', (r) => r.reference_number], ['Borrower number', (r) => r.borrower_participant_id], ['Borrower', (r) => r.full_legal_name], ['PAN (masked)', (r) => r.pan_masked],
+    ['Amount (rupees)', (r) => csvRupees(r.requested_amount_paise)], ['Months', (r) => r.requested_tenure_months], ['Purpose', (r) => r.loan_purpose],
+    ['Monthly income (rupees)', (r) => csvRupees(r.income.amountPaise)], ['Income', (r) => (r.income.checked ? 'Checked by staff' : r.income.amountPaise ? 'Declared, not checked' : 'Not given')],
+    ['Policy check', (r) => r.assessment_recommendation], ['Status', (r) => r.status], ['Created', (r) => indiaDate(r.created_at)],
+  ],
+};
 
-    return NextResponse.json(
-      serializeBigInt({
-        success: true,
+export async function GET(req: NextRequest) {
+  try {
+    const auth = await AdminRbacService.authorize(req, 'VIEW_UNDERWRITING_QUEUE');
+    const db = await PostgresConnectionManager.getClient();
+    return await listResponse({
+      req, auth, db, spec: LIST,
+      json: async (list) => ({
         underwritingModelNotice:
           'Rule evaluations and internal credit scores reflect automated sandbox policy evaluation, strictly distinct from human underwriting approval and official CIC bureau scores.',
-        pagination: { page, limit, total: Number(countRes.rows[0]?.total || 0) },
-        queue: queueRes.rows,
-        recentAssessments: assessmentsRes.rows,
-      })
-    );
+        queue: list.rows,
+      }),
+    });
   } catch (err: any) {
     return AdminRbacService.handleError(err);
   }
@@ -195,6 +192,7 @@ export async function POST(req: NextRequest) {
         decision: decision as any,
         notes,
         decisionReason: reason || notes,
+        incomeExceptionReason: String(body.incomeExceptionReason || '').trim() || undefined,
       });
       await recordAdminAuditEvent({
         auth,
@@ -212,6 +210,9 @@ export async function POST(req: NextRequest) {
     );
   } catch (err: any) {
     const msg = String(err?.message || '');
+    if (msg.startsWith('INCOME_NOT_CHECKED:')) {
+      return NextResponse.json({ success: false, code: 'INCOME_NOT_CHECKED', error: redactInternal(msg.replace(/^INCOME_NOT_CHECKED:\s*/, '')) }, { status: 409 });
+    }
     if (msg.includes('ANTI_SELF_REVIEW_VIOLATION') || msg.includes('DUAL_CONTROL_VIOLATION') || msg.includes('SEGREGATION_OF_DUTIES_VIOLATION')) {
       return NextResponse.json({ success: false, code: 'SEGREGATION_OF_DUTIES_VIOLATION', error: redactInternal(msg) }, { status: 403 });
     }

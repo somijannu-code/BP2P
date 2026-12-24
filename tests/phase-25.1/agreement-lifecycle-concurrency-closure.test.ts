@@ -42,6 +42,7 @@ import { getDb } from '../../src/db/client';
 import { LoanAgreementService } from '../../src/lib/agreements/agreement-service';
 import { PreDisbursementReadinessService } from '../../src/lib/agreements/readiness-service';
 import { hashCanonicalTerms } from '../../src/lib/agreements/canonical-hasher';
+import { backVerifiedIncomeWithChecks } from '../helpers/income-check-fixture';
 
 export async function runPhase25_1AgreementLifecycleConcurrencyClosureTests(): Promise<{
   passed: number;
@@ -148,6 +149,7 @@ export async function runPhase25_1AgreementLifecycleConcurrencyClosureTests(): P
           bureau_score = 750;`,
         [idStr]
       );
+      await backVerifiedIncomeWithChecks(db);
     } else {
       await db.query(
         `INSERT INTO lender_profiles (

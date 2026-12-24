@@ -15,6 +15,7 @@ import { RBACGuard } from '@/lib/auth/rbac';
 import { requireExactRole, resolveActorUserId, authErrorResponse } from '@/lib/auth/route-auth';
 import { AccountSecurityService } from '@/lib/auth/account-security';
 import { MfaRecoveryService } from '@/lib/auth/mfa-recovery';
+import { TotpMfa } from '@/lib/auth/totp';
 import { verifyPassword } from '@/lib/auth/staging-auth-service';
 import { SecurityRateLimiter } from '@/lib/security/rate-limiter';
 import { internalErrorMessage } from '@/lib/http/safe-error';
@@ -94,13 +95,17 @@ export async function POST(req: NextRequest) {
           success: true,
           ...(await guarded(async () => {
             const db = await getDb();
-            const u = (await db.query<any>(`SELECT password_hash, password_salt, mfa_enabled FROM auth_users WHERE id = $1;`, [authUserId])).rows[0];
+            const u = (await db.query<any>(`SELECT password_hash, password_salt, mfa_enabled, mfa_totp_secret FROM auth_users WHERE id = $1;`, [authUserId])).rows[0];
             if (!u) throw new Error('ACCOUNT_NOT_FOUND: Account not found.');
             if (!verifyPassword(String(body.password || ''), u.password_hash, u.password_salt)) {
               throw new Error('WRONG_PASSWORD: Confirm your current password to generate recovery codes.');
             }
             if (!u.mfa_enabled) {
               throw new Error('MFA_NOT_ENABLED: Turn on two-step sign-in before generating recovery codes.');
+            }
+            // The codes open the account without the authenticator, so a stolen password alone must not be able to print them.
+            if (!u.mfa_totp_secret || !TotpMfa.verifyCode(String(u.mfa_totp_secret), String(body.code || ''))) {
+              throw new Error('INVALID_CODE: Enter the code your authenticator app shows now.');
             }
             const codes = await MfaRecoveryService.generateCodes(db, authUserId, 10);
             return { codes, remaining: codes.length };

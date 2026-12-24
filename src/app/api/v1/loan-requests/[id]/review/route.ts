@@ -141,6 +141,7 @@ export async function POST(
         decision: body.decision,
         notes: checkerNote,
         decisionReason: reviewNoteText(reason || body.decisionReason) || checkerNote,
+        incomeExceptionReason: reviewNoteText(body.incomeExceptionReason) || undefined,
       });
 
       return NextResponse.json({
@@ -161,6 +162,10 @@ export async function POST(
     const isAlreadyDecided = msg.includes('ALREADY_DECIDED');
     const isState = msg.includes('Cannot submit') || msg.includes('status');
 
+    const incomeNotChecked = msg.startsWith('INCOME_NOT_CHECKED:');
+    if (incomeNotChecked) {
+      return NextResponse.json({ success: false, code: 'INCOME_NOT_CHECKED', error: redactInternal(msg.replace(/^INCOME_NOT_CHECKED:\s*/, '')) }, { status: 409 });
+    }
     const status = (isAntiSelf || isDualControl) ? 403 : (isAlreadyDecided || isState) ? 409 : 400;
 
     return NextResponse.json(

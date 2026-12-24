@@ -68,7 +68,7 @@ export async function seedStagingData(): Promise<SeedResult> {
   // 3. Borrower & Lender Profiles
   await db.query(`
     INSERT INTO borrower_profiles (
-      participant_id, employment_type, verified_monthly_income_paise,
+      participant_id, employment_type, declared_monthly_income_paise,
       residential_status, bureau_score, calculated_foir_bps
     ) VALUES
     (1001, 'SALARIED', 4500000, 'RENTED', 680, 4200),

@@ -48,7 +48,7 @@ export async function runPhase74HelpTests(): Promise<SuiteResult> {
   check('74H.4 help says the late charge is a draft and not taken until approved', /Draft policy, pending board approval/.test(all) && /No late payment charge is taken until the policy is approved|This charge applies now/.test(all), null);
   const page = read('src/app/help/page.tsx');
   check('74H.5 /help is public, carries the RBI caveat and the registered-name line, and never shows placeholder grievance contacts',
-    !/extractAuth|requireExactRole/.test(page) && /RBI_CAVEAT/.test(page) && /REGISTERED_NAME_LINE/.test(page) && /configStatus === 'CONFIGURED'/.test(page), null);
+    !/extractAuth|requireExactRole/.test(page) && /RBI_CAVEAT/.test(page) && /REGISTERED_NAME_LINE/.test(page) && /grievanceContact\(\)/.test(page) && /configStatus === 'CONFIGURED'/.test(read('src/lib/public/grievance-contact.ts')), null);
   check('74H.6 portal footer links to the help centre', /href="\/help"/.test(read('src/components/layout/PortalShell.tsx')), null);
 
   // ---- Pure pieces -----------------------------------------------------------------------------

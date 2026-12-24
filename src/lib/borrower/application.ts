@@ -4,6 +4,8 @@
 // All monetary values are strictly represented in 64-bit integer PAISE (BIGINT)
 // =============================================================================
 
+import { loadIncomeState } from '../income/income-state';
+import { assertNewBusinessAllowed } from '@/lib/compliance/account-blocks';
 import { PostgresConnectionManager } from '../../db/client';
 
 export interface CreateApplicationParams {
@@ -58,6 +60,8 @@ export class BorrowerApplicationService {
         `Statutory Cap Breach: RBI NBFC-P2P Directions cap aggregate borrower exposure across all P2P platforms at ₹10,00,000 (${this.STATUTORY_MAX_BORROWER_CAP_PAISE} paise). Requested: ${params.requestedAmountPaise} paise.`
       );
     }
+
+    await assertNewBusinessAllowed(client, { participantId: params.borrowerId });
 
     // 2. Validate Tenure
     if (params.requestedTenureMonths <= 0 || params.requestedTenureMonths > this.MAX_PERMISSIBLE_TENURE_MONTHS) {
@@ -168,7 +172,7 @@ export class BorrowerApplicationService {
 
     // Verify ownership and DRAFT status
     const existing = await client.query(
-      `SELECT a.*, b.verified_monthly_income_paise, b.employment_type
+      `SELECT a.*, b.employment_type
        FROM loan_applications a
        JOIN borrower_profiles b ON b.participant_id = a.borrower_id
        WHERE a.id = $1;`,
@@ -186,9 +190,10 @@ export class BorrowerApplicationService {
       throw new Error(`Application already in '${app.status}' status`);
     }
 
-    // Ensure income is verified
-    if (BigInt(app.verified_monthly_income_paise) <= 0n) {
-      throw new Error('Borrower verified income must be greater than zero before submitting application');
+    // Income must be on file. Whether staff have checked it is decided at review, not here (Phase 90).
+    const income = await loadIncomeState(client, borrowerId);
+    if (!income || (income.verifiedPaise ?? income.declaredPaise ?? 0n) <= 0n) {
+      throw new Error('Add your monthly income to your profile before you submit the application.');
     }
 
     // Transition to SUBMITTED

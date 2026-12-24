@@ -1,189 +1,114 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import {
-  AdminPageHeader,
-  AdminStatusBadge,
-  AdminErrorState,
-  AdminLoadingSkeleton,
-  getAdminCsrfHeaders,
-  adminLabel,
-} from '@/components/admin/AdminComponents';
-import { OpenKycFileButton } from '@/components/documents/OpenKycFileButton';
-import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { AdminErrorState, AdminLoadingSkeleton, AdminPageHeader, AdminStatCard, AdminStatusBadge, adminLabel } from '@/components/admin/AdminComponents';
+import { CustomerAccessControls } from '@/components/admin/CustomerAccessControls';
+import { NomineeClaimFlag } from '@/components/admin/NomineeClaimFlag';
 import { ReviewNoteBox } from '@/components/admin/ReviewNoteBox';
+import { Activity, Complaints, Documents, Facts, IdentityChecks, MiniTable, Notes, Nothing, Section, contactFacts } from '@/components/admin/customer/CustomerSections';
+import { OpenKycFileButton } from '@/components/documents/OpenKycFileButton';
+import { ListPage } from '@/components/admin/list/AdminList';
+import { Feedback, RecordLink, Rupees, Sub, When } from '@/components/admin/list/cells';
 import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
-import { formatInr, formatIndiaDate } from '@/lib/ui/format';
+import { staffGet, staffPost, StaffApiError } from '@/components/admin/useStaffRole';
+import { recordLinks } from '@/lib/admin/record-links';
+import { formatIndiaDate, formatInrFromPaise, formatPersonName } from '@/lib/ui/format';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
-export default function AdminLenderDetailPage() {
-  const params = useParams();
-  const id = String(params?.id || '');
+const LOAN_STATUS: Record<string, string> = { ON_TIME: 'On time', OVERDUE: 'Overdue', NPA: 'More than 90 days late', CLOSED: 'Closed', WRITTEN_OFF: 'Written off' };
+
+function LenderPage() {
+  const id = String(useParams()?.id || '');
   const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
-  const [noteText, setNoteText] = useState('');
-  const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [error, setError] = useState<{ msg: string; forbidden: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const { can } = useStaffPermissions();
-
-  const loadRequest = useCallback(() => {
-    fetch(`/api/v1/admin/lenders/${id}`, { credentials: 'same-origin' })
-      .then(async (r) => {
-        const j = await r.json();
-        if (!r.ok || !j.success) throw { message: j.error || `HTTP ${r.status}`, forbidden: r.status === 403 || r.status === 401 };
-        setData(j);
-      })
-      .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
-      .finally(() => setLoading(false));
-  }, [id]);
   const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    return loadRequest();
-  }, [loadRequest]);
-
-  useEffect(() => {
-    if (id) loadRequest();
-  }, [id, loadRequest]);
+    staffGet(`/api/v1/admin/lenders/${encodeURIComponent(id)}`)
+      .then((j) => { setData(j); setError(null); })
+      .catch((e) => setError({ msg: e.message, forbidden: e instanceof StaffApiError && e.forbidden }));
+  }, [id]);
+  useEffect(load, [load]);
 
   // Maker recommends and a different checker decides; both write their own note.
-  const handleCaAction = async (caseId: string, step: 'RECOMMEND_APPROVE' | 'RECOMMEND_REJECT' | 'APPROVED' | 'REJECTED', notes: string) => {
-    setActionMsg(null);
-    const isMaker = step === 'RECOMMEND_APPROVE' || step === 'RECOMMEND_REJECT';
-    const endpoint = isMaker
-      ? `/api/v1/operations/ca-certifications/${caseId}/maker-review`
-      : `/api/v1/operations/ca-certifications/${caseId}/checker-decision`;
-    const body = isMaker ? { recommendation: step, notes } : { decision: step, notes };
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...getAdminCsrfHeaders() },
-      credentials: 'same-origin',
-      body: JSON.stringify(body),
-    });
-    const j = await res.json().catch(() => ({}));
-    const done: Record<string, string> = {
-      RECOMMEND_APPROVE: 'Recommendation saved. A different person (checker) decides next.',
-      RECOMMEND_REJECT: 'Recommendation saved. A different person (checker) decides next.',
-      APPROVED: 'Certificate approved. The lender\'s higher limit now applies.',
-      REJECTED: 'Certificate rejected.',
-    };
-    setActionMsg(res.ok && j.success ? done[step] : friendlyErrorMessage(new Error(j.error || `HTTP ${res.status}`)));
-    load();
-  };
-
-  const handleAddNote = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await fetch(`/api/v1/admin/lenders/${id}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...getAdminCsrfHeaders() },
-      credentials: 'same-origin',
-      body: JSON.stringify({ noteText }),
-    });
-    const j = await res.json();
-    if (res.ok && j.success) {
-      setNoteText('');
-      setActionMsg('Operational note saved.');
+  const certificateStep = async (caseId: string, step: 'RECOMMEND_APPROVE' | 'RECOMMEND_REJECT' | 'APPROVED' | 'REJECTED', notes: string) => {
+    setNotice(null);
+    const maker = step === 'RECOMMEND_APPROVE' || step === 'RECOMMEND_REJECT';
+    try {
+      if (maker) await staffPost(`/api/v1/operations/ca-certifications/${caseId}/maker-review`, { recommendation: step, notes });
+      else await staffPost(`/api/v1/operations/ca-certifications/${caseId}/checker-decision`, { decision: step, notes });
+      setNotice({ ok: true, text: maker ? 'Recommendation saved. A different person (checker) decides next.' : step === 'APPROVED' ? 'Certificate approved. The lender\'s higher limit now applies.' : 'Certificate rejected.' });
       load();
-    } else {
-      setActionMsg(`Note error: ${j.error}`);
+    } catch (e) {
+      setNotice({ ok: false, text: friendlyErrorMessage(e) });
     }
   };
 
-  if (loading) return <AdminLoadingSkeleton />;
-  if (error || !data) {
-    return <AdminErrorState title="Couldn&apos;t load this screen" message={error?.msg || 'Not found'} forbidden={error?.forbidden} onRetry={load} />;
-  }
+  if (error) return <div className="space-y-5"><AdminPageHeader title="Lender" breadcrumbs={[{ label: 'Lenders', href: '/admin/lenders' }, { label: id }]} /><AdminErrorState title="Couldn't open this lender" message={error.msg} forbidden={error.forbidden} onRetry={load} /></div>;
+  if (!data) return <AdminLoadingSkeleton />;
 
   const l = data.lender;
   const exp = data.exposure;
-
+  const p = data.portfolio;
+  const loans: any[] = [...p.active, ...p.closed];
+  const kyc = data.kycHistory || [];
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <AdminPageHeader
-        title={`${l.fullName} (#${l.participantId})`}
-        description="Investment limits, net-worth certificate review (maker and checker must be different people), commitments and notes."
-        badge={<AdminStatusBadge status={l.caCertVerificationStatus} />}
-        breadcrumbs={[{ label: 'Lenders', href: '/admin/lenders' }, { label: `#${l.participantId}` }]}
+        title={formatPersonName(l.fullName)}
+        description={`${adminLabel(l.participantType)}, customer number ${l.participantId}, joined ${formatIndiaDate(l.registeredAt)}. Personal numbers are masked, and opening this page is recorded.`}
+        badge={<AdminStatusBadge status={l.status} />}
+        breadcrumbs={[{ label: 'Lenders', href: '/admin/lenders' }, { label: `Customer ${l.participantId}` }]}
       />
-
-      {actionMsg && (
-        <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900 dark:bg-indigo-950/40 dark:border-indigo-800 dark:text-indigo-200">
-          {actionMsg}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-1.5">
-          <h3 className="font-bold text-slate-900 dark:text-white">Investment-limit headroom (across all P2P platforms)</h3>
-          <div>Applicable Cap: <strong>{formatInr(Number(exp.applicableCapPaise) / 100)}</strong></div>
-          <div>Current Total Exposure: {formatInr(Number(exp.totalCurrentP2pExposurePaise) / 100)}</div>
-          <div>Remaining Headroom: <strong className="text-emerald-600">{formatInr(Number(exp.remainingExposureHeadroomPaise) / 100)}</strong></div>
-          <div>CA Net-Worth Valid: {String(exp.hasValidCaNetWorthCert)}</div>
-        </div>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-1.5">
-          <h3 className="font-bold text-slate-900 dark:text-white">Commitments &amp; Participations</h3>
-          <div>Commitments recorded: {(data.commitments || []).length}</div>
-          <div>Active participations: {(data.activeInvestments || []).length}</div>
-          <div>Repayment attributions (Simulated): {(data.repaymentHistory || []).length}</div>
-          <div>Bank accounts verified: {(data.bankAccounts || []).filter((b: any) => b.is_penny_drop_verified).length}</div>
-        </div>
+      <NomineeClaimFlag lenderId={l.participantId} />
+      <Feedback notice={notice} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <AdminStatCard label="Lent out now" value={formatInrFromPaise(p.totals.outstandingPrincipalPaise, { always: true })} subtext={`${p.active.length} open ${p.active.length === 1 ? 'loan' : 'loans'}`} />
+        <AdminStatCard label="Received back" value={formatInrFromPaise((BigInt(p.totals.principalReceivedPaise) + BigInt(p.totals.interestReceivedPaise)).toString(), { always: true })} subtext={`Interest ${formatInrFromPaise(p.totals.interestReceivedPaise, { always: true })}`} />
+        <AdminStatCard label="More than 90 days late" value={formatInrFromPaise(p.totals.npaOutstandingPaise, { always: true })} subtext={`Written off ${formatInrFromPaise(p.totals.writtenOffPaise, { always: true })}`} highlight={Number(p.totals.npaOutstandingPaise) > 0} />
+        <AdminStatCard label="Open complaints" value={data.complaints.open} subtext={`${data.complaints.total} in all`} highlight={data.complaints.open > 0} />
       </div>
-
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 text-xs">
-        <h3 className="font-bold text-slate-900 dark:text-white">Uploaded Documents</h3>
-        {data.documentsAccessRestricted ? (
-          <p className="text-amber-700 dark:text-amber-300">Documents are hidden because your role can&apos;t view customer documents.</p>
-        ) : (data.documents || []).length === 0 ? (
-          <p className="text-slate-500">No documents uploaded by this lender yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                <tr>
-                  <th className="px-3 py-2">Document</th>
-                  <th className="px-3 py-2">Digest</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2 text-right">File</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {data.documents.map((d: any) => (
-                  <tr key={d.id}>
-                    <td className="px-3 py-2">
-                      <div className="font-semibold">{adminLabel(d.document_type)}</div>
-                      <div className="text-slate-500">{d.file_name}</div>
-                    </td>
-                    <td className="px-3 py-2 font-mono text-slate-500">{String(d.file_hash_sha256 || '').slice(0, 14)}…</td>
-                    <td className="px-3 py-2"><AdminStatusBadge status={d.verification_status} /></td>
-                    <td className="px-3 py-2 text-right">
-                      <OpenKycFileButton documentId={d.id} hasStoredFile={Boolean(d.has_stored_file)} scanStatus={d.malware_scan_status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <CustomerAccessControls participantId={l.participantId} onChange={load} />
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <Section title="Identity and contact">
+          <Facts items={[
+            ['Legal name', l.nameChecked ? formatPersonName(l.fullName) : 'Not checked yet'],
+            ['PAN (masked)', l.panMasked === 'UNVERIFIED' ? 'Not checked' : l.panMasked],
+            ['Aadhaar (masked)', l.aadhaarMasked],
+            ...contactFacts(data.contact),
+            ['Nominee', l.nomineeName || 'Not named'],
+            ['Bank account', data.bankAccounts.length === 0 ? 'None on file' : data.bankAccounts.map((b: any) => <span key={b.id} className="block">{b.account_number_masked} · {b.bank_name || b.ifsc_code}{b.is_penny_drop_verified ? ' (checked)' : ' (not checked)'}</span>)],
+          ]} />
+        </Section>
+        <Section title="Lending limit, all P2P platforms together">
+          <Facts items={[
+            ['Limit that applies', <Rupees key="a" paise={exp.applicableCapPaise} />],
+            ['Used now', <Rupees key="u" paise={exp.totalCurrentP2pExposurePaise} />],
+            ['Room left', <Rupees key="r" paise={exp.remainingExposureHeadroomPaise} className="font-semibold" />],
+            ['Net-worth certificate', exp.hasValidCaNetWorthCert ? 'Valid' : l.caCertVerificationStatus === 'UNVERIFIED' ? 'None on file' : adminLabel(l.caCertVerificationStatus)],
+          ]} />
+        </Section>
       </div>
-
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 text-xs">
-        <h3 className="font-bold text-slate-900 dark:text-white">CA Net-Worth Certification Cases (Maker-Checker Protected)</h3>
-        {(data.caCertificationCases || []).length === 0 ? (
-          <p className="text-slate-500">No CA Net-Worth verification cases submitted.</p>
-        ) : (
-          <div className="space-y-2">
+      <Section title="Net-worth certificates">
+        {data.caCertificationCases.length === 0 ? <Nothing>No certificate has been sent for checking.</Nothing> : (
+          <ul className="divide-y divide-[var(--bkc-rule)]">
             {data.caCertificationCases.map((c: any) => (
-              <div key={c.id} className="p-3 rounded-lg border border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="font-mono font-bold">UDIN: {c.ca_udin} • Net Worth: {formatInr(Number(c.ca_certified_net_worth_paise) / 100)}</div>
-                  <div className="text-xs text-slate-500">Status: <AdminStatusBadge status={c.status} /> • Submitted by {c.submitter_label || c.maker_label || '-'}{c.checker_label ? ` • Checker: ${c.checker_label}` : ''}</div>
+              <li key={c.id} className="space-y-3 py-3 first:pt-0">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="text-sm">
+                    <div className="font-semibold">Net worth <Rupees paise={c.ca_certified_net_worth_paise} /></div>
+                    <Sub>UDIN {c.ca_udin} · CA membership {c.ca_membership_number}</Sub>
+                    <Sub>{c.maker_label ? `Reviewed by ${c.maker_label}` : 'Not reviewed yet'}{c.checker_label ? `, decided by ${c.checker_label}` : ''}</Sub>
+                  </div>
+                  <AdminStatusBadge status={c.status} />
                 </div>
                 {c.status === 'PENDING_MAKER' && can('SUBMIT_CA_CERT_MAKER') && (
                   <ReviewNoteBox
                     hint="Check the UDIN and the certificate. A different person (checker) decides."
                     actions={[
-                      { label: 'Recommend reject', tone: 'danger', run: (n) => handleCaAction(String(c.id), 'RECOMMEND_REJECT', n) },
-                      { label: 'Recommend approval', tone: 'primary', run: (n) => handleCaAction(String(c.id), 'RECOMMEND_APPROVE', n) },
+                      { label: 'Recommend reject', tone: 'danger', run: (n) => certificateStep(String(c.id), 'RECOMMEND_REJECT', n) },
+                      { label: 'Recommend approval', tone: 'primary', run: (n) => certificateStep(String(c.id), 'RECOMMEND_APPROVE', n) },
                     ]}
                   />
                 )}
@@ -191,39 +116,53 @@ export default function AdminLenderDetailPage() {
                   <ReviewNoteBox
                     hint="The maker has reviewed this. You must be a different person to decide."
                     actions={[
-                      { label: 'Reject', tone: 'danger', run: (n) => handleCaAction(String(c.id), 'REJECTED', n) },
-                      { label: 'Approve', tone: 'primary', run: (n) => handleCaAction(String(c.id), 'APPROVED', n) },
+                      { label: 'Reject', tone: 'danger', run: (n) => certificateStep(String(c.id), 'REJECTED', n) },
+                      { label: 'Approve', tone: 'primary', run: (n) => certificateStep(String(c.id), 'APPROVED', n) },
                     ]}
                   />
                 )}
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </div>
-
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 text-xs">
-        <h3 className="font-bold text-slate-900 dark:text-white">Append-Only Lender Notes</h3>
-        {can('ADD_LENDER_NOTE') && (
-        <form onSubmit={handleAddNote} className="flex gap-2">
-          <input
-            type="text"
-            value={noteText}
-            onChange={(e) => setNoteText(e.target.value)}
-            placeholder="Add operational note..."
-            className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800"
-            required
-          />
-          <button type="submit" className="px-4 py-2 rounded-lg bg-[var(--bkc-primary)] text-white font-semibold">Save</button>
-        </form>
+      </Section>
+      <Section title="Commitments" action={data.commitmentTotals.total > 0 ? <RecordLink href={`/admin/commitments?lender=${l.participantId}`}>All {data.commitmentTotals.total} commitments</RecordLink> : undefined}>
+        {data.commitments.length === 0 ? <Nothing>No commitments yet.</Nothing> : (<>
+          <p className="text-sm text-[var(--bkc-body)]">Committed and not withdrawn: <Rupees paise={data.commitmentTotals.committed_paise} className="font-semibold" /></p>
+          <MiniTable label="Latest commitments" head={['Listing', ['Amount', 'right'], 'Status', 'Made']} rows={data.commitments.map((c: any) => ({ key: String(c.id), cells: [
+            <><RecordLink href={recordLinks.listing(String(c.marketplace_listing_id))} className="whitespace-nowrap">Listing {c.marketplace_listing_id}</RecordLink><Sub>{c.anonymized_borrower_code}</Sub></>, <Rupees key="a" paise={c.commitment_amount_paise} />, <AdminStatusBadge key="s" status={c.status} />, <When key="w" at={c.created_at} />,
+          ] }))} />
+        </>)}
+      </Section>
+      <Section title="Loans" action={data.agreementsJoined > 0 ? <RecordLink href={`/admin/loans?lender=${l.participantId}`}>All {data.agreementsJoined} agreements</RecordLink> : undefined}>
+        {loans.length === 0 ? <Nothing>None of this lender&apos;s loans has been paid out yet.</Nothing> : (
+          <MiniTable label="Loans" head={['Agreement', ['Lent', 'right'], ['Received', 'right'], ['Waiting to be paid out', 'right'], ['Principal still out', 'right'], 'Status']} rows={loans.slice(0, 25).map((x) => ({ key: x.participationId, cells: [
+            <RecordLink key="l" href={recordLinks.agreement(x.agreementNumber)} className="whitespace-nowrap">{x.agreementNumber}</RecordLink>, <Rupees key="a" paise={x.principalLentPaise} />, <Rupees key="b" paise={x.totalReceivedPaise} />, <Rupees key="c" paise={x.awaitingPayoutPaise} />, <Rupees key="d" paise={x.outstandingPrincipalPaise} />,
+            <><span className="whitespace-nowrap">{LOAN_STATUS[x.status] || adminLabel(x.status)}</span>{x.dpd > 0 && <Sub>{x.dpd} days late</Sub>}</>,
+          ] }))} />
         )}
-        {(data.notes || []).map((n: any) => (
-          <div key={n.id} className="p-2 rounded bg-slate-50 dark:bg-slate-800/50">
-            <span className="text-xs text-slate-500">{n.author_label || n.author_role} • {formatIndiaDate(n.created_at, { withTime: true })}: </span>
-            {n.note_text}
-          </div>
-        ))}
+        {loans.length > 25 && <Sub>Showing 25 of {loans.length} paid-out loans. The totals above cover all of them.</Sub>}
+      </Section>
+      {!data.complianceFlagsRestricted && (
+        <Section title="Compliance cases" action={<RecordLink href="/admin/compliance">Open the compliance centre</RecordLink>}>
+          {data.complianceFlags.length === 0 ? <Nothing>No compliance cases.</Nothing> : (
+            <MiniTable label="Compliance cases" head={['Case', 'Priority', 'Status', 'Opened']} rows={data.complianceFlags.map((c: any) => ({ key: String(c.id), cells: [adminLabel(c.case_type), adminLabel(c.priority), <AdminStatusBadge key="s" status={c.status} />, <When key="w" at={c.created_at} />] }))} />
+          )}
+        </Section>
+      )}
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <IdentityChecks participantId={l.participantId} checks={kyc} />
+        <Documents participantId={l.participantId} data={data} openFile={(d) => <OpenKycFileButton documentId={d.id} hasStoredFile={Boolean(d.has_stored_file)} scanStatus={d.malware_scan_status} />} />
       </div>
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <Complaints data={data} />
+        <Notes api={`/api/v1/admin/lenders/${encodeURIComponent(id)}`} notes={data.notes} canAdd={can('ADD_LENDER_NOTE')} onAdded={load} />
+      </div>
+      <Activity participantId={l.participantId} />
     </div>
   );
+}
+
+export default function AdminLenderDetailPage() {
+  return <ListPage><LenderPage /></ListPage>;
 }

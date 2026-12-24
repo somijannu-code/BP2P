@@ -23,6 +23,7 @@ import {
   Clock,
   FileCheck2,
 } from 'lucide-react';
+import { AddToCalendar, isTodayOrLater } from '@/components/calendar/AddToCalendar';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Amount } from '@/components/ui/Amount';
 import { StatTile } from '@/components/ui/StatTile';
@@ -145,12 +146,17 @@ export default function InvestmentDetailPage() {
               {tp('Each monthly EMI is split between lenders in proportion to what they lent. Your share is')} {(investment.shareBps / 100).toFixed(2)}%.
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+          {(investment.schedule || []).some((x: any) => !['PAID', 'WAIVED', 'CANCELLED'].includes(x.installment_status) && isTodayOrLater(x.due_date)) && (
+            <AddToCalendar kind="lender" href={`/api/v1/lender/calendar?loan=${encodeURIComponent(investment.agreementId)}`} />
+          )}
           <Link
             href="/lender/agreements"
             className="text-xs font-semibold text-[var(--bkc-primary)] hover:underline flex items-center gap-1"
           >
             <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" /> {tp('View Signed Agreement')}
           </Link>
+          </div>
         </div>
 
         {/* Vertical Timeline Steps */}

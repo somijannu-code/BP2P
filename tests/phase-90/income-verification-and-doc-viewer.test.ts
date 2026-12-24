@@ -155,14 +155,27 @@ export async function runPhase90IncomeAndDocViewerTests(): Promise<SuiteResult> 
     return res.status === 403;
   });
 
+  // Both people must open the documents a review rests on; this is what the Open file button does.
+  const openAs = async (who: { user: any }, role: any) => {
+    const link = await issueKycDocumentLink(db, String(doc.id), { userId: who.user.id, role, participantId: null });
+    await downloadKycDocument(db, String(doc.id), { userId: who.user.id, role, participantId: null }, new URL(link.url, 'http://x').searchParams.get('token') || '');
+  };
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const evidence = { basis: 'PAYSLIPS', periodFrom: daysAgo(92), periodTo: daysAgo(3), documentIds: [String(doc.id)] };
+
   let reviewId = '';
-  await check('P90-05 A5: underwriter submits income review; duplicate pending returns 409', async () => {
+  await check('P90-05 A5: underwriter submits income review; duplicate pending returns 409; no documents or unopened documents are refused', async () => {
+    const send = (extra: Record<string, unknown>) => postIncomeVerif(
+      mkReq(`/api/v1/admin/borrowers/${borrowerId}/income-verification`, 'POST', underwriter.token, { verifiedMonthlyIncomePaise: '7200000', note: 'Matches net salary on 3 payslips.', ...evidence, ...extra }),
+      { params: Promise.resolve({ id: String(borrowerId) }) });
+    const bare = await send({ documentIds: [] });
+    const unopened = await send({});
+    if (bare.status !== 400 || unopened.status !== 409) return false;
+    await openAs(underwriter, 'UNDERWRITER');
     const res = await postIncomeVerif(
       mkReq(`/api/v1/admin/borrowers/${borrowerId}/income-verification`, 'POST', underwriter.token, {
-        verifiedMonthlyIncomePaise: '7200000',
-        verificationMethod: 'BANK_STATEMENT_VERIFIED',
-        documentId: String(doc.id),
-        note: 'Matches net salary credits across 3 bank statements.',
+        verifiedMonthlyIncomePaise: '7200000', ...evidence,
+        note: 'Matches net salary on 3 payslips.',
       }),
       { params: Promise.resolve({ id: String(borrowerId) }) }
     );
@@ -170,8 +183,7 @@ export async function runPhase90IncomeAndDocViewerTests(): Promise<SuiteResult> 
     reviewId = String(j?.review?.id || '');
     const dup = await postIncomeVerif(
       mkReq(`/api/v1/admin/borrowers/${borrowerId}/income-verification`, 'POST', underwriter.token, {
-        verifiedMonthlyIncomePaise: '7200000',
-        verificationMethod: 'DOCUMENT_VERIFIED',
+        verifiedMonthlyIncomePaise: '7200000', ...evidence,
         note: 'Duplicate pending review submission.',
       }),
       { params: Promise.resolve({ id: String(borrowerId) }) }
@@ -200,7 +212,8 @@ export async function runPhase90IncomeAndDocViewerTests(): Promise<SuiteResult> 
     return dbBlocked && selfRes.status === 403;
   });
 
-  await check('P90-07 A5: independent checker approves -> updates borrower_profiles, financial_profiles & document', async () => {
+  await check('P90-07 A5: independent checker approves -> income is checked; what the borrower declared is kept', async () => {
+    await openAs(checker, 'OPERATIONS_CHECKER');
     const res = await patchIncomeVerif(
       mkReq(`/api/v1/admin/borrowers/${borrowerId}/income-verification`, 'PATCH', checker.token, {
         reviewId,
@@ -211,7 +224,6 @@ export async function runPhase90IncomeAndDocViewerTests(): Promise<SuiteResult> 
     );
     const bp = (await db.query<any>(`SELECT verified_monthly_income_paise FROM borrower_profiles WHERE participant_id = $1;`, [borrowerId])).rows[0];
     const fp = (await db.query<any>(`SELECT income_verification_status, net_monthly_income_paise FROM borrower_financial_profiles WHERE participant_id = $1;`, [borrowerId])).rows[0];
-    const dRow = (await db.query<any>(`SELECT verification_status FROM kyc_documents WHERE id = $1;`, [doc.id])).rows[0];
     const getRes = await getIncomeVerif(
       mkReq(`/api/v1/admin/borrowers/${borrowerId}/income-verification`, 'GET', checker.token),
       { params: Promise.resolve({ id: String(borrowerId) }) }
@@ -220,18 +232,16 @@ export async function runPhase90IncomeAndDocViewerTests(): Promise<SuiteResult> 
     return (
       res.status === 200 &&
       String(bp.verified_monthly_income_paise) === '7200000' &&
-      fp.income_verification_status === 'BANK_STATEMENT_VERIFIED' &&
-      String(fp.net_monthly_income_paise) === '7200000' &&
-      dRow.verification_status === 'VERIFIED' &&
-      getJson?.income?.incomeVerificationStatus === 'BANK_STATEMENT_VERIFIED'
+      fp.income_verification_status === 'DOCUMENT_VERIFIED' &&
+      String(fp.net_monthly_income_paise) === '7500000' &&
+      getJson?.income?.incomeVerificationStatus === 'DOCUMENT_VERIFIED' && getJson.income.verifiedMonthlyIncomePaise === '7200000'
     );
   });
 
   await check('P90-08 A5: rejecting a new review leaves verified income unchanged', async () => {
     const sub = await postIncomeVerif(
       mkReq(`/api/v1/admin/borrowers/${borrowerId}/income-verification`, 'POST', underwriter.token, {
-        verifiedMonthlyIncomePaise: '9500000',
-        verificationMethod: 'DOCUMENT_VERIFIED',
+        verifiedMonthlyIncomePaise: '9500000', ...evidence,
         note: 'Proposed higher income for second verification.',
       }),
       { params: Promise.resolve({ id: String(borrowerId) }) }

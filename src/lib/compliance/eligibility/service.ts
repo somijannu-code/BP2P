@@ -22,6 +22,7 @@
 import { DatabaseClient, getDb } from '../../../db/client';
 import { isProduction } from '../../../config/environment';
 import { RegulatoryExecutionGate } from '../../safety/regulatory-gate';
+import { loadIncomeException, loadIncomeState } from '../../income/income-state';
 import { EligibilityPolicyEngine } from './policy-engine';
 import {
   EligibilityActionContext,
@@ -54,7 +55,8 @@ export class ParticipantEligibilityService {
   public static async evaluateBorrowerEligibility(
     borrowerId: bigint,
     actionContext: EligibilityActionContext = 'GENERAL_ELIGIBILITY',
-    dbClient?: DatabaseClient
+    dbClient?: DatabaseClient,
+    options: { loanRequestId?: string | null } = {}
   ): Promise<ParticipantEligibilityResult> {
     const db = dbClient || (await getDb());
     const ruleEvaluations: EligibilityRuleEvaluation[] = [];
@@ -269,6 +271,10 @@ export class ParticipantEligibilityService {
       [borrowerId.toString()]
     );
     const profile = profileRes.rows[0] || null;
+    // Phase 90: only a confirmed income check counts. Before migration 077 the stored figure is used as it was.
+    const income = await loadIncomeState(db, borrowerId);
+    const verifiedIncomePaise = income?.schemaReady ? income.verifiedPaise : profile?.verified_monthly_income_paise;
+    const incomeException = verifiedIncomePaise ? null : await loadIncomeException(db, options.loanRequestId);
 
     // 6. Fetch Active Board-Approved Eligibility Policy
     let activePolicy: any = null;
@@ -285,9 +291,8 @@ export class ParticipantEligibilityService {
         {
           ageYears,
           employmentType: profile?.employment_type,
-          verifiedMonthlyIncomePaise: profile?.verified_monthly_income_paise
-            ? BigInt(profile.verified_monthly_income_paise)
-            : undefined,
+          verifiedMonthlyIncomePaise: verifiedIncomePaise ? BigInt(verifiedIncomePaise) : undefined,
+          incomeException: incomeException ? { declaredPaise: incomeException.declaredPaise, on: incomeException.on } : undefined,
           calculatedFoirBps: profile?.calculated_foir_bps,
           bureauScore: profile?.bureau_score ? Number(profile.bureau_score) : undefined,
           onboardingStatus: onboardingApp?.status,

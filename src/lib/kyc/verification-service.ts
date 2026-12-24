@@ -9,6 +9,7 @@
 //   - Zero Ledger / Escrow Mutations during Penny-Drop Simulation
 // =============================================================================
 
+import { assertContactChangeAllowed } from '@/lib/compliance/account-blocks';
 import { liveKycActive, participantEmailFor, PAN_UNAVAILABLE_MESSAGE, BANK_UNAVAILABLE_MESSAGE } from './providers/live-checks';
 import crypto from 'crypto';
 import { getDb, DatabaseClient } from '@/db/client';
@@ -317,6 +318,7 @@ export class VerificationService {
     const db = params.clientDb || (await getDb());
     const authUserId = params.authUserId;
     const participantId = params.participantId || null;
+    await assertContactChangeAllowed(db, { participantId, authUserId });
 
     // 1. Verify consent
     if (participantId) {

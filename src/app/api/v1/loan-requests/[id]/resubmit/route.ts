@@ -4,6 +4,7 @@
 // Phase 20: Borrower Loan Request & Application Lifecycle Foundation
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { parsePositivePaise } from '@/lib/financial/parse-paise';
@@ -79,6 +80,8 @@ export async function POST(
       loanRequest: serializeWithBigInt(resubmitted),
     });
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     const msg = err.message || 'Resubmission failed';
     const isIdor = msg.includes('FORBIDDEN_IDOR');
     const isState = msg.includes('must be RETURNED_TO_BORROWER');

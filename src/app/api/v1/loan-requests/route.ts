@@ -5,6 +5,7 @@
 // Phase 20: Borrower Loan Request & Application Lifecycle Foundation
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
 import { internalErrorMessage, redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { parsePositivePaise } from '@/lib/financial/parse-paise';
@@ -138,6 +139,8 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     const msg = err.message || 'Failed to create loan request';
     const isClientError =
       msg.includes('Statutory Limit Breach') ||

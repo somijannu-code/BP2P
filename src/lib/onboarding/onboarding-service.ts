@@ -7,6 +7,7 @@
 import { getDb, DatabaseClient } from '@/db/client';
 import { UserRole } from '@/lib/auth/rbac';
 import { normalizeIndianMobile } from '@/lib/validation/indian-mobile';
+import { saveOnboardingMobile } from '@/lib/customer/profile-mobile';
 
 export type OnboardingState =
   | 'ACCOUNT_CREATED'
@@ -258,34 +259,6 @@ export class OnboardingService {
       );
     }
 
-    const db = clientDb || (await getDb());
-    let targetParticipantId = current.participantId;
-    if (!targetParticipantId) {
-      const userRes = await db.query<{ participant_id: string | null }>(
-        `SELECT participant_id FROM auth_users WHERE id = $1;`,
-        [authUserId]
-      );
-      if (userRes.rows[0]?.participant_id) {
-        targetParticipantId = Number(userRes.rows[0].participant_id);
-      }
-    }
-    if (targetParticipantId) {
-      try {
-        await db.query(
-          `UPDATE participants
-           SET mobile_number = $1,
-               updated_at = CURRENT_TIMESTAMP
-           WHERE id = $2;`,
-          [mobile, targetParticipantId]
-        );
-      } catch (err: any) {
-        if (err?.code === '23505' || String(err?.message || '').includes('participants_mobile_number_key')) {
-          throw new Error('VALIDATION_ERROR: This mobile number is already registered with another account.');
-        }
-        throw err;
-      }
-    }
-
     const basicProfile = {
       fullName,
       mobileNumber: mobile,
@@ -299,16 +272,24 @@ export class OnboardingService {
       basicProfile,
     };
 
-    return this.saveProgress(
-      authUserId,
-      {
-        currentStep: 'PROGRESS_SUMMARY',
-        targetState: 'PROFILE_COMPLETED',
-        stepData,
-        completedStep: 'BASIC_PROFILE',
-      },
-      clientDb
-    );
+    // The step and the number are saved together: a refused number or step leaves both as they were.
+    const save = async (db: DatabaseClient) => {
+      const saved = await this.saveProgress(
+        authUserId,
+        {
+          currentStep: 'PROGRESS_SUMMARY',
+          targetState: 'PROFILE_COMPLETED',
+          stepData,
+          completedStep: 'BASIC_PROFILE',
+        },
+        db
+      );
+      await saveOnboardingMobile(db, authUserId, current.participantId, mobile);
+      return saved;
+    };
+    if (clientDb) return save(clientDb);
+    const root = await getDb();
+    return root.withTransaction ? root.withTransaction(save) : save(root);
   }
 
   private static mapRowToRecord(row: any): OnboardingProgressRecord {

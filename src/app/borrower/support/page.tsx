@@ -10,69 +10,32 @@ import { SelectField } from '@/components/ui/SelectField';
 // =============================================================================
 
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
-import { GrievanceThread } from '@/components/grievance/GrievanceThread';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   BorrowerPageHeader,
   FormSection,
   ErrorState,
 } from '@/components/borrower/BorrowerComponents';
 import { ShieldCheck, Send, Clock, CheckCircle2, Mail, Phone, ChevronDown, ChevronUp } from 'lucide-react';
-import { humanizeCode, formatIndiaDate } from '@/lib/ui/format';
+import { MyComplaints } from '@/components/support/MyComplaints';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 
-interface GrievanceTicket {
-  id: string | number;
-  ticket_number?: string;
-  category: string;
-  subject: string;
-  status: string;
-  resolution_summary?: string | null;
-  created_at: string;
-}
-
 export default function BorrowerSupportPage() {
   const { tp } = useI18n();
-  const [tickets, setTickets] = useState<GrievanceTicket[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [listKey, setListKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Form
-  const [category, setCategory] = useState('REPAYMENT_ISSUE');
+  const [category, setCategory] = useState('REPAYMENT_ALLOCATION');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState('NORMAL');
 
   // FAQ state
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-
-  const fetchTicketsRequest = () => {
-    return Promise.resolve()
-      .then(async () => {
-      const res = await fetch('/api/v1/compliance/grievances', { credentials: 'same-origin' });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setTickets(data.tickets || []);
-      }
-    })
-      .catch(() => {
-      // Non-critical
-    })
-      .finally(() => {
-      setLoading(false);
-    });
-  };
-  const fetchTickets = () => {
-    setLoading(true);
-    return fetchTicketsRequest();
-  };
-
-  useEffect(() => {
-    fetchTicketsRequest();
-  }, []);
 
   const handleSubmitTicket = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,10 +66,10 @@ export default function BorrowerSupportPage() {
         throw apiError(data, 'Failed to submit grievance ticket.');
       }
 
-      setSuccessMessage('Request sent. You will find it below with its reference number.');
+      setSuccessMessage(tp('Request sent. You will find it below with its reference number.'));
       setSubject('');
       setDescription('');
-      await fetchTickets();
+      setListKey((k) => k + 1);
       setTimeout(() => setSuccessMessage(null), 6000);
     } catch (err: any) {
       setError(friendlyErrorMessage(err));
@@ -159,10 +122,11 @@ export default function BorrowerSupportPage() {
             <div>
               <label htmlFor="ticket-category" className={label}>{tp('What is it about?')}</label>
               <SelectField id="ticket-category" value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="REPAYMENT_ISSUE">{tp('EMIs and repayments')}</option>
+                <option value="REPAYMENT_ALLOCATION">{tp('EMIs and repayments')}</option>
                 <option value="LOAN_APPLICATION">{tp('My loan application')}</option>
-                <option value="DISBURSEMENT">{tp('Loan payout')}</option>
+                <option value="ESCROW_DISBURSEMENT">{tp('Loan payout')}</option>
                 <option value="KYC_VERIFICATION">{tp('Identity check and documents')}</option>
+                <option value="COLLECTIONS_CONDUCT">{tp('How I was contacted about payments')}</option>
                 <option value="CREDIT_BUREAU">{tp('Credit bureau reporting')}</option>
                 <option value="TECHNICAL_SUPPORT">{tp('Signing in or using the site')}</option>
                 <option value="OTHER">{tp('Something else')}</option>
@@ -219,41 +183,7 @@ export default function BorrowerSupportPage() {
 
       <section aria-labelledby="my-requests" className="space-y-3">
         <h2 id="my-requests" className="text-lg font-semibold text-ink dark:text-white">{tp('Your requests')}</h2>
-        {loading ? (
-          <p className="text-sm text-ink-muted">{tp('Loading…')}</p>
-        ) : tickets.length === 0 ? (
-          <p className="text-sm text-ink-muted">{tp("You haven't raised any requests.")}</p>
-        ) : (
-          <ul className="divide-y divide-rule dark:divide-slate-800 rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827]">
-            {tickets.map((t) => (
-              <li key={t.id} className="p-4 space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-ink dark:text-white truncate">{t.subject}</p>
-                    <p className="text-xs text-ink-muted">
-                      {tp('Ref.')} {t.ticket_number || `TICK-${t.id}`} · {humanizeCode(t.category)} {tp('· Raised')}{' '}
-                      {formatIndiaDate(t.created_at)}
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${
-                      t.status === 'RESOLVED' ? 'bg-credit-soft text-credit' : 'bg-caution-soft text-caution'
-                    }`}
-                  >
-                    {humanizeCode(t.status)}
-                  </span>
-                </div>
-                <GrievanceThread
-                  ticketId={String(t.id)}
-                  status={t.status}
-                  resolutionSummary={t.resolution_summary}
-                  mode="customer"
-                  onReopened={fetchTicketsRequest}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
+        <MyComplaints reloadKey={listKey} />
       </section>
 
       <section aria-labelledby="gro" className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-2">
@@ -271,7 +201,7 @@ export default function BorrowerSupportPage() {
           <ul>
             <li className="flex items-start gap-1.5"><Mail className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{tp('Email: not yet published. Please raise a request on this page.')}</li>
             <li className="flex items-start gap-1.5"><Phone className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{tp("Phone: not yet allocated (sandbox).")}</li>
-            <li className="flex items-start gap-1.5"><ShieldCheck className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{tp("If unresolved: RBI Integrated Ombudsman Scheme (RB-IOS 2021), once our registration is granted and notified (paragraph 53).")}</li>
+            <li className="flex items-start gap-1.5"><ShieldCheck className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{tp("If unresolved: RBI Integrated Ombudsman Scheme (RB-IOS 2026), once our registration is granted and notified (paragraph 53).")}</li>
           </ul>
           <h3>{tp('Regulatory status')}</h3>
           <ul>

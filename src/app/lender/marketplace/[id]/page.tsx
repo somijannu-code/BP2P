@@ -30,8 +30,10 @@ import { LenderCommitmentWorkflowModal } from '@/components/lender/LenderCommitm
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { Money } from '@/components/ui/Money';
 import { humanizeCode, formatInr, formatIndiaDate } from '@/lib/ui/format';
+import { IncomeBasisNote } from '@/components/lender/IncomeBasisNote';
 import { ListingInsightsPanels } from '@/components/lender/ListingInsightsPanels';
 import { useI18n } from '@/lib/i18n/client';
+import { LenderLoanTerms } from '@/components/lender/LenderLoanTerms';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 
 export default function OpportunityDetailPage() {
@@ -204,6 +206,8 @@ export default function OpportunityDetailPage() {
             </dl>
           </div>
 
+          <LenderLoanTerms interestRateBps={Number(opp.interestRateBps || 0)} tenureMonths={tenureMonths} />
+
           {/* Anonymized Borrower Assessment & Underwriting */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
             <div className="flex items-center justify-between">
@@ -224,14 +228,15 @@ export default function OpportunityDetailPage() {
               <div className="p-3 rounded-lg border border-rule dark:border-slate-800 bg-paper dark:bg-slate-800/40">
                 <span className="text-xs font-medium text-ink-muted block">{tp('Industry')}</span>
                 <span className="text-sm font-semibold text-ink dark:text-slate-200">
-                  {opp.borrowerIndustry || 'Not disclosed'}
+                  {opp.borrowerIndustry ? tp(opp.borrowerIndustry) : tp('Not given')}
                 </span>
               </div>
               <div className="p-3 rounded-lg border border-rule dark:border-slate-800 bg-paper dark:bg-slate-800/40">
                 <span className="text-xs font-medium text-ink-muted block">{tp('Income band and city')}</span>
                 <span className="text-sm font-semibold text-ink dark:text-slate-200">
-                  {opp.borrowerIncomeBracket || 'Income not assessed'} ({opp.borrowerCityTier || 'Not disclosed'})
+                  {opp.borrowerIncomeBracket || tp('Income not assessed')} · {opp.borrowerCityTier ? humanizeCode(opp.borrowerCityTier) : tp('City not given')}
                 </span>
+                {opp.borrowerIncomeBracket && <IncomeBasisNote basis={opp.borrowerIncomeBasis} />}
               </div>
               <div className="p-3 rounded-lg border border-rule dark:border-slate-800 bg-paper dark:bg-slate-800/40">
                 <span className="text-xs font-medium text-ink-muted block">{tp('Our internal score')}</span>
@@ -261,7 +266,7 @@ export default function OpportunityDetailPage() {
               </p>
             </div>
 
-            <div className="w-full bkc-skeleton rounded-full h-2.5 overflow-hidden">
+            <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2.5 overflow-hidden">
               <div
                 className="bg-brand-600 h-2.5 rounded-full transition-all duration-300"
                 style={{ width: `${Math.min(fundingPercent, 100)}%` }}

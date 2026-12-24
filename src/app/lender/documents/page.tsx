@@ -173,8 +173,9 @@ export default function LenderDocumentsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">{tp("Select File (PDF or Image)")}</label>
+            <label htmlFor="lender-doc-file" className="block text-xs font-bold text-slate-500 mb-1">{tp("Select File (PDF or Image)")}</label>
             <input
+              id="lender-doc-file"
               type="file"
               accept=".pdf,.png,.jpg,.jpeg"
               onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}

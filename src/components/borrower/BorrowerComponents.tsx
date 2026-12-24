@@ -153,6 +153,12 @@ export function ApplicationStatusBadge({ status }: { status: string }) {
       text: 'text-slate-700 dark:text-slate-300',
       icon: <Clock className="w-3 h-3" />,
     },
+    DISBURSED: {
+      label: tp('Paid out'),
+      bg: 'bg-emerald-100 dark:bg-emerald-950/60',
+      text: 'text-emerald-700 dark:text-emerald-300',
+      icon: <CheckCircle2 className="w-3 h-3 text-emerald-600" />,
+    },
     SUBMITTED: {
       label: tp('Submitted'),
       bg: 'bg-blue-100 dark:bg-blue-950/60',
@@ -178,6 +184,61 @@ export function ApplicationStatusBadge({ status }: { status: string }) {
       icon: <CheckCircle2 className="w-3 h-3 text-emerald-500" />,
     },
     REJECTED: {
+      label: tp('Not approved'),
+      bg: 'bg-rose-100 dark:bg-rose-950/60',
+      text: 'text-rose-700 dark:text-rose-300',
+      icon: <XCircle className="w-3 h-3 text-rose-500" />,
+    },
+    // Phase 94: steps after approval (src/lib/borrower/request-progress.ts).
+    REVIEW: {
+      label: tp('In review'),
+      bg: 'bg-blue-100 dark:bg-blue-950/60',
+      text: 'text-[var(--bkc-primary)] dark:text-blue-300',
+      icon: <Clock className="w-3 h-3 text-[var(--bkc-primary)]" />,
+    },
+    APPROVED: {
+      label: tp('Approved'),
+      bg: 'bg-emerald-100 dark:bg-emerald-950/60',
+      text: 'text-emerald-700 dark:text-emerald-300',
+      icon: <CheckCircle2 className="w-3 h-3 text-emerald-500" />,
+    },
+    OPEN_TO_LENDERS: {
+      label: tp('Open to lenders'),
+      bg: 'bg-blue-100 dark:bg-blue-950/60',
+      text: 'text-[var(--bkc-primary)] dark:text-blue-300',
+      icon: <Clock className="w-3 h-3 text-[var(--bkc-primary)]" />,
+    },
+    FULLY_FUNDED: {
+      label: tp('Fully funded'),
+      bg: 'bg-emerald-100 dark:bg-emerald-950/60',
+      text: 'text-emerald-700 dark:text-emerald-300',
+      icon: <CheckCircle2 className="w-3 h-3 text-emerald-500" />,
+    },
+    AGREEMENT: {
+      label: tp('Agreement stage'),
+      bg: 'bg-blue-100 dark:bg-blue-950/60',
+      text: 'text-[var(--bkc-primary)] dark:text-blue-300',
+      icon: <Clock className="w-3 h-3 text-[var(--bkc-primary)]" />,
+    },
+    PAID_OUT: {
+      label: tp('Paid out'),
+      bg: 'bg-emerald-100 dark:bg-emerald-950/60',
+      text: 'text-emerald-700 dark:text-emerald-300',
+      icon: <CheckCircle2 className="w-3 h-3 text-emerald-500" />,
+    },
+    REPAID: {
+      label: tp('Repaid and closed'),
+      bg: 'bg-emerald-100 dark:bg-emerald-950/60',
+      text: 'text-emerald-700 dark:text-emerald-300',
+      icon: <CheckCircle2 className="w-3 h-3 text-emerald-500" />,
+    },
+    NOT_FUNDED: {
+      label: tp('Not fully funded in time'),
+      bg: 'bg-slate-100 dark:bg-slate-800',
+      text: 'text-slate-600 dark:text-slate-400',
+      icon: <X className="w-3 h-3" />,
+    },
+    NOT_APPROVED: {
       label: tp('Not approved'),
       bg: 'bg-rose-100 dark:bg-rose-950/60',
       text: 'text-rose-700 dark:text-rose-300',

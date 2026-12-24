@@ -16,6 +16,8 @@
 //   zero ledger entries, zero disbursements.
 // =============================================================================
 
+import { onTimeSchedule } from '@/lib/lender/on-time-schedule';
+import { assertListingBorrowerAllowed, assertNewBusinessAllowed } from '@/lib/compliance/account-blocks';
 import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import { PostgresConnectionManager, DatabaseClient } from '../../db/client';
 import { Money } from '../financial/money';
@@ -105,19 +107,12 @@ export class LenderCommitmentService {
     const interestRateBps = Number(listing.interest_rate_bps);
     const indicativeAnnualRatePercent = interestRateBps / 100;
 
-    // 2. Calculate Indicative Yield (Transparent estimates; integer-paise arithmetic)
-    // Indicative total interest using annual simple rate: (P * R * T) / (100 * 12)
-    // where P = proposedAmountPaise, R = interestRateBps / 100, T = tenureMonths
-    const tenureBigInt = BigInt(tenureMonths);
-    const rateBpsBigInt = BigInt(interestRateBps);
-    const indicativeTotalInterestPaise =
-      (proposedAmountPaise * rateBpsBigInt * tenureBigInt) / (10000n * 12n);
-    const indicativeTotalReceivablePaise =
-      proposedAmountPaise + indicativeTotalInterestPaise;
-    const indicativeMonthlyEmiPaise =
-      tenureBigInt > 0n
-        ? indicativeTotalReceivablePaise / tenureBigInt
-        : proposedAmountPaise;
+    // 2. What this amount would bring back if every EMI were paid on time, on the reducing balance the agreement uses.
+    // (Phase 94: this used flat interest on the full amount before, which showed far more interest than the loan pays.)
+    const schedule = onTimeSchedule(proposedAmountPaise, interestRateBps, tenureMonths);
+    const indicativeTotalInterestPaise = schedule?.totalInterestPaise ?? 0n;
+    const indicativeTotalReceivablePaise = schedule?.totalPaise ?? proposedAmountPaise;
+    const indicativeMonthlyEmiPaise = schedule?.emiPaise ?? 0n;
 
     // 3. Evaluate Exposures and Capacities
     const [lenderExposure, borrowerExposure, listingCapacity] = await Promise.all([
@@ -322,6 +317,9 @@ export class LenderCommitmentService {
           return this.mapCommitmentRow(existingRow);
         }
       }
+
+      await assertNewBusinessAllowed(tx, { participantId: lenderId });
+      await assertListingBorrowerAllowed(tx, marketplaceListingId, 'OTHER_CUSTOMER');
 
       // 1c. Check active commitment uniqueness under lock
       const existingActiveRes = await tx.query(
@@ -615,6 +613,8 @@ export class LenderCommitmentService {
       }
 
       const listingId = BigInt(preCommit.marketplace_listing_id);
+      await assertNewBusinessAllowed(tx, { participantId: lenderId });
+      await assertListingBorrowerAllowed(tx, listingId, 'OTHER_CUSTOMER');
       const commitmentAmountPaise = BigInt(preCommit.commitment_amount_paise);
 
       // Acquire advisory locks
@@ -1246,12 +1246,9 @@ export class LenderCommitmentService {
     let indicativeTotalReceivablePaise: bigint | undefined;
 
     if (tenureMonths && interestRateBps) {
-      const tenureBigInt = BigInt(tenureMonths);
-      const rateBpsBigInt = BigInt(interestRateBps);
-      const interestPaise = (commitmentAmountPaise * rateBpsBigInt * tenureBigInt) / (10000n * 12n);
-      indicativeTotalReceivablePaise = commitmentAmountPaise + interestPaise;
-      indicativeMonthlyEmiPaise =
-        tenureBigInt > 0n ? indicativeTotalReceivablePaise / tenureBigInt : commitmentAmountPaise;
+      const schedule = onTimeSchedule(commitmentAmountPaise, interestRateBps, tenureMonths);
+      indicativeTotalReceivablePaise = schedule?.totalPaise;
+      indicativeMonthlyEmiPaise = schedule?.emiPaise;
     }
 
     return {

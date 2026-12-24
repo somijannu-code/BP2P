@@ -115,7 +115,7 @@ export async function runPhase59CommitmentUat(options: { label?: string; forceOf
     await db.query(`SELECT setval(pg_get_serial_sequence('participants', 'id'), GREATEST((SELECT MAX(id) FROM participants), 1));`);
     created.borrowerId = borrowerId;
     await db.query(
-      `INSERT INTO borrower_profiles (participant_id, employment_type, verified_monthly_income_paise, residential_status, calculated_foir_bps, bureau_score)
+      `INSERT INTO borrower_profiles (participant_id, employment_type, declared_monthly_income_paise, residential_status, calculated_foir_bps, bureau_score)
        VALUES ($1, 'SALARIED', 10000000, 'OWNED', 3000, 750);`,
       [borrowerId]
     );

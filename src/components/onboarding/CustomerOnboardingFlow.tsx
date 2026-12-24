@@ -357,7 +357,7 @@ export function CustomerOnboardingFlow({
             <ChevronRight className="w-5 h-5 text-slate-400 group-hover:translate-x-1 transition-transform" />
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-            {tp('Apply for transparent personal credit. Compare quotes with zero hidden charges and direct lender matching.')}
+            {tp('Ask for a personal loan. You see every cost before you sign, and each lender decides for themselves whether to fund you.')}
           </p>
           <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-brand-600 dark:text-brand-400">
             {tp('Start Borrower Journey →')}
@@ -377,7 +377,7 @@ export function CustomerOnboardingFlow({
             <ChevronRight className="w-5 h-5 text-slate-400 group-hover:translate-x-1 transition-transform" />
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-            {tp('Inspect vetted borrower listings on the manual Model A marketplace. Review credit grades and select individual loans.')}
+            {tp('Look through loan requests we have reviewed, read each borrower’s profile and grade, and choose the loans you want yourself.')}
           </p>
           <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-brand-600 dark:text-brand-400">
             {tp('Start Lender Journey →')}
@@ -465,7 +465,7 @@ export function CustomerOnboardingFlow({
               required
             />
             <span className="text-slate-700 dark:text-slate-300 leading-tight">
-              {tp('I agree to the')} <span className="text-brand-600 dark:text-brand-400 font-semibold underline">{tp('Bankscart Platform Terms of Service')}</span> (v1.0).
+              {tp('I agree to the')} <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-brand-700 underline dark:text-brand-400">{tp('Bankscart Platform Terms of Service')}</a> (v1.0).
             </span>
           </label>
 
@@ -478,7 +478,7 @@ export function CustomerOnboardingFlow({
               required
             />
             <span className="text-slate-700 dark:text-slate-300 leading-tight">
-              <LegalPhrase text={'I consent to personal data processing under the'} /> <span className="text-brand-600 dark:text-brand-400 font-semibold underline">{tp('Data Privacy Policy')}</span> (DPDP Act 2023).
+              <LegalPhrase text={'I consent to personal data processing under the'} /> <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-brand-700 underline dark:text-brand-400">{tp('Privacy notice')}</a> (v1.0, DPDP Act 2023).
             </span>
           </label>
         </div>

@@ -5,13 +5,17 @@
 // Phase 20: Lender Portal Modernization
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
+import { assertContactChangeAllowed } from '@/lib/compliance/account-blocks';
 import { NextRequest, NextResponse } from 'next/server';
 import { LenderAuthHelper } from '@/lib/lender/lender-auth';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
 import { LenderExposureService } from '@/lib/lender-commitment/exposure-service';
 import { STATUTORY_LIMITS } from '@/lib/lender-commitment/types';
-import { normalizeIndianMobile, maskIndianMobile } from '@/lib/validation/indian-mobile';
+import { refuseMobileChange } from '@/lib/customer/profile-mobile';
+import { resolvePayoutAccount } from '@/lib/banking/payout-account';
+import { maskIndianMobile } from '@/lib/validation/indian-mobile';
 import { throttle, THROTTLE_RULES } from '@/lib/security/request-throttle';
 
 export const dynamic = 'force-dynamic';
@@ -71,13 +75,14 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Phase 71: when no bank_accounts row exists yet, show the account from the latest passed
-    // bank check (masked number and IFSC only) instead of blanks.
+    // The account payments use right now (Phase 89B: one resolver for the screens and the money). Older records
+    // without a verification case fall back to the latest passed bank check that is not a waiting change.
+    const inUse = await resolvePayoutAccount(db, ctx.lenderId);
     let bankFallback: { account_number_masked: string; ifsc_code: string } | null = null;
-    if (!profile.account_number_masked) {
+    if (!inUse && !profile.account_number_masked) {
       const bv = await db.query<any>(
         `SELECT account_number_masked, ifsc_code FROM bank_verification_requests
-          WHERE participant_id = $1 AND penny_drop_status = 'SUCCESS'
+          WHERE participant_id = $1 AND penny_drop_status = 'SUCCESS' AND is_active IS NOT FALSE
           ORDER BY COALESCE(completed_at, created_at) DESC LIMIT 1;`,
         [ctx.lenderId.toString()]
       );
@@ -124,12 +129,12 @@ export async function GET(req: NextRequest) {
             CKYC: verificationPillars.CKYC || { status: 'NOT_STARTED', provider: null, isSimulated: false, maskedRef: null },
           },
           bankAccount: {
-            bankName: profile.bank_name || null,
+            bankName: (!inUse || inUse.masked.slice(-4) === String(profile.account_number_masked || '').slice(-4) ? profile.bank_name : null) || null,
             // Phase 78: fall back to the masked account on the passed bank check itself, so the profile never
             // says "not added" beside "verified".
-            accountNumberMasked: profile.account_number_masked || bankFallback?.account_number_masked
+            accountNumberMasked: inUse?.masked || profile.account_number_masked || bankFallback?.account_number_masked
               || (verificationPillars.BANK_ACCOUNT?.status === 'VERIFIED' ? verificationPillars.BANK_ACCOUNT.maskedRef : null) || null,
-            ifscCode: profile.ifsc_code || bankFallback?.ifsc_code || null,
+            ifscCode: inUse?.ifsc || profile.ifsc_code || bankFallback?.ifsc_code || null,
             isVerified: Boolean(profile.is_penny_drop_verified || bankFallback || verificationPillars.BANK_ACCOUNT?.status === 'VERIFIED'),
           },
           caCertificate: {
@@ -167,6 +172,7 @@ export async function PUT(req: NextRequest) {
     if (limited) return limited;
     const body = await req.json();
     const db = await PostgresConnectionManager.getClient();
+    await assertContactChangeAllowed(db, { participantId: ctx.lenderId });
 
     const {
       fullName,
@@ -220,50 +226,10 @@ export async function PUT(req: NextRequest) {
       }
     }
 
-    // 1. Validate and update participant mobile number (Phase 89 A3).
-    //    Rejects malformed values, handles uniqueness collisions, and records an audit event on change.
-    if (phone !== undefined && phone !== null && String(phone).trim() !== '') {
-      const normalizedPhone = normalizeIndianMobile(String(phone));
-      if (!normalizedPhone) {
-        return NextResponse.json(
-          { success: false, code: 'VALIDATION_ERROR', error: 'Enter a valid 10-digit Indian mobile number.' },
-          { status: 400 }
-        );
-      }
-      const prevRes = await db.query<{ mobile_number: string | null }>(
-        `SELECT mobile_number FROM participants WHERE id = $1;`,
-        [ctx.lenderId.toString()]
-      );
-      const prevPhone = prevRes.rows[0]?.mobile_number || null;
-      if (prevPhone !== normalizedPhone) {
-        try {
-          await db.query(
-            `UPDATE participants
-             SET mobile_number = $1,
-                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = $2;`,
-            [normalizedPhone, ctx.lenderId.toString()]
-          );
-        } catch (err: any) {
-          if (err?.code === '23505' || String(err?.message || '').includes('participants_mobile_number_key')) {
-            return NextResponse.json(
-              { success: false, code: 'MOBILE_ALREADY_IN_USE', error: 'This mobile number is already registered with another account.' },
-              { status: 409 }
-            );
-          }
-          throw err;
-        }
-        await db.query(
-          `INSERT INTO auth_audit_events (event_type, auth_user_id, session_id, actor_role, ip_address, outcome, details_json)
-           VALUES ('MOBILE_NUMBER_CHANGED', $1, $2, 'LENDER', NULL, 'SUCCESS', $3);`,
-          [
-            ctx.authUserId || null,
-            ctx.auth.sessionId || null,
-            JSON.stringify({ previousMasked: maskIndianMobile(prevPhone), nextMasked: maskIndianMobile(normalizedPhone), verified: false }),
-          ]
-        ).catch(() => {});
-      }
-    }
+    // 1. The mobile number is NOT changed here (Phase 89B): that needs the password and a code sent to the new
+    //    number (/api/v1/me/contact-details). Sending the number already on file is fine; anything else is refused.
+    const mobileRefusal = await refuseMobileChange(db, ctx.lenderId, phone);
+    if (mobileRefusal) return mobileRefusal;
 
     // 2. Legal name is NOT editable here (ADR-001): identity_records.full_legal_name comes only from
     //    verified sources (PAN issuer / Aadhaar e-document). Any typed fullName is ignored.
@@ -301,6 +267,8 @@ export async function PUT(req: NextRequest) {
       message: 'Lender profile updated successfully.',
     });
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     return LenderAuthHelper.handleError(err);
   }
 }

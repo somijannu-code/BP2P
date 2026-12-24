@@ -15,6 +15,9 @@ import { SecurityRateLimiter } from '../security/rate-limiter';
 import { RedisService } from '../infra/redis';
 import { StructuredLogger } from '../infra/structured-logger';
 import { normalizeIndianMobile } from '../validation/indian-mobile';
+import { recordMobileSource } from '../customer/profile-mobile';
+import { signInPaused } from '../compliance/account-blocks';
+import { CUSTOMER_SIGN_IN_MESSAGE } from '../compliance/account-block-policy';
 
 const SELF_REGISTER_ROLES: ReadonlySet<UserRole> = new Set(['BORROWER', 'LENDER']);
 const PRIVILEGED_ROLES: ReadonlySet<UserRole> = new Set([
@@ -206,6 +209,7 @@ export class StagingAuthService {
         [participantType, mobileToStore, normalizedEmail]
       );
       participantId = Number(pRes.rows[0].id);
+      if (mobileToStore) await recordMobileSource(this.db, participantId, 'SIGN_UP');
 
       // No borrower credit profile is created here: income, bureau score and FOIR come only from
       // verified underwriting. A lender starts with zero escrow balance (no fabricated funds).
@@ -255,21 +259,19 @@ export class StagingAuthService {
   }
 
   /**
-   * Trusted server-side provisioning for privileged staging operators (ADMIN, GRO, COMPLIANCE, OPERATIONS).
-   * Requires either explicit bootstrap mode (CLI/seeder) OR an authenticated ADMIN principal.
+   * Bootstrap only (owner-run scripts and test fixtures): creates or resets a staff login with a known password.
+   * Phase 92: nothing reachable from the web calls this. People join through an approved invitation and choose
+   * their own password (src/lib/staff/setup-links.ts). Refuses to touch a customer's login.
    */
   public async provisionPrivilegedAccount(params: {
     email: string;
     password: string;
     role: UserRole;
     enableMfa?: boolean;
-    actorAuth?: AuthContext;
     allowBootstrap?: boolean;
   }): Promise<{ user: AuthUserRecord; mfaSecret?: string; otpAuthUri?: string }> {
-    if (!params.allowBootstrap) {
-      if (!params.actorAuth?.isAuthenticated || params.actorAuth.role !== 'ADMIN') {
-        throw new Error('UNAUTHORIZED_PROVISIONING: Only an authenticated ADMIN may provision privileged accounts.');
-      }
+    if (params.allowBootstrap !== true) {
+      throw new Error('UNAUTHORIZED_PROVISIONING: Staff accounts are created from an approved invitation.');
     }
 
     if (!PRIVILEGED_ROLES.has(params.role)) {
@@ -283,8 +285,7 @@ export class StagingAuthService {
 
     const normalizedEmail = params.email.trim().toLowerCase();
 
-    // Phase 89 (A8): Never silently convert or overwrite an existing customer account (or overwrite
-    // an existing staff account outside explicit CLI bootstrap).
+    // Phase 89 (A8): Never silently convert or overwrite an existing customer account.
     const existingRes = await this.db.query<{ id: string; role: string }>(
       `SELECT id, role FROM auth_users WHERE LOWER(email) = $1 LIMIT 1;`,
       [normalizedEmail]
@@ -295,18 +296,10 @@ export class StagingAuthService {
       if (!PRIVILEGED_ROLES.has(existingRole)) {
         await this.logAudit('PRIVILEGED_ACCOUNT_TAKEOVER_BLOCKED', 'DENIED', {
           authUserId: Number(existing.id),
-          actorRole: params.actorAuth?.role || 'SYSTEM_BOOTSTRAP',
+          actorRole: 'SYSTEM_BOOTSTRAP',
           details: { existingRole, requestedRole: params.role },
         });
         throw new Error('EMAIL_ALREADY_EXISTS: An account with this email already exists and cannot be converted into a staff account.');
-      }
-      if (!params.allowBootstrap) {
-        await this.logAudit('PRIVILEGED_ACCOUNT_DUPLICATE_BLOCKED', 'DENIED', {
-          authUserId: Number(existing.id),
-          actorRole: params.actorAuth?.role || 'ADMIN',
-          details: { existingRole, requestedRole: params.role },
-        });
-        throw new Error('EMAIL_ALREADY_EXISTS: A staff account with this email already exists.');
       }
     }
 
@@ -351,7 +344,7 @@ export class StagingAuthService {
 
     await this.logAudit('PRIVILEGED_ACCOUNT_PROVISIONED', 'SUCCESS', {
       authUserId: user.id,
-      actorRole: params.actorAuth?.role || 'SYSTEM_BOOTSTRAP',
+      actorRole: 'SYSTEM_BOOTSTRAP',
       details: { assignedRole: user.role, mfaEnabled },
     });
 
@@ -360,6 +353,13 @@ export class StagingAuthService {
       mfaSecret: mfaSecret || undefined,
       otpAuthUri: mfaSecret ? TotpMfa.buildOtpAuthUri(normalizedEmail, mfaSecret) : undefined,
     };
+  }
+
+  /** The right password and code, but a "no sign-in" block is in force. Neutral wording; no reason is given. */
+  private async refusePausedSignIn(authUserId: number, sessionId: string, role: string, ipAddress?: string): Promise<LoginResult> {
+    await this.logoutSession(sessionId, 'ACCOUNT_ACCESS_PAUSED', ipAddress);
+    await this.logAudit('LOGIN_ACCESS_PAUSED', 'DENIED', { authUserId, actorRole: role, ipAddress });
+    return { success: false, code: 'ACCOUNT_ACCESS_PAUSED', error: CUSTOMER_SIGN_IN_MESSAGE };
   }
 
   /**
@@ -493,6 +493,16 @@ export class StagingAuthService {
       };
     }
 
+    // Phase 92: an authenticator is mandatory for staff. A staff login without one gets no session.
+    if (PRIVILEGED_ROLES.has(row.role as UserRole) && !row.mfa_enabled) {
+      await this.logAudit('LOGIN_STAFF_WITHOUT_AUTHENTICATOR', 'DENIED', { authUserId, actorRole: row.role, ipAddress: params.ipAddress });
+      return {
+        success: false,
+        code: 'STAFF_AUTHENTICATOR_REQUIRED',
+        error: 'This staff account has no authenticator. Ask an administrator to reset it so you can set one up.',
+      };
+    }
+
     // MFA enforcement if user has MFA enabled (accepts TOTP code OR single-use recovery code)
     let mfaVerified = false;
     if (row.mfa_enabled) {
@@ -591,6 +601,11 @@ export class StagingAuthService {
       ]
     );
 
+    // Phase 92: checked after the session row exists, so a block saved at the same moment is never missed.
+    if (await signInPaused(this.db, authUserId)) {
+      return this.refusePausedSignIn(authUserId, sessionId, row.role, params.ipAddress);
+    }
+
     const token = SessionManager.createSessionToken(principalUserId, row.role as UserRole, ttl, {
       sessionId,
       authUserId,
@@ -659,6 +674,11 @@ export class StagingAuthService {
       ) VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP + ($7 || ' seconds')::interval, $8, $9);`,
       [sessionId, row.id, principalUserId, row.role, csrfTokenHash, mfaVerified, String(ttl), params.ipAddress || null, params.userAgent || null]
     );
+
+    if (await signInPaused(this.db, Number(row.id))) {
+      await this.refusePausedSignIn(Number(row.id), sessionId, row.role, params.ipAddress);
+      throw new Error('SESSION_ISSUE_REFUSED: Sign-in is paused for this account.');
+    }
 
     const token = SessionManager.createSessionToken(principalUserId, row.role as UserRole, ttl, {
       sessionId,
@@ -824,7 +844,7 @@ export class StagingAuthService {
        SET revoked_at = CURRENT_TIMESTAMP, revocation_reason = $2
        WHERE auth_user_id = $1 AND revoked_at IS NULL
        RETURNING session_id;`,
-      [authUserId, reason]
+      [authUserId, reason.slice(0, 128)]
     );
 
     for (const row of res.rows) {
@@ -912,69 +932,6 @@ export class StagingAuthService {
     await this.revokeAllUserSessions(authUserId, 'PASSWORD_RESET');
     await this.logAudit('PASSWORD_RECOVERY_COMPLETED', 'SUCCESS', { authUserId });
     return { success: true };
-  }
-
-  /**
-   * Server-side privileged role assignment.
-   * Strictly requires an authenticated ADMIN principal and revokes target's active sessions.
-   */
-  public async assignRoleByAdmin(params: {
-    actorAuth: AuthContext;
-    targetAuthUserId: number;
-    newRole: UserRole;
-    ipAddress?: string;
-  }): Promise<AuthUserRecord> {
-    if (!params.actorAuth.isAuthenticated || params.actorAuth.role !== 'ADMIN') {
-      await this.logAudit('ROLE_ASSIGNMENT_DENIED', 'DENIED', {
-        actorRole: params.actorAuth.role,
-        ipAddress: params.ipAddress,
-        details: { targetAuthUserId: params.targetAuthUserId, attemptedRole: params.newRole },
-      });
-      throw new Error('UNAUTHORIZED_ROLE_ASSIGNMENT: Only an authenticated ADMIN may assign roles.');
-    }
-
-    if (params.actorAuth.authUserId && Number(params.actorAuth.authUserId) === Number(params.targetAuthUserId)) {
-      await this.logAudit('SELF_ROLE_MODIFICATION_BLOCKED', 'DENIED', {
-        authUserId: params.actorAuth.authUserId,
-        actorRole: params.actorAuth.role,
-        ipAddress: params.ipAddress,
-        details: { attemptedRole: params.newRole },
-      });
-      throw new Error('SELF_ROLE_MODIFICATION_FORBIDDEN: Administrators cannot modify their own role or privileges.');
-    }
-
-    const res = await this.db.query<any>(
-      `UPDATE auth_users
-       SET role = $1, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2
-       RETURNING id, email, role, participant_id, email_verified, status, mfa_enabled;`,
-      [params.newRole, params.targetAuthUserId]
-    );
-
-    if (res.rows.length === 0) {
-      throw new Error('USER_NOT_FOUND: Target auth user does not exist.');
-    }
-
-    // Revoke existing sessions so old role tokens cannot continue to be used
-    await this.revokeAllUserSessions(params.targetAuthUserId, 'ROLE_CHANGED', params.ipAddress);
-
-    await this.logAudit('ROLE_ASSIGNED', 'SUCCESS', {
-      authUserId: params.targetAuthUserId,
-      actorRole: params.actorAuth.role,
-      ipAddress: params.ipAddress,
-      details: { newRole: params.newRole, assignedBy: params.actorAuth.userId },
-    });
-
-    const r = res.rows[0];
-    return {
-      id: Number(r.id),
-      email: r.email,
-      role: r.role,
-      participant_id: r.participant_id ? Number(r.participant_id) : null,
-      email_verified: Boolean(r.email_verified),
-      status: r.status,
-      mfa_enabled: Boolean(r.mfa_enabled),
-    };
   }
 
   /**
@@ -1119,6 +1076,11 @@ export class StagingAuthService {
         params.userAgent || null,
       ]
     );
+
+    // Phase 92: checked after the session row exists, so a block saved at the same moment is never missed.
+    if (await signInPaused(this.db, authUserId)) {
+      return this.refusePausedSignIn(authUserId, sessionId, row.role, params.ipAddress);
+    }
 
     const token = SessionManager.createSessionToken(principalUserId, row.role as UserRole, ttl, {
       sessionId,

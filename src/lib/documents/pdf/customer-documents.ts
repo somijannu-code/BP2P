@@ -2,10 +2,13 @@
 // borrower statement (buildBorrowerStatement), no-dues certificate (P2pLoanClosureService.nocsForBorrower),
 // lender interest certificate (interestCertificate) and the loan agreement (published version text).
 import { formatInrFromPaise, formatIndiaDate, statusLabel } from '@/lib/ui/format';
+import type { MonthlyFigures } from '@/lib/lender/monthly-statement';
+import { monthLabel } from '@/lib/time/month';
 import { renderPdf, type PdfBlock, type PdfSpec } from './render';
 
 const inr = (p: string | number | bigint | null | undefined) => formatInrFromPaise(p ?? 0, { always: true });
 const day = (d: string | null | undefined) => (d ? formatIndiaDate(d) : '—');
+const LOAN_STATUS: Record<string, string> = { ON_TIME: 'On time', OVERDUE: 'Overdue', NPA: 'Over 90 days overdue', WRITTEN_OFF: 'Written off', CLOSED: 'Closed' };
 const pct = (bps: number) => `${(Number(bps) / 100).toFixed(2)}% a year`;
 
 export function borrowerStatementSpec(st: any): PdfSpec {
@@ -66,6 +69,30 @@ export function interestCertificateSpec(lender: { name?: string | null; particip
     ],
   };
 }
+
+export function lenderMonthlyStatementSpec(lender: { name?: string | null; participantRef: string }, f: MonthlyFigures): PdfSpec {
+  const month = monthLabel(f.month);
+  return {
+    title: `Statement for ${month}`,
+    subtitle: `Made on ${day(f.position.asOn)}`,
+    reference: `Lender statement ${lender.participantRef} ${f.month}`,
+    blocks: [
+      { kind: 'fields', rows: [['Lender', lender.name || '—'], ['Lender reference', lender.participantRef]] },
+      { kind: 'heading', text: `Money in ${month}` },
+      { kind: 'fields', rows: [['Repayments paid to you', inr(f.received.totalPaise)], ['  Principal', inr(f.received.principalPaise)], ['  Interest', inr(f.received.interestPaise)], ['Fees taken', inr(f.received.feesPaise)],
+        ['Paid in by you', inr(f.paidInPaise)], ['Refunded to you', inr(f.refundedPaise)], ['Written off (your loss)', inr(f.writtenOffPaise)]] },
+      { kind: 'heading', text: `Your loans on ${day(f.position.asOn)}` },
+      { kind: 'fields', rows: [['Still owed to you (principal)', inr(f.position.outstandingPaise)], ['In overdue loans', inr(f.position.overdueLoansOutstandingPaise)], ['Running loans', `${f.position.activeLoans} (${f.position.overdueLoans} overdue)`]] },
+      { kind: 'table', columns: [{ label: 'Loan', width: 30 }, { label: 'Principal received', width: 18, align: 'right' }, { label: 'Interest received', width: 18, align: 'right' }, { label: 'Still owed', width: 17, align: 'right' }, { label: 'Status', width: 17, align: 'right' }],
+        rows: f.loans.map((l) => [l.loan, inr(l.receivedPrincipalPaise), inr(l.receivedInterestPaise), inr(l.outstandingPaise), l.daysOverdue > 0 ? `${l.daysOverdue} days overdue` : LOAN_STATUS[l.status] || statusLabel(l.status)]) },
+      { kind: 'heading', text: 'Every entry' },
+      { kind: 'table', columns: [{ label: 'Date', width: 15 }, { label: 'What happened', width: 45 }, { label: 'Out', width: 20, align: 'right' }, { label: 'In', width: 20, align: 'right' }],
+        rows: f.entries.map((e) => [day(e.date), `${e.note}${e.loan ? ` (${e.loan})` : ''}`, BigInt(e.moneyOutPaise) > 0n ? inr(e.moneyOutPaise) : '', BigInt(e.moneyInPaise) > 0n ? inr(e.moneyInPaise) : '']) },
+      { kind: 'paragraph', muted: true, text: 'Loans are unsecured and repayment is not assured. The interest you receive is taxable income. The figures were taken from your account on the day this statement was made and do not change afterwards. Dates are India time.' },
+    ],
+  };
+}
+export const lenderMonthlyStatementPdf = (lender: { name?: string | null; participantRef: string }, f: MonthlyFigures): Promise<Buffer> => renderPdf(lenderMonthlyStatementSpec(lender, f));
 
 export function loanAgreementSpec(agreement: any, version: any): PdfSpec {
   const text = String(version?.rendered_agreement_text || '').trim();

@@ -10,12 +10,13 @@
 // Only masked account numbers are used or stored.
 // =============================================================================
 
+import { assertAgreementPartiesAllowed, assertNewBusinessAllowed } from '@/lib/compliance/account-blocks';
 import { LifecycleHooks } from '@/lib/notifications/lifecycle-hooks';
 import crypto from 'crypto';
 import { PostgresConnectionManager, DatabaseClient } from '@/db/client';
 import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { SandboxEscrowProvider } from '@/lib/escrow/sandbox-provider';
-import { maskAccountNumber } from '@/lib/escrow/mask';
+import { resolvePayoutAccount } from '@/lib/banking/payout-account';
 import { istBusinessDate } from '@/lib/servicing/date-utils';
 import { indiaDate } from '@/lib/time/india-date';
 import { postPayinReceived, postPayinRefunded } from '@/lib/accounting/escrow-postings';
@@ -23,12 +24,14 @@ import { postPayinReceived, postPayinRefunded } from '@/lib/accounting/escrow-po
 export const SANDBOX_PAYIN_MARKER = 'SIMULATED_LENDER_PAYIN — NO REAL MONEY MOVED';
 const MAKER_ROLES = new Set(['OPERATIONS_MAKER', 'OPERATIONS', 'ADMIN']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
 export function addDays(date: string, n: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
 }
+/** A DATE column as its calendar day. Never toISOString(): on a server set to Indian time that is the day before. */
 export function dateStr(v: unknown): string {
-  return indiaDate(v) || '';
+  return indiaDate(v) ?? '';
 }
 const isLive = () => FinancialExecutionGate.getEnvironment() === 'production';
 
@@ -130,6 +133,9 @@ export class LenderPayinService {
       if (pi.status === 'RECEIVED' || pi.status === 'ALLOCATED') return { payin: pi, isExisting: true };
       if (pi.status !== 'AWAITING_FUNDS') throw new Error(`INVALID_PAYIN_STATE: pay-in is '${pi.status}'.`);
       const call = (await c.query(`SELECT * FROM p2p_funding_calls WHERE id = $1 FOR UPDATE;`, [pi.funding_call_id])).rows[0];
+      // Money is not taken for a loan that cannot be paid out while a party is blocked.
+      await assertNewBusinessAllowed(c, { participantId: pi.lender_id });
+      await assertAgreementPartiesAllowed(c, String(call.agreement_id), 'OTHER_CUSTOMER');
       const today = istBusinessDate();
       if (call.status !== 'OPEN' || dateStr(call.pay_by_date) < today) throw new Error(`PAYIN_WINDOW_CLOSED: funding call is '${call.status}' (pay by ${dateStr(call.pay_by_date)}).`);
 
@@ -138,21 +144,15 @@ export class LenderPayinService {
         throw new Error('LIVE_PAYIN_COLLECTION_NOT_CONFIGURED: no licensed bank collection (virtual account) adapter is configured; live pay-in is blocked.');
       }
       // RBI: lender funds may come only from the lender's own bank account — the verified one.
-      const bank = (await c.query(
-        `SELECT input_identifier_masked, normalized_result FROM verification_cases
-          WHERE participant_id = $1 AND verification_type = 'BANK_ACCOUNT' AND status = 'VERIFIED' ORDER BY updated_at DESC LIMIT 1;`,
-        [pi.lender_id]
-      )).rows[0];
-      const nr = typeof bank?.normalized_result === 'string' ? JSON.parse(bank.normalized_result) : bank?.normalized_result || {};
-      const ifsc = String(nr.ifscCode || '').toUpperCase();
-      if (!bank || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new Error('LENDER_BANK_NOT_VERIFIED: pay-in must come from your own verified bank account; verify it first.');
+      const bank = await resolvePayoutAccount(c, pi.lender_id);
+      if (!bank) throw new Error('LENDER_BANK_NOT_VERIFIED: pay-in must come from your own verified bank account; verify it first.');
 
       const utr = `SBXPAYIN${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
       const up = (await c.query(
         `UPDATE p2p_lender_payins SET status = 'RECEIVED', source_account_masked = $2, source_ifsc = $3, payer_auth_user_id = $4,
             receipt_utr = $5, received_on = $6, must_clear_by = $7, idempotency_key = COALESCE($8, idempotency_key), updated_at = CURRENT_TIMESTAMP
           WHERE id = $1 RETURNING *;`,
-        [pi.id, maskAccountNumber(bank.input_identifier_masked), ifsc, p.authUserId, utr, today, addDays(today, 1), p.idempotencyKey || null]
+        [pi.id, bank.masked, bank.ifsc, p.authUserId, utr, today, addDays(today, 1), p.idempotencyKey || null]
       )).rows[0];
       await postPayinReceived(c, up, p.authUserId); // GL: Dr Escrow 1 / Cr lender payable (same transaction)
       await event(c, call.id, pi.id, 'PAYIN_RECEIVED', 'AWAITING_FUNDS', 'RECEIVED', p.authUserId, 'LENDER', `${SANDBOX_PAYIN_MARKER}; clear by ${addDays(today, 1)}`);
@@ -191,7 +191,7 @@ export class LenderPayinService {
    * T+1 sweep (run daily ~17:30 IST, before bank cut-off). For `asOf`:
    *  - funding calls past their pay-by date expire; unpaid pay-ins expire;
    *  - any RECEIVED pay-in whose T+1 deadline is today or earlier, or whose call has expired, is
-   *    refunded to the lender's own verified account, and its call is cancelled (a loan is never
+   *    refunded to the lender's own verified account in use that day, and its call is cancelled (a loan is never
    *    disbursed partially funded).
    * Late refunds (asOf beyond the deadline) are still made and reported as T+1 breaches.
    */
@@ -249,9 +249,17 @@ export class LenderPayinService {
         if (pi.status !== 'RECEIVED') return;
         const source = (await c.query(`SELECT id FROM escrow_provider_accounts WHERE account_type = 'DISBURSEMENT' AND is_active = TRUE ORDER BY id LIMIT 1;`)).rows[0];
         if (!source) throw new Error('ESCROW_ACCOUNT_NOT_CONFIGURED: no active Lenders\' escrow account.');
+        // The lender's verified account in use today; if there is none any more, the verified account the money came from.
+        const inUse = await resolvePayoutAccount(c, pi.lender_id);
+        const to = inUse || (IFSC_RE.test(String(pi.source_ifsc || '')) && pi.source_account_masked ? { masked: String(pi.source_account_masked), ifsc: String(pi.source_ifsc) } : null);
+        if (!to) {
+          summary.refundFailures++;
+          await event(c, pi.funding_call_id, pi.id, 'REFUND_FAILED', 'RECEIVED', 'RECEIVED', null, 'SYSTEM', 'no verified bank account for this lender');
+          return;
+        }
         const t = await new SandboxEscrowProvider().initiateTransfer({
           transferType: 'LENDER_CAPITAL_REFUND', sourceAccountId: BigInt(source.id),
-          beneficiaryName: `LENDER-${pi.lender_id}`, beneficiaryAccount: pi.source_account_masked, beneficiaryIfsc: pi.source_ifsc,
+          beneficiaryName: `LENDER-${pi.lender_id}`, beneficiaryAccount: to.masked, beneficiaryIfsc: to.ifsc,
           amountPaise: BigInt(pi.amount_paise), idempotencyKey: `payin-refund-${pi.payin_uuid}`, notes: SANDBOX_PAYIN_MARKER,
         });
         if (t.status !== 'SUCCESS') {

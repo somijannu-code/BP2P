@@ -6,6 +6,7 @@
 
 import { DatabaseClient, PostgresConnectionManager } from '../../db/client';
 import crypto from 'crypto';
+import { istBusinessDate } from '@/lib/servicing/date-utils';
 
 export type ReconciliationExceptionType =
   | 'ALLOCATION_MISMATCH'
@@ -67,7 +68,7 @@ export class ServicingReconciliationEngine {
    * If all 5 internal sources agree in sandbox mode, status is INTERNAL_RECORDS_MATCHED.
    */
   public static async run5WayReconciliation(
-    reconciliationDate: string = new Date().toISOString().split('T')[0],
+    reconciliationDate: string = istBusinessDate(),
     options?: { client?: any }
   ): Promise<ServicingReconciliationBatch> {
     const db = options?.client || (await PostgresConnectionManager.getClient());

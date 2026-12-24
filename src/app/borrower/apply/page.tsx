@@ -507,6 +507,7 @@ export default function LoanApplyPage() {
                 </div>
                 <input
                   type="range"
+                  aria-label={tp("Required Loan Amount (₹)")}
                   min="25000"
                   max="1000000"
                   step="5000"

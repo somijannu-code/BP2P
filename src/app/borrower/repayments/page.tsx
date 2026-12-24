@@ -22,6 +22,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { BorrowerEmiPaymentsPanel } from '@/components/borrower/BorrowerEmiPaymentsPanel';
+import { PaymentHelpCard } from '@/components/borrower/PaymentHelpCard';
 import { BorrowerPayoffPanel } from '@/components/borrower/BorrowerPayoffPanel';
 import { BorrowerNoDuesPanel } from '@/components/borrower/BorrowerNoDuesPanel';
 import { LatePaymentChargeNotice } from '@/components/borrower/LatePaymentChargeNotice';
@@ -131,6 +132,7 @@ export default function BorrowerRepaymentsPage() {
       {/* Pay EMI panel with UPI checkout sheet */}
       <BorrowerEmiPaymentsPanel />
       <LatePaymentChargeNotice />
+      <PaymentHelpCard />
 
       <BorrowerPayoffPanel />
 

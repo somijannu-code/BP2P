@@ -9,6 +9,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 import { useI18n } from '@/lib/i18n/client';
+import { formatIndiaDate } from '@/lib/ui/format';
 
 export interface AgreementData {
   id: string;
@@ -283,7 +284,7 @@ export function LoanAgreementManagementConsole({
             <span className="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono">v{agreement.current_version_number}</span>
           </div>
           <p className="text-sm text-gray-500 mt-1">
-            Model A P2P Tripartite Loan Agreement | Borrower ID: {agreement.borrower_id} | Created: {new Date(agreement.expires_at).toLocaleDateString()}
+            Borrower {agreement.borrower_id}. Signing open until {formatIndiaDate(agreement.expires_at)}.
           </p>
         </div>
 
@@ -326,19 +327,19 @@ export function LoanAgreementManagementConsole({
       )}
 
       {/* Tabs */}
-      <div className="border-b border-gray-200 bg-white px-6 rounded-t-lg shadow-sm">
-        <nav className="flex space-x-8">
+      <div className="border-b border-gray-200 bg-white px-4 sm:px-6 rounded-t-lg shadow-sm">
+        <nav className="flex gap-x-6 overflow-x-auto" aria-label="Agreement sections">
           {[
-            { id: 'overview', label: 'Commercial Overview' },
-            { id: 'document', label: 'Agreement Preview' },
-            { id: 'acceptances', label: `Acceptances (${agreement.accepted_lenders_count + (agreement.borrower_accepted ? 1 : 0)}/${agreement.participating_lenders_count + 1})` },
-            { id: 'readiness', label: 'Pre-Disbursement Checklist (10 Gates)' },
-            { id: 'versions', label: `Version History (${versionHistory.length})` },
+            { id: 'overview', label: 'Terms' },
+            { id: 'document', label: 'Agreement' },
+            { id: 'acceptances', label: `Signatures (${agreement.accepted_lenders_count + (agreement.borrower_accepted ? 1 : 0)}/${agreement.participating_lenders_count + 1})` },
+            { id: 'readiness', label: 'Ready to pay out (10 checks)' },
+            { id: 'versions', label: `Versions (${versionHistory.length})` },
           ].map((tab) => (
             <button type="button"
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`py-4 px-1 text-sm font-medium border-b-2 transition ${
+              className={`whitespace-nowrap py-4 px-1 text-sm font-medium border-b-2 transition ${
                 activeTab === tab.id
                   ? 'border-[var(--bkc-primary)] text-[var(--bkc-primary)]'
                   : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
@@ -429,8 +430,9 @@ export function LoanAgreementManagementConsole({
             </p>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">New Rate (bps, e.g. 1400 = 14%)</label>
+                <label htmlFor="revise-rate" className="block text-xs font-medium text-gray-700 mb-1">New interest rate in hundredths of a percent (1400 = 14%)</label>
                 <input
+                  id="revise-rate"
                   type="number"
                   value={reviseRateBps}
                   onChange={(e) => setReviseRateBps(e.target.value)}
@@ -439,8 +441,9 @@ export function LoanAgreementManagementConsole({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">Reason for Revision</label>
+                <label htmlFor="revise-reason" className="block text-xs font-medium text-gray-700 mb-1">Why the terms are changing</label>
                 <input
+                  id="revise-reason"
                   type="text"
                   value={reviseReason}
                   onChange={(e) => setReviseReason(e.target.value)}

@@ -4,6 +4,7 @@
 // Phase 20: Pre-flight Eligibility Gates, Versioning & Statutory Consent Capture
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -82,6 +83,8 @@ export async function POST(
       loanRequest: serializeWithBigInt(submitted),
     });
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     const msg = err.message || 'Submission failed';
     const declCode = (/^(DECLARATION_REQUIRED|DECLARATIONS_VERSION_MISMATCH|INVALID_DECLARED_AMOUNT):/.exec(msg) || [])[1];
     if (declCode) {

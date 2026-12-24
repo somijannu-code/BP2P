@@ -25,6 +25,16 @@ export type CaseStatus =
   | 'ESCALATED'
   | 'CLOSED';
 
+/** Possible sanctions matches: ADMIN and COMPLIANCE only, on every route and list. */
+export const seesSanctionsCases = (role: string) => role === 'ADMIN' || role === 'COMPLIANCE';
+
+/** Refuses any other role a sanctions case, whichever route it came through. */
+export async function assertMayActOnCase(db: any, caseId: unknown, role: string): Promise<void> {
+  if (seesSanctionsCases(role)) return;
+  const c = (await db.query(`SELECT case_type FROM compliance_cases WHERE id::text = $1;`, [String(caseId ?? '').toLowerCase()])).rows[0];
+  if (c?.case_type === 'SANCTIONS_POTENTIAL_MATCH') throw new Error('Unauthorized: Only compliance officers and administrators can act on this case.');
+}
+
 const OPEN_CASE_STATUSES = ['OPEN', 'ASSIGNED', 'MAKER_RECOMMENDED', 'ESCALATED'];
 
 /** Actor id recorded for system-initiated case actions (no human user). */
@@ -232,7 +242,7 @@ export class MakerCheckerEngine {
         `UPDATE customer_onboarding_applications
          SET status = 'KYC_REJECTED', rejection_reason_code = 'COMPLIANCE_CASE_REJECTED',
              rejection_notes = $2, updated_at = CURRENT_TIMESTAMP
-         WHERE participant_id = $1 AND status IN ('KYC_REVIEW_REQUIRED', 'EDD_IN_PROGRESS', 'KYC_IN_PROGRESS');`,
+         WHERE participant_id = $1 AND status IN ('KYC_REVIEW_REQUIRED', 'EDD_PENDING', 'EDD_IN_PROGRESS', 'KYC_IN_PROGRESS');`,
         [c.rows[0].participant_id, notes]
       );
     }
@@ -242,11 +252,12 @@ export class MakerCheckerEngine {
       await db.query(
         `UPDATE customer_onboarding_applications
          SET status = 'KYC_VERIFIED', completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-         WHERE participant_id = $1 AND status IN ('KYC_REVIEW_REQUIRED', 'EDD_IN_PROGRESS', 'KYC_IN_PROGRESS');`,
+         WHERE participant_id = $1 AND status IN ('KYC_REVIEW_REQUIRED', 'EDD_PENDING', 'EDD_IN_PROGRESS', 'KYC_IN_PROGRESS');`,
         [c.rows[0].participant_id]
       );
       await db.query(
-        "UPDATE participants SET status = 'ACTIVE', updated_at = CURRENT_TIMESTAMP WHERE id = $1",
+        // Phase 93: cases now also open for existing customers, so approving one must not reactivate a suspended account.
+        "UPDATE participants SET status = 'ACTIVE', updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status = 'PENDING_VERIFICATION'",
         [c.rows[0].participant_id]
       );
     }

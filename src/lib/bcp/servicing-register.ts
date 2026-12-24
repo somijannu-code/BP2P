@@ -41,6 +41,8 @@ export interface RegisterParticipant {
   type: string;
   name: string | null;
   mobile: string | null;
+  /** True only when the customer confirmed this number with a code (Phase 89B). */
+  mobileConfirmed: boolean;
   email: string | null;
   status: string | null;
   preferredLanguage: string | null;
@@ -457,7 +459,7 @@ export async function buildServicingRegister(
   const [prow, arow, brow] = pids.length
     ? await Promise.all([
         db.query(
-          `SELECT p.id, p.participant_type, p.mobile_number, p.email, p.status, p.preferred_language,
+          `SELECT p.id, p.participant_type, p.mobile_number, to_jsonb(p)->>'mobile_confirmed_at' AS mobile_confirmed_at, p.email, p.status, p.preferred_language,
                   ir.full_legal_name, ir.pan_masked, cp.first_name, cp.middle_name, cp.last_name,
                   lpf.nominee_name, lpf.nominee_relationship, lpf.nominee_contact
              FROM participants p
@@ -471,8 +473,8 @@ export async function buildServicingRegister(
             ORDER BY participant_id, CASE address_type WHEN 'CORRESPONDENCE' THEN 0 WHEN 'CURRENT' THEN 1 WHEN 'PERMANENT' THEN 2 ELSE 3 END, id DESC;`, [pids]),
         db.query(
           `SELECT DISTINCT ON (participant_id) participant_id, account_number_masked, ifsc_code, registered_account_name, declared_holder_name, provider_name
-             FROM bank_verification_requests WHERE participant_id::text = ANY($1::text[]) AND penny_drop_status = 'SUCCESS'
-            ORDER BY participant_id, is_active DESC NULLS LAST, id DESC;`, [pids]),
+             FROM bank_verification_requests WHERE participant_id::text = ANY($1::text[]) AND penny_drop_status = 'SUCCESS' AND is_active IS NOT FALSE
+            ORDER BY participant_id, COALESCE(completed_at, created_at) DESC, id DESC;`, [pids]),
       ])
     : [{ rows: [] as any[] }, { rows: [] as any[] }, { rows: [] as any[] }];
   const addrBy = new Map<string, any>(arow.rows.map((r: any) => [String(r.participant_id), r]));
@@ -487,6 +489,7 @@ export async function buildServicingRegister(
       type: String(p.participant_type),
       name: str(p.full_legal_name) || (profileName || null),
       mobile: str(p.mobile_number),
+      mobileConfirmed: Boolean(p.mobile_number && p.mobile_confirmed_at),
       email: str(p.email),
       status: str(p.status),
       preferredLanguage: str(p.preferred_language),
@@ -500,6 +503,10 @@ export async function buildServicingRegister(
   const missingMobileCount = participants.filter((p) => !p.mobile || !/^[6-9]\d{9}$/.test(p.mobile)).length;
   if (missingMobileCount > 0) {
     notes.push(`${missingMobileCount} participant(s) have a missing or invalid mobile number — contact details are not complete until verified.`);
+  }
+  const unconfirmed = participants.filter((p) => p.mobile && /^[6-9]\d{9}$/.test(p.mobile) && !p.mobileConfirmed).map((p) => p.participantId);
+  if (unconfirmed.length > 0) {
+    notes.push(`mobile not confirmed for ${unconfirmed.length} participant(s) (${unconfirmed.join(', ')}) — nobody has proved these numbers reach them, so their contact details are not complete.`);
   }
 
   const escrowAccounts = escrow.rows.map((e: any) => ({
@@ -538,7 +545,7 @@ export async function buildServicingRegister(
 
 /** Counts and totals only — safe to store, log and show to staff (no names, contacts or account numbers). */
 export function summarizeRegister(reg: ServicingRegister) {
-  return { schema: reg.header.schema, asOfDate: reg.header.asOfDate, counts: reg.header.counts, totals: reg.header.totals, reconciled: reg.header.reconciliation.ok, issues: reg.header.reconciliation.issues.length, notes: reg.header.reconciliation.notes.length };
+  return { schema: reg.header.schema, asOfDate: reg.header.asOfDate, counts: reg.header.counts, totals: reg.header.totals, reconciled: reg.header.reconciliation.ok, issues: reg.header.reconciliation.issues.length, notes: reg.header.reconciliation.notes.length, contactsNotConfirmed: reg.participants.filter((p) => !p.mobileConfirmed).length };
 }
 
 // ----------------------------------------------------------------------------------------------------------
@@ -674,8 +681,8 @@ export function registerToCsv(reg: ServicingRegister): Record<string, string> {
       reg.loans.flatMap((l) => l.lenders.map((x) => [l.agreementId, l.agreementNumber, x.lenderParticipantId, (x.shareBps / 100).toFixed(2), rupees(x.principalLentPaise), rupees(x.monthlyEmiSharePaise), rupees(x.principalReceivedPaise), rupees(x.interestReceivedPaise), rupees(x.paidToLenderPaise), rupees(x.awaitingPayoutPaise), rupees(x.outstandingPrincipalPaise), rupees(x.writtenOffPrincipalPaise), rupees(x.recoveredAfterWriteOffPaise)]))
     ),
     'participants.csv': csv(
-      ['participant_id', 'type', 'name', 'mobile', 'email', 'pan_masked', 'address', 'city', 'state', 'pincode', 'bank_account_masked', 'ifsc', 'account_holder', 'nominee_name', 'nominee_relationship', 'nominee_contact', 'preferred_language'],
-      reg.participants.map((p) => [p.participantId, p.type, p.name, p.mobile, p.email, p.panMasked, [p.address?.line1, p.address?.line2, p.address?.landmark].filter(Boolean).join(', '), p.address?.city, p.address?.state, p.address?.pincode, p.bankAccount?.accountMasked, p.bankAccount?.ifsc, p.bankAccount?.holderName, p.nominee?.name, p.nominee?.relationship, p.nominee?.contact, p.preferredLanguage])
+      ['participant_id', 'type', 'name', 'mobile', 'email', 'pan_masked', 'address', 'city', 'state', 'pincode', 'bank_account_masked', 'ifsc', 'account_holder', 'nominee_name', 'nominee_relationship', 'nominee_contact', 'preferred_language', 'mobile_confirmed'],
+      reg.participants.map((p) => [p.participantId, p.type, p.name, p.mobile, p.email, p.panMasked, [p.address?.line1, p.address?.line2, p.address?.landmark].filter(Boolean).join(', '), p.address?.city, p.address?.state, p.address?.pincode, p.bankAccount?.accountMasked, p.bankAccount?.ifsc, p.bankAccount?.holderName, p.nominee?.name, p.nominee?.relationship, p.nominee?.contact, p.preferredLanguage, p.mobileConfirmed ? 'yes' : 'no'])
     ),
     'money_in_transit.csv': csv(
       ['kind', 'reference', 'agreement_id', 'participant_id', 'amount_rupees', 'date', 'status'],

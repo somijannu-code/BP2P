@@ -166,6 +166,13 @@ export default function BusinessContinuityPage() {
             </Card>
           )}
 
+          {Number(preview?.contactsNotConfirmed) > 0 && (
+            <Card className="p-4 border-amber-300 space-y-1">
+              <h2 className="text-base font-semibold">Mobile not confirmed for {preview.contactsNotConfirmed} of {preview.counts?.participants} people</h2>
+              <p className="text-sm">A contact is complete only when the customer has confirmed their mobile number with a code. They do this in their profile, under Contact and bank details. The register&apos;s notes list the people who have not.</p>
+            </Card>
+          )}
+
           {key && (
             <Card className="p-4 space-y-3 border-amber-300">
               <h2 className="text-base font-semibold">Decryption key for register #{key.exportId}</h2>

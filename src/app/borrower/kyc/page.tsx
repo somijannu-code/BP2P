@@ -16,6 +16,7 @@ import {
   FormSection,
 } from '@/components/borrower/BorrowerComponents';
 import { CheckCircle2, CircleDashed, Clock, AlertCircle, CreditCard, ShieldCheck, Camera, Landmark, ArrowRight } from 'lucide-react';
+import KycRefreshCard from '@/components/account/KycRefreshCard';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 import { IdentityCheckIllustration } from '@/components/ui/Illustrations';
 import { IdentityWorkflowPanel } from '@/components/onboarding/IdentityWorkflowPanel';
@@ -102,6 +103,8 @@ export default function BorrowerKycPage() {
           )
         }
       />
+
+      <KycRefreshCard profileHref="/borrower/profile" />
 
       {/* Illustrated Banner */}
       <div className="bkc-card flex flex-col sm:flex-row sm:items-center gap-4 p-4 sm:p-5">

@@ -73,6 +73,8 @@ export async function finalizeKycDecision(input: KycFinalizationInput, db: any):
     await OnboardingLifecycleManager.transitionStatus(input.applicationId, 'EDD_PENDING' as any, note, undefined, db);
     return { status: 'EDD_PENDING', straightThrough: false, reviewReasons: Array.from(new Set(reviewReasons)) };
   }
+  // Already in due diligence: the case just opened decides it.
+  if (currentStatus === 'EDD_IN_PROGRESS') return { status: 'EDD_PENDING', straightThrough: false, reviewReasons: Array.from(new Set(reviewReasons)) };
   if (currentStatus !== 'KYC_REVIEW_REQUIRED') {
     await OnboardingLifecycleManager.transitionStatus(input.applicationId, 'KYC_REVIEW_REQUIRED' as any, note, undefined, db);
   }

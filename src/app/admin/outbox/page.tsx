@@ -1,8 +1,13 @@
 'use client';
 // Phase 82: sandbox email outbox — read-only view of emails the platform would have sent while no
 // email provider is configured. ADMIN and COMPLIANCE only; sandbox only.
-import React, { useCallback, useEffect, useState } from 'react';
-import { AdminPageHeader, AdminErrorState, AdminEmptyState, AdminLoadingSkeleton, adminLabel } from '@/components/admin/AdminComponents';
+// Phase 95: search, dates, kind and paging, so every stored message can be reached.
+import React, { useState } from 'react';
+import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
+import { AdminPageHeader, adminLabel } from '@/components/admin/AdminComponents';
+import { ListPage, ListPager, ListStates, ListToolbar } from '@/components/admin/list/AdminList';
+import { useAdminList } from '@/components/admin/list/useAdminList';
+import { LISTS } from '@/lib/admin/lists/meta';
 import { formatIndiaDate } from '@/lib/ui/format';
 
 interface OutboxEmail {
@@ -13,88 +18,40 @@ interface OutboxEmail {
   bodyText: string;
   secretsWithheld: boolean;
   createdAt: string;
-  expiresAt: string;
 }
 
-export default function AdminOutboxPage() {
-  const [emails, setEmails] = useState<OutboxEmail[] | null>(null);
-  const [error, setError] = useState<{ message: string; forbidden: boolean } | null>(null);
-  const [recipient, setRecipient] = useState('');
+function Outbox() {
+  const list = useAdminList<OutboxEmail>(LISTS.outbox, '/api/v1/admin/outbox', 'emails');
   const [open, setOpen] = useState<string | null>(null);
-
-  // Promise chain (not async/await) so state is only set in callbacks after the request settles.
-  const fetchEmails = useCallback((filter: string) => {
-    const q = new URLSearchParams({ limit: '100' });
-    if (filter.trim()) q.set('recipient', filter.trim());
-    return fetch(`/api/v1/admin/outbox?${q.toString()}`, { credentials: 'same-origin', cache: 'no-store' })
-      .then(async (res) => {
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok || !json.success) {
-          throw { message: json.error || `Could not load the outbox (HTTP ${res.status}).`, forbidden: res.status === 403 };
-        }
-        setEmails(json.emails || []);
-      })
-      .catch((e) => setError({ message: e?.message || 'Could not load the outbox.', forbidden: Boolean(e?.forbidden) }));
-  }, []);
-
-  const load = useCallback((filter = '') => {
-    setError(null);
-    setEmails(null);
-    return fetchEmails(filter);
-  }, [fetchEmails]);
-
-  useEffect(() => { void fetchEmails(''); }, [fetchEmails]);
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <AdminPageHeader
-        title="Sandbox email outbox"
-        description="Emails the platform would have sent. No email provider is set up, so in the sandbox a copy is kept here for 30 days. Password-reset links and one-time codes are withheld."
-        breadcrumbs={[{ label: 'Email outbox' }]}
+        title="Sandbox outbox"
+        description="Emails and text messages the platform could not send because no provider is set up. In the sandbox a copy is kept here for 30 days. Password-reset links are withheld. Codes that confirm a new mobile number or email are shown so the change can be tested."
+        breadcrumbs={[{ label: 'Outbox' }]}
       />
-      <form
-        className="flex flex-wrap gap-2"
-        onSubmit={(e) => { e.preventDefault(); void load(recipient); }}
-      >
-        <label htmlFor="outbox-recipient" className="sr-only">Recipient email</label>
-        <input
-          id="outbox-recipient"
-          type="email"
-          value={recipient}
-          onChange={(e) => setRecipient(e.target.value)}
-          placeholder="Exact recipient email (optional)"
-          className="min-w-[260px] rounded-lg border border-[var(--bkc-rule)] bg-white px-3 py-2 text-sm dark:bg-slate-900"
-        />
-        <button type="submit" className="rounded-lg bg-[var(--bkc-primary,#1d4ed8)] px-4 py-2 text-sm font-semibold text-white">Search</button>
-        {recipient && (
-          <button type="button" onClick={() => { setRecipient(''); void load(''); }} className="rounded-lg border border-[var(--bkc-rule)] px-4 py-2 text-sm">Clear</button>
-        )}
-      </form>
-
-      {error ? (
-        <AdminErrorState title="Outbox unavailable" message={error.message} forbidden={error.forbidden} onRetry={() => void load(recipient)} />
-      ) : emails === null ? (
-        <AdminLoadingSkeleton />
-      ) : emails.length === 0 ? (
-        <AdminEmptyState title="No emails" description="Nothing has been sent in the last 30 days." />
-      ) : (
-        <ul className="divide-y divide-[var(--bkc-rule)] rounded-xl border border-[var(--bkc-rule)] bg-white dark:bg-slate-900">
-          {emails.map((m) => (
+      <ListToolbar list={list}><AdminCsvExportButton kind="email-outbox" {...list.exportProps} /></ListToolbar>
+      <ListStates list={list} empty={{ title: 'No messages', description: 'Nothing has been sent in the last 30 days.' }}>
+        <ul className="divide-y divide-[var(--bkc-rule)] rounded-xl border border-[var(--bkc-rule)] bg-[var(--bkc-surface)]">
+          {list.rows.map((m) => (
             <li key={m.deliveryUuid} className="p-4">
-              <button type="button" className="flex w-full flex-wrap items-baseline justify-between gap-2 text-left" onClick={() => setOpen(open === m.deliveryUuid ? null : m.deliveryUuid)} aria-expanded={open === m.deliveryUuid}>
-                <span className="font-medium text-[var(--bkc-ink,#0f172a)] dark:text-white">{m.subject || adminLabel(m.templateCode)}</span>
-                <span className="text-xs text-[var(--bkc-muted,#64748b)]">{m.recipientMasked} · {formatIndiaDate(m.createdAt, { withTime: true })}</span>
+              <button type="button" className="flex w-full flex-wrap items-baseline justify-between gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bkc-primary)]" onClick={() => setOpen(open === m.deliveryUuid ? null : m.deliveryUuid)} aria-expanded={open === m.deliveryUuid}>
+                <span className="font-medium text-[var(--bkc-ink)]">{m.subject || adminLabel(m.templateCode)}</span>
+                <span className="text-xs text-[var(--bkc-muted)]">{m.recipientMasked} · {formatIndiaDate(m.createdAt, { withTime: true })}</span>
               </button>
-              <p className="mt-1 text-xs text-[var(--bkc-muted,#64748b)]">
-                {adminLabel(m.templateCode)}{m.secretsWithheld ? ' · links or codes withheld' : ''}
-              </p>
+              <p className="mt-1 text-xs text-[var(--bkc-muted)]">{adminLabel(m.templateCode)}{m.secretsWithheld ? ' · links or codes withheld' : ''}</p>
               {open === m.deliveryUuid && (
-                <pre className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm text-slate-800 dark:bg-slate-800 dark:text-slate-100">{m.bodyText}</pre>
+                <pre className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-[var(--bkc-surface-alt)] p-3 text-sm text-[var(--bkc-ink)]">{m.bodyText}</pre>
               )}
             </li>
           ))}
         </ul>
-      )}
+      </ListStates>
+      <ListPager list={list} />
     </div>
   );
+}
+
+export default function AdminOutboxPage() {
+  return <ListPage><Outbox /></ListPage>;
 }

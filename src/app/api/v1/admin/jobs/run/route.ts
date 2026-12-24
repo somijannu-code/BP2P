@@ -4,6 +4,8 @@
 //   POST { job: 'LENDER_PAYIN_T1_SWEEP' }  T+1 escrow sweep (ADMIN/OPERATIONS; sandbox only)
 //   POST { job: 'DAILY_DELINQUENCY' }      days-past-due / SMA / NPA evaluation (ADMIN/OPERATIONS)
 //   POST { job: 'UN_SANCTIONS_REFRESH' }   reload the UN Security Council list (ADMIN/COMPLIANCE)
+//   POST { job: 'CUSTOMER_RESCREENING' }   check customers against the lists again, if due (ADMIN/COMPLIANCE)
+//   POST { job: 'KYC_REFRESH_REMINDERS' }  tell customers whose KYC review is due (ADMIN/COMPLIANCE)
 // Daily jobs claim one run per business date and are idempotent. Every run is audited.
 // =============================================================================
 import { NextRequest, NextResponse } from 'next/server';
@@ -20,7 +22,11 @@ const ROLES_FOR: Record<string, string[]> = {
   CUSTOMER_REMINDERS: ['ADMIN', 'OPERATIONS'],
   PORTFOLIO_SNAPSHOT: ['ADMIN', 'OPERATIONS', 'COMPLIANCE'],
   LISTING_EXPIRY: ['ADMIN', 'OPERATIONS'],
+  COMPLAINT_DEADLINES: ['ADMIN', 'OPERATIONS'],
+  LENDER_MONTHLY_STATEMENTS: ['ADMIN', 'OPERATIONS'],
   UN_SANCTIONS_REFRESH: ['ADMIN', 'COMPLIANCE'],
+  CUSTOMER_RESCREENING: ['ADMIN', 'COMPLIANCE'],
+  KYC_REFRESH_REMINDERS: ['ADMIN', 'COMPLIANCE'],
 };
 
 function handle(err: any) {

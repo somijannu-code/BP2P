@@ -33,6 +33,7 @@ import { EligibilityPolicyEngine } from '../../src/lib/compliance/eligibility/po
 import { LoanFormationReadinessService } from '../../src/lib/loan-formation/readiness-service';
 import { CommitmentAggregationService } from '../../src/lib/loan-formation/aggregation-service';
 import { LenderCommitmentService } from '../../src/lib/lender-commitment/service';
+import { backVerifiedIncomeWithChecks } from '../helpers/income-check-fixture';
 
 export async function runPhase24ParticipantDueDiligenceTests(): Promise<{
   passed: number;
@@ -187,6 +188,7 @@ export async function runPhase24ParticipantDueDiligenceTests(): Promise<{
          bureau_score = EXCLUDED.bureau_score;`,
       [participantId.toString(), employmentType, monthlyIncomePaise.toString(), foirBps, bureauScore]
     );
+    await backVerifiedIncomeWithChecks(db);
 
     // 6. Lender Profile
     await db.query(
@@ -234,6 +236,7 @@ export async function runPhase24ParticipantDueDiligenceTests(): Promise<{
        VALUES ($1, 'SALARIED', 1000000, 'RENTED') ON CONFLICT (participant_id) DO NOTHING;`,
       [participantId.toString()]
     );
+    await backVerifiedIncomeWithChecks(db);
 
     // Create loan request and listing
     const refNum = `BLR-P24-GATE7-${Date.now()}-${Math.floor(Math.random() * 1000)}`;

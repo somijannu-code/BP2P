@@ -5,10 +5,13 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { seesSanctionsCases } from '@/lib/compliance/maker-checker';
 import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { recordAdminAuditEvent } from '@/lib/admin/audit-logger';
 import { staffLabel } from '@/lib/admin/staff-names';
+import { complaintsOf, contactState, documentsOf, notesOf } from '@/lib/admin/customer-overview';
+import { listLenderLoans } from '@/lib/lender/portfolio-service';
 import { LenderExposureService } from '@/lib/lender-commitment/exposure-service';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +30,7 @@ export async function GET(
     const auth = await AdminRbacService.authorize(req, 'VIEW_LENDERS');
     const db = await PostgresConnectionManager.getClient();
     const lenderId = params.id;
+    if (!/^\d{1,18}$/.test(lenderId)) return NextResponse.json({ success: false, code: 'LENDER_NOT_FOUND', error: 'No lender has this number.' }, { status: 404 });
 
     const lRes = await db.query<any>(
       `SELECT p.id, p.participant_type, p.email, p.mobile_number, p.status, p.registered_at,
@@ -60,8 +64,8 @@ export async function GET(
       db
     );
 
-    const canViewDocs = AdminRbacService.hasPermission(auth, 'VIEW_BORROWER_DOCUMENTS');
-    const [kycRes, bankRes, commitmentsRes, investmentsRes, repaymentsRes, caCasesRes, flagsRes, notesRes, docsRes] =
+    const seesCases = AdminRbacService.hasPermission(auth, 'VIEW_COMPLIANCE_CENTRE');
+    const [kycRes, bankRes, commitmentsRes, commitmentTotals, investmentsRes, caCasesRes, flagsRes, portfolio, documents, complaints, notes, contact] =
       await Promise.all([
         db.query<any>(
           `SELECT id, verification_type, provider_name, status, input_identifier_masked, is_simulated, created_at
@@ -73,62 +77,50 @@ export async function GET(
            FROM bank_accounts WHERE participant_id = $1 ORDER BY created_at DESC;`,
           [lenderId]
         ),
+        // The latest ten; the full list is one link away on the commitments screen.
         db.query<any>(
           `SELECT c.id, c.commitment_uuid, c.marketplace_listing_id, c.commitment_amount_paise, c.status, c.created_at, c.committed_at,
                   m.anonymized_borrower_code, m.risk_grade
            FROM lender_commitments c
            LEFT JOIN marketplace_listings m ON c.marketplace_listing_id = m.id
-           WHERE c.lender_id = $1 ORDER BY c.created_at DESC LIMIT 50;`,
+           WHERE c.lender_id = $1 ORDER BY c.created_at DESC, c.id DESC LIMIT 10;`,
           [lenderId]
         ),
         db.query<any>(
-          `SELECT lp.id, lp.agreement_id, lp.committed_amount_paise, lp.share_bps, lp.monthly_emi_share_paise,
-                  a.agreement_number, a.status AS agreement_status
-           FROM p2p_loan_agreement_lender_participations lp
-           JOIN p2p_loan_agreements a ON lp.agreement_id = a.id
-           WHERE lp.lender_id = $1 ORDER BY lp.created_at DESC LIMIT 50;`,
+          `SELECT COUNT(*)::int AS total, COALESCE(SUM(commitment_amount_paise) FILTER (WHERE status = 'COMMITTED'), 0)::text AS committed_paise
+           FROM lender_commitments WHERE lender_id = $1;`,
           [lenderId]
         ),
         db.query<any>(
-          `SELECT ra.id, ra.agreement_id, ra.principal_share_paise, ra.interest_share_paise, ra.total_attributed_paise, ra.attribution_status, ra.created_at
-           FROM p2p_lender_repayment_attributions ra
-           WHERE ra.lender_id = $1 ORDER BY ra.created_at DESC LIMIT 50;`,
+          `SELECT COUNT(*)::int AS total FROM p2p_loan_agreement_lender_participations WHERE lender_id = $1;`,
           [lenderId]
         ),
         db.query<any>(
           `SELECT c.id, c.case_uuid, c.ca_membership_number, c.ca_udin, c.ca_certified_net_worth_paise, c.ca_cert_issue_date, c.ca_cert_expiry_date,
-                  c.maker_user_id, c.checker_user_id, c.submitted_by_user_id, c.status, c.decision_reason, c.created_at,
+                  c.maker_user_id, c.checker_user_id, c.auth_user_id AS submitted_by_user_id, c.status, c.decision_reason, c.created_at,
                   mu.role AS maker_role, mu.display_name AS maker_display_name,
                   cu.role AS checker_role, cu.display_name AS checker_display_name,
                   su.role AS submitter_role, su.display_name AS submitter_display_name
            FROM ca_certification_verification_cases c
            LEFT JOIN auth_users mu ON mu.id = c.maker_user_id
            LEFT JOIN auth_users cu ON cu.id = c.checker_user_id
-           LEFT JOIN auth_users su ON su.id = c.submitted_by_user_id
+           LEFT JOIN auth_users su ON su.id = c.auth_user_id
            WHERE c.lender_id = $1 ORDER BY c.created_at DESC;`,
           [lenderId]
         ),
-        db.query<any>(
-          `SELECT id, case_type, priority, status, summary, created_at
-           FROM compliance_cases WHERE participant_id = $1 ORDER BY created_at DESC;`,
-          [lenderId]
-        ),
-        db.query<any>(
-          `SELECT n.id, n.author_auth_user_id, n.author_role, n.visibility, n.note_text, n.created_at,
-                  au.display_name AS author_display_name
-           FROM admin_operational_notes n
-           LEFT JOIN auth_users au ON au.id = n.author_auth_user_id
-           WHERE n.entity_type = 'LENDER' AND n.entity_id = $1 ORDER BY n.created_at DESC;`,
-          [lenderId]
-        ),
-        canViewDocs
+        // Case types can reveal a sanctions or fraud review, so only compliance roles see them.
+        seesCases
           ? db.query<any>(
-              `SELECT id, document_type, file_name, mime_type, file_size_bytes, file_hash_sha256,
-                      malware_scan_status, has_stored_file, verification_status, created_at
-               FROM kyc_documents WHERE participant_id = $1 ORDER BY created_at DESC;`,
+              `SELECT id, case_type, priority, status, created_at FROM compliance_cases WHERE participant_id = $1 ${seesSanctionsCases(auth.role) ? '' : "AND case_type <> 'SANCTIONS_POTENTIAL_MATCH'"} ORDER BY created_at DESC;`,
               [lenderId]
             )
-          : Promise.resolve({ rows: [] }),
+          : Promise.resolve({ rows: [] as any[] }),
+        // The same figures the lender sees in their own portfolio.
+        listLenderLoans(db as any, lenderId),
+        documentsOf(db, auth, lenderId, AdminRbacService.hasPermission(auth, 'VIEW_BORROWER_DOCUMENTS')),
+        complaintsOf(db, auth, lenderId),
+        notesOf(db, auth, 'LENDER', lenderId),
+        contactState(db, lenderId),
       ]);
 
     await recordAdminAuditEvent({
@@ -147,6 +139,7 @@ export async function GET(
           participantId: String(row.id),
           participantType: row.participant_type,
           fullName: row.full_legal_name || `Lender #${row.id}`,
+          nameChecked: Boolean(row.full_legal_name),
           email: row.email,
           panMasked: row.pan_masked || 'UNVERIFIED',
           aadhaarMasked: row.aadhaar_masked || 'XXXX-XXXX-****',
@@ -159,9 +152,11 @@ export async function GET(
         exposure,
         kycHistory: kycRes.rows,
         bankAccounts: bankRes.rows,
+        contact,
         commitments: commitmentsRes.rows,
-        activeInvestments: investmentsRes.rows,
-        repaymentHistory: repaymentsRes.rows,
+        commitmentTotals: commitmentTotals.rows[0],
+        agreementsJoined: Number(investmentsRes.rows[0]?.total || 0),
+        portfolio,
         caCertificationCases: caCasesRes.rows.map(
           ({ maker_role, maker_display_name, checker_role, checker_display_name, submitter_role, submitter_display_name, ...c }: any) => ({
             ...c,
@@ -171,13 +166,14 @@ export async function GET(
           })
         ),
         complianceFlags: flagsRes.rows,
-        documents: docsRes.rows,
-        documentsAccessRestricted: !canViewDocs,
-        notes: notesRes.rows.map(({ author_display_name, ...n }: any) => ({
-          ...n,
-          author_label: staffLabel(n.author_auth_user_id, n.author_role, viewerId, author_display_name),
-        })),
-      })
+        complianceFlagsRestricted: !seesCases,
+        documents: documents.items,
+        documentsAccessRestricted: documents.restricted,
+        canOpenFiles: documents.canOpenFiles,
+        complaints,
+        notes,
+      }),
+      { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (err: any) {
     return AdminRbacService.handleError(err);

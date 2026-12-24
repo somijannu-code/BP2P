@@ -7,6 +7,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { MigrationRunner } from '../../src/db/migrate';
 import { BorrowerApplicationService } from '../../src/lib/borrower/application';
 import path from 'path';
+import { backVerifiedIncomeWithChecks } from '../helpers/income-check-fixture';
 
 export async function runBorrowerApplicationTests(): Promise<{ passed: number; failed: number; errors: string[] }> {
   let passed = 0;
@@ -42,6 +43,7 @@ export async function runBorrowerApplicationTests(): Promise<{ passed: number; f
     INSERT INTO loan_products (id, name, min_amount_paise, max_amount_paise, min_tenure_months, max_tenure_months, min_interest_rate_bps, max_interest_rate_bps, platform_fee_bps) VALUES
     ('PERSONAL_P2P', 'Personal P2P Loan', 1000000, 5000000, 1, 36, 1200, 2400, 200);
   `);
+  await backVerifiedIncomeWithChecks(db);
 
   // Test 1: Statutory Aggregate Borrower Cap Check (> ₹10,00,000 / 100,000,000 paise rejected)
   try {

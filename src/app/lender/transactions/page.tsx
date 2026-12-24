@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { humanizeCode, formatInr } from '@/lib/ui/format';
+import { MonthlyStatements } from '@/components/lender/MonthlyStatements';
 import { LenderStatementDownload } from '@/components/lender/LenderStatementDownload';
 
 // Plain labels for the internal transaction codes (the CSV export keeps the codes).
@@ -154,14 +155,15 @@ export default function LenderTransactionsPage() {
       />
 
       <LenderStatementDownload />
+      <MonthlyStatements />
 
 
 
       {error && <LenderErrorState title={tp('Couldn\'t load your statement')} message={error} onRetry={fetchLedger} />}
 
       {/* Filter Bar */}
-      <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-2">
           <Filter className="w-4 h-4 text-slate-400" />
           <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{tp('Filter Transactions:')}</span>
           <div className="flex items-center gap-1">
@@ -217,7 +219,7 @@ export default function LenderTransactionsPage() {
                     <td className="px-5 py-4">
                       <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         {t.isDebit ? (
-                          <div className="p-1 rounded-full bkc-skeleton text-slate-600">
+                          <div className="p-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600">
                             <ArrowUpRight className="w-3.5 h-3.5" />
                           </div>
                         ) : (

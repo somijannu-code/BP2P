@@ -4,6 +4,7 @@
 // Operations action to resume a paused listing
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
 import { redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -41,6 +42,8 @@ export async function POST(
       status: 'ACTIVE',
     });
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     const isClientError = err.message?.includes('not found') || err.message?.includes('status');
     return NextResponse.json(
       { success: false, error: redactInternal(err.message) || 'Failed to resume listing' },

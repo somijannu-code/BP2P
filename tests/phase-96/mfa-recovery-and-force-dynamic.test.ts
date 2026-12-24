@@ -89,15 +89,16 @@ export async function runPhase96MfaRecoveryAndDynamicTests(): Promise<SuiteResul
   let generatedCodes: string[] = [];
 
   await check('P96-03 staff security API generates 10 hashed recovery codes and stores no plaintext', async () => {
-    const badPw = await postStaffSecurity(mkReq('/api/v1/admin/me/security', 'POST', adminTok, { action: 'GENERATE_RECOVERY_CODES', currentPassword: 'wrong' }));
-    const res = await postStaffSecurity(mkReq('/api/v1/admin/me/security', 'POST', adminTok, { action: 'GENERATE_RECOVERY_CODES', currentPassword: pw }));
+    const badPw = await postStaffSecurity(mkReq('/api/v1/admin/me/security', 'POST', adminTok, { action: 'GENERATE_RECOVERY_CODES', currentPassword: 'wrong', code: TotpMfa.generateCode(adminProv.mfaSecret!) }));
+    const noCode = await postStaffSecurity(mkReq('/api/v1/admin/me/security', 'POST', adminTok, { action: 'GENERATE_RECOVERY_CODES', currentPassword: pw }));
+    const res = await postStaffSecurity(mkReq('/api/v1/admin/me/security', 'POST', adminTok, { action: 'GENERATE_RECOVERY_CODES', currentPassword: pw, code: TotpMfa.generateCode(adminProv.mfaSecret!) }));
     const j = await res.json();
     generatedCodes = j.codes || [];
     const stored = (await db.query<any>(`SELECT code_hash FROM mfa_recovery_codes WHERE auth_user_id = $1;`, [adminId])).rows;
     const noPlaintext = stored.every((r: any) => !generatedCodes.includes(r.code_hash) && String(r.code_hash).length === 64);
     const getRes = await getStaffSecurity(mkReq('/api/v1/admin/me/security', 'GET', adminTok));
     const gj = await getRes.json();
-    return badPw.status === 400 && res.status === 200 && generatedCodes.length === 10 && stored.length === 10 && noPlaintext && gj.recoveryCodesRemaining === 10;
+    return badPw.status === 400 && noCode.status === 400 && res.status === 200 && generatedCodes.length === 10 && stored.length === 10 && noPlaintext && gj.recoveryCodesRemaining === 10;
   });
 
   await check('P96-04 login accepts a single-use recovery code once and rejects reuse', async () => {
@@ -120,9 +121,15 @@ export async function runPhase96MfaRecoveryAndDynamicTests(): Promise<SuiteResul
     return fresh.length === 10 && !oldAttempt && remaining === 10;
   });
 
+  await check('P96-07 replacing the authenticator, by any route, stops the codes written down for the old one', async () => {
+    const [code] = await MfaRecoveryService.generateCodes(db, adminId, 10);
+    await db.query(`UPDATE auth_users SET mfa_totp_secret = $2 WHERE id = $1;`, [adminId, TotpMfa.generateSecret()]);
+    return (await MfaRecoveryService.countRemaining(db, adminId)) === 0 && !(await MfaRecoveryService.consumeCode(db, adminId, code));
+  });
+
   await check('P96-06 MFA recovery-code UI is wired across customer, staff, and login pages', () => {
     const cust = read('src/components/account/AccountSecurityPanel.tsx');
-    const staff = read('src/components/admin/StaffSecurityCard.tsx');
+    const staff = read('src/components/admin/StaffRecoveryCodes.tsx');
     const login = read('src/app/login/page.tsx');
     const hi = read('src/lib/i18n/phrases-hi.ts');
     return (

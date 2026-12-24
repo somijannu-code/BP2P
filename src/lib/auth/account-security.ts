@@ -14,6 +14,7 @@
 import crypto from 'crypto';
 import type { DatabaseClient } from '@/db/client';
 import { TotpMfa } from './totp';
+import { MfaRecoveryService } from './mfa-recovery';
 import { hashPassword, verifyPassword, validatePasswordPolicy, StagingAuthService } from './staging-auth-service';
 import { SessionManager } from './session';
 import { RedisService } from '../infra/redis';
@@ -25,7 +26,7 @@ const SESSION_TTL_FOR_REVOCATION_SECONDS = 3600;
 const ACTIVITY_EVENTS = [
   'LOGIN_SUCCESS', 'LOGIN_FAILED', 'LOGIN_MFA_FAILED', 'LOGIN_ACCOUNT_LOCKED', 'PASSWORD_CHANGED',
   'PASSWORD_RECOVERY_COMPLETED', 'TWO_STEP_ENABLED', 'TWO_STEP_DISABLED', 'SESSION_SIGNED_OUT_BY_USER',
-  'OTHER_SESSIONS_SIGNED_OUT',
+  'OTHER_SESSIONS_SIGNED_OUT', 'MOBILE_NUMBER_CHANGED', 'EMAIL_CHANGED', 'BANK_ACCOUNT_CHANGE_REQUESTED', 'BANK_ACCOUNT_CHANGED',
 ];
 
 export function sessionRef(sessionId: string): string {
@@ -213,7 +214,7 @@ export class AccountSecurityService {
     return { twoStepEnabled: true };
   }
 
-  /** Turning two-step off needs the password and a current code. */
+  /** Turning two-step off needs the password and a current code, or a recovery code. */
   async disableTwoStep(p: { authUserId: number; currentSessionId: string | null | undefined; password: string; code: string }) {
     const user = await loadUser(this.db, p.authUserId);
     if (!user.mfa_enabled) {
@@ -221,7 +222,8 @@ export class AccountSecurityService {
       return { twoStepEnabled: false };
     }
     if (!verifyPassword(String(p.password || ''), user.password_hash, user.password_salt)) fail('WRONG_PASSWORD', 'Your password is not correct.');
-    if (!TotpMfa.verifyCode(user.mfa_totp_secret, String(p.code || ''))) fail('INVALID_CODE', 'That code did not match.');
+    // A recovery code works here too: without it a lost phone would leave two-step sign-in on for good.
+    if (!TotpMfa.verifyCode(user.mfa_totp_secret, String(p.code || '')) && !(await MfaRecoveryService.consumeCode(this.db, p.authUserId, String(p.code || '')))) fail('INVALID_CODE', 'That code did not match.');
     await this.db.query(`UPDATE auth_users SET mfa_enabled = FALSE, mfa_totp_secret = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1;`, [p.authUserId]);
     await audit(this.db, 'TWO_STEP_DISABLED', 'SUCCESS', p.authUserId, p.currentSessionId || null, user.role);
     await securityAlert(this.db, user.participant_id, user.role, 'TWO_STEP_DISABLED', `two-step-off:${p.authUserId}:${Date.now()}`);

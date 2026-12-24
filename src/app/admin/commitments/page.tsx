@@ -1,80 +1,42 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
-import {
-  AdminPageHeader,
-  AdminStatusBadge,
-  AdminErrorState,
-  AdminEmptyState,
-  AdminLoadingSkeleton,
-} from '@/components/admin/AdminComponents';
-import { formatInr } from '@/lib/ui/format';
+import React from 'react';
+import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
+import { AdminPageHeader, AdminStatusBadge } from '@/components/admin/AdminComponents';
+import { ListPage, ListPager, ListTable, ListToolbar, type ListColumn } from '@/components/admin/list/AdminList';
+import { useAdminList } from '@/components/admin/list/useAdminList';
+import { Fingerprint, RecordLink, Rupees, Sub, When } from '@/components/admin/list/cells';
+import { LISTS } from '@/lib/admin/lists/meta';
+import { recordLinks } from '@/lib/admin/record-links';
+import { formatPersonName } from '@/lib/ui/format';
 
-export default function AdminCommitmentsPage() {
-  const [commitments, setCommitments] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ msg: string; forbidden?: boolean } | null>(null);
+const COLUMNS: ListColumn<any>[] = [
+  { key: 'lender', header: 'Lender', cell: (c) => (<>
+    <RecordLink href={recordLinks.lender(c.lender_id)}>{formatPersonName(c.lender_name) || `Customer ${c.lender_id}`}</RecordLink>
+    <Sub>Customer {c.lender_id}</Sub>
+  </>) },
+  { key: 'listing', header: 'Listing chosen', cell: (c) => (<>
+    <RecordLink href={recordLinks.listing(String(c.marketplace_listing_id))}>Listing {c.marketplace_listing_id}</RecordLink>
+    <Sub>{c.anonymized_borrower_code}</Sub>
+  </>) },
+  { key: 'amount', header: 'Amount', sort: 'amount', align: 'right', cell: (c) => <Rupees paise={c.commitment_amount_paise} className="font-semibold" /> },
+  { key: 'status', header: 'Status', cell: (c) => <AdminStatusBadge status={c.status} /> },
+  { key: 'made', header: 'Made', sort: 'made', cell: (c) => <When at={c.created_at} withTime /> },
+  { key: 'consent', header: 'Consent record', cell: (c) => (c.consent_hash ? <Fingerprint value={c.consent_hash} /> : <Sub>Not confirmed yet</Sub>) },
+];
 
-  const loadRequest = useCallback(() => {
-    fetch('/api/v1/admin/marketplace-oversight', { credentials: 'same-origin' })
-      .then(async (r) => {
-        const j = await r.json();
-        if (!r.ok || !j.success) throw { message: j.error || `HTTP ${r.status}`, forbidden: r.status === 403 || r.status === 401 };
-        setCommitments(j.commitments || []);
-      })
-      .catch((e) => setError({ msg: e.message, forbidden: Boolean(e.forbidden) }))
-      .finally(() => setLoading(false));
-  }, []);
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    return loadRequest();
-  }, [loadRequest]);
-
-  useEffect(() => {
-    loadRequest();
-  }, [loadRequest]);
-
+function Commitments() {
+  const list = useAdminList(LISTS.commitments, '/api/v1/admin/marketplace-oversight', 'commitments', { view: 'commitments' });
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title="Lender commitments"
-        description="Every commitment a lender made, the borrower it went to and the consent record. Read-only: staff cannot create or change commitments."
-        breadcrumbs={[{ label: 'Lender commitments' }]}
-      />
-
-      {loading ? (
-        <AdminLoadingSkeleton />
-      ) : error ? (
-        <AdminErrorState title="Couldn&apos;t load this screen" message={error.msg} forbidden={error.forbidden} onRetry={load} />
-      ) : commitments.length === 0 ? (
-        <AdminEmptyState title="No commitments recorded" description="Individual lender commitments appear here upon explicit affirmative confirmation." />
-      ) : (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Commitment UUID</th>
-                <th className="px-4 py-3">Lender ↔ borrower link</th>
-                <th className="px-4 py-3">Amount (paise-exact)</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Consent hash</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {commitments.map((c) => (
-                <tr key={c.id}>
-                  <td className="px-4 py-3 font-mono text-xs">{String(c.commitment_uuid).slice(0, 14)}...</td>
-                  <td className="px-4 py-3">Lender #{c.lender_id} → Listing #{c.marketplace_listing_id} ({c.anonymized_borrower_code})</td>
-                  <td className="px-4 py-3 font-bold">{formatInr(Number(c.commitment_amount_paise) / 100)}</td>
-                  <td className="px-4 py-3"><AdminStatusBadge status={c.status} /></td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate-500">{c.consent_hash ? String(c.consent_hash).slice(0, 12) + '...' : 'PENDING'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+    <div className="space-y-5">
+      <AdminPageHeader title="Lender commitments" description="Every commitment a lender made, the listing they chose and the consent record. Read only: staff cannot create or change commitments." breadcrumbs={[{ label: 'Lender commitments' }]} />
+      <ListToolbar list={list}><AdminCsvExportButton kind="commitments" {...list.exportProps} /></ListToolbar>
+      <ListTable list={list} columns={COLUMNS} rowKey={(c) => String(c.id)} empty={{ title: 'No commitments yet', description: 'A commitment appears here when a lender chooses a listing and confirms the amount.' }} />
+      <ListPager list={list} />
     </div>
   );
+}
+
+export default function AdminCommitmentsPage() {
+  return <ListPage><Commitments /></ListPage>;
 }

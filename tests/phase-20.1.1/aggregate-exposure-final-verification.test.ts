@@ -631,6 +631,7 @@ export async function runPhase2011AggregateExposureFinalVerificationTests(): Pro
       decision: 'APPROVE_FOR_NEXT_STAGE',
       notes: 'Approved for next stage.',
       decisionReason: 'Risk parameters verified.',
+      incomeExceptionReason: 'Test: income not checked by staff; approved as a recorded exception.',
     }, db);
     assert.strictEqual(approved.status, 'APPROVED_FOR_NEXT_STAGE');
 

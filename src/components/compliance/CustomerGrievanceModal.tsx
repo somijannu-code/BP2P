@@ -1,14 +1,13 @@
 'use client';
 
 import { errorTextInUiLang } from '@/lib/ui/friendly-error';
-import { statusLabel } from '@/lib/ui/format';
-import { useI18n, LegalPhrase } from '@/lib/i18n/client';
-import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, AlertCircle, FileText } from 'lucide-react';
+import { MyComplaints } from '@/components/support/MyComplaints';
+import { useI18n, LegalPhrase } from '@/lib/i18n/client';
+import React, { useState } from 'react';
+import { CheckCircle2, AlertCircle } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { Input, Select } from '@/components/ui/Input';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 import { AgreeToTerms, TermsLink } from '@/components/ui/TermsConsent';
@@ -28,45 +27,15 @@ export function CustomerGrievanceModal({
   const { tp } = useI18n();
   const isPublic = participantRole === 'PUBLIC';
   const [activeTab, setActiveTab] = useState<'NEW' | 'HISTORY'>('NEW');
-  const [category, setCategory] = useState<string>('DISPUTED_CHARGES');
+  const [category, setCategory] = useState<string>('REPAYMENT_ALLOCATION');
   const [subject, setSubject] = useState<string>('');
   const [description, setDescription] = useState<string>('');
   const [priority, setPriority] = useState<string>('NORMAL');
   const [declared, setDeclared] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [tickets, setTickets] = useState<any[]>([]);
-  const [loadingTickets, setLoadingTickets] = useState<boolean>(false);
+  const [listKey, setListKey] = useState(0);
   const [successTicket, setSuccessTicket] = useState<any | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const fetchTicketsRequest = () => {
-    return Promise.resolve()
-      .then(async () => {
-      const res = await fetch('/api/v1/compliance/grievances', {
-        credentials: 'same-origin',
-      });
-      const data = await res.json();
-      if (data.success) {
-        setTickets(data.tickets || []);
-      }
-    })
-      .catch(() => {
-      // Fallback
-    })
-      .finally(() => {
-      setLoadingTickets(false);
-    });
-  };
-  const fetchTickets = () => {
-    setLoadingTickets(true);
-    return fetchTicketsRequest();
-  };
-
-  useEffect(() => {
-    if (isOpen && !isPublic) {
-      fetchTicketsRequest();
-    }
-  }, [isOpen, isPublic]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,7 +77,7 @@ export function CustomerGrievanceModal({
         setSubject('');
         setDescription('');
         setDeclared(false);
-        fetchTickets();
+        setListKey((k) => k + 1);
       } else {
         setErrorMsg(data.error || 'Failed to submit grievance');
       }
@@ -116,20 +85,6 @@ export function CustomerGrievanceModal({
       setErrorMsg(errorTextInUiLang(err, 'Error connecting to grievance portal'));
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'RESOLVED':
-        return <Badge variant="success" size="sm" dot>{tp("Resolved")}</Badge>;
-      case 'IN_INVESTIGATION':
-      case 'ACKNOWLEDGED':
-        return <Badge variant="info" size="sm" dot>{tp("In Review")}</Badge>;
-      case 'ESCALATED_OMBUDSMAN':
-        return <Badge variant="danger" size="sm" dot>{tp("Escalated to Ombudsman")}</Badge>;
-      default:
-        return <Badge variant="warning" size="sm" dot>{tp("Submitted")}</Badge>;
     }
   };
 
@@ -197,7 +152,7 @@ export function CustomerGrievanceModal({
           </button>
           <button
             type="button"
-            onClick={() => { setActiveTab('HISTORY'); fetchTickets(); }}
+            onClick={() => setActiveTab('HISTORY')}
             className={`pb-2.5 px-4 font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
               activeTab === 'HISTORY'
                 ? 'border-brand-600 text-brand-600 dark:text-brand-400'
@@ -205,11 +160,6 @@ export function CustomerGrievanceModal({
             }`}
           >
             <span>{tp("My Submitted Tickets")}</span>
-            {tickets.length > 0 && (
-              <span className="text-xs px-1.5 py-0.2 rounded-full font-mono bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                {tickets.length}
-              </span>
-            )}
           </button>
         </div>
 
@@ -226,7 +176,7 @@ export function CustomerGrievanceModal({
                   Ref Number: {successTicket.ticketNumber || successTicket.ticket_number}
                 </div>
                 <p className="text-xs text-emerald-800 dark:text-emerald-200 max-w-md mx-auto">
-                  {tp("Your complaint has been assigned to our Grievance Redressal Officer. You can track updates in the \"My Submitted Tickets\" tab.")}
+                  {tp('We have your complaint. You can follow it and add messages under My Submitted Tickets.')}
                 </p>
                 <div className="pt-2">
                   <Button variant="outline" size="sm" onClick={() => setSuccessTicket(null)}>
@@ -344,54 +294,7 @@ export function CustomerGrievanceModal({
 
         {/* Tab 2: Ticket History */}
         {activeTab === 'HISTORY' && (
-          <div className="space-y-3">
-            {loadingTickets ? (
-              <div className="py-8 text-center text-slate-400">{tp("Loading your tickets...")}</div>
-            ) : tickets.length === 0 ? (
-              <div className="py-8 text-center text-slate-500">
-                <FileText className="w-8 h-8 mx-auto text-slate-400 mb-2 stroke-[1.5]" />
-                <p className="font-semibold text-xs">{tp("No grievance tickets recorded")}</p>
-                <p className="text-xs text-slate-400">{tp("Any complaints you submit will appear here with live resolution status.")}</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 border rounded-xl overflow-hidden">
-                {tickets.map((t) => (
-                  <div key={t.id} className="p-3.5 space-y-2 bg-white dark:bg-slate-900">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
-                          {t.ticket_number || t.ticketNumber}
-                        </span>
-                        <Badge variant="neutral" size="sm">
-                          {statusLabel(t.category)}
-                        </Badge>
-                      </div>
-                      {getStatusBadge(t.status)}
-                    </div>
-
-                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                      {t.subject}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      {t.description}
-                    </p>
-
-                    {t.resolution_summary && (
-                      <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200">
-                        <strong className="block font-semibold mb-0.5">{tp("Formal Officer Resolution:")}</strong>
-                        <span>{t.resolution_summary}</span>
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
-                      <span>Submitted: {new Date(t.created_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                      <span>{tp("Resolved within 30 days")}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <MyComplaints reloadKey={listKey} />
         )}
         </>
         )}

@@ -60,7 +60,8 @@ export async function runPhase65BorrowerDisclosureTests(): Promise<SuiteResult> 
       const p = (await db.query('SELECT email, mobile_number FROM participants WHERE id = $1;', [borrower.participantId])).rows[0];
       const raw = await disclose(new NextRequest(`http://localhost${path}`, { headers: { authorization: `Bearer ${lenders[0].token}`, 'user-agent': 'p65p-test' } }), { params: Promise.resolve({ id: listingId }) });
       const cacheControl = raw.headers.get('cache-control');
-      const text = JSON.stringify(ok.json);
+      // Random ids can contain nine digits in a row by chance; they are not account numbers.
+      const text = JSON.stringify(ok.json).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<uuid>').replace(/BRW_[0-9A-Z-]+/g, '<code>');
       check('65P.5 no email, phone, full PAN or full bank account in the response; responses are not cacheable',
         !text.includes(p.email) && !text.includes(p.mobile_number) && !/[A-Z]{5}[0-9]{4}[A-Z]/.test(text) && !/\d{9,}/.test(text.replace(/"requestedAmountPaise":"\d+"/, ''))
           && cacheControl === 'no-store',

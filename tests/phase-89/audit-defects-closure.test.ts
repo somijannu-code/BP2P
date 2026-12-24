@@ -13,6 +13,9 @@ import { TotpMfa } from '../../src/lib/auth/totp';
 import { normalizeIndianMobile, maskIndianMobile } from '../../src/lib/validation/indian-mobile';
 import { PUT as putBorrowerProfile, GET as getBorrowerProfile } from '../../src/app/api/v1/borrower/profile/route';
 import { PUT as putLenderProfile } from '../../src/app/api/v1/lender/profile/route';
+import { POST as postDecision } from '../../src/app/api/v1/admin/access-requests/[id]/decision/route';
+import { POST as postSetupLink } from '../../src/app/api/v1/admin/staff/setup-links/[id]/route';
+import { POST as postStaffSetup } from '../../src/app/api/v1/auth/staff-setup/route';
 import { POST as postAdminStaff } from '../../src/app/api/v1/admin/staff/route';
 import { GET as getAdminBorrower } from '../../src/app/api/v1/admin/borrowers/[id]/route';
 import { GET as getAdminSecurity, POST as postAdminSecurity } from '../../src/app/api/v1/admin/me/security/route';
@@ -121,7 +124,7 @@ export async function runPhase89AuditDefectTests(): Promise<SuiteResult> {
   const bToken = bLogin.token || '';
   if (!bToken) throw new Error(`Borrower login failed: ${JSON.stringify(bLogin)}`);
 
-  const makeStaff = async (role: 'ADMIN' | 'GRO', label: string) => {
+  const makeStaff = async (role: 'ADMIN' | 'GRO' | 'COMPLIANCE', label: string) => {
     const email = `p89.${label}.${tag}@sandbox.test`;
     const prov = await authService.provisionPrivilegedAccount({ email, password: pw, role, enableMfa: true, allowBootstrap: true });
     const login = await authService.login({ email, password: pw, totpCode: TotpMfa.generateCode(prov.mfaSecret!) });
@@ -199,17 +202,17 @@ export async function runPhase89AuditDefectTests(): Promise<SuiteResult> {
     return true;
   });
 
-  await check('P89-09 A3: valid mobile update normalizes number and writes masked audit event', async () => {
+  // Phase 89B: a valid but different number is no longer saved here either. It needs the password and a code sent
+  // to the new number (tests/phase-89/contact-changes.test.ts covers that flow, its audit event and alerts).
+  await check('P89-09 A3: the profile save cannot change the mobile number; it points to the confirmed change instead', async () => {
     const newMob = `8${String(Date.now() + 17).slice(-9)}`;
+    const before = (await db.query<{ mobile_number: string | null }>(`SELECT mobile_number FROM participants WHERE id = $1;`, [lPartId])).rows[0]?.mobile_number ?? null;
     const r = await putLenderProfile(mkReq('/api/v1/lender/profile', 'PUT', lToken, { phone: `+91 ${newMob}` }));
-    const p = await db.query<{ mobile_number: string }>(`SELECT mobile_number FROM participants WHERE id = $1;`, [lPartId]);
-    const a = await db.query<any>(
-      `SELECT details_json FROM auth_audit_events WHERE auth_user_id = $1 AND event_type = 'MOBILE_NUMBER_CHANGED' ORDER BY id DESC LIMIT 1;`,
-      [lReg.user.id]
-    );
-    const detailsStr = JSON.stringify(a.rows[0]?.details_json || '');
-    if (r.status !== 200 || p.rows[0]?.mobile_number !== newMob || a.rows.length === 0 || detailsStr.includes(newMob) || !detailsStr.includes(newMob.slice(-4))) {
-      throw new Error(`status=${r.status} body=${await r.text()} mobile=${p.rows[0]?.mobile_number} audit=${detailsStr}`);
+    const rb = await putBorrowerProfile(mkReq('/api/v1/borrower/profile', 'PUT', bToken, { phone: newMob }));
+    const j = await r.json();
+    const after = (await db.query<{ mobile_number: string | null }>(`SELECT mobile_number FROM participants WHERE id = $1;`, [lPartId])).rows[0]?.mobile_number ?? null;
+    if (r.status !== 400 || rb.status !== 400 || j.code !== 'USE_CONTACT_CHANGE' || after !== before) {
+      throw new Error(`lender=${r.status} borrower=${rb.status} code=${j.code} mobile ${before} -> ${after}`);
     }
     return true;
   });
@@ -275,52 +278,56 @@ export async function runPhase89AuditDefectTests(): Promise<SuiteResult> {
     return res.status === 409 && bootstrapBlocked && stillBorrower === 'BORROWER';
   });
 
-  // A7: New staff gets one-time MFA enrollment and can sign in + rotate MFA + cannot disable MFA
+  // A7: New staff can sign in. Phase 92 changed how: the owner's first fix let the administrator type the password and
+  // see the authenticator key, so one person could hold two staff logins. Now a second person approves, and only the
+  // new staff member ever sees their password and key.
   let newStaffToken = '';
+  let newStaffSecret = '';
   let newStaffEmail = `p89.staff.${tag}@sandbox.test`;
   let newStaffPw = 'StaffInitial!89#Pass';
   let rotatedPw = 'StaffRotated!89#Pass2';
-  await check('P89-12 A7: newly provisioned staff receives one-time mfaEnrollment and can sign in', async () => {
-    const res = await postAdminStaff(
-      mkReq('/api/v1/admin/staff', 'POST', admin.token, {
-        email: newStaffEmail,
-        password: newStaffPw,
-        role: 'KYC_OFFICER',
-        enableMfa: true,
-        displayName: 'Synthetic Officer',
-      })
-    );
-    const j = await res.json();
-    const secret = j?.mfaEnrollment?.secret;
-    const dupRes = await postAdminStaff(
-      mkReq('/api/v1/admin/staff', 'POST', admin.token, {
-        email: newStaffEmail,
-        password: newStaffPw,
-        role: 'KYC_OFFICER',
-        enableMfa: true,
-      })
-    );
-    if (res.status !== 201 || !secret || !j?.mfaEnrollment?.otpAuthUri || dupRes.status !== 409) {
-      throw new Error(`res=${res.status} (${JSON.stringify(j)}) dup=${dupRes.status} (${await dupRes.text()})`);
+  await check('P89-12 A7: a new staff member sets their own password and authenticator from an approved invitation and can sign in; no admin ever receives the key', async () => {
+    const savedEnv = process.env.FINANCIAL_ENVIRONMENT;
+    process.env.FINANCIAL_ENVIRONMENT = 'sandbox';
+    try {
+      const withPassword = await postAdminStaff(mkReq('/api/v1/admin/staff', 'POST', admin.token, { email: newStaffEmail, password: newStaffPw, role: 'KYC_OFFICER' }));
+      const invite = { email: newStaffEmail, role: 'KYC_OFFICER', displayName: 'Synthetic Officer', reason: 'New KYC officer for the test.' };
+      const res = await postAdminStaff(mkReq('/api/v1/admin/staff', 'POST', admin.token, invite));
+      const j = await res.json();
+      const approver = await makeStaff('COMPLIANCE', 'approver');
+      const id = String(j?.request?.id);
+      const ap = await postDecision(mkReq(`/api/v1/admin/access-requests/${id}/decision`, 'POST', approver.token, { decision: 'APPROVE', reason: 'Joining confirmed by the team.' }), { params: Promise.resolve({ id }) });
+      const linkId = String((await db.query<{ id: string }>(`SELECT id FROM staff_setup_links WHERE change_request_id = $1;`, [id])).rows[0].id);
+      const sent = await (await postSetupLink(mkReq(`/api/v1/admin/staff/setup-links/${linkId}`, 'POST', admin.token, { action: 'SEND' }), { params: Promise.resolve({ id: linkId }) })).json();
+      const token = new URL(sent.link).hash.replace('#token=', '');
+      const open = await (await postStaffSetup(mkReq('/api/v1/auth/staff-setup', 'POST', '', { action: 'OPEN', token }))).json();
+      newStaffSecret = open.secret;
+      const code = TotpMfa.generateCode(newStaffSecret);
+      const done = await postStaffSetup(mkReq('/api/v1/auth/staff-setup', 'POST', '', { action: 'COMPLETE', token, password: newStaffPw, code }));
+      const dupRes = await postAdminStaff(mkReq('/api/v1/admin/staff', 'POST', admin.token, invite));
+      const adminSaw = JSON.stringify([j, sent]);
+      if (withPassword.status !== 400 || res.status !== 202 || ap.status !== 200 || done.status !== 200 || dupRes.status !== 409 || adminSaw.includes(newStaffSecret) || /mfaEnrollment|otpauth/i.test(adminSaw)) {
+        throw new Error(`pw=${withPassword.status} res=${res.status} approve=${ap.status} done=${done.status} dup=${dupRes.status}`);
+      }
+      const loginRes = await authService.login({ email: newStaffEmail, password: newStaffPw, totpCode: code });
+      if (!loginRes.success || !loginRes.token) throw new Error(`login failed: ${JSON.stringify(loginRes)}`);
+      newStaffToken = loginRes.token;
+      return true;
+    } finally {
+      if (savedEnv === undefined) delete process.env.FINANCIAL_ENVIRONMENT; else process.env.FINANCIAL_ENVIRONMENT = savedEnv;
     }
-    const code = TotpMfa.generateCode(secret);
-    const loginRes = await authService.login({ email: newStaffEmail, password: newStaffPw, totpCode: code });
-    const tok = loginRes.token || '';
-    if (!loginRes.success || !tok) throw new Error(`login failed: ${JSON.stringify(loginRes)}`);
-    newStaffToken = tok;
-    return true;
   });
 
   await check('P89-13 A7: staff self-service security allows password/MFA rotation, blocks disable, denies customers', async () => {
     const custDenied = await getAdminSecurity(mkReq('/api/v1/admin/me/security', 'GET', bToken));
     const disableDenied = await postAdminSecurity(mkReq('/api/v1/admin/me/security', 'POST', newStaffToken, { action: 'TWO_STEP_DISABLE' }));
-    const startRes = await postAdminSecurity(mkReq('/api/v1/admin/me/security', 'POST', newStaffToken, { action: 'TWO_STEP_START', currentPassword: newStaffPw }));
+    const startRes = await postAdminSecurity(mkReq('/api/v1/admin/me/security', 'POST', newStaffToken, { action: 'TWO_STEP_START', currentPassword: newStaffPw, code: TotpMfa.generateCode(newStaffSecret) }));
     const startJson = await startRes.json();
     const pendingSecret = startJson?.secret;
     if (!pendingSecret) return false;
     const confirmCode = TotpMfa.generateCode(pendingSecret);
     const confirmRes = await postAdminSecurity(mkReq('/api/v1/admin/me/security', 'POST', newStaffToken, { action: 'TWO_STEP_CONFIRM', code: confirmCode }));
-    const pwRes = await postAdminSecurity(mkReq('/api/v1/admin/me/security', 'POST', newStaffToken, { action: 'CHANGE_PASSWORD', currentPassword: newStaffPw, newPassword: rotatedPw }));
+    const pwRes = await postAdminSecurity(mkReq('/api/v1/admin/me/security', 'POST', newStaffToken, { action: 'CHANGE_PASSWORD', currentPassword: newStaffPw, newPassword: rotatedPw, code: confirmCode }));
     const reLogin = await authService.login({ email: newStaffEmail, password: rotatedPw, totpCode: TotpMfa.generateCode(pendingSecret) });
     return (
       custDenied.status === 403 &&

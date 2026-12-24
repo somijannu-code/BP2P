@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ServicingReconciliationEngine } from '@/lib/servicing/reconciliation';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { requireExactRole, authErrorResponse } from '@/lib/auth/route-auth';
+import { istBusinessDate } from '@/lib/servicing/date-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
     requireExactRole(auth, ['OPERATIONS', 'ADMIN', 'SYSTEM']);
 
     const body = await request.json().catch(() => ({}));
-    const reconciliationDate = body.reconciliationDate || new Date().toISOString().split('T')[0];
+    const reconciliationDate = body.reconciliationDate || istBusinessDate();
 
     const result = await ServicingReconciliationEngine.run5WayReconciliation(reconciliationDate);
     const safeResult = JSON.parse(

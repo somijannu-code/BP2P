@@ -14,6 +14,7 @@ import { LedgerService } from '../financial/ledger';
 import { Money } from '../financial/money';
 import { RBACGuard } from '../auth/rbac';
 import { indiaDate } from '@/lib/time/india-date';
+import { istBusinessDate } from '@/lib/servicing/date-utils';
 
 export interface SettlementQuote {
   id: number;
@@ -584,7 +585,7 @@ export class LoanSettlementService {
       }
 
       // 5. Validity Date and Payment Amount Checks
-      const today = new Date().toISOString().split('T')[0];
+      const today = istBusinessDate();
       if (today > quote.valid_until) {
         throw new Error(`Settlement quote expired on ${quote.valid_until}`);
       }
@@ -1007,7 +1008,7 @@ export class LoanSettlementService {
       total_principal_cleared_paise: servicingAccount.totalPrincipalPaidPaise.toString(),
       total_interest_cleared_paise: servicingAccount.totalInterestPaidPaise.toString(),
       closure_type: closureType,
-      closed_date: new Date().toISOString().split('T')[0],
+      closed_date: istBusinessDate(),
       issuer: 'Bankscart P2P lending platform (sandbox — not yet registered with the RBI)',
       regulatory_declaration:
         'This certificate confirms full liquidation of loan dues in development sandbox. The SHA-256 digest validates internal database record integrity and does not constitute a statutory PKI digital signature under Information Technology Act Section 10A.',

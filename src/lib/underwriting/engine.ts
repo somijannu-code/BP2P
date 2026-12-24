@@ -4,6 +4,9 @@
 // Conforms to RBI NBFC-P2P Directions, 2025 & Responsible Lending Conduct
 // =============================================================================
 
+import type { AuthContext } from '../auth/rbac';
+import { recordAdminAuditEvent } from '../admin/audit-logger';
+import { INCOME_EXCEPTION_EVENT, MIN_EXCEPTION_REASON, loadIncomeState } from '../income/income-state';
 import { PostgresConnectionManager } from '../../db/client';
 import { Money } from '../financial/money';
 import crypto from 'crypto';
@@ -73,7 +76,10 @@ export class UnderwritingEngine {
     const borrowerId = BigInt(app.borrower_id);
     const requestedAmountPaise = BigInt(app.requested_amount_paise);
     const requestedTenureMonths = Number(app.requested_tenure_months);
-    const monthlyIncomePaise = BigInt(app.verified_monthly_income_paise);
+    // Phase 90: the checked income if staff confirmed one, else what the borrower declared (which then needs a person to decide).
+    const income = await loadIncomeState(client, borrowerId);
+    const incomeChecked = Boolean(income?.verified);
+    const monthlyIncomePaise = income?.verifiedPaise ?? income?.declaredPaise ?? 0n;
     // Phase 71: no invented inputs. A missing bureau score means "credit report not checked"
     // (never a default score), and missing existing obligations are not assumed; either one
     // sends the application to manual review instead of an automatic decision.
@@ -137,7 +143,7 @@ export class UnderwritingEngine {
     let decision: UnderwritingDecision = 'APPROVED';
     if (knockouts.length > 0) {
       decision = 'REJECTED';
-    } else if (!bureauChecked || !obligationsKnown) {
+    } else if (!bureauChecked || !obligationsKnown || !incomeChecked) {
       // Never approve or reject on inputs that were never obtained.
       decision = 'MANUAL_REVIEW';
     } else if (scorecard.totalCreditScore < 600 || scorecard.assignedRiskGrade === 'REJECT') {
@@ -154,6 +160,10 @@ export class UnderwritingEngine {
       adverseReasons.push('Existing monthly obligations not on file. Manual review required.');
     }
 
+    if (!incomeChecked) {
+      adverseReasons.push('Income is declared by the borrower and has not been checked by staff. Manual review required.');
+    }
+
     // 7. Persist Evaluation in Database
     const evaluationUuid = crypto.randomUUID();
     const inputSnapshot = JSON.stringify({
@@ -162,6 +172,7 @@ export class UnderwritingEngine {
       existingObligationsKnown: obligationsKnown,
       affordabilityStressRateBps: AFFORDABILITY_STRESS_RATE_BPS,
       monthlyIncomePaise: monthlyIncomePaise.toString(),
+      incomeBasis: incomeChecked ? 'DOCUMENTS_CHECKED' : 'DECLARED',
       requestedAmountPaise: requestedAmountPaise.toString(),
       requestedTenureMonths,
       employmentType: app.employment_type,
@@ -284,6 +295,8 @@ export class UnderwritingEngine {
             ? 'Credit report not checked (no bureau score on file)'
             : !obligationsKnown
             ? 'Existing monthly obligations not on file'
+            : !incomeChecked
+            ? 'Income not checked by staff'
             : scorecard.totalCreditScore < 680 ? 'Score in Grade D Range (600-679)' : 'Borderline FOIR (50-55%)',
         ]
       );
@@ -326,7 +339,8 @@ export class UnderwritingEngine {
     action: 'APPROVE' | 'REJECT' | 'REQUEST_INFO',
     reviewerId: string,
     notes: string,
-    db?: any
+    db?: any,
+    options: { incomeExceptionReason?: string; reviewerRole?: string } = {}
   ): Promise<{ success: boolean; newStatus: string }> {
     const client = db || (await PostgresConnectionManager.getClient());
 
@@ -348,6 +362,20 @@ export class UnderwritingEngine {
     const borrowerId = BigInt(task.borrower_id);
 
     if (action === 'APPROVE') {
+      // Phase 90: the same rule as loan requests: no approval on an unchecked income without a recorded reason.
+      const income = await loadIncomeState(client, borrowerId);
+      if (!income?.verified) {
+        const reason = (options.incomeExceptionReason || '').trim();
+        if (reason.length < MIN_EXCEPTION_REASON) {
+          throw new Error(`INCOME_NOT_CHECKED: This borrower's income has not been checked by staff. Write why you are approving without an income check (at least ${MIN_EXCEPTION_REASON} characters).`);
+        }
+        await recordAdminAuditEvent({
+          auth: { isAuthenticated: true, role: options.reviewerRole || 'OPERATIONS', userId: reviewerId } as AuthContext,
+          actionType: INCOME_EXCEPTION_EVENT, targetEntityType: 'LOAN_APPLICATION', targetEntityId: applicationId.toString(), client,
+          details: { reason, participantId: borrowerId.toString(), declaredPaise: income?.declaredPaise?.toString() ?? null, taskId: taskId.toString() },
+        });
+        notes = `${notes} | Approved without an income check: ${reason}`;
+      }
       await client.query(
         `UPDATE manual_review_tasks
          SET status = 'APPROVED', credit_analyst_notes = $1, resolved_at = CURRENT_TIMESTAMP

@@ -2,6 +2,7 @@
 import { apiError } from '@/lib/client/api-error';
 import { useI18n } from '@/lib/i18n/client';
 import { SelectField } from '@/components/ui/SelectField';
+import ContactAndBankDetails from '@/components/account/ContactAndBankDetails';
 
 // =============================================================================
 // Bankscart Lender Profile & Investor Governance
@@ -10,6 +11,7 @@ import { SelectField } from '@/components/ui/SelectField';
 // Shows authenticated lender identity, nominee details, and exposure declarations
 // =============================================================================
 
+import { NomineeExplainer } from '@/components/lender/NomineeExplainer';
 import React, { useState, useEffect } from 'react';
 import {
   LenderPageHeader,
@@ -37,7 +39,6 @@ export default function LenderProfilePage() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   // Form states
-  const [phone, setPhone] = useState<string>('');
   const [nomineeName, setNomineeName] = useState<string>('');
   const [nomineeRelationship, setNomineeRelationship] = useState<string>('');
   const [nomineeContact, setNomineeContact] = useState<string>('');
@@ -54,7 +55,6 @@ export default function LenderProfilePage() {
         if (!data.success) throw apiError(data, "Couldn't load profile. Please try again.");
         const p = data.profile;
         setProfile(p);
-        setPhone(p.phone || '');
         setNomineeName(p.nominee?.name || '');
         setNomineeRelationship(p.nominee?.relationship || '');
         setNomineeContact(p.nominee?.contact || '');
@@ -101,7 +101,6 @@ export default function LenderProfilePage() {
         },
         credentials: 'same-origin',
         body: JSON.stringify({
-          phone,
           nomineeName,
           nomineeRelationship,
           nomineeContact,
@@ -166,9 +165,11 @@ export default function LenderProfilePage() {
         </div>
       )}
 
+      <ContactAndBankDetails kycHref="/lender/kyc" />
+
       {/* Two Columns: Verified Read-Only vs Editable Preferences */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Column: Verified Identity & Bank Account (Read-Only) */}
+        {/* Left Column: Verified Identity (Read-Only) */}
         <div className="rounded-xl border border-rule dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
           <h2 className="text-base font-semibold text-ink dark:text-white flex items-center gap-2 pb-3 border-b border-rule dark:border-slate-800">
             <ShieldCheck className="w-4 h-4 text-brand-600" aria-hidden="true" />
@@ -188,10 +189,6 @@ export default function LenderProfilePage() {
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
-              <span className="text-ink-muted">{tp('Email')}</span>
-              <span className="text-ink-soft dark:text-slate-300">{profile.email}</span>
-            </div>
-            <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
               <span className="text-ink-muted">{tp('PAN')}</span>
               <span className="font-semibold text-ink dark:text-white">
                 {profile.panMasked || 'Not verified yet'}
@@ -202,22 +199,6 @@ export default function LenderProfilePage() {
               <span className="font-semibold text-ink dark:text-white">
                 {profile.aadhaarLast4 ? `XXXX-XXXX-${profile.aadhaarLast4}` : tp('Not provided')}
               </span>
-            </div>
-            <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
-              <span className="text-ink-muted">{tp('Bank account')}</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {profile.bankAccount?.accountNumberMasked
-                  ? [profile.bankAccount?.bankName || tp('Bank account'), profile.bankAccount.accountNumberMasked, profile.bankAccount?.ifscCode ? `IFSC ${profile.bankAccount.ifscCode}` : null].filter(Boolean).join(' · ')
-                  : profile.bankAccount?.isVerified ? tp('Verified account on file') : tp('Not added yet')}
-              </span>
-            </div>
-            <div className="flex justify-between py-2 border-b border-rule dark:border-slate-800">
-              <span className="text-ink-muted">{tp('Bank account check')}</span>
-              {profile.bankAccount?.isVerified ? (
-                <span className="font-semibold text-credit">{tp("Verified (sandbox test)")}</span>
-              ) : (
-                <span className="font-semibold text-caution">{tp('Not checked yet')}</span>
-              )}
             </div>
             <div className="flex justify-between py-2">
               <span className="text-ink-muted">{tp('Net-worth certificate')}</span>
@@ -240,19 +221,9 @@ export default function LenderProfilePage() {
             <Heart className="w-4 h-4 text-rose-500" aria-hidden="true" />
             {tp('Nominee and your declarations')}
           </h2>
+          <NomineeExplainer />
 
           <form onSubmit={handleSaveProfile} className="space-y-4 text-sm">
-            <div>
-              <label htmlFor="lp-phone" className="block text-sm font-medium text-ink-soft mb-1">{tp('Mobile number')}</label>
-              <input
-                id="lp-phone"
-                type="text"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-rule dark:border-slate-800 bg-white dark:bg-slate-800 text-ink dark:text-white"
-              />
-            </div>
-
             <div>
               <label htmlFor="lp-nominee" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">{tp("Nominee's full name")}</label>
               <input

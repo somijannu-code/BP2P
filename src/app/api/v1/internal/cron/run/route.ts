@@ -2,19 +2,23 @@
 // POST /api/v1/internal/cron/run — machine trigger for the scheduled jobs (Phase 72).
 // Auth: header `x-cron-secret` must equal CRON_SECRET (constant-time compare). No cookies, so the
 // cookie CSRF check does not apply. CRON_SECRET unset → 503 (scheduling not set up).
-// Body: { job: 'DAILY' }                → listing expiry, T+1 pay-in sweep, daily overdue check, customer reminders, then month-end portfolio snapshot
-//       { job: 'UN_SANCTIONS_REFRESH' } → weekly UN list reload (or either daily job by name)
+// Body: { job: 'DAILY' }                → listing expiry, T+1 pay-in sweep, daily overdue check, customer reminders, KYC refresh reminders, complaint deadlines, monthly lender statements (1st to 3rd only), then month-end portfolio snapshot
+//       { job: 'UN_SANCTIONS_REFRESH' } → weekly UN list reload, then customers are checked again (or any job by name)
 // Jobs are idempotent per business date; repeated calls are safe. Audited as SYSTEM.
 // See docs/operations/SCHEDULED_JOBS.md.
 // =============================================================================
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual, createHash } from 'crypto';
 import { PostgresConnectionManager } from '@/db/client';
-import { runJob, isKnownJob, JobName } from '@/lib/jobs/job-runner';
+import { runJob, isKnownJob, JobName, UN_SANCTIONS_REFRESH_JOB } from '@/lib/jobs/job-runner';
 import { LENDER_PAYIN_SWEEP_JOB } from '@/lib/jobs/lender-payin-sweep-job';
 import { DAILY_DELINQUENCY_JOB } from '@/lib/jobs/daily-delinquency-job';
 import { CUSTOMER_REMINDERS_JOB } from '@/lib/jobs/customer-reminders-job';
 import { PORTFOLIO_SNAPSHOT_JOB } from '@/lib/jobs/portfolio-snapshot-job';
+import { CUSTOMER_RESCREENING_JOB } from '@/lib/compliance/rescreening';
+import { KYC_REFRESH_REMINDERS_JOB } from '@/lib/compliance/kyc-refresh';
+import { COMPLAINT_DEADLINES_JOB } from '@/lib/jobs/complaint-deadlines-job';
+import { LENDER_STATEMENTS_JOB } from '@/lib/jobs/lender-statements-job';
 import { LISTING_EXPIRY_JOB } from '@/lib/jobs/listing-expiry-job';
 
 export const dynamic = 'force-dynamic';
@@ -37,7 +41,10 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const requested = String(body.job || '').toUpperCase();
   const jobs: JobName[] =
-    requested === 'DAILY' ? [LISTING_EXPIRY_JOB, LENDER_PAYIN_SWEEP_JOB, DAILY_DELINQUENCY_JOB, CUSTOMER_REMINDERS_JOB, PORTFOLIO_SNAPSHOT_JOB] as JobName[] : isKnownJob(requested) ? [requested] : [];
+    requested === 'DAILY' ? [LISTING_EXPIRY_JOB, LENDER_PAYIN_SWEEP_JOB, DAILY_DELINQUENCY_JOB, CUSTOMER_REMINDERS_JOB, KYC_REFRESH_REMINDERS_JOB, COMPLAINT_DEADLINES_JOB, LENDER_STATEMENTS_JOB, PORTFOLIO_SNAPSHOT_JOB] as JobName[]
+    // Customers are checked again straight after the weekly reload, while the lists are fresh enough to use.
+    : requested === UN_SANCTIONS_REFRESH_JOB ? [UN_SANCTIONS_REFRESH_JOB, CUSTOMER_RESCREENING_JOB]
+    : isKnownJob(requested) ? [requested] : [];
   if (!jobs.length) {
     return NextResponse.json({ success: false, code: 'INVALID_INPUT', error: 'job must be DAILY or a known job name.' }, { status: 400 });
   }

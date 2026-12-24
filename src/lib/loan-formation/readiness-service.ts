@@ -260,7 +260,8 @@ export class LoanFormationReadinessService {
       borrowerEligibility = await ParticipantEligibilityService.evaluateBorrowerEligibility(
         BigInt(borrowerId),
         'LOAN_FORMATION_READINESS',
-        db
+        db,
+        { loanRequestId: String(loanRequestId) }
       );
     } catch (err: any) {
       borrowerEligibility = {

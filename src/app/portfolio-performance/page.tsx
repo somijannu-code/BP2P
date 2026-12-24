@@ -7,11 +7,13 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
+import { PublicLinks } from '@/components/public/PublicLinks';
+import { publicMetadata } from '@/lib/public/pages';
 import { PostgresConnectionManager } from '@/db/client';
 import { portfolioPerformance, RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/portfolio-performance';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Portfolio performance | Bankscart' };
+export const generateMetadata = (): Metadata => publicMetadata('/portfolio-performance');
 
 const rs = (paise: string) => {
   const r = Number(paise || 0) / 100;
@@ -190,7 +192,8 @@ export default async function PortfolioPerformancePage() {
       )}
 
       <footer className="border-t border-rule pt-4 text-xs leading-relaxed text-ink-muted dark:border-slate-800">
-        <p>{REGISTERED_NAME_LINE}</p>
+        <PublicLinks lang="en" here="/portfolio-performance" />
+        <p className="mt-2">{REGISTERED_NAME_LINE}</p>
         <p className="mt-1">{RBI_CAVEAT}</p>
       </footer>
     </main>

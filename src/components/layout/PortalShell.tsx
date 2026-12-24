@@ -55,6 +55,8 @@ export interface PortalShellProps {
   signingOut?: boolean;
   /** Phase 75: show the English / हिन्दी switch (customer portals only). */
   showLanguageSwitch?: boolean;
+  /** Phase 95: the staff console's search, shown in the header. */
+  headerSearch?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -175,10 +177,11 @@ export function PortalShell({
   onSignOut,
   signingOut = false,
   showLanguageSwitch = false,
+  headerSearch,
   children,
 }: PortalShellProps) {
   const pathname = usePathname();
-  const { t, lang } = useI18n();
+  const { t, tp, lang } = useI18n();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -294,6 +297,7 @@ export function PortalShell({
             </Link>
           </div>
           <div className="flex items-center gap-2">
+            {headerSearch}
             {userLabel && <span className="hidden lg:inline text-sm text-[var(--bkc-muted)]">{userLabel}</span>}
             {notificationsHref && (
               <Link
@@ -453,6 +457,9 @@ export function PortalShell({
               <Link href="/portfolio-performance" className="font-medium text-brand-700 hover:underline dark:text-brand-300">{t('shell.portfolioPerformance')}</Link>
               {' · '}
               <Link href="/help" className="font-medium text-brand-700 hover:underline dark:text-brand-300">{t('shell.helpCentre')}</Link>
+              {[['/terms', 'Terms of service'], ['/privacy', 'Privacy notice'], ['/contact', 'Contact and complaints']].map(([href, label]) => (
+                <React.Fragment key={href}>{' · '}<Link href={href} className="font-medium text-brand-700 hover:underline dark:text-brand-300">{tp(label)}</Link></React.Fragment>
+              ))}
             </p>
           </footer>
         </main>

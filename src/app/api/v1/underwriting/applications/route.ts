@@ -5,6 +5,7 @@
 // Phase 19: Borrower Underwriting, Credit Assessment & Rule Engine Foundation
 // =============================================================================
 
+import { pausedResponse } from '@/lib/compliance/account-block-http';
 import { internalErrorMessage, redactInternal } from '@/lib/http/safe-error';
 import { NextRequest, NextResponse } from 'next/server';
 import { parsePositivePaise } from '@/lib/financial/parse-paise';
@@ -125,6 +126,8 @@ export async function POST(req: NextRequest) {
       assessment: serializeWithBigInt(result.assessment),
     });
   } catch (err: any) {
+    const paused = pausedResponse(err);
+    if (paused) return paused;
     const msg = err.message || 'Failed to submit application';
     const isClientError =
       msg.includes('Validation Error') ||

@@ -13,6 +13,7 @@ import { POST as requestDisbursement } from '../../src/app/api/v1/operations/dis
 import { POST as approveDisbursement } from '../../src/app/api/v1/operations/disbursements/[id]/approve/route';
 import { POST as executeDisbursement } from '../../src/app/api/v1/operations/disbursements/[id]/execute/route';
 import { istBusinessDate, addCalendarMonths } from '../../src/lib/servicing/date-utils';
+import { indiaDate } from '../../src/lib/time/india-date';
 import { GET as getSchedule } from '../../src/app/api/v1/servicing/schedules/[id]/route';
 import { POST as simulatePayment } from '../../src/app/api/v1/servicing/payments/simulate/route';
 import { POST as reversePayment } from '../../src/app/api/v1/servicing/payments/[id]/reverse/route';
@@ -67,7 +68,7 @@ async function servicing(ctx: ReadyAgreementContext) {
   const exe = await call(executeDisbursement, `${dPath}/${disbId}/execute`, checker.token, {}, { id: disbId });
   const disb = (await db.query('SELECT * FROM p2p_disbursements WHERE id = $1;', [disbId])).rows[0];
   const agAfter = (await db.query('SELECT status, principal_amount_paise, origination_fee_paise FROM p2p_loan_agreements WHERE id = $1;', [agreementId])).rows[0];
-  const valueDate = disb?.value_date instanceof Date ? disb.value_date.toISOString().slice(0, 10) : String(disb?.value_date || '').slice(0, 10);
+  const valueDate = (indiaDate(disb?.value_date) || '');
   rec.step('DISBURSEMENT_SETTLED_AGREEMENT_DISBURSED', exe.status === 200 && disb?.status === 'SETTLED' && agAfter?.status === 'DISBURSED' && valueDate === istBusinessDate() && !!disb?.simulation_marker,
     { status: exe.status, disbursement: disb?.status, agreement: agAfter?.status, valueDate, error: exe.json?.error });
   const debits = (await db.query('SELECT amount_paise, funding_status FROM p2p_disbursement_lender_debits WHERE disbursement_id = $1;', [disbId])).rows;
@@ -110,8 +111,8 @@ async function servicing(ctx: ReadyAgreementContext) {
     firstDue: inst[0]?.due_date, lastClosing: inst[inst.length - 1]?.closing_principal_paise,
   });
 
-  const firstDue = inst[0]?.due_date instanceof Date ? inst[0].due_date.toISOString().slice(0, 10) : String(inst[0]?.due_date || '').slice(0, 10);
-  const lastDue = inst[inst.length - 1]?.due_date instanceof Date ? inst[inst.length - 1].due_date.toISOString().slice(0, 10) : String(inst[inst.length - 1]?.due_date || '').slice(0, 10);
+  const firstDue = (indiaDate(inst[0]?.due_date) || '');
+  const lastDue = (indiaDate(inst[inst.length - 1]?.due_date) || '');
   rec.step('SCHEDULE_ANCHORED_TO_VALUE_DATE', firstDue === addCalendarMonths(valueDate, 1) && lastDue === addCalendarMonths(valueDate, inst.length), { valueDate, firstDue, lastDue });
 
   const replay = await call(generateSchedule, genPath, maker.token, { agreementId });
@@ -199,7 +200,7 @@ async function servicing(ctx: ReadyAgreementContext) {
 
   // ---- Delinquency: evaluate 35 days after EMI 2 is due → EMI 2 overdue with DPD 35 -------------------------
   // Phase 85: scoped to this agreement, so a future what-if date never touches other sandbox loans on Neon.
-  const asOfDate = addDays(String(i2.due_date instanceof Date ? i2.due_date.toISOString().slice(0, 10) : i2.due_date).slice(0, 10), 35);
+  const asOfDate = addDays(indiaDate(i2.due_date) || '', 35);
   const dq = await call(evaluateDelinquency, '/api/v1/servicing/delinquency/evaluate', maker.token, { asOfDate, agreementId });
   const i2Dq = (await db.query('SELECT status, dpd, dpd_bucket FROM p2p_repayment_installments WHERE id = $1;', [i2.id])).rows[0];
   const i1Dq = (await db.query('SELECT status, dpd FROM p2p_repayment_installments WHERE id = $1;', [i1.id])).rows[0];

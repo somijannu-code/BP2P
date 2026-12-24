@@ -97,6 +97,7 @@ export default function BorrowerEligibilityPage() {
             </div>
             <input
               type="range"
+              aria-label={tp('Net Monthly In-Hand Income')}
               min="15000"
               max="500000"
               step="5000"
@@ -120,6 +121,7 @@ export default function BorrowerEligibilityPage() {
             </div>
             <input
               type="range"
+              aria-label={tp('Existing Monthly EMI Outflow')}
               min="0"
               max="200000"
               step="2000"
@@ -143,6 +145,7 @@ export default function BorrowerEligibilityPage() {
             </div>
             <input
               type="range"
+              aria-label={tp('Amount you want')}
               min="25000"
               max="1000000"
               step="10000"
@@ -166,6 +169,7 @@ export default function BorrowerEligibilityPage() {
             </div>
             <input
               type="range"
+              aria-label={tp('Repay over')}
               min="6"
               max="36"
               step="6"

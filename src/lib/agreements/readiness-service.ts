@@ -130,7 +130,8 @@ export class PreDisbursementReadinessService {
       const borrowerEligibility = await ParticipantEligibilityService.evaluateBorrowerEligibility(
         BigInt(agreement.borrower_id),
         'LOAN_FORMATION_READINESS',
-        client
+        client,
+        { loanRequestId: agreement.loan_request_id ? String(agreement.loan_request_id) : null }
       );
       gate2Passed = borrowerEligibility.isEligible;
       gate2Evidence = `decision_uuid=${borrowerEligibility.decisionUuid}, outcome=${borrowerEligibility.decisionOutcome}`;

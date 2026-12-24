@@ -124,6 +124,7 @@ export default function BorrowerNotificationsPage() {
             <button type="button"
               onClick={fetchNotifications}
               disabled={loading}
+              aria-label={tp('Refresh')}
               className="p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[var(--bkc-primary)]' : ''}`} />
@@ -152,7 +153,7 @@ export default function BorrowerNotificationsPage() {
       </div>
 
       {loading ? (
-        <div className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
+        <div aria-busy="true" className="p-12 text-center text-slate-500 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
           <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[var(--bkc-primary)] mb-2" />
           <p className="text-xs font-semibold">{tp('Checking notifications...')}</p>
         </div>

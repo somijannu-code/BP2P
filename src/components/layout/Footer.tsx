@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/Badge';
 import { RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/rbi-disclosures';
 import { BankscartLogo } from '../brand/BankscartLogo';
 import { LegalPhrase, useI18n } from '@/lib/i18n/client';
+import { PUBLIC_PAGES } from '@/lib/public/pages';
 
 // Public grievance contact; set NEXT_PUBLIC_GRIEVANCE_EMAIL (mirrors GRIEVANCE_EMAIL) before launch.
 const GRIEVANCE_EMAIL = (process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL || '').trim();
@@ -41,17 +42,22 @@ export function Footer({ openGrievance }: FooterProps) {
             <Badge variant="warning" size="sm" dot className="whitespace-nowrap">
               {tp('Sandbox preview — no real money')}
             </Badge>
-            <Link href="/portfolio-performance" className="whitespace-nowrap font-medium text-brand-700 hover:underline dark:text-brand-400">
-              {tp('Portfolio performance')}
-            </Link>
-            <Link href="/help" className="whitespace-nowrap font-medium text-brand-700 hover:underline dark:text-brand-400">
-              {tp('Help centre')}
-            </Link>
             <Link href="/login" className="whitespace-nowrap text-ink-muted hover:text-ink hover:underline dark:text-slate-400">
               {tp('Staff sign in')}
             </Link>
           </div>
         </div>
+
+        {/* Phase 94: every public page, from one list (RBI NBFC-P2P Directions, 2025, paragraphs 40(3) and 45). */}
+        <nav aria-label={tp('About Bankscart')}>
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 border-y border-rule py-3 text-sm dark:border-slate-800">
+            {PUBLIC_PAGES.filter((x) => x.footer).map((x) => (
+              <li key={x.path}>
+                <Link href={x.path} className="inline-block py-1 font-medium text-brand-700 hover:underline dark:text-brand-400">{tp(x.footer!)}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
 
         <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
           <section aria-labelledby="footer-complaints" className="space-y-3">
@@ -90,7 +96,7 @@ export function Footer({ openGrievance }: FooterProps) {
               {tp('If we don\'t resolve it')}
             </h2>
             <p className="text-ink-soft dark:text-slate-300">
-              <LegalPhrase text={'If we haven\'t resolved your complaint within one month, or you\'re not satisfied, you can go to the Officer-in-Charge of the RBI Regional Office. If your complaint is eligible, you can also use the Reserve Bank – Integrated Ombudsman Scheme, 2021.'} />
+              <LegalPhrase text={'If we haven\'t resolved your complaint within one month, or you\'re not satisfied, you can go to the Officer-in-Charge of the RBI Regional Office. If your complaint is eligible, you can also use the Reserve Bank – Integrated Ombudsman Scheme, 2026.'} />
             </p>
             <dl className="space-y-1.5 text-xs">
               <Row label={tp('Online')}>

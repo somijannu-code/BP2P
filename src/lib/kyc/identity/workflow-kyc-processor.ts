@@ -294,10 +294,13 @@ async function ensureKycInProgress(db: Db, participantId: string): Promise<{ id:
 }
 
 /** Sanctions + PEP on the verified name, then the single KYC finalisation rule. */
-async function finalise(db: Db, participantId: string, idv: IdentityVerificationOutcome, fallbackName: string | null): Promise<string> {
+async function finalise(db: Db, participantId: string, idv: IdentityVerificationOutcome, fallbackName: string | null, staffCleared = false): Promise<string> {
   const app = await ensureKycInProgress(db, participantId);
   if (!app) return 'PENDING';
-  if (['RESTRICTED', 'SUSPENDED', 'CLOSED', 'EDD_PENDING', 'EDD_IN_PROGRESS'].includes(app.status)) return app.status; // left to staff
+  // Phase 93: a staff re-check closed the last open case, so nobody else would ever move the customer on.
+  if (staffCleared && app.status === 'EDD_PENDING') {
+    await OnboardingLifecycleManager.transitionStatus(app.id, 'EDD_IN_PROGRESS' as any, 'Identity re-checked by staff', undefined, db);
+  } else if (['RESTRICTED', 'SUSPENDED', 'CLOSED', 'EDD_PENDING', 'EDD_IN_PROGRESS'].includes(app.status)) return app.status; // left to staff
   const name = idv.identity?.fullLegalName || fallbackName;
   if (!name) {
     if (app.status !== 'KYC_REVIEW_REQUIRED' && app.status !== 'KYC_VERIFIED') {
@@ -488,7 +491,7 @@ export class WorkflowKycProcessor {
         )
       ).rows[0]?.n || 0
     );
-    if (idv.decision === 'AUTO_VERIFIED' && openCases === 0) kycStatus = await finalise(db, params.participantId, idv, profileName);
+    if (idv.decision === 'AUTO_VERIFIED' && openCases === 0) kycStatus = await finalise(db, params.participantId, idv, profileName, caseClosed);
     else {
       const cur = await db.query(`SELECT status FROM customer_onboarding_applications WHERE participant_id = $1 ORDER BY updated_at DESC NULLS LAST LIMIT 1;`, [params.participantId]);
       kycStatus = String(cur.rows[0]?.status || 'KYC_REVIEW_REQUIRED');
