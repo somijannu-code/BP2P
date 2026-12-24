@@ -1983,6 +1983,15 @@ export const PHRASES_HI: Record<string, string> = {
   'File attached securely.': 'फ़ाइल सुरक्षित रूप से जोड़ दी गई।',
   'Attachments': 'संलग्न फ़ाइलें',
   'Uploading…': 'अपलोड हो रहा है…',
+  // Public grievance sign-in prompt & agreement action buttons.
+  'Please sign in to submit a complaint.': 'शिकायत दर्ज करने के लिए कृपया साइन इन करें।',
+  'Sign in to raise or track a complaint': 'शिकायत दर्ज करने या ट्रैक करने के लिए साइन इन करें',
+  'Complaints are linked to your verified account so our Grievance Redressal Officer can reply securely and track the 30-day resolution limit.': 'शिकायतें आपके सत्यापित खाते से जुड़ी होती हैं ताकि हमारे शिकायत निवारण अधिकारी सुरक्षित रूप से जवाब दे सकें और 30 दिन की समाधान सीमा को ट्रैक कर सकें।',
+  'Sign in to continue': 'आगे बढ़ने के लिए साइन इन करें',
+  'Publish for Acceptance': 'स्वीकृति के लिए प्रकाशित करें',
+  'Evaluate Pre-Disbursement Readiness': 'संवितरण-पूर्व तैयारी की जाँच करें',
+  'Invalidate & Generate New Version': 'अमान्य करें और नया संस्करण बनाएँ',
+  'Run Evaluation Now': 'अभी मूल्यांकन चलाएँ',
   'Attach file': 'फ़ाइल जोड़ें',
 };
 

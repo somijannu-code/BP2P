@@ -21,14 +21,9 @@ import {
 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { humanizeCode } from '@/lib/ui/format';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
-export function getLenderCsrfHeaders(): Record<string, string> {
-  if (typeof document === 'undefined') return {};
-  const match =
-    document.cookie.match(/(?:^|;\s*)bankscart_csrf=([^;]+)/) ||
-    document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
-  return match ? { 'x-csrf-token': match[1] } : {};
-}
+export const getLenderCsrfHeaders = csrfHeaders;
 
 // -----------------------------------------------------------------------------
 // 1. Lender Page Header

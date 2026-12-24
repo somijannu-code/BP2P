@@ -8,6 +8,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
+import { useI18n } from '@/lib/i18n/client';
 
 export interface AgreementData {
   id: string;
@@ -59,6 +60,7 @@ export function LoanAgreementManagementConsole({
   agreementId: string;
   userRole?: string;
 }) {
+  const { tp } = useI18n();
   const [agreement, setAgreement] = useState<AgreementData | null>(null);
   const [activeVersion, setActiveVersion] = useState<VersionData | null>(null);
   const [versionHistory, setVersionHistory] = useState<VersionData[]>([]);
@@ -293,7 +295,7 @@ export function LoanAgreementManagementConsole({
               disabled={actionLoading}
               className="px-4 py-2 bg-[var(--bkc-primary)] hover:bg-[var(--bkc-primary-hover)] text-white text-sm font-medium rounded shadow-sm transition disabled:opacity-50"
             >
-              Publish for Acceptance
+              {tp('Publish for Acceptance')}
             </button>
           )}
 
@@ -303,7 +305,7 @@ export function LoanAgreementManagementConsole({
               disabled={actionLoading}
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded shadow-sm transition disabled:opacity-50"
             >
-              Evaluate Pre-Disbursement Readiness
+              {tp('Evaluate Pre-Disbursement Readiness')}
             </button>
           )}
         </div>
@@ -451,7 +453,7 @@ export function LoanAgreementManagementConsole({
                 disabled={actionLoading || reviseReason.trim().length < 10}
                 className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium rounded transition disabled:opacity-50"
               >
-                Invalidate & Generate New Version
+                {tp('Invalidate & Generate New Version')}
               </button>
             </div>
           </div>
@@ -633,7 +635,7 @@ export function LoanAgreementManagementConsole({
               disabled={actionLoading}
               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded"
             >
-              Run Evaluation Now
+              {tp('Run Evaluation Now')}
             </button>
           </div>
 

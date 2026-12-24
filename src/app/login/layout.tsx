@@ -5,7 +5,7 @@ import { LanguageProvider } from '@/lib/i18n/client';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'Sign In | Bankscart',
+  title: 'Sign in | Bankscart',
   robots: { index: false, follow: false },
 };
 

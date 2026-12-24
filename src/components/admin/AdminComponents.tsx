@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { AlertTriangle, ChevronRight, Lock, RefreshCw } from 'lucide-react';
 import { statusLabel } from '@/lib/ui/format';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 // Phase 66: plain words for the system codes staff see most. Anything not listed falls back
 // to humanizeCode ("UNDERWRITING_REVIEW" → "Underwriting review"). Display only — codes sent
@@ -123,14 +124,7 @@ export function adminLabel(code?: string | null): string {
   return ADMIN_LABELS[c.toUpperCase()] || statusLabel(c);
 }
 
-export function getAdminCsrfHeaders(): Record<string, string> {
-  if (typeof document === 'undefined') return {};
-  const match =
-    document.cookie.match(/(?:^|;\s*)bankscart_csrf=([^;]+)/) ||
-    document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
-  if (!match) return {};
-  return { 'x-csrf-token': decodeURIComponent(match[1]) };
-}
+export const getAdminCsrfHeaders = csrfHeaders;
 
 export function AdminPageHeader({
   title,

@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/Badge';
 import VerificationDashboard from './VerificationDashboard';
 import { AgreeToTerms } from '@/components/ui/TermsConsent';
 import { OnboardingProgress } from './OnboardingJourney';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 export type OnboardingScreen =
   | 'ENTRY'
@@ -57,15 +58,6 @@ interface CustomerOnboardingFlowProps {
   onCompleted?: () => void;
   onCancel?: () => void;
 }
-
-// Helper to extract CSRF token from cookies
-const getCsrfHeader = (): Record<string, string> => {
-  if (typeof document === 'undefined') return {};
-  const match =
-    document.cookie.match(/(?:^|;\s*)bankscart_csrf=([^;]+)/) ||
-    document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
-  return match ? { 'x-csrf-token': match[1] } : {};
-};
 
 export function CustomerOnboardingFlow({
   initialRole,
@@ -150,7 +142,7 @@ export function CustomerOnboardingFlow({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...getCsrfHeader(),
+          ...csrfHeaders(),
         },
         credentials: 'same-origin',
         body: JSON.stringify({
@@ -198,7 +190,7 @@ export function CustomerOnboardingFlow({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...getCsrfHeader(),
+          ...csrfHeaders(),
         },
         credentials: 'same-origin',
         body: JSON.stringify({ token: tokenToVerify }),
@@ -251,7 +243,7 @@ export function CustomerOnboardingFlow({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...getCsrfHeader(),
+          ...csrfHeaders(),
         },
         credentials: 'same-origin',
         body: JSON.stringify({ email }),
@@ -305,7 +297,7 @@ export function CustomerOnboardingFlow({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...getCsrfHeader(),
+          ...csrfHeaders(),
         },
         credentials: 'same-origin',
         body: JSON.stringify({
@@ -399,7 +391,7 @@ export function CustomerOnboardingFlow({
           href="/login"
           className="font-bold text-brand-600 dark:text-brand-400 hover:underline"
         >
-          {tp("Sign In")}
+          {tp('Sign in')}
         </Link>
       </div>
     </div>
@@ -506,7 +498,7 @@ export function CustomerOnboardingFlow({
       <div className="text-center pt-2 text-xs text-slate-500">
         {tp('Already registered?')}{' '}
         <Link href="/login" className="font-bold text-brand-600 dark:text-brand-400 hover:underline">
-          {tp('Sign In')}
+          {tp('Sign in')}
         </Link>
       </div>
     </div>

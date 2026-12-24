@@ -4,7 +4,8 @@ import { errorTextInUiLang } from '@/lib/ui/friendly-error';
 import { statusLabel } from '@/lib/ui/format';
 import { useI18n, LegalPhrase } from '@/lib/i18n/client';
 import React, { useState, useEffect } from 'react';
-import { ShieldAlert, CheckCircle2, Clock, HelpCircle, AlertCircle, FileText, X } from 'lucide-react';
+import Link from 'next/link';
+import { CheckCircle2, AlertCircle, FileText } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -22,10 +23,10 @@ interface CustomerGrievanceModalProps {
 export function CustomerGrievanceModal({
   isOpen,
   onClose,
-  participantId = 101,
   participantRole,
 }: CustomerGrievanceModalProps) {
   const { tp } = useI18n();
+  const isPublic = participantRole === 'PUBLIC';
   const [activeTab, setActiveTab] = useState<'NEW' | 'HISTORY'>('NEW');
   const [category, setCategory] = useState<string>('DISPUTED_CHARGES');
   const [subject, setSubject] = useState<string>('');
@@ -62,13 +63,17 @@ export function CustomerGrievanceModal({
   };
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !isPublic) {
       fetchTicketsRequest();
     }
-  }, [isOpen]);
+  }, [isOpen, isPublic]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPublic) {
+      setErrorMsg(tp('Please sign in to submit a complaint.'));
+      return;
+    }
     if (!subject.trim() || !description.trim()) {
       setErrorMsg('Please provide both subject and detailed description.');
       return;
@@ -145,6 +150,38 @@ export function CustomerGrievanceModal({
           </TermsLink>
         </div>
 
+        {isPublic ? (
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-6 text-center space-y-4">
+            <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+              {tp('Sign in to raise or track a complaint')}
+            </h4>
+            <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
+              {tp('Complaints are linked to your verified account so our Grievance Redressal Officer can reply securely and track the 30-day resolution limit.')}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <Link
+                href="/login"
+                onClick={onClose}
+                className="inline-flex items-center justify-center px-4 py-2 rounded-lg text-xs font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors"
+              >
+                {tp('Sign in to continue')}
+              </Link>
+              <Link
+                href="/help"
+                onClick={onClose}
+                className="inline-flex items-center justify-center px-4 py-2 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors"
+              >
+                {tp('Visit help centre')}
+              </Link>
+            </div>
+            <div className="pt-1">
+              <Button variant="ghost" size="sm" type="button" onClick={onClose}>
+                {tp('Close')}
+              </Button>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Tab Switcher */}
         <div className="flex border-b border-slate-200 dark:border-slate-800 text-xs">
           <button
@@ -355,6 +392,8 @@ export function CustomerGrievanceModal({
               </div>
             )}
           </div>
+        )}
+        </>
         )}
       </div>
     </Modal>

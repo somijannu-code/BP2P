@@ -28,19 +28,14 @@ import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { AgreeToTerms, TermsLink } from '@/components/ui/TermsConsent';
 import { formatInr } from '@/lib/ui/format';
 
+import { csrfHeaders } from '@/lib/client/csrf-headers';
+
 export interface LenderCommitmentWorkflowModalProps {
   isOpen: boolean;
   onClose: () => void;
   listing: any;
   initialAmountRupees?: number;
   onCommitmentSuccess?: () => void;
-}
-
-function getCsrfHeaders(): Record<string, string> {
-  if (typeof document === 'undefined') return {};
-  const match = document.cookie.match(/(?:^|;\s*)bankscart_csrf=([^;]+)/) ||
-                document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
-  return match ? { 'x-csrf-token': match[1] } : {};
 }
 
 export function LenderCommitmentWorkflowModal({
@@ -121,7 +116,7 @@ export function LenderCommitmentWorkflowModal({
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          ...getCsrfHeaders(),
+          ...csrfHeaders(),
         },
         body: JSON.stringify({
           marketplaceListingId: listing.id,
@@ -168,7 +163,7 @@ export function LenderCommitmentWorkflowModal({
         headers: { 
           'Content-Type': 'application/json',
           'X-Idempotency-Key': idempotencyKey,
-          ...getCsrfHeaders(),
+          ...csrfHeaders(),
         },
         body: JSON.stringify({
           marketplaceListingId: listing.id,
@@ -190,7 +185,7 @@ export function LenderCommitmentWorkflowModal({
         headers: { 
           'Content-Type': 'application/json',
           'X-Idempotency-Key': `${idempotencyKey}_confirm`,
-          ...getCsrfHeaders(),
+          ...csrfHeaders(),
         },
         body: JSON.stringify({
           affirmativeBorrowerSelectionConsent: true,

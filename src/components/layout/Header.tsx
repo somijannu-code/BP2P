@@ -7,6 +7,7 @@
 // =============================================================================
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { Menu, X, Sun, Moon, HelpCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -97,12 +98,12 @@ export function Header({ activeTab, setActiveTab, openGrievance }: HeaderProps) 
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5">
-            <a
+            <Link
               href="/login"
               className="hidden sm:inline-flex items-center whitespace-nowrap text-sm font-semibold px-3 py-1.5 min-h-[36px] rounded-lg text-ink dark:text-slate-200 hover:bg-paper dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
               {tp('Sign in')}
-            </a>
+            </Link>
             <Button variant="brand" size="sm" onClick={() => { setMenuOpen(false); setActiveTab('onboarding_flow'); }} className="whitespace-nowrap text-sm font-semibold px-4 py-1.5 min-h-[36px] shadow-sm shadow-brand-600/20">
               {tp('Get started')}
             </Button>
@@ -144,9 +145,9 @@ export function Header({ activeTab, setActiveTab, openGrievance }: HeaderProps) 
                 {tp(s.label)}
               </a>
             ))}
-            <a href="/portfolio-performance" className="px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">{tp('Portfolio performance')}</a>
-            <a href="/help" className="px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">{tp('Help centre')}</a>
-            <a href="/login" className="px-2 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">{tp('Sign in')}</a>
+            <Link href="/portfolio-performance" onClick={() => setMenuOpen(false)} className="px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">{tp('Portfolio performance')}</Link>
+            <Link href="/help" onClick={() => setMenuOpen(false)} className="px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">{tp('Help centre')}</Link>
+            <Link href="/login" onClick={() => setMenuOpen(false)} className="px-2 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">{tp('Sign in')}</Link>
             {openGrievance && (
               <button type="button" onClick={() => { setMenuOpen(false); openGrievance(); }} className="text-left px-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
                 {tp('Help and grievances')}

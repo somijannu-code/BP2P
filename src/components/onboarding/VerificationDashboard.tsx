@@ -59,19 +59,12 @@ interface VerificationOverviewData {
   disclaimer: string;
 }
 
+import { csrfHeaders as getCsrfHeader } from '@/lib/client/csrf-headers';
+
 interface VerificationDashboardProps {
   onBack?: () => void;
   onComplete?: () => void;
 }
-
-// Helper to extract CSRF token from browser cookies
-const getCsrfHeader = (): Record<string, string> => {
-  if (typeof document === 'undefined') return {};
-  const match =
-    document.cookie.match(/(?:^|;\s*)bankscart_csrf=([^;]+)/) ||
-    document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
-  return match ? { 'x-csrf-token': match[1] } : {};
-};
 
 export default function VerificationDashboard({ onBack, onComplete }: VerificationDashboardProps) {
   const { tp, tpv, lang } = useI18n();

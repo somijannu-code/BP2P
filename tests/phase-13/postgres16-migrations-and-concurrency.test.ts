@@ -65,13 +65,16 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
     const migrationsDir = path.join(process.cwd(), 'src/db/migrations');
 
     // =========================================================================
-    // PART 1: FRESH MIGRATION (001-015) & LEAST-PRIVILEGE ROLE VERIFICATION
+    // PART 1: FRESH MIGRATION (ALL SQL) & LEAST-PRIVILEGE ROLE VERIFICATION
     // =========================================================================
-    console.log('--- Part 1: Fresh Install (001-015), Checksums & Least-Privilege Roles ---');
+    const allMigrationFiles = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
+    const firstMigrationVersion = allMigrationFiles[0].slice(0, 3);
+    const lastMigrationVersion = allMigrationFiles[allMigrationFiles.length - 1].slice(0, 3);
+    console.log(`--- Part 1: Fresh Install (${firstMigrationVersion}-${lastMigrationVersion}), Checksums & Least-Privilege Roles ---`);
 
     const freshDb = await harness.recreateDatabase('lendenclub_fresh_verify');
 
-    await test('PG16-B1: Fresh standalone PG16 applies migrations 001-015 via migrator role and is idempotent on re-run', async () => {
+    await test(`PG16-B1: Fresh standalone PG16 applies migrations ${firstMigrationVersion}-${lastMigrationVersion} via migrator role and is idempotent on re-run`, async () => {
       const migClient = new Client({ connectionString: freshDb.migratorUrl });
       await migClient.connect();
       try {
@@ -80,7 +83,11 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
           migrationsDir
         );
         const appliedFirst = await runner.migrate();
-        assert.strictEqual(appliedFirst.length, 20, `Expected 20 migrations, got ${appliedFirst.length}`);
+        assert.strictEqual(
+          appliedFirst.length,
+          allMigrationFiles.length,
+          `Expected ${allMigrationFiles.length} migrations, got ${appliedFirst.length}`
+        );
 
         const appliedSecond = await runner.migrate();
         assert.strictEqual(appliedSecond.length, 0, 'Idempotent re-run must apply 0 migrations');
@@ -88,15 +95,13 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
         const recs = await migClient.query<{ version: string; checksum: string }>(
           'SELECT version, checksum FROM schema_migrations ORDER BY version ASC;'
         );
-        assert.strictEqual(recs.rows.length, 20);
-        assert.strictEqual(recs.rows[0].version, '001');
-        assert.strictEqual(recs.rows[13].version, '014');
-        assert.strictEqual(recs.rows[14].version, '015');
-        assert.strictEqual(recs.rows[15].version, '016');
-        assert.strictEqual(recs.rows[16].version, '017');
-        assert.strictEqual(recs.rows[17].version, '018');
-        assert.strictEqual(recs.rows[18].version, '019');
-        assert.strictEqual(recs.rows[19].version, '020');
+        assert.strictEqual(recs.rows.length, allMigrationFiles.length);
+        assert.strictEqual(recs.rows[0].version, firstMigrationVersion);
+        assert.strictEqual(recs.rows[recs.rows.length - 1].version, lastMigrationVersion);
+        assert.deepStrictEqual(
+          recs.rows.map((r) => r.version),
+          allMigrationFiles.map((f) => f.slice(0, 3))
+        );
       } finally {
         await migClient.end();
       }
@@ -128,7 +133,7 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
       }
     });
 
-    await test('PG16-B3: Upgrade path (001-013 -> existing data -> 014 -> 015) preserves checksums & existing rows', async () => {
+    await test(`PG16-B3: Upgrade path (001-013 -> existing data -> 014-${lastMigrationVersion}) preserves checksums & existing rows`, async () => {
       const upgDb = await harness.recreateDatabase('lendenclub_upgrade_verify');
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ldc-mig-upg-'));
 
@@ -158,12 +163,7 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
           migrationsDir
         );
         const newlyApplied = await runnerFull.migrate();
-        assert.deepStrictEqual(newlyApplied, [
-          '014_consent_defaults_and_audit_remediation.sql',
-          '015_staging_auth_and_sessions.sql',
-          '016_notification_delivery_and_reconciliation.sql',
-          '017_external_providers_and_telemetry.sql',
-        ]);
+        assert.deepStrictEqual(newlyApplied, allFiles.slice(13));
 
         const preserved = await migClient.query<{ email: string }>(
           'SELECT email FROM participants WHERE id = 701;'
@@ -191,8 +191,9 @@ export async function runStandalonePostgres16Suite(existingHarness?: StagingPost
           for (const f of allFiles) {
             fs.copyFileSync(path.join(migrationsDir, f), path.join(badMigDir, f));
           }
+          const invalidVersion = String(Number(lastMigrationVersion) + 1).padStart(3, '0');
           fs.writeFileSync(
-            path.join(badMigDir, '017_invalid_migration.sql'),
+            path.join(badMigDir, `${invalidVersion}_invalid_migration.sql`),
             'CREATE TABLE should_rollback_tbl (id INT); SELECT * FROM nonexistent_table_xyz;'
           );
           let badMigFailed = false;

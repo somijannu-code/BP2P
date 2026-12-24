@@ -68,14 +68,20 @@ export async function runStandaloneBackupRestoreVerification(existingHarness?: S
     const restoreDb = await harness.recreateDatabase('lendenclub_backup_restore');
 
     // 1. Migrate source DB as migrator role
+    const migrationsDir = path.join(process.cwd(), 'src/db/migrations');
+    const expectedMigrationCount = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).length;
     const migratorClient = new Client({ connectionString: srcDb.migratorUrl });
     await migratorClient.connect();
     const runner = new MigrationRunner(
       { query: (sql, params) => migratorClient.query(sql, params) as any },
-      path.join(process.cwd(), 'src/db/migrations')
+      migrationsDir
     );
     const applied = await runner.migrate();
-    assert.strictEqual(applied.length, 17, 'Source DB must apply all 17 migrations');
+    assert.strictEqual(
+      applied.length,
+      expectedMigrationCount,
+      `Source DB must apply all ${expectedMigrationCount} migrations (got ${applied.length})`
+    );
     await migratorClient.end();
 
     // 2. Populate synthetic staging financial + compliance data using least-privilege app role

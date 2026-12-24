@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ShieldAlert, Download, Trash2, FileEdit, CheckCircle2, Lock } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/client';
 import { formatIndiaDate, statusLabel } from '@/lib/ui/format';
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 // What a customer reads about whether their data can be erased (the codes stay internal).
 const ERASURE_BLOCKER_TEXT: Record<string, string> = {
@@ -22,17 +23,6 @@ const REQUEST_TYPE_TEXT: Record<string, string> = {
   DATA_CORRECTION: 'Correction',
   ERASURE_REQUEST: 'Erasure check',
 };
-
-function readCsrfHeaders(): Record<string, string> {
-  if (typeof document === 'undefined') return {};
-  const parts = document.cookie.split(';').map((c) => c.trim());
-  const match =
-    parts.find((c) => c.startsWith('bankscart_csrf=')) ||
-    parts.find((c) => c.startsWith('ldc_csrf='));
-  if (!match) return {};
-  const token = decodeURIComponent(match.split('=').slice(1).join('='));
-  return token ? { 'x-csrf-token': token } : {};
-}
 
 export default function DpdpPrivacyPanel() {
   const { tp, tpv } = useI18n();
@@ -85,7 +75,7 @@ export default function DpdpPrivacyPanel() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...readCsrfHeaders(),
+          ...csrfHeaders(),
         },
         credentials: 'same-origin',
         body: JSON.stringify({

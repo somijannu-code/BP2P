@@ -25,13 +25,7 @@ import {
 } from 'lucide-react';
 import { friendlyErrorMessage, errorTextInUiLang } from '@/lib/ui/friendly-error';
 import { EmptyState } from '@/components/ui/EmptyState';
-
-function getCsrfHeaders(): Record<string, string> {
-  if (typeof document === 'undefined') return {};
-  const match = document.cookie.match(/(?:^|;\s*)bankscart_csrf=([^;]+)/) ||
-                document.cookie.match(/(?:^|;\s*)ldc_csrf=([^;]+)/);
-  return match ? { 'x-csrf-token': match[1] } : {};
-}
+import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 export function LenderCommitmentPortfolioView() {
   const { tp, tpv } = useI18n();
@@ -111,7 +105,7 @@ export function LenderCommitmentPortfolioView() {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          ...getCsrfHeaders(),
+          ...csrfHeaders(),
         },
         body: JSON.stringify({
           reason: withdrawalReason || 'Lender voluntarily withdrew commitment',
