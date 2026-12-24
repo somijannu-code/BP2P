@@ -123,16 +123,18 @@ async function runPhase132Suite(): Promise<{ passed: number; failed: number }> {
     console.log(`[PG16] Started ${pgVersion} on 127.0.0.1:5439`);
     const dbInfo = await harness.recreateDatabase('lendenclub_p132_verify');
 
-    // Apply all 17 forward-only migrations as dedicated migrator
+    // Apply all forward-only migrations as dedicated migrator
+    const migrationsDir = path.join(process.cwd(), 'src/db/migrations');
+    const expectedMigrations = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).length;
     const migClient = new Client({ connectionString: dbInfo.migratorUrl });
     await migClient.connect();
     const runner = new MigrationRunner(
       { query: (sql, params) => migClient.query(sql, params) as any },
-      path.join(process.cwd(), 'src/db/migrations')
+      migrationsDir
     );
     const applied = await runner.migrate();
     await migClient.end();
-    assert.strictEqual(applied.length, 17, `Expected 17 migrations, got ${applied.length}`);
+    assert.strictEqual(applied.length, expectedMigrations, `Expected ${expectedMigrations} migrations, got ${applied.length}`);
 
     await PostgresConnectionManager.resetInstance();
     process.env.DATABASE_URL = dbInfo.appUrl;

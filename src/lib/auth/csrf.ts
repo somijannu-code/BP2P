@@ -84,7 +84,7 @@ export class CsrfProtection {
     if (!csrfCookie || !csrfHeader) {
       return {
         valid: false,
-        error: 'CSRF_TOKEN_MISSING: Cookie-authenticated state-changing requests require matching ldc_csrf cookie and x-csrf-token header.',
+        error: 'CSRF_TOKEN_MISSING: Cookie-authenticated state-changing requests require matching bankscart_csrf cookie and x-csrf-token header.',
       };
     }
 
@@ -93,7 +93,7 @@ export class CsrfProtection {
     if (cookieBuf.length !== headerBuf.length || !crypto.timingSafeEqual(cookieBuf, headerBuf)) {
       return {
         valid: false,
-        error: 'CSRF_TOKEN_MISMATCH: x-csrf-token header does not match ldc_csrf cookie.',
+        error: 'CSRF_TOKEN_MISMATCH: x-csrf-token header does not match bankscart_csrf cookie.',
       };
     }
 

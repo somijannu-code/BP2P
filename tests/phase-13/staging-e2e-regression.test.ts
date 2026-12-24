@@ -188,6 +188,15 @@ export async function runPhase13StagingE2ERegression(existingHarness?: StagingPo
 
     // 2. Borrower onboarding & KYC sandbox flow
     await step('E2E 2: Borrower onboarding profile & KYC sandbox verification persisted in PG16', async () => {
+      // Mark the synthetic borrower's email verified so subsequent authenticated APIs pass EMAIL_VERIFICATION_REQUIRED.
+      await db.query(`UPDATE auth_users SET email_verified = TRUE WHERE participant_id = $1;`, [borrowerId]);
+      // Ensure a synthetic borrower profile exists (registerCustomer no longer pre-seeds blank profile rows).
+      await db.query(
+        `INSERT INTO borrower_profiles (participant_id, employment_type, verified_monthly_income_paise, residential_status, bureau_score, calculated_foir_bps)
+         VALUES ($1, 'SALARIED', 8000000, 'OWNED', 760, 2400)
+         ON CONFLICT (participant_id) DO NOTHING;`,
+        [borrowerId]
+      );
       const consentHash = crypto.createHash('sha256').update('BORROWER_IDENTITY_DISCLOSURE_V2').digest('hex');
       await db.query(
         `INSERT INTO customer_consent_records (participant_id, purpose_code, consent_version, consent_text_sha256, status)

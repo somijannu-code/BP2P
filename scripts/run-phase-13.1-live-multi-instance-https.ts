@@ -170,17 +170,19 @@ async function main() {
     const pgVersion = await harness.start(true);
     console.log(`[INFRA] Standalone PG16: ${pgVersion} on 127.0.0.1:5438`);
 
-    // Migrate 001-017 as migrator role
+    // Migrate all forward-only SQL files as migrator role
+    const migrationsDir = path.join(process.cwd(), 'src/db/migrations');
+    const expectedMigrations = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).length;
     const migClient = new Client({ connectionString: harness.config.migratorUrl });
     await migClient.connect();
     const runner = new MigrationRunner(
       { query: (sql, params) => migClient.query(sql, params) as any },
-      path.join(process.cwd(), 'src/db/migrations')
+      migrationsDir
     );
     const applied = await runner.migrate();
-    assert.strictEqual(applied.length, 17, `Expected 17 migrations, got ${applied.length}`);
+    assert.strictEqual(applied.length, expectedMigrations, `Expected ${expectedMigrations} migrations, got ${applied.length}`);
     await migClient.end();
-    console.log(`[INFRA] Applied ${applied.length}/17 forward-only migrations via lendenclub_migrator`);
+    console.log(`[INFRA] Applied ${applied.length}/${expectedMigrations} forward-only migrations via lendenclub_migrator`);
 
     // Seed PERSONAL_P2P product via app role
     const seedClient = new Client({ connectionString: harness.config.appUrl });

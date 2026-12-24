@@ -24,15 +24,13 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 import { LegalPhrase, useI18n } from '@/lib/i18n/client';
+import { formatInr } from '@/lib/ui/format';
 
 interface PublicLandingViewProps {
   setActiveTab?: (tab: string) => void;
   onStartOnboarding?: (role?: 'BORROWER' | 'LENDER') => void;
   openGrievance?: () => void;
 }
-
-const formatInr = (amountRupees: number) =>
-  `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Math.round(amountRupees))}`;
 
 function computeReducingEmi(principalRupees: number, annualRatePercent: number, tenureMonths: number) {
   const monthlyRate = annualRatePercent / 12 / 100;
