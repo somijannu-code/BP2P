@@ -56,6 +56,12 @@ export class PostgresConnectionManager {
           idleTimeoutMillis: 30000,
           connectionTimeoutMillis: 5000,
         });
+        pool.on('error', (err) => {
+          StructuredLogger.warn('Unexpected error on idle PostgreSQL client', {
+            code: (err as any)?.code,
+            message: String(err?.message || err).slice(0, 160),
+          });
+        });
 
         await pool.query('SELECT 1;');
         this.poolInstance = pool;

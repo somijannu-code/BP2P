@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
 
     // Phase 84: security alert when a customer signs in from a device not used in 90 days (never blocks).
     if (result.user && result.sessionId) {
-      void alertIfNewDevice(db, { authUserId: result.user.authUserId, sessionId: result.sessionId, role: result.user.role, userAgent });
+      await alertIfNewDevice(db, { authUserId: result.user.authUserId, sessionId: result.sessionId, role: result.user.role, userAgent });
     }
 
     const res = NextResponse.json({

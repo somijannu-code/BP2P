@@ -174,8 +174,9 @@ export async function runPhase84Tests(): Promise<{ passed: number; failed: numbe
   });
   await check('P84-17 alert hook runs after a listing is published', () =>
     /listingPublished[\s\S]{0,700}alertLendersForListing\(c, l\.id\)/.test(read('src/lib/notifications/lifecycle-hooks.ts')));
-  await check('P84-18 login triggers the new-device check without blocking', () =>
-    /void alertIfNewDevice\(db, \{/.test(read('src/app/api/v1/auth/login/route.ts')));
+  await check('P84-18 login triggers the new-device check without throwing', () =>
+    /await alertIfNewDevice\(db, \{/.test(read('src/app/api/v1/auth/login/route.ts'))
+      && /catch \(e: any\)/.test(read('src/lib/auth/account-security.ts').split('export async function alertIfNewDevice')[1] || ''));
   await check('P84-19 security routes: customer roles, CSRF on POST, rate-limited password and code checks', () => {
     const r = read('src/app/api/v1/me/security/route.ts');
     return r.includes("requireExactRole(auth, ['BORROWER', 'LENDER'])") && r.includes('requireCsrfForCookieMutation') && r.includes('TOO_MANY_ATTEMPTS') && !/session_id/.test(r);
