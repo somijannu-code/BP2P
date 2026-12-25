@@ -131,7 +131,7 @@ export default function LenderKycPage() {
               href="/lender/onboarding"
               className="px-4 py-2 rounded-xl text-sm font-semibold bkc-btn-gradient text-white"
             >
-              {profile.kycStatus === 'VERIFIED' ? 'Update my details' : 'Start identity check'}
+              {profile.kycStatus === 'VERIFIED' ? tp('Update my details') : tp('Start identity check')}
             </Link>
             <button type="button"
               onClick={fetchProfile}
@@ -246,13 +246,13 @@ export default function LenderKycPage() {
             <div className="flex justify-between">
               <span className="text-ink-muted">{tp('Bank')}</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {profile.bankAccount?.bankName || 'Not added yet'}
+                {profile.bankAccount?.bankName || tp('Not added yet')}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-ink-muted">{tp('Account')}</span>
               <span className="font-semibold text-ink dark:text-slate-200">
-                {profile.bankAccount?.accountNumberMasked || 'Not added yet'}
+                {profile.bankAccount?.accountNumberMasked || tp('Not added yet')}
               </span>
             </div>
           </div>
@@ -277,7 +277,7 @@ export default function LenderKycPage() {
             <div className="flex justify-between">
               <span className="text-ink-muted">{tp('CKYC number')}</span>
               <span className="font-semibold text-ink dark:text-slate-200">
-                {ckycPillar.maskedRef || 'Not looked up yet'}
+                {ckycPillar.maskedRef || tp('Not looked up yet')}
               </span>
             </div>
             <div className="flex justify-between">

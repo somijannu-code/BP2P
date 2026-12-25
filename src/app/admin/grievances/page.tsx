@@ -14,6 +14,8 @@ import { StaffApiError, staffGet } from '@/components/admin/useStaffRole';
 import { useStaffPermissions } from '@/components/admin/useStaffPermissions';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { inputCls } from '@/components/admin/ReasonField';
+import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { SelectField } from '@/components/ui/SelectField';
 import { formatIndiaDate } from '@/lib/ui/format';
 
@@ -30,6 +32,9 @@ function Grievances() {
   const { can } = useStaffPermissions();
   const [show, setShow] = useState<Show>('open');
   const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const [typed, setTyped] = useState('');
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [sort, setSort] = useState('urgent');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<any>(null);
@@ -50,6 +55,7 @@ function Grievances() {
   if (show === 'overdue') filters.set('overdue', '1');
   if (show === 'mine') { filters.set('mine', '1'); if (!status) filters.set('open', '1'); }
   if (status) filters.set('status', status);
+  if (search) filters.set('search', search);
   const filterText = filters.toString();
 
   const load = useCallback(() => {
@@ -57,8 +63,8 @@ function Grievances() {
     q.set('page', String(page));
     q.set('limit', String(LIMIT));
     if (sort === 'newest') q.set('sort', 'newest');
-    staffGet(`/api/v1/admin/grievances?${q}`).then((d) => { setData(d); setError(null); })
-      .catch((e) => setError({ msg: e.message, forbidden: e instanceof StaffApiError && e.forbidden }));
+    staffGet(`/api/v1/admin/grievances?${q}`).then((d) => { setData(d); setError(null); setSearchError(null); })
+      .catch((e) => (e instanceof StaffApiError && e.status === 400 ? setSearchError(friendlyErrorMessage(e)) : setError({ msg: e.message, forbidden: e instanceof StaffApiError && e.forbidden })));
   }, [page, filterText, sort]);
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
   const changed = () => { setReloadKey((k) => k + 1); load(); };
@@ -83,6 +89,14 @@ function Grievances() {
         <ComplaintPanel key={openId} id={openId} onClose={() => setOpenId(null)} onChange={changed} canEscalate={can('ESCALATE_GRIEVANCE')} reloadKey={reloadKey}
           thread={(t) => <GrievanceThread ticketId={t.id} status={t.status} resolutionSummary={t.resolutionSummary} mode="staff" canReply={t.canManage} reloadKey={reloadKey} onChanged={changed} />} />
       )}
+      <form role="search" className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setSearch(typed.trim()); setPage(1); }}>
+        <label className="min-w-0 flex-1 basis-64 text-sm font-medium sm:max-w-md">Search complaints
+          <input type="search" className={inputCls} maxLength={100} placeholder="Complaint number, subject, customer name or number" value={typed}
+            onChange={(e) => { setTyped(e.target.value); if (!e.target.value) { setSearch(''); setSearchError(null); setPage(1); } }} />
+        </label>
+        <Button type="submit" variant="outline">Search</Button>
+      </form>
+      {searchError && <p role="alert" className="text-sm text-[var(--bkc-danger)]">{searchError}</p>}
       <div className="flex flex-wrap items-end gap-3">
         <div role="group" aria-label="Which complaints to show" className="flex flex-wrap gap-2">
           {(Object.keys(SHOW) as Show[]).map((k) => (
@@ -107,7 +121,7 @@ function Grievances() {
           </SelectField>
         </div>
       </div>
-      {data.tickets.length === 0 ? <AdminEmptyState title="No complaints here" description={show === 'all' && !status ? 'Complaints from borrowers and lenders appear here.' : 'Nothing matches these filters.'} /> : (
+      {data.tickets.length === 0 ? <AdminEmptyState title="No complaints here" description={show === 'all' && !status && !search ? 'Complaints from borrowers and lenders appear here.' : 'Nothing matches these filters.'} /> : (
         <ul className="space-y-3">
           {data.tickets.map((t: any) => (
             <li key={t.id}>

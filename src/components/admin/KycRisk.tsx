@@ -11,7 +11,7 @@ export function KycRisk({ risk }: { risk: { known: boolean; level: keyof typeof 
   if (!risk?.known || !risk.level) return <>Not worked out yet</>;
   return (
     <>
-      {LEVEL[risk.level]}<span className="block text-xs font-normal text-[var(--bkc-muted)]">Worked out {formatIndiaDate(risk.assessedOn)}</span>
+      {LEVEL[risk.level]}{risk.assessedOn && <span className="block text-xs font-normal text-[var(--bkc-muted)]">Worked out {formatIndiaDate(risk.assessedOn)}</span>}
       {risk.reasons.length > 0 && <details className="text-xs font-normal"><summary className="cursor-pointer">Why</summary><ul className="list-disc space-y-0.5 pl-4">{risk.reasons.map((r) => <li key={r}>{r}</li>)}</ul></details>}
     </>
   );

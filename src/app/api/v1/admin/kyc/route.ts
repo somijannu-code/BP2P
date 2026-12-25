@@ -34,10 +34,10 @@ const LIST: ListSpec = {
            COALESCE(checker_evt.reason, vc.reviewer_notes) AS checker_notes,
            COALESCE(vc.reviewer_decision, vc.error_message) AS decision_reason,
            vc.created_at, vc.updated_at, ${CUSTOMER_NAME} AS customer_name,
-           p.participant_type, p.email, k.status AS onboarding_status, k.kyc_risk_category`,
+           p.participant_type, p.email, k.status AS onboarding_status`,
   // One application per customer (the latest), so a customer with two applications is not listed twice.
   from: `verification_cases vc JOIN participants p ON p.id = vc.participant_id ${customerJoins('p.id')}
-         LEFT JOIN LATERAL (SELECT coa.status, coa.kyc_risk_category FROM customer_onboarding_applications coa
+         LEFT JOIN LATERAL (SELECT coa.status FROM customer_onboarding_applications coa
                              WHERE coa.participant_id = vc.participant_id ORDER BY coa.created_at DESC, coa.id DESC LIMIT 1) k ON TRUE
          ${LAST_REVIEW('maker_evt', `'MAKER_RECOMMENDED'`)} ${LAST_REVIEW('checker_evt', `'CHECKER_APPROVED', 'CHECKER_REJECTED'`)}`,
   search: ['p.email', 'vc.participant_id', CUSTOMER_NAME],

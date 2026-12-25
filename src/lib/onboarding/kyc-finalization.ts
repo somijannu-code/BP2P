@@ -27,16 +27,27 @@ export interface KycFinalizationResult {
   reviewReasons: string[];
 }
 
+/** One KYC decision at a time per customer, in one transaction (a staff decision takes the same lock). */
+export async function withCustomerLock<T>(db: any, participantId: number, fn: (tx: any) => Promise<T>): Promise<T> {
+  const run = async (tx: any) => { await tx.query('SELECT id FROM participants WHERE id = $1 FOR UPDATE;', [participantId]); return fn(tx); };
+  return db.withTransaction ? db.withTransaction(run) : run(db);
+}
+
 export async function finalizeKycDecision(input: KycFinalizationInput, db: any): Promise<KycFinalizationResult> {
+  return withCustomerLock(db, input.participantId, (tx) => decide(input, tx));
+}
+
+async function decide(input: KycFinalizationInput, db: any): Promise<KycFinalizationResult> {
   const reviewReasons: string[] = [...input.identity.exceptionReasons];
 
   if (input.sanctions.matchStatus !== 'NO_MATCH') {
     const reason = `SANCTIONS_${input.sanctions.outcomeStatus || input.sanctions.matchStatus}`;
     reviewReasons.push(reason);
-    await MakerCheckerEngine.openOrReuseCase(
+    const opened = await MakerCheckerEngine.openOrReuseCase(
       { participantId: input.participantId, caseType: 'SANCTIONS_POTENTIAL_MATCH', priority: 'HIGH', reasons: [reason], source: 'AML_SCREENING' },
       db
     );
+    if (!opened.created) await MakerCheckerEngine.resetRecommendation(db, opened.caseId, 'The customer was checked again after the recommendation');
   }
   if (input.pep.matchStatus !== 'NO_MATCH') {
     const reason = `PEP_${input.pep.outcomeStatus || input.pep.matchStatus}`;
@@ -48,7 +59,9 @@ export async function finalizeKycDecision(input: KycFinalizationInput, db: any):
   }
   // Phase 97: the risk level is worked out here, for borrowers and lenders alike, after any screening case is open.
   const risk = await assessAndSaveRisk(db, input.participantId);
-  if (input.eddRequired || risk?.eddRequired) {
+  // Only what other staff may know opens this case: one opened because of a sanctions match would tell them there is one.
+  // The sanctions case already keeps the customer in review.
+  if (risk ? risk.eddWithoutMatches : input.eddRequired) {
     reviewReasons.push('EDD_REQUIRED');
     await MakerCheckerEngine.openOrReuseCase(
       { participantId: input.participantId, caseType: 'EDD_ONBOARDING', priority: 'HIGH', reasons: ['EDD_REQUIRED'], source: 'RISK_ASSESSMENT' },
@@ -59,6 +72,21 @@ export async function finalizeKycDecision(input: KycFinalizationInput, db: any):
   const current = await db.query('SELECT status FROM customer_onboarding_applications WHERE id = $1;', [input.applicationId]);
   const currentStatus: string = current.rows[0]?.status;
   const clean = input.identity.decision === 'AUTO_VERIFIED' && reviewReasons.length === 0;
+
+  if (clean && currentStatus !== 'KYC_VERIFIED') {
+    // A clean new check doesn't settle an open screening or enhanced review: two people still have to.
+    const open = (await db.query(`SELECT 1 FROM compliance_cases WHERE participant_id = $1 AND status IN ('OPEN', 'ASSIGNED', 'MAKER_RECOMMENDED', 'ESCALATED') AND case_type IN ('SANCTIONS_POTENTIAL_MATCH', 'PEP_EVALUATION', 'EDD_ONBOARDING') LIMIT 1;`, [input.participantId])).rows.length > 0;
+    if (currentStatus === 'EDD_PENDING') {
+      // Never left waiting with nothing for staff to act on.
+      if (!open) await MakerCheckerEngine.openOrReuseCase({ participantId: input.participantId, caseType: 'EDD_ONBOARDING', priority: 'HIGH', reasons: ['EDD_REQUIRED'], source: 'RISK_ASSESSMENT' }, db);
+      return { status: 'EDD_PENDING', straightThrough: false, reviewReasons: ['EDD_REQUIRED'] };
+    }
+    if (open) {
+      if (currentStatus === 'EDD_IN_PROGRESS') return { status: 'EDD_PENDING', straightThrough: false, reviewReasons: ['EDD_REQUIRED'] };
+      if (currentStatus !== 'KYC_REVIEW_REQUIRED') await OnboardingLifecycleManager.transitionStatus(input.applicationId, 'KYC_REVIEW_REQUIRED' as any, 'An earlier review is still open', undefined, db);
+      return { status: 'KYC_REVIEW_REQUIRED', straightThrough: false, reviewReasons: ['EDD_REQUIRED'] };
+    }
+  }
 
   if (clean) {
     if (currentStatus !== 'KYC_VERIFIED') {
@@ -77,7 +105,7 @@ export async function finalizeKycDecision(input: KycFinalizationInput, db: any):
     return { status: 'EDD_PENDING', straightThrough: false, reviewReasons: Array.from(new Set(reviewReasons)) };
   }
   // Already in due diligence: the case just opened decides it.
-  if (currentStatus === 'EDD_IN_PROGRESS') return { status: 'EDD_PENDING', straightThrough: false, reviewReasons: Array.from(new Set(reviewReasons)) };
+  if (currentStatus === 'EDD_IN_PROGRESS' || currentStatus === 'EDD_PENDING') return { status: 'EDD_PENDING', straightThrough: false, reviewReasons: Array.from(new Set(reviewReasons)) };
   if (currentStatus !== 'KYC_REVIEW_REQUIRED') {
     await OnboardingLifecycleManager.transitionStatus(input.applicationId, 'KYC_REVIEW_REQUIRED' as any, note, undefined, db);
   }

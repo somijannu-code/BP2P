@@ -51,17 +51,18 @@ export interface RefreshRow {
   dueDate: string; status: RefreshStatus; daysToDue: number; changeReported: boolean; identityEdited: boolean; identityReviewOpen: boolean;
 }
 
-/** Verified customers with their due date. The risk group is the higher of the recorded one and what the existing risk rules give today. */
-export async function refreshRows(db: Db, opts: { participantId?: string; today?: string } = {}): Promise<RefreshRow[]> {
+/** Verified customers with their due date. The risk group is the higher of the recorded one and what the existing risk rules give today.
+ * `withoutMatches` leaves out the sanctions factor: for the customer (dates and reminders), and for staff who may not know that a possible match exists. */
+export async function refreshRows(db: Db, opts: { participantId?: string; today?: string; withoutMatches?: boolean } = {}): Promise<RefreshRow[]> {
   const today = opts.today || istBusinessDate(new Date());
   const rows = (await db.query<any>(
-    `SELECT p.id, p.participant_type, a.kyc_risk_category, f.occupation_type, f.source_of_funds, (f.is_politically_exposed OR f.pep_declaration) AS pep,
+    `SELECT p.id, p.participant_type, ${opts.withoutMatches ? 'a.staff_level' : 'a.kyc_risk_category'} AS kyc_risk_category, f.occupation_type, f.source_of_funds, (f.is_politically_exposed OR f.pep_declaration) AS pep,
             COALESCE(NULLIF(btrim(i.full_legal_name), ''), concat_ws(' ', f.first_name, f.last_name)) AS name,
             GREATEST(i.verified_at, a.completed_at) AS verified_at, i.updated_at AS identity_updated_at,
             n.declared_at AS confirmed_at, c.declared_at AS changed_at, u.id AS auth_user_id,
             EXISTS (SELECT 1 FROM compliance_cases k WHERE k.participant_id = p.id AND k.case_type = 'KYC_REVIEW' AND k.status IN ('OPEN', 'ASSIGNED', 'MAKER_RECOMMENDED', 'ESCALATED')) AS review_open
        FROM participants p
-       JOIN LATERAL (SELECT status, kyc_risk_category, completed_at FROM customer_onboarding_applications WHERE participant_id = p.id ORDER BY id DESC LIMIT 1) a ON a.status = 'KYC_VERIFIED'
+       JOIN LATERAL (SELECT status, kyc_risk_category, to_jsonb(x)->>'kyc_risk_level_for_staff' AS staff_level, completed_at FROM customer_onboarding_applications x WHERE participant_id = p.id ORDER BY id DESC LIMIT 1) a ON a.status = 'KYC_VERIFIED'
        LEFT JOIN identity_records i ON i.participant_id = p.id
        LEFT JOIN customer_profiles f ON f.participant_id = p.id
        LEFT JOIN LATERAL (SELECT id FROM auth_users WHERE participant_id = p.id AND role IN ('BORROWER', 'LENDER') ORDER BY id LIMIT 1) u ON TRUE
@@ -106,7 +107,7 @@ export async function needsNewVerification(db: Db, participantId: string): Promi
 
 export async function customerRefresh(db: Db, participantId: string, today?: string) {
   if (!(await kycRefreshSchemaReady(db))) return { schemaReady: false as const, due: null };
-  const r = (await refreshRows(db, { participantId, today }))[0];
+  const r = (await refreshRows(db, { participantId, today, withoutMatches: true }))[0];
   if (!r) return { schemaReady: true as const, due: null };
   return {
     schemaReady: true as const,
@@ -125,7 +126,7 @@ export async function declare(p: { participantId: string; authUserId: number; ki
   return inTx(async (tx) => {
     if (!(await kycRefreshSchemaReady(tx))) throw new Error(NEEDS_083);
     await tx.query(`SELECT id FROM participants WHERE id = $1 FOR UPDATE;`, [p.participantId]);
-    const r = (await refreshRows(tx, { participantId: p.participantId }))[0];
+    const r = (await refreshRows(tx, { participantId: p.participantId, withoutMatches: true }))[0];
     if (!r) throw new Error('NOT_ALLOWED_NOW: Finish verifying your identity first.');
     if (r.status === 'UP_TO_DATE') throw new Error('NOT_ALLOWED_NOW: Your details are up to date. There is nothing to confirm yet.');
     if (kind === 'NOTHING_CHANGED' && mustVerifyAgain(r)) throw new Error('NOT_ALLOWED_NOW: Please verify your identity again so we have your latest details.');
@@ -158,7 +159,7 @@ export async function sendKycRefreshReminders(opts: { today?: string } = {}): Pr
   await assessMissingRisk(db);
   let sent = 0;
   let failed = 0;
-  for (const r of await refreshRows(db, opts)) {
+  for (const r of await refreshRows(db, { ...opts, withoutMatches: true })) {
     const m = reminderFor(r.daysToDue);
     if (!m) continue;
     const out = await notify(m.event, [r.participantId], { entityKey: `kyc-refresh:${r.participantId}:${r.dueDate}:${m.stage}`, dueDate: formatIndiaDate(r.dueDate), actionUrl: r.kind === 'BORROWER' ? '/borrower/kyc' : '/lender/kyc' }, db as DatabaseClient);

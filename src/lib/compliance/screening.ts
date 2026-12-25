@@ -42,6 +42,10 @@ export interface SanctionsMatch {
   designation: string;
   referenceNumber: string;
   confidenceScore: number; // 0 to 100
+  /** The customer's name is this entry's name spelled another way. */
+  spelledDifferently?: boolean;
+  /** The entry's other name that matched. */
+  matchedAs?: string;
 }
 
 export interface ScreeningResult {
@@ -309,13 +313,15 @@ export class AmlComplianceEngine {
           listSource: h.source_code as ScreeningSourceCode,
           designation: `${h.source_code === 'MHA_UAPA' ? 'Home Ministry list under the UAPA' : 'UN Security Council list'}${h.list_type ? ` (${h.list_type})` : ''}`,
           referenceNumber: h.reference_number,
-          confidenceScore: 85,
+          confidenceScore: h.spelling ? 70 : 85,
+          ...(h.spelling ? { spelledDifferently: true } : {}),
+          ...(h.matched_as ? { matchedAs: h.matched_as } : {}),
         });
       }
       if (listHits.length && (matchStatus === 'NO_MATCH' || outcomeStatus === 'REVIEW_REQUIRED')) {
         matchStatus = 'POTENTIAL_MATCH';
         outcomeStatus = 'POTENTIAL_MATCH';
-        confidenceScore = 85;
+        confidenceScore = Math.max(...matches.map((m) => m.confidenceScore));
       }
     } catch {
       return {

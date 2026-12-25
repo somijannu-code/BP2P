@@ -17,10 +17,18 @@ Open both lists, compare them, type both totals and confirm. Without this:
 
 The totals can stay the same when one name replaces another, so look at the latest entries as well.
 
-## Limits
-- Names are compared exactly, ignoring word order, accents and punctuation. "Mohammad" and "Mohammed" are different unless the list gives both.
-- A name with letters other than English is never cleared automatically: two people compare it by hand.
+While a new list waits for approval the old one can't be confirmed, even if the totals are the same. Approve, reject or withdraw the new one first.
+
+## What pasting accepts
+Serial numbers, file sizes and page buttons copied with a name are removed. "Name S/o Father" and "Name, all its manifestations" are also compared as just the name. Names with damaged characters are sent back to correct.
+
+## How names are compared
+- Word order, accents and punctuation don't matter.
+- For people, common spelling differences are also found ("Mohammad" / "Mohammed", "Shaikh" / "Sheikh"). These show as "Similar spelling to". Every match is only possible until two people decide.
+- One-word names are compared exactly. Spelling differences are not looked for in organisation names.
+- A name with other scripts, digits or symbols is never cleared automatically: two people compare it by hand.
+- Possible matches are decided only on this screen. Both people answer about the matches they can see; if the matches change, the page asks them to look again.
 - A possible match blocks nothing and tells the customer nothing. Follow the UAPA section 51A steps.
 
 ## KYC risk level (same release)
-Worked out from occupation, source of funds, public office and open matches when a customer is verified, and again when a case is approved. The rules are the existing ones (`AmlComplianceEngine.evaluateRisk`), and need Compliance and Board approval. Customers verified earlier are worked out by the daily KYC refresh job, if their answers are on record. Lenders who joined before this release were never asked about public office, so theirs stays "not worked out".
+Worked out from occupation, source of funds, public office and sanctions matches when a customer is verified, and again after every decision or new match. A confirmed match always counts as high. Staff other than administrators and compliance see the level without the sanctions factor, so it can't reveal a match (migration 085). The rules are the existing ones (`AmlComplianceEngine.evaluateRisk`), and need Compliance and Board approval. Customers verified earlier are worked out by the daily KYC refresh job, if their answers are on record. Lenders who joined before this release were never asked about public office, so theirs stays "not worked out".

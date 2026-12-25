@@ -3,6 +3,7 @@
 import type { DatabaseClient } from '@/db/client';
 import { ADMIN_PAGE_ACCESS } from '@/lib/admin/page-access';
 import { formatIndiaDate } from '@/lib/ui/format';
+import { seesSanctionsCases } from './maker-checker';
 import { rescreeningSummary } from './rescreening';
 import { kycRefreshSchemaReady, refreshRows } from './kyc-refresh';
 import { countOpen } from './suspicious-activity';
@@ -25,7 +26,7 @@ export async function complianceAttention(db: Pick<DatabaseClient, 'query'>, rol
     }
   }
   if (may('/admin/kyc-refresh')) {
-    const rows = await refreshRows(db);
+    const rows = await refreshRows(db, { withoutMatches: !seesSanctionsCases(role) });
     const over = rows.filter((r) => r.status === 'OVERDUE').length;
     const soon = rows.filter((r) => r.status === 'DUE_SOON').length;
     items.push({ label: 'KYC refresh', text: `${over} overdue, ${soon} due in the next 90 days`, tone: over ? 'bad' : soon ? 'warn' : 'ok', href: '/admin/kyc-refresh' });

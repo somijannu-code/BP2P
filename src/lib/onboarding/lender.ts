@@ -298,7 +298,7 @@ export class LenderOnboardingService {
       `INSERT INTO customer_profiles (participant_id, first_name, last_name, date_of_birth, occupation_type, source_of_funds, is_politically_exposed)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (participant_id) DO UPDATE SET first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, date_of_birth = EXCLUDED.date_of_birth,
-         occupation_type = EXCLUDED.occupation_type, source_of_funds = EXCLUDED.source_of_funds, is_politically_exposed = EXCLUDED.is_politically_exposed, updated_at = CURRENT_TIMESTAMP;`,
+         occupation_type = EXCLUDED.occupation_type, source_of_funds = EXCLUDED.source_of_funds, is_politically_exposed = customer_profiles.is_politically_exposed OR EXCLUDED.is_politically_exposed, updated_at = CURRENT_TIMESTAMP;`,
       [input.participantId, who.firstName, who.lastName, who.dateOfBirth, input.occupationType, input.sourceOfFunds, Boolean(input.isPoliticallyExposed)]
     );
     let panResult: any = { status: 'VERIFIED_BY_IDENTITY_WORKFLOW', workflowRunId: wf?.runId ?? null };

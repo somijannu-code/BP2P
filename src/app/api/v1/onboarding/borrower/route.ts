@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { redactInternal } from '@/lib/http/safe-error';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { customerOnboardingResult, customerStatus } from '@/lib/onboarding/customer-result';
 import { BorrowerOnboardingService, BorrowerOnboardingInput } from '@/lib/onboarding/borrower';
 
 export async function POST(req: NextRequest) {
@@ -59,14 +60,11 @@ export async function POST(req: NextRequest) {
     };
 
     const result = await BorrowerOnboardingService.completeBorrowerOnboarding(input);
-    const safeResult = JSON.parse(
-      JSON.stringify({ ...result, participantId }, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
-    );
 
     return NextResponse.json({
       success: true,
-      message: `Borrower onboarding completed with status: ${result.status}`,
-      result: safeResult,
+      message: `Borrower onboarding completed with status: ${customerStatus(result.status)}`,
+      result: customerOnboardingResult(result, participantId),
     });
   } catch (err: any) {
     if (

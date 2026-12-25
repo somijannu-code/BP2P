@@ -36,6 +36,15 @@ export async function assertMayActOnCase(db: any, caseId: unknown, role: string)
   if (c?.case_type === 'SANCTIONS_POTENTIAL_MATCH') throw new Error('Unauthorized: Only compliance officers and administrators can act on this case.');
 }
 
+/**
+ * Phase 98: possible matches are decided on Customer re-checks only. There a decision is tied to the matches and the opinion the
+ * person read; the general case routes can't tell "agree" from the opposite.
+ */
+export async function refuseSanctionsHere(db: any, caseId: unknown): Promise<void> {
+  const c = (await db.query(`SELECT case_type FROM compliance_cases WHERE id::text = $1;`, [String(caseId ?? '').toLowerCase()])).rows[0];
+  if (c?.case_type === 'SANCTIONS_POTENTIAL_MATCH') throw new Error('USE_RESCREENING: Decide possible sanctions matches on the Customer re-checks screen.');
+}
+
 const OPEN_CASE_STATUSES = ['OPEN', 'ASSIGNED', 'MAKER_RECOMMENDED', 'ESCALATED'];
 
 /** Actor id recorded for system-initiated case actions (no human user). */
@@ -110,6 +119,12 @@ export class MakerCheckerEngine {
     return { caseId, created: false };
   }
 
+  /** The first opinion no longer covers what is now on the case, so it has to be given again. */
+  public static async resetRecommendation(db: any, caseId: string, why: string): Promise<void> {
+    const back = await db.query(`UPDATE compliance_cases SET status = 'ASSIGNED', maker_recommendation = NULL, updated_at = NOW() WHERE id = $1 AND status = 'MAKER_RECOMMENDED' RETURNING id;`, [caseId]);
+    if (back.rows.length) await db.query(`INSERT INTO compliance_case_actions (case_id, action_type, performed_by_user_id, action_payload) VALUES ($1, 'ASSIGNED', $2, $3);`, [caseId, SYSTEM_ACTOR_USER_ID, JSON.stringify({ why })]);
+  }
+
   /**
    * Assigns a compliance case to a Maker for evaluation
    */
@@ -146,10 +161,11 @@ export class MakerCheckerEngine {
   ): Promise<void> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
 
-    const c = await db.query('SELECT status, maker_user_id FROM compliance_cases WHERE id = $1', [caseId]);
+    const c = await db.query('SELECT status FROM compliance_cases WHERE id = $1', [caseId]);
     if (c.rows.length === 0) throw new Error(`Case ${caseId} not found.`);
 
-    await db.query(
+    // Phase 98: only a case still waiting for a first opinion. A decided case can't be pulled back, nor a waiting opinion replaced.
+    const saved = await db.query(
       `UPDATE compliance_cases
        SET status = 'MAKER_RECOMMENDED',
            maker_user_id = $1,
@@ -157,9 +173,10 @@ export class MakerCheckerEngine {
            maker_notes = $3,
            maker_timestamp = CURRENT_TIMESTAMP,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $4;`,
+       WHERE id = $4 AND status IN ('OPEN', 'ASSIGNED', 'ESCALATED') RETURNING id;`,
       [makerUserId, recommendation, notes, caseId]
     );
+    if (saved.rows.length === 0) throw new Error('CASE_CHANGED: Someone else has already acted on this case. Refresh and look again.');
 
     await db.query(
       `INSERT INTO compliance_case_actions (case_id, action_type, performed_by_user_id, action_payload)
@@ -181,8 +198,10 @@ export class MakerCheckerEngine {
   ): Promise<{ success: boolean; newStatus: CaseStatus }> {
     const db = dbClient || (await PostgresConnectionManager.getClient());
 
+    // Phase 98: one decision at a time per customer. The locks hold when the caller runs this in a transaction (every route does).
+    await db.query('SELECT id FROM participants WHERE id = (SELECT participant_id FROM compliance_cases WHERE id = $1) FOR UPDATE', [caseId]);
     const c = await db.query(
-      'SELECT maker_user_id, status, participant_id FROM compliance_cases WHERE id = $1',
+      'SELECT maker_user_id, maker_recommendation, status, participant_id FROM compliance_cases WHERE id = $1 FOR UPDATE',
       [caseId]
     );
 
@@ -201,11 +220,16 @@ export class MakerCheckerEngine {
       throw new Error(`Case ${caseId} is not in 'MAKER_RECOMMENDED' status (current: '${c.rows[0].status}').`);
     }
 
+    // Approving accepts the customer, so it takes two people who both say yes.
+    if (decision === 'APPROVED' && c.rows[0].maker_recommendation !== 'APPROVE') {
+      throw new Error('CASE_CHANGED: The first reviewer did not recommend approval. Send it back to them, or reject it.');
+    }
+
     let nextStatus: CaseStatus = 'CHECKER_APPROVED';
     if (decision === 'OVERRULED_REJECT') nextStatus = 'REJECTED';
     if (decision === 'RETURNED_TO_MAKER') nextStatus = 'ASSIGNED';
 
-    await db.query(
+    const decided = await db.query(
       `UPDATE compliance_cases
        SET status = $1,
            checker_user_id = $2,
@@ -213,9 +237,10 @@ export class MakerCheckerEngine {
            checker_notes = $4,
            checker_timestamp = CURRENT_TIMESTAMP,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $5;`,
+       WHERE id = $5 AND status = 'MAKER_RECOMMENDED' RETURNING id;`,
       [nextStatus, checkerUserId, decision, notes, caseId]
     );
+    if (decided.rows.length === 0) throw new Error('CASE_CHANGED: Someone else has already decided this case. Refresh and look again.');
 
     await db.query(
       `INSERT INTO compliance_case_actions (case_id, action_type, performed_by_user_id, action_payload)
@@ -228,8 +253,8 @@ export class MakerCheckerEngine {
       ]
     );
 
-    // Phase 97: a cleared match no longer counts towards the customer's risk level.
-    if (nextStatus === 'CHECKER_APPROVED') await assessAndSaveRisk(db, c.rows[0].participant_id);
+    // Phase 97: a cleared match no longer counts towards the customer's risk level, and a confirmed one always does.
+    if (nextStatus !== 'ASSIGNED') await assessAndSaveRisk(db, c.rows[0].participant_id);
 
     // Phase 58: KYC is verified only when NO other compliance case for this participant remains open.
     const otherOpen = await db.query(
@@ -253,13 +278,14 @@ export class MakerCheckerEngine {
 
     // If Checker approved, update customer onboarding application status
     if (nextStatus === 'CHECKER_APPROVED' && !hasOtherOpenCases) {
-      await db.query(
+      const verified = await db.query(
         `UPDATE customer_onboarding_applications
          SET status = 'KYC_VERIFIED', completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-         WHERE participant_id = $1 AND status IN ('KYC_REVIEW_REQUIRED', 'EDD_PENDING', 'EDD_IN_PROGRESS', 'KYC_IN_PROGRESS');`,
+         WHERE participant_id = $1 AND status IN ('KYC_REVIEW_REQUIRED', 'EDD_PENDING', 'EDD_IN_PROGRESS', 'KYC_IN_PROGRESS') RETURNING id;`,
         [c.rows[0].participant_id]
       );
-      await db.query(
+      // A rejected application stays rejected, whatever else is approved later: nothing to activate.
+      if (verified.rows.length > 0) await db.query(
         // Phase 93: cases now also open for existing customers, so approving one must not reactivate a suspended account.
         "UPDATE participants SET status = 'ACTIVE', updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status = 'PENDING_VERIFICATION'",
         [c.rows[0].participant_id]

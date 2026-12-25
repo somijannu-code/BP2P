@@ -201,10 +201,10 @@ export default function BorrowerOffersPage() {
                 <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
                   <div className="text-slate-500 text-xs">
                     {offer.agreement
-                      ? 'Your loan agreement is ready. Sign it to receive the money.'
+                      ? tp('Your loan agreement is ready. Sign it to receive the money.')
                       : isFullyFunded
-                      ? "Fully funded. We're preparing your loan agreement."
-                      : 'Open to lenders. They are reviewing your request.'}
+                      ? tp("Fully funded. We're preparing your loan agreement.")
+                      : tp('Open to lenders. They are reviewing your request.')}
                   </div>
 
                   {offer.agreement ? (

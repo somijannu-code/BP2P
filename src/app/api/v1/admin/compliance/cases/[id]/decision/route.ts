@@ -10,7 +10,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
 import { authErrorResponse } from '@/lib/auth/route-auth';
-import { assertMayActOnCase, MakerCheckerEngine } from '@/lib/compliance/maker-checker';
+import { inTx } from '@/lib/staff/tx';
+import { assertMayActOnCase, MakerCheckerEngine, refuseSanctionsHere } from '@/lib/compliance/maker-checker';
 
 const DECISIONS = new Set(['APPROVED', 'OVERRULED_REJECT', 'RETURNED_TO_MAKER']);
 
@@ -60,12 +61,15 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
 
   try {
     await assertMayActOnCase(await PostgresConnectionManager.getClient(), params.id, auth.role);
-    const result = await MakerCheckerEngine.executeCheckerDecision(params.id, checkerUserId, decision as any, notes);
+    await refuseSanctionsHere(await PostgresConnectionManager.getClient(), params.id);
+    const result = await inTx((tx) => MakerCheckerEngine.executeCheckerDecision(params.id, checkerUserId, decision as any, notes, tx));
     return NextResponse.json({ success: true, message: `Checker decision '${decision}' executed successfully.`, result });
   } catch (err: any) {
     const denied = authErrorResponse(err);
     if (denied) return denied;
     const msg = String(err?.message || 'Compliance decision failed.');
+    const changed = /^(CASE_CHANGED|USE_RESCREENING): (.*)$/.exec(msg);
+    if (changed) return NextResponse.json({ success: false, code: changed[1], error: changed[2] }, { status: 409 });
     const selfApproval = msg.includes('Segregation of Duties');
     return NextResponse.json(
       { success: false, error: redactInternal(msg), code: selfApproval ? 'MAKER_CHECKER_SELF_APPROVAL_BLOCKED' : 'COMPLIANCE_ERROR' },

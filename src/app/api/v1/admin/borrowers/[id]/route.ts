@@ -56,7 +56,7 @@ export async function GET(
     const [onboardingRes, kycRes, requestsRes, loansRes, paymentsRes, repayments, documents, complaints, notes, contact] =
       await Promise.all([
         db.query<any>(
-          `SELECT id, application_type, current_stage, status, kyc_risk_category, rejection_reason_code, created_at, updated_at
+          `SELECT id, application_type, current_stage, status, rejection_reason_code, created_at, updated_at
            FROM customer_onboarding_applications WHERE participant_id = $1 ORDER BY created_at DESC;`,
           [borrowerId]
         ),

@@ -58,9 +58,9 @@ export async function staffGet<T = any>(url: string): Promise<T> {
 }
 
 /** POST JSON to a staff API with the CSRF header the cookie session needs. */
-export async function staffPost<T = any>(url: string, body: unknown): Promise<T> {
+export async function staffPost<T = any>(url: string, body: unknown, method: 'POST' | 'PATCH' = 'POST'): Promise<T> {
   const r = await fetch(url, {
-    method: 'POST',
+    method,
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', ...getAdminCsrfHeaders() },
     body: JSON.stringify(body ?? {}),

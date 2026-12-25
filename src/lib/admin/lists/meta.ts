@@ -97,9 +97,10 @@ export const LISTS = {
     filters: [
       { key: 'state', label: 'Show', blank: 'Open and decided', options: [{ value: 'OPEN', label: 'Waiting for a decision' }, { value: 'DONE', label: 'Decided' }] },
       { key: 'status', label: 'Status', options: opts('PENDING', 'IN_REVIEW', 'INFO_REQUESTED', 'APPROVED', 'REJECTED') },
+      { key: 'work', label: 'With', blank: 'Anyone', options: [{ value: 'MINE', label: 'With me' }, { value: 'NOBODY', label: 'Nobody yet' }, { value: 'LATE', label: 'Past its date' }] },
     ],
     ids: [{ key: 'borrower', label: 'Borrower' }], dateLabel: 'Raised',
-    sorts: [{ key: 'waiting', label: 'Needs work first' }, { key: 'raised', label: 'Raised' }, { key: 'amount', label: 'Amount' }],
+    sorts: [{ key: 'waiting', label: 'Needs work first' }, { key: 'due', label: 'Finish by' }, { key: 'raised', label: 'Raised' }, { key: 'amount', label: 'Amount' }],
     defaultSort: 'waiting', defaultDir: 'asc',
   },
   listings: {

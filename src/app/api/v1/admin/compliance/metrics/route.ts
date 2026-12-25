@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { seesSanctionsCases } from '@/lib/compliance/maker-checker';
 import { PostgresConnectionManager } from '@/db/client';
 import { RegulatoryExecutionGate } from '@/lib/safety/regulatory-gate';
 
@@ -13,6 +14,8 @@ export async function GET(req: NextRequest) {
       throw new Error("Access Denied: Only compliance or operational administrators can view compliance metrics.");
     }
 
+    // Phase 98: whether anyone matches a sanctions list, even as a count, is for administrators and compliance only.
+    const seesMatches = seesSanctionsCases(auth.role);
     const db = await PostgresConnectionManager.getClient();
 
     const [appStats, caseStats, screeningStats, grievanceStats, consentStats] = await Promise.all([
@@ -33,7 +36,7 @@ export async function GET(req: NextRequest) {
           COUNT(*) FILTER (WHERE status = 'MAKER_RECOMMENDED') AS awaiting_checker,
           COUNT(*) FILTER (WHERE status = 'CHECKER_APPROVED') AS approved_cases,
           COUNT(*) FILTER (WHERE priority = 'CRITICAL' OR priority = 'HIGH') AS high_priority_cases
-        FROM compliance_cases;
+        FROM compliance_cases ${seesMatches ? '' : `WHERE case_type <> 'SANCTIONS_POTENTIAL_MATCH'`};
       `),
       db.query(`
         SELECT 
@@ -66,7 +69,7 @@ export async function GET(req: NextRequest) {
       timestamp: new Date().toISOString(),
       onboarding: appStats.rows[0],
       complianceCases: caseStats.rows[0],
-      amlScreening: screeningStats.rows[0],
+      amlScreening: seesMatches ? screeningStats.rows[0] : { total_screenings: screeningStats.rows[0].total_screenings },
       grievances: grievanceStats.rows[0],
       consents: consentStats.rows[0],
       regulatoryGate: gateStatus,

@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/db/client';
 import { RBACGuard } from '@/lib/auth/rbac';
+import { seesSanctionsCases } from '@/lib/compliance/maker-checker';
 import { requireExactRole } from '@/lib/auth/route-auth';
 import { KYC_REFRESH_PERIOD_NOTE, kycRefreshSchemaReady, refreshRows } from '@/lib/compliance/kyc-refresh';
 import { NO_STORE, registerErrorResponse } from '@/lib/compliance/registers-http';
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
     const status = sp.get('status') || '';
     const risk = sp.get('risk') || '';
     const q = (sp.get('q') || '').trim().toLowerCase().slice(0, 100);
-    const all = await refreshRows(db);
+    const all = await refreshRows(db, { withoutMatches: !seesSanctionsCases(auth.role) });
     const count = (s: string) => all.filter((r) => r.status === s).length;
     const found = all
       .filter((r) => (!status || (status === 'CHANGE_REPORTED' ? r.changeReported : r.status === status)) && (!risk || r.risk === risk) && (!q || r.participantId === q || r.name.toLowerCase().includes(q)))

@@ -38,8 +38,8 @@ function Match({ m, onDone }: { m: any; onDone: () => void }) {
       <div className="space-y-1">
         <p className="break-words font-semibold text-[var(--bkc-ink)]"><Link className="underline underline-offset-2" href={`/admin/${m.kind === 'Borrower' ? 'borrowers' : 'lenders'}/${m.participantId}`}>{m.name}</Link> · {m.kind} {m.participantId}</p>
         <p className="text-[var(--bkc-muted)]">{m.dateOfBirth ? `Born ${formatIndiaDate(m.dateOfBirth)} · ` : ''}opened {formatIndiaDate(m.openedAt)}</p>
-        {m.matches.length ? m.matches.map((x: any) => <p key={`${x.list}${x.reference}`} className="break-words">Matches <strong>{x.name}</strong>, {x.list}, reference {x.reference}</p>) : !m.nameNotComparable && !m.listsUnavailable ? <p>Found when the customer joined. No list entry was kept with the case.</p> : null}
-        {m.nameNotComparable && <p>Part of this name is not in English letters, so it can&apos;t be compared automatically. Compare it with the lists by hand.</p>}
+        {m.matches.length ? m.matches.map((x: any) => <p key={`${x.list}${x.reference}`} className="break-words">{x.spelledDifferently ? 'Similar spelling to' : 'Matches'} <strong>{x.name}</strong>{x.matchedAs ? ` (also listed as ${x.matchedAs})` : ''}, {x.list}, reference {x.reference}</p>) : !m.nameNotComparable && !m.listsUnavailable ? <p>Found when the customer joined. No list entry was kept with the case.</p> : null}
+        {m.nameNotComparable && <p>Part of this name is not plain English letters, so it can&apos;t be compared automatically. Compare it with the lists by hand.</p>}
         {m.listsUnavailable && <p>The lists were missing or out of date when this customer was checked. Compare the name with today&apos;s lists by hand.</p>}
       </div>
       <p className="rounded-xl bg-[var(--bkc-caution-soft)] p-3 text-[var(--bkc-caution)]">
@@ -47,16 +47,16 @@ function Match({ m, onDone }: { m: any; onDone: () => void }) {
       </p>
       {!m.recommendation ? (
         <ReasonActions label="What you checked" busy={busy} actions={[
-          { label: 'Not the same person', run: (notes) => run(API, { caseId: m.id, step: 'RECOMMEND', samePerson: false, notes }, 'Sent to a second person to decide.') },
-          { label: 'Same person', danger: true, run: (notes) => run(API, { caseId: m.id, step: 'RECOMMEND', samePerson: true, notes }, 'Sent to a second person to decide.') },
+          { label: 'Not the same person', run: (notes) => run(API, { caseId: m.id, seenKey: m.seenKey, step: 'RECOMMEND', samePerson: false, notes }, 'Sent to a second person to decide.') },
+          { label: 'Same person', danger: true, run: (notes) => run(API, { caseId: m.id, seenKey: m.seenKey, step: 'RECOMMEND', samePerson: true, notes }, 'Sent to a second person to decide.') },
         ]} />
       ) : (
         <div className="space-y-3">
           <p className="break-words"><strong>{m.recommendation.outcome === 'SAME_PERSON' ? 'Recommended: same person.' : 'Recommended: not the same person.'}</strong> {m.recommendation.notes}</p>
           {m.recommendation.byMe ? <p className="text-[var(--bkc-muted)]">A different person must decide.</p> : (
             <ReasonActions label="Your reason" busy={busy} actions={[
-              { label: 'Agree', run: (notes) => run(API, { caseId: m.id, step: 'DECIDE', agree: true, seen, notes }, 'Decided.') },
-              { label: 'Send back', run: (notes) => run(API, { caseId: m.id, step: 'DECIDE', agree: false, seen, notes }, 'Sent back for another look.') },
+              { label: 'Agree', run: (notes) => run(API, { caseId: m.id, seenKey: m.seenKey, step: 'DECIDE', agree: true, seen, notes }, 'Decided.') },
+              { label: 'Send back', run: (notes) => run(API, { caseId: m.id, seenKey: m.seenKey, step: 'DECIDE', agree: false, seen, notes }, 'Sent back for another look.') },
             ]} />
           )}
         </div>
@@ -99,7 +99,7 @@ export default function RescreeningPage() {
                   <div key={r.id} className="space-y-1 py-3 text-sm">
                     <p className="flex flex-wrap items-center gap-2"><strong className="text-[var(--bkc-ink)]">{formatIndiaDate(r.startedAt, { withTime: true })}</strong><Chip tone={RUN[r.status].tone}>{RUN[r.status].text}</Chip></p>
                     <p>{r.checked} of {r.total} customers checked · {r.possibleMatches} possible matches · {r.alreadyReviewed} already reviewed · {r.failed} could not be checked</p>
-                    <p className="break-words text-xs text-[var(--bkc-muted)]">{r.reason === 'LIST_CHANGED' ? 'The lists changed' : '30 days since the last check'} · list version {r.listVersion}</p>
+                    <p className="break-words text-xs text-[var(--bkc-muted)]">{r.reason === 'LIST_CHANGED' ? 'The lists, or how names are compared, changed' : '30 days since the last check'} · list version {r.listVersion}</p>
                     {r.stopReason && <p className="text-xs text-[var(--bkc-danger)]">{r.stopReason}</p>}
                   </div>
                 ))}

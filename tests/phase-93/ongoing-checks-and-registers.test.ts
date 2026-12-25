@@ -110,7 +110,7 @@ export async function runPhase93OngoingChecksTests(): Promise<SuiteResult> {
     const seen = view.json.matches.find((m: any) => m.participantId === listed.participantId);
     check('93R.6 compliance sees the run and what matched; every other role is refused', view.status === 200 && seen?.matches[0]?.reference === rec.tag && view.json.runs[0].possibleMatches >= 1
       && (await Promise.all(Object.values(others).map((o) => call(rescreenGet, '/api/v1/admin/rescreening', o.token)))).every((r) => r.status === 403), view.json);
-    const act = (t: string, b: object) => call(rescreenPost, '/api/v1/admin/rescreening', t, { caseId: c1[0].id, ...b });
+    const act = async (t: string, b: object) => call(rescreenPost, '/api/v1/admin/rescreening', t, { caseId: c1[0].id, seenKey: (await call(rescreenGet, '/api/v1/admin/rescreening', t)).json.matches?.find((x: any) => x.id === c1[0].id)?.seenKey, ...b });
     const old = (t: string, b?: object) => call(b ? oldCasesPost : oldCasesGet, '/api/v1/admin/compliance/cases', t, b);
     const gro = await staff('GRO');
     const hidden = await Promise.all([others.maker, others.ops, gro].map(async (o) => ({
@@ -158,7 +158,7 @@ export async function runPhase93OngoingChecksTests(): Promise<SuiteResult> {
     await setList('e6'); await rescreenCustomers();
     check('93R.10b a match approved as "same person" is never treated as already cleared', (await caseOf(listed.participantId)).length === 3 && (await caseOf(listed.participantId))[0].status === 'OPEN');
 
-    check('93R.10c names with any letter the lists cannot compare need a person', ['Asha \u0935\u0930\u094d\u092e\u093e', '\u0410sha Verma', 'S\u00f8ren Rao', '\u0905\u0928\u093f\u0932'].every((n) => unreadableName(n)) && ['Asha Verma', "Jos\u00e9 D'Souza", 'R. K. Rao-Nair 2'].every((n) => !unreadableName(n)));
+    check('93R.10c names with any letter the lists cannot compare need a person', ['Asha \u0935\u0930\u094d\u092e\u093e', '\u0410sha Verma', 'S\u00f8ren Rao', 'Ash4 Verma', 'As\u2800ha Verma', 'As|ha', 'As\ufffdha Verma', '\u0905\u0928\u093f\u0932'].every((n) => unreadableName(n)) && ['Asha Verma', "Jos\u00e9 D'Souza", 'R. K. Rao-Nair'].every((n) => !unreadableName(n)));
     const lastDone = async () => (await db.query(`SELECT id FROM customer_rescreening_runs WHERE status = 'COMPLETED' ORDER BY id DESC LIMIT 1;`)).rows[0].id;
     const doneBefore = await lastDone();
     await db.query(`UPDATE customer_profiles SET first_name = '', last_name = '' WHERE participant_id = $1;`, [plain.participantId]);

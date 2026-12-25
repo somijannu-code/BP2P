@@ -48,8 +48,8 @@ export async function runPhase97ListAndRiskTests(): Promise<SuiteResult> {
     // Applied on the shared database: the migration tool refuses to run if any of these files has changed.
     const dir = path.resolve(__dirname, '../../src/db/migrations');
     const h = crypto.createHash('sha256');
-    for (const f of fs.readdirSync(dir).filter((x) => /^\d{3}_.+\.sql$/.test(x) && x.slice(0, 3) <= '075').sort()) h.update(fs.readFileSync(path.join(dir, f)));
-    check('97M.1 migrations 001 to 075 are exactly as they were applied', h.digest('hex') === '8db0e329338d0941e1ec8e48f415cfdc73b0ea6213714840c87dbe663ee43371');
+    for (const f of fs.readdirSync(dir).filter((x) => /^\d{3}_.+\.sql$/.test(x) && x.slice(0, 3) <= '084').sort()) h.update(fs.readFileSync(path.join(dir, f)));
+    check('97M.1 migrations 001 to 084 are exactly as they were applied', h.digest('hex') === '292eccd26f16b7e4fb31e63acc80ff9f1abe903146e2865e6fc12717b795039b');
     const note = (await db.query(`SELECT ombudsman_scheme_notes AS n FROM grievance_governance_config WHERE id = 1;`)).rows[0]?.n;
     check('97M.2 the ombudsman note names the 2026 scheme', /Scheme, 2026/.test(note || '') && !/2021/.test(note || ''), note);
 

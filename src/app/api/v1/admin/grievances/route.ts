@@ -1,6 +1,6 @@
 // =============================================================================
 // Complaints register for staff (Phase 21; reworked in Phase 91).
-// GET   /api/v1/admin/grievances?status&category&open=1&overdue=1&mine=1&sort=newest&page&limit
+// GET   /api/v1/admin/grievances?search&status&category&open=1&overdue=1&mine=1&sort=newest&page&limit
 //       The list, most urgent first (nearest one-month limit), with counts. Permission VIEW_GRIEVANCES.
 // PATCH /api/v1/admin/grievances { ticketId, status, resolutionSummary?, noteText? (staff only), reopenReason? (the customer sees it), assignToSelf? }
 //       Moves a complaint on. MANAGE_GRIEVANCES (ESCALATE_GRIEVANCE to escalate). The customer is told.
@@ -12,6 +12,7 @@ import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
 import { caseErrorResponse, NO_STORE } from '@/lib/cases/http';
 import { listComplaints, moveComplaint, sendComplaintNotice } from '@/lib/compliance/complaints';
+import { ID_NUMBER_HINT, looksLikeIdNumber, MAX_SEARCH_LENGTH } from '@/lib/admin/lists/meta';
 import { inTx, staffActor } from '@/lib/staff/tx';
 
 export const dynamic = 'force-dynamic';
@@ -22,9 +23,12 @@ export async function GET(req: NextRequest) {
     const db = await PostgresConnectionManager.getClient();
     const sp = req.nextUrl.searchParams;
     const int = (k: string, d: number) => Math.max(1, parseInt(sp.get(k) || String(d), 10) || d);
+    const search = (sp.get('search') || '').trim().replace(/\s+/g, ' ');
+    if (search.length > MAX_SEARCH_LENGTH) throw new Error(`INVALID_INPUT: Search text can be at most ${MAX_SEARCH_LENGTH} characters.`);
+    if (search && looksLikeIdNumber(search)) throw new Error(`INVALID_INPUT: ${ID_NUMBER_HINT}`);
     const [list, gov] = await Promise.all([
       listComplaints(db, staffActor(req, auth).userId, {
-        status: sp.get('status')?.trim() || undefined,
+        search: search || undefined, status: sp.get('status')?.trim() || undefined,
         category: sp.get('category')?.trim() || undefined,
         open: sp.get('open') === '1', overdue: sp.get('overdue') === '1', mine: sp.get('mine') === '1', newestFirst: sp.get('sort') === 'newest',
         page: int('page', 1), limit: Math.min(100, int('limit', 25)),

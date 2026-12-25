@@ -34,6 +34,22 @@ export async function homeMinistrySchemaReady(db: Db): Promise<boolean> {
 /** Page furniture that comes along when a web page is copied. */
 const FURNITURE = /^(view|download|title:?|type\/size:?|type|size|sort by|order|latest|oldest|items per page|\d+ per page|previous( page)?|next( page)?|first page|last page|page|current page|sr\.? ?no\.?|s\.? ?no\.?|sl\.? ?no\.?|name|click here|…|\.{3}|\d+\.?|[\d.]+ ?[km]b)$/i;
 
+const RELATION = /[\s,]+(?:[SDWCR]\/[Oo]\.?|son of|daughter of|wife of|resident of|r\/o)\s.*$/i;
+const TAIL = /[\s,]+(?:and |including )?(?:all )?(?:its|their) (?:manifestations|formations|front organi[sz]ations|affiliates).*$|[\s,]+all (?:its )?(?:manifestations|formations).*$/i;
+/** Symbols and characters that are not part of an organisation's name in English: usually broken text. */
+const ORG_ODD = /[^A-Za-z\u00C0-\u024F0-9 .,'’‘"“”()\[\]/@&:;–—-]/;
+
+/** Takes off what a copied table row or list page leaves around a name. */
+function tidy(line: string): string {
+  let s = line;
+  for (let before = ''; before !== s;) {
+    before = s;
+    s = s.replace(/^title\s*:\s*/i, '').replace(/^\(?\d{1,3}\s*[.):\]–—-]+\s*/, '').replace(/^\d{1,3}\s+(?=\D)/, '').replace(/^\(?[a-z]\)\s*/i, '')
+      .replace(/\s*(?:type\s*\/\s*size\s*:?|\b[\d.]+\s*[km]b\b|\bview\b|\bdownload\b|\bclick here\b)\s*$/i, '').replace(/[\s.;,|]+$/, '').trim();
+  }
+  return s;
+}
+
 /** One name per line, other names after "@". Returns the names and any lines a person has to correct. */
 export function parseNames(text: string, kind: ListedName['kind']): { names: ListedName[]; unreadable: string[]; repeated: string[] } {
   const names: ListedName[] = [];
@@ -43,24 +59,31 @@ export function parseNames(text: string, kind: ListedName['kind']): { names: Lis
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/\p{Cf}/gu, '').replace(/\s+/g, ' ').trim();
     if (!line || FURNITURE.test(line)) continue;
-    const bare = line.replace(/^title:\s*/i, '').replace(/^\(?\d{1,3}[.)]\s*/, '').replace(/[\s.;,]+$/, '');
-    if (!bare) continue;
-    if (unreadableName(bare)) { unreadable.push(line.slice(0, 120)); continue; }
-    const parts = bare.split(/\s*(?:@|(?<!\b[SDWC])\/|\balias\b|\ba\.?k\.?a\.?(?=\s))\s*/i).map((p) => p.replace(/^[\s.;,]+|[\s.;,]+$/g, '')).filter((p) => normalizeName(p).length >= 2);
+    const bare = tidy(line);
+    if (!bare || FURNITURE.test(bare)) continue;
+    // A leading digit means a serial number written some other way: the name would never match with it attached.
+    if (/^\W*\d/.test(bare) || (kind === 'INDIVIDUAL' ? unreadableName(bare.replace(/[@/&:"“”;()\[\]]/g, ' ')) : ORG_ODD.test(bare))) { unreadable.push(line.slice(0, 120)); continue; }
+    const parts = bare.split(/\s*(?:@|(?<!\b[SDWCR])\/|\balias\b|\ba\.?k\.?a\.?(?=\s))\s*/i).map((p) => p.replace(/^[\s.;,]+|[\s.;,]+$/g, '')).filter((p) => normalizeName(p).length >= 2);
     if (!parts.length) { unreadable.push(line.slice(0, 120)); continue; }
     const name = parts[0].slice(0, 500);
-    // The whole line identifies an entry: two people can share a first name.
-    const key = normalizeName(bare);
-    if (seen.has(key)) { repeated.push(name); continue; }
-    seen.add(key);
     // "Name (note)" is also compared without the note.
     const extra = parts.filter((p) => /\(/.test(p)).map((p) => p.replace(/\([^)]*\)?/g, ' ').replace(/\s+/g, ' ').trim()).filter((p) => normalizeName(p).length >= 2);
-    names.push({ kind, name, aliases: [...new Set([...parts.slice(1), ...extra])].filter((a) => a !== name).slice(0, 60) });
+    // "Name S/o Father" and "Name, all its manifestations" are also compared as just the name.
+    for (const p of parts) {
+      const short = p.replace(/\([^)]*\)?/g, ' ').replace(RELATION, '').replace(TAIL, '').replace(/[\s,;.]+$/, '').replace(/\s+/g, ' ').trim();
+      if (short !== p && normalizeName(short).length >= 2) extra.push(short);
+    }
+    const entry: ListedName = { kind, name, aliases: [...new Set([...parts.slice(1), ...extra])].filter((a) => a !== name).slice(0, 60) };
+    // The whole line identifies an entry: two people can share a first name.
+    const key = entryKey(entry);
+    if (seen.has(key)) { repeated.push(name); continue; }
+    seen.add(key);
+    names.push(entry);
   }
   return { names, unreadable, repeated };
 }
 
-const entryKey = (e: ListedName) => `${e.kind}:${[e.name, ...e.aliases].map(normalizeName).join('@')}`;
+const entryKey = (e: ListedName): string => `${e.kind}:${[e.name, ...e.aliases].map(normalizeName).join('@')}`;
 /** The same names in any order are the same list. */
 export const listChecksum = (entries: ListedName[]) => sha(entries.map(entryKey).sort().join('\n'));
 
@@ -152,6 +175,8 @@ export async function confirmUnchanged(tx: Db, userId: number, body: any): Promi
   const c = await current(tx);
   const source = (await tx.query<any>(`SELECT sha256_checksum FROM aml_screening_sources WHERE source_code = 'MHA_UAPA' FOR UPDATE;`)).rows[0];
   if (!c || String(source?.sha256_checksum || '').trim() !== String(c.checksum).trim()) throw new Error('NOT_ALLOWED_NOW: Load the list first.');
+  // Whoever sent a changed list knows the old one is out of date, even if the totals happen to be the same.
+  if ((await tx.query(`SELECT 1 FROM home_ministry_list_loads WHERE status = 'WAITING';`)).rows.length) throw new Error('NOT_ALLOWED_NOW: A new list is waiting for approval, so the loaded one can\'t be confirmed. Approve, reject or withdraw it first.');
   if (body?.compared !== true) throw new Error('VALIDATION_ERROR: Tick the box to say you compared the website.');
   const [i, o] = [count(body.individualsTotal), count(body.organisationsTotal)];
   if (i === null || o === null) throw new Error('VALIDATION_ERROR: Type both totals from the website.');

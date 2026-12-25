@@ -165,10 +165,10 @@ export default function InvestmentLimitsPage() {
         <h2 id="headroom" className="text-sm font-medium text-ink-muted">{tp('You can still lend')}</h2>
         <Money rupees={remainingHeadroomRupees} size="xl" />
         <p className="text-sm text-ink-muted">
-          {inr(totalUtilizedRupees)} used of your {inr(capRupees)} {tp('limit across all P2P platforms.')}{' '}
+          {tpv('{used} used of your {cap} limit across all P2P platforms.', { used: inr(totalUtilizedRupees), cap: inr(capRupees) })}{' '}
           {hasCaNetWorthCert
-            ? 'Your net-worth certificate is verified, so your limit is ₹50 lakh.'
-            : 'Add a CA net-worth certificate to raise your limit from ₹10 lakh to ₹50 lakh.'}
+            ? tp('Your net-worth certificate is verified, so your limit is ₹50 lakh.')
+            : tp('Add a CA net-worth certificate to raise your limit from ₹10 lakh to ₹50 lakh.')}
         </p>
         <StatutoryExposureMeter
           utilizedPaise={utilization.totalUtilizedPaise}
@@ -318,7 +318,7 @@ export default function InvestmentLimitsPage() {
               disabled={submittingCa}
               className="w-full py-2.5 px-4 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              {submittingCa ? 'Sending for review…' : 'Send certificate for review'}
+              {submittingCa ? tp('Sending for review…') : tp('Send certificate for review')}
             </button>
           </form>
         </div>
@@ -326,12 +326,12 @@ export default function InvestmentLimitsPage() {
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xs">
           <h2 className="text-base font-semibold text-ink dark:text-white flex items-center gap-2 pb-3 border-b border-rule dark:border-slate-800">
             <Clock className="w-4 h-4 text-brand-600" aria-hidden="true" />
-            Certificates you&apos;ve sent ({(caCases || []).length})
+            {tp('Certificates you have sent')} ({(caCases || []).length})
           </h2>
 
           {!caCases || caCases.length === 0 ? (
             <p className="text-sm text-ink-muted py-6">
-              You haven&apos;t sent a certificate yet. Upload it in Documents, then enter its details to ask for a ₹50 lakh limit.
+              {tp('You have not sent a certificate yet. Upload it in Documents, then enter its details to ask for a ₹50 lakh limit.')}
             </p>
           ) : (
             <div className="space-y-2.5 text-xs">

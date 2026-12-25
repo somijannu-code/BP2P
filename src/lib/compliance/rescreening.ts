@@ -15,8 +15,10 @@
 import crypto from 'crypto';
 import { PostgresConnectionManager, type DatabaseClient } from '@/db/client';
 import { AmlComplianceEngine, EMPTY_LIST_CHECKSUM } from './screening';
-import { MakerCheckerEngine, SYSTEM_ACTOR_USER_ID } from './maker-checker';
+import { MakerCheckerEngine } from './maker-checker';
 import { normalizeName, unreadableName } from './un-sanctions-refresh';
+import { NAME_MATCHING_VERSION } from './name-variants';
+import { assessAndSaveRisk } from './customer-risk';
 import { inTx } from '@/lib/staff/tx';
 import { formatIndiaDate } from '@/lib/ui/format';
 import { indiaDate } from '@/lib/time/india-date';
@@ -63,7 +65,7 @@ export async function listState(db: Db, now = new Date()): Promise<ListState> {
   });
   const bad = sources.filter((s) => !s.ok);
   return {
-    key: sha(rows.map((r) => `${r.source_code}:${r.sha256_checksum}`).join('|')),
+    key: sha([NAME_MATCHING_VERSION, ...rows.map((r) => `${r.source_code}:${r.sha256_checksum}`)].join('|')),
     version: [...new Set(sources.map((s) => s.version))].join(', ').slice(0, 200),
     neverLoaded: bad.some((s) => !s.refreshedAt),
     problem: bad.length
@@ -121,7 +123,7 @@ async function checkOne(runId: string, listKey: string, person: { id: string; na
     if (['SOURCE_STALE', 'SOURCE_UNAVAILABLE', 'SCREENING_FAILED'].includes(r.outcomeStatus)) throw new ListsUnusable(r.outcomeStatus);
     if (r.matchStatus === 'NO_MATCH') return void (await save('NO_MATCH'));
 
-    const matches = r.matchedDetails.map((m) => ({ list: m.listSource, reference: m.referenceNumber, name: m.matchedName }));
+    const matches = r.matchedDetails.map((m) => ({ list: m.listSource, reference: m.referenceNumber, name: m.matchedName, ...(m.spelledDifferently ? { spelledDifferently: true } : {}), ...(m.matchedAs ? { matchedAs: m.matchedAs } : {}) }));
     // A name that can't be compared in full must not count as "no match": two people compare it by hand, again whenever the lists change.
     const byHand = unreadableName(person.name);
     const key = sha([byHand ? `${person.name.normalize('NFC')}|${listKey}` : normalizeName(person.name), ...matches.map((m) => `${m.list}:${m.reference}:${normalizeName(m.name)}`).sort()].join('|'));
@@ -136,10 +138,10 @@ async function checkOne(runId: string, listKey: string, person: { id: string; na
     }, tx);
     if (!opened.created && String(earlier?.case_id) !== opened.caseId) {
       // A recommendation made before this match was known doesn't cover it.
-      const back = await tx.query(`UPDATE compliance_cases SET status = 'ASSIGNED', maker_recommendation = NULL, updated_at = NOW() WHERE id = $1 AND status = 'MAKER_RECOMMENDED' RETURNING id;`, [opened.caseId]);
-      if (back.rows.length) await tx.query(`INSERT INTO compliance_case_actions (case_id, action_type, performed_by_user_id, action_payload) VALUES ($1, 'ASSIGNED', $2, '{"why":"A new possible match was found after the recommendation"}');`, [opened.caseId, SYSTEM_ACTOR_USER_ID]);
+      await MakerCheckerEngine.resetRecommendation(tx, opened.caseId, 'A new possible match was found after the recommendation');
     }
     await save('POSSIBLE_MATCH', { key, matches, caseId: opened.caseId });
+    await assessAndSaveRisk(tx, person.id);
   });
 }
 
@@ -221,14 +223,18 @@ export async function rescreeningSummary(db: Db, now = new Date()) {
   return { schemaReady: true as const, lastCompletedOn: last ? indiaDate(new Date(last.finished_at)) : null, overdue, latest: runs[0] || null, openMatches: open.rows[0].n as number };
 }
 
+/** What a person was looking at when they answered: who the customer is on record, the matches and why the case is open. */
+const matchesKey = (c: { matches: any; case_details: any; name: any; dob: any }) => sha(JSON.stringify([String(c.name || '').trim(), String(c.dob || ''), ((c.matches || []) as any[]).map((m) => `${m.list}:${m.reference}:${m.name}`).sort(), [...((c.case_details?.reasons || []) as string[])].sort()]));
+const CASE_MATCHES = `(SELECT jsonb_agg(DISTINCT e.v) FROM customer_rescreening_results r, jsonb_array_elements(r.matches) AS e(v) WHERE r.case_id = c.id)`;
+
 /** Open review cases with what matched. Names of customers and list entries: ADMIN and COMPLIANCE only. */
 export async function openMatchCases(db: Db) {
   const rows = (await db.query<any>(
     `SELECT c.id, c.status, c.created_at, c.maker_user_id, c.maker_recommendation, c.maker_notes, c.maker_timestamp, c.case_details, p.id AS participant_id, p.participant_type,
-            COALESCE(i.full_legal_name, concat_ws(' ', f.first_name, f.last_name)) AS name, i.date_of_birth, m.matches
+            COALESCE(i.full_legal_name, concat_ws(' ', f.first_name, f.last_name)) AS name, i.date_of_birth, to_char(COALESCE(i.date_of_birth, f.date_of_birth), 'YYYY-MM-DD') AS dob, m.matches
        FROM compliance_cases c JOIN participants p ON p.id = c.participant_id
        LEFT JOIN identity_records i ON i.participant_id = p.id LEFT JOIN customer_profiles f ON f.participant_id = p.id
-       LEFT JOIN LATERAL (SELECT jsonb_agg(DISTINCT e.v) AS matches FROM customer_rescreening_results r, jsonb_array_elements(r.matches) AS e(v) WHERE r.case_id = c.id) m ON TRUE
+       LEFT JOIN LATERAL (SELECT ${CASE_MATCHES} AS matches) m ON TRUE
       WHERE c.case_type = 'SANCTIONS_POTENTIAL_MATCH' AND c.status IN ('OPEN', 'ASSIGNED', 'MAKER_RECOMMENDED', 'ESCALATED')
       ORDER BY c.created_at DESC LIMIT 100;`)).rows;
   return rows.map((c) => ({
@@ -236,16 +242,23 @@ export async function openMatchCases(db: Db) {
     kind: c.participant_type === 'BORROWER' ? 'Borrower' : 'Lender', name: String(c.name || '').trim() || 'No name on record', dateOfBirth: indiaDate(c.date_of_birth),
     nameNotComparable: ((c.case_details?.reasons || []) as string[]).some((x) => x === 'NAME_NOT_COMPARABLE' || x === 'SANCTIONS_REVIEW_REQUIRED'),
     listsUnavailable: ((c.case_details?.reasons || []) as string[]).some((x) => /^SANCTIONS_(SOURCE_|SCREENING_FAILED)/.test(x)),
-    matches: ((c.matches || []) as any[]).map((m) => ({ list: listName(m.list), reference: String(m.reference), name: String(m.name) })),
+    seenKey: matchesKey(c),
+    matches: ((c.matches || []) as any[]).map((m) => ({ list: listName(m.list), reference: String(m.reference), name: String(m.name), spelledDifferently: Boolean(m.spelledDifferently), matchedAs: m.matchedAs ? String(m.matchedAs) : null })),
     recommendation: c.status === 'MAKER_RECOMMENDED' ? { by: String(c.maker_user_id), outcome: c.maker_recommendation === 'APPROVE' ? 'NOT_SAME_PERSON' : 'SAME_PERSON', at: new Date(c.maker_timestamp).toISOString(), notes: c.maker_notes } : null,
   }));
 }
 
 /** Two people decide a possible match. Only the case changes: a confirmed match blocks nothing by itself. */
-export async function actOnMatch(p: { caseId: string; userId: number; step: 'RECOMMEND' | 'DECIDE'; samePerson?: boolean; agree?: boolean; seen?: any; notes: string }, tx: Db): Promise<string> {
+export async function actOnMatch(p: { caseId: string; userId: number; step: 'RECOMMEND' | 'DECIDE'; samePerson?: boolean; agree?: boolean; seen?: any; seenKey?: unknown; notes: string }, tx: Db): Promise<string> {
   if (!/^[0-9a-f-]{36}$/i.test(p.caseId)) throw new Error('VALIDATION_ERROR: Choose a review item.');
-  const c = (await tx.query<any>(`SELECT id, status, maker_user_id, maker_recommendation, maker_timestamp FROM compliance_cases WHERE id = $1 AND case_type = 'SANCTIONS_POTENTIAL_MATCH' FOR UPDATE;`, [p.caseId])).rows[0];
+  await tx.query(`SELECT id FROM participants WHERE id = (SELECT participant_id FROM compliance_cases WHERE id = $1) FOR UPDATE;`, [p.caseId]);
+  const c = (await tx.query<any>(`SELECT c.id, c.status, c.maker_user_id, c.maker_recommendation, c.maker_timestamp, c.case_details, ${CASE_MATCHES} AS matches,
+            COALESCE(i.full_legal_name, concat_ws(' ', f.first_name, f.last_name)) AS name, to_char(COALESCE(i.date_of_birth, f.date_of_birth), 'YYYY-MM-DD') AS dob
+       FROM compliance_cases c LEFT JOIN identity_records i ON i.participant_id = c.participant_id LEFT JOIN customer_profiles f ON f.participant_id = c.participant_id
+      WHERE c.id = $1 AND c.case_type = 'SANCTIONS_POTENTIAL_MATCH' FOR UPDATE OF c;`, [p.caseId])).rows[0];
   if (!c) throw new Error('RECORD_NOT_FOUND: No such review item.');
+  // Both people answer about the matches they read. One added since then needs a fresh look.
+  if (p.seenKey !== matchesKey(c)) throw new Error('RECORD_CHANGED: The matches have changed since you opened this page. Refresh and look again.');
   if (p.step === 'RECOMMEND') {
     if (!['OPEN', 'ASSIGNED', 'ESCALATED'].includes(c.status)) throw new Error('RECORD_CHANGED: Someone else has already acted on this. Refresh the page.');
     if (typeof p.samePerson !== 'boolean') throw new Error('VALIDATION_ERROR: Say whether it is the same person.');

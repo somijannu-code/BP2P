@@ -10,6 +10,7 @@
 // - Plain language. No full PAN, Aadhaar or account numbers, no personal data in logs.
 // =============================================================================
 
+import { formatIndiaDate } from '@/lib/ui/format';
 import { PostgresConnectionManager, type DatabaseClient } from '@/db/client';
 import { getAppConfig } from '@/config/environment';
 import { NotificationProviderService, resolveEmailTransport } from '@/lib/notifications/provider';
@@ -154,7 +155,7 @@ export const LIFECYCLE_TEMPLATES: Record<LifecycleEvent, Template> = {
   COMMITMENT_RECORDED: { inApp: 'INVESTMENT', pref: 'DISBURSEMENT', url: '/lender/commitments', title: () => 'Commitment recorded', body: (d) => `Your commitment${amt(d)} to loan${ref(d)} is recorded. You will be asked to pay it in only if the loan is fully funded and the agreement is signed.` },
   LENDER_FULLY_FUNDED: { inApp: 'FUNDING', pref: 'DISBURSEMENT', url: '/lender/investments', title: () => 'A loan you chose is fully funded', body: (d) => `Loan${ref(d)} has reached its full amount. The loan agreement will be sent to you to accept.` },
   LENDER_AGREEMENT_READY: { inApp: 'AGREEMENT', pref: 'AGREEMENTS', url: '/lender/agreements', title: () => 'Loan agreement ready to accept', body: (d) => `The agreement for loan${ref(d)} is ready. Please read and accept it${due(d)}.` },
-  PAYIN_REQUESTED: { inApp: 'FUNDING', pref: 'DISBURSEMENT', url: '/lender', title: () => 'Please pay in your committed amount', body: (d) => `Loan${ref(d)} is ready to be paid out. Please pay${amt(d)} into the escrow account${due(d)}. If the loan does not go ahead, the money is returned to you.` },
+  PAYIN_REQUESTED: { inApp: 'FUNDING', pref: 'DISBURSEMENT', url: '/lender', title: () => 'Please pay in your committed amount', body: (d) => `Loan${ref(d)} is ready to be paid out. Please pay ${formatRupees(d.amountPaise) || 'your amount'} into the escrow account${due(d)}. If the loan does not go ahead, the money is returned to you.` },
   PAYIN_DUE_TODAY: { inApp: 'FUNDING', pref: 'DISBURSEMENT', url: '/lender', title: () => 'Pay-in due today', body: (d) => `Your pay-in${amt(d)} for loan${ref(d)} is due today. If it is not received, your commitment may lapse.` },
   LENDER_LOAN_DISBURSED: { inApp: 'FUNDING', pref: 'DISBURSEMENT', url: '/lender/investments', title: () => 'Loan paid out to the borrower', body: (d) => `Loan${ref(d)} has been paid out to the borrower. Your share${amt(d)} is now active and repayments will follow the schedule.` },
   REPAYMENT_PAID_OUT: { inApp: 'REPAYMENT', pref: 'REPAYMENTS', url: '/lender/repayments', title: () => 'Repayment paid out to you', body: (d) => `We have paid${amt(d)} to your bank account from a repayment on loan${ref(d)}.` },
@@ -291,6 +292,8 @@ export async function notify(
   try {
     const t = LIFECYCLE_TEMPLATES[event];
     if (!t || !data?.entityKey) return results;
+    // Dates arrive as YYYY-MM-DD or already written out; people see "26 Dec 2026".
+    const shown: LifecycleData = typeof data.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.dueDate) ? { ...data, dueDate: formatIndiaDate(data.dueDate) } : data;
     const db = client || (await PostgresConnectionManager.getClient());
     const unique = [...new Set(recipients.filter((r) => r !== null && r !== undefined && String(r).trim() !== '').map((r) => String(r)))];
     for (const recipientId of unique) {
@@ -302,8 +305,8 @@ export async function notify(
           eventKey: `${event}:${data.entityKey}`,
           prefCategory: t.pref,
           inAppCategory: t.inApp,
-          title: hiT ? hiT.title(data) : t.title(data),
-          body: hiT ? hiT.body(data) : t.body(data),
+          title: hiT ? hiT.title(shown) : t.title(shown),
+          body: hiT ? hiT.body(shown) : t.body(shown),
           lang: hiT ? 'hi' : 'en',
           actionUrl: safeActionUrl(data.actionUrl, t.url),
           templateCode: `LIFECYCLE_${event}`,

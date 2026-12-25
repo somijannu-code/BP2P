@@ -230,6 +230,10 @@ export async function runPhase79ModuleTests(): Promise<SuiteResult> {
         identity: { decision: 'AUTO_VERIFIED', exceptionReasons: [] } as any, sanctions: { matchStatus: 'POTENTIAL_MATCH', outcomeStatus: 'REVIEW' }, pep: { matchStatus: 'NO_MATCH' } }, db);
       const caseN2 = Number((await db.query(`SELECT COUNT(*)::int AS n FROM compliance_cases WHERE participant_id = $1 AND case_type = 'SANCTIONS_POTENTIAL_MATCH';`, [kycP.participantId])).rows[0].n);
       check('79.30 re-running the same review decision reuses the open case (no duplicate)', caseN2 === 1, caseN2);
+      const early = await finalizeKycDecision({ applicationId: Number(app.id), participantId: Number(kycP.participantId),
+        identity: { decision: 'AUTO_VERIFIED', exceptionReasons: [] } as any, sanctions: { matchStatus: 'NO_MATCH' }, pep: { matchStatus: 'NO_MATCH' } }, db);
+      check('79.30b a clean re-check does not verify a customer whose sanctions case is still open (Phase 98)', early.status === 'KYC_REVIEW_REQUIRED', early);
+      await db.query(`UPDATE compliance_cases SET status = 'CLOSED' WHERE participant_id = $1;`, [kycP.participantId]);
       const fin2 = await finalizeKycDecision({ applicationId: Number(app.id), participantId: Number(kycP.participantId),
         identity: { decision: 'AUTO_VERIFIED', exceptionReasons: [] } as any, sanctions: { matchStatus: 'NO_MATCH' }, pep: { matchStatus: 'NO_MATCH' } }, db);
       const pStatus = (await db.query(`SELECT status FROM participants WHERE id = $1;`, [kycP.participantId])).rows[0].status;

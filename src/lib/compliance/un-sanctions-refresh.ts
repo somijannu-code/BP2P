@@ -10,6 +10,7 @@
 // =============================================================================
 import crypto from 'crypto';
 import { PostgresConnectionManager, type DatabaseClient } from '@/db/client';
+import { nameShape, sameNameSpelledDifferently, type NameShape } from './name-variants';
 
 export const UN_SANCTIONS_DEFAULT_URL = 'https://scsanctions.un.org/resources/xml/en/consolidated.xml';
 const MAX_BYTES = 40 * 1024 * 1024;
@@ -65,11 +66,13 @@ export function normalizeName(name: string): string {
     .replace(/\s+/g, ' ');
 }
 
-/** Letters that comparing with the lists would drop (any script but Latin, and letters such as \u00f8). Null when there are none. */
+/** Why a person's name can't be compared with the lists in full: other scripts, letters such as \u00f8, digits, symbols. Null when it can. */
 export function unreadableName(name: string): string | null {
   if (!normalizeName(name)) return 'The name on record is not in English letters';
   const bare = name.toUpperCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
-  return /[^\P{L}A-Za-z]|\p{M}/u.test(bare) ? 'Part of the name on record is not in English letters' : null;
+  if (/[^\P{L}A-Za-z]|\p{M}/u.test(bare)) return 'Part of the name on record is not in English letters';
+  // Digits, symbols and broken characters split or change a word, so it would quietly match nothing.
+  return /[^A-Za-z\s.,'’‘`´–—-]/.test(bare.replace(/\p{Cf}/gu, '')) ? 'The name on record has a number, symbol or damaged character in it' : null;
 }
 
 /** Both the name as written and with its words sorted, so "KHAN MOHAMMED" meets "MOHAMMED KHAN". */
@@ -221,22 +224,45 @@ export async function refreshUnSanctionsList(): Promise<SanctionsRefreshResult> 
   return { outcome: 'SUCCEEDED', listVersion, checksum, entriesLoaded: parsed.entries.length, bySource };
 }
 
-/** Names on the loaded UN and Home Ministry lists matching this customer name (exact normalised name or alias, word order ignored). */
-export async function findSanctionsMatches(fullName: string, db?: DatabaseClient) {
+export interface SanctionsHit { source_code: string; list_type: string | null; reference_number: string; primary_name: string; spelling: boolean; matched_as: string | null }
+
+let people: { key: string; names: Array<{ row: SanctionsHit; name: string; shape: NameShape }> } | null = null;
+
+/** Every listed person's names, ready to compare. Kept until the entries change. */
+async function listedPeople(db: Pick<DatabaseClient, 'query'>) {
+  const key = String((await db.query<any>(`SELECT md5(COALESCE(string_agg(id || ':' || source_code || ':' || reference_number || ':' || primary_name || ':' || aliases::text, '|' ORDER BY id), '')) AS k FROM aml_sanctions_entries WHERE entity_type = 'INDIVIDUAL';`)).rows[0].k);
+  if (people?.key !== key) {
+    const rows = (await db.query<any>(`SELECT source_code, list_type, reference_number, primary_name, aliases FROM aml_sanctions_entries WHERE entity_type = 'INDIVIDUAL' ORDER BY id;`)).rows;
+    people = { key, names: rows.flatMap((r) => [r.primary_name, ...(Array.isArray(r.aliases) ? r.aliases : [])].flatMap((name: string) => {
+      const shape = nameShape(name);
+      return shape ? [{ name, shape, row: { source_code: r.source_code, list_type: r.list_type, reference_number: r.reference_number, primary_name: r.primary_name, spelling: true, matched_as: name === r.primary_name ? null : name } }] : [];
+    })) };
+  }
+  return people.names;
+}
+
+/**
+ * Entries on the loaded UN and Home Ministry lists that match this customer name: the same name or another listed name in any
+ * word order, and (people only) the same name spelled differently. Up to 20, exact matches first.
+ */
+export async function findSanctionsMatches(fullName: string, db?: DatabaseClient): Promise<SanctionsHit[]> {
   const keys = nameKeys(fullName);
   if (!keys.length) return [];
   const client = db || (await PostgresConnectionManager.getClient());
-  try {
-    return (await client.query(
-      `SELECT source_code, list_type, reference_number, primary_name
-         FROM aml_sanctions_entries
-        WHERE normalized_names && $1::text[]
-        LIMIT 20;`,
-      [keys]
-    )).rows as { source_code: string; list_type: string | null; reference_number: string; primary_name: string }[];
-  } catch (e: any) {
-    // Before migration 058 is applied there is no entries table: nothing loaded, nothing to match.
-    if (/aml_sanctions_entries/.test(String(e?.message || '')) && /does not exist/.test(String(e?.message || ''))) return [];
-    throw e;
+  const exact = (await client.query<any>(
+    `SELECT source_code, list_type, reference_number, primary_name FROM aml_sanctions_entries WHERE normalized_names && $1::text[] ORDER BY id LIMIT 20;`, [keys]
+  )).rows.map((r) => ({ ...r, spelling: false, matched_as: null }) as SanctionsHit);
+  const shape = nameShape(fullName);
+  const seen = new Set(exact.map((r) => `${r.source_code}|${r.reference_number}`));
+  const out = [...exact];
+  if (shape) {
+    for (const p of await listedPeople(client)) {
+      if (out.length >= 20) break;
+      const id = `${p.row.source_code}|${p.row.reference_number}`;
+      if (seen.has(id) || !sameNameSpelledDifferently(shape, p.shape)) continue;
+      seen.add(id);
+      out.push(p.row);
+    }
   }
+  return out;
 }

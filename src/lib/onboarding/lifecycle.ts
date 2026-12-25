@@ -204,7 +204,7 @@ export class OnboardingLifecycleManager {
     // If verified, update core participants status to ACTIVE
     if (isCompletion) {
       await db.query(
-        "UPDATE participants SET status = 'ACTIVE', updated_at = CURRENT_TIMESTAMP WHERE id = $1",
+        "UPDATE participants SET status = 'ACTIVE', updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status = 'PENDING_VERIFICATION'",
         [app.rows[0].participant_id]
       );
     }

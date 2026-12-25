@@ -208,7 +208,7 @@ export default function BorrowerEligibilityPage() {
                 isEligible ? 'text-emerald-900 dark:text-emerald-200' : 'text-amber-900 dark:text-amber-200'
               }`}
             >
-              {isEligible ? 'Within the indicative limit' : 'Above the indicative limit'}
+              {isEligible ? tp('Within the indicative limit') : tp('Above the indicative limit')}
             </h4>
 
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 mb-4 leading-relaxed">
@@ -272,7 +272,7 @@ export default function BorrowerEligibilityPage() {
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>Overall P2P borrowing cap across all platforms &le; ₹10,00,000</span>
+                <span>{tp('Borrowing limit across all P2P platforms: ₹10,00,000')}</span>
               </li>
             </ul>
           </div>

@@ -140,7 +140,7 @@ export default function BorrowerLoansPage() {
         <BorrowerStatCard
           label={tp('Overdue loans')}
           value={overdueLoans.toString()}
-          subtext={overdueLoans > 0 ? 'Pay now to avoid late charges' : 'You are up to date'}
+          subtext={overdueLoans > 0 ? tp('Pay now to avoid late charges') : tp('You are up to date')}
           icon={<TrendingUp className="w-5 h-5 text-emerald-600" />}
           highlight={overdueLoans > 0}
         />

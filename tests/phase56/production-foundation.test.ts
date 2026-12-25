@@ -67,7 +67,7 @@ export async function runPhase56ProductionFoundationTests(): Promise<SuiteResult
       retentionDays: 30,
     });
     assert(
-      report.status === 'PASSED' && report.appliedMigrations === 84 && report.tableRowCounts.participants === 1 && report.rtoMeasuredMs >= 0,
+      report.status === 'PASSED' && report.appliedMigrations === 85 && report.tableRowCounts.participants === 1 && report.rtoMeasuredMs >= 0,
       'P56-DR-01: Isolated DR backup/restore drill passes with 72/72 migrations and exact row count'
     );
 

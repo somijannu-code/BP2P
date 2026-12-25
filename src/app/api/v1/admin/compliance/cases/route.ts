@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { reviewNoteText, missingReviewNoteResponse } from '@/lib/http/review-note';
 import { RBACGuard } from '@/lib/auth/rbac';
 import { PostgresConnectionManager } from '@/db/client';
-import { assertMayActOnCase, MakerCheckerEngine, seesSanctionsCases } from '@/lib/compliance/maker-checker';
+import { inTx } from '@/lib/staff/tx';
+import { assertMayActOnCase, MakerCheckerEngine, refuseSanctionsHere, seesSanctionsCases } from '@/lib/compliance/maker-checker';
 import { maskIndianMobile } from '@/lib/validation/indian-mobile';
 
 export const dynamic = 'force-dynamic';
@@ -89,11 +90,12 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'RECOMMEND') {
+      await refuseSanctionsHere(await PostgresConnectionManager.getClient(), caseId);
       const recommendation = body.recommendation; // 'APPROVE' | 'REJECT' | 'REQUEST_MORE_DOCS'
       const notes = reviewNoteText(body.notes);
       const noteError = missingReviewNoteResponse(notes);
       if (noteError) return noteError;
-      await MakerCheckerEngine.submitMakerRecommendation(caseId, sessionActorId, recommendation, notes);
+      await inTx((tx) => MakerCheckerEngine.submitMakerRecommendation(caseId, sessionActorId, recommendation, notes, tx));
       return NextResponse.json({
         success: true,
         message: `Maker recommendation '${recommendation}' submitted for case ${caseId}.`,
@@ -102,6 +104,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: false, error: `Invalid action: ${action}` }, { status: 400 });
   } catch (err: any) {
+    const changed = /^(CASE_CHANGED|USE_RESCREENING): (.*)$/.exec(String(err?.message || ''));
+    if (changed) return NextResponse.json({ success: false, code: changed[1], error: changed[2] }, { status: 409 });
     return RBACGuard.handleAuthError(err);
   }
 }

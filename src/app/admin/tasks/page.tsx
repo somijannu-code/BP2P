@@ -9,6 +9,7 @@
 import React, { useState } from 'react';
 import { AdminCsvExportButton } from '@/components/admin/AdminCsvExportButton';
 import { AdminPageHeader, AdminStatusBadge, StaffCode } from '@/components/admin/AdminComponents';
+import { TaskAssignment } from '@/components/admin/TaskAssignment';
 import { Card } from '@/components/ui/Card';
 import { StaffNoteAction } from '@/components/admin/StaffNoteAction';
 import { staffPost, useStaffViewer, viewerHasRole } from '@/components/admin/useStaffRole';
@@ -43,6 +44,19 @@ function Tasks() {
       setBusyId(null);
     }
   };
+  const assign = async (taskId: string, assignTo: string, dueOn: string) => {
+    setBusyId(taskId);
+    setNotice(null);
+    try {
+      await staffPost(`/api/v1/admin/tasks/${encodeURIComponent(taskId)}`, { assignTo: assignTo || null, dueOn: dueOn || null }, 'PATCH');
+      setNotice({ ok: true, text: `Task ${taskId}: saved.` });
+      list.reload();
+    } catch (e) {
+      setNotice({ ok: false, text: friendlyErrorMessage(e) });
+    } finally {
+      setBusyId(null);
+    }
+  };
   const canDecide = viewerHasRole(viewer, DECIDE_ROLES);
 
   return (
@@ -67,6 +81,7 @@ function Tasks() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <RecordLink href={recordLinks.borrower(t.borrowerId)} className="inline-flex items-center rounded-lg border border-[var(--bkc-rule)] px-2.5 py-1 text-xs">Open borrower and documents</RecordLink>
+                {t.overdue && <span className="rounded-full bg-[var(--bkc-danger-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--bkc-danger)]">Past its date</span>}
                 <AdminStatusBadge status={t.status} />
               </div>
             </div>
@@ -95,6 +110,8 @@ function Tasks() {
             {(t.makerNotes || t.checkerNotes) && (
               <p className="text-sm text-[var(--bkc-muted)]">Notes: {[t.makerNotes, t.checkerNotes].filter(Boolean).join(' · ')}</p>
             )}
+            {!t.resolvedAt && canDecide && list.data?.datesReady && <TaskAssignment key={`${t.id}-${t.assignedUserId}-${t.dueOn}`} task={t} people={list.data.people} busy={busyId === t.id} onSave={(to, due) => assign(t.id, to, due)} />}
+            {!t.resolvedAt && !canDecide && (t.assignee || t.dueOn) && <p className="text-sm">{t.assignee ? `With ${t.assignee}` : 'With nobody yet'}{t.dueOn ? `, finish by ${formatIndiaDate(t.dueOn)}` : ''}</p>}
             {!t.resolvedAt && canDecide && !t.incomeChecked && (
               <label className="block text-xs font-medium text-[var(--bkc-muted)]">
                 The income has not been checked by staff. To approve anyway, write why (at least 10 characters)

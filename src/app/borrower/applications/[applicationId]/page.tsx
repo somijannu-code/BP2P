@@ -396,7 +396,7 @@ export default function ApplicationDetailPage() {
                 <span className="text-xs text-[var(--bkc-muted)] font-semibold block">{tp('Risk category')}</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <Award className="w-4 h-4 text-purple-600" />
-                  {application.riskGrade ? statusLabel(String(application.riskGrade).startsWith('GRADE_') ? application.riskGrade : `GRADE_${application.riskGrade}`, lang) : 'Not assessed yet'}
+                  {application.riskGrade ? statusLabel(String(application.riskGrade).startsWith('GRADE_') ? application.riskGrade : `GRADE_${application.riskGrade}`, lang) : tp('Not assessed yet')}
                 </span>
               </div>
 
@@ -404,7 +404,7 @@ export default function ApplicationDetailPage() {
                 <span className="text-xs text-[var(--bkc-muted)] font-semibold block">{tp('Credit score')}</span>
                 <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mt-0.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  {application.cibilScore ? `${application.cibilScore}` : 'Not checked yet'}
+                  {application.cibilScore ? `${application.cibilScore}` : tp('Not checked yet')}
                 </span>
               </div>
 
@@ -469,9 +469,9 @@ export default function ApplicationDetailPage() {
             {listing && ['ACTIVE', 'FULLY_FUNDED'].includes(listing.status) && (
               <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
                 <div>
-                  <span className="font-bold block">{listing.status === 'FULLY_FUNDED' ? 'Fully funded' : 'Lenders can now see your loan'}</span>
+                  <span className="font-bold block">{listing.status === 'FULLY_FUNDED' ? tp('Fully funded') : tp('Lenders can now see your loan')}</span>
                   <span className="text-xs opacity-90">
-                    {formatInr((Number(listing.fundedPaise) / 100))} of {formatInr((Number(listing.targetPaise) / 100))} committed so far. Each lender decides for themselves.
+                    {tpv('{done} of {target} committed so far. Each lender decides for themselves.', { done: formatInr(Number(listing.fundedPaise) / 100), target: formatInr(Number(listing.targetPaise) / 100) })}
                   </span>
                 </div>
                 <Link

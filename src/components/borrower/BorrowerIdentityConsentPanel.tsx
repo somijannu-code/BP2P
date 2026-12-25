@@ -85,8 +85,8 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
           <h2 id="identity-consent-title" className="text-sm font-bold text-slate-900 dark:text-white">{tp('Sharing your identity with lenders who fund your loan')}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {context === 'application'
-              ? 'Required before your loan can be listed for lenders.'
-              : 'Required for your loans to be listed. You can withdraw it at any time.'}
+              ? tp('Required before your loan can be listed for lenders.')
+              : tp('Required for your loans to be listed. You can withdraw it at any time.')}
           </p>
         </div>
       </div>
@@ -108,8 +108,8 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
               <AgreeToTerms
                 checked={ticked}
                 onChange={setTicked}
-                prefix="I have read and agree to the"
-                linkLabel="identity sharing consent"
+                prefix={tp('I have read and agree to the')}
+                linkLabel={tp('identity sharing consent')}
                 title={tp('Sharing your identity with lenders')}
               >
                 <p>{consent.currentText}</p>
@@ -117,7 +117,7 @@ export function BorrowerIdentityConsentPanel({ context = 'settings' }: { context
               </AgreeToTerms>
               <button type="button" disabled={!ticked || busy} onClick={() => send('POST')}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50">
-                {busy ? 'Saving…' : 'Give consent'}
+                {busy ? tp('Saving…') : tp('Give consent')}
               </button>
             </div>
           )}

@@ -52,8 +52,8 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
         <dl className="divide-y divide-rule dark:divide-slate-800">
           <Row label={tp('Platform score and grade')} value={p.assessed ? `${p.platformScore} · ${humanizeCode(p.riskGrade || '')}` : 'Not assessed'} />
           <Row label={tp('Monthly income')} value={p.incomeBand ? <>{p.incomeBand}<IncomeBasisNote basis={p.incomeBasis} /></> : tp('Not assessed')} />
-          <Row label={tp('Existing EMIs')} value={p.existingObligationsBand || 'Not assessed'} />
-          <Row label={tp('EMIs as a share of income, after this loan')} value={p.foirAfterThisLoanBand || 'Not assessed'} />
+          <Row label={tp('Existing EMIs')} value={p.existingObligationsBand || tp('Not assessed')} />
+          <Row label={tp('EMIs as a share of income, after this loan')} value={p.foirAfterThisLoanBand || tp('Not assessed')} />
           <Row label={tp('Work')} value={p.employmentType ? `${p.employmentType}${p.employmentLength ? `, ${p.employmentLength.toLowerCase()}` : ''}` : 'Not given'} />
           <Row label={tp('City')} value={p.cityTier ? humanizeCode(p.cityTier) : tp('Not given')} />
         </dl>
@@ -64,7 +64,7 @@ export function ListingInsightsPanels({ listingId, refreshKey = 0 }: { listingId
         <h2 id="li-funding" className={heading}><Users className="w-5 h-5 text-brand-600" aria-hidden="true" /> {tp('Funding so far')}</h2>
         <p className="text-sm text-ink-soft">
           {f.lendersCommitted === 0
-            ? 'No lender has committed yet.'
+            ? tp('No lender has committed yet.')
             : `${f.lendersCommitted} ${f.lendersCommitted === 1 ? 'lender has' : 'lenders have'} committed ${rupees(f.committedPaise)} of ${rupees(f.targetPaise)} (${Number(f.fundedPct).toFixed(1)}%).`}
           {' '}{tp('Lenders are not named.')}
         </p>

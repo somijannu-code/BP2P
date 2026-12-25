@@ -106,7 +106,8 @@ export class BorrowerOnboardingService {
          occupation_type = EXCLUDED.occupation_type,
          source_of_funds = EXCLUDED.source_of_funds,
          annual_income_paise = EXCLUDED.annual_income_paise,
-         is_politically_exposed = EXCLUDED.is_politically_exposed,
+         -- A "yes" given on an earlier try stays until staff have looked at it.
+         is_politically_exposed = customer_profiles.is_politically_exposed OR EXCLUDED.is_politically_exposed,
          updated_at = CURRENT_TIMESTAMP;`,
       [
         input.participantId,

@@ -16,6 +16,7 @@ import { POST as recordIncome } from '../../src/app/api/v1/admin/income-checks/r
 import { POST as decideIncome } from '../../src/app/api/v1/admin/income-checks/[id]/decision/route';
 import { istBusinessDate } from '../../src/lib/servicing/date-utils';
 import { POST as complianceCaseAction } from '../../src/app/api/v1/admin/compliance/cases/route';
+import { GET as rescreeningGet, POST as rescreeningPost } from '../../src/app/api/v1/admin/rescreening/route';
 import { POST as complianceDecision } from '../../src/app/api/v1/admin/compliance/cases/[id]/decision/route';
 
 export const BASE = 'http://localhost:3000';
@@ -141,6 +142,16 @@ export async function resolveReviewCases(db: any, rec: UatRecorder, participantI
     const sanctions = c.case_type === 'SANCTIONS_POTENTIAL_MATCH';
     if (sanctions && !rec.compliance) rec.compliance = [await createStaff(db, rec, 'COMPLIANCE'), await createStaff(db, rec, 'COMPLIANCE')];
     const [first, second] = sanctions ? rec.compliance! : [maker, checker];
+    if (sanctions) {
+      // Possible matches are decided on the re-checks screen, against what that screen shows.
+      const step = async (who: Actor, b: object) => {
+        const m = (await call(rescreeningGet, '/api/v1/admin/rescreening', who.token)).json?.matches?.find((x: any) => x.id === caseId);
+        return call(rescreeningPost, '/api/v1/admin/rescreening', who.token, { caseId, seenKey: m?.seenKey, seen: m?.recommendation && { outcome: m.recommendation.outcome, at: m.recommendation.at }, notes: `UAT ${rec.tag}: synthetic sandbox case reviewed.`, ...b });
+      };
+      const [r, d] = [await step(first, { step: 'RECOMMEND', samePerson: false }), await step(second, { step: 'DECIDE', agree: true })];
+      rec.step(`${label}_CASE_${c.case_type}_RESOLVED`, r.status === 200 && d.status === 200, { recommend: r.status, decide: d.status });
+      continue;
+    }
     const a = await call(complianceCaseAction, '/api/v1/admin/compliance/cases', first.token, { action: 'ASSIGN', caseId });
     const m = await call(complianceCaseAction, '/api/v1/admin/compliance/cases', first.token, {
       action: 'RECOMMEND', caseId, recommendation: 'APPROVE', notes: `UAT ${rec.tag}: synthetic sandbox case reviewed.`,

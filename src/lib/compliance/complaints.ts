@@ -271,7 +271,7 @@ export function customerTicket(t: any) {
   };
 }
 
-export interface ComplaintFilters { status?: string; category?: string; overdue?: boolean; mine?: boolean; open?: boolean; newestFirst?: boolean; page: number; limit: number }
+export interface ComplaintFilters { search?: string; status?: string; category?: string; overdue?: boolean; mine?: boolean; open?: boolean; newestFirst?: boolean; page: number; limit: number }
 
 const OPEN_SQL = `gt.status NOT IN ('RESOLVED', 'CLOSED')`;
 /** What "open", "past one month" and "acknowledgement late" mean (alias gt), shared by the list and its export. */
@@ -290,6 +290,13 @@ export async function listComplaints(db: Db, viewerUserId: number, f: ComplaintF
   if (f.status) add('gt.status = ?', f.status);
   if (f.category) add('gt.category = ?', f.category);
   if (f.mine) add('gt.gro_assigned_user_id = ?', viewerUserId);
+  if (f.search) {
+    const text = f.search.replace(/[\\%_]/g, (c) => `\\${c}`);
+    params.push(`%${text}%`);
+    const p = `$${params.length}::text`;
+    where.push(`(gt.ticket_number ILIKE ${p} OR gt.subject ILIKE ${p} OR gt.participant_id::text ILIKE ${p}
+      OR EXISTS (SELECT 1 FROM identity_records i WHERE i.participant_id = gt.participant_id AND i.full_legal_name ILIKE ${p}))`);
+  }
   if (f.open) where.push(OPEN);
   if (f.overdue) where.push(`((${PAST}) OR (${ACK}))`);
   const w = where.join(' AND ');

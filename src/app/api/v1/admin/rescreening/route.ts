@@ -1,6 +1,6 @@
 // Phase 93: customers checked again against the sanctions lists. ADMIN and COMPLIANCE only.
 // GET  — list freshness, past runs, and open possible matches.
-// POST — { caseId, step: RECOMMEND, samePerson, notes } or { caseId, step: DECIDE, agree, seen: { outcome, at }, notes } (a different person).
+// POST — { caseId, step: RECOMMEND, samePerson, seenKey, notes } or { caseId, step: DECIDE, agree, seen: { outcome, at }, seenKey, notes } (a different person).
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/db/client';
 import { RBACGuard } from '@/lib/auth/rbac';
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     const notes = typed(b.notes, 'Write what you checked');
     const result = await inTx(async (tx) => {
       if (!(await rescreeningSchemaReady(tx))) throw new Error(NEEDS_083);
-      const r = await actOnMatch({ caseId: String(b.caseId || ''), userId: actor.userId, step: b.step, samePerson: b.samePerson, agree: b.agree, seen: b.seen, notes }, tx);
+      const r = await actOnMatch({ caseId: String(b.caseId || ''), userId: actor.userId, step: b.step, samePerson: b.samePerson, agree: b.agree, seen: b.seen, seenKey: b.seenKey, notes }, tx);
       // The outcome stays on the case: the audit log is read by more roles than the case is.
       await recordAdminAuditEvent({ auth, client: tx, actionType: b.step === 'RECOMMEND' ? 'SANCTIONS_MATCH_RECOMMENDED' : 'SANCTIONS_MATCH_DECIDED', targetEntityType: 'COMPLIANCE_CASE', targetEntityId: String(b.caseId), ipAddress: actor.ipAddress, userAgent: actor.userAgent });
       return r;

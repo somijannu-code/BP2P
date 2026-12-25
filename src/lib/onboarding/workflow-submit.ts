@@ -12,7 +12,7 @@
 
 import { MakerCheckerEngine } from '../compliance/maker-checker';
 import { VerificationService } from '../kyc/verification-service';
-import { finalizeKycDecision } from './kyc-finalization';
+import { finalizeKycDecision, withCustomerLock } from './kyc-finalization';
 import { assessAndSaveRisk } from '../compliance/customer-risk';
 import type { IdentityVerificationOutcome, VerifiedIdentitySummary } from '../kyc/identity/identity-verification-service';
 import { DeepvueWorkflowsClient, workflowsConfigFromEnv } from '../kyc/providers/deepvue/deepvue-workflows-client';
@@ -171,7 +171,7 @@ export async function finalizeWorkflowSubmit(
 ): Promise<{ status: string; reviewReasons: string[] }> {
   const identity = workflowIdentityOutcome(args.state);
   const current = (await db.query('SELECT status FROM customer_onboarding_applications WHERE id = $1;', [args.applicationId])).rows[0]?.status;
-  if (current === 'KYC_VERIFIED' || current === 'KYC_REVIEW_REQUIRED' || current === 'KYC_IN_PROGRESS') {
+  if (current === 'KYC_VERIFIED' || current === 'KYC_REVIEW_REQUIRED' || current === 'EDD_PENDING' || current === 'KYC_IN_PROGRESS') {
     const f = await finalizeKycDecision(
       { applicationId: args.applicationId, participantId: args.participantId, identity, sanctions: args.sanctions, pep: args.pep, eddRequired: args.eddRequired },
       db
@@ -179,13 +179,16 @@ export async function finalizeWorkflowSubmit(
     return { status: f.status, reviewReasons: f.reviewReasons };
   }
   const reasons: string[] = [...identity.exceptionReasons];
-  const open = async (caseType: any, reason: string, source: string) => {
-    reasons.push(reason);
-    await MakerCheckerEngine.openOrReuseCase({ participantId: args.participantId, caseType, priority: 'HIGH', reasons: [reason], source } as any, db);
-  };
-  if (args.sanctions.matchStatus !== 'NO_MATCH') await open('SANCTIONS_POTENTIAL_MATCH', `SANCTIONS_${args.sanctions.outcomeStatus || args.sanctions.matchStatus}`, 'AML_SCREENING');
-  if (args.pep.matchStatus !== 'NO_MATCH') await open('PEP_EVALUATION', `PEP_${args.pep.outcomeStatus || args.pep.matchStatus}`, 'AML_SCREENING');
-  const risk = await assessAndSaveRisk(db, args.participantId);
-  if (args.eddRequired || risk?.eddRequired) await open('EDD_ONBOARDING', 'EDD_REQUIRED', 'RISK_ASSESSMENT');
+  await withCustomerLock(db, args.participantId, async (tx) => {
+    const open = async (caseType: any, reason: string, source: string) => {
+      reasons.push(reason);
+      const opened = await MakerCheckerEngine.openOrReuseCase({ participantId: args.participantId, caseType, priority: 'HIGH', reasons: [reason], source } as any, tx);
+      if (!opened.created && caseType === 'SANCTIONS_POTENTIAL_MATCH') await MakerCheckerEngine.resetRecommendation(tx, opened.caseId, 'The customer was checked again after the recommendation');
+    };
+    if (args.sanctions.matchStatus !== 'NO_MATCH') await open('SANCTIONS_POTENTIAL_MATCH', `SANCTIONS_${args.sanctions.outcomeStatus || args.sanctions.matchStatus}`, 'AML_SCREENING');
+    if (args.pep.matchStatus !== 'NO_MATCH') await open('PEP_EVALUATION', `PEP_${args.pep.outcomeStatus || args.pep.matchStatus}`, 'AML_SCREENING');
+    const risk = await assessAndSaveRisk(tx, args.participantId);
+    if (risk ? risk.eddWithoutMatches : args.eddRequired) await open('EDD_ONBOARDING', 'EDD_REQUIRED', 'RISK_ASSESSMENT');
+  });
   return { status: String(current || 'KYC_REVIEW_REQUIRED'), reviewReasons: Array.from(new Set(reasons)) };
 }

@@ -64,7 +64,7 @@ const GRIEVANCES: ListSpec = {
   meta: LISTS.grievances,
   select: 'gt.*',
   from: 'grievance_tickets gt',
-  search: ['gt.ticket_number', 'gt.subject', 'gt.participant_id'],
+  search: ['gt.ticket_number', 'gt.subject', 'gt.participant_id', '(SELECT i.full_legal_name FROM identity_records i WHERE i.participant_id = gt.participant_id LIMIT 1)'],
   filters: { status: 'gt.status', priority: 'gt.priority',
     open: () => COMPLAINT_SQL.OPEN, overdue: () => `(${COMPLAINT_SQL.PAST}) OR (${COMPLAINT_SQL.ACK})`, mine: (_v, { bind, viewerUserId }) => `gt.gro_assigned_user_id = ${bind(viewerUserId)}::bigint`,
   },

@@ -266,7 +266,7 @@ export default function LenderProfilePage() {
 
             <div>
               <label htmlFor="lp-outside" className="block text-xs font-semibold text-[var(--bkc-ink)] mb-1.5">
-                P2P lending on other platforms (₹)
+                {tp('P2P lending on other platforms (₹)')}
               </label>
               <input
                 id="lp-outside"

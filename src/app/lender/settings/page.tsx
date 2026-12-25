@@ -99,7 +99,7 @@ export default function LenderSettingsPage() {
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5 shadow-2xs">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
           <Bell className="w-4 h-4 text-[var(--bkc-primary)]" />
-          Your consents (DPDP Act 2023)
+          {tp('Your consents (DPDP Act 2023)')}
         </h2>
 
         {consentMsg && (
@@ -130,7 +130,7 @@ export default function LenderSettingsPage() {
                     {p.title || humanizeCode(p.purposeCode)}
                   </span>
                   <span className="text-xs font-semibold text-slate-500">
-                    {p.isMandatory ? 'Required' : 'Optional'}
+                    {p.isMandatory ? tp('Required') : tp('Optional')}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 leading-snug">{p.description}</p>
@@ -140,7 +140,7 @@ export default function LenderSettingsPage() {
                     onClick={() => handleConsentAction(p.purposeCode, 'GRANT')}
                     className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
                   >
-                    Grant / Renew
+                    {tp('Give or renew')}
                   </button>
                   {!p.isMandatory && (
                     <button

@@ -147,3 +147,30 @@ h1, h2, h3 {
 .dark .ledger-grid-bg {
   background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
 }
+
+/*
+ * Dark mode: text colours written for a white page, used without a dark: version of their own. Every pair here is at
+ * least 4.5:1 on the dark surfaces. A dark: class on the element still wins (it is more specific).
+ */
+.dark .text-ink-muted, .dark .text-slate-500, .dark .text-slate-600 { color: var(--bkc-muted); }
+.dark .text-ink-soft, .dark .text-slate-700 { color: var(--bkc-body); }
+.dark .text-ink { color: var(--bkc-ink); }
+.dark :is(.text-brand-600, .text-brand-700):not(.bg-white) { color: #7bc2d2; }
+.dark .hover\:text-brand-700:hover { color: #b0dce6; }
+.dark :is(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900):not([class*="dark:text-"]), .dark .text-credit { color: #34d399; }
+.dark :is(.text-rose-600, .text-rose-700, .text-rose-800, .text-rose-900):not([class*="dark:text-"]), .dark .text-debit { color: #fda4af; }
+.dark :is(.text-amber-700, .text-amber-800, .text-amber-900):not([class*="dark:text-"]), .dark .text-caution { color: #fbbf24; }
+/* White on the bright dark-mode primary is too faint: a filled button uses the deeper shade. */
+.dark .bg-\[var\(--bkc-primary\)\].text-white { background-color: #0e7490; }
+.dark .bg-emerald-600.text-white { background-color: #047857; }
+/* Notes and badges with a pale background and no dark: version of it get a dark tint instead. */
+.dark .bg-caution-soft, .dark :is(.bg-amber-50, .bg-amber-100):not([class*='dark:bg-']) { background-color: var(--bkc-caution-soft); }
+.dark .bg-credit-soft, .dark :is(.bg-emerald-50, .bg-emerald-100):not([class*='dark:bg-']) { background-color: var(--bkc-credit-soft); }
+.dark .bg-debit-soft, .dark :is(.bg-rose-50, .bg-rose-100, .bg-red-50):not([class*='dark:bg-']) { background-color: var(--bkc-danger-soft); }
+.dark :is(.bg-brand-50, .bg-brand-100, .bg-indigo-50, .bg-indigo-100):not([class*='dark:bg-']) { background-color: var(--bkc-primary-soft); }
+.dark :is(.bg-slate-50, .bg-slate-100):not([class*='dark:bg-']) { background-color: var(--bkc-surface-alt); }
+.dark .text-red-700 { color: #fda4af; }
+.dark :is(.bg-white.border-gray-200, .bg-gray-50, .bg-gray-100):not([class*='dark:bg-']) { background-color: var(--bkc-surface); }
+.dark .text-gray-900, .dark .text-gray-800 { color: var(--bkc-ink); }
+.dark .text-gray-700, .dark .text-gray-600 { color: var(--bkc-body); }
+.dark .text-gray-500, .dark .text-gray-400 { color: var(--bkc-muted); }
