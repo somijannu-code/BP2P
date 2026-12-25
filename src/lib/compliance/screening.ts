@@ -9,7 +9,7 @@
 // =============================================================================
 
 import { PostgresConnectionManager } from '../../db/client';
-import { findSanctionsMatches } from './un-sanctions-refresh';
+import { findSanctionsMatches, unreadableName } from './un-sanctions-refresh';
 import { RegulatoryExecutionGate } from '../safety/regulatory-gate';
 
 /** SHA-256 of an empty file: a source stamped with it was never loaded. */
@@ -292,6 +292,12 @@ export class AmlComplianceEngine {
       });
     }
 
+    // Phase 97: a name that can't be compared in full is not a clear result. A person has to look.
+    if (matchStatus === 'NO_MATCH' && unreadableName(fullName)) {
+      matchStatus = 'POTENTIAL_MATCH';
+      outcomeStatus = 'REVIEW_REQUIRED';
+    }
+
     // Phase 72: also check the loaded UN Security Council list (names and aliases, word order
     // ignored). A hit is a POTENTIAL_MATCH for human review, never an automatic rejection.
     // A database error here fails closed: the screening cannot be treated as clear.
@@ -301,12 +307,12 @@ export class AmlComplianceEngine {
         matches.push({
           matchedName: h.primary_name,
           listSource: h.source_code as ScreeningSourceCode,
-          designation: `UN Security Council list${h.list_type ? ` (${h.list_type})` : ''}`,
+          designation: `${h.source_code === 'MHA_UAPA' ? 'Home Ministry list under the UAPA' : 'UN Security Council list'}${h.list_type ? ` (${h.list_type})` : ''}`,
           referenceNumber: h.reference_number,
           confidenceScore: 85,
         });
       }
-      if (listHits.length && matchStatus === 'NO_MATCH') {
+      if (listHits.length && (matchStatus === 'NO_MATCH' || outcomeStatus === 'REVIEW_REQUIRED')) {
         matchStatus = 'POTENTIAL_MATCH';
         outcomeStatus = 'POTENTIAL_MATCH';
         confidenceScore = 85;
@@ -552,7 +558,7 @@ export class AmlComplianceEngine {
       factors.push('Commercial enterprise / self-employed business (+15)');
     } else {
       score += 5;
-      factors.push('Salaried professional / registered employee (+5)');
+      factors.push('Occupation outside the higher-risk sectors (+5)');
     }
 
     // 2. Politically Exposed Person (PEP) Assessment

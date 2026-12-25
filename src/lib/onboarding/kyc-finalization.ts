@@ -9,6 +9,7 @@
 
 import { MakerCheckerEngine } from '../compliance/maker-checker';
 import { OnboardingLifecycleManager } from './lifecycle';
+import { assessAndSaveRisk } from '../compliance/customer-risk';
 import type { IdentityVerificationOutcome } from '../kyc/identity/identity-verification-service';
 
 export interface KycFinalizationInput {
@@ -45,7 +46,9 @@ export async function finalizeKycDecision(input: KycFinalizationInput, db: any):
       db
     );
   }
-  if (input.eddRequired) {
+  // Phase 97: the risk level is worked out here, for borrowers and lenders alike, after any screening case is open.
+  const risk = await assessAndSaveRisk(db, input.participantId);
+  if (input.eddRequired || risk?.eddRequired) {
     reviewReasons.push('EDD_REQUIRED');
     await MakerCheckerEngine.openOrReuseCase(
       { participantId: input.participantId, caseType: 'EDD_ONBOARDING', priority: 'HIGH', reasons: ['EDD_REQUIRED'], source: 'RISK_ASSESSMENT' },

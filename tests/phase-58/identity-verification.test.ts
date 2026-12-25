@@ -272,23 +272,24 @@ export async function runPhase58IdentityVerificationTests(): Promise<SuiteResult
   const app2 = (await db.query('SELECT status FROM customer_onboarding_applications WHERE participant_id = $1;', [lid2])).rows[0];
   assert(app2?.status === 'KYC_VERIFIED', '58.D2 checker approval → KYC_VERIFIED');
 
-  // D3. Two open cases: approving one is not enough
+  // D3. Several open cases: approving all but one is not enough
   const lid3 = await mkParticipant('INDIVIDUAL_LENDER');
   const lres3 = await LenderOnboardingService.completeLenderOnboarding(
     lenderInput(lid3, randomIndividualPan(), { livePhotoCaptureRef: undefined, isPoliticallyExposed: true }) as any,
     db
   );
   const cases3 = (await db.query(`SELECT id, case_type FROM compliance_cases WHERE participant_id = $1 AND status = 'OPEN' ORDER BY case_type;`, [lid3])).rows;
-  assert(lres3.status === 'KYC_REVIEW_REQUIRED' && cases3.length === 2, '58.D3 identity exception + PEP → two open cases');
+  assert(lres3.status === 'KYC_REVIEW_REQUIRED' && cases3.map((c: any) => c.case_type).join() === 'EDD_ONBOARDING,KYC_REVIEW,PEP_EVALUATION', '58.D3 identity exception + PEP → three open cases (enhanced due diligence too, as for borrowers)');
   const approveCase = async (id: string) => {
     await MakerCheckerEngine.assignCase(id, 9201, db);
     await MakerCheckerEngine.submitMakerRecommendation(id, 9201, 'APPROVE', 'Reviewed.', db);
     await MakerCheckerEngine.executeCheckerDecision(id, 9202, 'APPROVED', 'Concur.', db);
   };
   await approveCase(String(cases3[0].id));
+  await approveCase(String(cases3[1].id));
   const mid = (await db.query('SELECT status FROM customer_onboarding_applications WHERE participant_id = $1;', [lid3])).rows[0].status;
   assert(mid === 'KYC_REVIEW_REQUIRED', '58.D3 KYC stays under review while another case is open');
-  await approveCase(String(cases3[1].id));
+  await approveCase(String(cases3[2].id));
   const fin = (await db.query('SELECT status FROM customer_onboarding_applications WHERE participant_id = $1;', [lid3])).rows[0].status;
   assert(fin === 'KYC_VERIFIED', '58.D3 KYC verified only after all cases are approved');
 

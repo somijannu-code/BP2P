@@ -55,7 +55,7 @@ export default function KycRefreshPage() {
                   <div key={r.participantId} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                     <div className="min-w-0">
                       <p className="break-words font-semibold"><Link className="underline underline-offset-2" href={`/admin/${r.kind === 'BORROWER' ? 'borrowers' : 'lenders'}/${r.participantId}`}>{r.name}</Link> · {r.kind === 'BORROWER' ? 'Borrower' : 'Lender'} {r.participantId}</p>
-                      <p className="text-[var(--bkc-muted)]">Verified {formatIndiaDate(r.verifiedOn)}{r.confirmedOn ? ` · confirmed no change ${formatIndiaDate(r.confirmedOn)}` : ''} · {RISK[r.risk]}</p>
+                      <p className="text-[var(--bkc-muted)]">Verified {formatIndiaDate(r.verifiedOn)}{r.confirmedOn ? ` · confirmed no change ${formatIndiaDate(r.confirmedOn)}` : ''} · {r.riskKnown ? RISK[r.risk] : 'Risk not worked out (shortest period used)'}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2"><span>Due {formatIndiaDate(r.dueDate)}</span><Chip tone={s.tone}>{s.text}</Chip>{r.changeReported && <Chip tone="warn">Details changed</Chip>}</div>
                   </div>

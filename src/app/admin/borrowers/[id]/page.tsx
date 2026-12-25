@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { KycRisk } from '@/components/admin/KycRisk';
 import { useParams } from 'next/navigation';
 import { AdminErrorState, AdminLoadingSkeleton, AdminPageHeader, AdminStatCard, AdminStatusBadge } from '@/components/admin/AdminComponents';
 import { CustomerAccessControls } from '@/components/admin/CustomerAccessControls';
@@ -53,6 +54,7 @@ function BorrowerPage() {
         <Facts items={[
           ['Legal name', b.nameChecked ? formatPersonName(b.fullName) : 'Not checked yet'],
           ['Identity check', <AdminStatusBadge key="k" status={kyc?.status || 'REGISTRATION_STARTED'} />],
+          ['KYC risk', <KycRisk key="kr" risk={data.kycRisk} />],
           ['PAN (masked)', b.panMasked === 'UNVERIFIED' ? 'Not checked' : b.panMasked],
           ['Aadhaar (masked)', b.aadhaarMasked],
           ...contactFacts(data.contact),

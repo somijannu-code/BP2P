@@ -6,6 +6,7 @@ import React from 'react';
 import Link from 'next/link';
 import { AdminEmptyState, AdminPageHeader } from '@/components/admin/AdminComponents';
 import { ActionNotice } from '@/components/admin/ReasonField';
+import { HomeMinistryList } from '@/components/admin/HomeMinistryList';
 import { Chip, NeedsUpdate083, ReasonActions, useAction, useRegister } from '@/components/admin/RegisterParts';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -37,7 +38,9 @@ function Match({ m, onDone }: { m: any; onDone: () => void }) {
       <div className="space-y-1">
         <p className="break-words font-semibold text-[var(--bkc-ink)]"><Link className="underline underline-offset-2" href={`/admin/${m.kind === 'Borrower' ? 'borrowers' : 'lenders'}/${m.participantId}`}>{m.name}</Link> · {m.kind} {m.participantId}</p>
         <p className="text-[var(--bkc-muted)]">{m.dateOfBirth ? `Born ${formatIndiaDate(m.dateOfBirth)} · ` : ''}opened {formatIndiaDate(m.openedAt)}</p>
-        {m.matches.length ? m.matches.map((x: any) => <p key={`${x.list}${x.reference}`} className="break-words">Matches <strong>{x.name}</strong>, {x.list}, reference {x.reference}</p>) : <p>Found when the customer joined. No list entry was kept with the case.</p>}
+        {m.matches.length ? m.matches.map((x: any) => <p key={`${x.list}${x.reference}`} className="break-words">Matches <strong>{x.name}</strong>, {x.list}, reference {x.reference}</p>) : !m.nameNotComparable && !m.listsUnavailable ? <p>Found when the customer joined. No list entry was kept with the case.</p> : null}
+        {m.nameNotComparable && <p>Part of this name is not in English letters, so it can&apos;t be compared automatically. Compare it with the lists by hand.</p>}
+        {m.listsUnavailable && <p>The lists were missing or out of date when this customer was checked. Compare the name with today&apos;s lists by hand.</p>}
       </div>
       <p className="rounded-xl bg-[var(--bkc-caution-soft)] p-3 text-[var(--bkc-caution)]">
         Recommended: compare date of birth, address and ID with the list entry today. If it may be the same person, block new business and follow the UAPA section 51A steps. Nothing is blocked automatically. Do not tell the customer.
@@ -78,10 +81,11 @@ export default function RescreeningPage() {
                 <li key={s.name} className="flex flex-wrap items-center justify-between gap-2"><span>{s.name}<span className="block text-xs text-[var(--bkc-muted)]">{s.refreshedAt ? `Loaded ${formatIndiaDate(s.refreshedAt, { withTime: true })}` : 'No list on file yet'}</span></span><Chip tone={s.ok ? 'ok' : 'bad'}>{s.ok ? 'Up to date' : s.refreshedAt ? 'Too old to use' : 'Never loaded'}</Chip></li>
               ))}
             </ul>
-            {data.lists.problem && <p className="text-[var(--bkc-danger)]">Customers can&apos;t be checked until every list has been loaded in the last 24 hours. The Home Ministry list is published as a PDF and has to be loaded by hand.</p>}
+            {data.lists.problem && <p className="text-[var(--bkc-danger)]">Customers can&apos;t be checked until every list has been loaded in the last 24 hours.</p>}
             <p className="text-[var(--bkc-muted)]">No list of politically exposed persons is connected. That status comes only from what customers declare, and is asked again at their KYC refresh.</p>
             <RunNow onDone={load} />
           </Card>
+          <HomeMinistryList onChange={load} />
           <section aria-labelledby="to-review" className="space-y-3">
             <h2 id="to-review" className="text-base font-bold text-[var(--bkc-ink)]">Possible matches to review ({data.matches.length})</h2>
             {data.matches.length === 0 ? <AdminEmptyState title="Nothing to review" description="Possible matches appear here for two people to decide." /> : data.matches.map((m: any) => <Match key={m.id} m={m} onDone={load} />)}

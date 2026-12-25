@@ -160,7 +160,7 @@ export async function onboardLenderViaApi(db: any, rec: UatRecorder, label: stri
   const onb = await call(onboardLender, '/api/v1/onboarding/lender', actor.token, {
     firstName: 'Uat', lastName: 'Lender', dateOfBirth: '1990-01-01', occupationType: 'SALARIED', sourceOfFunds: 'SALARY',
     pan: individualPan(), bankAccountNumber: '50100012345678', bankIfsc: 'HDFC0000123',
-    plannedP2pExposurePaise: '50000000', declaredOutsideP2pExposurePaise: '0', hasCaNetWorthCert: false,
+    plannedP2pExposurePaise: '50000000', declaredOutsideP2pExposurePaise: '0', hasCaNetWorthCert: false, isPoliticallyExposed: false,
     aadhaarConsent: true, livePhotoCaptureRef: `LIVE-${rec.tag}-${label}`, consentsAccepted: true, ...extra,
   });
   let kycStatus: string | undefined = onb.json?.result?.status;

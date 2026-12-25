@@ -28,7 +28,7 @@ import { POST as oldDecision } from '../../src/app/api/v1/admin/compliance/cases
 import { GET as lendersGet } from '../../src/app/api/v1/admin/lenders/route';
 import { GET as lenderGet } from '../../src/app/api/v1/admin/lenders/[id]/route';
 import { AmlComplianceEngine } from '../../src/lib/compliance/screening';
-import { unreadableName } from '../../src/lib/compliance/rescreening';
+import { unreadableName } from '../../src/lib/compliance/un-sanctions-refresh';
 import { openIndicators } from '../../src/lib/compliance/suspicious-indicators';
 import { IdentityWorkflowService } from '../../src/lib/kyc/identity/identity-workflow-service';
 import { loadSyntheticSanctionsLists } from '../../scripts/uat/synthetic-sanctions';
@@ -159,14 +159,25 @@ export async function runPhase93OngoingChecksTests(): Promise<SuiteResult> {
     check('93R.10b a match approved as "same person" is never treated as already cleared', (await caseOf(listed.participantId)).length === 3 && (await caseOf(listed.participantId))[0].status === 'OPEN');
 
     check('93R.10c names with any letter the lists cannot compare need a person', ['Asha \u0935\u0930\u094d\u092e\u093e', '\u0410sha Verma', 'S\u00f8ren Rao', '\u0905\u0928\u093f\u0932'].every((n) => unreadableName(n)) && ['Asha Verma', "Jos\u00e9 D'Souza", 'R. K. Rao-Nair 2'].every((n) => !unreadableName(n)));
-    await db.query(`UPDATE customer_profiles SET last_name = '\u0935\u0930\u094d\u092e\u093e' WHERE participant_id = $1;`, [plain.participantId]);
-    const lastDone = (await db.query(`SELECT id FROM customer_rescreening_runs WHERE status = 'COMPLETED' ORDER BY id DESC LIMIT 1;`)).rows[0].id;
+    const lastDone = async () => (await db.query(`SELECT id FROM customer_rescreening_runs WHERE status = 'COMPLETED' ORDER BY id DESC LIMIT 1;`)).rows[0].id;
+    const doneBefore = await lastDone();
+    await db.query(`UPDATE customer_profiles SET first_name = '', last_name = '' WHERE participant_id = $1;`, [plain.participantId]);
     await setList('e7');
     const unfinished = await rescreenCustomers();
-    const lastDone2 = (await db.query(`SELECT id FROM customer_rescreening_runs WHERE status = 'COMPLETED' ORDER BY id DESC LIMIT 1;`)).rows[0].id;
-    await db.query(`UPDATE customer_profiles SET last_name = 'Verma' WHERE participant_id = $1;`, [plain.participantId]);
+    const doneDuring = await lastDone();
+    // Mixed letters: two people compare it by hand, so the run can finish; the same lists do not ask again, new lists do.
+    await db.query(`UPDATE customer_profiles SET first_name = 'Asha', last_name = '\u0935\u0930\u094d\u092e\u093e' WHERE participant_id = $1;`, [plain.participantId]);
     const finished = await rescreenCustomers();
-    check('93R.10d a run with a customer who could not be checked stays open, keeps the 30 days counting, and finishes once they can be', unfinished.outcome === 'INCOMPLETE' && lastDone === lastDone2 && finished.outcome === 'SUCCEEDED' && finished.runId === unfinished.runId, { unfinished, finished });
+    check('93R.10d a run with a customer who could not be checked stays open, keeps the 30 days counting, and finishes once they can be', unfinished.outcome === 'INCOMPLETE' && doneBefore === doneDuring && finished.outcome === 'SUCCEEDED' && finished.runId === unfinished.runId, { unfinished, finished });
+    const mixed = await caseOf(plain.participantId);
+    const shown = (await call(rescreenGet, '/api/v1/admin/rescreening', comp.token)).json.matches.find((m: any) => m.id === mixed[0]?.id);
+    await MakerCheckerEngine.submitMakerRecommendation(mixed[0].id, comp.id, 'APPROVE', WHY, db);
+    await MakerCheckerEngine.executeCheckerDecision(mixed[0].id, comp2.id, 'APPROVED', WHY, db);
+    await setList('e8'); await rescreenCustomers();
+    const mixedAgain = await caseOf(plain.participantId);
+    check('93R.10f a name with mixed letters goes to two people, says why, and is asked again when the lists change', mixed.length === 1 && shown?.nameNotComparable === true && shown.matches.length === 0 && mixedAgain.length === 2, [mixed, shown, mixedAgain]);
+    await db.query(`UPDATE compliance_cases SET status = 'CLOSED' WHERE id = $1;`, [mixedAgain[0].id]);
+    await db.query(`UPDATE customer_profiles SET last_name = 'Verma' WHERE participant_id = $1;`, [plain.participantId]);
     const at = (d: number) => rescreenCustomers({ now: new Date(Date.now() + d * 86_400_000) });
     const [d14, d21] = [await at(14), await at(21)];
     check('93R.10e on a weekly schedule the next check is due on day 21, not day 35', d14.outcome === 'NOT_DUE' && d21.outcome === 'FAILED', [d14, d21]);

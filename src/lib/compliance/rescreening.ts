@@ -3,6 +3,7 @@
 // - Due when the lists have changed since the last finished run, or 20 days after it started. The job runs weekly, so
 //   that means day 21, with one spare week before the 30-day limit.
 // - A run finishes only when everyone was checked. Until then it stays open and the 30 days keep counting.
+// - A name with letters the lists can't be compared with goes to the same two people.
 // - Uses the existing engine. If a list is missing or older than a day the run stops: nobody is counted as checked.
 // - One result per customer per run, each saved with its review case in one transaction, so a stopped run carries on
 //   where it left off and nobody is checked twice for the same run.
@@ -15,7 +16,7 @@ import crypto from 'crypto';
 import { PostgresConnectionManager, type DatabaseClient } from '@/db/client';
 import { AmlComplianceEngine, EMPTY_LIST_CHECKSUM } from './screening';
 import { MakerCheckerEngine, SYSTEM_ACTOR_USER_ID } from './maker-checker';
-import { normalizeName } from './un-sanctions-refresh';
+import { normalizeName, unreadableName } from './un-sanctions-refresh';
 import { inTx } from '@/lib/staff/tx';
 import { formatIndiaDate } from '@/lib/ui/format';
 import { indiaDate } from '@/lib/time/india-date';
@@ -74,13 +75,6 @@ export async function listState(db: Db, now = new Date()): Promise<ListState> {
 
 const tooOld = (run: { started_at: unknown }, now: Date) => now.getTime() - new Date(run.started_at as string).getTime() >= RERUN_AFTER_DAYS * 86_400_000;
 
-/** Letters that comparing with the lists would drop (any script but Latin, and letters such as \u00f8). Null when there are none. */
-export function unreadableName(name: string): string | null {
-  if (!normalizeName(name)) return 'The name on record is not in English letters';
-  const bare = name.toUpperCase().normalize('NFKD').replace(/\p{M}/gu, '');
-  return /[^\P{L}A-Za-z]/u.test(bare) ? 'Part of the name on record is not in English letters' : null;
-}
-
 async function lastCompleted(db: Db) {
   return (await db.query<any>(`SELECT * FROM customer_rescreening_runs WHERE status = 'COMPLETED' ORDER BY id DESC LIMIT 1;`)).rows[0] || null;
 }
@@ -112,7 +106,7 @@ async function claimRun(list: ListState, now: Date): Promise<any | 'BUSY' | null
 
 class ListsUnusable extends Error {}
 
-async function checkOne(runId: string, person: { id: string; name: string | null }): Promise<void> {
+async function checkOne(runId: string, listKey: string, person: { id: string; name: string | null }): Promise<void> {
   await inTx(async (tx) => {
     const save = (outcome: string, x: { key?: string; matches?: unknown[]; caseId?: string; why?: string } = {}) => tx.query(
       `INSERT INTO customer_rescreening_results (run_id, participant_id, outcome, match_key, matches, screened_name, case_id, failure_reason)
@@ -122,15 +116,15 @@ async function checkOne(runId: string, person: { id: string; name: string | null
        WHERE customer_rescreening_results.outcome = 'FAILED';`,
       [runId, person.id, outcome, x.key || null, JSON.stringify(x.matches || []), person.name?.slice(0, 400) || null, x.caseId || null, x.why || null]
     );
-    // A name that can't be compared in full must not count as "no match": a person has to look.
-    const unreadable = person.name ? unreadableName(person.name) : 'No name on record';
-    if (!person.name || unreadable) return void (await save('FAILED', { why: unreadable || 'No name on record' }));
+    if (!person.name) return void (await save('FAILED', { why: 'No name on record' }));
     const r = await AmlComplianceEngine.screenSanctions(Number(person.id), person.name, tx);
     if (['SOURCE_STALE', 'SOURCE_UNAVAILABLE', 'SCREENING_FAILED'].includes(r.outcomeStatus)) throw new ListsUnusable(r.outcomeStatus);
     if (r.matchStatus === 'NO_MATCH') return void (await save('NO_MATCH'));
 
     const matches = r.matchedDetails.map((m) => ({ list: m.listSource, reference: m.referenceNumber, name: m.matchedName }));
-    const key = sha([normalizeName(person.name), ...matches.map((m) => `${m.list}:${m.reference}:${normalizeName(m.name)}`).sort()].join('|'));
+    // A name that can't be compared in full must not count as "no match": two people compare it by hand, again whenever the lists change.
+    const byHand = unreadableName(person.name);
+    const key = sha([byHand ? `${person.name.normalize('NFC')}|${listKey}` : normalizeName(person.name), ...matches.map((m) => `${m.list}:${m.reference}:${normalizeName(m.name)}`).sort()].join('|'));
     const earlier = (await tx.query<any>(
       `SELECT r.case_id, c.status, c.maker_recommendation FROM customer_rescreening_results r JOIN compliance_cases c ON c.id = r.case_id
         WHERE r.participant_id = $1 AND r.match_key = $2 ORDER BY r.id DESC LIMIT 1;`, [person.id, key])).rows[0];
@@ -138,7 +132,7 @@ async function checkOne(runId: string, person: { id: string; name: string | null
     if (earlier?.status === 'CHECKER_APPROVED' && earlier.maker_recommendation === 'APPROVE') return void (await save('ALREADY_REVIEWED', { key, matches, caseId: earlier.case_id }));
 
     const opened = await MakerCheckerEngine.openOrReuseCase({
-      participantId: Number(person.id), caseType: 'SANCTIONS_POTENTIAL_MATCH', priority: 'HIGH', reasons: ['RESCREENING_POSSIBLE_MATCH'], source: 'CUSTOMER_RESCREENING',
+      participantId: Number(person.id), caseType: 'SANCTIONS_POTENTIAL_MATCH', priority: 'HIGH', reasons: [matches.length ? 'RESCREENING_POSSIBLE_MATCH' : 'NAME_NOT_COMPARABLE'], source: 'CUSTOMER_RESCREENING',
     }, tx);
     if (!opened.created && String(earlier?.case_id) !== opened.caseId) {
       // A recommendation made before this match was known doesn't cover it.
@@ -187,7 +181,7 @@ export async function rescreenCustomers(opts: { now?: Date; maxCustomers?: numbe
         return { outcome: 'PARTIAL', runId };
       }
       try {
-        await checkOne(runId, { id: String(p.id), name: p.name });
+        await checkOne(runId, String(run.list_key).trim(), { id: String(p.id), name: p.name });
       } catch (e) {
         if (e instanceof ListsUnusable) return stop((await listState(db)).problem || 'The lists could not be searched.');
         await db.query(
@@ -240,6 +234,8 @@ export async function openMatchCases(db: Db) {
   return rows.map((c) => ({
     id: String(c.id), status: c.status, openedAt: new Date(c.created_at).toISOString(), participantId: String(c.participant_id),
     kind: c.participant_type === 'BORROWER' ? 'Borrower' : 'Lender', name: String(c.name || '').trim() || 'No name on record', dateOfBirth: indiaDate(c.date_of_birth),
+    nameNotComparable: ((c.case_details?.reasons || []) as string[]).some((x) => x === 'NAME_NOT_COMPARABLE' || x === 'SANCTIONS_REVIEW_REQUIRED'),
+    listsUnavailable: ((c.case_details?.reasons || []) as string[]).some((x) => /^SANCTIONS_(SOURCE_|SCREENING_FAILED)/.test(x)),
     matches: ((c.matches || []) as any[]).map((m) => ({ list: listName(m.list), reference: String(m.reference), name: String(m.name) })),
     recommendation: c.status === 'MAKER_RECOMMENDED' ? { by: String(c.maker_user_id), outcome: c.maker_recommendation === 'APPROVE' ? 'NOT_SAME_PERSON' : 'SAME_PERSON', at: new Date(c.maker_timestamp).toISOString(), notes: c.maker_notes } : null,
   }));

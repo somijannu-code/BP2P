@@ -289,7 +289,18 @@ export class LenderOnboardingService {
     }
 
     // 3. PAN Verification (skipped when the identity workflow already verified identity)
-    const fullName = wf ? resolveIdentityFields(wf, input).fullName : `${input.firstName} ${input.lastName}`.trim();
+    const who = wf
+      ? resolveIdentityFields(wf, input)
+      : { firstName: input.firstName, lastName: input.lastName, dateOfBirth: input.dateOfBirth, fullName: `${input.firstName} ${input.lastName}`.trim() };
+    const fullName = who.fullName;
+    // Phase 97: occupation, source of funds and public position were asked for but never kept.
+    await db.query(
+      `INSERT INTO customer_profiles (participant_id, first_name, last_name, date_of_birth, occupation_type, source_of_funds, is_politically_exposed)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (participant_id) DO UPDATE SET first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, date_of_birth = EXCLUDED.date_of_birth,
+         occupation_type = EXCLUDED.occupation_type, source_of_funds = EXCLUDED.source_of_funds, is_politically_exposed = EXCLUDED.is_politically_exposed, updated_at = CURRENT_TIMESTAMP;`,
+      [input.participantId, who.firstName, who.lastName, who.dateOfBirth, input.occupationType, input.sourceOfFunds, Boolean(input.isPoliticallyExposed)]
+    );
     let panResult: any = { status: 'VERIFIED_BY_IDENTITY_WORKFLOW', workflowRunId: wf?.runId ?? null };
     let bankResult: any = null;
     let panPrechecked: any;

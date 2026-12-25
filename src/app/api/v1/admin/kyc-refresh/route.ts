@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
       counts: { overdue: count('OVERDUE'), dueSoon: count('DUE_SOON'), upToDate: count('UP_TO_DATE'), changeReported: all.filter((r) => r.changeReported).length },
       total: found.length, page, pageSize: PAGE,
       rows: found.slice((page - 1) * PAGE, page * PAGE).map((r) => ({
-        participantId: r.participantId, name: r.name, kind: r.kind, risk: r.risk, verifiedOn: r.verifiedOn, confirmedOn: r.confirmedOn, dueDate: r.dueDate, status: r.status, daysToDue: r.daysToDue, changeReported: r.changeReported,
+        participantId: r.participantId, name: r.name, kind: r.kind, risk: r.risk, riskKnown: r.riskKnown, verifiedOn: r.verifiedOn, confirmedOn: r.confirmedOn, dueDate: r.dueDate, status: r.status, daysToDue: r.daysToDue, changeReported: r.changeReported,
       })),
     }, { headers: NO_STORE });
   } catch (err) {

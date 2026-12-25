@@ -6,7 +6,7 @@
 // gets the list's generation date, SHA-256 and refresh time for UNSC_1267 / UNSC_1988 / UNSC_1718.
 // Fail closed: on any download / parse / database error nothing is replaced and the previous list
 // stays in force (screening already refuses to clear anyone once a source is > 24 h old).
-// The MHA UAPA Fourth Schedule is PDF-only and is not scraped (compliance loads it by hand).
+// The Home Ministry (UAPA) list has no data file: two people load it by hand (home-ministry-list.ts).
 // =============================================================================
 import crypto from 'crypto';
 import { PostgresConnectionManager, type DatabaseClient } from '@/db/client';
@@ -57,11 +57,19 @@ function tag(block: string, name: string): string | null {
 export function normalizeName(name: string): string {
   return name
     .normalize('NFKD')
+    .replace(/\p{Cf}/gu, '')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, ' ')
     .trim()
     .replace(/\s+/g, ' ');
+}
+
+/** Letters that comparing with the lists would drop (any script but Latin, and letters such as \u00f8). Null when there are none. */
+export function unreadableName(name: string): string | null {
+  if (!normalizeName(name)) return 'The name on record is not in English letters';
+  const bare = name.toUpperCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  return /[^\P{L}A-Za-z]|\p{M}/u.test(bare) ? 'Part of the name on record is not in English letters' : null;
 }
 
 /** Both the name as written and with its words sorted, so "KHAN MOHAMMED" meets "MOHAMMED KHAN". */
@@ -213,7 +221,7 @@ export async function refreshUnSanctionsList(): Promise<SanctionsRefreshResult> 
   return { outcome: 'SUCCEEDED', listVersion, checksum, entriesLoaded: parsed.entries.length, bySource };
 }
 
-/** Names on the loaded UN list matching this customer name (exact normalised name or alias, word order ignored). */
+/** Names on the loaded UN and Home Ministry lists matching this customer name (exact normalised name or alias, word order ignored). */
 export async function findSanctionsMatches(fullName: string, db?: DatabaseClient) {
   const keys = nameKeys(fullName);
   if (!keys.length) return [];

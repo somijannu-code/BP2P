@@ -38,6 +38,7 @@ export default function LenderOnboardingWizard() {
     dateOfBirth: '',
     occupationType: '', // chosen by the customer; never preselected
     sourceOfFunds: '',
+    publicOffice: '', // '' until answered
     pan: '',
     bankAccount: '',
     bankIfsc: '',
@@ -86,7 +87,7 @@ export default function LenderOnboardingWizard() {
   const step1Complete =
     (Boolean(verified) || (formData.firstName.trim() !== '' && formData.lastName.trim() !== '' && formData.dateOfBirth !== '')) &&
     (wfMode || panValid) && (bankVerified || (formData.bankAccount.trim().length >= 6 && ifscValid)) &&
-    formData.occupationType !== '' && formData.sourceOfFunds !== '';
+    formData.occupationType !== '' && formData.sourceOfFunds !== '' && formData.publicOffice !== '';
   const exposureComplete = Number(formData.plannedExposure) > 0;
   const canAdvance = step === 1 ? step1Complete : step === 3 ? exposureComplete : true;
 
@@ -131,6 +132,7 @@ export default function LenderOnboardingWizard() {
           dateOfBirth: verified ? verified.dateOfBirth : formData.dateOfBirth,
           occupationType: formData.occupationType,
           sourceOfFunds: formData.sourceOfFunds,
+          isPoliticallyExposed: formData.publicOffice === 'YES',
           pan: wfMode ? undefined : formData.pan,
           bankAccountNumber: bankVerified ? undefined : formData.bankAccount,
           bankIfsc: bankVerified ? undefined : formData.bankIfsc,
@@ -295,6 +297,15 @@ export default function LenderOnboardingWizard() {
                   <option value="SALARY">{tp('Salary')}</option>
                   <option value="BUSINESS_PROFITS">{tp('Business income')}</option>
                   <option value="INVESTMENT_INCOME">{tp('Investments or savings')}</option>
+                </Select>
+                <Select
+                  label={tp('Do you or a close relative hold, or used to hold, a prominent public office?')}
+                  value={formData.publicOffice}
+                  onChange={(e) => setFormData({ ...formData, publicOffice: e.target.value })}
+                >
+                  <option value="" disabled>{tp('Choose one')}</option>
+                  <option value="NO">{tp('No')}</option>
+                  <option value="YES">{tp('Yes')}</option>
                 </Select>
                 {!wfMode && (
                   <>

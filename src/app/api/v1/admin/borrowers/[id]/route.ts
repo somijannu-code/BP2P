@@ -5,6 +5,8 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { savedRisk } from '@/lib/compliance/customer-risk';
+import { seesSanctionsCases } from '@/lib/compliance/maker-checker';
 import { PostgresConnectionManager } from '@/db/client';
 import { loadIncomeState } from '@/lib/income/income-state';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
@@ -128,6 +130,7 @@ export async function GET(
       },
       contact,
       onboardingHistory: onboardingRes.rows,
+      kycRisk: await savedRisk(db, String(borrowerId), seesSanctionsCases(auth.role)),
       kycHistory: kycRes.rows,
       loanRequests: requestsRes.rows,
       // Repayment figures come from the servicing service the borrower's own dashboard uses.

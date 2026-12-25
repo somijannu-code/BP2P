@@ -174,6 +174,7 @@ import { runPhase81IdentityPolicyTests } from './phase-81/identity-policy.test';
 import { runPhase82StaffTests } from './phase-82/staff-screens-2.test';
 import { runPhase82OpsTests } from './phase-82/ops.test';
 import { runPhase82OnboardingTests } from './phase-82/onboarding-journey.test';
+import { runPhase97ListAndRiskTests } from './phase-97/home-ministry-list-and-risk.test';
 import { runPhase83Tests } from './phase-83/public-site-ssl-scheduler.test';
 import { runPhase84Tests } from './phase-84/security-saved-searches.test';
 import { runPhase85OperationalFixesTests } from './phase-85/operational-fixes.test';
@@ -412,6 +413,7 @@ async function main() {
     { name: 'Phase 96 MFA recovery codes, FK indexes (074) & force-dynamic parity', fn: runPhase96MfaRecoveryAndDynamicTests },
     { name: 'Phase 98 encrypted grievance file attachments (075)', fn: runPhase98GrievanceAttachmentTests },
     { name: 'Phase 93B ongoing customer checks and compliance registers (083)', fn: runPhase93OngoingChecksTests },
+    { name: 'Phase 97 Home Ministry list, mixed-letter names and saved KYC risk (084)', fn: runPhase97ListAndRiskTests },
     { name: 'Lender returns helper (XIRR & trailing monthly cash flows)', fn: runReturnsHelperTests },
     { name: 'Sandbox test accounts for every role', fn: runSandboxTestAccountTests },
   ];

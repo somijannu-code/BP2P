@@ -7,6 +7,7 @@
 import crypto from 'crypto';
 import { PostgresConnectionManager, type DatabaseClient } from '@/db/client';
 import { AmlComplianceEngine } from './screening';
+import { assessMissingRisk } from './customer-risk';
 import { addCalendarMonths, istBusinessDate } from '@/lib/servicing/date-utils';
 import { indiaDate } from '@/lib/time/india-date';
 import { notify, type LifecycleEvent } from '@/lib/notifications/lifecycle';
@@ -46,7 +47,7 @@ export function refreshStatus(dueDate: string, today: string): { status: Refresh
 }
 
 export interface RefreshRow {
-  participantId: string; authUserId: string | null; name: string; kind: 'BORROWER' | 'LENDER'; risk: RiskGroup; verifiedOn: string; confirmedOn: string | null;
+  participantId: string; authUserId: string | null; name: string; kind: 'BORROWER' | 'LENDER'; risk: RiskGroup; riskKnown: boolean; verifiedOn: string; confirmedOn: string | null;
   dueDate: string; status: RefreshStatus; daysToDue: number; changeReported: boolean; identityEdited: boolean; identityReviewOpen: boolean;
 }
 
@@ -76,12 +77,14 @@ export async function refreshRows(db: Db, opts: { participantId?: string; today?
       annualIncomePaise: 0n, sourceOfFunds: String(r.source_of_funds || ''), isPoliticallyExposed: Boolean(r.pep), sanctionsMatchStatus: 'NO_MATCH',
     }).riskCategory;
     const recorded = (r.kyc_risk_category || 'LOW') as RiskGroup;
-    const risk = RANK[ruled] > RANK[recorded] ? ruled : recorded;
+    // Nobody asked about occupation or public position: use the shortest period until the level is known.
+    const riskKnown = Boolean(String(r.occupation_type || '').trim());
+    const risk = !riskKnown ? 'HIGH' : RANK[ruled] > RANK[recorded] ? ruled : recorded;
     const verified = new Date(r.verified_at);
     const confirmed = r.confirmed_at && new Date(r.confirmed_at) > verified ? new Date(r.confirmed_at) : null;
     const dueDate = addCalendarMonths(indiaDate(confirmed || verified)!, KYC_REFRESH_YEARS[risk] * 12);
     return {
-      participantId: String(r.id), authUserId: r.auth_user_id ? String(r.auth_user_id) : null, name: String(r.name || '').trim() || 'No name on record', kind: r.participant_type === 'BORROWER' ? 'BORROWER' : 'LENDER', risk,
+      participantId: String(r.id), authUserId: r.auth_user_id ? String(r.auth_user_id) : null, name: String(r.name || '').trim() || 'No name on record', kind: r.participant_type === 'BORROWER' ? 'BORROWER' : 'LENDER', risk, riskKnown,
       verifiedOn: indiaDate(verified)!, confirmedOn: confirmed ? indiaDate(confirmed) : null, dueDate, ...refreshStatus(dueDate, today),
       changeReported: Boolean(r.changed_at && new Date(r.changed_at) > verified),
       // Identity details edited after they were verified (a minute's grace: both times are written together).
@@ -152,6 +155,7 @@ export function reminderFor(daysToDue: number): { event: LifecycleEvent; stage: 
 export async function sendKycRefreshReminders(opts: { today?: string } = {}): Promise<{ outcome: string; error?: string; summary?: unknown }> {
   const db = await PostgresConnectionManager.getClient();
   if (!(await kycRefreshSchemaReady(db))) return { outcome: 'NOT_DUE', summary: { sent: 0, note: 'Needs database migration 083.' } };
+  await assessMissingRisk(db);
   let sent = 0;
   let failed = 0;
   for (const r of await refreshRows(db, opts)) {

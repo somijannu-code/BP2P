@@ -13,6 +13,7 @@
 import { MakerCheckerEngine } from '../compliance/maker-checker';
 import { VerificationService } from '../kyc/verification-service';
 import { finalizeKycDecision } from './kyc-finalization';
+import { assessAndSaveRisk } from '../compliance/customer-risk';
 import type { IdentityVerificationOutcome, VerifiedIdentitySummary } from '../kyc/identity/identity-verification-service';
 import { DeepvueWorkflowsClient, workflowsConfigFromEnv } from '../kyc/providers/deepvue/deepvue-workflows-client';
 import {
@@ -184,6 +185,7 @@ export async function finalizeWorkflowSubmit(
   };
   if (args.sanctions.matchStatus !== 'NO_MATCH') await open('SANCTIONS_POTENTIAL_MATCH', `SANCTIONS_${args.sanctions.outcomeStatus || args.sanctions.matchStatus}`, 'AML_SCREENING');
   if (args.pep.matchStatus !== 'NO_MATCH') await open('PEP_EVALUATION', `PEP_${args.pep.outcomeStatus || args.pep.matchStatus}`, 'AML_SCREENING');
-  if (args.eddRequired) await open('EDD_ONBOARDING', 'EDD_REQUIRED', 'RISK_ASSESSMENT');
+  const risk = await assessAndSaveRisk(db, args.participantId);
+  if (args.eddRequired || risk?.eddRequired) await open('EDD_ONBOARDING', 'EDD_REQUIRED', 'RISK_ASSESSMENT');
   return { status: String(current || 'KYC_REVIEW_REQUIRED'), reviewReasons: Array.from(new Set(reasons)) };
 }

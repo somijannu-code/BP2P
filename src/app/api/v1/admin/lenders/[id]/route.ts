@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { savedRisk } from '@/lib/compliance/customer-risk';
 import { seesSanctionsCases } from '@/lib/compliance/maker-checker';
 import { PostgresConnectionManager } from '@/db/client';
 import { AdminRbacService } from '@/lib/admin/admin-rbac';
@@ -135,6 +136,7 @@ export async function GET(
     return NextResponse.json(
       serializeBigInt({
         success: true,
+        kycRisk: await savedRisk(db, lenderId, seesSanctionsCases(auth.role)),
         lender: {
           participantId: String(row.id),
           participantType: row.participant_type,

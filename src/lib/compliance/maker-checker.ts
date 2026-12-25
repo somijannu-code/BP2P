@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { PostgresConnectionManager } from '../../db/client';
+import { assessAndSaveRisk } from './customer-risk';
 
 export type CaseType =
   | 'KYC_REVIEW'
@@ -226,6 +227,9 @@ export class MakerCheckerEngine {
         JSON.stringify({ decision, notes }),
       ]
     );
+
+    // Phase 97: a cleared match no longer counts towards the customer's risk level.
+    if (nextStatus === 'CHECKER_APPROVED') await assessAndSaveRisk(db, c.rows[0].participant_id);
 
     // Phase 58: KYC is verified only when NO other compliance case for this participant remains open.
     const otherOpen = await db.query(

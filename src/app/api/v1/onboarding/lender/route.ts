@@ -26,6 +26,7 @@ export async function POST(req: NextRequest) {
     const missing: string[] = [];
     if (!text(body.occupationType)) missing.push('occupation');
     if (!text(body.sourceOfFunds)) missing.push('source of the money you will lend');
+    if (typeof body.isPoliticallyExposed !== 'boolean') missing.push('whether you or a close relative holds a prominent public office');
     if (!positivePaise(body.plannedP2pExposurePaise)) missing.push('how much you plan to lend');
     if (body.declaredOutsideP2pExposurePaise !== undefined && body.declaredOutsideP2pExposurePaise !== null && !wholePaise(body.declaredOutsideP2pExposurePaise)) {
       missing.push('how much you lend on other P2P platforms');
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
       nomineeName: body.nomineeName,
       nomineeRelationship: body.nomineeRelationship,
       nomineeContact: body.nomineeContact,
-      isPoliticallyExposed: Boolean(body.isPoliticallyExposed),
+      isPoliticallyExposed: body.isPoliticallyExposed,
       aadhaarConsent: body.aadhaarConsent === true,
       livePhotoCaptureRef: typeof body.livePhotoCaptureRef === 'string' ? body.livePhotoCaptureRef.slice(0, 128) : undefined,
     };

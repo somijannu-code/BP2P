@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { KycRisk } from '@/components/admin/KycRisk';
 import { useParams } from 'next/navigation';
 import { AdminErrorState, AdminLoadingSkeleton, AdminPageHeader, AdminStatCard, AdminStatusBadge, adminLabel } from '@/components/admin/AdminComponents';
 import { CustomerAccessControls } from '@/components/admin/CustomerAccessControls';
@@ -74,6 +75,7 @@ function LenderPage() {
         <Section title="Identity and contact">
           <Facts items={[
             ['Legal name', l.nameChecked ? formatPersonName(l.fullName) : 'Not checked yet'],
+            ['KYC risk', <KycRisk key="kr" risk={data.kycRisk} />],
             ['PAN (masked)', l.panMasked === 'UNVERIFIED' ? 'Not checked' : l.panMasked],
             ['Aadhaar (masked)', l.aadhaarMasked],
             ...contactFacts(data.contact),
