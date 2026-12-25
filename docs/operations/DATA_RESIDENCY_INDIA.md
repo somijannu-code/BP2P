@@ -31,6 +31,17 @@ Two other options need more than this guide covers:
 
 For the sandbox, **Supabase Mumbai** is the quickest to set up, because it works much like Neon.
 
+### Supabase: turn the Data API off
+
+Supabase can publish the tables in the `public` schema over the web. The app never uses this, and all your tables, including KYC data, are in that schema. So:
+
+1. When you create the project, turn **off** the Data API (or at least "Automatically expose new tables").
+2. If the project already exists, turn it off under **Integrations → Data API**.
+
+The copy script also removes the web roles' access before and after the copy, and fails if any table can still be reached. Turn the Data API off as well: two locks are better than one.
+
+Supabase's session pooler accepts 15 connections by default. The app keeps itself to 12 there, so you don't need to change anything.
+
 ## Moving the database (about 20 minutes)
 
 1. **Create the new database** in an Indian region, from the table above. Copy its connection string.
@@ -49,7 +60,8 @@ For the sandbox, **Supabase Mumbai** is the quickest to set up, because it works
    - refuses to run unless the money environment is sandbox, all 11 live-money switches are off, the target is in India, and the target is empty;
    - checks the target's TLS certificate before sending it any data;
    - takes one consistent snapshot, saves an encrypted backup (the key goes to `~/.bankscart-backup-keys/`), and restores the copy in a single transaction, so a failure leaves the target empty;
-   - checks that every table, row count, applied migration and checksum, every money column (`…_paise`) total and every sequence matches;
+   - checks that every table, row count, applied migration and checksum, every money column (`…_paise`) total, sequence, trigger, constraint and index matches;
+   - removes any access the provider's web API has to the tables, and checks that none is left;
    - checks that nothing was written to the old database while the copy ran;
    - writes secret-free evidence to `docs/implementation/phase-86/neon-move-to-india-evidence.json`.
 5. **Switch over** by editing `.env.local` yourself (the script never edits it):
@@ -79,6 +91,7 @@ Until step 8, you can go back. Put the old value back in `DATABASE_URL`, remove 
 
 Nothing is changed in your current database in any of these cases.
 
+- **"The provider's web API can still reach …":** turn the Data API off in the provider console first. Then empty the target database and run the script again.
 - **"The target database is not empty":** drop and recreate the target database in the provider console, or create a fresh one. Then run the script again.
 - **"The target's TLS certificate is not trusted by default":** download the provider's CA certificate (see the table) and set `TARGET_DATABASE_CA_FILE`.
 - **"The target's region is not shown by its host name":** confirm the region in the provider console and set `TARGET_DATABASE_REGION`.

@@ -1,5 +1,7 @@
 // Phase 86 — data stored in India (RBI NBFC-P2P Directions 2025, para 22(10)) and the verified move tool.
 // The copy check runs on two PGlite databases with the full migrated schema; synthetic data only.
+import { poolSize } from '../../src/db/pool-size';
+import { closeWebAccess, openToWeb } from '../../src/lib/infra/provider-web-access';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
@@ -194,6 +196,35 @@ export async function runPhase86DataResidencyTests(): Promise<SuiteResult> {
     await copy?.close().catch(() => undefined);
     await src.close().catch(() => undefined);
   }
+
+  // --- Phase 99: a provider's web API must not reach the tables ------------------------------------------------
+  try {
+    const { PGlite } = await import('@electric-sql/pglite');
+    const w: any = new PGlite();
+    const none = await closeWebAccess(w);
+    await w.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+      CREATE TABLE before_close (id BIGSERIAL PRIMARY KEY, pan TEXT);`);
+    const exposed = await openToWeb(w);
+    const found = await closeWebAccess(w);
+    await w.exec(`CREATE TABLE after_close (id BIGSERIAL PRIMARY KEY, pan TEXT); INSERT INTO after_close (pan) VALUES ('x');`);
+    const closed = await openToWeb(w);
+    await w.exec(`GRANT SELECT (pan) ON after_close TO PUBLIC;`);
+    const column = await openToWeb(w);
+    check('86.25 tables a provider would publish are found, closed for old and new tables alike, and one open column is still caught',
+      none.length === 0 && exposed.length === 2 && found.length === 3 && closed.length === 0 && column.join() === 'after_close', { none, exposed, found, closed, column });
+    await w.close();
+  } catch (e) {
+    check('86.25 web access checks ran', false, e instanceof Error ? e.message : String(e));
+  }
+  const pooler = 'postgres://u:p@aws-1-ap-south-1.pooler.supabase.com:5432/postgres';
+  check('86.26 the app stays under the Supabase session pooler limit, and keeps its own setting everywhere else',
+    poolSize(pooler, undefined) === 12 && poolSize(pooler, '50') === 12 && poolSize(pooler, '5') === 5 &&
+    poolSize('postgres://u:p@db.example.com/x', undefined) === 20 && poolSize('postgres://u:p@db.example.com/x', '1') === 2 && poolSize('not a url', 'abc') === 20);
+  const mover = read('scripts/ops/neon-move-to-india.ts');
+  check('86.27 the move closes web access before the restore and checks it again after, before it says the copy is good',
+    mover.indexOf('const webRolesFound = await closeWebAccess(tgt)') < mover.indexOf("spawnSync(pgRestore") &&
+    mover.indexOf("spawnSync(pgRestore") < mover.indexOf('await openToWeb(tgt)') && mover.indexOf('await openToWeb(tgt)') < mover.indexOf("evidence.outcome = 'COPIED_AND_VERIFIED'"));
 
   // --- The owner-run script, the runbook, the staff screen and the other owner tools ------------------------
   const script = read('scripts/ops/neon-move-to-india.ts');

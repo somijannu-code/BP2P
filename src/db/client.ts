@@ -5,6 +5,7 @@
 // Guarantees BigInt parsing for Paise precision & dedicated transaction clients.
 // =============================================================================
 
+import { poolSize } from './pool-size';
 import { Pool, PoolClient } from 'pg';
 import { PGlite } from '@electric-sql/pglite';
 import fs from 'fs';
@@ -49,7 +50,7 @@ export class PostgresConnectionManager {
 
     if (!forceEmbedded && databaseUrl && !databaseUrl.includes('placeholder')) {
       try {
-        const maxPool = Math.max(2, Math.min(100, Number(process.env.DATABASE_POOL_MAX || 20)));
+        const maxPool = poolSize(databaseUrl, process.env.DATABASE_POOL_MAX);
         const pool = new Pool({
           connectionString: withStrictSslMode(databaseUrl),
           max: maxPool,

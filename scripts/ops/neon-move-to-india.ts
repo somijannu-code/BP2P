@@ -30,6 +30,7 @@ import { withStrictSslMode } from '../../src/db/strict-ssl-url';
 import { CloudBackupService } from '../../src/lib/infra/cloud-backup';
 import { planIndiaMove } from '../../src/lib/infra/india-move-plan';
 import { verifyDatabaseCopy, tableRowCounts, changedTables } from '../../src/lib/infra/db-copy-verify';
+import { closeWebAccess, openToWeb } from '../../src/lib/infra/provider-web-access';
 import { LIVE_FLAGS } from '../../src/lib/ops/staging-release-preflight';
 
 const REPO = path.resolve(__dirname, '../..');
@@ -184,6 +185,9 @@ async function main() {
       dumpMs: Date.now() - t0,
     });
 
+    // Phase 99: before any data arrives, stop the provider's web API roles getting rights on new tables.
+    const webRolesFound = await closeWebAccess(tgt);
+
     // 5. Restore into the empty target in one transaction (all or nothing)
     const tmpDump = path.join(os.tmpdir(), `bankscart-india-move-${process.pid}.dump`);
     tmpFiles.push(tmpDump);
@@ -198,7 +202,12 @@ async function main() {
     restored = true;
     step('RESTORE', 'PASS', { restoreMs: Date.now() - t1, singleTransaction: true, targetTls: targetTls.mode });
 
-    // 6. Verify: tables, rows, migrations + checksums, every *_paise total, every sequence
+    await closeWebAccess(tgt);
+    const open = await openToWeb(tgt);
+    if (open.length > 0) fail(`The provider's web API can still reach ${open.length} table(s) in the new database, for example ${open.slice(0, 3).join(', ')}. Turn the Data API off in the provider console NOW, then empty the target database.`);
+    step('WEB_ACCESS_CLOSED', 'PASS', webRolesFound.length ? { rolesWithoutAccess: webRolesFound } : 'This provider has no web API roles');
+
+    // 6. Verify: tables, rows, migrations + checksums, every *_paise total, every sequence, trigger, constraint and index
     const t2 = Date.now();
     const check = await verifyDatabaseCopy(src, tgt);
     const snapshotCounts = await tableRowCounts(src);
@@ -223,7 +232,7 @@ async function main() {
     writeEvidence();
     const declared = plan.target.basis === 'DECLARED';
     console.log(`
-Copy verified: ${check.tables} tables, ${check.rows} rows, ${check.migrations} migrations, ${check.moneyColumns} money columns and ${check.sequences} sequences match.
+Copy verified: ${check.tables} tables, ${check.rows} rows, ${check.migrations} migrations, ${check.moneyColumns} money columns, ${check.sequences} sequences and ${check.rules} triggers, constraints and indexes match.
 Your sandbox data is now also in ${plan.target.region} (India). The old database is unchanged.
 
 Next steps (you do these; this script never edits .env.local):
@@ -231,7 +240,8 @@ Next steps (you do these; this script never edits .env.local):
      then rename TARGET_DATABASE_URL to DATABASE_URL.${declared ? `
      Your provider's host name does not show the region, so also rename TARGET_DATABASE_REGION to DATABASE_REGION.` : ''}${caFile ? `
      Keep TARGET_DATABASE_CA_FILE's certificate: the app needs it too (see the runbook, "If your provider needs a CA file").` : ''}
-  2. Start the app and open http://localhost:3000/api/ready — it should show "databaseInIndia": true.
+${plan.target.provider === 'SUPABASE' ? `  Supabase only: check that the Data API is off (Integrations > Data API). The app never uses it.
+` : ''}  2. Start the app and open http://localhost:3000/api/ready — it should show "databaseInIndia": true.
   3. Sign in once as a borrower, a lender and staff, and open each dashboard.
   4. Redis: create an Upstash database with its primary region in Mumbai (ap-south-1) and no read regions
      outside India, then replace REDIS_URL, UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN. Nothing needs copying.

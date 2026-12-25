@@ -5,6 +5,7 @@
 //   - the row count of every table,
 //   - applied migrations and their checksums,
 //   - the sum of every money column (columns named …_paise),
+//   - every trigger, constraint and index,
 //   - every sequence's current value (so new rows get the same ids they would have got).
 // Returns counts and mismatch descriptions only — never row contents.
 // =============================================================================
@@ -18,6 +19,8 @@ export interface CopyVerification {
   moneyColumns: number;
   sequences: number;
   migrations: number;
+  /** Triggers, constraints and indexes: the append-only and two-person rules live in these. */
+  rules: number;
   mismatches: string[];
 }
 
@@ -49,6 +52,15 @@ async function sequences(db: Db): Promise<Map<string, string>> {
     out.set(s, `${r?.v ?? ''}/${r?.is_called ? 1 : 0}`);
   }
   return out;
+}
+
+/** By name, not by definition text, which can be written differently by different server versions. Not-null rules became named constraints only in PostgreSQL 18. */
+async function rules(db: Db): Promise<string[]> {
+  return (await db.query(`
+    SELECT 'trigger ' || c.relname || '.' || t.tgname || ' ' || t.tgenabled::text AS r FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND NOT t.tgisinternal
+    UNION ALL SELECT 'constraint ' || c.relname || '.' || k.conname || ' ' || k.contype::text || ' ' || k.convalidated::text FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND k.contype <> 'n'
+    UNION ALL SELECT 'index ' || i.relname || ' ' || x.indisvalid::text || ' ' || x.indisunique::text FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid JOIN pg_namespace n ON n.oid = i.relnamespace WHERE n.nspname = 'public'
+    ORDER BY 1;`)).rows.map((x) => String(x.r));
 }
 
 /** Row count of every table in the public schema (names and counts only). */
@@ -102,6 +114,11 @@ export async function verifyDatabaseCopy(source: Db, target: Db): Promise<CopyVe
     if (ts.get(name) !== v) mismatches.push(`sequence ${name} differs (source ${v}, target ${ts.get(name) ?? 'missing'})`);
   }
 
+  const [sr, tr] = await Promise.all([rules(source), rules(target)]);
+  const [inS, inT] = [new Set(sr), new Set(tr)];
+  const lost = [...sr.filter((r) => !inT.has(r)), ...tr.filter((r) => !inS.has(r)).map((r) => `extra ${r}`)];
+  if (lost.length) mismatches.push(`${lost.length} trigger(s), constraint(s) or index(es) differ: ${lost.slice(0, 5).join(', ')}`);
+
   return {
     ok: mismatches.length === 0,
     tables: st.length,
@@ -109,6 +126,7 @@ export async function verifyDatabaseCopy(source: Db, target: Db): Promise<CopyVe
     moneyColumns: cols.length,
     sequences: ss.size,
     migrations: sm.length,
+    rules: sr.length,
     mismatches,
   };
 }
