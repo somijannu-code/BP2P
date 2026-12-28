@@ -5,6 +5,7 @@ import type { DatabaseClient } from '@/db/client';
 import { NotificationProviderService } from '@/lib/notifications/provider';
 import { sandboxOutboxAllowed, storeSandboxSms } from '@/lib/notifications/sandbox-outbox';
 import { StructuredLogger } from '@/lib/infra/structured-logger';
+import { smsText, type SmsLang } from '@/lib/notifications/sms-templates';
 import { maskIndianMobile } from '@/lib/validation/indian-mobile';
 
 export type ContactKind = 'MOBILE' | 'EMAIL';
@@ -18,9 +19,9 @@ export function contactChannelReady(kind: ContactKind): boolean {
   return kind === 'EMAIL' ? s.email.configured : s.sms.configured;
 }
 
-async function sendSms(db: DatabaseClient, p: { participantId: string; to: string; template: string; text: string; code: boolean; key: string }): Promise<CodeDelivery> {
+async function sendSms(db: DatabaseClient, p: { participantId: string; to: string; template: string; text: string; code: boolean; key: string; lang: SmsLang }): Promise<CodeDelivery> {
   const r = await new NotificationProviderService(db).send({
-    participantId: Number(p.participantId), channel: p.code ? 'OTP_SMS' : 'SMS', recipient: p.to, templateCode: p.template,
+    language: p.lang, participantId: Number(p.participantId), channel: p.code ? 'OTP_SMS' : 'SMS', recipient: p.to, templateCode: p.template,
     bodyText: p.text, containsOtp: p.code, idempotencyKey: p.key, maxAttempts: 2,
   });
   if (r.status === 'DELIVERED' || r.status === 'QUEUED') return 'SENT';
@@ -41,12 +42,10 @@ async function sendEmail(db: DatabaseClient, p: { participantId: string; to: str
 }
 
 export async function sendContactCode(db: DatabaseClient, p: { kind: ContactKind; to: string; code: string; participantId: string; key: string; lang: 'en' | 'hi' }): Promise<CodeDelivery> {
-  const text = p.lang === 'hi'
-    ? `Bankscart: आपका कोड ${p.code} है। यह 10 मिनट तक चलेगा। इसे किसी को न बताएँ, हमारी टीम को भी नहीं। अगर आपने यह नहीं माँगा, तो इसे अनदेखा करें।`
-    : `Bankscart: your code is ${p.code}. It works for 10 minutes. Do not share it with anyone, including our staff. If you did not ask for this, ignore this message.`;
+  const text = smsText('CONTACT_CHANGE_CODE', p.lang, { code: p.code });
   try {
     return p.kind === 'MOBILE'
-      ? await sendSms(db, { participantId: p.participantId, to: p.to, template: 'CONTACT_CHANGE_CODE', text, code: true, key: p.key })
+      ? await sendSms(db, { participantId: p.participantId, to: p.to, template: 'CONTACT_CHANGE_CODE', text, code: true, key: p.key, lang: p.lang })
       : await sendEmail(db, { participantId: p.participantId, to: p.to, template: 'CONTACT_CHANGE_CODE', subject: p.lang === 'hi' ? 'आपका Bankscart कोड' : 'Your Bankscart code', text, code: true, key: p.key });
   } catch (e: any) {
     StructuredLogger.warn('Contact change code could not be sent', { kind: p.kind, reason: String(e?.message || e).slice(0, 120) });
@@ -56,11 +55,13 @@ export async function sendContactCode(db: DatabaseClient, p: { kind: ContactKind
 
 /** Warns the contact that was replaced. Never throws: the change is already done and audited. */
 export async function warnOldContact(db: DatabaseClient, p: { kind: ContactKind; oldValue: string; newMasked: string; participantId: string; key: string; lang: 'en' | 'hi' }): Promise<void> {
-  const text = p.lang === 'hi'
-    ? `Bankscart: आपके खाते का ${p.kind === 'MOBILE' ? 'मोबाइल नंबर' : 'साइन-इन ईमेल'} बदलकर ${p.newMasked} कर दिया गया है। अगर यह आपने नहीं किया, तो तुरंत सहायता से संपर्क करें।`
-    : `Bankscart: the ${p.kind === 'MOBILE' ? 'mobile number' : 'sign-in email'} on your account was changed to ${p.newMasked}. If this was not you, contact support straight away.`;
+  const text = p.kind === 'MOBILE'
+    ? smsText('CONTACT_CHANGED_OLD', p.lang, { number: p.newMasked })
+    : p.lang === 'hi'
+      ? `Bankscart: आपके खाते का साइन-इन ईमेल बदलकर ${p.newMasked} कर दिया गया है। अगर यह आपने नहीं किया, तो तुरंत सहायता से संपर्क करें।`
+      : `Bankscart: the sign-in email on your account was changed to ${p.newMasked}. If this was not you, contact support straight away.`;
   try {
-    if (p.kind === 'MOBILE') await sendSms(db, { participantId: p.participantId, to: p.oldValue, template: 'CONTACT_CHANGED_OLD', text, code: false, key: p.key });
+    if (p.kind === 'MOBILE') await sendSms(db, { participantId: p.participantId, to: p.oldValue, template: 'CONTACT_CHANGED_OLD', text, code: false, key: p.key, lang: p.lang });
     else await sendEmail(db, { participantId: p.participantId, to: p.oldValue, template: 'CONTACT_CHANGED_OLD', subject: p.lang === 'hi' ? 'आपका Bankscart साइन-इन ईमेल बदल गया' : 'Your Bankscart sign-in email was changed', text, code: false, key: p.key });
   } catch (e: any) {
     StructuredLogger.warn('Old contact could not be warned about a change', { kind: p.kind, reason: String(e?.message || e).slice(0, 120) });

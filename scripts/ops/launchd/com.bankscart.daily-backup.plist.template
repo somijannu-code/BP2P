@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Daily encrypted backup on the owner's Mac. Installed by scripts/ops/install-daily-backup.sh, which fills in
+     __REPO__, __PATH__ and __LOG__. Runs `npm run backup:daily` at 13:15, Mac clock; a time missed while asleep runs at the next wake. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.bankscart.daily-backup</string>
+  <key>WorkingDirectory</key>
+  <string>__REPO__</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>-c</string>
+    <string>npm run --silent backup:daily</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>13</integer><key>Minute</key><integer>15</integer></dict>
+  <key>StandardOutPath</key>
+  <string>__LOG__</string>
+  <key>StandardErrorPath</key>
+  <string>__LOG__</string>
+</dict>
+</plist>

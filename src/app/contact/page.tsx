@@ -4,6 +4,7 @@ import { PageIntro, PublicPageFrame, PublicSections } from '@/components/public/
 import { translatePhrase } from '@/lib/i18n';
 import { getRequestLang } from '@/lib/i18n/server';
 import { COMPLAINT_STEPS, CONTACT_INTRO, CONTACT_TITLE, ESCALATE_SECTION, FRAUD_SECTION } from '@/lib/public/contact';
+import { publicCompany } from '@/lib/company/public-details';
 import { grievanceContact } from '@/lib/public/grievance-contact';
 import { publicMetadata } from '@/lib/public/pages';
 
@@ -21,6 +22,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export default async function ContactPage() {
   const lang = await getRequestLang();
+  const { company } = await publicCompany();
   const tp = (s: string) => translatePhrase(lang, s);
   const officer = await grievanceContact();
   const link = 'font-semibold text-brand-700 hover:underline dark:text-brand-400';
@@ -44,10 +46,24 @@ export default async function ContactPage() {
             <Row label={tp('Name')}>{officer.configured ? officer.name : tp('To be appointed')}</Row>
             <Row label={tp('Email')}>{publicEmail ? <a href={`mailto:${publicEmail}`} className={link}>{publicEmail}</a> : tp('To be published once the officer is appointed')}</Row>
             <Row label={tp('Phone')}>{officer.telephone || tp('To be published once the officer is appointed')}</Row>
-            <Row label={tp('Address')}>{tp('To be published on registration')}</Row>
+            <Row label={tp('Address')}>{(officer.configured && officer.address) || tp('To be published on registration')}</Row>
           </dl>
           {!publicEmail && <p className="max-w-[70ch] text-sm text-ink-soft dark:text-slate-300">{tp('Until then, the complaint form in your account is the only way to reach us. If you can’t sign in, reset your password first.')}</p>}
         </section>
+
+        {company && (
+          <section aria-labelledby="company-h" className="space-y-3">
+            <h2 id="company-h" className="text-xl font-semibold text-ink dark:text-white">{tp('The company')}</h2>
+            <dl className={card}>
+              <Row label={tp('Name')}>{company.legalName}</Row>
+              <Row label={tp('Company number (CIN)')}>{company.cin}</Row>
+              <Row label={tp('Registered office')}>{company.registeredOffice}</Row>
+              <Row label={tp('Email')}><a href={`mailto:${company.supportEmail}`} className={link}>{company.supportEmail}</a></Row>
+              {company.supportPhone && <Row label={tp('Phone')}>{company.supportPhone}</Row>}
+            </dl>
+            <p className="max-w-[70ch] text-sm text-ink-soft dark:text-slate-300">{tp('Bankscart is not yet registered with the RBI. This is a sandbox: no real money moves.')}</p>
+          </section>
+        )}
 
         <PublicSections lang={lang} sections={[ESCALATE_SECTION]} legal />
         <dl className={`${card} !mt-4`}>

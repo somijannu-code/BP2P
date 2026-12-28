@@ -12,6 +12,7 @@
 
 import { sandboxOutboxAllowed, storeSandboxEmail } from './sandbox-outbox';
 import crypto from 'crypto';
+import { smsRegistration, type SmsLang } from './sms-templates';
 import type { DatabaseClient } from '@/db/client';
 import { StructuredLogger } from '../infra/structured-logger';
 import { RedisService } from '../infra/redis';
@@ -115,8 +116,9 @@ export class NotificationProviderService {
   public static getProviderStatus(env: NodeJS.ProcessEnv = process.env): NotificationProviderStatus {
     const emailTransport = resolveEmailTransport(env);
     const emailConfigured = emailTransport.configured;
+    // Phase 100: without the DLT registration, Indian networks drop the messages, so SMS does not count as set up.
     const smsConfigured = Boolean(
-      (env.SMS_PROVIDER_API_URL || '').trim() && (env.SMS_PROVIDER_API_KEY || '').trim()
+      (env.SMS_PROVIDER_API_URL || '').trim() && (env.SMS_PROVIDER_API_KEY || '').trim() && smsRegistration(env).missing.length === 0
     );
     const webhookSecretConfigured = Boolean((env.NOTIFICATION_WEBHOOK_SECRET || '').trim());
     return {
@@ -229,6 +231,8 @@ export class NotificationProviderService {
     subject?: string;
     bodyText: string;
     containsOtp?: boolean;
+    /** Text messages: the language of the registered template. English when left out. */
+    language?: SmsLang;
     idempotencyKey?: string;
     correlationId?: string;
     maxAttempts?: number;
@@ -270,13 +274,20 @@ export class NotificationProviderService {
       ? emailTransport!.providerName
       : process.env.SMS_PROVIDER_NAME || (apiUrl ? 'http_sms_gateway' : 'sms_provider_unconfigured');
 
+    // Phase 100: a text message goes out only with its registered entity ID, sender header and template ID.
+    const registration = isEmail ? null : smsRegistration();
+    const smsTemplateId = registration?.templates.get(`${params.templateCode}.${params.language || 'en'}`);
+    const unregistered = registration !== null && (!smsTemplateId || registration.missing.some((m) => m === 'SMS_DLT_ENTITY_ID' || m === 'SMS_SENDER_ID'));
+
     // 2. Honest NOT_CONFIGURED check before attempting dispatch
-    if (isEmail ? !emailTransport!.configured : !apiUrl || !apiKey) {
+    if (isEmail ? !emailTransport!.configured : !apiUrl || !apiKey || unregistered) {
       const reason = isEmail
         ? emailTransport!.kind === 'resend'
           ? 'EMAIL_PROVIDER_NOT_CONFIGURED: Resend needs EMAIL_PROVIDER_API_KEY and EMAIL_FROM_ADDRESS.'
           : 'EMAIL_PROVIDER_NOT_CONFIGURED: Missing EMAIL_PROVIDER_API_URL / EMAIL_PROVIDER_API_KEY.'
-        : 'SMS_PROVIDER_NOT_CONFIGURED: Missing SMS_PROVIDER_API_URL / SMS_PROVIDER_API_KEY.';
+        : !apiUrl || !apiKey
+        ? 'SMS_PROVIDER_NOT_CONFIGURED: Missing SMS_PROVIDER_API_URL / SMS_PROVIDER_API_KEY.'
+        : 'SMS_TEMPLATE_NOT_REGISTERED: Missing SMS_DLT_ENTITY_ID, SMS_SENDER_ID or this message in SMS_DLT_TEMPLATES.';
 
       await this.persistAuditLog({
         deliveryUuid,
@@ -383,6 +394,7 @@ export class NotificationProviderService {
                   subject: params.subject,
                   text: params.bodyText,
                   templateCode: params.templateCode,
+                  ...(registration ? { senderId: registration.header, dltEntityId: registration.entityId, dltTemplateId: smsTemplateId } : {}),
                 }
           ),
           signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),

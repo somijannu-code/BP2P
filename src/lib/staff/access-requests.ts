@@ -20,7 +20,9 @@ import {
 } from './access-policy';
 import { cancelLinksAskedBy, StaffSetupLinks, assertEmailUnused, roleLabel } from './setup-links';
 import { sendStaffNotice } from './staff-emails';
-import { isEditableSetting, normalizeSettingValue, noticeText, settingInfo } from './system-settings';
+import { OFFICER_KEY } from '@/lib/company/details';
+import { applyOfficer } from '@/lib/company/public-details';
+import { SANDBOX_BANNER_KEY, isEditableSetting, normalizeSettingValue, noticeText, settingInfo, settingLines } from './system-settings';
 import { authEvent, finishRevocation, inTx, revokeSessionsInTx, type StaffActor } from './tx';
 
 type Db = Pick<DatabaseClient, 'query'>;
@@ -318,6 +320,7 @@ export class AccessRequests {
         if (!cur?.is_editable || !isEditableSetting(payload.key) || !sameJson(cur.config_value, payload.from)) throw new Error(OUT_OF_DATE);
         const next = normalizeSettingValue(payload.key, payload.to);
         await tx.query(`UPDATE platform_system_config SET config_value = $1::jsonb, updated_by_user_id = $2, updated_at = CURRENT_TIMESTAMP WHERE config_key = $3;`, [JSON.stringify(next), actor.userId, payload.key]);
+        if (payload.key === OFFICER_KEY) await applyOfficer(tx, next);
         await c.audit('SYSTEM_CONFIG_UPDATED', 'SYSTEM_CONFIG', payload.key, { previousValue: cur.config_value, newValue: next });
         return async () => ({});
       }
@@ -377,7 +380,17 @@ export class AccessRequests {
     if (kind === 'STAFF_ROLE_CHANGE') { title = `Change ${person}'s role`; change.push({ label: 'Role', from: roleLabel(p.fromRole), to: roleLabel(p.toRole) }); }
     if (kind === 'STAFF_REACTIVATE') { title = `Turn ${person}'s account back on`; change.push({ label: 'Account', from: 'Off', to: 'On' }, { label: 'Role', to: roleLabel(p.role) }); }
     if (kind === 'AUTHENTICATOR_RESET') { title = `Reset ${person}'s authenticator`; change.push({ label: 'What happens', to: 'Their old authenticator stops working, they are signed out, and they get a set-up link.' }); }
-    if (kind === 'SYSTEM_SETTING') { title = `Change "${settingInfo(p.key).label}"`; change.push({ label: 'Text', from: noticeText(p.from) || 'None yet', to: String(p.to?.message ?? '') }); }
+    if (kind === 'SYSTEM_SETTING') { title = `Change "${settingInfo(p.key).label}"`; 
+      if (p.key === SANDBOX_BANNER_KEY) change.push({ label: 'Text', from: noticeText(p.from) || 'None yet', to: String(p.to?.message ?? '') });
+      else {
+        // Every detail is listed, changed or not: the second person approves the whole of what will be published.
+        const was = new Map(settingLines(p.key, p.from).map((l) => [l.label, l.text]));
+        for (const l of settingLines(p.key, p.to)) {
+          const from = was.get(l.label);
+          change.push({ label: l.label, ...(from && from !== l.text ? { from } : {}), to: l.label === 'Details' ? 'Taken down' : l.text || '' });
+        }
+      }
+    }
     if (kind === 'CUSTOMER_UNBLOCK') {
       title = `Lift the block on ${r.customer_name || `customer ${r.target_participant_id}`}`;
       change.push({ label: 'Block', from: BLOCK_LEVELS[p.level as BlockLevel]?.label, to: p.keepLevel ? BLOCK_LEVELS.NO_NEW_BUSINESS.label : 'None' });

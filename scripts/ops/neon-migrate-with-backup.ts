@@ -130,7 +130,8 @@ async function main() {
   try {
     const id = (await client.query("SELECT current_database() AS db, current_user AS usr, current_setting('server_version_num')::int AS ver")).rows[0];
     if (isNeon && id.db !== 'neondb') fail(`Unexpected database '${id.db}' (expected neondb)`);
-    if (id.ver < 180000) fail(`Unexpected server version ${id.ver}`);
+    // Neon runs 18. After the move to India the database may be on 17 (Supabase): the version-18 tools read both.
+    if (id.ver < (isNeon ? 180000 : 170000)) fail(`Unexpected server version ${id.ver}`);
     const counts = (await client.query('SELECT (SELECT COUNT(*) FROM participants)::int AS participants, (SELECT COUNT(*) FROM auth_users)::int AS auth_users')).rows[0];
     step('DATABASE_IDENTITY', 'PASS', { database: id.db, serverVersionNum: id.ver, ...counts });
 

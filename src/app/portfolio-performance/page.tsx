@@ -10,6 +10,8 @@ import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { PublicLinks } from '@/components/public/PublicLinks';
 import { publicMetadata } from '@/lib/public/pages';
 import { PostgresConnectionManager } from '@/db/client';
+import { registeredNameLine } from '@/lib/company/details';
+import { publicCompany } from '@/lib/company/public-details';
 import { portfolioPerformance, RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/portfolio-performance';
 
 export const dynamic = 'force-dynamic';
@@ -44,6 +46,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
 export default async function PortfolioPerformancePage() {
   const r = await load();
   const c = r?.current;
+  const { company } = await publicCompany();
 
   return (
     <main id="main" className="mx-auto max-w-5xl space-y-8 px-4 py-10 sm:px-6">
@@ -193,7 +196,7 @@ export default async function PortfolioPerformancePage() {
 
       <footer className="border-t border-rule pt-4 text-xs leading-relaxed text-ink-muted dark:border-slate-800">
         <PublicLinks lang="en" here="/portfolio-performance" />
-        <p className="mt-2">{REGISTERED_NAME_LINE}</p>
+        <p className="mt-2">{company ? registeredNameLine(company) : REGISTERED_NAME_LINE}</p>
         <p className="mt-1">{RBI_CAVEAT}</p>
       </footer>
     </main>

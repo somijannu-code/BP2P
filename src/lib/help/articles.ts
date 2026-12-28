@@ -16,7 +16,7 @@ export interface HelpArticle { id: string; topic: string; audience: HelpAudience
 
 const pct = (bps: number) => `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`;
 
-export interface GrievanceContact { configured: boolean; name: string; email: string | null; telephone: string | null }
+export interface GrievanceContact { configured: boolean; name: string; email: string | null; telephone: string | null; address?: string | null }
 
 export function helpArticles(grievance: GrievanceContact): HelpArticle[] {
   const rates = DRAFT_PRICING_GRID.map((g) => g.interestRateBps);

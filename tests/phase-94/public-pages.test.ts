@@ -98,7 +98,7 @@ export async function runPhase94PublicPagesTests(): Promise<{ passed: number; fa
   check('94.10 every public page exists and has a title, a description and Hindi for its footer link', missing.length === 0 && PUBLIC_PAGES.every((x) => x.title && x.description.length > 40 && x.description.length < 170 && (!x.footer || PHRASES_HI[x.footer])), missing);
   check('94.11 the footer lists the pages; sign-up links the Terms and the Privacy notice; the help centre links them too',
     read('src/components/layout/Footer.tsx').includes('PUBLIC_PAGES') && /href="\/terms"/.test(read('src/components/onboarding/CustomerOnboardingFlow.tsx')) && /href="\/privacy"/.test(read('src/components/onboarding/CustomerOnboardingFlow.tsx'))
-    && read('src/app/help/page.tsx').includes('<PublicLinks') && read('src/components/layout/Footer.tsx').includes('{RBI_CAVEAT}') && read('src/components/layout/Footer.tsx').includes('{REGISTERED_NAME_LINE}'));
+    && read('src/app/help/page.tsx').includes('<PublicLinks') && read('src/components/layout/Footer.tsx').includes('{RBI_CAVEAT}') && read('src/components/layout/Footer.tsx').includes('{company ? registeredNameLine(company) : REGISTERED_NAME_LINE}'));
   const before = process.env.FINANCIAL_ENVIRONMENT;
   try {
     process.env.FINANCIAL_ENVIRONMENT = 'sandbox';

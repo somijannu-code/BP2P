@@ -25,12 +25,14 @@ import {
   AlertTriangle,
   RefreshCw,
 } from 'lucide-react';
+import { usePublicCompany } from '@/lib/company/client';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 import { RulesDisclosure } from '@/components/ui/RulesDisclosure';
 
 export default function LenderSupportPage() {
   const { tp } = useI18n();
   const [listKey, setListKey] = useState(0);
+  const { officer } = usePublicCompany();
   const [subject, setSubject] = useState<string>('');
   const [category, setCategory] = useState<string>('ESCROW_DISBURSEMENT');
   const [priority, setPriority] = useState<string>('NORMAL');
@@ -212,9 +214,9 @@ export default function LenderSupportPage() {
             <RulesDisclosure title={tp('View the complaint rules')}>
               <h3>{tp('Grievance Redressal Officer')}</h3>
               <ul>
-                <li>{tp('Name: to be appointed by the board once Bankscart is registered with the RBI.')}</li>
-                <li>{tp('Email and phone: not published yet. Please raise a ticket on this page.')}</li>
-                <li>{tp('Address: to be published when the officer is appointed.')}</li>
+                <li>{officer ? `${officer.name}, ${officer.designation}` : tp('Name: to be appointed by the board once Bankscart is registered with the RBI.')}</li>
+                <li>{officer ? <><a href={`mailto:${officer.email}`} className="break-all underline">{officer.email}</a>, {officer.phone}</> : tp('Email and phone: not published yet. Please raise a ticket on this page.')}</li>
+                <li>{officer ? officer.address : tp('Address: to be published when the officer is appointed.')}</li>
               </ul>
               <h3>{tp("Resolution within 1 month (para 51)")}</h3>
               <p>

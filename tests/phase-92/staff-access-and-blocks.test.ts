@@ -396,7 +396,7 @@ export async function runPhase92StaffAccessTests(): Promise<SuiteResult> {
     const afterOk = await send(meGet, 'GET', '/api/v1/admin/me', aud.token);
     const val = (await db.query(`SELECT config_value FROM platform_system_config WHERE config_key = 'sandbox_maintenance_banner';`)).rows[0].config_value;
     check('92.25 settings read in plain words; the notice changes only after a second person approves, always stays on and must say sandbox; RBI limits stay locked',
-      cfg.status === 200 && cfg.json.settings.every((s: any) => s.label && !s.label.includes('_')) && cfg.json.settings.filter((s: any) => s.canChange).length === 1 && cfg.json.providers.every((p: any) => p.displayName && !/_/.test(p.displayName)) &&
+      cfg.status === 200 && cfg.json.settings.every((s: any) => s.label && !s.label.includes('_')) && cfg.json.settings.filter((s: any) => s.canChange).length === 3 && cfg.json.providers.every((p: any) => p.displayName && !/_/.test(p.displayName)) &&
       locked.status === 403 && fake.status === 400 && byAuditor.status === 403 && chg.status === 202 && beforeOk.json.staff.notice !== text && chgOk.status === 200 && afterOk.json.staff.notice === text && val.enabled === true &&
       (await audits('SYSTEM_CONFIG_UPDATED', 'sandbox_maintenance_banner')).length >= 1, [cfg.json.settings?.map((s: any) => s.label), locked.json, fake.json, byAuditor.status, chg.json, afterOk.json?.staff]);
 

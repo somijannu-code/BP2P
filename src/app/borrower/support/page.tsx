@@ -19,11 +19,13 @@ import {
 import { ShieldCheck, Send, Clock, CheckCircle2, Mail, Phone, ChevronDown, ChevronUp } from 'lucide-react';
 import { MyComplaints } from '@/components/support/MyComplaints';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
+import { usePublicCompany } from '@/lib/company/client';
 import { csrfHeaders } from '@/lib/client/csrf-headers';
 
 export default function BorrowerSupportPage() {
   const { tp } = useI18n();
   const [listKey, setListKey] = useState(0);
+  const { officer } = usePublicCompany();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -194,18 +196,20 @@ export default function BorrowerSupportPage() {
         </p>
         <RulesDisclosure title={tp('Complaint rules and escalation')}>
           <p>
-            You have the right to a fair, time-bound resolution of complaints (RBI NBFC-P2P Directions, paragraphs 51–53). The
-            officer&apos;s name and a dedicated helpline will be published when Bankscart receives its Certificate of Registration;
-            the appointment is pending until then.
+            You have the right to a fair, time-bound resolution of complaints (RBI NBFC-P2P Directions, paragraphs 51–53).{' '}
+            {officer
+              ? <>Our officer is {officer.name}, {officer.designation}, {officer.address}.</>
+              : <>The officer&apos;s name and a dedicated helpline will be published when Bankscart receives its Certificate of Registration;
+            the appointment is pending until then.</>}
           </p>
           <ul>
-            <li className="flex items-start gap-1.5"><Mail className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{tp('Email: not yet published. Please raise a request on this page.')}</li>
-            <li className="flex items-start gap-1.5"><Phone className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{tp("Phone: not yet allocated (sandbox).")}</li>
+            <li className="flex items-start gap-1.5"><Mail className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{officer ? <a href={`mailto:${officer.email}`} className="break-all underline">{officer.email}</a> : tp('Email: not yet published. Please raise a request on this page.')}</li>
+            <li className="flex items-start gap-1.5"><Phone className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{officer ? officer.phone : tp("Phone: not yet allocated (sandbox).")}</li>
             <li className="flex items-start gap-1.5"><ShieldCheck className="mt-0.5 w-4 h-4 shrink-0" aria-hidden="true" />{tp("If unresolved: RBI Integrated Ombudsman Scheme (RB-IOS 2026), once our registration is granted and notified (paragraph 53).")}</li>
           </ul>
           <h3>{tp('Regulatory status')}</h3>
           <ul>
-            <li>{tp('Grievance Redressal Officer: Pending Board Appointment upon CoR Grant')}</li>
+            {!officer && <li>{tp('Grievance Redressal Officer: Pending Board Appointment upon CoR Grant')}</li>}
             <li>{tp("Resolution deadline: Max 30 Days (RBI Para 51). We aim to acknowledge within 48 hours (internal target, not yet board-approved).")}</li>
             <li>{tp("Ombudsman Scheme (RB-IOS): Contingent on CoR Grant & RBI Notification (Para 53)")}</li>
           </ul>

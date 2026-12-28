@@ -537,6 +537,10 @@ async function runPhase132Suite(): Promise<{ passed: number; failed: number }> {
         process.env.SMS_PROVIDER_NAME = 'loopback_sms';
         process.env.SMS_PROVIDER_API_URL = `${gateway.baseUrl}/send`;
         process.env.SMS_PROVIDER_API_KEY = 'loopback-sms-key';
+        // Phase 100: a text is sent only with its DLT registration.
+        process.env.SMS_DLT_ENTITY_ID = '1101234567890123456';
+        process.env.SMS_SENDER_ID = 'BNKCRT';
+        process.env.SMS_DLT_TEMPLATES = 'LOGIN_OTP.en=1107000000000000001';
         process.env.NOTIFICATION_WEBHOOK_SECRET = 'p132_webhook_hmac_secret';
 
         const svc = new NotificationProviderService(db);
@@ -659,6 +663,7 @@ async function runPhase132Suite(): Promise<{ passed: number; failed: number }> {
         delete process.env.EMAIL_PROVIDER_API_KEY;
         delete process.env.SMS_PROVIDER_API_URL;
         delete process.env.SMS_PROVIDER_API_KEY;
+        for (const k of ['SMS_DLT_ENTITY_ID', 'SMS_SENDER_ID', 'SMS_DLT_TEMPLATES']) delete process.env[k];
         delete process.env.NOTIFICATION_WEBHOOK_SECRET;
       }
     });

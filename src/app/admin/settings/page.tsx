@@ -8,13 +8,16 @@ import Link from 'next/link';
 import { AdminErrorState, AdminLoadingSkeleton, AdminPageHeader, AdminStatusBadge, getAdminCsrfHeaders } from '@/components/admin/AdminComponents';
 import { ActionNotice, ApproverNote, ReasonField, inputCls, reasonOk } from '@/components/admin/ReasonField';
 import { StaffApiError, staffGet } from '@/components/admin/useStaffRole';
+import { TextField } from '@/components/admin/SettingField';
+import type { DetailField } from '@/lib/company/details';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { formatIndiaDate, formatInrFromPaise } from '@/lib/ui/format';
 import { friendlyErrorMessage } from '@/lib/ui/friendly-error';
 
-interface Setting { key: string; label: string; about: string; canChange: boolean; updatedAt: string | null; lines: Array<{ label: string; paise?: string; text?: string }> }
+interface FormField extends DetailField { value: string | boolean }
+interface Setting { form: FormField[] | null; key: string; label: string; about: string; canChange: boolean; updatedAt: string | null; lines: Array<{ label: string; paise?: string; text?: string }> }
 interface Data { settings: Setting[]; schemaReady: boolean; canAsk: boolean; approvers: Array<{ id: string; label: string }>; providers: Array<{ providerKey: string; displayName: string; status: string }> }
 
 export default function AdminSystemConfigPage() {
@@ -22,6 +25,8 @@ export default function AdminSystemConfigPage() {
   const [error, setError] = useState<{ msg: string; forbidden: boolean } | null>(null);
   const [edit, setEdit] = useState<Setting | null>(null);
   const [text, setText] = useState('');
+  const [values, setValues] = useState<Record<string, string | boolean>>({});
+  const [takeDown, setTakeDown] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -43,11 +48,11 @@ export default function AdminSystemConfigPage() {
     try {
       const r = await fetch('/api/v1/admin/config', {
         method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...getAdminCsrfHeaders() },
-        body: JSON.stringify({ configKey: edit.key, configValue: { message: text.trim() }, reason: reason.trim() }),
+        body: JSON.stringify({ configKey: edit.key, configValue: edit.form ? (takeDown ? { remove: true } : values) : { message: text.trim() }, reason: reason.trim() }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.success) throw new StaffApiError(j.error || `HTTP ${r.status}`, r.status);
-      setNotice({ ok: true, text: 'Asked for. The new text appears once a different person approves it under Access requests.' });
+      setNotice({ ok: true, text: edit.form ? 'Asked for. The public pages change once a different person approves it under Access requests.' : 'Asked for. The new text appears once a different person approves it under Access requests.' });
       setEdit(null);
     } catch (e) {
       setFailed(friendlyErrorMessage(e));
@@ -71,7 +76,7 @@ export default function AdminSystemConfigPage() {
                   <p className="text-sm text-[var(--bkc-muted)]">{s.about}</p>
                 </div>
                 {s.canChange && data.canAsk && data.schemaReady
-                  ? <Button size="sm" variant="outline" onClick={() => { setEdit(s); setText(s.lines[0]?.text === 'None yet' ? '' : s.lines[0]?.text || ''); setReason(''); setFailed(null); }}>Change</Button>
+                  ? <Button size="sm" variant="outline" onClick={() => { setEdit(s); setText(s.lines[0]?.text === 'None yet' ? '' : s.lines[0]?.text || ''); setValues(Object.fromEntries((s.form || []).map((f) => [f.name, f.value]))); setTakeDown(false); setReason(''); setFailed(null); }}>Change</Button>
                   : !s.canChange && <span className="rounded-full bg-[var(--bkc-surface-alt)] px-2.5 py-0.5 text-xs font-semibold text-[var(--bkc-body)]">Locked</span>}
               </div>
               <dl className="divide-y divide-[var(--bkc-rule)] text-sm">
@@ -105,20 +110,30 @@ export default function AdminSystemConfigPage() {
         isOpen={edit !== null}
         onClose={() => { if (!busy) setEdit(null); }}
         title={edit ? `Change the ${edit.label.toLowerCase()}` : ''}
-        description="A different person must approve the new text before staff see it."
+        description={edit?.form ? 'A different person must approve these details before anyone outside sees them.' : 'A different person must approve the new text before staff see it.'}
         footer={
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" onClick={() => setEdit(null)} disabled={busy}>Cancel</Button>
-            <Button variant="brand" onClick={ask} isLoading={busy} disabled={busy || !reasonOk(reason) || text.trim().length < 10}>Ask for approval</Button>
+            <Button variant="brand" onClick={ask} isLoading={busy} disabled={busy || !reasonOk(reason) || (edit?.form ? !takeDown && edit.form.some((f) => f.required && (f.type === 'confirm' ? values[f.name] !== true : !String(values[f.name] || '').trim())) : text.trim().length < 10)}>Ask for approval</Button>
           </div>
         }
       >
         <div className="space-y-4">
-          <label className="block text-sm font-medium text-[var(--bkc-body)]">
+          {edit?.form ? (
+            <>
+              {edit.lines.length > 1 && (
+                <label className="flex items-start gap-2 text-sm text-[var(--bkc-body)]">
+                  <input type="checkbox" className="mt-1" checked={takeDown} onChange={(e) => setTakeDown(e.target.checked)} />
+                  Take these details down instead
+                </label>
+              )}
+              {!takeDown && edit.form.map((f) => <TextField key={f.name} field={f} value={values[f.name] ?? ''} onChange={(v) => setValues((o) => ({ ...o, [f.name]: v }))} />)}
+            </>
+          ) : <label className="block text-sm font-medium text-[var(--bkc-body)]">
             New text
             <input value={text} maxLength={160} onChange={(e) => setText(e.target.value)} className={inputCls} />
             <span className="block text-xs font-normal text-[var(--bkc-muted)]">Up to 160 characters. It must say that this is a sandbox.</span>
-          </label>
+          </label>}
           <ReasonField label="Why" value={reason} onChange={setReason} />
           <ApproverNote approvers={data.approvers.map((a) => a.label)} />
           {failed && <ActionNotice notice={{ ok: false, text: failed }} />}

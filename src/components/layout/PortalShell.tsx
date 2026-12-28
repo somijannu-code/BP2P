@@ -7,6 +7,8 @@
 // =============================================================================
 
 import React, { useEffect, useState } from 'react';
+import { usePublicCompany } from '@/lib/company/client';
+import { registeredNameLine } from '@/lib/company/details';
 import { RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/rbi-disclosures';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -182,6 +184,8 @@ export function PortalShell({
 }: PortalShellProps) {
   const pathname = usePathname();
   const { t, tp, lang } = useI18n();
+  const { company } = usePublicCompany();
+  const nameLine = company ? registeredNameLine(company) : REGISTERED_NAME_LINE;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -442,14 +446,14 @@ export function PortalShell({
           <footer className="mt-10 border-t border-rule pt-4 text-xs leading-relaxed text-ink-muted dark:border-slate-800 dark:text-slate-400">
             {lang === 'hi' ? (
               <>
-                <p>{t('shell.registeredName')}</p>
+                {!company && <p>{t('shell.registeredName')}</p>}
                 <p className="mt-1">{t('shell.rbiCaveat')}</p>
                 <p className="mt-1 italic">{t('lang.legalNote')}</p>
-                <p lang="en" className="mt-1">{REGISTERED_NAME_LINE} {RBI_CAVEAT}</p>
+                <p lang="en" className="mt-1">{nameLine} {RBI_CAVEAT}</p>
               </>
             ) : (
               <>
-                <p>{REGISTERED_NAME_LINE}</p>
+                <p>{nameLine}</p>
                 <p className="mt-1">{RBI_CAVEAT}</p>
               </>
             )}

@@ -12,7 +12,7 @@ import { FinancialExecutionGate } from '@/lib/safety/execution-gate';
 import { RegulatoryExecutionGate } from '@/lib/safety/regulatory-gate';
 import { AccessRequests, accessSchemaReady, eligibleApprovers } from '@/lib/staff/access-requests';
 import { accessErrorResponse, NO_STORE } from '@/lib/staff/http';
-import { isEditableSetting, providerLabel, settingInfo, settingLines } from '@/lib/staff/system-settings';
+import { isEditableSetting, providerLabel, settingForm, settingInfo, settingLines } from '@/lib/staff/system-settings';
 import { staffActor } from '@/lib/staff/tx';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
         key: c.config_key,
         ...settingInfo(c.config_key, c.description),
         lines: settingLines(c.config_key, c.config_value),
+        form: settingForm(c.config_key, c.config_value),
         canChange: Boolean(c.is_editable) && isEditableSetting(c.config_key),
         updatedAt: c.updated_by_user_id && c.updated_at ? new Date(c.updated_at).toISOString() : null,
       })),

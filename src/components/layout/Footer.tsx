@@ -4,6 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { Scale, Landmark, ShieldAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { usePublicCompany } from '@/lib/company/client';
+import { registeredNameLine } from '@/lib/company/details';
 import { RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/rbi-disclosures';
 import { BankscartLogo } from '../brand/BankscartLogo';
 import { LegalPhrase, useI18n } from '@/lib/i18n/client';
@@ -29,6 +31,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 // 2025, paragraphs 46 and 51–53), laid out as three short, scannable columns.
 export function Footer({ openGrievance }: FooterProps) {
   const { tp } = useI18n();
+  const { company, officer } = usePublicCompany();
+  const complaintEmail = officer?.email || GRIEVANCE_EMAIL;
   return (
     <footer className="mt-16 border-t border-rule dark:border-slate-800/80 bg-white dark:bg-[#0B0F19] py-12 text-sm">
       <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
@@ -67,11 +71,12 @@ export function Footer({ openGrievance }: FooterProps) {
             </h2>
             <p className="text-ink-soft dark:text-slate-300">{tp('Contact our Grievance Redressal Officer about any problem with your account or a loan.')}</p>
             <dl className="space-y-1.5 text-xs">
-              <Row label={tp('Officer')}>{tp('Principal Grievance Redressal Officer (designate)')}</Row>
-              <Row label={tp('Address')}>{tp('To be published on registration')}</Row>
+              <Row label={tp('Officer')}>{officer ? `${officer.name}, ${officer.designation}` : tp('Principal Grievance Redressal Officer (designate)')}</Row>
+              <Row label={tp('Address')}>{officer?.address || tp('To be published on registration')}</Row>
+              {officer && <Row label={tp('Phone')}>{officer.phone}</Row>}
               <Row label={tp('Email')}>
-                {GRIEVANCE_EMAIL ? (
-                  <a href={`mailto:${GRIEVANCE_EMAIL}`} className="text-brand-700 hover:underline dark:text-brand-400">{GRIEVANCE_EMAIL}</a>
+                {complaintEmail ? (
+                  <a href={`mailto:${complaintEmail}`} className="break-all text-brand-700 hover:underline dark:text-brand-400">{complaintEmail}</a>
                 ) : (
                   tp('To be published on registration. Until then, use the complaint form.')
                 )}
@@ -123,7 +128,8 @@ export function Footer({ openGrievance }: FooterProps) {
         </div>
 
         <div className="space-y-2 border-t border-rule pt-4 text-xs leading-relaxed text-ink-muted dark:border-slate-800/60 dark:text-slate-400">
-          <p>{REGISTERED_NAME_LINE}</p>
+          <p>{company ? registeredNameLine(company) : REGISTERED_NAME_LINE}</p>
+          {company && <p>{company.registeredOffice} · <a href={`mailto:${company.supportEmail}`} className="hover:underline">{company.supportEmail}</a>{company.supportPhone ? ` · ${company.supportPhone}` : ''}</p>}
           <p>{RBI_CAVEAT}</p>
           <div className="flex flex-col items-start justify-between gap-1 pt-1 sm:flex-row sm:items-center">
             <p>© {new Date().getFullYear()} {tp('Bankscart. All rights reserved.')}</p>

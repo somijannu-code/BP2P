@@ -8,6 +8,8 @@ import type { Metadata } from 'next';
 import { BankscartLogo } from '@/components/brand/BankscartLogo';
 import { helpArticles } from '@/lib/help/articles';
 import { RBI_CAVEAT, REGISTERED_NAME_LINE } from '@/lib/reporting/rbi-disclosures';
+import { registeredNameLine } from '@/lib/company/details';
+import { publicCompany } from '@/lib/company/public-details';
 import { grievanceContact } from '@/lib/public/grievance-contact';
 import { publicMetadata } from '@/lib/public/pages';
 import { PublicLinks } from '@/components/public/PublicLinks';
@@ -22,6 +24,7 @@ export const generateMetadata = (): Metadata => publicMetadata('/help');
 
 export default async function HelpPage() {
   const grievance = await grievanceContact();
+  const { company } = await publicCompany();
   const english = helpArticles(grievance);
   const lang = await getRequestLang();
   const hi = lang === 'hi';
@@ -49,11 +52,11 @@ export default async function HelpPage() {
         </p>
         {hi && (
           <>
-            <p>{t('shell.registeredName')}</p>
+            {!company && <p>{t('shell.registeredName')}</p>}
             <p>{t('shell.rbiCaveat')}</p>
           </>
         )}
-        <p lang="en">{REGISTERED_NAME_LINE}</p>
+        <p lang="en">{company ? registeredNameLine(company) : REGISTERED_NAME_LINE}</p>
         <p lang="en">{RBI_CAVEAT}</p>
       </footer>
     </main>

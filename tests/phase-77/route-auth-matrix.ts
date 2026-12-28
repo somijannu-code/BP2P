@@ -34,6 +34,7 @@ export const PUBLIC_ENDPOINTS: Record<string, string> = {
   'POST v1/onboarding/verify-email': 'Single-use email token; throttled per IP.',
   'GET v1/onboarding/consents': 'Consent purpose texts shown before sign-up; no personal data.',
   'POST v1/client-errors': 'A crashed page reports itself; keeps no message, stores nothing, throttled per address.',
+  'GET v1/public/company': 'RBI-required public company and complaint officer details; approved values only.',
   'GET v1/public/portfolio-performance': 'RBI-required public portfolio disclosure; aggregate figures only.',
   'POST v1/webhooks/deepvue/workflow-run': 'Deepvue sends no signature: only a known run id is taken from the body and the run is re-read from Deepvue with our credentials; throttled per IP.',
   'GET v1/marketplace/listings': 'OPEN: listing discovery is readable without sign-in (zero-PII fields only). Owner decision needed on whether to require a signed-in lender.',
